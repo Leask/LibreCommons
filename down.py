@@ -1,0 +1,131 @@
+# @todo:
+# - https://huggingface.co/datasets/opendiffusionai/cc12m-cleaned
+
+from concurrent.futures import as_completed, ThreadPoolExecutor
+from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient
+import csv
+import hashlib
+import os
+import requests
+import sys
+
+
+def calculate_sha256(url):
+    return hashlib.sha256(url.encode('utf-8')).hexdigest()
+
+
+def download_file(url, filename, hash_value, timeout=(1, 3)):
+    try:
+        response = requests.get(url, stream=True, timeout=timeout)
+        response.raise_for_status()  # Raise an HTTPError for bad responses (4xx and 5xx)
+        # Create directory structure based on hash value
+        dir1 = hash_value[:2]
+        dir2 = hash_value[2:4]
+        save_dir = os.path.join('download', dir1, dir2)
+        os.makedirs(save_dir, exist_ok=True)
+        # Save file to the directory
+        file_path = os.path.join(save_dir, filename)
+        with open(file_path, 'wb') as file:
+            for chunk in response.iter_content(chunk_size=8192):
+                file.write(chunk)
+        return file_path
+    except Exception as e:
+        print(f"< {url} failed: {e}")
+        return None
+
+
+def hash_exists(hash_value):
+    results = client.query(
+        collection_name=collection_name,
+        filter=f"hash == '{hash_value}'",
+        output_fields=["hash"]
+    )
+    return len(results) > 0
+
+
+def process_row(row):
+    global count
+    global download_count
+    download_count += 1
+    url = row[0]
+    print(f"> [{download_count + count}] {url} started...")
+    hash = calculate_sha256(url)
+    filename = f'{hash}.jpg'
+    description = row[1]
+    # Skip if hash already exists
+    if hash_exists(hash):
+        print(f"< {url} skipping, already downloaded.")
+        return None
+    # Download the file and save it to the disk
+    file_path = download_file(url, filename, hash)
+    if file_path is None:
+        return None
+    data = [{
+        "url": url, "hash": hash,
+        "filename": filename, "description": description
+    }]
+    # Insert the metadata into the collection
+    client.insert(collection_name=collection_name, data=data)
+    print(f"< {url} OK!")
+    return url
+
+
+# Create the collection
+collection_name = "cc12m"
+
+# Init Milvus client
+client = MilvusClient(f"{collection_name}.db")
+
+# Define the schema for the collection
+fields = [
+    FieldSchema(name="id", dtype=DataType.INT64,
+                is_primary=True, auto_id=True),
+    FieldSchema(name="url", dtype=DataType.VARCHAR, max_length=500),
+    FieldSchema(name="hash", dtype=DataType.VARCHAR, max_length=64),
+    FieldSchema(name="filename", dtype=DataType.VARCHAR, max_length=255),
+    FieldSchema(name="description", dtype=DataType.VARCHAR, max_length=500),
+]
+schema = CollectionSchema(
+    fields, description="Collection to store image metadata"
+)
+
+# Create the collection
+client.create_collection(collection_name=collection_name, schema=schema)
+
+# Count the number of entries in the collection
+count = client.query(collection_name=collection_name,
+                     output_fields=["count(*)"])[0]["count(*)"]
+
+count = 2857176
+
+
+# Finished
+print(f"{count} jobs already finished, continue...")
+
+download_count, batch_size = 0, 500
+
+with open(f'{collection_name}.tsv', 'r', encoding='utf-8') as file:
+    reader = csv.reader(file, delimiter='\t')
+    rows = []
+    i = 0
+    for row in reader:
+        i += 1
+        if i <= count:
+            continue
+        rows.append(row)
+        if len(rows) < batch_size:
+            continue
+        # Use ThreadPoolExecutor to download files in parallel
+        with ThreadPoolExecutor(max_workers=500) as executor:
+            futures = [executor.submit(process_row, row) for row in rows]
+            for future in as_completed(futures):
+                result = future.result()
+                # if result is not None:
+                #     if download_count > 100:
+                #         sys.exit()
+            rows = []
+
+count = client.query(collection_name=collection_name,
+                     output_fields=["count(*)"])[0]["count(*)"]
+
+print(f"Total job finished: {download_count}")
