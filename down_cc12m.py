@@ -3,6 +3,7 @@
 
 from concurrent.futures import as_completed, ThreadPoolExecutor
 from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient
+from queue import Queue
 import csv
 import hashlib
 import os
@@ -15,16 +16,24 @@ def calculate_sha256(url):
 
 
 def download_file(url, filename, hash_value, timeout=(1, 3)):
+    global collection_name
     try:
         response = requests.get(url, stream=True, timeout=timeout)
         response.raise_for_status()  # Raise an HTTPError for bad responses (4xx and 5xx)
         # Create directory structure based on hash value
         dir1 = hash_value[:2]
         dir2 = hash_value[2:4]
-        save_dir = os.path.join('download', dir1, dir2)
+        try_dir = os.path.join('download', 'cc12m_cleaned', dir1, dir2)
+        save_dir = os.path.join('download', collection_name, dir1, dir2)
         os.makedirs(save_dir, exist_ok=True)
         # Save file to the directory
+        try_path = os.path.join(try_dir, filename)
         file_path = os.path.join(save_dir, filename)
+        if os.path.exists(try_path):
+            print(f"< {url} skipping, fetched from cache.")
+            with open(try_path, 'rb') as src, open(file_path, 'wb') as dst:
+                dst.write(src.read())
+            return file_path
         with open(file_path, 'wb') as file:
             for chunk in response.iter_content(chunk_size=8192):
                 file.write(chunk)
@@ -96,34 +105,39 @@ client.create_collection(collection_name=collection_name, schema=schema)
 count = client.query(collection_name=collection_name,
                      output_fields=["count(*)"])[0]["count(*)"]
 
-count = 2857176
-
+count = 3160000
+# count = 1
 
 # Finished
 print(f"{count} jobs already finished, continue...")
 
-download_count, batch_size = 0, 500
+download_count, parallel = 0, 500
+
+queue = Queue()
 
 with open(f'{collection_name}.tsv', 'r', encoding='utf-8') as file:
     reader = csv.reader(file, delimiter='\t')
-    rows = []
     i = 0
     for row in reader:
         i += 1
         if i <= count:
             continue
-        rows.append(row)
-        if len(rows) < batch_size:
-            continue
-        # Use ThreadPoolExecutor to download files in parallel
-        with ThreadPoolExecutor(max_workers=500) as executor:
-            futures = [executor.submit(process_row, row) for row in rows]
-            for future in as_completed(futures):
-                result = future.result()
-                # if result is not None:
-                #     if download_count > 100:
-                #         sys.exit()
-            rows = []
+        print(f'Loading: {i}')
+        queue.put(row)
+
+# Use ThreadPoolExecutor to download files in parallel
+with ThreadPoolExecutor(max_workers=parallel) as executor:
+    futures = []
+    while not queue.empty() or futures:
+        while len(futures) < parallel and not queue.empty():
+            row = queue.get()
+            futures.append(executor.submit(process_row, row))
+        for future in as_completed(futures):
+            futures.remove(future)
+            result = future.result()
+            # if result is not None:
+            #     if download_count > 100:
+            #         sys.exit()
 
 count = client.query(collection_name=collection_name,
                      output_fields=["count(*)"])[0]["count(*)"]

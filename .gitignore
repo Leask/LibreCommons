@@ -1,6 +1,7 @@
 .history
 *.db
 *.db-journal
+*.jsonl
 *.lock
 *.tsv
 download
