@@ -17,9 +17,13 @@ def calculate_sha256(url):
 
 
 def download_file(url, filename, hash_value, timeout=(1, 3)):
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
+    }
     global collection_name
     try:
-        response = requests.get(url, stream=True, timeout=timeout)
+        response = requests.get(
+            url, stream=True, timeout=timeout, headers=headers)
         response.raise_for_status()  # Raise an HTTPError for bad responses (4xx and 5xx)
         # Create directory structure based on hash value
         dir1 = hash_value[:2]
