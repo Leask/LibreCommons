@@ -6,3 +6,6 @@
 *.tsv
 download
 wiki_ft
+*.parquet
+/PD12M
+/images
