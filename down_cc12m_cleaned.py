@@ -116,7 +116,7 @@ client.create_collection(collection_name=collection_name, schema=schema)
 count = client.query(collection_name=collection_name,
                      output_fields=["count(*)"])[0]["count(*)"]
 
-# count = 3040000
+count = 3128000
 # count = 1
 
 # Finished
