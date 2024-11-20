@@ -1,6 +1,3 @@
-# @todo:
-# - https://huggingface.co/datasets/opendiffusionai/cc12m-cleaned
-
 from concurrent.futures import as_completed, ThreadPoolExecutor
 from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient
 from queue import Queue
