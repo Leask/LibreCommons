@@ -8,3 +8,4 @@ download
 wiki_ft
 *.parquet
 PD12M
+__pycache__
