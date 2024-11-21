@@ -1,9 +1,11 @@
+from pkg.db_wikift import client, COLLECTION_NAME
 import hashlib
 import json
 import os
 
 BASE_DIR = '/Volumes/Ann/T'
 DATA_SET = 'wiki_ft'
+MAX_TXT_LENGTH = 51200  # 65535 but encoded in json
 
 
 def calculate_sha256(url):
@@ -21,18 +23,26 @@ def get_folders():
     return results
 
 
+def hash_exists(hash_value):
+    results = client.query(
+        collection_name=COLLECTION_NAME,
+        filter=f"hash == '{hash_value}'",
+        output_fields=["hash"]
+    )
+    return len(results) > 0
+
+
 def merge_meta(meta, wiki):
     url = meta['url']
     hash = calculate_sha256(url)
+    if hash_exists(hash):
+        print(f'Already encoded, skipped: {url}')
+        return None
     # hashed file path
     dir1 = hash[:2]
     dir2 = hash[2:4]
     origin_filename = os.path.join(dir1, dir2, f'{hash}.jpg')
     processed_filename = os.path.join(dir1, dir2, f'{hash}_processed.jpg')
-    # Skip if hash already exists
-    # if hash_exists(hash):
-    #     print(f"< {url} skipping, already downloaded.")
-    #     return None
     title = meta.get('title', '')
     parsed_title = meta.get('parsed_title', '')
     description = meta.get('description', '')
@@ -42,12 +52,12 @@ def merge_meta(meta, wiki):
     page_title = wiki['title']
     page_id = wiki['id']
     page_url = wiki['url']
-    wikitext = wiki['wikitext']
+    wikitext = wiki['wikitext'][:MAX_TXT_LENGTH].strip()
     filepath = os.path.join(BASE_DIR, 'download', DATA_SET, origin_filename)
     if not os.path.exists(filepath):
         print(f"File failed: {url}")
         return None
-    print(f"File readied: {filepath}")
+    print(f"File is ready: {filepath}")
     # return meta
     return {
         'filepath': filepath,

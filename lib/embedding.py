@@ -1,41 +1,54 @@
-from pymilvus import MilvusClient
+from lib.utilitas import reshape_image
+from PIL import Image
 from transformers import AutoModel
+import time
 import torch
 
-# Define Encoder class to handle text and image embedding generation
+MODEL_NAME = 'jinaai/jina-clip-v1'
+BATCH_SIZE = 32
+MAX_SIZE = 384
+MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
 class Encoder:
-
     def __init__(self, model_name: str):
-
         # Initialize the model (AutoModel from transformers instead of SentenceTransformer)
-
         self.model = AutoModel.from_pretrained(
-            model_name, trust_remote_code=True)
+            model_name, trust_remote_code=True, torch_dtype=torch.float16).to('cuda').eval()
+        self.model = torch.compile(self.model, mode='max-autotune')
 
     def encode_text(self, text: list[str]) -> list[float]:
-
         # Generate embeddings for text only
-
         with torch.no_grad():
-
             text_emb = self.model.encode_text(text)
-
         return text_emb
 
-    def encode_image(self, image_urls: list[str]) -> list[list[float]]:
-
+    def encode_image(self, image_urls: list[str], batch_size=32) -> list[list[float]]:
         # Generate embeddings for images only
-
         with torch.no_grad():
-
-            image_emb = self.model.encode_image(image_urls)
-
+            image_emb = self.model.encode_image(
+                image_urls, batch_size=batch_size)
         return image_emb
 
 
-# Initialize the encoder with the model jinaai/jina-clip-v1
-model_name = "jinaai/jina-clip-v1"
+def prepare_image(img):
+    return Image.fromarray(reshape_image(img, size=MAX_IMAGE_SIZE, fit=False))
 
-encoder = Encoder(model_name)
+
+encoder = Encoder(MODEL_NAME)
+
+
+def encode(imgs):
+    start_time = time.time()
+    images = [prepare_image(img) for img in imgs]
+    image_embeddings = encoder.encode_image(images, batch_size=BATCH_SIZE)
+    end_time = time.time()
+    c, t = len(images), end_time - start_time
+    print(f'Encoded {c} images in {t:.2f} seconds, {t/c:.2f} img/sec.')
+    return image_embeddings
+
+
+__all__ = [
+    'BATCH_SIZE',
+    'encode',
+]

@@ -2,8 +2,8 @@ from lib.utilitas import inspect_file, read_image, reshape_image
 import sys
 
 MIN_SIZE = 256
-MAX_SIZE = 580
-# MAX_SIZE = 7680
+MAX_SIZE = 7680
+# MAX_SIZE = 580 // for test only
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
@@ -16,6 +16,7 @@ def process(file):
             processed_height = origin_height = isp_res['tracks'][1]['height']
             aspect_ratio = origin_width / origin_height
             size_str = f': {origin_width} * {origin_height}'
+            processed = False
             if min(origin_width, origin_height) < MIN_SIZE:
                 print(f'Image too small, dropped{size_str}')
                 return None
@@ -25,10 +26,15 @@ def process(file):
                     origin_image, size=MAX_IMAGE_SIZE, fit=False
                 )
                 processed_height, processed_width = processed_image.shape[:2]
+                processed = True
+            if processed_image.shape[2] == 4:
+                processed_image = cv2.cvtColor(
+                    processed_image, cv2.COLOR_RGBA2RGB
+                )
+                processed = True
             return {
                 'processed_image': processed_image,
-                'processed': min(origin_width, origin_height)
-                != min(processed_width, processed_height),
+                'processed': processed,
                 'meta': {
                     'aspect_ratio': aspect_ratio,
                     'origin_height': origin_height,

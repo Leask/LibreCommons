@@ -17,11 +17,11 @@ fields = [
     FieldVarchar('wikitext'),
     FieldVector('vector', dim=768),
     FieldVarchar('origin_storage_id'),
-    FieldVarchar('origin_width'),
-    FieldVarchar('origin_height'),
+    FieldInt64('origin_width'),
+    FieldInt64('origin_height'),
     FieldVarchar('processed_storage_id'),
-    FieldVarchar('processed_width'),
-    FieldVarchar('processed_height'),
+    FieldInt64('processed_width'),
+    FieldInt64('processed_height'),
     FieldFloat('aspect_ratio')
 ]
 
@@ -49,12 +49,14 @@ index_params.add_index(
 # Init Milvus client
 client = connect(SERVER_HOST)
 
+# check if the collection exists
 # Create the collection
-client.create_collection(
-    collection_name=COLLECTION_NAME,
-    schema=schema,
-    enable_dynamic_field=True,
-)
+if not client.has_collection(COLLECTION_NAME):
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        schema=schema,
+        enable_dynamic_field=True,
+    )
 
 client.create_index(COLLECTION_NAME, index_params)
 
