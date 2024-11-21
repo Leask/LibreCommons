@@ -1,0 +1,5 @@
+einops==0.8.0
+pillow==10.2.0
+pymediainfo==6.1.0
+timm==0.6.7
+transformers==4.44.2
