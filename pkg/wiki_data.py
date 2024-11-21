@@ -24,7 +24,11 @@ def get_folders():
 def merge_meta(meta, wiki):
     url = meta['url']
     hash = calculate_sha256(url)
-    filename = f'{hash}.jpg'
+    # hashed file path
+    dir1 = hash[:2]
+    dir2 = hash[2:4]
+    origin_filename = os.path.join(dir1, dir2, f'{hash}.jpg')
+    processed_filename = os.path.join(dir1, dir2, f'{hash}_processed.jpg')
     # Skip if hash already exists
     # if hash_exists(hash):
     #     print(f"< {url} skipping, already downloaded.")
@@ -39,32 +43,30 @@ def merge_meta(meta, wiki):
     page_id = wiki['id']
     page_url = wiki['url']
     wikitext = wiki['wikitext']
-    # hashed file path
-    dir1 = hash[:2]
-    dir2 = hash[2:4]
-    filepath = os.path.join(
-        BASE_DIR, 'download', DATA_SET, dir1, dir2, filename
-    )
-    print(filepath)
+    filepath = os.path.join(BASE_DIR, 'download', DATA_SET, origin_filename)
     if not os.path.exists(filepath):
         print(f"File failed: {url}")
         return None
-    print(f"File OK: {filepath}")
+    print(f"File readied: {filepath}")
     # return meta
     return {
-        "url": url,
-        "hash": hash,
-        "filename": filename,
-        "title": title,
-        "parsed_title": parsed_title,
-        "description": description,
-        "caption": caption,
-        "headings": headings,
-        "features": features,
-        "page_title": page_title,
-        "page_id": page_id,
-        "page_url": page_url,
-        "wikitext": wikitext,
+        'filepath': filepath,
+        'meta': {
+            'url': url,
+            'hash': hash,
+            'title': title,
+            'parsed_title': parsed_title,
+            'description': description,
+            'caption': caption,
+            'headings': headings,
+            'features': features,
+            'page_title': page_title,
+            'page_id': page_id,
+            'page_url': page_url,
+            'wikitext': wikitext,
+            'origin_storage_id': origin_filename,
+            'processed_storage_id': processed_filename,
+        }
     }
 
 
@@ -96,6 +98,8 @@ def work(processor):
 
 
 __all__ = [
+    'BASE_DIR',
+    'DATA_SET',
     'get_folders',
     'work',
 ]

@@ -1,11 +1,13 @@
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
+from pymediainfo import MediaInfo
 from scipy.spatial import ConvexHull
 import base64
 import cv2
 import json
 import math
 import numpy
+import os
 
 
 ASCII = 'ascii'
@@ -252,7 +254,9 @@ def lossless_rotate_angle(angle):
     return angle if abs(angle) > 0 else 0
 
 
-def write_image(data, filename, format=None, invert=True):
+def write_image(data, filename, format=None, invert=True, create_dir=True):
+    if create_dir:
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
     with_color = len(data.shape) == 3
     img = invert_color(data) if invert and with_color else data
     return cv2.imwrite(filename, img) if format is None \
@@ -267,7 +271,9 @@ def read_json(filename):
     return json.load(read_file(filename))
 
 
-def write_file(data, filename, encoding='utf8'):
+def write_file(data, filename, encoding='utf8', create_dir=True):
+    if create_dir:
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
     with open(filename, 'w+', encoding=encoding) as file:
         file.write(data)
 
@@ -334,6 +340,13 @@ def get_hull_by_points(points, img=None, background=COLOR_WHITE, color=COLOR_BLA
 #             result[y: y + h, x:x + w, c] + alpha_overlay * overlay[0:h, 0:w, c]
 #     return result
 
+# use pymediainfo to detect file format
+
+
+def inspect_file(file):
+    media_info = MediaInfo.parse(file)
+    return media_info.to_data()
+
 
 # initialize HEIF support
 register_heif_opener()
@@ -353,6 +366,7 @@ __all__ = [
     'get_color',
     'get_hull_by_points',
     'init_image',
+    'inspect_file',
     'invert_color',
     'json_dumps',
     'lossless_rotate_angle',

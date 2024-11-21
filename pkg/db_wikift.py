@@ -5,7 +5,6 @@ fields = [
     FieldId(),
     FieldVarchar('url'),
     FieldVarchar('hash', 64),
-    FieldVarchar('filename'),
     FieldVarchar('title'),
     FieldVarchar('parsed_title'),
     FieldVarchar('description'),
@@ -18,7 +17,11 @@ fields = [
     FieldVarchar('wikitext'),
     FieldVector('vector', dim=768),
     FieldVarchar('origin_storage_id'),
+    FieldVarchar('origin_width'),
+    FieldVarchar('origin_height'),
     FieldVarchar('processed_storage_id'),
+    FieldVarchar('processed_width'),
+    FieldVarchar('processed_height'),
     FieldFloat('aspect_ratio')
 ]
 
