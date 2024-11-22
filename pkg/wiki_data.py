@@ -14,7 +14,7 @@ def calculate_sha256(url):
 
 def get_folders():
     results = []
-    folders = os.listdir(os.path.join(BASE_DIR, DATA_SET))
+    folders = sorted(os.listdir(os.path.join(BASE_DIR, DATA_SET)))
     for folder in folders:
         if folder == '.DS_Store':
             continue
@@ -80,9 +80,12 @@ def merge_meta(meta, wiki):
     }
 
 
+last_finished = 0
+
+
 def work(processor):
     folders = get_folders()
-    success_count, failed_count = 0, 0
+    total_count, success_count, failed_count = 0, 0, 0
     for folder in folders:
         wiki = json.loads(json.load(open(
             os.path.join(BASE_DIR, DATA_SET, folder, 'text.json')
@@ -91,7 +94,11 @@ def work(processor):
             os.path.join(BASE_DIR, DATA_SET, folder, 'img', 'meta.json')
         )))
         for meta in metas['img_meta']:
+            total_count += 1
+            if total_count < last_finished:
+                continue
             mt_res = merge_meta(meta, wiki)
+            print(f"Processing: {total_count}")
             if mt_res is None:
                 failed_count += 1
                 continue
@@ -101,7 +108,7 @@ def work(processor):
                 continue
             success_count += 1
     return {
-        'total': success_count + failed_count,
+        'total': total_count,
         'success': success_count,
         'failed': failed_count,
     }

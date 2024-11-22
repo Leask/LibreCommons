@@ -11,7 +11,11 @@ def process(file):
     isp_res = inspect_file(file)
     match isp_res['tracks'][0]['format']:
         case 'JPEG' | 'PNG' | 'GIF':
-            processed_image = origin_image = read_image(file)
+            try:
+                processed_image = origin_image = read_image(file)
+            except Exception as e:
+                print(f'Failed to read image: {e}')
+                return None
             processed_width = origin_width = isp_res['tracks'][1]['width']
             processed_height = origin_height = isp_res['tracks'][1]['height']
             aspect_ratio = origin_width / origin_height
@@ -43,6 +47,9 @@ def process(file):
                     'processed_width': processed_width,
                 }
             }
+        case 'MPEG Audio':
+            print('Unsupported format: MPEG Audio, dropped.')
+            return None
         case _:
             print('Unsupported format:')
             print(isp_res)

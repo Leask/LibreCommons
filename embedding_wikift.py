@@ -18,7 +18,7 @@ images = []
 
 
 def run_embedding(force=False):
-    if force == True or len(images) >= BATCH_SIZE:
+    if (force == True or len(images) >= BATCH_SIZE) and len(images) > 0:
         print('Embedding images...')
         end_res = encode([img['image'] for img in images])
         metas = []
