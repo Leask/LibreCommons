@@ -33,8 +33,8 @@
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.032.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/032/
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.033.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/033/
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.034.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/034/
-img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.035.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/035/
-img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.036.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/036/
+# img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.035.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/035/
+# img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.036.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/036/
 img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.037.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/037/
 img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.038.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/038/
 img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.039.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/039/
