@@ -1,9 +1,11 @@
+from db import client, COLLECTION_NAME
 from hatchet import hatchet
 from lib.utilitas import download, json_dumps, sha256
-from db import client, COLLECTION_NAME
 import boto3
+import numpy
 import os
 import tempfile
+
 
 S3_BUCKET = 'testing-01'
 S3_ENDPOINT = os.getenv('S3_ENDPOINT', 'http://100.126.253.54:8333')
@@ -39,7 +41,7 @@ class DatasetFetchWorkflow:
                     'url': meta_item['image_url'],
                     'caption': meta_item['long_caption'],
                     'hash': url_hash,
-                    'vector': [],
+                    'vector': numpy.zeros(768).tolist(),
                     'origin_hash': meta_item['hash'],
                     'origin_width': meta_item['width'],
                     'origin_height': meta_item['height'],

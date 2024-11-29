@@ -10,6 +10,7 @@ fields = [
     FieldVector('vector', dim=768),
     FieldInt64('origin_width'),
     FieldInt64('origin_height'),
+    FieldVarchar('origin_storage_id'),
     FieldVarchar('processed_storage_id'),
     FieldInt64('processed_width'),
     FieldInt64('processed_height'),
