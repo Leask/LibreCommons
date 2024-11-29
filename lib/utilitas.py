@@ -4,6 +4,7 @@ from pymediainfo import MediaInfo
 from scipy.spatial import ConvexHull
 import base64
 import cv2
+import hashlib
 import json
 import math
 import numpy
@@ -348,6 +349,10 @@ def inspect_file(file):
     return media_info.to_data()
 
 
+def sha256(url):
+    return hashlib.sha256(url.encode('utf-8')).hexdigest()
+
+
 # initialize HEIF support
 register_heif_opener()
 
@@ -376,6 +381,7 @@ __all__ = [
     'reshape_image',
     'resize_image',
     'rotate_image',
+    'sha256',
     'tweak_mask',
     'write_file',
     'write_image',

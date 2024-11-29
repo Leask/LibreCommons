@@ -16,5 +16,10 @@
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.075.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/075/
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.076.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/076/
 # img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.077.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/077/
-img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.078.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/078/
-img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.079.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/079/
+# img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.078.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/078/
+# img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.079.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/079/
+img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.055.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/055/
+img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.056.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/056/
+img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.057.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/057/
+img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.058.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/058/
+img2dataset download --url_list /Volumes/Ann/T/PD12M/metadata/pd12m.059.parquet --input_format parquet --url_col url --caption_col caption --resize_mode no --output_folder /Volumes/Ann/T/download/pd12m/059/
