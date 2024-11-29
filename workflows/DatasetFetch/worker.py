@@ -56,7 +56,8 @@ class DatasetFetchWorkflow:
     @hatchet.step(parents=['download_data'], timeout='10m')
     def process_data(self, context):
         previous_result = context.step_output(step='download_data')
-        print(f"🔥 Batch inserting {len(previous_result['meta_items'])} meta into database...")
+        print(f"🔥 Batch inserting {len(previous_result['meta_items'])} "
+              + "meta into database...")
         try:
             client.insert(
                 collection_name=COLLECTION_NAME,
