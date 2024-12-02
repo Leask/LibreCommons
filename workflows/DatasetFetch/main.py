@@ -1,5 +1,5 @@
 from hatchet import hatchet
-from lib.parse_meta import meta
+from lib.meta import meta
 from lib.utilitas import json_dumps
 import os
 

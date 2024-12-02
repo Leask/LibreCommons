@@ -1,4 +1,4 @@
-from lib.db import client, COLLECTION_NAME
+from lib.db_vintage450k import client, COLLECTION_NAME
 from hatchet import hatchet
 from lib.utilitas import download, json_dumps, sha256
 import boto3
