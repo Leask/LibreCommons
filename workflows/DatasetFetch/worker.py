@@ -1,5 +1,5 @@
-from lib.db_vintage450k import client, COLLECTION_NAME
-from hatchet import hatchet
+from ext.vintage450k import client, COLLECTION_NAME
+from lib.hatchet import hatchet
 from lib.utilitas import download, json_dumps, sha256
 import boto3
 import numpy
@@ -7,8 +7,8 @@ import os
 import tempfile
 
 
-S3_BUCKET = 'testing-01'
-S3_ENDPOINT = os.getenv('S3_ENDPOINT', 'http://100.126.253.54:8333')
+S3_BUCKET = os.getenv('testing-01')
+S3_ENDPOINT = os.getenv('S3_ENDPOINT')
 
 s3 = boto3.client('s3', endpoint_url=S3_ENDPOINT)
 
@@ -71,7 +71,7 @@ class DatasetFetchWorkflow:
         return {'meta_items': previous_result['meta_items']}
 
 
-if __name__ == '__main__':
+def run_worker():
     worker = hatchet.worker('DatasetFetch')
     worker.register_workflow(DatasetFetchWorkflow())
     worker.start()

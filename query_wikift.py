@@ -1,8 +1,8 @@
 from lib.embedding import BATCH_SIZE, encode
 # from lib.preprocess import process
 from lib.utilitas import write_image
-from lib.db_wikift import client, COLLECTION_NAME
-from lib.data_wiki import BASE_DIR, DATA_SET, get_folders, work
+from pkg.ext_wikift import client, COLLECTION_NAME
+from pkg.data_wiki import BASE_DIR, DATA_SET, get_folders, work
 import os
 
 res = client.query(
