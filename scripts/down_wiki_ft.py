@@ -1,13 +1,11 @@
+from bs4 import BeautifulSoup
 from concurrent.futures import as_completed, ThreadPoolExecutor
 from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient
 from queue import Queue
-import csv
 import hashlib
-from bs4 import BeautifulSoup
+import json
 import os
 import requests
-import sys
-import json
 
 
 def calculate_sha256(url):
