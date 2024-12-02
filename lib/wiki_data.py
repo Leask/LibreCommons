@@ -1,4 +1,4 @@
-from pkg.db_wikift import client, COLLECTION_NAME
+from lib.db_wikift import client, COLLECTION_NAME
 import hashlib
 import json
 import os

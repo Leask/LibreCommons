@@ -9,6 +9,8 @@ import json
 import math
 import numpy
 import os
+import requests
+import tempfile
 
 
 ASCII = 'ascii'
@@ -16,6 +18,11 @@ COLOR_BLACK = (0, 0, 0)
 COLOR_WHITE = (255, 255, 255)
 IMG_EXTS = 'jpg|jpeg|png|heif|heifs|heic|heics|avci|avcs|avif|hif|tiff|tif|webp|mask'
 ELLIPSE_3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+    + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
+}
 
 
 class NumpyEncoder(json.JSONEncoder):
@@ -353,6 +360,30 @@ def sha256(url):
     return hashlib.sha256(url.encode('utf-8')).hexdigest()
 
 
+def download(url, filename=None, suffix=None, timeout=(1, 10)):  # (connect, download)
+    if not url:
+        raise ValueError('URL is required.')
+    hash = sha256(url)
+    if not filename:
+        filename = os.path.join(
+            tempfile.gettempdir(), 'utilitas',
+            f'{hash}' + (f'.{suffix}' if suffix else '')
+        )
+    folder = os.path.dirname(filename)
+    os.makedirs(folder, exist_ok=True)
+    try:
+        response = requests.get(
+            url, stream=True, timeout=timeout, headers=HEADERS)
+        response.raise_for_status()  # Raise an HTTPError for bad responses (4xx and 5xx)
+        # Save file to the directory
+        with open(filename, 'wb') as file:
+            for chunk in response.iter_content(chunk_size=8192):
+                file.write(chunk)
+        return filename
+    except Exception as e:
+        raise RuntimeError(f"Download failed '{url}': {e}")
+
+
 # initialize HEIF support
 register_heif_opener()
 
@@ -367,6 +398,7 @@ __all__ = [
     'base64_bytes_encode',
     'base64_numpy16_decode',
     'base64_numpy16_encode',
+    'download',
     'get_2d_distance',
     'get_color',
     'get_hull_by_points',
