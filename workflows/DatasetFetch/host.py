@@ -6,9 +6,9 @@ DATASET = 'vintage-450k'
 META_FILE = '/Volumes/Ann/T/vintage-450k.parquet'
 
 last_item = 0
-batch_size = 10
+batch_size = 100
 buffer = []
-limit = 10
+limit = 0
 
 
 def trigger(meta_items):
