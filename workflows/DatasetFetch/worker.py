@@ -5,6 +5,15 @@ from lib.utilitas import download, json_dumps, sha256
 import os
 import tempfile
 
+ACCEPTED_DATASETS = ['vintage-450k']
+
+
+def check_dataset(dataset):
+    if dataset not in ACCEPTED_DATASETS:
+        print(f'Invalid dataset: {dataset}')
+        return False
+    return True
+
 
 @hatchet.workflow(name='DatasetFetch', schedule_timeout='30m', on_events=['dataset:fetch'])
 class DatasetFetchWorkflow:
@@ -13,6 +22,8 @@ class DatasetFetchWorkflow:
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
         args = context.workflow_input()
+        if not check_dataset(args['dataset']):
+            return {'dataset': args['dataset'], 'meta_items': []}
         ext = get_ext(args['dataset'])
         meta_items = args['meta_items'] if type(args['meta_items']) == list \
             else [args['meta_items']]
@@ -20,7 +31,10 @@ class DatasetFetchWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta_item in meta_items:
-            print(f"✨ Processing url: {meta_item['image_url']}")
+            row_snapshot = meta_item.get('url') \
+                or meta_item.get('image_url') \
+                or f'{json_dumps(meta_item)[:100]}...'
+            print(f"✨ Processing url: {row_snapshot}")
             res_mm = ext.map_meta(meta_item)
             s3_key, meta = res_mm['s3_key'], res_mm['meta']
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
@@ -31,7 +45,7 @@ class DatasetFetchWorkflow:
                 print(f"Uploaded to S3: {meta['origin_storage_id']}")
                 results.append(meta)
             except Exception as e:
-                print(f"Error handling {meta_item['image_url']}: {e}")
+                print(f"Error handling {row_snapshot}: {e}")
         return {
             'dataset': args['dataset'],
             'meta_items': results,
@@ -39,18 +53,20 @@ class DatasetFetchWorkflow:
 
     @hatchet.step(parents=['download_data'], timeout='10m')
     def process_data(self, context):
-        previous_result = context.step_output(step='download_data')
-        print(f"🔥 Batch inserting {len(previous_result['meta_items'])} "
+        args = context.step_output(step='download_data')
+        if not check_dataset(args['dataset']):
+            return {'dataset': args['dataset'], 'meta_items': []}
+        print(f"🔥 Batch inserting {len(args['meta_items'])} "
               + "meta into database...")
-        ext = get_ext(previous_result['dataset'])
+        ext = get_ext(args['dataset'])
         try:
-            ext.insert(previous_result['meta_items'])
+            ext.insert(args['meta_items'])
             print('👌 Done!')
         except Exception as e:
             print(f'Error handling meta: {e}')
         return {
-            'dataset': previous_result['dataset'],
-            'meta_items': previous_result['meta_items'],
+            'dataset': args['dataset'],
+            'meta_items': args['meta_items'],
         }
 
 

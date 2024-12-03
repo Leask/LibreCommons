@@ -51,7 +51,7 @@ def run_host():
                 print(f"Skipping existing: {row_snapshot}")
                 continue
             print(f"Processing row {index}: {row_snapshot}")
-            print(row)
+            # print(row)
             buffer.append(row)
             if len(buffer) >= batch_size:
                 trigger(buffer)
