@@ -40,6 +40,11 @@ def exists(row):
 
 def map_meta(meta):
     hash = sha256(meta['image_url'])
+    ratio = 0
+    try:
+        ratio = int(meta['width']) / int(meta['height'])
+    except Exception as e:
+        pass
     return {
         's3_key': os.path.join(DATASET, f'{hash}.jpg'),
         'meta': {
@@ -54,7 +59,7 @@ def map_meta(meta):
             'processed_storage_id': '',
             'processed_width': 0,
             'processed_height': 0,
-            'aspect_ratio': meta['width'] / meta['height'],
+            'aspect_ratio': ratio,
         }
     }
 
