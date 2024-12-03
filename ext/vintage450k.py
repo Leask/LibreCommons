@@ -29,7 +29,9 @@ res_init = init(COLLECTION_NAME, FIELDS, DESCRIPTION, [{
     'type': 'HNSW', 'params': HNSW_PARAMS,
 }])
 
-client, insert = res_init['client'], res_init['insert']
+client, insert, query, hash_exists, url_exists = \
+    res_init['client'], res_init['insert'], res_init['query'], \
+    res_init['hash_exists'], res_init['url_exists']
 
 
 def map_meta(meta):
@@ -55,6 +57,9 @@ def map_meta(meta):
 
 __all__ = [
     'client',
+    'hash_exists',
     'insert',
     'map_meta',
+    'query',
+    'url_exists',
 ]

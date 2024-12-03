@@ -13,7 +13,7 @@ class DatasetFetchWorkflow:
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
         args = context.workflow_input()
-        [_, _, map_meta] = get_ext(args['dataset'])
+        ext = get_ext(args['dataset'])
         meta_items = args['meta_items'] if type(args['meta_items']) == list \
             else [args['meta_items']]
         task_hash = sha256(json_dumps(meta_items))
@@ -21,7 +21,7 @@ class DatasetFetchWorkflow:
         results = []
         for meta_item in meta_items:
             print(f"✨ Processing url: {meta_item['image_url']}")
-            res_mm = map_meta(meta_item)
+            res_mm = ext.map_meta(meta_item)
             s3_key, meta = res_mm['s3_key'], res_mm['meta']
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
@@ -42,9 +42,9 @@ class DatasetFetchWorkflow:
         previous_result = context.step_output(step='download_data')
         print(f"🔥 Batch inserting {len(previous_result['meta_items'])} "
               + "meta into database...")
-        [_, insert, _] = get_ext(previous_result['dataset'])
+        ext = get_ext(previous_result['dataset'])
         try:
-            insert(previous_result['meta_items'])
+            ext.insert(previous_result['meta_items'])
             print('👌 Done!')
         except Exception as e:
             print(f'Error handling meta: {e}')

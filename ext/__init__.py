@@ -1,10 +1,10 @@
 def get_ext(type):
     if type == 'vintage-450k':
-        from .vintage450k import client, insert, map_meta
-        return client, insert, map_meta
+        from . import vintage450k
+        return vintage450k
     elif type == 'wikift':
-        from .ext_wikift import client, insert, map_meta
-        return client, insert, map_meta
+        from . import ext_wikift
+        return ext_wikift
     else:
         raise ValueError(f'Invalid EXT type: {type}')
 

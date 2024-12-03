@@ -1,6 +1,8 @@
+from lib.utilitas import sha256
 from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient, \
     utility
 import os
+
 
 HNSW_PARAMS = {'M': 16, 'efConstruction': 200}
 SERVER_HOST = os.getenv('MILVUS_ENDPOINT')
@@ -43,6 +45,16 @@ def init(collection_name, fields, description='', indexes=[]):
             data = [data]
         return client.insert(collection_name=collection_name, data=data)
 
+    def query(**kwargs):
+        return client.query(collection_name, **kwargs)
+
+    def hash_exists(hash):
+        res = query(filter=f"hash == '{hash}'", output_fields=["hash"])
+        return len(res) > 0
+
+    def url_exists(url):
+        return hash_exists(sha256(url))
+
     if not client:
         client = connect(SERVER_HOST)
     if not client.has_collection(collection_name):
@@ -67,6 +79,9 @@ def init(collection_name, fields, description='', indexes=[]):
     return {
         'client': client,
         'insert': insert,
+        'query': query,
+        'hash_exists': hash_exists,
+        'url_exists': url_exists,
     }
 
 
