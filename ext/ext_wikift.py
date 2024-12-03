@@ -1,3 +1,5 @@
+# @todo: this file needs to upgrade!
+
 from lib.milvus import CollectionSchema, connect, FieldId, FieldVarchar, \
     FieldVector, FieldInt64, FieldFloat, HNSW_PARAMS, prepare_index_params
 from lib.utilitas import sha256

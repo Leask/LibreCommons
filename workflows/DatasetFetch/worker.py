@@ -1,16 +1,9 @@
-from ext.vintage450k import client, COLLECTION_NAME
+from ext import get_ext
 from lib.hatchet import hatchet
+from lib.s_three import upload_file
 from lib.utilitas import download, json_dumps, sha256
-import boto3
-import numpy
 import os
 import tempfile
-
-
-S3_BUCKET = os.getenv('testing-01')
-S3_ENDPOINT = os.getenv('S3_ENDPOINT')
-
-s3 = boto3.client('s3', endpoint_url=S3_ENDPOINT)
 
 
 @hatchet.workflow(name='DatasetFetch', schedule_timeout='30m', on_events=['dataset:fetch'])
@@ -20,55 +13,45 @@ class DatasetFetchWorkflow:
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
         args = context.workflow_input()
-        meta_items = args['meta_items']
-        dataset = args['dataset']
+        [_, _, map_meta] = get_ext(args['dataset'])
+        meta_items = args['meta_items'] if type(args['meta_items']) == list \
+            else [args['meta_items']]
         task_hash = sha256(json_dumps(meta_items))
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta_item in meta_items:
-            url = meta_item['image_url']
-            url_hash = sha256(url)
-            print(f'✨ Processing url: {url}')
-            filename = os.path.join(temp_path.name, f'{url_hash}.jpg')
+            print(f"✨ Processing url: {meta_item['image_url']}")
+            res_mm = map_meta(meta_item)
+            s3_key, meta = res_mm['s3_key'], res_mm['meta']
+            filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
-                meta_item['filename'] = download(url, filename)
-                print(f'Downloaded {url} to: {filename}')
-                s3_key = os.path.join(dataset, f'{url_hash}.jpg')
-                s3.upload_file(filename, S3_BUCKET, s3_key)
-                meta_item['s3_url'] = f's3://{S3_BUCKET}/{s3_key}'
-                print(f"Uploaded to S3: {meta_item['s3_url']}")
-                results.append({
-                    'url': meta_item['image_url'],
-                    'caption': meta_item['long_caption'],
-                    'hash': url_hash,
-                    'vector': numpy.zeros(768).tolist(),
-                    'origin_hash': meta_item['hash'],
-                    'origin_width': meta_item['width'],
-                    'origin_height': meta_item['height'],
-                    'origin_storage_id': meta_item['s3_url'],
-                    'processed_storage_id': '',
-                    'processed_width': 0,
-                    'processed_height': 0,
-                    'aspect_ratio': meta_item['width'] / meta_item['height'],
-                })
+                download(meta['url'], filename)
+                print(f"Downloaded {meta['url']} to: {filename}")
+                meta['origin_storage_id'] = upload_file(filename, s3_key)
+                print(f"Uploaded to S3: {meta['origin_storage_id']}")
+                results.append(meta)
             except Exception as e:
-                print(f'Error handling {url}: {e}')
-        return {'meta_items': results}
+                print(f"Error handling {meta_item['image_url']}: {e}")
+        return {
+            'dataset': args['dataset'],
+            'meta_items': results,
+        }
 
     @hatchet.step(parents=['download_data'], timeout='10m')
     def process_data(self, context):
         previous_result = context.step_output(step='download_data')
         print(f"🔥 Batch inserting {len(previous_result['meta_items'])} "
               + "meta into database...")
+        [_, insert, _] = get_ext(previous_result['dataset'])
         try:
-            client.insert(
-                collection_name=COLLECTION_NAME,
-                data=previous_result['meta_items']
-            )
+            insert(previous_result['meta_items'])
             print('👌 Done!')
         except Exception as e:
             print(f'Error handling meta: {e}')
-        return {'meta_items': previous_result['meta_items']}
+        return {
+            'dataset': previous_result['dataset'],
+            'meta_items': previous_result['meta_items'],
+        }
 
 
 def run_worker():

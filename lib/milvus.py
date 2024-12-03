@@ -1,10 +1,12 @@
 from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient, \
     utility
-
+import os
 
 HNSW_PARAMS = {'M': 16, 'efConstruction': 200}
+SERVER_HOST = os.getenv('MILVUS_ENDPOINT')
 
 prepare_index_params = MilvusClient.prepare_index_params
+client = None
 
 
 def FieldId(name='id'):
@@ -29,8 +31,43 @@ def FieldFloat(name):
     return FieldSchema(name=name, dtype=DataType.FLOAT)
 
 
-def connect(host):
+def connect(host=SERVER_HOST):
     return MilvusClient(host)
+
+
+def init(collection_name, fields, description='', indexes=[]):
+    global client
+
+    def insert(data):
+        if type(data) is not list:
+            data = [data]
+        return client.insert(collection_name=collection_name, data=data)
+
+    if not client:
+        client = connect(SERVER_HOST)
+    if not client.has_collection(collection_name):
+        schema = CollectionSchema(fields, description=description)
+        client.create_collection(
+            collection_name=collection_name,
+            schema=schema,
+            enable_dynamic_field=True,
+        )
+    if len(indexes) > 0:
+        index_params = prepare_index_params()
+        for index in indexes:
+            index_params.add_index(
+                field_name=index['field'],
+                metric_type=index['metric'],
+                index_type=index['type'],
+                params=HNSW_PARAMS if index.get('params') is None
+                else index['params'],
+            )
+        client.create_index(collection_name, index_params)
+    client.load_collection(collection_name)
+    return {
+        'client': client,
+        'insert': insert,
+    }
 
 
 __all__ = [
