@@ -290,8 +290,23 @@ def write_json(data, filename):
     return write_file(json_dumps(data), filename)
 
 
-def json_dumps(data,  indent=4, sort_keys=True, cls=NumpyEncoder):
-    return json.dumps(data, indent=indent, sort_keys=sort_keys, cls=cls)
+def json_dumps(data,  indent=4, sort_keys=True, cls=NumpyEncoder, compact=True):
+    """
+    Dump data to JSON string
+    Args:
+        data: Data to serialize
+        indent: Indentation level (None for single line)
+        sort_keys: Sort dictionary keys
+        cls: JSON encoder class
+        compact: If True, outputs single line
+    """
+    return json.dumps(
+        data,
+        indent=None if compact else indent,
+        sort_keys=sort_keys,
+        cls=cls,
+        separators=(',', ':') if compact else None
+    )
 
 
 def base64_bytes_encode(bytes):

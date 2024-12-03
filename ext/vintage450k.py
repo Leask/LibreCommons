@@ -34,6 +34,10 @@ client, insert, query, hash_exists, url_exists = \
     res_init['hash_exists'], res_init['url_exists']
 
 
+def exists(row):
+    return url_exists(row['image_url'])
+
+
 def map_meta(meta):
     hash = sha256(meta['image_url'])
     return {
@@ -57,6 +61,7 @@ def map_meta(meta):
 
 __all__ = [
     'client',
+    'exists',
     'hash_exists',
     'insert',
     'map_meta',

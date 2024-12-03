@@ -1,12 +1,13 @@
 from ext import get_ext
 from lib.hatchet import hatchet
 from lib.meta import parse_parquet
+from lib.utilitas import json_dumps
 import os
 
 DATASET = 'vintage-450k'
 META_PATH = '/Volumes/Ann/T/vintage-450k.parquet'
 # DATASET = 'VTSNLP'
-# META_PATH = ''
+# META_PATH = '/Volumes/Ann/T/VTSNLP'
 
 last_item = 0
 batch_size = 100
@@ -42,12 +43,15 @@ def run_host():
             raise ValueError(f'Unsupported file format: {meta_file}')
         for index, row in meta_items:
             i += 1
-            if ext.url_exists(row['image_url']):
-                print(f"Skipping existing url: {row['image_url']}")
-                continue
             row = row.to_dict()
-            print(f"Processing row {index}: {row['image_url']}")
-            # print(row)
+            row_snapshot = row.get('url') \
+                or row.get('image_url') \
+                or f'{json_dumps(row)[:100]}...'
+            if ext.exists(row):
+                print(f"Skipping existing: {row_snapshot}")
+                continue
+            print(f"Processing row {index}: {row_snapshot}")
+            print(row)
             buffer.append(row)
             if len(buffer) >= batch_size:
                 trigger(buffer)
