@@ -6,8 +6,6 @@ import os
 
 DATASET = 'vintage-450k'
 META_PATH = '/Volumes/Ann/T/vintage-450k.parquet'
-# DATASET = 'VTSNLP'
-# META_PATH = '/Volumes/Ann/T/VTSNLP'
 
 last_item = 0
 batch_size = 100

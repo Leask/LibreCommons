@@ -53,7 +53,7 @@ def map_meta(meta):
             'caption': meta['long_caption'],
             'hash': hash,
             'vector': numpy.zeros(768).tolist(),
-            'origin_hash': meta['hash'],
+            'origin_hash': '' if meta['hash'] is None else meta['hash'][0:8],
             'origin_width': meta['width'],
             'origin_height': meta['height'],
             'origin_storage_id': '',
