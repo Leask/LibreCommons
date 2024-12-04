@@ -4,6 +4,7 @@ from lib.utilitas import sha256
 import numpy
 import os
 
+# https://huggingface.co/datasets/SilentAntagonist/vintage-photography-450k-high-quality-captions
 DATASET = 'vintage-450k'
 COLLECTION_NAME = 'vintage_450k'
 DESCRIPTION = 'Vintage_450k images.'
