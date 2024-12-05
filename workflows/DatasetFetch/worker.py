@@ -43,22 +43,22 @@ class DatasetFetchWorkflow:
             row_snapshot = meta_item.get('url') \
                 or meta_item.get('image_url') \
                 or f'{json_dumps(meta_item)[:100]}...'
-            print(f"✨ Processing url: {row_snapshot}")
+            context.log(f"✨ Processing url: {row_snapshot}")
             res_mm = ext.map_meta(meta_item)
             s3_key, meta = res_mm['s3_key'], res_mm['meta']
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
                 download(meta['url'], filename)
-                print(f"Downloaded {meta['url']} to: {filename}")
+                context.log(f"Downloaded {meta['url']} to: {filename}")
                 meta['origin_storage_id'] = upload_file(filename, s3_key)
-                print(f"Uploaded to S3: {meta['origin_storage_id']}")
+                context.log(f"Uploaded to S3: {meta['origin_storage_id']}")
                 ext.insert(meta)
-                print(f"🔥 Inserted meta: {row_snapshot}")
+                context.log(f"🔥 Inserted meta: {row_snapshot}")
             except Exception as e:
-                print(f"❌ Error handling {row_snapshot}: {e}")
+                context.log(f"❌ Error handling {row_snapshot}: {e}")
                 continue
             results.append(meta)
-        print('👌 Done!')
+        context.log('👌 Done!')
         return {
             'dataset': args['dataset'],
             'meta_items': results,
