@@ -1,21 +1,22 @@
 from ext import get_ext
-from lib.hatchet import ConcurrencyExpression, ConcurrencyLimitStrategy, hatchet
+from lib.hatchet import ConcurrencyExpression, ConcurrencyLimitStrategy, hatchet, logs
 from lib.s_three import upload_file
 from lib.utilitas import download, json_dumps, sha256
 import os
 import tempfile
+import uuid
 
 ACCEPTED_DATASETS = ['vintage-450k']
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 
 # https://docs.hatchet.run/home/features/timeouts
-SCHEDULE_TIMEOUT = '365d'
+SCHEDULE_TIMEOUT = f'{365 * 24}h'
 STEP_TIMEOUT = '3m'
 STEP_RETRIES = 3
 
 # https://docs.hatchet.run/home/features/concurrency/round-robin
-LIMIT_EXPRESSION = 'input.group'
+LIMIT_EXPRESSION = 'input.dataset'
 LIMIT_STRATEGY = ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN
 RUN_LIMIT = 500
 
@@ -37,6 +38,12 @@ def check_dataset(dataset):
 class DatasetFetchWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
     def download_data(self, context):
+
+        task_id = uuid.uuid4()
+
+        def log(msg, task_id=task_id):
+            return logs(context, msg, task_id)
+
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
         args = context.workflow_input()
@@ -52,22 +59,22 @@ class DatasetFetchWorkflow:
             row_snapshot = meta_item.get('url') \
                 or meta_item.get('image_url') \
                 or f'{json_dumps(meta_item)[:100]}...'
-            context.log(f"✨ Processing url: {row_snapshot}")
+            log(f"✨ Processing url: {row_snapshot}")
             res_mm = ext.map_meta(meta_item)
             s3_key, meta = res_mm['s3_key'], res_mm['meta']
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
                 download(meta['url'], filename)
-                context.log(f"Downloaded {meta['url']} to: {filename}")
+                log(f"Downloaded {meta['url']} to: {filename}")
                 meta['origin_storage_id'] = upload_file(filename, s3_key)
-                context.log(f"Uploaded to S3: {meta['origin_storage_id']}")
+                log(f"Uploaded to S3: {meta['origin_storage_id']}")
                 ext.insert(meta)
-                context.log(f"🔥 Inserted meta: {row_snapshot}")
+                log(f"🔥 Inserted meta: {row_snapshot}")
             except Exception as e:
-                context.log(f"❌ Error handling {row_snapshot}: {e}")
+                log(f"❌ Error handling {row_snapshot}: {e}")
                 continue
             results.append(meta)
-        context.log('👌 Done!')
+        log('👌 Done!')
         return {
             'dataset': args['dataset'],
             'meta_items': results,
