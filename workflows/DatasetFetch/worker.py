@@ -1,5 +1,5 @@
 from ext import get_ext
-from lib.hatchet import hatchet
+from lib.hatchet import ConcurrencyExpression, ConcurrencyLimitStrategy, hatchet
 from lib.s_three import upload_file
 from lib.utilitas import download, json_dumps, sha256
 import os
@@ -8,10 +8,16 @@ import tempfile
 ACCEPTED_DATASETS = ['vintage-450k']
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
-RUN_LIMIT = 500
-WORKFLOW_TIMEOUT = '3m'
+
+# https://docs.hatchet.run/home/features/timeouts
+SCHEDULE_TIMEOUT = '365d'
 STEP_TIMEOUT = '3m'
 STEP_RETRIES = 3
+
+# https://docs.hatchet.run/home/features/concurrency/round-robin
+LIMIT_EXPRESSION = 'input.group'
+LIMIT_STRATEGY = ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN
+RUN_LIMIT = 500
 
 
 def check_dataset(dataset):
@@ -22,8 +28,11 @@ def check_dataset(dataset):
 
 
 @hatchet.workflow(
-    name=WORKFLOW, schedule_timeout=WORKFLOW_TIMEOUT,
-    on_events=['dataset:fetch']
+    name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
+    on_events=['dataset:fetch'], concurrency=ConcurrencyExpression(
+        expression=LIMIT_EXPRESSION, limit_strategy=LIMIT_STRATEGY,
+        max_runs=RUN_LIMIT,
+    )
 )
 class DatasetFetchWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
