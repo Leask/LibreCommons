@@ -6,6 +6,12 @@ import os
 import tempfile
 
 ACCEPTED_DATASETS = ['vintage-450k']
+WORKFLOW = 'DatasetFetch'
+WORKER = 'DatasetFetch'
+RUN_LIMIT = 500
+WORKFLOW_TIMEOUT = '3m'
+STEP_TIMEOUT = '3m'
+STEP_RETRIES = 3
 
 
 def check_dataset(dataset):
@@ -15,9 +21,12 @@ def check_dataset(dataset):
     return True
 
 
-@hatchet.workflow(name='DatasetFetch', schedule_timeout='30m', on_events=['dataset:fetch'])
+@hatchet.workflow(
+    name=WORKFLOW, schedule_timeout=WORKFLOW_TIMEOUT,
+    on_events=['dataset:fetch']
+)
 class DatasetFetchWorkflow:
-    @hatchet.step(timeout='10m')  # retries=3
+    @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
     def download_data(self, context):
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
@@ -57,6 +66,6 @@ class DatasetFetchWorkflow:
 
 
 def run_worker():
-    worker = hatchet.worker('DatasetFetch')
+    worker = hatchet.worker(WORKER, max_runs=RUN_LIMIT)
     worker.register_workflow(DatasetFetchWorkflow())
     worker.start()
