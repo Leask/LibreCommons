@@ -43,30 +43,16 @@ class DatasetFetchWorkflow:
                 print(f"Downloaded {meta['url']} to: {filename}")
                 meta['origin_storage_id'] = upload_file(filename, s3_key)
                 print(f"Uploaded to S3: {meta['origin_storage_id']}")
-                results.append(meta)
+                ext.insert(meta)
+                print(f"🔥 Inserted meta: {row_snapshot}")
             except Exception as e:
-                print(f"Error handling {row_snapshot}: {e}")
+                print(f"❌ Error handling {row_snapshot}: {e}")
+                continue
+            results.append(meta)
+        print('👌 Done!')
         return {
             'dataset': args['dataset'],
             'meta_items': results,
-        }
-
-    @hatchet.step(parents=['download_data'], timeout='10m')
-    def process_data(self, context):
-        args = context.step_output(step='download_data')
-        if not check_dataset(args['dataset']):
-            return {'dataset': args['dataset'], 'meta_items': []}
-        print(f"🔥 Batch inserting {len(args['meta_items'])} "
-              + "meta into database...")
-        ext = get_ext(args['dataset'])
-        try:
-            ext.insert(args['meta_items'])
-            print('👌 Done!')
-        except Exception as e:
-            print(f'Error handling meta: {e}')
-        return {
-            'dataset': args['dataset'],
-            'meta_items': args['meta_items'],
         }
 
 

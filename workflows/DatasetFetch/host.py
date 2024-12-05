@@ -8,7 +8,7 @@ DATASET = 'vintage-450k'
 META_PATH = '/Volumes/Ann/T/vintage-450k.parquet'
 
 last_item = 0
-batch_size = 100
+batch_size = 1
 buffer = []
 limit = 0
 
