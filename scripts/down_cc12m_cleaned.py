@@ -28,8 +28,12 @@ def download_file(url, filename, hash_value, timeout=(1, 3)):
         # Create directory structure based on hash value
         dir1 = hash_value[:2]
         dir2 = hash_value[2:4]
-        try_dir = os.path.join('download', 'cc12m', dir1, dir2)
-        save_dir = os.path.join('download', collection_name, dir1, dir2)
+        try_dir = os.path.join(
+            '/Volumes/Ann/Datasets/download', 'cc12m', dir1, dir2
+        )
+        save_dir = os.path.join(
+            '/Volumes/Ann/Datasets/download', collection_name, dir1, dir2
+        )
         os.makedirs(save_dir, exist_ok=True)
         # Save file to the directory
         try_path = os.path.join(try_dir, filename)
@@ -91,7 +95,9 @@ def process_row(row):
 collection_name = "cc12m_cleaned"
 
 # Init Milvus client
-client = MilvusClient(f"{collection_name}.db")
+client = MilvusClient(os.path.join(
+    '/Volumes/Ann/Datasets/meta', collection_name, f"{collection_name}.db"
+))
 
 # Define the schema for the collection
 fields = [
@@ -126,7 +132,9 @@ download_count, parallel = 0, 500
 
 queue = Queue()
 
-with open(f'{collection_name}.jsonl', 'r', encoding='utf-8') as file:
+with open(os.path.join(
+    '/Volumes/Ann/Datasets/meta', collection_name, 'meta.jsonl'
+), encoding='utf-8') as file:
     reader = csv.reader(file, delimiter='\t')
     i = 0
     for row in reader:
