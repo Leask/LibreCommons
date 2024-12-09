@@ -10,3 +10,4 @@ pillow_heif==0.21.0
 scipy==1.14.1
 opencv-python==4.10.0.84
 pyarrow==18.1.0
+duckdb==1.1.3
