@@ -19,6 +19,7 @@ def trigger(meta_items):
         'dataset': DATASET,
         'meta_items': meta_items
     })
+    print(f'Task submitted with {len(buffer)} items.')
     buffer = []
 
 
@@ -39,6 +40,8 @@ def run_host():
                 or f'{json_dumps(meta_item)[:100]}...'
             print(f"Processing row {i}: {meta_snapshot}")
             # print(row)
+            del meta_item['aspect_ratio']
+            del meta_item['vector']
             buffer.append(meta_item)
             if len(buffer) >= BATCH_SIZE:
                 trigger(buffer)

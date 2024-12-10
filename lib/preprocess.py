@@ -1,4 +1,5 @@
 from lib.utilitas import inspect_file, read_image, reshape_image
+import cv2
 import sys
 
 MIN_SIZE = 256

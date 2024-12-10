@@ -45,6 +45,11 @@ def init(collection_name, fields, description='', indexes=[]):
             data = [data]
         return client.insert(collection_name=collection_name, data=data)
 
+    def upsert(data):
+        if type(data) is not list:
+            data = [data]
+        return client.upsert(collection_name=collection_name, data=data)
+
     def query(**kwargs):
         return client.query(collection_name, **kwargs)
 
@@ -58,7 +63,7 @@ def init(collection_name, fields, description='', indexes=[]):
     def get_unprocessed(limit=10, offset=0):
         return query(
             filter=f"processed_storage_id == '' and id > {offset}",
-            output_fields=['id', 'origin_storage_id'],
+            output_fields=[],
             sort_field='id',
             sort_order='ASC',
             limit=limit
@@ -94,6 +99,7 @@ def init(collection_name, fields, description='', indexes=[]):
         'hash_exists': hash_exists,
         'insert': insert,
         'query': query,
+        'upsert': upsert,
         'url_exists': url_exists,
     }
 

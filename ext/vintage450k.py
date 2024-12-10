@@ -42,9 +42,10 @@ res_init = init(COLLECTION_NAME, FIELDS, DESCRIPTION, [{
     'type': 'Trie', 'params': None,
 }])
 
-client, get_unprocessed, insert, query, hash_exists, url_exists = \
+client, get_unprocessed, insert, query, hash_exists, upsert, url_exists = \
     res_init['client'], res_init['get_unprocessed'], res_init['insert'], \
-    res_init['query'], res_init['hash_exists'], res_init['url_exists']
+    res_init['query'], res_init['hash_exists'], res_init['upsert'], \
+    res_init['url_exists']
 
 
 def exists(row):
