@@ -48,9 +48,21 @@ def init(collection_name, fields, description='', indexes=[]):
     def query(**kwargs):
         return client.query(collection_name, **kwargs)
 
+    def get(**kwargs):
+        return client.query(collection_name, **kwargs)
+
     def hash_exists(hash):
         res = query(filter=f"hash == '{hash}'", output_fields=["hash"])
         return len(res) > 0
+
+    def get_unprocessed(limit=10, offset=0):
+        return query(
+            filter=f"processed_storage_id == '' and id > {offset}",
+            output_fields=['id', 'origin_storage_id'],
+            sort_field='id',
+            sort_order='ASC',
+            limit=limit
+        )
 
     def url_exists(url):
         return hash_exists(sha256(url))
@@ -78,9 +90,10 @@ def init(collection_name, fields, description='', indexes=[]):
     client.load_collection(collection_name)
     return {
         'client': client,
+        'get_unprocessed': get_unprocessed,
+        'hash_exists': hash_exists,
         'insert': insert,
         'query': query,
-        'hash_exists': hash_exists,
         'url_exists': url_exists,
     }
 

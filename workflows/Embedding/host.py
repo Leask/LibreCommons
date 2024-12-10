@@ -1,0 +1,59 @@
+from ext import get_ext
+from lib.hatchet import hatchet
+from lib.utilitas import json_dumps
+
+DATASET = 'vintage-450k'
+META_PATH = '/Volumes/Ann/Datasets/meta/vintage-450k/meta.parquet'
+BATCH_SIZE = 30
+
+last_item = 0
+buffer = []
+limit = 100
+last_processed = 0
+
+
+def trigger(meta_items):
+    global buffer
+    # print(meta_items)
+    hatchet.event.push('dataset:embedding', {
+        'dataset': DATASET,
+        'meta_items': meta_items
+    })
+    buffer = []
+
+
+def run_host():
+    global buffer
+    global limit
+    global last_processed
+    ext = get_ext(DATASET)
+    i = 0
+    meta_items = ext.get_unprocessed(limit=BATCH_SIZE, offset=last_processed)
+    while len(meta_items) > 0:
+        should_break = False
+        for meta_item in meta_items:
+            i += 1
+            last_processed = meta_item['id']
+            meta_snapshot = meta_item.get('origin_storage_id') \
+                or meta_item.get('id') \
+                or f'{json_dumps(meta_item)[:100]}...'
+            print(f"Processing row {i}: {meta_snapshot}")
+            # print(row)
+            buffer.append(meta_item)
+            if len(buffer) >= BATCH_SIZE:
+                trigger(buffer)
+            if limit > 0 and i >= limit:
+                should_break = True
+                break
+        if should_break:
+            break
+        meta_items = ext.get_unprocessed(
+            limit=BATCH_SIZE, offset=last_processed + 1
+        )
+    trigger(buffer)
+    print('Done!')
+
+
+__all__ = [
+    'run_host'
+]
