@@ -1,3 +1,4 @@
+# https://huggingface.co/datasets/opendiffusionai/cc12m-a_woman/blob/main/crawl.sh
 
 INPUT=cc12m-woman-subset.jsonl.gz
 OUTPUT=woman-imgs
