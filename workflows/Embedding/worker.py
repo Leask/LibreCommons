@@ -66,7 +66,7 @@ class DatasetFetchWorkflow:
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
                 download_file(meta['origin_storage_id'], filename)
-                log(f"Downloaded {meta['url']} to: {filename}")
+                log(f"Downloaded {meta['origin_storage_id']} to: {filename}")
                 ps_result = process(filename)
                 if ps_result is None:
                     raise Exception(f'❌ Error processing: {meta_snapshot}')
