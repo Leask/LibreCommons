@@ -18,7 +18,7 @@ def process(file):
                 print(f'Failed to read image: {e}')
                 return None
             # debug: {
-            print(isp_res)
+            # print(isp_res)
             # }
             processed_width = origin_width = origin_image.shape[1]
             processed_height = origin_height = origin_image.shape[0]
