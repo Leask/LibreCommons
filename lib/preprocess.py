@@ -51,7 +51,7 @@ def process(file):
                     'processed_width': processed_width,
                 }
             }
-        case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337':
+        case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337' | 'ADTS':
             print('Unsupported format, audio file, dropped:')
             print(isp_res)
             return None
