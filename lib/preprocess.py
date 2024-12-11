@@ -20,8 +20,8 @@ def process(file):
             # debug: {
             print(isp_res)
             # }
-            processed_width = origin_width = isp_res['tracks'][1]['width']
-            processed_height = origin_height = isp_res['tracks'][1]['height']
+            processed_width = origin_width = origin_image.shape[1]
+            processed_height = origin_height = origin_image.shape[0]
             aspect_ratio = origin_width / origin_height
             size_str = f': {origin_width} * {origin_height}'
             processed = False

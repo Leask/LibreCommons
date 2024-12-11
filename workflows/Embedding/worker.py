@@ -21,8 +21,8 @@ STEP_RETRIES = 3
 # https://docs.hatchet.run/home/features/concurrency/round-robin
 LIMIT_EXPRESSION = 'input.dataset'
 LIMIT_STRATEGY = ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN
-WORKFLOW_LIMIT = 1000
-WORKER_LIMIT = 1
+WORKFLOW_LIMIT = 2
+WORKER_LIMIT = 2
 
 
 def check_dataset(dataset):
