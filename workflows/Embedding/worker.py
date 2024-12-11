@@ -40,7 +40,7 @@ def check_dataset(dataset):
 )
 class EmbeddingWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
-    def download_data(self, context):
+    def embedding(self, context):
 
         task_id = uuid.uuid4()
 
