@@ -44,7 +44,7 @@ def encode(imgs):
     image_embeddings = encoder.encode_image(images, batch_size=BATCH_SIZE)
     end_time = time.time()
     c, t = len(images), end_time - start_time
-    print(f'Encoded {c} images in {t:.2f} seconds, {t/c:.2f} img/sec.')
+    print(f'Encoded {c} images in {t:.2f} seconds, {t/c:.2f} sec/img.')
     return image_embeddings
 
 
