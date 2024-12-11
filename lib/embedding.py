@@ -5,7 +5,7 @@ import time
 import torch
 
 MODEL_NAME = 'jinaai/jina-clip-v1'
-BATCH_SIZE = 32
+BATCH_SIZE = 100
 MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
@@ -23,7 +23,7 @@ class Encoder:
             text_emb = self.model.encode_text(text)
         return text_emb
 
-    def encode_image(self, image_urls: list[str], batch_size=32) -> list[list[float]]:
+    def encode_image(self, image_urls: list[str], batch_size=BATCH_SIZE) -> list[list[float]]:
         # Generate embeddings for images only
         with torch.no_grad():
             image_emb = self.model.encode_image(

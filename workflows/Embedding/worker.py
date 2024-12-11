@@ -21,7 +21,8 @@ STEP_RETRIES = 3
 # https://docs.hatchet.run/home/features/concurrency/round-robin
 LIMIT_EXPRESSION = 'input.dataset'
 LIMIT_STRATEGY = ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN
-RUN_LIMIT = 2
+WORKFLOW_LIMIT = 1000
+WORKER_LIMIT = 1
 
 
 def check_dataset(dataset):
@@ -35,7 +36,7 @@ def check_dataset(dataset):
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
     on_events=['dataset:embedding'], concurrency=ConcurrencyExpression(
         expression=LIMIT_EXPRESSION, limit_strategy=LIMIT_STRATEGY,
-        max_runs=RUN_LIMIT,
+        max_runs=WORKFLOW_LIMIT,
     )
 )
 class EmbeddingWorkflow:
@@ -105,6 +106,6 @@ class EmbeddingWorkflow:
 
 
 def run_worker():
-    worker = hatchet.worker(WORKER, max_runs=RUN_LIMIT)
+    worker = hatchet.worker(WORKER, max_runs=WORKER_LIMIT)
     worker.register_workflow(EmbeddingWorkflow())
     worker.start()

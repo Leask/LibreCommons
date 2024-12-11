@@ -1,10 +1,10 @@
 from ext import get_ext
+from lib.embedding import BATCH_SIZE
 from lib.hatchet import hatchet
 from lib.utilitas import json_dumps
 
 DATASET = 'vintage-450k'
 META_PATH = '/Volumes/Ann/Datasets/meta/vintage-450k/meta.parquet'
-BATCH_SIZE = 30
 
 last_item = 0
 buffer = []
