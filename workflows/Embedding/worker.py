@@ -15,7 +15,7 @@ WORKER = 'Embedding'
 
 # https://docs.hatchet.run/home/features/timeouts
 SCHEDULE_TIMEOUT = f'{365 * 24}h'
-STEP_TIMEOUT = '3m'
+STEP_TIMEOUT = '5m'
 STEP_RETRIES = 3
 
 # https://docs.hatchet.run/home/features/concurrency/round-robin
