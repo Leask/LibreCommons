@@ -8,7 +8,7 @@ BATCH_SIZE = 30
 
 last_item = 0
 buffer = []
-limit = 100
+limit = 0
 last_processed = 0
 
 

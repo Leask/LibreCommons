@@ -38,7 +38,7 @@ def check_dataset(dataset):
         max_runs=RUN_LIMIT,
     )
 )
-class DatasetFetchWorkflow:
+class EmbeddingWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
     def download_data(self, context):
 
@@ -106,5 +106,5 @@ class DatasetFetchWorkflow:
 
 def run_worker():
     worker = hatchet.worker(WORKER, max_runs=RUN_LIMIT)
-    worker.register_workflow(DatasetFetchWorkflow())
+    worker.register_workflow(EmbeddingWorkflow())
     worker.start()
