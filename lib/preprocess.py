@@ -10,8 +10,8 @@ MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 def process(file):
     isp_res = inspect_file(file)
-    match isp_res['tracks'][0]['format']:
-        case 'JPEG' | 'PNG' | 'GIF':
+    match isp_res['tracks'][0]['format'].upper():
+        case 'JPEG' | 'PNG' | 'GIF' | 'WEBP':
             try:
                 processed_image = origin_image = read_image(file)
             except Exception as e:
