@@ -1,1 +1,1 @@
-DEBUG=true python run_embedding_worker.py
+DEBUG=true python3 run_embedding_worker.py
