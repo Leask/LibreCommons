@@ -17,6 +17,9 @@ def process(file):
             except Exception as e:
                 print(f'Failed to read image: {e}')
                 return None
+            # debug: {
+            print(isp_res)
+            # }
             processed_width = origin_width = isp_res['tracks'][1]['width']
             processed_height = origin_height = isp_res['tracks'][1]['height']
             aspect_ratio = origin_width / origin_height

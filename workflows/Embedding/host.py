@@ -12,15 +12,16 @@ limit = 0
 last_processed = 0
 
 
-def trigger(meta_items):
+def trigger():
     global buffer
     # print(meta_items)
-    hatchet.event.push('dataset:embedding', {
-        'dataset': DATASET,
-        'meta_items': meta_items
-    })
-    print(f'Task submitted with {len(buffer)} items.')
-    buffer = []
+    if len(buffer) > 0:
+        hatchet.event.push('dataset:embedding', {
+            'dataset': DATASET,
+            'meta_items': buffer
+        })
+        print(f'Task submitted with {len(buffer)} items.')
+        buffer = []
 
 
 def run_host():
@@ -44,7 +45,7 @@ def run_host():
             del meta_item['vector']
             buffer.append(meta_item)
             if len(buffer) >= BATCH_SIZE:
-                trigger(buffer)
+                trigger()
             if limit > 0 and i >= limit:
                 should_break = True
                 break
@@ -53,7 +54,7 @@ def run_host():
         meta_items = ext.get_unprocessed(
             limit=BATCH_SIZE, offset=last_processed + 1
         )
-    trigger(buffer)
+    trigger()
     print('Done!')
 
 
