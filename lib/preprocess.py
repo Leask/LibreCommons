@@ -1,5 +1,6 @@
 from lib.utilitas import inspect_file, read_image, reshape_image
 import cv2
+import os
 import sys
 
 MIN_SIZE = 256
@@ -58,7 +59,9 @@ def process(file):
         case _:
             print('Unsupported format:')
             print(isp_res)
-            sys.exit(1)
+            if os.environ.get('DEBUG') == 'true':
+                sys.exit(1)
+            return None
 
 
 __all__ = [
