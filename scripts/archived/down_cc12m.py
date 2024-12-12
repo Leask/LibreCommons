@@ -6,7 +6,6 @@ from pymilvus import CollectionSchema, DataType, FieldSchema, MilvusClient
 from queue import Queue
 import csv
 import hashlib
-import json
 import os
 import requests
 import sys
@@ -29,7 +28,7 @@ def download_file(url, filename, hash_value, timeout=(1, 3)):
         dir1 = hash_value[:2]
         dir2 = hash_value[2:4]
         try_dir = os.path.join(
-            '/Volumes/Ann/Datasets/download', 'cc12m', dir1, dir2
+            '/Volumes/Ann/Datasets/download', 'cc12m_cleaned', dir1, dir2
         )
         save_dir = os.path.join(
             '/Volumes/Ann/Datasets/download', collection_name, dir1, dir2
@@ -65,12 +64,11 @@ def process_row(row):
     global count
     global download_count
     download_count += 1
-    url = row['url']
+    url = row[0]
     print(f"> [{download_count + count}] {url} started...")
     hash = calculate_sha256(url)
     filename = f'{hash}.jpg'
-    description = row['caption_llava']
-    description_short = row['caption_llava_short']
+    description = row[1]
     # Skip if hash already exists
     if hash_exists(hash):
         print(f"< {url} skipping, already downloaded.")
@@ -81,9 +79,7 @@ def process_row(row):
         return None
     data = [{
         "url": url, "hash": hash,
-        "filename": filename,
-        "description": description,
-        "description_short": description_short
+        "filename": filename, "description": description
     }]
     # Insert the metadata into the collection
     client.insert(collection_name=collection_name, data=data)
@@ -92,7 +88,7 @@ def process_row(row):
 
 
 # Create the collection
-collection_name = "cc12m_cleaned"
+collection_name = "cc12m"
 
 # Init Milvus client
 client = MilvusClient(os.path.join(
@@ -106,10 +102,8 @@ fields = [
     FieldSchema(name="url", dtype=DataType.VARCHAR, max_length=500),
     FieldSchema(name="hash", dtype=DataType.VARCHAR, max_length=64),
     FieldSchema(name="filename", dtype=DataType.VARCHAR, max_length=255),
-    FieldSchema(name="description", dtype=DataType.VARCHAR, max_length=1024),
-    FieldSchema(name="description_short",
-                dtype=DataType.VARCHAR, max_length=1024),
-
+    FieldSchema(name="description", dtype=DataType.VARCHAR, max_length=500),
+    # not enough space! refill this field!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ]
 schema = CollectionSchema(
     fields, description="Collection to store image metadata"
@@ -122,7 +116,7 @@ client.create_collection(collection_name=collection_name, schema=schema)
 count = client.query(collection_name=collection_name,
                      output_fields=["count(*)"])[0]["count(*)"]
 
-count = 6485000
+count = 8521000
 # count = 1
 
 # Finished
@@ -133,8 +127,8 @@ download_count, parallel = 0, 500
 queue = Queue()
 
 with open(os.path.join(
-    '/Volumes/Ann/Datasets/meta', collection_name, 'meta.jsonl'
-), encoding='utf-8') as file:
+    '/Volumes/Ann/Datasets/meta', collection_name, 'meta.tsv'
+), 'r', encoding='utf-8') as file:
     reader = csv.reader(file, delimiter='\t')
     i = 0
     for row in reader:
@@ -142,8 +136,6 @@ with open(os.path.join(
         if i <= count:
             continue
         print(f'Loading: {i}')
-        # decode json
-        row = json.loads(row[0])
         queue.put(row)
 
 # Use ThreadPoolExecutor to download files in parallel
