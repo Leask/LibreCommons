@@ -87,7 +87,7 @@ def crop_image(img, boundary):
 
 
 def resize_image(img, size):
-    return cv2.resize(img, size, interpolation=cv2.INTER_LINEAR)
+    return cv2.resize(img, size, interpolation=cv2.INTER_LANCZOS4) # we just need downsize image, use LANCZOS4/AREA for the best quality
 
 
 def reshape_image(
