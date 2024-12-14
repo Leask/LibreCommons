@@ -1,5 +1,5 @@
 from dataset import get_dataset
-from lib.hatchet import hatchet
+from lib.hatchet import push_dataset_event
 from lib.meta import parse_parquet
 import os
 
@@ -8,28 +8,21 @@ META_PATH = '/Volumes/Ann/Datasets/meta/vintage_450k/meta.parquet'
 
 BATCH_SIZE = 1
 
-last_item = 0
 buffer = []
+ds = get_dataset(DATASET)
+# last_item = 0
 limit = 0
 
 
 def trigger(force=False):
     global buffer
-    # print(buffer)
-    if (force and len(buffer) > 0) or len(buffer) >= BATCH_SIZE:
-        hatchet.event.push('dataset:fetch', {
-            'dataset': DATASET,
-            'meta_items': buffer
-        })
-        if len(buffer) > 1:
-            print(f'Task submitted with {len(buffer)} items.')
+    if force or len(buffer) >= BATCH_SIZE:
+        push_dataset_event('fetch', DATASET, buffer)
         buffer = []
 
 
 def run_host():
     global buffer
-    global limit
-    ds = get_dataset(DATASET)
     i = 0
     meta_files = []
     if os.path.isdir(META_PATH):

@@ -128,7 +128,7 @@ def url_exists(dataset, url):
 
 
 def snapshot(meta):
-    return meta['url']
+    return meta['processed_storage_id'] or meta['origin_storage_id'] or meta['url']
 
 
 def update_by_id(dataset, id, data):

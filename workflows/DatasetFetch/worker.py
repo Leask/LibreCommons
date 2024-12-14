@@ -1,5 +1,5 @@
 from dataset import get_dataset
-from lib.hatchet import ConcurrencyExpression, ConcurrencyLimitStrategy, hatchet, logs
+from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.s_three import exists, get_address_by_key, upload_file
 from lib.utilitas import download, json_dumps, sha256
 import os
@@ -8,24 +8,12 @@ import uuid
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
-
-# https://docs.hatchet.run/home/features/timeouts
-SCHEDULE_TIMEOUT = f'{365 * 24}h'
-STEP_TIMEOUT = '3m'
-STEP_RETRIES = 3
-
-# https://docs.hatchet.run/home/features/concurrency/round-robin
-LIMIT_EXPRESSION = 'input.dataset'
-LIMIT_STRATEGY = ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN
 RUN_LIMIT = 100
 
 
 @hatchet.workflow(
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:fetch'], concurrency=ConcurrencyExpression(
-        expression=LIMIT_EXPRESSION, limit_strategy=LIMIT_STRATEGY,
-        max_runs=RUN_LIMIT,
-    )
+    on_events=['dataset:fetch'], concurrency=concurrency(RUN_LIMIT)
 )
 class DatasetFetchWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
@@ -50,8 +38,8 @@ class DatasetFetchWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta in meta_items:
-            row_snapshot = ds.snapshot(meta)
-            log(f"✨ Processing url: {row_snapshot}")
+            snapshot = ds.snapshot(meta)
+            log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
@@ -65,9 +53,9 @@ class DatasetFetchWorkflow:
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
                     log(f"Uploaded to S3: {meta['origin_storage_id']}")
                 ds.insert(meta)
-                log(f"🔥 Inserted meta: {row_snapshot}")
+                log(f'🔥 Inserted meta: {snapshot}')
             except Exception as e:
-                log(f"❌ Error handling {row_snapshot}: {e}")
+                log(f'❌ Error handling {snapshot}: {e}')
                 continue
             results.append(meta)
         log('👌 Done!')

@@ -1,60 +1,48 @@
 from dataset import get_dataset
 from lib.embedding import BATCH_SIZE
-from lib.hatchet import hatchet
-from lib.utilitas import json_dumps
+from lib.hatchet import push_dataset_event
 
 DATASET = 'vintage_450k'
-META_PATH = '/Volumes/Ann/Datasets/meta/vintage-450k/meta.parquet'
 
-last_item = 0
 buffer = []
+ds = get_dataset(DATASET)
+last_item = 0
 limit = 100
-last_processed = 0
 
 
-def trigger():
+def trigger(force=False):
     global buffer
-    # print(meta_items)
-    if len(buffer) > 0:
-        hatchet.event.push('dataset:embedding', {
-            'dataset': DATASET,
-            'meta_items': buffer
-        })
-        print(f'Task submitted with {len(buffer)} items.')
+    if force or len(buffer) >= BATCH_SIZE:
+        push_dataset_event('embedding', DATASET, buffer)
         buffer = []
+
+
+def get_unprocessed():
+    return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
 
 
 def run_host():
     global buffer
-    global limit
-    global last_processed
-    ds = get_dataset(DATASET)
+    global last_item
     i = 0
-    meta_items = ds.get_unprocessed(limit=BATCH_SIZE, offset=last_processed)
+    meta_items = get_unprocessed()
     while len(meta_items) > 0:
         should_break = False
-        for meta_item in meta_items:
+        for meta in meta_items:
             i += 1
-            last_processed = meta_item['id']
-            meta_snapshot = meta_item.get('origin_storage_id') \
-                or meta_item.get('id') \
-                or f'{json_dumps(meta_item)[:100]}...'
+            last_item = meta['id']
+            meta_snapshot = ds.snapshot(meta)
             print(f"Processing row {i}: {meta_snapshot}")
             # print(row)
-            del meta_item['aspect_ratio']
-            del meta_item['vector']
-            buffer.append(meta_item)
-            if len(buffer) >= BATCH_SIZE:
-                trigger()
-            if limit > 0 and i >= limit:
+            buffer.append(meta)
+            trigger()
+            if i >= limit > 0:
                 should_break = True
                 break
         if should_break:
             break
-        meta_items = ext.get_unprocessed(
-            limit=BATCH_SIZE, offset=last_processed + 1
-        )
-    trigger()
+        meta_items = get_unprocessed()
+    trigger(force=True)
     print('Done!')
 
 
