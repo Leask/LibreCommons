@@ -156,10 +156,10 @@ def update_by_id(dataset, id, data):
         columns = ', '.join(key for key, _ in items)
         placeholders = ', '.join(['%s'] * len(items))
         values = tuple(value for _, value in items)
-        list_sql.append(
+        list_sql.append([
             f'UPDATE {table_name} SET ({columns}) = ({placeholders}) WHERE id = %s',
             values + (i,)
-        )
+        ])
     for sql in list_sql:
         result = query(sql[0], sql[1])
     return result

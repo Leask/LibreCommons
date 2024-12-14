@@ -79,7 +79,7 @@ class EmbeddingWorkflow:
                 del img['meta']['vector']
                 meta_items.append({'id': img['id'], **img['meta']})
         except Exception as e:
-            log(f'❌ Error handling {snapshot}: {e}')
+            log(f'❌ Error embedding {snapshot}: {e}')
         log('👌 Done!')
         return {
             'dataset': args['dataset'],
