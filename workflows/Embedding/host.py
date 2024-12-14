@@ -1,14 +1,14 @@
-from ext import get_ext
+from dataset import get_dataset
 from lib.embedding import BATCH_SIZE
 from lib.hatchet import hatchet
 from lib.utilitas import json_dumps
 
-DATASET = 'vintage-450k'
+DATASET = 'vintage_450k'
 META_PATH = '/Volumes/Ann/Datasets/meta/vintage-450k/meta.parquet'
 
 last_item = 0
 buffer = []
-limit = 0
+limit = 100
 last_processed = 0
 
 
@@ -28,9 +28,9 @@ def run_host():
     global buffer
     global limit
     global last_processed
-    ext = get_ext(DATASET)
+    ds = get_dataset(DATASET)
     i = 0
-    meta_items = ext.get_unprocessed(limit=BATCH_SIZE, offset=last_processed)
+    meta_items = ds.get_unprocessed(limit=BATCH_SIZE, offset=last_processed)
     while len(meta_items) > 0:
         should_break = False
         for meta_item in meta_items:

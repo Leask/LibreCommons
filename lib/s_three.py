@@ -16,13 +16,32 @@ def download_file(s3_key, filename):
     return filename
 
 
-def upload_file(filename, s3_key):
-    s3.upload_file(filename, S3_BUCKET, s3_key)
+def get_address_by_key(s3_key):
     return f's3://{S3_BUCKET}/{s3_key}'
 
 
+def upload_file(filename, s3_key):
+    s3.upload_file(filename, S3_BUCKET, s3_key)
+    return get_address_by_key(s3_key)
+
+
+def head(s3_key):
+    return s3.head_object(Bucket=S3_BUCKET, Key=s3_key)
+
+
+def exists(s3_key):
+    try:
+        head(s3_key)
+        return True
+    except:
+        return False
+
+
 __all__ = [
-    's3',
     'download_file',
+    'exists',
+    'get_address_by_key',
+    'head',
+    's3',
     'upload_file',
 ]

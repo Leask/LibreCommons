@@ -8,6 +8,7 @@ MODEL_NAME = 'jinaai/jina-clip-v1'
 BATCH_SIZE = 100
 MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
+DIMENSION = 768
 
 
 class Encoder:
@@ -50,5 +51,6 @@ def encode(imgs):
 
 __all__ = [
     'BATCH_SIZE',
+    'DIMENSION',
     'encode',
 ]

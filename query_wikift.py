@@ -1,7 +1,7 @@
 # from lib.embedding import BATCH_SIZE, encode
 # from lib.preprocess import process
 # from lib.utilitas import write_image
-from ext import get_ext
+from dataset import get_ext
 
 ext = get_ext('vintage-450k')
 

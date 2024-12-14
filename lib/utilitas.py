@@ -47,6 +47,10 @@ class NumpyEncoder(json.JSONEncoder):
         return json.JSONEncoder.default(self, obj)
 
 
+class Empty:
+    pass
+
+
 def _void(*args):
     pass
 
@@ -87,7 +91,8 @@ def crop_image(img, boundary):
 
 
 def resize_image(img, size):
-    return cv2.resize(img, size, interpolation=cv2.INTER_LANCZOS4) # we just need downsize image, use LANCZOS4/AREA for the best quality
+    # we just need downsize image, use LANCZOS4/AREA for the best quality
+    return cv2.resize(img, size, interpolation=cv2.INTER_LANCZOS4)
 
 
 def reshape_image(
@@ -405,6 +410,7 @@ register_heif_opener()
 __all__ = [
     'COLOR_BLACK',
     'COLOR_WHITE',
+    'Empty',
     'ELLIPSE_3',
     'IMG_EXTS',
     'NumpyEncoder',

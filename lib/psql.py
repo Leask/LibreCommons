@@ -1,0 +1,232 @@
+from lib.embedding import DIMENSION
+from lib.utilitas import Empty, sha256
+from pgvector.psycopg import register_vector
+import os
+import psycopg
+
+POSTGRES_HOST = os.getenv('POSTGRES_HOST')
+POSTGRES_PORT = os.getenv('POSTGRES_PORT')
+POSTGRES_USER = os.getenv('POSTGRES_USER')
+POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD')
+POSTGRES_DB = os.getenv('POSTGRES_DB')
+
+EMPTY_OBJECT = '{}'
+
+conn = psycopg.connect(
+    host=POSTGRES_HOST, port=POSTGRES_PORT, dbname=POSTGRES_DB,
+    user=POSTGRES_USER, password=POSTGRES_PASSWORD,
+)
+
+
+def execute(sql, values=None):
+    cursor = conn.execute(sql, values)
+    conn.commit()
+    return cursor
+
+
+def ensure_vector_extension():
+    sql = 'CREATE EXTENSION IF NOT EXISTS vector'
+    res = execute(sql)
+    # print(f'Setup: {sql} => {res.statusmessage}')
+    register_vector(conn)
+
+
+def check_dataset(dataset):
+    if not dataset:
+        raise ValueError('`dataset` is required.')
+
+
+def get_table_name(dataset):
+    check_dataset(dataset)
+    return f'ds_{dataset}'
+
+
+def generate_empty_vector(dim=DIMENSION):
+    return f"'{','.join(['0'] * dim)}'::vector"
+
+
+def init(dataset):
+    table_name = get_table_name(dataset)
+    list_sql = [
+        f"""CREATE TABLE IF NOT EXISTS {table_name} (
+            id BIGSERIAL PRIMARY KEY,
+            url VARCHAR NOT NULL,
+            hash VARCHAR(1024) NOT NULL,
+            caption VARCHAR NOT NULL DEFAULT '',
+            caption_long VARCHAR NOT NULL DEFAULT '',
+            origin_hash VARCHAR(1024) NOT NULL DEFAULT '',
+            origin_width BIGINT NOT NULL DEFAULT 0,
+            origin_height BIGINT NOT NULL DEFAULT 0,
+            origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+            processed_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+            processed_width BIGINT NOT NULL DEFAULT 0,
+            processed_height BIGINT NOT NULL DEFAULT 0,
+            aspect_ratio DOUBLE PRECISION NOT NULL DEFAULT 0,
+            exif JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
+            meta JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
+            vector VECTOR(768) DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""",
+        f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_storage_id_index ON {table_name} (processed_storage_id)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_width_index ON {table_name} (processed_width)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_height_index ON {table_name} (processed_height)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_aspect_ratio_index ON {table_name} (aspect_ratio)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index ON {table_name} USING gin(exif)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+    ]
+    result = []
+    for sql in list_sql:
+        res = execute(sql)
+        result.append(res)
+        # print(f'Init: {sql} => {res.statusmessage}')
+    return result
+
+
+def insert(dataset, data):
+    table_name = get_table_name(dataset)
+    if not data:
+        raise ValueError('`data` is required.')
+    if type(data) is not list:
+        data = [data]
+    list_sql = []
+    for d in data:
+        items = list(d.items())
+        columns = ', '.join(key for key, _ in items)
+        placeholders = ', '.join(['%s'] * len(items))
+        values = tuple(value for _, value in items)
+        list_sql.append([
+            f'INSERT INTO {table_name} ({columns}) VALUES ({placeholders})',
+            values
+        ])
+    result = []
+    for sql in list_sql:
+        result.append(query(sql[0], sql[1]))
+    return result
+
+
+def hash_exists(dataset, hash):
+    table_name = get_table_name(dataset)
+    result = query(
+        f'SELECT hash FROM {table_name} WHERE hash = %s',
+        (hash,)
+    )
+    return len(result) > 0
+
+
+def url_exists(dataset, url):
+    return hash_exists(dataset, sha256(url))
+
+
+def snapshot(meta):
+    return meta['url']
+
+
+def update_by_id(dataset, id, data):
+    table_name = get_table_name(dataset)
+    if not id:
+        raise ValueError('`id` is required.')
+    if not data:
+        raise ValueError('`data` is required.')
+    if type(id) is list and type(data) is list:
+        if len(id) != len(data):
+            raise ValueError('`id` and `data` must have the same length.')
+    elif type(id) is not list and type(data) is not list:
+        id = [id]
+        data = [data]
+    else:
+        raise ValueError('`id` and `data` must have the same length.')
+    list_sql = []
+    result = []
+    for i, d in zip(id, data):
+        items = list(d.items())
+        columns = ', '.join(key for key, _ in items)
+        placeholders = ', '.join(['%s'] * len(items))
+        values = tuple(value for _, value in items)
+        list_sql.append(
+            f'UPDATE {table_name} SET ({columns}) = ({placeholders}) WHERE id = %s',
+            values + (i,)
+        )
+    for sql in list_sql:
+        result = query(sql[0], sql[1])
+    return result
+
+
+def get_unprocessed(dataset, limit=10, offset=0):
+    table_name = get_table_name(dataset)
+    return query(
+        f'SELECT * FROM {table_name} WHERE processed_storage_id = %s '
+        + 'AND id > %s ORDER BY id ASC LIMIT %s',
+        ('', offset, limit)
+    )
+
+
+def query(sql=None, values=None, **kwargs):
+    result = execute(sql, values, **kwargs)
+    try:
+        result = result.fetchall()
+    except Exception as e:
+        pass
+    return result
+
+
+def get_dataset(dataset):
+    check_dataset(dataset)
+    ds = Empty()
+
+    def init_instant():
+        return init(dataset)
+
+    def get_table_name_instant():
+        return get_table_name(dataset)
+
+    def url_exists_instant(url):
+        return url_exists(dataset, url)
+
+    def insert_instant(data):
+        return insert(dataset, data)
+
+    def update_by_id_instant(id, data):
+        return update_by_id(dataset, id, data)
+
+    def exists(meta):
+        return url_exists_instant(meta['url'])
+
+    ds.execute = execute
+    ds.get_table_name = get_table_name_instant
+    ds.init = init_instant
+    ds.insert = insert_instant
+    ds.query = query
+    ds.snapshot = snapshot
+    ds.update_by_id = update_by_id_instant
+    ds.url_exists = url_exists_instant
+    ds.exists = exists
+    return ds
+
+
+ensure_vector_extension()
+
+__all__ = [
+    'conn',
+    'execute',
+    'generate_empty_vector',
+    'get_dataset',
+    'get_table_name',
+    'get_unprocessed',
+    'hash_exists',
+    'init',
+    'insert',
+    'query',
+    'snapshot',
+    'update_by_id',
+    'url_exists',
+]
