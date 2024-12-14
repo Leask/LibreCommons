@@ -34,7 +34,11 @@ def run_host():
             meta_snapshot = ds.snapshot(meta)
             print(f"Processing row {i}: {meta_snapshot}")
             # print(row)
-            buffer.append(meta)
+            buffer.append({
+                'id': meta['id'],
+                'hash': meta['hash'],
+                'origin_storage_id': meta['origin_storage_id'],
+            })
             trigger()
             if i >= limit > 0:
                 should_break = True

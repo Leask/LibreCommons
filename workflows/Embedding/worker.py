@@ -58,10 +58,9 @@ class EmbeddingWorkflow:
                     log(f"Uploaded processed image to S3: {s3_key}")
                 if not os.path.exists(filename) and not s3_address:
                     raise Exception(f'❌ Error processing: {snapshot}')
-                id = ps_result['meta']['id']
+                id = meta['id']
                 meta = ps_result['meta']
                 meta['processed_storage_id'] = s3_address
-                del meta['id']
                 images.append({
                     'image': ps_result['processed_image'],
                     'id': id, 'meta': meta,

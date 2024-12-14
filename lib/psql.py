@@ -1,6 +1,7 @@
 from lib.embedding import DIMENSION
 from lib.utilitas import Empty, sha256
 from pgvector.psycopg import register_vector
+import datetime
 import os
 import psycopg
 
@@ -128,7 +129,9 @@ def url_exists(dataset, url):
 
 
 def snapshot(meta):
-    return meta['processed_storage_id'] or meta['origin_storage_id'] or meta['url']
+    return meta.get('processed_storage_id') \
+        or meta.get('origin_storage_id') \
+        or meta.get('url')
 
 
 def update_by_id(dataset, id, data):
@@ -148,6 +151,7 @@ def update_by_id(dataset, id, data):
     list_sql = []
     result = []
     for i, d in zip(id, data):
+        d['updated_at'] = datetime.datetime.now()
         items = list(d.items())
         columns = ', '.join(key for key, _ in items)
         placeholders = ', '.join(['%s'] * len(items))
@@ -171,12 +175,14 @@ def get_unprocessed(dataset, limit=10, offset=0):
 
 
 def query(sql=None, values=None, **kwargs):
-    result = execute(sql, values, **kwargs)
+    cursor = execute(sql, values, **kwargs)
     try:
-        result = result.fetchall()
+        columns = [desc[0] for desc in cursor.description]
+        results = cursor.fetchall()
+        return [dict(zip(columns, row)) for row in results]
     except Exception as e:
         pass
-    return result
+    return cursor
 
 
 def get_dataset(dataset):
@@ -198,18 +204,22 @@ def get_dataset(dataset):
     def update_by_id_instant(id, data):
         return update_by_id(dataset, id, data)
 
+    def get_unprocessed_instant(**kwargs):
+        return get_unprocessed(dataset, **kwargs)
+
     def exists(meta):
         return url_exists_instant(meta['url'])
 
     ds.execute = execute
-    ds.get_table_name = get_table_name_instant
     ds.init = init_instant
+    ds.exists = exists
+    ds.get_table_name = get_table_name_instant
+    ds.get_unprocessed = get_unprocessed_instant
     ds.insert = insert_instant
     ds.query = query
     ds.snapshot = snapshot
     ds.update_by_id = update_by_id_instant
     ds.url_exists = url_exists_instant
-    ds.exists = exists
     return ds
 
 
