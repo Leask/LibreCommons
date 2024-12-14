@@ -4,7 +4,6 @@ torch==2.5.1
 pymediainfo==6.1.0
 transformers==4.46.3
 pandas==2.2.3
-# pymilvus==2.5.0
 boto3==1.35.73
 pillow_heif==0.21.0
 scipy==1.14.1
