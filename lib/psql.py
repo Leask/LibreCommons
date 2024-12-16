@@ -151,6 +151,7 @@ def update_by_id(dataset, id, data):
     list_sql = []
     result = []
     for i, d in zip(id, data):
+        d = d.copy()  # prevent mutation
         d['updated_at'] = datetime.datetime.now()
         items = list(d.items())
         columns = ', '.join(key for key, _ in items)
