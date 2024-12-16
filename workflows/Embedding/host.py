@@ -7,7 +7,7 @@ DATASET = 'vintage_450k'
 buffer = []
 ds = get_dataset(DATASET)
 last_item = 0
-limit = 100
+limit = 0
 
 
 def trigger(force=False):
