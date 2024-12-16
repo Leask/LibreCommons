@@ -11,7 +11,7 @@ import uuid
 
 WORKFLOW = 'Embedding'
 WORKER = 'Embedding'
-RUN_LIMIT = 2
+RUN_LIMIT = 30
 
 
 @hatchet.workflow(
