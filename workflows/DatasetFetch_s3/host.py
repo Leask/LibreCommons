@@ -1,0 +1,49 @@
+from dataset import get_dataset
+from lib.s_three import exists
+from lib.utilitas import read_json
+import os
+
+DATASET = 'cc12m'
+META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
+
+ds = get_dataset(DATASET)
+i = 0
+
+
+def run_host():
+    global i
+    for sub_folder in os.listdir(META_PATH):
+        meta_folder = os.path.join(META_PATH, sub_folder)
+        if not os.path.isdir(meta_folder):
+            continue
+        for meta_file in os.listdir(meta_folder):
+            if not meta_file.endswith('.json'):
+                continue
+            i += 1
+            meta_path = os.path.join(meta_folder, meta_file)
+            print(f"✨ Processing meta {i}: {meta_path}")
+            meta = read_json(meta_path)
+            if meta['status'] != 'success' or meta['error_message'] is not None:
+                print(
+                    f"❌ Fetch error {meta_file}: {meta['error_message'] or 'Unknown error'}"
+                )
+            meta = ds.map_meta(meta)
+            try:
+                meta_snapshot = meta_file
+                if ds.exists(meta):
+                    print(
+                        f"😄 Existing in database: {meta_snapshot}, skipping.")
+                    continue
+                if not exists(meta['origin_storage_id']):
+                    print(f"❌ Not ready: {meta_file}, skipping.")
+                    continue
+                ds.insert(meta)
+                print(f'🔥 Inserted meta: {meta_snapshot}')
+            except Exception as e:
+                print(f"❌ Error processing: {str(e)}")
+    print('Done!')
+
+
+__all__ = [
+    'run_host'
+]

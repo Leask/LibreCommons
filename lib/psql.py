@@ -1,6 +1,7 @@
 from lib.embedding import DIMENSION
 from lib.utilitas import Empty, sha256
 from pgvector.psycopg import register_vector
+from psycopg.types.json import Jsonb
 import datetime
 import os
 import psycopg
@@ -93,6 +94,17 @@ def init(dataset):
     return result
 
 
+def enrich_data(data):
+    data = data.copy()  # prevent mutation
+    if data.get('exif') is not None and data['exif'] != '':
+        data['exif'] = Jsonb(data['exif'])
+    if data.get('meta') is not None and data['meta'] != '':
+        data['meta'] = Jsonb(data['meta'])
+    if data.get('updated_at') is None:
+        data['updated_at'] = datetime.datetime.now()
+    return data
+
+
 def insert(dataset, data):
     table_name = get_table_name(dataset)
     if not data:
@@ -101,7 +113,7 @@ def insert(dataset, data):
         data = [data]
     list_sql = []
     for d in data:
-        items = list(d.items())
+        items = list(enrich_data(d).items())
         columns = ', '.join(key for key, _ in items)
         placeholders = ', '.join(['%s'] * len(items))
         values = tuple(value for _, value in items)
@@ -151,9 +163,7 @@ def update_by_id(dataset, id, data):
     list_sql = []
     result = []
     for i, d in zip(id, data):
-        d = d.copy()  # prevent mutation
-        d['updated_at'] = datetime.datetime.now()
-        items = list(d.items())
+        items = list(enrich_data(d).items())
         columns = ', '.join(key for key, _ in items)
         placeholders = ', '.join(['%s'] * len(items))
         values = tuple(value for _, value in items)
@@ -228,6 +238,7 @@ ensure_vector_extension()
 
 __all__ = [
     'conn',
+    'enrich_data',
     'execute',
     'generate_empty_vector',
     'get_dataset',

@@ -8,16 +8,21 @@ S3_ENDPOINT = os.getenv('S3_ENDPOINT')
 s3 = boto3.client('s3', endpoint_url=S3_ENDPOINT)
 
 
-def download_file(s3_key, filename):
-    if s3_key.startswith('s3://'):
-        s3_key = s3_key[5:]
-        s3_key = s3_key[s3_key.index('/') + 1:]
-    s3.download_file(S3_BUCKET, s3_key, filename)
-    return filename
+def get_key_by_address(s3_key):
+    return s3_key[5:][s3_key[5:].index('/') + 1:]
 
 
 def get_address_by_key(s3_key):
     return f's3://{S3_BUCKET}/{s3_key}'
+
+
+def ensure_key(s3_key):
+    return get_key_by_address(s3_key) if s3_key.startswith('s3://') else s3_key
+
+
+def download_file(s3_key, filename):
+    s3.download_file(S3_BUCKET, ensure_key(s3_key), filename)
+    return filename
 
 
 def upload_file(filename, s3_key):
@@ -31,7 +36,7 @@ def head(s3_key):
 
 def exists(s3_key):
     try:
-        head(s3_key)
+        head(ensure_key(s3_key))
         return True
     except:
         return False
@@ -39,8 +44,10 @@ def exists(s3_key):
 
 __all__ = [
     'download_file',
+    'ensure_key',
     'exists',
     'get_address_by_key',
+    'get_key_by_address',
     'head',
     's3',
     'upload_file',
