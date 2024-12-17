@@ -2,7 +2,9 @@ from dataset import get_dataset
 from lib.embedding import BATCH_SIZE
 from lib.hatchet import push_dataset_event
 
-DATASET = 'vintage_450k'
+# DATASET = 'vintage_450k'
+DATASET = 'cc12m'
+
 
 buffer = []
 ds = get_dataset(DATASET)

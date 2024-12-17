@@ -3,8 +3,12 @@ from lib.s_three import exists
 from lib.utilitas import read_json
 import os
 
-DATASET = 'cc12m'
-META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
+# DATASET = 'cc12m'
+# META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
+# DATASET = 'cc12m_cleaned'
+# META_PATH = '/Volumes/Ann/Datasets/download/cc12m_cleaned_jpg'
+DATASET = 'cc12m_woman'
+META_PATH = '/Volumes/Ann/Datasets/download/cc12m_woman_jpg'
 
 ds = get_dataset(DATASET)
 i = 0

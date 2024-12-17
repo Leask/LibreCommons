@@ -14,8 +14,11 @@ DIMENSION = 768
 class Encoder:
     def __init__(self, model_name: str):
         # Initialize the model (AutoModel from transformers instead of SentenceTransformer)
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.model = AutoModel.from_pretrained(
-            model_name, trust_remote_code=True, torch_dtype=torch.float16).to('cuda').eval()
+            model_name, trust_remote_code=True, torch_dtype=torch.float16
+        ).to(device).eval()
+        print(f"Loaded model: {model_name}' to {device}.")
         self.model = torch.compile(self.model, mode='max-autotune')
 
     def encode_text(self, text: list[str]) -> list[float]:
