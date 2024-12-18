@@ -18,7 +18,7 @@ class Encoder:
         self.model = AutoModel.from_pretrained(
             model_name, trust_remote_code=True, torch_dtype=torch.float16
         ).to(device).eval()
-        print(f"Loaded model: {model_name}' to {device}.")
+        print(f"Loaded model `{model_name}`' to {device}.")
         self.model = torch.compile(self.model, mode='max-autotune')
 
     def encode_text(self, text: list[str]) -> list[float]:
