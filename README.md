@@ -2,6 +2,17 @@
 
 Tools to work with II datasets.
 
+## Current Datasets Progress
+
+| Dataset       | Fetching     | Embedding    | Ready |
+|---------------|--------------|--------------|-------|
+| cc12m         | Reprocessing | Reprocessing | No    |
+| cc12m_cleaned | Reprocessing | Reprocessing | No    |
+| cc12m_woman   | Reprocessing | Reprocessing | No    |
+| PD12M         | None         | None         | No    |
+| vintage_450k  | Done         | Done         | Yes   |
+| wiki_ft       | Reprocessing | Reprocessing | No    |
+
 ## Installation
 
 ```bash
