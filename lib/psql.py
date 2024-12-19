@@ -40,7 +40,11 @@ def check_dataset(dataset):
 
 def get_table_name(dataset):
     check_dataset(dataset)
-    return f'ds_{dataset}'
+    tail = ''
+    match dataset:
+        case 'cc12m_woman':
+            tail = 'v2'
+    return f'ds_{dataset}_{tail}'
 
 
 def generate_empty_vector(dim=DIMENSION):

@@ -1,9 +1,6 @@
 def get_dataset(name):
     match name:
-        case 'vintage_450k':
-            from .vintage_450k import dataset
-            return dataset
-        case 'cc12m' | 'cc12m_cleaned' | 'cc12m_woman':
+        case 'cc12m' | 'cc12m_cleaned' | 'cc12m_woman' | 'vintage-450k':
             from .dataset import init
             return init(name)
         case 'wikift':

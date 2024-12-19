@@ -39,10 +39,15 @@ def prepare_image(img):
     return Image.fromarray(reshape_image(img, size=MAX_IMAGE_SIZE, fit=False))
 
 
-encoder = Encoder(MODEL_NAME)
+def init():
+    global encoder
+    encoder = Encoder(MODEL_NAME)
 
 
 def encode(imgs):
+    global encoder
+    if not encoder:
+        init()
     start_time = time.time()
     images = [prepare_image(img) for img in imgs]
     image_embeddings = encoder.encode_image(images, batch_size=BATCH_SIZE)
@@ -54,6 +59,7 @@ def encode(imgs):
 
 
 __all__ = [
+    'init',
     'BATCH_SIZE',
     'DIMENSION',
     'encode',
