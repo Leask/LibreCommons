@@ -27,13 +27,13 @@ $ python run_datasetfetch_host.py
 Run dataset embedding workers:
 
 ```bash
-$ python run_datasetembed_worker.py
+$ python run_embedding_worker.py
 ```
 
 Run dataset embedding host:
 
 ```bash
-$ python run_datasetembed_host.py
+$ python run_embedding_host.py
 ```
 
 ## Run in Debug Mode
