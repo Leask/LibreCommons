@@ -13,6 +13,10 @@ Tools to work with II datasets.
 | vintage_450k  | Done         | Done         | ✅    |
 | wiki_ft       | Reprocessing | Reprocessing | ❌    |
 
+## Hatchet Dashboard
+
+https://hatchet.kalos.art/
+
 ## Installation
 
 ```bash
