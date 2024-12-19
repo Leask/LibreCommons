@@ -20,7 +20,7 @@ BATCH_SIZE = 1
 buffer = []
 ds = get_dataset(DATASET)
 # last_item = 0
-limit = 100
+limit = 0
 
 
 def stop():
