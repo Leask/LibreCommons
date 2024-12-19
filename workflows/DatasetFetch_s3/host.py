@@ -5,8 +5,8 @@ import os
 
 # DATASET = 'cc12m'
 # META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
-# DATASET = 'cc12m_cleaned'
-# META_PATH = '/Volumes/Ann/Datasets/download/cc12m_cleaned_jpg'
+DATASET = 'cc12m_cleaned'
+META_PATH = '/Volumes/Ann/Datasets/download/cc12m_cleaned_jpg'
 
 # Done!
 # DATASET = 'cc12m_woman'

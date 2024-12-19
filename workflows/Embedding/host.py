@@ -4,10 +4,10 @@ from lib.hatchet import push_dataset_event
 
 # Done!
 # DATASET = 'vintage_450k'
-
-# DATASET = 'cc12m'
-DATASET = 'cc12m_cleaned'
 # DATASET = 'cc12m_woman'
+
+DATASET = 'cc12m'
+# DATASET = 'cc12m_cleaned'
 
 
 buffer = []

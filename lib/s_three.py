@@ -2,10 +2,14 @@ import os
 import boto3
 
 S3_BUCKET = os.getenv('S3_BUCKET')
-S3_KEY = os.getenv('S3_KEY', '*')
 S3_ENDPOINT = os.getenv('S3_ENDPOINT')
+AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
 
-s3 = boto3.client('s3', endpoint_url=S3_ENDPOINT)
+s3 = boto3.client(
+    's3', endpoint_url=S3_ENDPOINT, aws_access_key_id=AWS_ACCESS_KEY_ID,
+    aws_secret_access_key=AWS_SECRET_ACCESS_KEY
+)
 
 
 def get_key_by_address(s3_key):
