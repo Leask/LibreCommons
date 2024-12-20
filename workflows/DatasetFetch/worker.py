@@ -8,7 +8,7 @@ import uuid
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
-RUN_LIMIT = 500
+RUN_LIMIT = 1500
 
 
 @hatchet.workflow(

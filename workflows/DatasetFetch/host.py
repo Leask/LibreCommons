@@ -13,7 +13,7 @@ DATASETS = {
     'wiki_ft': {'meta_path': 'meta'},
 }
 
-DATASET = 'cc12m_woman'
+DATASET = 'cc12m_cleaned'
 META_PATH = os.path.join(DATASET_BASE, DATASET, DATASETS[DATASET]['meta_path'])
 BATCH_SIZE = 1
 

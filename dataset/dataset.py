@@ -5,16 +5,19 @@ import os
 
 S3_PATH = 'vintage-450k'  # legacy issue
 
+CC12M_JSONL = {
+    'caption': 'caption_llava_short',
+    'caption_long': 'caption_llava',
+}
+
 RULES = {
     'vintage_450k': {
         'caption': 'long_caption',
         'origin_hash': 'hash',
         'url': 'image_url',
     },
-    'cc12m_woman': {
-        'caption': 'caption_llava_short',
-        'caption_long': 'caption_llava',
-    },
+    'cc12m_woman': CC12M_JSONL,
+    'cc12m_cleaned': CC12M_JSONL,
 }
 
 
