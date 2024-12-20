@@ -7,7 +7,7 @@ DATASET_BASE = '/Volumes/Ann/Datasets/meta'
 DATASETS = {
     'cc12m': {'meta_path': 'meta.tsv'},
     'cc12m_cleaned': {'meta_path': 'meta.jsonl'},
-    'cc12m_woman': {'meta_path': 'meta.jsonl'},
+    'cc12m_woman': {'meta_path': 'meta.jsonl'},  # done
     'vintage_450k': {'meta_path': 'meta.parquet'},  # done
     'PD12M': {'meta_path': 'meta'},  # done
     'wiki_ft': {'meta_path': 'meta'},
