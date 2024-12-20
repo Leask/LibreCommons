@@ -8,7 +8,7 @@ Tools to work with II datasets.
 |---------------|--------------|--------------|-------|
 | cc12m         | Reprocessing | Reprocessing | ❌    |
 | cc12m_cleaned | Reprocessing | Reprocessing | ❌    |
-| cc12m_woman   | Reprocessing | Reprocessing | ❌    |
+| cc12m_woman   | Done         | Reprocessing | ❌    |
 | PD12M         | Yes (Not in DB) | None      | ❌    |
 | vintage_450k  | Done         | Done         | ✅    |
 | wiki_ft       | Reprocessing | Reprocessing | ❌    |
