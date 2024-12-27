@@ -7,9 +7,9 @@ Tools to work with II datasets.
 | Dataset       | Fetching     | Embedding    | Ready |
 |---------------|--------------|--------------|-------|
 | cc12m         | Reprocessing | Reprocessing | ❌    |
-| cc12m_cleaned | Reprocessing | Reprocessing | ❌    |
+| cc12m_cleaned | Done (Not in DB) | Reprocessing | ❌    |
 | cc12m_woman   | Done         | Reprocessing | ❌    |
-| PD12M         | Done (Not in DB) | None     | ❌    |
+| PD12M         | Reprocessing | None     | ❌    |
 | vintage_450k  | Done         | Done         | ✅    |
 | wiki_ft       | Reprocessing | Reprocessing | ❌    |
 
