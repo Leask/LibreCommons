@@ -8,6 +8,6 @@ img2dataset download --url_list $INPUT \
     --disable_all_reencoding True \
     --output_format files \
     --compute_hash md5 \
-    --processes_count 16 \
-    --thread_count 64 \
+    --processes_count 8 \
+    --thread_count 32 \
     --output_folder $OUTPUT
