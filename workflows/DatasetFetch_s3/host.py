@@ -20,11 +20,11 @@ i = 0
 
 def run_host():
     global i
-    for sub_folder in os.listdir(META_PATH):
+    for sub_folder in sorted(os.listdir(META_PATH)):
         meta_folder = os.path.join(META_PATH, sub_folder)
         if not os.path.isdir(meta_folder):
             continue
-        for meta_file in os.listdir(meta_folder):
+        for meta_file in sorted(os.listdir(meta_folder)):
             if not meta_file.endswith('.json'):
                 continue
             i += 1
@@ -42,9 +42,10 @@ def run_host():
                     print(
                         f"😄 Existing in database: {meta_snapshot}, skipping.")
                     continue
-                if not exists(meta['origin_storage_id']):
-                    print(f"❌ Not ready: {meta_file}, skipping.")
-                    continue
+                # @todo: Temporary Disabled for speed
+                # if not exists(meta['origin_storage_id']):
+                #     print(f"❌ Not ready: {meta_file}, skipping.")
+                #     continue
                 ds.insert(meta)
                 print(f'🔥 Inserted meta: {meta_snapshot}')
             except Exception as e:

@@ -40,7 +40,7 @@ def run_host():
     i = 0
     meta_files = []
     if os.path.isdir(META_PATH):
-        for meta_file in os.listdir(META_PATH):
+        for meta_file in sorted(os.listdir(META_PATH)):
             meta_files.append(os.path.join(META_PATH, meta_file))
     else:
         meta_files.append(META_PATH)
