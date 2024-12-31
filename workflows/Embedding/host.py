@@ -4,16 +4,17 @@ from lib.hatchet import push_dataset_event
 
 # Done!
 # DATASET = 'vintage_450k'
-# DATASET = 'cc12m_woman'
 
-DATASET = 'cc12m'
+# Processing!
+DATASET = 'cc12m_woman'
+# DATASET = 'cc12m'
 # DATASET = 'cc12m_cleaned'
 
 
 buffer = []
 ds = get_dataset(DATASET)
 last_item = 0
-limit = 0
+limit = 100
 
 
 def trigger(force=False):

@@ -49,13 +49,14 @@ class EmbeddingWorkflow:
                 ps_result = process(filename)
                 if ps_result is None:
                     raise Exception(f'❌ Error processing: {snapshot}')
-                if ps_result['processed']:
-                    sub_name = f"{meta['hash']}_processed.jpg"
+                if not ps_result['processed']:
+                    subfix = '.processed.jpg'
+                    sub_name = f"{meta['hash']}{subfix}"
                     filename = os.path.join(temp_path.name, sub_name)
-                    s3_key = os.path.join(args['dataset'], sub_name)
                     write_image(ps_result['processed_image'], filename)
+                    s3_key = f'{s3_address}{subfix}'
                     s3_address = upload_file(filename, s3_key)
-                    log(f"Uploaded processed image to S3: {s3_key}")
+                    log(f"Uploaded processed image to S3: {s3_address}")
                 if not os.path.exists(filename) and not s3_address:
                     raise Exception(f'❌ Error processing: {snapshot}')
                 id = meta['id']

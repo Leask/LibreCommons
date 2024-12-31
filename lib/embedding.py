@@ -10,6 +10,8 @@ MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 DIMENSION = 768
 
+encoder = None
+
 
 class Encoder:
     def __init__(self, model_name: str):

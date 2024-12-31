@@ -30,6 +30,7 @@ def download_file(s3_key, filename):
 
 
 def upload_file(filename, s3_key):
+    s3_key = ensure_key(s3_key)
     s3.upload_file(filename, S3_BUCKET, s3_key)
     return get_address_by_key(s3_key)
 
