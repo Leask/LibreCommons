@@ -44,7 +44,13 @@ def get_table_name(dataset):
     match dataset:
         case 'cc12m_woman':
             tail = 'v2'
-    return f'ds_{dataset}_{tail}'
+        case 'cc12m_cleaned':
+            tail = 'v3'
+        case 'cc12m':
+            tail = 'v3'
+        case 'pd12m':
+            tail = 'v3'
+    return f'ds_{dataset}' + (f'_{tail}' if tail else '')
 
 
 def generate_empty_vector(dim=DIMENSION):
