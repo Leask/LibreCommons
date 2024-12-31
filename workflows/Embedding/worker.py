@@ -49,7 +49,7 @@ class EmbeddingWorkflow:
                 ps_result = process(filename)
                 if ps_result is None:
                     raise Exception(f'❌ Error processing: {snapshot}')
-                if not ps_result['processed']:
+                if ps_result['processed']:
                     subfix = '.processed.jpg'
                     sub_name = f"{meta['hash']}{subfix}"
                     filename = os.path.join(temp_path.name, sub_name)
