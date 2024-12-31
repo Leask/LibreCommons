@@ -11,8 +11,8 @@ MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 def process(file):
     isp_res = inspect_file(file)
-    match isp_res['tracks'][0]['format'].upper():
-        case 'JPEG' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF':
+    match isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper():
+        case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF':
             try:
                 processed_image = origin_image = read_image(file)
             except Exception as e:
@@ -54,6 +54,10 @@ def process(file):
             }
         case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337' | 'ADTS':
             print('Unsupported format, audio file, dropped:')
+            print(isp_res)
+            return None
+        case '[UNABLE_TO_IDENTIFY]':
+            print('Unable to identify format:')
             print(isp_res)
             return None
         case _:

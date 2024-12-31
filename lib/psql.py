@@ -42,13 +42,7 @@ def get_table_name(dataset):
     check_dataset(dataset)
     tail = ''
     match dataset:
-        case 'cc12m_woman':
-            tail = 'v2'
-        case 'cc12m_cleaned':
-            tail = 'v3'
-        case 'cc12m':
-            tail = 'v3'
-        case 'pd12m':
+        case 'xxx_yyy':
             tail = 'v3'
     return f'ds_{dataset}' + (f'_{tail}' if tail else '')
 
