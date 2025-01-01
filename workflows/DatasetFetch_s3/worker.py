@@ -30,7 +30,7 @@ class DatasetFetchWorkflow:
         try:
             ds = get_dataset(args['dataset'])
         except Exception as e:
-            log(f"❌ Unsupported dataset: {args['dataset']}. Error: {e}")
+            log(f"❌ Unable to init dataset: {args['dataset']}. Error: {e}")
             return {'dataset': args['dataset'], 'meta_items': []}
         meta_items = args['meta_items'] if type(args['meta_items']) == list \
             else [args['meta_items']]
