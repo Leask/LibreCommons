@@ -1,4 +1,4 @@
-from lib.utilitas import media_info, read_image, reshape_image
+from lib.utilitas import inspect_file, read_image, reshape_image
 import cv2
 import os
 import sys
@@ -11,8 +11,10 @@ MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
 def process(file):
-    isp_res = media_info(file)
-    type = isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper()
+    ins_resp = inspect_file(file)
+    media = ins_resp.get('media')
+    exif = ins_resp.get('exif')
+    type = media['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper()
     match type:
         case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF' \
                 | '[UNABLE_TO_IDENTIFY]':
@@ -22,7 +24,7 @@ def process(file):
                 print(f'Failed to read image: {e}')
                 return None
             # debug: {
-            # print(isp_res)
+            # print(media)
             # }
             processed_width = origin_width = origin_image.shape[1]
             processed_height = origin_height = origin_image.shape[0]
@@ -56,19 +58,20 @@ def process(file):
                     'origin_width': origin_width,
                     'processed_height': processed_height,
                     'processed_width': processed_width,
+                    'exif': exif or {},
                 }
             }
         case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337' | 'ADTS':
             print('Unsupported format, audio file, dropped:')
-            print(isp_res)
+            print(media)
             return None
         case '[UNABLE_TO_IDENTIFY]':
             print('Unable to identify format:')
-            print(isp_res)
+            print(media)
             return None
         case _:
             print('Unsupported format:')
-            print(isp_res)
+            print(media)
             if os.environ.get('DEBUG') == 'true':
                 sys.exit(1)
             return None
