@@ -1,10 +1,10 @@
+from psycopg_pool import ConnectionPool
 from lib.embedding import DIMENSION
 from lib.utilitas import Empty, sha256
 from pgvector.psycopg import register_vector
 from psycopg.types.json import Jsonb
 import datetime
 import os
-import psycopg
 
 POSTGRES_HOST = os.getenv('POSTGRES_HOST')
 POSTGRES_PORT = os.getenv('POSTGRES_PORT')
@@ -14,23 +14,28 @@ POSTGRES_DB = os.getenv('POSTGRES_DB')
 
 EMPTY_OBJECT = '{}'
 
-conn = psycopg.connect(
-    host=POSTGRES_HOST, port=POSTGRES_PORT, dbname=POSTGRES_DB,
-    user=POSTGRES_USER, password=POSTGRES_PASSWORD,
+
+def configure(conn):
+    register_vector(conn)
+
+
+pool = ConnectionPool(
+    conninfo=f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}',
+    open=True, configure=configure, min_size=3, max_size=100
 )
 
 
 def execute(sql, values=None):
-    cursor = conn.execute(sql, values)
-    conn.commit()
-    return cursor
+    with pool.connection() as conn:
+        cursor = conn.execute(sql, values)
+        conn.commit()
+        return cursor
 
 
 def ensure_vector_extension():
     sql = 'CREATE EXTENSION IF NOT EXISTS vector'
     res = execute(sql)
     # print(f'Setup: {sql} => {res.statusmessage}')
-    register_vector(conn)
 
 
 def check_dataset(dataset):
