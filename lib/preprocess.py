@@ -5,13 +5,15 @@ import sys
 
 MIN_SIZE = 256
 MAX_SIZE = 7680
+ACCEPTED_FORMATS = ['JPEG']
 # MAX_SIZE = 580 // for test only
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
 def process(file):
     isp_res = media_info(file)
-    match isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper():
+    type = isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper()
+    match type:
         case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF':
             try:
                 processed_image = origin_image = read_image(file)
@@ -35,6 +37,9 @@ def process(file):
                     origin_image, size=MAX_IMAGE_SIZE, fit=False
                 )
                 processed_height, processed_width = processed_image.shape[:2]
+                processed = True
+            if type not in ACCEPTED_FORMATS:
+                print(f'Reencoding image, origin format: {type}')
                 processed = True
             if processed_image.shape[2] == 4:
                 processed_image = cv2.cvtColor(
