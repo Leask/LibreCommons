@@ -1,4 +1,4 @@
-from PIL import Image, ImageOps
+from PIL import ExifTags, Image, ImageOps
 from pillow_heif import register_heif_opener
 from pymediainfo import MediaInfo
 from scipy.spatial import ConvexHull
@@ -371,9 +371,22 @@ def get_hull_by_points(points, img=None, background=COLOR_WHITE, color=COLOR_BLA
 # use pymediainfo to detect file format
 
 
-def inspect_file(file):
+def media_info(file):
     media_info = MediaInfo.parse(file)
     return media_info.to_data()
+
+
+def extract_exif(file):
+    exif = {}
+    image = Image.open(file)
+    for tag, value in image.getexif().items():
+        if tag in ExifTags.TAGS:
+            exif[ExifTags.TAGS[tag]] = value
+    return None if len(exif.keys()) == 0 else exif
+
+
+def inspect_file(file):
+    return {'media':  media_info(file), 'exif': extract_exif(file)}
 
 
 def sha256(url):
@@ -420,6 +433,7 @@ __all__ = [
     'base64_numpy16_decode',
     'base64_numpy16_encode',
     'download',
+    'extract_exif',
     'get_2d_distance',
     'get_color',
     'get_hull_by_points',

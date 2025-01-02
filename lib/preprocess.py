@@ -1,4 +1,4 @@
-from lib.utilitas import inspect_file, read_image, reshape_image
+from lib.utilitas import media_info, read_image, reshape_image
 import cv2
 import os
 import sys
@@ -10,7 +10,7 @@ MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
 def process(file):
-    isp_res = inspect_file(file)
+    isp_res = media_info(file)
     match isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper():
         case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF':
             try:
