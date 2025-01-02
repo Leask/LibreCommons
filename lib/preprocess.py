@@ -14,7 +14,8 @@ def process(file):
     isp_res = media_info(file)
     type = isp_res['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper()
     match type:
-        case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF':
+        case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF' \
+                | '[UNABLE_TO_IDENTIFY]':
             try:
                 processed_image = origin_image = read_image(file)
             except Exception as e:
