@@ -11,7 +11,7 @@ import os
 DATASET = 'cc12m_cleaned'
 META_PATH = '/Volumes/Ann/Datasets/download/cc12m_cleaned_v3'
 IDF = True
-MAX_WORKERS = 100
+MAX_WORKERS = 10
 # DATASET = 'cc12m'
 # META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
 # DATASET = 'cc12m_woman'
@@ -19,7 +19,7 @@ MAX_WORKERS = 100
 
 ds = get_dataset(DATASET, i2d=IDF)
 i = 0
-last_folder = 327 or 0
+last_folder = 328 or 0
 # last_item = 1000000
 
 
