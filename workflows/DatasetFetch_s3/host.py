@@ -52,7 +52,8 @@ def process_meta_file(meta_folder, meta_file):
 def run_host():
     global i
     for sub_folder in sorted([
-        dir for dir in os.listdir(META_PATH) if int(dir) >= last_folder
+        dir for dir in os.listdir(META_PATH) if
+        dir.find('.') == -1 and int(dir) >= last_folder
     ]):
         meta_folder = os.path.join(META_PATH, sub_folder)
         if not os.path.isdir(meta_folder):
