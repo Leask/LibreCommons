@@ -11,6 +11,7 @@ import numpy
 import os
 import requests
 import tempfile
+import types
 
 
 ASCII = 'ascii'
@@ -25,25 +26,28 @@ HEADERS = {
 }
 
 
-class NumpyEncoder(json.JSONEncoder):
+class JsonEncoder(json.JSONEncoder):
     # Reference:
     # https://stackoverflow.com/questions/50916422/python-typeerror-object-of-type-int64-is-not-json-serializable
     # https://github.com/hmallen/numpyencoder/blob/f8199a61ccde25f829444a9df4b21bcb2d1de8f2/numpyencoder/numpyencoder.py
+    # numpy.float_, numpy.complex_, was removed in numpy 2.0
     def default(self, obj):
         if isinstance(obj, (numpy.int_, numpy.intc, numpy.intp, numpy.int8,  # type: ignore
                             numpy.int16, numpy.int32, numpy.int64, numpy.uint8,
                             numpy.uint16, numpy.uint32, numpy.uint64)):
             return int(obj)
-        elif isinstance(obj, (numpy.float_, numpy.float16, numpy.float32, numpy.float64)):  # type: ignore
+        elif isinstance(obj, (numpy.float16, numpy.float32, numpy.float64)):  # type: ignore
             return float(obj)
-        elif isinstance(obj, (numpy.complex_, numpy.complex64, numpy.complex128)):  # type: ignore
+        elif isinstance(obj, (numpy.complex64, numpy.complex128)):  # type: ignore
             return {'real': obj.real, 'imag': obj.imag}
         elif isinstance(obj, (numpy.ndarray)):
             return obj.tolist()
         elif isinstance(obj, (numpy.bool_)):
             return bool(obj)
-        elif isinstance(obj, (numpy.void)):
+        elif isinstance(obj, (numpy.void)) or isinstance(obj, (types.FunctionType)):
             return None
+        elif obj.__class__.__name__ == 'IFDRational':  # for exif
+            return float(obj)
         return json.JSONEncoder.default(self, obj)
 
 
@@ -295,7 +299,7 @@ def write_json(data, filename):
     return write_file(json_dumps(data), filename)
 
 
-def json_dumps(data,  indent=4, sort_keys=True, cls=NumpyEncoder, compact=True):
+def json_dumps(data,  indent=4, sort_keys=True, cls=JsonEncoder, compact=True):
     """
     Dump data to JSON string
     Args:
@@ -312,6 +316,10 @@ def json_dumps(data,  indent=4, sort_keys=True, cls=NumpyEncoder, compact=True):
         cls=cls,
         separators=(',', ':') if compact else None
     )
+
+
+def jsonable(data):
+    return json.loads(json_dumps(data))
 
 
 def base64_bytes_encode(bytes):
@@ -381,12 +389,24 @@ def extract_exif(file):
     image = Image.open(file)
     for tag, value in image.getexif().items():
         if tag in ExifTags.TAGS:
+            if value.__class__.__name__ == 'bytes':
+                try:
+                    value = value.decode('utf-16')
+                except UnicodeDecodeError:
+                    pass
+            if isinstance(value, str):
+                value = value.replace('\u0000', '')
             exif[ExifTags.TAGS[tag]] = value
     return None if len(exif.keys()) == 0 else exif
 
 
-def inspect_file(file):
-    return {'media':  media_info(file), 'exif': extract_exif(file)}
+def inspect_file(file, raw=False):
+    media, exif = media_info(file), None
+    try:
+        exif = extract_exif(file)
+    except Exception as e:
+        pass
+    return {'media': media, 'exif': exif if raw else jsonable(exif)}
 
 
 def sha256(url):
@@ -423,10 +443,10 @@ register_heif_opener()
 __all__ = [
     'COLOR_BLACK',
     'COLOR_WHITE',
-    'Empty',
     'ELLIPSE_3',
+    'Empty',
     'IMG_EXTS',
-    'NumpyEncoder',
+    'JsonEncoder',
     '_void',
     'base64_bytes_decode',
     'base64_bytes_encode',
@@ -441,6 +461,7 @@ __all__ = [
     'inspect_file',
     'invert_color',
     'json_dumps',
+    'jsonable',
     'lossless_rotate_angle',
     'read_file',
     'read_image',

@@ -21,8 +21,8 @@ def process(file):
             try:
                 processed_image = origin_image = read_image(file)
             except Exception as e:
-                print(f'Failed to read image: {e}')
-                return None
+                print(media)
+                raise Exception(f'Not an image file, {e}')
             # debug: {
             # print(media)
             # }
@@ -32,8 +32,7 @@ def process(file):
             size_str = f': {origin_width} * {origin_height}'
             processed = False
             if min(origin_width, origin_height) < MIN_SIZE:
-                print(f'Image too small, dropped{size_str}')
-                return None
+                raise Exception(f'Image too small, dropped{size_str}')
             if max(origin_width, origin_height) > MAX_SIZE:
                 print(f'Image too large, resizing{size_str}')
                 processed_image = reshape_image(
@@ -45,6 +44,7 @@ def process(file):
                 print(f'Reencoding image, origin format: {type}')
                 processed = True
             if processed_image.shape[2] == 4:
+                print(f'Converting RGBA to RGB...')
                 processed_image = cv2.cvtColor(
                     processed_image, cv2.COLOR_RGBA2RGB
                 )
@@ -62,19 +62,15 @@ def process(file):
                 }
             }
         case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337' | 'ADTS':
-            print('Unsupported format, audio file, dropped:')
-            print(media)
-            return None
-        case '[UNABLE_TO_IDENTIFY]':
-            print('Unable to identify format:')
-            print(media)
-            return None
+            # print(media)
+            raise Exception(f'Unsupported format, dropped: {type}')
         case _:
-            print('Unsupported format:')
+            message = f'Unknown format, dropped: {type}'
             print(media)
             if os.environ.get('DEBUG') == 'true':
+                print(message)
                 sys.exit(1)
-            return None
+            raise Exception(message)
 
 
 __all__ = [

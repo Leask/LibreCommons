@@ -31,7 +31,7 @@ class EmbeddingWorkflow:
         try:
             ds = get_dataset(args['dataset'])
         except Exception as e:
-            log(f"❌ Unsupported dataset: {args['dataset']}. Error: {e}")
+            log(f"❌ Unable to init dataset: {args['dataset']}. Error: {e}")
             return {'dataset': args['dataset'], 'meta_items': []}
         meta_items = args['meta_items'] if type(args['meta_items']) == list \
             else [args['meta_items']]
@@ -47,8 +47,6 @@ class EmbeddingWorkflow:
                 download_file(s3_address, filename)
                 log(f'Downloaded {s3_address} to: {filename}')
                 ps_result = process(filename)
-                if ps_result is None:
-                    raise Exception(f'❌ Error processing: {snapshot}')
                 if ps_result['processed']:
                     subfix = '.processed.jpg'
                     sub_name = f"{meta['hash']}{subfix}"
@@ -58,7 +56,7 @@ class EmbeddingWorkflow:
                     s3_address = upload_file(filename, s3_key)
                     log(f"Uploaded processed image to S3: {s3_address}")
                 if not os.path.exists(filename) and not s3_address:
-                    raise Exception(f'❌ Error processing: {snapshot}')
+                    raise Exception(f'Download / upload failed.')
                 id = meta['id']
                 meta = ps_result['meta']
                 meta['processed_storage_id'] = s3_address
@@ -67,20 +65,26 @@ class EmbeddingWorkflow:
                     'id': id, 'meta': meta,
                 })
             except Exception as e:
-                log(f'❌ Error handling {snapshot}: {e}')
+                log(f'❌ ({snapshot}) {e}')
                 continue
-        meta_items = []
+        meta_items, end_res = [], None
         try:
             log('Embedding images...')
+            snapshot = json_dumps([img['id'] for img in images])
             end_res = encode([img['image'] for img in images])
-            for i, img in enumerate(images):
-                img['meta']['vector'] = end_res[i].tolist()
+        except Exception as e:
+            log(f'❌ ({snapshot}) Error embedding: {e}')
+        for i, img in enumerate(images):
+            snapshot = img['meta']['processed_storage_id']
+            img['meta']['vector'] = end_res[i].tolist()
+            try:
                 ds.update_by_id(img['id'], img['meta'])
-                log(f'🔥 Updated meta: {snapshot}')
+                log(f'🔥 ({snapshot}) Updated meta.')
                 del img['meta']['vector']
                 meta_items.append({'id': img['id'], **img['meta']})
-        except Exception as e:
-            log(f'❌ Error embedding {snapshot}: {e}')
+            except Exception as e:
+                log(f'❌ ({snapshot}) Error updating meta: {e}')
+                print(img['meta'])
         log('👌 Done!')
         return {
             'dataset': args['dataset'],
