@@ -19,7 +19,8 @@ MAX_WORKERS = 100
 
 ds = get_dataset(DATASET, i2d=IDF)
 i = 0
-last_item = 1000000
+last_folder = 327 or 0
+# last_item = 1000000
 
 
 def process_meta_file(meta_folder, meta_file):
@@ -50,7 +51,9 @@ def process_meta_file(meta_folder, meta_file):
 
 def run_host():
     global i
-    for sub_folder in sorted(os.listdir(META_PATH)):
+    for sub_folder in sorted([
+        dir for dir in os.listdir(META_PATH) if int(dir) >= last_folder
+    ]):
         meta_folder = os.path.join(META_PATH, sub_folder)
         if not os.path.isdir(meta_folder):
             continue
@@ -61,9 +64,9 @@ def run_host():
             futures = []
             for meta_file in meta_files:
                 i += 1
-                if i <= last_item:
-                    print(f'Catching up: {i}')
-                    continue
+                # if i <= last_item:
+                #     print(f'Catching up: {i}')
+                #     continue
                 futures.append(executor.submit(
                     process_meta_file, meta_folder, meta_file
                 ))
