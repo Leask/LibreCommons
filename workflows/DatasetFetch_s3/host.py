@@ -56,7 +56,7 @@ def run_host():
         meta_folder = os.path.join(META_PATH, sub_folder)
         if not os.path.isdir(meta_folder):
             continue
-        meta_files = sorted(os.listdir(meta_folder)):
+        meta_files = sorted(os.listdir(meta_folder))
         with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             futures = [executor.submit(
                 process_meta_file, meta_folder, meta_file
