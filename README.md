@@ -4,14 +4,14 @@ Tools to work with II datasets.
 
 ## Current Datasets Progress
 
-| Dataset       | Fetching     | Embedding    | Ready |
-|---------------|--------------|--------------|-------|
+| Dataset       | Fetching         | Embedding    | Ready |
+|---------------|------------------|--------------|-------|
 | cc12m         | Done (Not in DB) | Reprocessing | ❌    |
 | cc12m_cleaned | Done (Not in DB) | Reprocessing | ❌    |
-| cc12m_woman   | Done         | Reprocessing | ❌    |
-| PD12M         | Reprocessing | None     | ❌    |
-| vintage_450k  | Done         | Done         | ✅    |
-| wiki_ft       | Reprocessing | Reprocessing | ❌    |
+| cc12m_woman   | Done             | Done         | ✅    |
+| PD12M         | Done (Not in DB) | Reprocessing | ❌    |
+| vintage_450k  | Done             | Done         | ✅    |
+| wiki_ft       | Reprocessing     | Reprocessing | ❌    |
 
 ## Hatchet Dashboard
 
