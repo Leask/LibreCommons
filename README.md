@@ -6,12 +6,12 @@ Tools to work with II datasets.
 
 | Dataset       | Fetching         | Embedding    | Ready |
 |---------------|------------------|--------------|-------|
-| cc12m         | Done (Not in DB) | Reprocessing | ❌    |
-| cc12m_cleaned | Done (Not in DB) | Reprocessing | ❌    |
+| cc12m         | Done (Loading into DB) | Reprocessing | ❌    |
+| cc12m_cleaned | Done (Not in DB) | N/A | ❌    |
 | cc12m_woman   | Done             | Done         | ✅    |
-| PD12M         | Done (Not in DB) | Reprocessing | ❌    |
+| PD12M         | Done (Not in DB) | N/A | ❌    |
 | vintage_450k  | Done             | Done         | ✅    |
-| wiki_ft       | Reprocessing     | Reprocessing | ❌    |
+| wiki_ft       | Reprocessing     | N/A | ❌    |
 
 ## Hatchet Dashboard
 
