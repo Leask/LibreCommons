@@ -74,17 +74,20 @@ class EmbeddingWorkflow:
             end_res = encode([img['image'] for img in images])
         except Exception as e:
             log(f'❌ ({snapshot}) Error embedding: {e}')
-        for i, img in enumerate(images):
-            snapshot = img['meta']['processed_storage_id']
-            img['meta']['vector'] = end_res[i].tolist()
-            try:
-                ds.update_by_id(img['id'], img['meta'])
-                log(f'🔥 ({snapshot}) Updated meta.')
-                del img['meta']['vector']
-                meta_items.append({'id': img['id'], **img['meta']})
-            except Exception as e:
-                log(f'❌ ({snapshot}) Error updating meta: {e}')
-                print(img['meta'])
+        if end_res is not None:
+            for i, img in enumerate(images):
+                snapshot = img['meta']['processed_storage_id']
+                img['meta']['vector'] = end_res[i].tolist()
+                try:
+                    ds.update_by_id(img['id'], img['meta'])
+                    log(f'🔥 ({snapshot}) Updated meta.')
+                    del img['meta']['vector']
+                    meta_items.append({'id': img['id'], **img['meta']})
+                except Exception as e:
+                    log(f'❌ ({snapshot}) Error updating meta: {e}')
+                    print(img['meta'])
+        else:
+            log('❌ No embedding result.')
         log('👌 Done!')
         return {
             'dataset': args['dataset'],

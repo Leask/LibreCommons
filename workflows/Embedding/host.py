@@ -14,7 +14,7 @@ DATASET = 'cc12m_cleaned'
 
 buffer = []
 ds = get_dataset(DATASET)
-last_item = 0
+last_item = 2298800
 limit = 0
 
 
@@ -40,7 +40,7 @@ def run_host():
             i += 1
             last_item = meta['id']
             meta_snapshot = ds.snapshot(meta)
-            print(f"Processing row {i}: {meta_snapshot}")
+            print(f"Processing row {i} - {last_item}: {meta_snapshot}")
             # print(row)
             buffer.append({
                 'id': meta['id'],
