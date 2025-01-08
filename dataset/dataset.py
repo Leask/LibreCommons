@@ -54,8 +54,7 @@ def extract_image_meta_from_wiki_page(url):
         print(f"Found image in page: {url} => {largest_image_url}")
         return largest_image_url, width, height
     except Exception as e:
-        print(f"Failed to process {url} : {e}")
-        return None
+        raise Exception(f"Failed to process {url} : {e}")
 
 
 def map_meta_wikipedia_featured(wiki_meta):
@@ -65,7 +64,11 @@ def map_meta_wikipedia_featured(wiki_meta):
     hash = sha256(url)
     return {
         'url': url,
-        'caption': wiki_meta['image']['caption'],
+        'caption': wiki_meta['image'].get('caption')
+        or wiki_meta['image'].get('image_description')
+        or wiki_meta['image'].get('image_parsed_title')
+        or wiki_meta['image'].get('image_title')
+        or wiki_meta['text'].get('title') or '',
         'caption_long': '',
         'hash': hash,
         'vector': None,
@@ -84,7 +87,8 @@ def map_meta_wikipedia_featured(wiki_meta):
             'article_id': wiki_meta['text']['id'],
             'article_title': wiki_meta['text']['title'],
             'article_url': wiki_meta['text']['url'],
-            'article_html': wiki_meta['text']['html'],
+            # 'article_html': wiki_meta['text']['html'],
+            # Exceeds the size limit for the Hatchet API.
             'article_wikitext': wiki_meta['text']['wikitext'],
             'image_description': wiki_meta['image'].get('description', ''),
             'image_heading': wiki_meta['image']['headings'],

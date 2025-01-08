@@ -19,7 +19,7 @@ COLOR_BLACK = (0, 0, 0)
 COLOR_WHITE = (255, 255, 255)
 IMG_EXTS = 'jpg|jpeg|png|heif|heifs|heic|heics|avci|avcs|avif|hif|tiff|tif|webp|mask'
 ELLIPSE_3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-TIMEOUT = (1, 10)
+TIMEOUT = (3, 30)
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '

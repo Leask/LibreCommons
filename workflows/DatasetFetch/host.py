@@ -19,7 +19,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = get_dataset(DATASET)
-# last_item = 0
+last_item = 1050
 limit = 0
 
 
@@ -57,7 +57,14 @@ def run_host():
             raise ValueError(f'Unsupported file format: {meta_file}')
         for meta in meta_items:
             i += 1
-            meta = ds.map_meta(meta)
+            if last_item and i <= last_item:
+                print(f'Catching up: {i}')
+                continue
+            try:
+                meta = ds.map_meta(meta)
+            except Exception as e:
+                print(f"Error mapping meta: {str(e)}")
+                continue
             meta_snapshot = ds.snapshot(meta)
             if ds.exists(meta):
                 print(f"Skipping existing: {meta_snapshot}")
