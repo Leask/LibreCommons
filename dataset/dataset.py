@@ -1,6 +1,7 @@
+from bs4 import BeautifulSoup
 from lib.psql import get_dataset
-from lib.s_three import get_address_by_key
-from lib.utilitas import sha256
+from lib.s3 import get_address_by_key
+from lib.utilitas import fetch, sha256
 import json
 import os
 
@@ -14,6 +15,86 @@ CC12M_JSONL = {
 I2D_JSON = {
     'origin_hash': 'md5',
 }
+
+
+def extract_image_meta_from_wiki_page(url):
+    # demo heml
+    # ...
+    # <meta property="og:image" content="https://upload.wikimedia.org/wikipedia/commons/f/f8/Cheilopogon_melanurusPCCA20070623-3956B.jpg">
+    # <meta property="og:image:width" content="1200">
+    # <meta property="og:image:height" content="907">
+    # <meta property="og:image" content="https://upload.wikimedia.org/wikipedia/commons/f/f8/Cheilopogon_melanurusPCCA20070623-3956B.jpg">
+    # <meta property="og:image:width" content="800">
+    # <meta property="og:image:height" content="605">
+    # <meta property="og:image:width" content="640">
+    # <meta property="og:image:height" content="484">
+    # ...
+    # Parse HTML content
+    try:
+        content = fetch(url)
+        soup = BeautifulSoup(content, 'html.parser')
+        # img = soup.find('img')
+        # if img:
+        #     return img['src']
+        # Find all og:image meta tags and their corresponding width/height
+        images = []
+        for meta in soup.find_all('meta', property='og:image'):
+            img_url = meta.get('content')
+            width = meta.find_next('meta', property='og:image:width')
+            height = meta.find_next('meta', property='og:image:height')
+            if width and height:
+                width = int(width.get('content'))
+                height = int(height.get('content'))
+                area = width * height
+                images.append((area, img_url))
+        # Get the URL with largest dimensions
+        if not images:
+            raise Exception("Not able to extract image meta tags!")
+        largest_image_url = max(images)[1]
+        print(f"Found image in page: {url} => {largest_image_url}")
+        return largest_image_url, width, height
+    except Exception as e:
+        print(f"Failed to process {url} : {e}")
+        return None
+
+
+def map_meta_wikipedia_featured(wiki_meta):
+    url, width, height = extract_image_meta_from_wiki_page(
+        wiki_meta['image']['url']
+    )
+    hash = sha256(url)
+    return {
+        'url': url,
+        'caption': wiki_meta['image']['caption'],
+        'caption_long': '',
+        'hash': hash,
+        'vector': None,
+        'origin_hash': os.path.splitext(wiki_meta['image']['filename'])[0],
+        'origin_width': width,
+        'origin_height': height,
+        'origin_storage_id': get_address_by_key(os.path.join(
+            RULES['wikipedia_featured']['s3_path'], f"{hash}.jpg"
+        )),
+        'processed_storage_id': '',
+        'processed_width': 0,
+        'processed_height': 0,
+        'aspect_ratio': width / height,
+        'exif': {},
+        'meta': {
+            'article_id': wiki_meta['text']['id'],
+            'article_title': wiki_meta['text']['title'],
+            'article_url': wiki_meta['text']['url'],
+            'article_html': wiki_meta['text']['html'],
+            'article_wikitext': wiki_meta['text']['wikitext'],
+            'image_description': wiki_meta['image'].get('description', ''),
+            'image_heading': wiki_meta['image']['headings'],
+            'image_title': wiki_meta['image']['title'],
+            'image_parsed_title': wiki_meta['image']['parsed_title'],
+            'image_url': wiki_meta['image']['url'],
+            'image_features': wiki_meta['image']['features'],
+        }
+    }
+
 
 RULES = {
     'vintage_450k': {
@@ -38,6 +119,10 @@ RULES = {
     },
     'pd12m': {
         's3_path': 'pd12m_v3',
+    },
+    'wikipedia_featured': {
+        'fields': map_meta_wikipedia_featured,
+        's3_path': S3_PATH,
     },
 }
 
@@ -113,7 +198,9 @@ def init(name, i2d=False):
             'exif': {} if mf('exif') is None else json.loads(mf('exif')),
         }
 
-    dataset.map_meta = map_meta
+    dataset.map_meta = RULES[name]['fields'] \
+        if RULES[name].get('fields').__class__.__name__ == 'function' \
+        else map_meta
     dataset.get_s3_key = get_s3_key
     dataset.get_s3_key_i2d = get_s3_key_i2d
     return dataset

@@ -2,7 +2,7 @@ from dataset import get_dataset
 from lib.embedding import encode
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.preprocess import process
-from lib.s_three import download_file, upload_file
+from lib.s3 import download_file, upload_file
 from lib.utilitas import json_dumps, sha256
 from lib.utilitas import write_image
 import os

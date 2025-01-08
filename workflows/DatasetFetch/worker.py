@@ -1,6 +1,6 @@
 from dataset import get_dataset
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
-from lib.s_three import exists, get_address_by_key, upload_file
+from lib.s3 import exists, get_address_by_key, upload_file
 from lib.utilitas import download, json_dumps, sha256
 import os
 import tempfile

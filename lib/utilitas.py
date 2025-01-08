@@ -19,6 +19,7 @@ COLOR_BLACK = (0, 0, 0)
 COLOR_WHITE = (255, 255, 255)
 IMG_EXTS = 'jpg|jpeg|png|heif|heifs|heic|heics|avci|avcs|avif|hif|tiff|tif|webp|mask'
 ELLIPSE_3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+TIMEOUT = (1, 10)
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
@@ -413,22 +414,29 @@ def sha256(url):
     return hashlib.sha256(url.encode('utf-8')).hexdigest()
 
 
-def download(url, filename=None, suffix=None, timeout=(1, 10)):  # (connect, download)
+def fetch(url, timeout=TIMEOUT, raw=False):  # (connect, transfer)
     if not url:
         raise ValueError('URL is required.')
-    hash = sha256(url)
-    if not filename:
-        filename = os.path.join(
-            tempfile.gettempdir(), 'utilitas',
-            f'{hash}' + (f'.{suffix}' if suffix else '')
-        )
-    folder = os.path.dirname(filename)
-    os.makedirs(folder, exist_ok=True)
     try:
         response = requests.get(
             url, stream=True, timeout=timeout, headers=HEADERS)
         response.raise_for_status()  # Raise an HTTPError for bad responses (4xx and 5xx)
-        # Save file to the directory
+        return response if raw else response.content
+    except Exception as e:
+        raise RuntimeError(f"Fetching failed '{url}': {e}")
+
+
+def download(url, filename=None, suffix=None, timeout=TIMEOUT):
+    response = fetch(url, timeout, raw=True)
+    hash = sha256(url)
+    try:  # Save file to the directory
+        if not filename:
+            filename = os.path.join(
+                tempfile.gettempdir(), 'utilitas',
+                f'{hash}' + (f'.{suffix}' if suffix else '')
+            )
+        folder = os.path.dirname(filename)
+        os.makedirs(folder, exist_ok=True)
         with open(filename, 'wb') as file:
             for chunk in response.iter_content(chunk_size=8192):
                 file.write(chunk)
@@ -454,6 +462,7 @@ __all__ = [
     'base64_numpy16_encode',
     'download',
     'extract_exif',
+    'fetch',
     'get_2d_distance',
     'get_color',
     'get_hull_by_points',
