@@ -31,7 +31,7 @@ def stop():
 def trigger(force=False):
     global buffer
     if force or len(buffer) >= BATCH_SIZE:
-        # push_dataset_event('fetch', DATASET, buffer)
+        push_dataset_event('fetch', DATASET, buffer)
         buffer = []
 
 
@@ -63,7 +63,7 @@ def run_host():
                 print(f"Skipping existing: {meta_snapshot}")
                 continue
             print(f"Processing row {i}: {meta_snapshot}")
-            print(meta)
+            # print(meta)
             buffer.append(meta)
             trigger()
             if limit > 0 and i >= limit:
