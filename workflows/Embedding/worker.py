@@ -6,12 +6,19 @@ from lib.s3 import download_file, upload_file
 from lib.utilitas import json_dumps, sha256
 from lib.utilitas import write_image
 import os
+import socket
 import tempfile
 import uuid
 
 WORKFLOW = 'Embedding'
 WORKER = 'Embedding'
 RUN_LIMIT = 30
+
+
+hostname = socket.gethostname()
+if hostname == 'lambda2':
+    print(f'Use GPU 1 only...')
+    os.environ["CUDA_VISIBLE_DEVICES"] = "1"
 
 
 @hatchet.workflow(
