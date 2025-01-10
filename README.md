@@ -20,6 +20,7 @@ https://hatchet.kalos.art/
 ## Installation
 
 ```bash
+# apt-get install mediainfo
 $ pip install -r requirements.txt
 ```
 
