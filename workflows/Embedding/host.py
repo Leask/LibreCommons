@@ -5,6 +5,7 @@ from lib.hatchet import push_dataset_event
 # Done!
 # DATASET = 'vintage_450k'
 # DATASET = 'cc12m_woman'
+# DATASET = 'wikipedia_featured'
 
 # Processing!
 DATASET = 'cc12m_cleaned'
@@ -14,8 +15,9 @@ DATASET = 'cc12m_cleaned'
 
 buffer = []
 ds = get_dataset(DATASET)
-last_item = 2298800
-limit = 0
+last_item = 3000000  # cc12m_cleaned
+# last_item = 0
+limit = 1000000
 
 
 def trigger(force=False):

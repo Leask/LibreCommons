@@ -10,7 +10,7 @@ DATASETS = {
     'cc12m_woman': {'meta_path': 'meta.jsonl'},  # done
     'vintage_450k': {'meta_path': 'meta.parquet'},  # done
     'PD12M': {'meta_path': 'meta'},  # done
-    'wikipedia_featured': {'meta_path': 'meta'},
+    'wikipedia_featured': {'meta_path': 'meta'},  # done
 }
 
 DATASET = 'wikipedia_featured'
@@ -19,7 +19,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = get_dataset(DATASET)
-last_item = 1050
+last_item = 0
 limit = 0
 
 

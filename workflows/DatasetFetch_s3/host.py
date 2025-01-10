@@ -5,13 +5,10 @@ import concurrent.futures
 import os
 
 
-# Done!
-
-# Processing!
-DATASET = 'cc12m_cleaned'
-META_PATH = '/Volumes/Ann/Datasets/download/cc12m_cleaned_v3'
+DATASET = 'cc12m'
+META_PATH = '/Volumes/Ann/Datasets/download/cc12m_v3'
 IDF = True
-MAX_WORKERS = 100
+MAX_WORKERS = 200
 # DATASET = 'cc12m'
 # META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
 # DATASET = 'cc12m_woman'
