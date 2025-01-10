@@ -12,7 +12,7 @@ import uuid
 
 WORKFLOW = 'Embedding'
 WORKER = 'Embedding'
-RUN_LIMIT = 30
+RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "30"))
 
 
 hostname = socket.gethostname()
@@ -46,6 +46,9 @@ class EmbeddingWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         images = []
         for meta in meta_items:
+            if context.done():
+                log(f"❌ Job canceled: {args['dataset']}.")
+                return {'dataset': args['dataset'], 'meta_items': []}
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_address = meta['origin_storage_id']
@@ -83,6 +86,9 @@ class EmbeddingWorkflow:
             log(f'❌ ({snapshot}) Error embedding: {e}')
         if end_res is not None:
             for i, img in enumerate(images):
+                if context.done():
+                    log(f"❌ Job canceled: {args['dataset']}.")
+                    return {'dataset': args['dataset'], 'meta_items': []}
                 snapshot = img['meta']['processed_storage_id']
                 img['meta']['vector'] = end_res[i].tolist()
                 try:
