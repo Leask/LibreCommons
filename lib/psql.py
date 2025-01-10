@@ -1,17 +1,18 @@
-from psycopg_pool import ConnectionPool
 from lib.embedding import DIMENSION
 from lib.utilitas import Empty, sha256
 from pgvector.psycopg import register_vector
+from psycopg_pool import ConnectionPool
 from psycopg.types.json import Jsonb
 import datetime
 import os
+import random
 
 POSTGRES_HOST = os.getenv('POSTGRES_HOST')
 POSTGRES_PORT = os.getenv('POSTGRES_PORT')
 POSTGRES_USER = os.getenv('POSTGRES_USER')
 POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD')
 POSTGRES_DB = os.getenv('POSTGRES_DB')
-
+VACUUM_CHANCE = 1000  # 1/1000
 EMPTY_OBJECT = '{}'
 
 
@@ -25,8 +26,11 @@ pool = ConnectionPool(
 )
 
 
-def execute(sql, values=None):
+def execute(sql, values=None, log=False):
     with pool.connection() as conn:
+        if log:
+            render_value = f' w/ {values}' if values else ''
+            print(f'Executing: {sql}{render_value}')
         cursor = conn.execute(sql, values)
         conn.commit()
         return cursor
@@ -43,13 +47,20 @@ def check_dataset(dataset):
         raise ValueError('`dataset` is required.')
 
 
+def vacuum_table(table_name, force=False):
+    if force or random.randint(1, VACUUM_CHANCE) == 1:
+        execute(f'VACUUM {table_name}', log=True)
+
+
 def get_table_name(dataset):
     check_dataset(dataset)
     tail = ''
     match dataset:
         case 'xxx_yyy':
             tail = 'v3'
-    return f'ds_{dataset}' + (f'_{tail}' if tail else '')
+    table_name = f'ds_{dataset}' + (f'_{tail}' if tail else '')
+    vacuum_table(table_name)
+    return table_name
 
 
 def generate_empty_vector(dim=DIMENSION):
