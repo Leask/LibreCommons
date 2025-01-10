@@ -26,11 +26,17 @@ pool = ConnectionPool(
 )
 
 
-def execute(sql, values=None, log=False):
+def execute(sql, values=None, log=False, autocommit=False):
     with pool.connection() as conn:
         if log:
             render_value = f' w/ {values}' if values else ''
             print(f'Executing: {sql}{render_value}')
+        if autocommit:
+            original_autocommit = conn.autocommit
+            conn.autocommit = True
+            result = conn.execute(sql, values)
+            conn.autocommit = original_autocommit
+            return result
         cursor = conn.execute(sql, values)
         conn.commit()
         return cursor
@@ -49,7 +55,7 @@ def check_dataset(dataset):
 
 def vacuum_table(table_name, force=False):
     if force or random.randint(1, VACUUM_CHANCE) == 1:
-        execute(f'VACUUM {table_name}', log=True)
+        return execute(f'VACUUM {table_name}', log=True, autocommit=True)
 
 
 def get_table_name(dataset):
