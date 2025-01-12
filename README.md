@@ -6,8 +6,8 @@ Tools to work with II datasets.
 
 | Dataset       | Fetching               | Embedding  | Ready |
 |---------------|------------------------|------------|-------|
-| cc12m         | Done (Loading into DB) | Processing | ❌    |
-| cc12m_cleaned | Done                   | N/A        | ❌    |
+| cc12m         | Done (Loading into DB) | N/A        | ❌    |
+| cc12m_cleaned | Done                   | Processing | ❌    |
 | cc12m_woman   | Done                   | Done       | ✅    |
 | PD12M         | Done (Not in DB)       | N/A        | ❌    |
 | vintage_450k  | Done                   | Done       | ✅    |
