@@ -12,7 +12,7 @@ POSTGRES_PORT = os.getenv('POSTGRES_PORT')
 POSTGRES_USER = os.getenv('POSTGRES_USER')
 POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD')
 POSTGRES_DB = os.getenv('POSTGRES_DB')
-VACUUM_CHANCE = 10000  # 1/10000
+VACUUM_CHANCE = 100000
 EMPTY_OBJECT = '{}'
 
 
@@ -26,19 +26,15 @@ pool = ConnectionPool(
 )
 
 
-def execute(sql, values=None, log=False, autocommit=False):
+def execute(sql, values=None, log=False, autocommit=True):
     with pool.connection() as conn:
         if log:
             render_value = f' w/ {values}' if values else ''
             print(f'Executing: {sql}{render_value}')
-        if autocommit:
-            original_autocommit = conn.autocommit
-            conn.autocommit = True
-            result = conn.execute(sql, values)
-            conn.autocommit = original_autocommit
-            return result
+        conn.autocommit = autocommit
         cursor = conn.execute(sql, values)
-        conn.commit()
+        if not conn.autocommit:
+            conn.commit()
         return cursor
 
 
@@ -55,7 +51,7 @@ def check_dataset(dataset):
 
 def vacuum_table(table_name, force=False):
     if force or random.randint(1, VACUUM_CHANCE) == 1:
-        return execute(f'VACUUM {table_name}', log=True, autocommit=True)
+        return execute(f'VACUUM {table_name}', log=True)
 
 
 def get_table_name(dataset):
