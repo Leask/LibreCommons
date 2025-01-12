@@ -15,9 +15,8 @@ DATASET = 'cc12m_cleaned'
 
 buffer = []
 ds = get_dataset(DATASET)
-last_item = 3000000  # cc12m_cleaned
-# last_item = 0
-limit = 1000000
+last_item = 0
+limit = 0
 
 
 def trigger(force=False):
