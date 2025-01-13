@@ -16,7 +16,7 @@ MAX_WORKERS = 200
 
 ds = get_dataset(DATASET, i2d=IDF)
 i = 0
-last_folder = 721
+last_folder = 812
 # last_item = 1000000
 
 
