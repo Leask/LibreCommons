@@ -6,11 +6,11 @@ from lib.hatchet import push_dataset_event
 # DATASET = 'vintage_450k'
 # DATASET = 'cc12m_woman'
 # DATASET = 'wikipedia_featured'
+# DATASET = 'cc12m_cleaned'
+# DATASET = 'cc12m'
 
 # Processing!
-DATASET = 'cc12m_cleaned'
-# DATASET = 'cc12m'
-# DATASET = 'pd12m'
+DATASET = 'pd12m'
 
 
 buffer = []

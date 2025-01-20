@@ -22,7 +22,7 @@ def configure(conn):
 
 pool = ConnectionPool(
     conninfo=f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}',
-    open=True, configure=configure, min_size=3, max_size=100
+    open=True, configure=configure, min_size=3, max_size=100000
 )
 
 

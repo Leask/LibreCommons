@@ -5,10 +5,10 @@ import concurrent.futures
 import os
 
 
-DATASET = 'cc12m'
-META_PATH = '/Volumes/Ann/Datasets/download/cc12m_v3'
+DATASET = 'pd12m'
+META_PATH = '/Volumes/Betty/Datasets/download/pd12m_v3'
 IDF = True
-MAX_WORKERS = 200
+MAX_WORKERS = 100000
 # DATASET = 'cc12m'
 # META_PATH = '/Volumes/Ann/Datasets/download/cc12m_jpg'
 # DATASET = 'cc12m_woman'
@@ -16,7 +16,7 @@ MAX_WORKERS = 200
 
 ds = get_dataset(DATASET, i2d=IDF)
 i = 0
-last_folder = 474
+last_folder = 0
 # last_item = 1000000
 
 
