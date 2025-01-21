@@ -122,6 +122,7 @@ RULES = {
         's3_path': 'cc12m_v3',
     },
     'pd12m': {
+        'fields': {},
         's3_path': 'pd12m_v3',
     },
     'wikipedia_featured': {
