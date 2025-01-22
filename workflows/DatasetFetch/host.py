@@ -1,9 +1,10 @@
 from dataset import get_dataset
 from lib.hatchet import push_dataset_event
-from lib.meta import parse_jsonl, parse_parquet, parse_wiki_featured
+from lib.utilitas import json_dumps
+from lib.meta import parse_jsonl, parse_parquet, parse_wiki_featured, parse_megalith_parquet
 import os
 
-DATASET_BASE = '/Volumes/Ann/Datasets/meta'
+DATASET_BASE = '/Volumes/Betty/Datasets/meta'
 DATASETS = {
     'cc12m': {'meta_path': 'meta.tsv'},  # done
     'cc12m_cleaned': {'meta_path': 'meta.jsonl'},  # done
@@ -11,9 +12,10 @@ DATASETS = {
     'vintage_450k': {'meta_path': 'meta.parquet'},  # done
     'PD12M': {'meta_path': 'meta'},  # done
     'wikipedia_featured': {'meta_path': 'meta'},  # done
+    'megalith_10m': {'meta_path': 'meta'},
 }
 
-DATASET = 'wikipedia_featured'
+DATASET = 'megalith_10m'
 META_PATH = os.path.join(DATASET_BASE, DATASET, DATASETS[DATASET]['meta_path'])
 BATCH_SIZE = 1
 
@@ -47,8 +49,10 @@ def run_host():
     for meta_file in meta_files:
         if DATASET == 'wikipedia_featured' and os.path.isdir(meta_file):
             meta_items = parse_wiki_featured(meta_file)
+        elif DATASET == 'megalith_10m':
+            meta_items = parse_megalith_parquet(meta_file)
         elif meta_file.endswith('.parquet'):
-            meta_items = parse_parquet(meta_file).iterrows()
+            meta_items = parse_parquet(meta_file)
         elif meta_file.endswith('.jsonl'):
             meta_items = parse_jsonl(meta_file)
         elif meta_file.endswith('.DS_Store'):

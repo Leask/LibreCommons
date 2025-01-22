@@ -100,6 +100,33 @@ def map_meta_wikipedia_featured(wiki_meta):
     }
 
 
+def map_meta_megalith_10m(mg_meta):
+    url = mg_meta['url_highres'] or mg_meta['url']
+    hash = sha256(url)
+    return {
+        'url': url,
+        'caption': '',
+        'caption_long': '',
+        'hash': hash,
+        'vector': None,
+        'origin_hash': '',
+        'origin_width': 0,
+        'origin_height': 0,
+        'origin_storage_id': get_address_by_key(os.path.join(
+            RULES['megalith_10m']['s3_path'], f"{hash}.jpg"
+        )),
+        'processed_storage_id': '',
+        'processed_width': 0,
+        'processed_height': 0,
+        'aspect_ratio': 0,
+        'exif': {},
+        'meta': {
+            'url_lowres': mg_meta['url'],
+            'url_source': mg_meta['url_source'],
+        }
+    }
+
+
 RULES = {
     'vintage_450k': {
         'fields': {
@@ -127,6 +154,10 @@ RULES = {
     },
     'wikipedia_featured': {
         'fields': map_meta_wikipedia_featured,
+        's3_path': S3_PATH,
+    },
+    'megalith_10m': {
+        'fields': map_meta_megalith_10m,
         's3_path': S3_PATH,
     },
 }
