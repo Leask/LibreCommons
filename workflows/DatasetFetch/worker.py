@@ -5,11 +5,13 @@ from lib.utilitas import download, json_dumps, sha256
 import os
 import tempfile
 import uuid
+import time
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 # RUN_LIMIT = 500
 RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "1"))
+i = 0
 
 
 @hatchet.workflow(
@@ -19,7 +21,7 @@ RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "1"))
 class DatasetFetchWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
     def download_data(self, context):
-
+        global i
         task_id = uuid.uuid4()
 
         def log(msg, task_id=task_id):
@@ -39,6 +41,10 @@ class DatasetFetchWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta in meta_items:
+            i += 1
+            if i % 5 == 0:
+                log(f"⏰ Sleeping for 1 second to avoid rate limit...")
+                time.sleep(1)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
