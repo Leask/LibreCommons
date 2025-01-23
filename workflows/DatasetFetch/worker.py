@@ -11,7 +11,7 @@ WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 # RUN_LIMIT = 500
 RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "1"))
-i = 0
+# i = 0
 
 
 @hatchet.workflow(
@@ -41,10 +41,10 @@ class DatasetFetchWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta in meta_items:
-            i += 1
-            if i % 5 == 0:
-                log(f"⏰ Sleeping for 1 second to avoid rate limit...")
-                time.sleep(1)
+            # i += 1
+            # if i %  == 0:
+            log(f"⏰ Sleeping for 1 second to avoid rate limit...")
+            time.sleep(1)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
