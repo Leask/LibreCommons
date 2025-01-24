@@ -43,8 +43,8 @@ class DatasetFetchWorkflow:
         for meta in meta_items:
             # i += 1
             # if i %  == 0:
-            log(f"⏰ Sleeping for 1 second to avoid rate limit...")
-            time.sleep(1)
+            log(f"⏰ Sleeping for 2 second to avoid rate limit...")
+            time.sleep(2)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
