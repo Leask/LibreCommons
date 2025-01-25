@@ -24,6 +24,10 @@ def ensure_key(s3_key):
     return get_key_by_address(s3_key) if s3_key.startswith('s3://') else s3_key
 
 
+def get_url_by_key(s3_key):
+    return f'https://s3.jhuo.ca/{S3_BUCKET}/{ensure_key(s3_key)}'
+
+
 def download_file(s3_key, filename):
     s3.download_file(S3_BUCKET, ensure_key(s3_key), filename)
     return filename
@@ -53,6 +57,7 @@ __all__ = [
     'exists',
     'get_address_by_key',
     'get_key_by_address',
+    'get_url_by_key',
     'head',
     's3',
     'upload_file',
