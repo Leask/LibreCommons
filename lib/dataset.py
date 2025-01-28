@@ -6,6 +6,7 @@ import json
 import os
 
 S3_PATH = 'vintage-450k'  # legacy issue
+SQL_PROCESSED = "processed_storage_id != ''"
 
 CC12M_JSONL = {
     'caption': 'caption_llava_short',
@@ -243,5 +244,6 @@ def init(name, i2d=False):
 
 
 __all__ = [
+    'SQL_PROCESSED',
     'init',
 ]

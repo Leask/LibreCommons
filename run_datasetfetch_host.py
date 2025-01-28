@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 from workflows.DatasetFetch import run_host
 
 if __name__ == '__main__':

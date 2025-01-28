@@ -1,4 +1,4 @@
-from dataset import get_dataset
+from lib.dataset import init
 from lib.s3 import exists
 from lib.utilitas import read_json
 import concurrent.futures
@@ -14,7 +14,7 @@ MAX_WORKERS = 100000
 # DATASET = 'cc12m_woman'
 # META_PATH = '/Volumes/Ann/Datasets/download/cc12m_woman_jpg'
 
-ds = get_dataset(DATASET, i2d=IDF)
+ds = init(DATASET, i2d=IDF)
 i = 0
 last_folder = 0
 # last_item = 1000000
@@ -36,10 +36,12 @@ def process_meta_file(meta_folder, meta_file):
             return print(
                 f'😄 Existing in database: {meta_snapshot}, skipping.'
             )
-        # @todo: Temporary Disabled for speed
-        # if not exists(meta['origin_storage_id']):
-        #     print(f"❌ Not ready: {meta_file}, skipping.")
-        #     continue
+        # @todo: Disable this section can speed up the process,
+        # but it will not check if the file is ready or not. {
+        if not exists(meta['origin_storage_id']):
+            print(f"❌ Not ready: {meta_file}, skipping.")
+            return
+        # }
         ds.insert(meta)
         print(f'🔥 Inserted meta: {meta_snapshot}')
     except Exception as e:

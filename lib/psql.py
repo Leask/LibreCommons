@@ -89,9 +89,12 @@ def init(dataset):
             exif JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
             meta JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
             vector VECTOR(768) DEFAULT NULL,
+            similarity FLOAT NOT NULL DEFAULT 0,
+            similar_to INT NOT NULL DEFAULT 0,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )""",
+        # ALTER TABLE ds_cc12m ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
         f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
@@ -106,6 +109,8 @@ def init(dataset):
         f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
         # todo // drop vector index temporarily
         # f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_similarity_index ON {table_name} (similarity)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_similar_to_index ON {table_name} (similar_to)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
     ]

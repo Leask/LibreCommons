@@ -1,4 +1,4 @@
-from dataset import get_dataset
+from lib.dataset import init
 from lib.embedding import encode
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.preprocess import process
@@ -36,7 +36,7 @@ class EmbeddingWorkflow:
 
         args = context.workflow_input()
         try:
-            ds = get_dataset(args['dataset'])
+            ds = init(args['dataset'])
         except Exception as e:
             log(f"❌ Unable to init dataset: {args['dataset']}. Error: {e}")
             return {'dataset': args['dataset'], 'meta_items': []}

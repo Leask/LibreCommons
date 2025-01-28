@@ -1,11 +1,11 @@
-from dataset import get_dataset
+from lib.dataset import init
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.s3 import exists, get_address_by_key, upload_file
 from lib.utilitas import download, json_dumps, sha256
 import os
 import tempfile
-import uuid
 import time
+import uuid
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
@@ -31,7 +31,7 @@ class DatasetFetchWorkflow:
         # context.refresh_timeout("15s")
         args = context.workflow_input()
         try:
-            ds = get_dataset(args['dataset'])
+            ds = init(args['dataset'])
         except Exception as e:
             log(f"❌ Unable to init dataset: {args['dataset']}. Error: {e}")
             return {'dataset': args['dataset'], 'meta_items': []}

@@ -1,4 +1,4 @@
-from dataset import get_dataset
+from lib.dataset import init
 from lib.embedding import BATCH_SIZE
 from lib.hatchet import push_dataset_event
 
@@ -14,7 +14,7 @@ DATASET = 'pd12m'
 
 
 buffer = []
-ds = get_dataset(DATASET)
+ds = init(DATASET)
 last_item = 0
 limit = 0
 

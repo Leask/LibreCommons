@@ -1,6 +1,5 @@
-from dataset import get_dataset
+from lib.dataset import init
 from lib.hatchet import push_dataset_event
-from lib.utilitas import json_dumps
 from lib.meta import parse_jsonl, parse_parquet, parse_wiki_featured, parse_megalith_parquet
 import os
 
@@ -20,7 +19,7 @@ META_PATH = os.path.join(DATASET_BASE, DATASET, DATASETS[DATASET]['meta_path'])
 BATCH_SIZE = 1
 
 buffer = []
-ds = get_dataset(DATASET)
+ds = init(DATASET)
 last_item = 0
 limit = 0
 
