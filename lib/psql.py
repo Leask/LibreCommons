@@ -61,7 +61,8 @@ def get_table_name(dataset):
         case 'xxx_yyy':
             tail = 'v3'
     table_name = f'ds_{dataset}' + (f'_{tail}' if tail else '')
-    vacuum_table(table_name)
+    # todo: disabled for now by @Leask for speed up SSCD
+    # vacuum_table(table_name)
     return table_name
 
 

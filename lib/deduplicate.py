@@ -67,7 +67,7 @@ def reset_similarity(ds):
 
 
 # https://stabilityai-public-packages.s3.us-west-2.amazonaws.com/Stable+Diffusion+3+Paper.pdf#page=13&zoom=100,48,457
-def run_dataset(dataset, reset=False, render=None):
+def run_dataset(dataset, start_from=0, reset=False, render=None):
     ds = init(dataset)
     if reset:
         reset_similarity(ds)
@@ -76,7 +76,7 @@ def run_dataset(dataset, reset=False, render=None):
         + f'WHERE {SQL_PROCESSED} AND {SQL_SIMILARITY_NOT_CHECKED}'
     )[0]['count']
     print(f'Total items: {total_items}')
-    cur_item = get_next_item(ds)
+    cur_item = get_next_item(ds, id=start_from)
     while cur_item:
         progress = f"{round(cur_item['id'] / total_items, 2)}%"
         print(

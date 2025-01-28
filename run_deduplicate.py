@@ -4,4 +4,4 @@ from lib.deduplicate import run_dataset
 
 DATASET = 'cc12m'
 
-run_dataset(DATASET, reset=True)
+run_dataset(DATASET, start_from=2120, reset=False)
