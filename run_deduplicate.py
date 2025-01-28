@@ -2,6 +2,6 @@
 
 from lib.deduplicate import run_dataset
 
-DATASET = 'cc12m'
+DATASET = 'vintage_450k'
 
-run_dataset(DATASET, start_from=2120, reset=False)
+run_dataset(DATASET, start_from=0, reset=False)
