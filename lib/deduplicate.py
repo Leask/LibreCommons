@@ -66,6 +66,7 @@ def reset_similarity(ds):
     )
 
 
+# https://stabilityai-public-packages.s3.us-west-2.amazonaws.com/Stable+Diffusion+3+Paper.pdf#page=13&zoom=100,48,457
 def run_dataset(dataset, reset=False, render=None):
     ds = init(dataset)
     if reset:
