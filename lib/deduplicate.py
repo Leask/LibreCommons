@@ -78,7 +78,7 @@ def run_dataset(dataset, start_from=0, reset=False, render=None):
     print(f'Total items: {total_items}')
     cur_item = get_next_item(ds, id=start_from)
     while cur_item:
-        progress = f"{round(cur_item['id'] / total_items, 4) * 100}%"
+        progress = f"{round(cur_item['id'] / total_items * 100, 2)}%"
         print(
             f">>> Processing item: {cur_item['id']} / {total_items}"
             + f" ({progress}) => {cur_item['url']}"

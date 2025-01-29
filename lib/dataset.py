@@ -1,5 +1,5 @@
 from bs4 import BeautifulSoup
-from lib.psql import get_dataset
+from lib.psql import get_dataset, query
 from lib.s3 import get_address_by_key
 from lib.utilitas import fetch, sha256
 import json
@@ -243,7 +243,53 @@ def init(name, i2d=False):
     return dataset
 
 
+def get_datasets():
+    resp_tb = query("""SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+        AND table_type = 'BASE TABLE'
+        ORDER BY table_name""")
+    return sorted([table['table_name'][3:] for table in resp_tb])
+
+
+def count(sql):
+    return query(sql)[0]['count']
+
+
+def get_ratio(a, b, format=True):
+    result = a / b if b != 0 else 0
+    return f'{round(result * 100, 2)}%' if format else result
+
+
+def analyze(ds):
+    SQL_COUNT = f'SELECT count(id) FROM {ds.get_table_name()}'
+    SQL_PROCESSED_FULL = f'{SQL_COUNT} WHERE {SQL_PROCESSED}'
+    result = {}
+    result['fetched'] = count(SQL_COUNT)
+    result['valid'] = count(SQL_PROCESSED_FULL)
+    result['valid_ratio'] = get_ratio(result['valid'], result['fetched'])
+    result['reprocessed'] = count(
+        SQL_PROCESSED_FULL
+        + " AND processed_storage_id SIMILAR TO '%processed\\.jpg'"
+    )
+    result['reprocessed_ratio'] = get_ratio(
+        result['reprocessed'], result['valid']
+    )
+    result['unique'] = count(f'{SQL_PROCESSED_FULL} AND similar_to = 0')
+    result['unique_ratio'] = get_ratio(result['unique'], result['valid'])
+    result['duplicated'] = count(f'{SQL_PROCESSED_FULL} AND similar_to != 0')
+    result['duplicated_ratio'] = get_ratio(
+        result['duplicated'], result['valid']
+    )
+    result['overall_availability'] = get_ratio(
+        result['unique'], result['fetched']
+    )
+    return result
+
+
 __all__ = [
     'SQL_PROCESSED',
+    'analyze',
+    'get_datasets',
     'init',
 ]
