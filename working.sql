@@ -25,6 +25,8 @@ CREATE MATERIALIZED VIEW sc_vintage_450k AS SELECT id, url, caption, caption_lon
 CREATE MATERIALIZED VIEW sc_wikipedia_featured AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_wikipedia_featured WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
 
 
+CREATE MATERIALIZED VIEW sc_cc12m_cleaned AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_cc12m_cleaned WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
+
 
 CREATE TABLE IF NOT EXISTS ii_alpha (
     id BIGSERIAL PRIMARY KEY,
@@ -61,3 +63,5 @@ CREATE INDEX IF NOT EXISTS ii_alpha_updated_at_index ON ii_alpha (updated_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
 
 
+
+CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
