@@ -6,7 +6,7 @@ Tools to work with II datasets.
 
 | Dataset            | Fetching    | Embedding  | Deduplicated | Ready |
 |--------------------|-------------|------------|--------------|-------|
-| cc12m              | Done        | Done       | Processing   | ❌    |
+| cc12m              | Done        | Done       | Done         | ✅    |
 | cc12m_cleaned      | Done        | Done       | Processing   | ❌    |
 | cc12m_woman        | Done        | Done       | Done         | ✅    |
 | pd12m              | Done        | Processing | N/A          | ❌    |
