@@ -54,13 +54,15 @@ def vacuum_table(table_name, force=False):
         return execute(f'VACUUM {table_name}', log=True)
 
 
-def get_table_name(dataset):
+def get_table_name(dataset, materialized=False):
     check_dataset(dataset)
-    tail = ''
+    head, tail = 'sc' if materialized else 'ds', ''
     match dataset:
+        case 'alpha':
+            head = 'ii'
         case 'xxx_yyy':
             tail = 'v3'
-    table_name = f'ds_{dataset}' + (f'_{tail}' if tail else '')
+    table_name = f'{head}_{dataset}' + (f'_{tail}' if tail else '')
     # todo: disabled for now by @Leask for speed up SSCD
     # vacuum_table(table_name)
     return table_name
@@ -70,7 +72,9 @@ def generate_empty_vector(dim=DIMENSION):
     return f"'{','.join(['0'] * dim)}'::vector"
 
 
-def init(dataset):
+def init(dataset, materialized=False):
+    if materialized or dataset == 'alpha':
+        return []
     table_name = get_table_name(dataset)
     list_sql = [
         f"""CREATE TABLE IF NOT EXISTS {table_name} (
@@ -96,8 +100,8 @@ def init(dataset):
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )""",
         # ALTER TABLE ds_cc12m_cleaned ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
-        f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
+        f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+        f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
         f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
@@ -225,12 +229,12 @@ def query(sql=None, values=None, **kwargs):
     return cursor
 
 
-def get_dataset(dataset):
+def get_dataset(dataset, materialized=False):
     check_dataset(dataset)
     ds = Empty()
 
     def init_instant():
-        return init(dataset)
+        return init(dataset, materialized=ds.materialized)
 
     def get_table_name_instant():
         return get_table_name(dataset)
@@ -250,6 +254,7 @@ def get_dataset(dataset):
     def exists(meta):
         return url_exists_instant(meta['url'])
 
+    ds.materialized = materialized
     ds.execute = execute
     ds.init = init_instant
     ds.exists = exists

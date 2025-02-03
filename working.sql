@@ -27,6 +27,7 @@ CREATE MATERIALIZED VIEW sc_wikipedia_featured AS SELECT id, url, caption, capti
 
 CREATE MATERIALIZED VIEW sc_cc12m_cleaned AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_cc12m_cleaned WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
 
+-- 寫腳本更新視圖！
 
 CREATE TABLE IF NOT EXISTS ii_alpha (
     id BIGSERIAL PRIMARY KEY,
@@ -48,7 +49,7 @@ CREATE TABLE IF NOT EXISTS ii_alpha (
 )
 
 INSERT INTO ii_alpha SELECT * FROM sc_cc12m;
-CREATE INDEX IF NOT EXISTS ii_alpha_url_index ON ii_alpha (url);
+CREATE UNIQUE INDEX IF NOT EXISTS ii_alpha_url_index ON ii_alpha (url);
 CREATE INDEX IF NOT EXISTS ii_alpha_origin_width_index ON ii_alpha (origin_width);
 CREATE INDEX IF NOT EXISTS ii_alpha_origin_height_index ON ii_alpha (origin_height);
 CREATE INDEX IF NOT EXISTS ii_alpha_origin_storage_id_index ON ii_alpha (origin_storage_id);
@@ -60,8 +61,4 @@ CREATE INDEX IF NOT EXISTS ii_alpha_exif_index ON ii_alpha USING gin(exif);
 CREATE INDEX IF NOT EXISTS ii_alpha_meta_index ON ii_alpha USING gin(meta);
 CREATE INDEX IF NOT EXISTS ii_alpha_created_at_index ON ii_alpha (created_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_updated_at_index ON ii_alpha (updated_at);
-CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
-
-
-
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);

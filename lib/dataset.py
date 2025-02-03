@@ -161,6 +161,10 @@ RULES = {
         'fields': map_meta_megalith_10m,
         's3_path': S3_PATH,
     },
+    'alpha': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
 }
 
 
@@ -170,7 +174,7 @@ def map_field(set_name, meta, field, i2d=False, default=None):
     ).get(field, field), default)
 
 
-def init(name, i2d=False):
+def init(name, i2d=False, materialized=False):
     if name is None:
         raise Exception('Dataset name is required.')
     if RULES.get(name) is None:
@@ -179,7 +183,7 @@ def init(name, i2d=False):
         raise Exception(
             f'Only `img2dataset` mode is supported for this dataset: {name}'
         )
-    dataset = get_dataset(name)
+    dataset = get_dataset(name, materialized=materialized)
     dataset.init()
 
     def get_s3_key(meta):
