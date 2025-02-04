@@ -67,7 +67,7 @@ def reset_similarity(ds):
 
 
 def get_total_items(ds):
-    resp = ds.query(f'SELECT COUNT(id) FROM {ds.get_table_name()}')[0]['count']
+    resp = ds.query(f'SELECT max(id) FROM {ds.get_table_name()}')[0]['max']
     print(f'Total items in {ds.get_table_name()}: {resp}')
     return resp
 
