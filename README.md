@@ -11,7 +11,7 @@ Tools to work with II datasets.
 | cc12m_woman        | Done        | Done       | Done         | ✅    | ✅     |
 | pd12m              | Done        | Processing | N/A          | ❌    |        |
 | vintage_450k       | Done        | Done       | Done         | ✅    |        |
-| wikipedia_featured | Done        | Done       | Done         | ✅    |        |
+| wikipedia_featured | Done        | Done       | Done         | ✅    | ✅     |
 | megalith_10m       | Downloading | N/A        | N/A          | ❌    |        |
 
 ## Hatchet Dashboard
