@@ -10,12 +10,8 @@ MERGE_TARGET = 'alpha'
 
 
 def pack_item(item):
-    return {
-        'id': item['id'], 'distance': item.get('distance'),
-        'similarity': item.get('similarity'),
-        'url': get_url_by_key(item['processed_storage_id']),
-        'vector': item.get('vector')
-    }
+    item['s3_url'] = get_url_by_key(item['processed_storage_id'])
+    return item
 
 
 def search_similar(
@@ -88,16 +84,16 @@ def run_dataset(dataset, start_from=0, dry_run=True, reset=False, render=None):
     while cur_item:
         progress = f"{round(cur_item['id'] / total_items * 100, 2)}%"
         print(
-            f">>> Processing item: {cur_item['id']} / {total_items}"
-            + f" ({progress}) => {cur_item['url']}"
+            f">>> Processing: {cur_item['id']} / {total_items}"
+            + f" ({progress}) => {cur_item['s3_url']}"
         )
         resp = search_similar(
             ds, cur_item['vector'], cur_item['id'], render=render,
             origin=cur_item
         )
         for item in resp:
-            print(
-                f"    Similar item: {item['id']} ({item['similarity']} / {item['distance']}) => {item['url']}")
+            print(f"    Found: {item['id']} ({item['similarity'] * 100:.2f}% "
+                  + f"/ {item['distance']:.2f}) => {item['s3_url']}")
             if not dry_run:
                 ds.query(
                     f'UPDATE {ds.get_table_name()}'
@@ -114,44 +110,75 @@ def get_next_item_sc(ds, id=0):
         f'SELECT * FROM {ds.get_table_name()} WHERE id > %s '
         + ' ORDER BY id ASC LIMIT 1', (id,)
     )
-    return resp[0] if resp else None
+    return pack_item(resp[0]) if resp else None
 
 
 def check_similar(ds,  vector, threshold=SIMILARITY_THRESHOLD):
     # Convert similarity threshold (0-1) to distance threshold (0-2)
     distance = 2 * (1 - threshold)
-    resp = ds.query(f"""SELECT *, (vector <=> %s) as distance
-        FROM {ds.get_table_name()}
-        ORDER BY (vector <=> %s) ASC LIMIT 1""", (vector, vector))
+    resp = ds.query(f"""SELECT *, (vector <=> %s) as distance,
+        ((2 - (vector <=> %s)) / 2) as similarity FROM {ds.get_table_name()}
+        ORDER BY (vector <=> %s) ASC LIMIT 1""", (vector, vector, vector))
     item = resp[0] if resp else None
-    return item if item['distance'] <= distance else None
+    return pack_item(item) if item['distance'] <= distance else None
+
+
+def merge_items(sc, tg, source):
+    assert source, "Source dataset name must be provided."
+    use_tg = tg['origin_width'] * tg['origin_height'] \
+        >= sc['origin_width'] * sc['origin_height']
+    print(
+        f"    Merging: {source}[{sc['id']}] {['<=', '=>'][use_tg]} {MERGE_TARGET}[{tg['id']}]..."
+    )
+    return {
+        'url': tg['url'] if use_tg else sc['url'],
+        'caption': tg['caption'] or sc['caption'],
+        'caption_long': tg['caption_long'] or sc['caption_long'],
+        'origin_width': tg['origin_width'] if use_tg else sc['origin_width'],
+        'origin_height': tg['origin_height'] if use_tg else sc['origin_height'],
+        'origin_storage_id': tg['origin_storage_id'] if use_tg else sc['origin_storage_id'],
+        'processed_storage_id': tg['processed_storage_id'] if use_tg else sc['processed_storage_id'],
+        'processed_width': tg['processed_width'] if use_tg else sc['processed_width'],
+        'processed_height': tg['processed_height'] if use_tg else sc['processed_height'],
+        'aspect_ratio': tg['aspect_ratio'] if use_tg else sc['aspect_ratio'],
+        'exif': {**sc['exif'], **tg['exif']},
+        'meta': {**sc['meta'], **tg['meta']},
+        'source': list(set(tg['source'] + [source])),
+        'vector': tg['vector'] if use_tg else sc['vector'],
+        'created_at': min(tg['created_at'], sc['created_at']),
+        'updated_at': max(tg['updated_at'], sc['updated_at']),
+    }
 
 
 def absorb_dataset(dataset, target=MERGE_TARGET, start_from=0, dry_run=True, render=None):
     ds = init(dataset, materialized=True)
     tg = init(target)
-    total_source_items = get_total_items(ds)
-    total_target_items = get_total_items(tg)
+    total_source_items, _ = get_total_items(ds), get_total_items(tg)
     cur_item = get_next_item_sc(ds, id=start_from)
     while cur_item:
         # print(cur_item)
-        progress = f"{round(cur_item['id'] / total_source_items * 100, 2)}%"
+        progress = f"{cur_item['id'] / total_source_items * 100:.2f}%"
         print(
             f">>> Processing: {cur_item['id']} / {total_source_items}"
-            + f" ({progress}) => {cur_item['url']}"
+            + f" ({progress}) => {cur_item['s3_url']}"
         )
         sim = check_similar(tg, cur_item['vector'])
         if sim:
-            print(f"    Found similar: {sim['id']} => {sim['url']}")
+            print(f"    Found: {sim['id']} ({sim['similarity'] * 100:.2f}% "
+                  + f"/ {sim['distance']:.2f}) => {sim['s3_url']}")
+            merged_item = merge_items(cur_item, sim, dataset)
             if not dry_run:
-                pass
-                # tg.query(
-                #     f'UPDATE {tg.get_table_name()}'
-                #     + f' SET similarity = %s, similar_to = %s'
-                #     + ' WHERE id = %s',
-                #     (item['similarity'], cur_item['id'], item['id'])
-                # )
+                tg.update_by_id(sim['id'], merged_item)
+        else:
+            print("    Not found, inserting...")
+            if not dry_run:
+                new_item = dict(cur_item)
+                new_item.pop('id', None)
+                new_item.pop('s3_url', None)
+                tg.insert(new_item, deplicate_ignore=['url'])
         cur_item = get_next_item_sc(ds, cur_item['id'])
+    print('Done!')
+    get_total_items(tg)
 
 
 __all__ = [

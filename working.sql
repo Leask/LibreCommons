@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS ii_alpha (
     aspect_ratio DOUBLE PRECISION NOT NULL DEFAULT 0,
     exif JSONB NOT NULL DEFAULT '{}',
     meta JSONB NOT NULL DEFAULT '{}',
+    source JSONB NOT NULL DEFAULT '[]';
     vector VECTOR(768) DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -59,6 +60,13 @@ CREATE INDEX IF NOT EXISTS ii_alpha_processed_height_index ON ii_alpha (processe
 CREATE INDEX IF NOT EXISTS ii_alpha_aspect_ratio_index ON ii_alpha (aspect_ratio);
 CREATE INDEX IF NOT EXISTS ii_alpha_exif_index ON ii_alpha USING gin(exif);
 CREATE INDEX IF NOT EXISTS ii_alpha_meta_index ON ii_alpha USING gin(meta);
+CREATE INDEX IF NOT EXISTS ii_alpha_source_index ON ii_alpha USING gin(source);
 CREATE INDEX IF NOT EXISTS ii_alpha_created_at_index ON ii_alpha (created_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_updated_at_index ON ii_alpha (updated_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
+
+
+
+
+
+CREATE INDEX IF NOT EXISTS ii_alpha_source_index ON ii_alpha USING gin(source);

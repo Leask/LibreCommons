@@ -2,6 +2,6 @@
 
 from lib.deduplicate import absorb_dataset
 
-DATASET = 'cc12m_woman'
+DATASET = 'wikipedia_featured'
 
-absorb_dataset(DATASET, start_from=0)
+absorb_dataset(DATASET, start_from=0, dry_run=False)

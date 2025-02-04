@@ -8,7 +8,7 @@ Tools to work with II datasets.
 |--------------------|-------------|------------|--------------|-------|--------|
 | cc12m              | Done        | Done       | Done         | ✅    | ✅     |
 | cc12m_cleaned      | Done        | Done       | Done         | ✅    |        |
-| cc12m_woman        | Done        | Done       | Done         | ✅    |        |
+| cc12m_woman        | Done        | Done       | Done         | ✅    | ✅     |
 | pd12m              | Done        | Processing | N/A          | ❌    |        |
 | vintage_450k       | Done        | Done       | Done         | ✅    |        |
 | wikipedia_featured | Done        | Done       | Done         | ✅    |        |

@@ -133,25 +133,29 @@ def enrich_data(data):
         data['exif'] = Jsonb(data['exif'])
     if data.get('meta') is not None and data['meta'] != '':
         data['meta'] = Jsonb(data['meta'])
+    if data.get('source') is not None and data['source'] != '':
+        data['source'] = Jsonb(data['source'])
     if data.get('updated_at') is None:
         data['updated_at'] = datetime.datetime.now()
     return data
 
 
-def insert(dataset, data):
+def insert(dataset, data, deplicate_ignore=[], tail=''):
     table_name = get_table_name(dataset)
     if not data:
         raise ValueError('`data` is required.')
     if type(data) is not list:
         data = [data]
     list_sql = []
+    if deplicate_ignore:
+        tail = f" ON CONFLICT ({', '.join(deplicate_ignore)}) DO NOTHING {tail}"
     for d in data:
         items = list(enrich_data(d).items())
         columns = ', '.join(key for key, _ in items)
         placeholders = ', '.join(['%s'] * len(items))
         values = tuple(value for _, value in items)
         list_sql.append([
-            f'INSERT INTO {table_name} ({columns}) VALUES ({placeholders})',
+            f'INSERT INTO {table_name} ({columns}) VALUES ({placeholders}) {tail}',
             values
         ])
     result = []
@@ -160,8 +164,8 @@ def insert(dataset, data):
     return result
 
 
-def hash_exists(dataset, hash):
-    table_name = get_table_name(dataset)
+def hash_exists(dataset, hash, materialized=False):
+    table_name = get_table_name(dataset, materialized=materialized)
     result = query(
         f'SELECT hash FROM {table_name} WHERE hash = %s',
         (hash,)
@@ -169,8 +173,8 @@ def hash_exists(dataset, hash):
     return len(result) > 0
 
 
-def url_exists(dataset, url):
-    return hash_exists(dataset, sha256(url))
+def url_exists(dataset, url, materialized=False):
+    return hash_exists(dataset, sha256(url), materialized=materialized)
 
 
 def snapshot(meta):
@@ -237,18 +241,23 @@ def get_dataset(dataset, materialized=False):
         return init(dataset, materialized=ds.materialized)
 
     def get_table_name_instant():
-        return get_table_name(dataset)
+        return get_table_name(dataset, materialized=ds.materialized)
 
     def url_exists_instant(url):
-        return url_exists(dataset, url)
+        return url_exists(dataset, url, materialized=ds.materialized)
 
-    def insert_instant(data):
-        return insert(dataset, data)
+    def insert_instant(data, deplicate_ignore=[], tail=''):
+        assert not ds.materialized, 'Materialized dataset is read-only.'
+        return insert(
+            dataset, data, deplicate_ignore=deplicate_ignore, tail=tail
+        )
 
     def update_by_id_instant(id, data):
+        assert not ds.materialized, 'Materialized dataset is read-only.'
         return update_by_id(dataset, id, data)
 
     def get_unprocessed_instant(**kwargs):
+        assert not ds.materialized, 'No unprocessed data in materialized view.'
         return get_unprocessed(dataset, **kwargs)
 
     def exists(meta):
