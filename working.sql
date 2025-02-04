@@ -1,33 +1,26 @@
-CREATE TABLE ds_ii_alpha (LIKE ds_cc12m INCLUDING ALL);
-
-
-
-    hash VARCHAR(1024) NOT NULL, 唯一索引！
-    url 唯一索引！
-
-               List of relations
- Schema |         Name          | Type  | Owner
---------+-----------------------+-------+-------
- public | ds_cc12m_cleaned      | table | kalos
- public | ds_megalith_10m       | table | kalos
- public | ds_pd12m              | table | kalos
-
+-- MATERIALIZED VIEW / Done:
 
 CREATE MATERIALIZED VIEW sc_cc12m AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_cc12m WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
 
-
 CREATE MATERIALIZED VIEW sc_cc12m_woman AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_cc12m_woman WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
-
 
 CREATE MATERIALIZED VIEW sc_vintage_450k AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_vintage_450k WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
 
-
 CREATE MATERIALIZED VIEW sc_wikipedia_featured AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_wikipedia_featured WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
-
 
 CREATE MATERIALIZED VIEW sc_cc12m_cleaned AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_cc12m_cleaned WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
 
--- 寫腳本更新視圖！
+-- MATERIALIZED VIEW / Pending:
+
+CREATE MATERIALIZED VIEW sc_megalith_10m AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_megalith_10m WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
+
+CREATE MATERIALIZED VIEW sc_pd12m AS SELECT id, url, caption, caption_long, origin_width, origin_height, origin_storage_id, processed_storage_id, processed_width, processed_height, aspect_ratio, exif, meta, vector, created_at, updated_at FROM ds_pd12m WHERE processed_storage_id != '' AND similar_to = 0 AND aspect_ratio >= 0.5 AND aspect_ratio <= 2.0;
+
+-- MATERIALIZED VIEW / Planning:
+
+-- NEED Scripts for updating the materialized views
+
+-- Deduplicated Datasets:
 
 CREATE TABLE IF NOT EXISTS ii_alpha (
     id BIGSERIAL PRIMARY KEY,
@@ -64,9 +57,3 @@ CREATE INDEX IF NOT EXISTS ii_alpha_source_index ON ii_alpha USING gin(source);
 CREATE INDEX IF NOT EXISTS ii_alpha_created_at_index ON ii_alpha (created_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_updated_at_index ON ii_alpha (updated_at);
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
-
-
-
-
-
-CREATE INDEX IF NOT EXISTS ii_alpha_source_index ON ii_alpha USING gin(source);
