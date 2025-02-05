@@ -123,6 +123,13 @@ def check_similar(ds,  vector, threshold=SIMILARITY_THRESHOLD):
     return pack_item(item) if item['distance'] <= distance else None
 
 
+def expand_source(source):
+    match source:
+        case 'cc12m_cleaned' | 'cc12m_woman':
+            return ['cc12m', source]
+    return [source]
+
+
 def merge_items(sc, tg, source):
     assert source, "Source dataset name must be provided."
     use_tg = tg['origin_width'] * tg['origin_height'] \
@@ -143,7 +150,7 @@ def merge_items(sc, tg, source):
         'aspect_ratio': tg['aspect_ratio'] if use_tg else sc['aspect_ratio'],
         'exif': {**sc['exif'], **tg['exif']},
         'meta': {**sc['meta'], **tg['meta']},
-        'source': list(set(tg['source'] + [source])),
+        'source': list(set(tg['source'] + expand_source(source))),
         'vector': tg['vector'] if use_tg else sc['vector'],
         'created_at': min(tg['created_at'], sc['created_at']),
         'updated_at': max(tg['updated_at'], sc['updated_at']),
@@ -173,6 +180,7 @@ def absorb_dataset(dataset, target=MERGE_TARGET, start_from=0, dry_run=True, ren
             print("    Not found, inserting...")
             if not dry_run:
                 new_item = dict(cur_item)
+                new_item['source'] = expand_source(dataset)
                 new_item.pop('id', None)
                 new_item.pop('s3_url', None)
                 tg.insert(new_item, deplicate_ignore=['url'])
