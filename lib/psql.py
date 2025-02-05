@@ -6,12 +6,14 @@ from psycopg.types.json import Jsonb
 import datetime
 import os
 import random
+import time
 
 POSTGRES_HOST = os.getenv('POSTGRES_HOST')
 POSTGRES_PORT = os.getenv('POSTGRES_PORT')
 POSTGRES_USER = os.getenv('POSTGRES_USER')
 POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD')
 POSTGRES_DB = os.getenv('POSTGRES_DB')
+DEBUG = os.getenv('DEBUG', 'false').lower() == 'true'
 VACUUM_CHANCE = 100000
 EMPTY_OBJECT = '{}'
 
@@ -28,13 +30,17 @@ pool = ConnectionPool(
 
 def execute(sql, values=None, log=False, autocommit=True):
     with pool.connection() as conn:
-        if log:
+        if log or DEBUG:
             render_value = f' w/ {values}' if values else ''
             print(f'Executing: {sql}{render_value}')
+        str_time = time.time()
         conn.autocommit = autocommit
         cursor = conn.execute(sql, values)
         if not conn.autocommit:
             conn.commit()
+        end_time = time.time()
+        if log or DEBUG:
+            print(f'>>> Execution time: {end_time - str_time:.2f} seconds.')
         return cursor
 
 
@@ -73,52 +79,85 @@ def generate_empty_vector(dim=DIMENSION):
 
 
 def init(dataset, materialized=False):
-    if materialized or dataset == 'alpha':
-        return []
-    table_name = get_table_name(dataset)
-    list_sql = [
-        f"""CREATE TABLE IF NOT EXISTS {table_name} (
-            id BIGSERIAL PRIMARY KEY,
-            url VARCHAR NOT NULL,
-            hash VARCHAR(1024) NOT NULL,
-            caption VARCHAR NOT NULL DEFAULT '',
-            caption_long VARCHAR NOT NULL DEFAULT '',
-            origin_hash VARCHAR(1024) NOT NULL DEFAULT '',
-            origin_width BIGINT NOT NULL DEFAULT 0,
-            origin_height BIGINT NOT NULL DEFAULT 0,
-            origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
-            processed_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
-            processed_width BIGINT NOT NULL DEFAULT 0,
-            processed_height BIGINT NOT NULL DEFAULT 0,
-            aspect_ratio DOUBLE PRECISION NOT NULL DEFAULT 0,
-            exif JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
-            meta JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
-            vector VECTOR(768) DEFAULT NULL,
-            similarity FLOAT NOT NULL DEFAULT 0,
-            similar_to INT NOT NULL DEFAULT 0,
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )""",
-        # ALTER TABLE ds_cc12m_cleaned ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
-        f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
-        f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_storage_id_index ON {table_name} (processed_storage_id)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_width_index ON {table_name} (processed_width)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_processed_height_index ON {table_name} (processed_height)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_aspect_ratio_index ON {table_name} (aspect_ratio)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index ON {table_name} USING gin(exif)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
-        # todo // drop vector index temporarily
-        # f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_similarity_index ON {table_name} (similarity)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_similar_to_index ON {table_name} (similar_to)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
-    ]
+    table_name = get_table_name(dataset, materialized=materialized)
+    if dataset == 'alpha':
+        list_sql = [
+            f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_storage_id_index ON {table_name} (processed_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_width_index ON {table_name} (processed_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_height_index ON {table_name} (processed_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_aspect_ratio_index ON {table_name} (aspect_ratio)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index ON {table_name} USING gin(exif)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_source_index ON {table_name} USING gin(source)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
+        ]
+    elif materialized:
+        list_sql = [
+            f'CREATE INDEX IF NOT EXISTS {table_name}_id_index ON {table_name} (id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_storage_id_index ON {table_name} (processed_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_width_index ON {table_name} (processed_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_height_index ON {table_name} (processed_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_aspect_ratio_index ON {table_name} (aspect_ratio)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index ON {table_name} USING gin(exif)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+        ]
+    else:
+        list_sql = [
+            f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                id BIGSERIAL PRIMARY KEY,
+                url VARCHAR NOT NULL,
+                hash VARCHAR(1024) NOT NULL,
+                caption VARCHAR NOT NULL DEFAULT '',
+                caption_long VARCHAR NOT NULL DEFAULT '',
+                origin_hash VARCHAR(1024) NOT NULL DEFAULT '',
+                origin_width BIGINT NOT NULL DEFAULT 0,
+                origin_height BIGINT NOT NULL DEFAULT 0,
+                origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+                processed_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+                processed_width BIGINT NOT NULL DEFAULT 0,
+                processed_height BIGINT NOT NULL DEFAULT 0,
+                aspect_ratio DOUBLE PRECISION NOT NULL DEFAULT 0,
+                exif JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
+                meta JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
+                vector VECTOR(768) DEFAULT NULL,
+                similarity FLOAT NOT NULL DEFAULT 0,
+                similar_to INT NOT NULL DEFAULT 0,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""",
+            # ALTER TABLE ds_cc12m_cleaned ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
+            f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+            f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_height_index ON {table_name} (origin_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_storage_id_index ON {table_name} (processed_storage_id)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_width_index ON {table_name} (processed_width)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_processed_height_index ON {table_name} (processed_height)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_aspect_ratio_index ON {table_name} (aspect_ratio)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index ON {table_name} USING gin(exif)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index ON {table_name} USING gin(meta)',
+            # todo // drop vector index temporarily
+            # f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING hnsw(vector vector_cosine_ops)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_similarity_index ON {table_name} (similarity)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_similar_to_index ON {table_name} (similar_to)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+        ]
     result = []
     for sql in list_sql:
         res = execute(sql)

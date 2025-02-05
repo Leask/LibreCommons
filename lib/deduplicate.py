@@ -1,6 +1,5 @@
 from lib.dataset import SQL_PROCESSED, init
 from lib.s3 import get_url_by_key
-# import time
 
 SQL_SIMILARITY_CHECKED = 'similar_to != 0'
 SQL_SIMILARITY_NOT_CHECKED = 'similar_to < 1'

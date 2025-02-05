@@ -43,17 +43,3 @@ CREATE TABLE IF NOT EXISTS ii_alpha (
 )
 
 INSERT INTO ii_alpha SELECT * FROM sc_cc12m;
-CREATE UNIQUE INDEX IF NOT EXISTS ii_alpha_url_index ON ii_alpha (url);
-CREATE INDEX IF NOT EXISTS ii_alpha_origin_width_index ON ii_alpha (origin_width);
-CREATE INDEX IF NOT EXISTS ii_alpha_origin_height_index ON ii_alpha (origin_height);
-CREATE INDEX IF NOT EXISTS ii_alpha_origin_storage_id_index ON ii_alpha (origin_storage_id);
-CREATE INDEX IF NOT EXISTS ii_alpha_processed_storage_id_index ON ii_alpha (processed_storage_id);
-CREATE INDEX IF NOT EXISTS ii_alpha_processed_width_index ON ii_alpha (processed_width);
-CREATE INDEX IF NOT EXISTS ii_alpha_processed_height_index ON ii_alpha (processed_height);
-CREATE INDEX IF NOT EXISTS ii_alpha_aspect_ratio_index ON ii_alpha (aspect_ratio);
-CREATE INDEX IF NOT EXISTS ii_alpha_exif_index ON ii_alpha USING gin(exif);
-CREATE INDEX IF NOT EXISTS ii_alpha_meta_index ON ii_alpha USING gin(meta);
-CREATE INDEX IF NOT EXISTS ii_alpha_source_index ON ii_alpha USING gin(source);
-CREATE INDEX IF NOT EXISTS ii_alpha_created_at_index ON ii_alpha (created_at);
-CREATE INDEX IF NOT EXISTS ii_alpha_updated_at_index ON ii_alpha (updated_at);
-CREATE INDEX IF NOT EXISTS ii_alpha_vector_index ON ii_alpha USING hnsw(vector vector_cosine_ops);
