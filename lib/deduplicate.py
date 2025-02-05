@@ -174,7 +174,9 @@ def absorb_dataset(dataset, target=MERGE_TARGET, start_from=0, dry_run=True, ren
                   + f"/ {sim['distance']:.2f}) => {sim['s3_url']}")
             merged_item = merge_items(cur_item, sim, dataset)
             if not dry_run:
-                tg.update_by_id(sim['id'], merged_item)
+                tg.update_by_id(
+                    sim['id'], merged_item, deplicate_ignore=['url']
+                )
         else:
             print("    Not found, inserting...")
             if not dry_run:

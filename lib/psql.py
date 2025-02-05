@@ -3,6 +3,7 @@ from lib.utilitas import Empty, sha256
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 from psycopg.types.json import Jsonb
+from psycopg.errors import UniqueViolation
 import datetime
 import os
 import random
@@ -222,7 +223,7 @@ def snapshot(meta):
         or meta.get('url')
 
 
-def update_by_id(dataset, id, data):
+def update_by_id(dataset, id, data, deplicate_ignore=[], tail=''):
     table_name = get_table_name(dataset)
     if not id:
         raise ValueError('`id` is required.')
@@ -244,11 +245,22 @@ def update_by_id(dataset, id, data):
         placeholders = ', '.join(['%s'] * len(items))
         values = tuple(value for _, value in items)
         list_sql.append([
-            f'UPDATE {table_name} SET ({columns}) = ({placeholders}) WHERE id = %s',
+            f'UPDATE {table_name} SET ({columns}) = ({placeholders}) WHERE id = %s {tail}',
             values + (i,)
         ])
     for sql in list_sql:
-        result = query(sql[0], sql[1])
+        resp, err = None, None
+        try:
+            resp = query(sql[0], sql[1])
+        except UniqueViolation as e:
+            err = e
+            if deplicate_ignore:
+                print(e)
+            else:
+                raise e
+        except Exception as e:
+            raise e
+        result.append(resp or err)
     return result
 
 
@@ -291,9 +303,11 @@ def get_dataset(dataset, materialized=False):
             dataset, data, deplicate_ignore=deplicate_ignore, tail=tail
         )
 
-    def update_by_id_instant(id, data):
+    def update_by_id_instant(id, data, deplicate_ignore=[], tail=''):
         assert not ds.materialized, 'Materialized dataset is read-only.'
-        return update_by_id(dataset, id, data)
+        return update_by_id(
+            dataset, id, data, deplicate_ignore=deplicate_ignore, tail=tail
+        )
 
     def get_unprocessed_instant(**kwargs):
         assert not ds.materialized, 'No unprocessed data in materialized view.'
