@@ -13,6 +13,7 @@ import os
 import requests
 import tempfile
 import types
+import warnings
 
 
 ASCII = 'ascii'
@@ -458,6 +459,10 @@ Image.MAX_IMAGE_PIXELS = None
 
 # disable image truncation limit
 ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+# disable TIFF meta warnings
+warnings.filterwarnings('ignore', message=r'.*had too many entries*')
+warnings.filterwarnings('ignore', message=r'.*Truncated File Read*')
 
 __all__ = [
     'COLOR_BLACK',
