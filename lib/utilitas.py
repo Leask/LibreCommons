@@ -1,4 +1,4 @@
-from PIL import ExifTags, Image, ImageOps
+from PIL import ExifTags, Image, ImageFile, ImageOps
 from pillow_heif import register_heif_opener
 from pymediainfo import MediaInfo
 from scipy.spatial import ConvexHull
@@ -120,6 +120,8 @@ def reshape_image(
     # fit is true means the image will be resized to fit the size
     # fit is false means the image will be resized only if it's bigger
     original_height, original_width = img.shape[:2]
+    print('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>',
+          original_height, original_width)
     if not (size is None or (fit == False
                              and original_width <= size[0]
                              and original_height <= size[1] and not fill)):
@@ -264,7 +266,7 @@ def rotate_image(img, angle, center=None, background=COLOR_WHITE, lossless=False
 def lossless_rotate_angle(angle):
     angle = angle % 360
     abs_angle = abs(angle)
-    pos_ngt = angle / abs_angle
+    pos_ngt = angle / abs_angle if abs_angle != 0 else 0
     angle = sorted([
         [abs_angle, 0],
         [abs(abs_angle - 90), 90 * pos_ngt],
@@ -455,6 +457,9 @@ register_heif_opener()
 
 # disable image size limit
 Image.MAX_IMAGE_PIXELS = None
+
+# disable image truncation limit
+ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 __all__ = [
     'COLOR_BLACK',
