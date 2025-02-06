@@ -28,7 +28,7 @@ def process(file):
             # }
             processed_width = origin_width = origin_image.shape[1]
             processed_height = origin_height = origin_image.shape[0]
-            aspect_ratio = origin_width / origin_height
+            aspect_ratio = origin_width / origin_height if origin_height > 0 else 0
             size_str = f': {origin_width} * {origin_height}'
             processed = False
             if min(origin_width, origin_height) < MIN_SIZE:
