@@ -12,7 +12,7 @@ import uuid
 
 WORKFLOW = 'Embedding'
 WORKER = 'Embedding'
-RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "50"))
+RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "30"))
 
 
 hostname = socket.gethostname()
