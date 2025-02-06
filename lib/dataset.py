@@ -82,7 +82,7 @@ def map_meta_wikipedia_featured(wiki_meta):
         'processed_storage_id': '',
         'processed_width': 0,
         'processed_height': 0,
-        'aspect_ratio': width / height,
+        'aspect_ratio': width / height if height > 0 else 0,
         'exif': {},
         'meta': {
             'article_id': wiki_meta['text']['id'],
@@ -223,7 +223,7 @@ def init(name, i2d=False, materialized=False):
         )
         try:
             width, height = int(meta.get('width')), int(meta.get('height'))
-            ratio = width / height
+            ratio = width / height if height > 0 else 0
         except Exception as e:
             pass
         return {
