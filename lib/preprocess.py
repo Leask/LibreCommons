@@ -16,7 +16,7 @@ def process(file):
     exif = ins_resp.get('exif')
     type = media['tracks'][0].get('format', '[UNABLE_TO_IDENTIFY]').upper()
     match type:
-        case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF' \
+        case 'JPEG' | 'JPEG 2000' | 'PNG' | 'GIF' | 'WEBP' | 'TIFF' | 'LATM' \
                 | '[UNABLE_TO_IDENTIFY]':
             try:
                 processed_image = origin_image = read_image(file)
