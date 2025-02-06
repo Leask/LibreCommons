@@ -120,8 +120,6 @@ def reshape_image(
     # fit is true means the image will be resized to fit the size
     # fit is false means the image will be resized only if it's bigger
     original_height, original_width = img.shape[:2]
-    print('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>',
-          original_height, original_width)
     if not (size is None or (fit == False
                              and original_width <= size[0]
                              and original_height <= size[1] and not fill)):
