@@ -52,7 +52,7 @@ class JsonEncoder(json.JSONEncoder):
         elif isinstance(obj, datetime.datetime):
             return obj.isoformat()
         elif obj.__class__.__name__ == 'IFDRational':  # for exif
-            return float(obj)
+            return 0 if obj.numerator == 0 else float(obj)
         return json.JSONEncoder.default(self, obj)
 
 

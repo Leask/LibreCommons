@@ -2,7 +2,7 @@ from lib.utilitas import inspect_file, json_dumps
 from lib.preprocess import process
 
 # a = inspect_file('/home/leask/Desktop/Canon_DIGITAL_IXUS_400.jpg')
-a = inspect_file('/home/leask/Desktop/001013118.jpg')
+a = inspect_file('/Users/leask/Desktop/000677420.jpg')
 
 print(a)
 b = json_dumps(a)
