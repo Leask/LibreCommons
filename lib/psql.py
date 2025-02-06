@@ -75,6 +75,13 @@ def get_table_name(dataset, materialized=False):
     return table_name
 
 
+def truncate(dataset, force=False, materialized=False):
+    assert_materialized(materialized)
+    assert force, 'Make sure you know what you are doing!'
+    table_name = get_table_name(dataset)
+    return execute(f'TRUNCATE {table_name}', log=True)
+
+
 def generate_empty_vector(dim=DIMENSION):
     return f"'{','.join(['0'] * dim)}'::vector"
 
@@ -159,6 +166,9 @@ def init(dataset, materialized=False):
             f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
             f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
         ]
+        # for testing q4 embedding only:
+        # ALTER TABLE ds_testing ADD COLUMN vector_q4 VECTOR(768) DEFAULT NULL;
+        # CREATE INDEX IF NOT EXISTS ds_testing_vector_q4_index ON ds_testing USING hnsw(vector_q4 vector_cosine_ops);
     result = []
     for sql in list_sql:
         res = execute(sql)
@@ -180,7 +190,8 @@ def enrich_data(data):
     return data
 
 
-def insert(dataset, data, deplicate_ignore=[], tail=''):
+def insert(dataset, data, deplicate_ignore=[], tail='', materialized=False):
+    assert_materialized(materialized)
     table_name = get_table_name(dataset)
     if not data:
         raise ValueError('`data` is required.')
@@ -223,7 +234,12 @@ def snapshot(meta):
         or meta.get('url')
 
 
-def update_by_id(dataset, id, data, deplicate_ignore=[], tail=''):
+def assert_materialized(materialized=False):
+    assert not materialized, 'Materialized dataset is read-only.'
+
+
+def update_by_id(dataset, id, data, deplicate_ignore=[], tail='', materialized=False):
+    assert_materialized(materialized)
     table_name = get_table_name(dataset)
     if not id:
         raise ValueError('`id` is required.')
@@ -298,16 +314,19 @@ def get_dataset(dataset, materialized=False):
         return url_exists(dataset, url, materialized=ds.materialized)
 
     def insert_instant(data, deplicate_ignore=[], tail=''):
-        assert not ds.materialized, 'Materialized dataset is read-only.'
         return insert(
-            dataset, data, deplicate_ignore=deplicate_ignore, tail=tail
+            dataset, data, deplicate_ignore=deplicate_ignore,
+            tail=tail, materialized=ds.materialized
         )
 
     def update_by_id_instant(id, data, deplicate_ignore=[], tail=''):
-        assert not ds.materialized, 'Materialized dataset is read-only.'
         return update_by_id(
-            dataset, id, data, deplicate_ignore=deplicate_ignore, tail=tail
+            dataset, id, data, deplicate_ignore=deplicate_ignore,
+            tail=tail, materialized=ds.materialized
         )
+
+    def truncate_instant(force=False):
+        return truncate(dataset, force=force, materialized=ds.materialized)
 
     def get_unprocessed_instant(**kwargs):
         assert not ds.materialized, 'No unprocessed data in materialized view.'
@@ -323,6 +342,7 @@ def get_dataset(dataset, materialized=False):
     ds.get_table_name = get_table_name_instant
     ds.get_unprocessed = get_unprocessed_instant
     ds.insert = insert_instant
+    ds.truncate = truncate_instant
     ds.query = query
     ds.snapshot = snapshot
     ds.update_by_id = update_by_id_instant
@@ -345,6 +365,7 @@ __all__ = [
     'insert',
     'query',
     'snapshot',
+    'truncate',
     'update_by_id',
     'url_exists',
 ]

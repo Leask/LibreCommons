@@ -165,6 +165,10 @@ RULES = {
         'fields': {},
         's3_path': S3_PATH,
     },
+    'testing': {
+        'fields': {},
+        's3_path': S3_PATH,
+    }
 }
 
 

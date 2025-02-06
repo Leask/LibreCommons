@@ -4,6 +4,7 @@ from pymediainfo import MediaInfo
 from scipy.spatial import ConvexHull
 import base64
 import cv2
+import datetime
 import hashlib
 import json
 import math
@@ -47,6 +48,8 @@ class JsonEncoder(json.JSONEncoder):
             return bool(obj)
         elif isinstance(obj, (numpy.void)) or isinstance(obj, (types.FunctionType)):
             return None
+        elif isinstance(obj, datetime.datetime):
+            return obj.isoformat()
         elif obj.__class__.__name__ == 'IFDRational':  # for exif
             return float(obj)
         return json.JSONEncoder.default(self, obj)
@@ -391,10 +394,12 @@ def extract_exif(file):
     for tag, value in image.getexif().items():
         if tag in ExifTags.TAGS:
             if value.__class__.__name__ == 'bytes':
-                try:
-                    value = value.decode('utf-16')
-                except UnicodeDecodeError:
-                    pass
+                for encoding in ['utf-16', 'utf-8', 'latin1']:
+                    try:
+                        value = value.decode(encoding)
+                        break
+                    except UnicodeDecodeError:
+                        pass
             if isinstance(value, str):
                 value = value.replace('\u0000', '')
             exif[ExifTags.TAGS[tag]] = value
@@ -447,6 +452,9 @@ def download(url, filename=None, suffix=None, timeout=TIMEOUT):
 
 # initialize HEIF support
 register_heif_opener()
+
+# disable image size limit
+Image.MAX_IMAGE_PIXELS = None
 
 __all__ = [
     'COLOR_BLACK',

@@ -119,7 +119,7 @@ def check_similar(ds,  vector, threshold=SIMILARITY_THRESHOLD):
         ((2 - (vector <=> %s)) / 2) as similarity FROM {ds.get_table_name()}
         ORDER BY (vector <=> %s) ASC LIMIT 1""", (vector, vector, vector))
     item = resp[0] if resp else None
-    return pack_item(item) if item['distance'] <= distance else None
+    return pack_item(item) if item and (item['distance'] <= distance) else None
 
 
 def expand_source(source):
