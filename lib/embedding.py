@@ -1,12 +1,9 @@
 from huggingface_hub import hf_hub_download
 from lib.utilitas import reshape_image
 from PIL import Image
-from transformers import AutoTokenizer
-from transformers import AutoModel, CLIPProcessor
+from transformers import AutoModel, AutoTokenizer, CLIPProcessor
 import onnxruntime
 import time
-
-import numpy
 import torch
 
 
@@ -55,7 +52,7 @@ class Encoder:
             else:
                 device = 'cpu'
             self.model = AutoModel.from_pretrained(
-                model_name, trust_remote_code=True, load_in_4bit=True
+                model_name, trust_remote_code=True, torch_dtype=torch.float16
             ).to(device).eval()
             print(f"Loaded model `{model_name}`' to {device}.")
             self.model = torch.compile(self.model, mode='max-autotune')
