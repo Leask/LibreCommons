@@ -1,5 +1,5 @@
 from lib.dataset import init
-from lib.embedding import encode
+from lib.embedding import encode_image
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.preprocess import process
 from lib.s3 import download_file, upload_file
@@ -81,7 +81,7 @@ class EmbeddingWorkflow:
         try:
             log('Embedding images...')
             snapshot = json_dumps([img['id'] for img in images])
-            end_res = encode([img['image'] for img in images])
+            end_res = encode_image([img['image'] for img in images])
         except Exception as e:
             log(f'❌ ({snapshot}) Error embedding: {e}')
         if end_res is not None:

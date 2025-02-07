@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 
 from lib.dataset import init
-from lib.embedding import encode, init as init_embedding
+from lib.embedding import encode_image, init as init_embedding
 from lib.preprocess import process
 from lib.s3 import download_file
 from lib.utilitas import json_dumps, sha256
 import os
 import socket
+import sys
 import tempfile
+
+sys.exit(0)
 
 ds = init('alpha')
 tar = init('testing')
@@ -59,7 +62,7 @@ def run():
     try:
         print('Embedding images...')
         snapshot = json_dumps([img['id'] for img in images])
-        end_res = encode([img['image'] for img in images])
+        end_res = encode_image([img['image'] for img in images])
     except Exception as e:
         print(f'❌ ({snapshot}) Error embedding: {e}')
     if end_res is not None:
