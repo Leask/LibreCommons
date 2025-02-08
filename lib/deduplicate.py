@@ -57,6 +57,11 @@ def get_next_item(ds, id=0):
     return pack_item(resp[0]) if resp else None
 
 
+def restore_progress(ds):
+    resp = ds.query(f'SELECT max(similar_to) FROM {ds.get_table_name()}')
+    return max(resp[0]['max'] - 1, 0) if resp else 0
+
+
 def reset_similarity(ds):
     print(f'>>> Resetting similarity data in {ds.get_table_name()}...')
     ds.query(
@@ -79,6 +84,11 @@ def run_dataset(dataset, start_from=0, dry_run=True, reset=False, render=None):
     if reset:
         reset_similarity(ds)
     total_items = get_total_items(ds)
+    if not start_from:
+        start_from = restore_progress(ds)
+        # print(start_from)
+        # import sys
+        # sys.exit(0)
     cur_item = get_next_item(ds, id=start_from)
     while cur_item:
         progress = f"{round(cur_item['id'] / total_items * 100, 2)}%"
