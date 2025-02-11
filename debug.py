@@ -1,17 +1,63 @@
 from lib.utilitas import inspect_file, json_dumps
 from lib.preprocess import process
 
-# a = inspect_file('/home/leask/Desktop/Canon_DIGITAL_IXUS_400.jpg')
-a = inspect_file('/Users/leask/Desktop/000997176.jpg')
-
-print(a)
-b = json_dumps(a)
-print(b)
+import re
+import os
+from PIL import Image, ImageDraw
+from vllm import LLM, SamplingParams
 
 
-# {'media': {'tracks': [{'track_type': 'General', 'count': '347', 'count_of_stream_of_this_kind': '1', 'kind_of_stream': 'General', 'other_kind_of_stream': ['General'], 'stream_identifier': '0', 'complete_name': '/home/leask/Desktop/000158085.jpg', 'folder_name': '/home/leask/Desktop', 'file_name_extension': '000158085.jpg', 'file_name': '000158085', 'file_extension': 'jpg', 'file_size': 158670, 'other_file_size': ['155 KiB', '155 KiB', '155 KiB', '155 KiB', '155.0 KiB'], 'stream_size': 158670, 'other_stream_size': ['155 KiB (100%)', '155 KiB', '155 KiB', '155 KiB', '155.0 KiB', '155 KiB (100%)'], 'proportion_of_this_stream': '1.00000', 'file_last_modification_date': '2024-12-30 04:47:21 UTC', 'file_last_modification_date__local': '2024-12-29 23:47:21'}]}, 'exif': None}
+def extract_captions(text):
+    long_match = re.search(r'^.*caption\.long:\s*(.*?)\s*$', text, re.MULTILINE)
+    short_match = re.search(r'^.*caption\.short:\s*(.*?)\s*$', text, re.MULTILINE)
+    long = long_match.group(1).strip('"').strip() if long_match else None
+    short = short_match.group(1).strip('"').strip() if short_match else None
+    return long, short
+
+def load_model(model_name="Qwen/Qwen2-VL-7B-Instruct"):
+    llm = LLM(
+        model=model_name,
+        max_model_len=7000,
+        max_num_seqs=5,
+		gpu_memory_utilization=0.97,
+        # Note - mm_processor_kwargs can also be passed to generate/chat calls
+        #mm_processor_kwargs={
+        #    "min_pixels": 28 * 28,
+        #    "max_pixels": 1024 * 28 * 28,
+        #},
+        disable_mm_preprocessor_cache=True,
+        enforce_eager=True
+        #disable_mm_preprocessor_cache=args.disable_mm_preprocessor_cache,
+    )
+
+    return llm
 
 
-# https://developer.apple.com/sign-in-with-apple/get-started/
+def load_all_prompts_tmpl(tmpl_dir = "./prompts"):
+    tmpl_dict = {}
+    for filename in os.listdir(tmpl_dir):
+        if filename.endswith(".txt"):
+            filepath = os.path.join(tmpl_dir, filename)
+            with open(filepath, "r") as f:
+                content = f.read()
+                tmpl_dict[filename] = content
+    return tmpl_dict
 
-# s3: // testing-01/cc12m_cleaned_v3/00202/002020914.
+
+def build_prompt_input(tmpl_dict, images):
+    question = tmpl_dict["image_question_base.txt"]
+    placeholder = "<|image_pad|>"
+    prompt = ("<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n"
+              f"<|im_start|>user\n<|vision_start|>{placeholder}<|vision_end|>"
+              f"{question}<|im_end|>\n"
+              "<|im_start|>assistant\n")
+
+    inputs = []
+    for image in images:
+        item = {"prompt": prompt,
+        "multi_modal_data": {
+            "image": image
+        }}
+        inputs.append(item)
+    return inputs
+

@@ -2,6 +2,6 @@
 
 from lib.deduplicate import absorb_dataset
 
-DATASET = 'cc12m_cleaned'
+DATASET = 'pd12m'
 
-absorb_dataset(DATASET, start_from=1633145, dry_run=False)
+absorb_dataset(DATASET, start_from=0, dry_run=False)
