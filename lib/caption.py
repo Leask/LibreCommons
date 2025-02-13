@@ -126,8 +126,11 @@ def caption_image(image_list):
         inputs = build_prompt_input(imgs)
         start_time = time.time()
         outputs = model.generate(inputs, sampling_params=SAMPLING_PARAMS)
+        if len(outputs) != len(imgs):
+            print(f'❌ Failed: Mismatched output {len(imgs)} => {len(outputs)}')
+            continue
         end_time = time.time()
-        c, t = len(images), end_time - start_time
+        c, t = len(imgs), end_time - start_time
         r = t / c if c != 0 else 0
         print(f'Caption {c} images in {t:.2f} seconds, {r:.2f} sec/img.')
         for i, o in enumerate(outputs):
@@ -136,7 +139,7 @@ def caption_image(image_list):
                 result[ids[i]] = {'caption_long': long, 'caption': short}
             else:
                 print(f'❌ Unable to extract captions: {image_list[i]}')
-        return result
+    return result
 
 
 __all__ = [
