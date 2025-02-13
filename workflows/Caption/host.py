@@ -9,7 +9,7 @@ DATASET = 'alpha'
 buffer = []
 ds = init(DATASET)
 last_item = 0
-limit = 8
+limit = 0
 
 
 def trigger(force=False):
@@ -22,7 +22,7 @@ def trigger(force=False):
 def get_unprocessed():
     return ds.query(
         f'SELECT id, processed_storage_id FROM {ds.get_table_name()}'
-        + " WHERE id > %s AND caption_qw25vl != ''"
+        + " WHERE id > %s AND caption_qw25vl = ''"
         + ' ORDER BY id ASC LIMIT %s', (last_item, BATCH_SIZE)
     )
 

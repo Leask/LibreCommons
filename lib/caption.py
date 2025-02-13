@@ -69,12 +69,13 @@ def img_collate(meta_items):
         try:
             download_file(s3_address, filename)
             ps_result = process(filename, max_size=MAX_SIZE, in_pil=True)
-            images.append(
-                {'id': meta['id'], 'image': ps_result['processed_image']}
-            )
+            images.append({
+                'id': meta['id'], url: url,
+                'image': ps_result['processed_image']
+            })
         except Exception as e:
             print(f'❌ ({snapshot}) {e}')
-            images.append({'id': None, 'image': dummy_image})
+            images.append({'id': None, url: url,  'image': dummy_image})
     return images
 
 
@@ -108,11 +109,11 @@ class ImageListDataset(Dataset):
         return self.images[idx]
 
 
-def caption_image(image_list):
+def caption_image(image_list, preloaded=False):
     global model
     if not model:
         init()
-    dataloader = DataLoader(
+    dataloader = image_list if preloaded else DataLoader(
         dataset=ImageListDataset(image_list),
         batch_size=len(image_list),
         shuffle=False,
@@ -135,12 +136,14 @@ def caption_image(image_list):
             if len(long) and len(short):
                 result[ids[i]] = {'caption_long': long, 'caption': short}
             else:
-                print(f'❌ Unable to extract captions: {image_list[i]}')
+                task_id = image_list[i]['url'] if preloaded else image_list[i]
+                print(f'❌ Unable to extract captions: {task_id}')
         return result
 
 
 __all__ = [
     'BATCH_SIZE',
-    'init',
     'caption_image',
+    'img_collate',
+    'init',
 ]
