@@ -42,8 +42,8 @@ class CaptionWorkflow:
         for _, meta in enumerate(meta_items):
             urls[meta['id']] = get_url_by_key(meta['processed_storage_id'])
         log('Caption images...')
-        cap_res = caption_image(meta_items)
-        if cap_res is not None:
+        try:
+            cap_res = caption_image(meta_items)
             for i in cap_res:
                 if context.done():
                     log(f"❌ Job canceled: {args['dataset']}.")
@@ -59,8 +59,9 @@ class CaptionWorkflow:
                 except Exception as e:
                     log(f'❌ ({snapshot}) Error updating caption: {e}')
                     print(cap_res)
-        else:
-            log('❌ No caption result.')
+        except Exception as e:
+            log(f'❌ Error captioning: {e}')
+            return {'dataset': args['dataset'], 'captions': {}}
         log('👌 Done!')
         return {'dataset': args['dataset'], 'captions': cap_res}
 

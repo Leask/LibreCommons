@@ -120,25 +120,25 @@ def caption_image(image_list):
         num_workers=len(image_list),
         collate_fn=img_collate,
     )
-    result = {}
+    ids, imgs, result = [], [], {}
     for _, images in enumerate(dataloader):
-        ids, imgs = zip(*((item['id'], item['image']) for item in images))
-        inputs = build_prompt_input(imgs)
-        start_time = time.time()
-        outputs = model.generate(inputs, sampling_params=SAMPLING_PARAMS)
-        if len(outputs) != len(imgs):
-            print(f'❌ Failed: Mismatched output {len(imgs)} => {len(outputs)}')
-            continue
-        end_time = time.time()
-        c, t = len(imgs), end_time - start_time
-        r = t / c if c != 0 else 0
-        print(f'Caption {c} images in {t:.2f} seconds, {r:.2f} sec/img.')
-        for i, o in enumerate(outputs):
-            long, short = extract_captions(o.outputs[0].text)
-            if len(long) and len(short):
-                result[ids[i]] = {'caption_long': long, 'caption': short}
-            else:
-                print(f'❌ Unable to extract captions: {image_list[i]}')
+        _ids, _imgs = zip(*((item['id'], item['image']) for item in images))
+        ids.extend(_ids)
+        imgs.extend(_imgs)
+    inputs = build_prompt_input(imgs)
+    start_time = time.time()
+    outputs = model.generate(inputs, sampling_params=SAMPLING_PARAMS)
+    end_time = time.time()
+    assert len(outputs) == len(imgs), \
+        f'❌ Failed: Mismatched output {len(imgs)} => {len(outputs)}'
+    c, t = len(imgs), end_time - start_time
+    r = t / c if c != 0 else 0
+    print(f'Caption {c} images in {t:.2f} seconds, {r:.2f} sec/img.')
+    for i, o in enumerate(outputs):
+        long, short = extract_captions(o.outputs[0].text)
+        assert len(long) and len(short), \
+            f'❌ Unable to extract captions: {image_list[i]}'
+        result[ids[i]] = {'caption_long': long, 'caption': short}
     return result
 
 
