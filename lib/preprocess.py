@@ -1,4 +1,4 @@
-from lib.utilitas import inspect_file, read_image, reshape_image
+from lib.utilitas import Image, inspect_file, read_image, reshape_image
 import cv2
 import os
 import sys
@@ -7,10 +7,9 @@ MIN_SIZE = 256
 MAX_SIZE = 7680
 ACCEPTED_FORMATS = ['JPEG']
 # MAX_SIZE = 580 // for test only
-MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 
 
-def process(file):
+def process(file, max_size=MAX_SIZE, in_pil=False):
     ins_resp = inspect_file(file)
     media = ins_resp.get('media')
     exif = ins_resp.get('exif')
@@ -33,10 +32,10 @@ def process(file):
             processed = False
             if min(origin_width, origin_height) < MIN_SIZE:
                 raise Exception(f'Image too small, dropped{size_str}')
-            if max(origin_width, origin_height) > MAX_SIZE:
+            if max(origin_width, origin_height) > max_size:
                 print(f'Image too large, resizing{size_str}')
                 processed_image = reshape_image(
-                    origin_image, size=MAX_IMAGE_SIZE, fit=False
+                    origin_image, size=(max_size, max_size), fit=False
                 )
                 processed_height, processed_width = processed_image.shape[:2]
                 processed = True
@@ -50,7 +49,7 @@ def process(file):
                 )
                 processed = True
             return {
-                'processed_image': processed_image,
+                'processed_image': Image.fromarray(processed_image) if in_pil else processed_image,
                 'processed': processed,
                 'meta': {
                     'aspect_ratio': aspect_ratio,

@@ -63,4 +63,3 @@ caption.long: "A product poster features 'SALE 50% OFF' in giant yellow Impact f
 caption.short: "Sale poster with 'SALE 50% OFF' text and A smiling model in blue jeans model holding product"
 
 Generate ONLY the YAML block without any additional text, don't add "addCriterion" or anything else.
-

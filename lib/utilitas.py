@@ -470,6 +470,7 @@ __all__ = [
     'ELLIPSE_3',
     'Empty',
     'IMG_EXTS',
+    'Image',
     'JsonEncoder',
     '_void',
     'base64_bytes_decode',

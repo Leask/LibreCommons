@@ -113,7 +113,7 @@ def encode_text(texts):
     return text_embeddings
 
 
-def encode(imgs):
+def encode_image(imgs):
     global encoder
     if not encoder:
         init()
