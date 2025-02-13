@@ -9,14 +9,14 @@ import uuid
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
-# RUN_LIMIT = 500
-RUN_LIMIT = int(os.environ.get("RUN_LIMIT", "1"))
+WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT', '1000'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT', '1'))
 # i = 0
 
 
 @hatchet.workflow(
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:fetch'], concurrency=concurrency(RUN_LIMIT)
+    on_events=['dataset:fetch'], concurrency=concurrency(WORKFLOW_LIMIT)
 )
 class DatasetFetchWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
@@ -73,6 +73,6 @@ class DatasetFetchWorkflow:
 
 
 def run_worker():
-    worker = hatchet.worker(WORKER, max_runs=RUN_LIMIT)
+    worker = hatchet.worker(WORKER, max_runs=WORKER_LIMIT)
     worker.register_workflow(DatasetFetchWorkflow())
     worker.start()
