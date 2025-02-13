@@ -8,7 +8,7 @@ import uuid
 
 WORKFLOW = 'Caption'
 WORKER = 'Caption'
-WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_CAPTION', '1000'))
+WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_CAPTION', '30'))
 WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_CAPTION', '1'))
 
 hostname = socket.gethostname()
@@ -50,7 +50,10 @@ class CaptionWorkflow:
                     return {'dataset': args['dataset'], 'captions': {}}
                 snapshot = f'[{i}] {urls[i]}'
                 try:
-                    ds.update_by_id(i, cap_res[i])
+                    ds.update_by_id(i, {
+                        'caption_qw25vl': cap_res[i]['caption'],
+                        'caption_long_qw25vl': cap_res[i]['caption_long']
+                    })
                     log(f'🔥 ({snapshot}) Updated caption: ' +
                         cap_res[i]['caption'])
                 except Exception as e:
