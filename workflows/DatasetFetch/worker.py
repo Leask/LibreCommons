@@ -9,8 +9,8 @@ import uuid
 
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
-WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT', '1000'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT', '1'))
+WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_DATASETFETCH', '1000'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '1'))
 # i = 0
 
 

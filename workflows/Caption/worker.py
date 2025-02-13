@@ -8,8 +8,8 @@ import uuid
 
 WORKFLOW = 'Caption'
 WORKER = 'Caption'
-RUN_LIMIT = int(os.environ.get('RUN_LIMIT', '1'))
-
+WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_CAPTION', '1000'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_CAPTION', '1'))
 
 hostname = socket.gethostname()
 if hostname == 'lambda2':
@@ -19,7 +19,7 @@ if hostname == 'lambda2':
 
 @hatchet.workflow(
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:caption'], concurrency=concurrency(RUN_LIMIT)
+    on_events=['dataset:caption'], concurrency=concurrency(WORKFLOW_LIMIT)
 )
 class CaptionWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
@@ -63,6 +63,6 @@ class CaptionWorkflow:
 
 
 def run_worker():
-    worker = hatchet.worker(WORKER, max_runs=RUN_LIMIT)
+    worker = hatchet.worker(WORKER, max_runs=WORKER_LIMIT)
     worker.register_workflow(CaptionWorkflow())
     worker.start()
