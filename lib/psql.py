@@ -146,7 +146,6 @@ def init(dataset, materialized=False):
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )""",
-            # ALTER TABLE ds_cc12m_cleaned ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
             f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
             f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
             f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',

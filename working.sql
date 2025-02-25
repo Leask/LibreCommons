@@ -48,3 +48,8 @@ ALTER TABLE ii_alpha ADD COLUMN caption_qw25vl VARCHAR NOT NULL DEFAULT '';
 ALTER TABLE ii_alpha ADD COLUMN caption_long_qw25vl VARCHAR NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS ii_alpha_caption_qw25vl_index ON ii_alpha (caption_qw25vl) WHERE caption_qw25vl = '';
 CREATE INDEX IF NOT EXISTS ii_alpha_caption_long_qw25vl_index ON ii_alpha (caption_long_qw25vl) WHERE caption_long_qw25vl = '';
+
+-- Working on siglip:
+
+ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(768) DEFAULT NULL;
+-- CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);

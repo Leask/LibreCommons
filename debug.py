@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-from lib.embedding import MAX_SIZE, encode_image
+from lib.embedding import MAX_SIZE, encode_image, encode_text
 from lib.preprocess import process
 from lib.s3 import download_file, get_url_by_key
 from lib.utilitas import Image, json_dumps, sha256
@@ -46,6 +46,11 @@ def img_collate(meta_items):
 
 if __name__ == '__main__':
 
+    end_res = encode_text(['a photo of a cat', 'a photo of a dog'])
+    print(end_res.shape, end_res.dtype)
+    print(end_res)
+
+    exit()
     image_list = [
         {'id': 1, 'processed_storage_id': 's3://testing-01/pd12m_v3/00245/002458078.jpg'},
         {'id': 1, 'processed_storage_id': 's3://testing-01/pd12m_v3/00245/002458079.jpg'},

@@ -1,17 +1,9 @@
 from lib.dataset import init
 from lib.embedding import BATCH_SIZE
 from lib.hatchet import push_dataset_event
+from lib.utilitas import sha256
 
-# Done!
-# DATASET = 'vintage_450k'
-# DATASET = 'cc12m_woman'
-# DATASET = 'wikipedia_featured'
-# DATASET = 'cc12m_cleaned'
-# DATASET = 'cc12m'
-
-# Processing!
-DATASET = 'pd12m'
-
+DATASET = 'alpha'
 
 buffer = []
 ds = init(DATASET)
@@ -34,7 +26,10 @@ def run_host():
     global buffer
     global last_item
     i = 0
-    meta_items = get_unprocessed()
+    # meta_items = get_unprocessed()
+    meta_items = ds.query(
+        sql=f'SELECT id, processed_storage_id FROM {ds.get_table_name()} WHERE vector_siglip IS NULL ORDER BY id ASC LIMIT 1000'
+    )
     while len(meta_items) > 0:
         should_break = False
         for meta in meta_items:
@@ -45,8 +40,9 @@ def run_host():
             # print(meta)
             buffer.append({
                 'id': meta['id'],
-                'hash': meta['hash'],
-                'origin_storage_id': meta['origin_storage_id'],
+                'hash': sha256(meta['processed_storage_id']) if DATASET == 'alpha' else meta['hash'],
+                'origin_storage_id': None if DATASET == 'alpha' else meta['origin_storage_id'],
+                'processed_storage_id': meta['processed_storage_id'] if DATASET == 'alpha' else None,
             })
             trigger()
             if i >= limit > 0:
