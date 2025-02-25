@@ -61,6 +61,8 @@ def encode_image(imgs, raw=False):
 __all__ = [
     'init',
     'BATCH_SIZE',
+    'MAX_SIZE',
+    'MAX_IMAGE_SIZE',
     'DIMENSION',
     'encode_image',
     'encode_text',
