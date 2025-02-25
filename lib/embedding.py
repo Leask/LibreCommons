@@ -60,6 +60,7 @@ def encode_image(imgs, raw=False):
 
 __all__ = [
     'init',
+    'MODEL_NAME',
     'BATCH_SIZE',
     'MAX_SIZE',
     'MAX_IMAGE_SIZE',
