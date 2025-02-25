@@ -52,4 +52,5 @@ CREATE INDEX IF NOT EXISTS ii_alpha_caption_long_qw25vl_index ON ii_alpha (capti
 -- Working on siglip:
 
 ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(768) DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_null_index ON ii_alpha (vector_siglip) WHERE vector_siglip IS NULL;
 -- CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);

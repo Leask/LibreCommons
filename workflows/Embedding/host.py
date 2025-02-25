@@ -19,17 +19,17 @@ def trigger(force=False):
 
 
 def get_unprocessed():
-    return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
+    return ds.query(
+        sql=f'SELECT id, processed_storage_id FROM {ds.get_table_name()} WHERE vector_siglip IS NULL AND id > {last_item} ORDER BY id ASC LIMIT {BATCH_SIZE}'
+    )
+    # return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
 
 
 def run_host():
     global buffer
     global last_item
     i = 0
-    # meta_items = get_unprocessed()
-    meta_items = ds.query(
-        sql=f'SELECT id, processed_storage_id FROM {ds.get_table_name()} WHERE vector_siglip IS NULL ORDER BY id ASC LIMIT 1000'
-    )
+    meta_items = get_unprocessed()
     while len(meta_items) > 0:
         should_break = False
         for meta in meta_items:

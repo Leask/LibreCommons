@@ -5,7 +5,7 @@ import time
 import torch
 
 MODEL_NAME = 'google/siglip-base-patch16-224'
-BATCH_SIZE = 100
+BATCH_SIZE = 30
 MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
 DIMENSION = 768
