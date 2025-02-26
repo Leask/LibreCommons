@@ -4,7 +4,10 @@ from lib.embedding import MAX_SIZE, encode_image, encode_text
 from lib.preprocess import process
 from lib.s3 import download_file, get_url_by_key
 from lib.utilitas import Image, json_dumps, sha256
+from lib.dataset import get_dataset
+from lib.deduplicate import search_similar_siglip
 from torch.utils.data import Dataset, DataLoader
+from lib.s3 import get_url_by_key
 import os
 import tempfile
 
@@ -34,7 +37,8 @@ def img_collate(meta_items):
         print(f'🖼️ Fetching image: {snapshot} => {filename}')
         try:
             download_file(s3_address, filename)
-            ps_result = process(filename, max_size=MAX_SIZE, in_pil=False)  # TODO: in_pil=True
+            ps_result = process(filename, max_size=MAX_SIZE,
+                                in_pil=False)  # TODO: in_pil=True
             images.append(
                 {'id': meta['id'], 'image': ps_result['processed_image']}
             )
@@ -45,11 +49,27 @@ def img_collate(meta_items):
 
 
 if __name__ == '__main__':
+    ds = get_dataset('alpha')
 
-    end_res = encode_text(['a photo of a cat', 'a photo of a dog'])
-    print(end_res.shape, end_res.dtype)
-    print(end_res)
+    end_res = encode_text(['human using notebook'])
+    # print(end_res[0])
+    # SIMILARITY_THRESHOLD = 0.9
+    # resp =  search_similar_siglip(ds,  end_res[0], threshold=SIMILARITY_THRESHOLD);
 
+    resp = ds.query(
+        """
+        SELECT id, vector_siglip,
+        (vector <=> %s) as distance,
+        ((2 - (vector <=> %s)) / 2) as similarity,
+        processed_storage_id
+        FROM ii_alpha
+        ORDER BY vector_siglip <=> %s
+        LIMIT 1000
+        """,
+        (end_res[0], end_res[0], end_res[0])
+    )
+    for item in resp:
+        print(item['id'], item['similarity'], item['distance'], get_url_by_key(item['processed_storage_id']))
     exit()
     image_list = [
         {'id': 1, 'processed_storage_id': 's3://testing-01/pd12m_v3/00245/002458078.jpg'},
