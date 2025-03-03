@@ -54,3 +54,15 @@ CREATE INDEX IF NOT EXISTS ii_alpha_caption_long_qw25vl_index ON ii_alpha (capti
 ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(768) DEFAULT NULL;
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_null_index ON ii_alpha (vector_siglip) WHERE vector_siglip IS NULL;
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);
+
+-- Working on Wikipedia dataset:
+-- wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --no-templates
+CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
+    id BIGSERIAL PRIMARY KEY,
+    revid BIGINT NOT NULL,
+    url VARCHAR NOT NULL,
+    title VARCHAR NOT NULL DEFAULT '',
+    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+)

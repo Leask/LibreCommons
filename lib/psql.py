@@ -29,14 +29,20 @@ pool = ConnectionPool(
 )
 
 
-def execute(sql, values=None, log=False, autocommit=True):
+def execute(sql, values=None, log=False, autocommit=True, batch=False):
     with pool.connection() as conn:
         if log or DEBUG:
             render_value = f' w/ {values}' if values else ''
             print(f'Executing: {sql}{render_value}')
         str_time = time.time()
-        conn.autocommit = autocommit
-        cursor = conn.execute(sql, values)
+        if batch:
+            conn.autocommit = False
+            cursor = None
+            for value in values:
+                conn.execute(sql, value)
+        else:
+            conn.autocommit = autocommit
+            cursor = conn.execute(sql, values)
         if not conn.autocommit:
             conn.commit()
         end_time = time.time()
@@ -146,6 +152,7 @@ def init(dataset, materialized=False):
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )""",
+            # ALTER TABLE ds_cc12m_cleaned ADD COLUMN similarity FLOAT NOT NULL DEFAULT 0, ADD COLUMN similar_to INT NOT NULL DEFAULT 0;
             f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
             f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
             f'CREATE INDEX IF NOT EXISTS {table_name}_origin_hash_index ON {table_name} (origin_hash)',
@@ -287,6 +294,8 @@ def get_unprocessed(dataset, limit=10, offset=0):
         ('', offset, limit)
     )
 
+def batch_insert(sql=None, values=None, **kwargs):
+    return execute(sql, values, batch=True, **kwargs)
 
 def query(sql=None, values=None, **kwargs):
     cursor = execute(sql, values, **kwargs)
@@ -359,6 +368,7 @@ __all__ = [
     'get_dataset',
     'get_table_name',
     'get_unprocessed',
+    'batch_insert',
     'hash_exists',
     'init',
     'insert',
