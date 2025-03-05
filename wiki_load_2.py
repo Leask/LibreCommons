@@ -1,9 +1,7 @@
 import hashlib
-import mwparserfromhell
 import wikitextparser as wtp
 import xml.etree.ElementTree as etree
 import time
-from xml.dom import minidom
 import sys
 import pypandoc
 import re
@@ -11,80 +9,84 @@ import re
 # Path to the Wikipedia dump file
 pathWikiXML = '/Volumes/Betty/Datasets/enwiki-20250201-pages-articles-multistream.xml'
 
-
-# def pretty_print_element(elem):
-#     raw_string = etree.tostring(elem, encoding='unicode')
-#     parsed = minidom.parseString(raw_string)
-#     print(parsed.toprettyxml(indent="  "))
+BASE_URL = "https://en.wikipedia.org/wiki/"
+COMMONS_URL = "https://commons.wikimedia.org/wiki/"
 
 
-def fix_a(html_content, base_url="https://en.wikipedia.org/wiki/"):
-    # 匹配带有 class="wikilink" 的链接
-    pattern = r'<a href="([^"]+)" class="wikilink"[^>]*?>(.+?)</a>'
-
-    def replace_link(match):
-        href = match.group(1)
-        text = match.group(2)
-
-        # 处理特殊命名空间链接
-        if ':' in href and not href.startswith(('http://', 'https://', 'File:', 'Category:')):
-            namespace, page = href.split(':', 1)
-            full_url = f"{base_url}{namespace}:{page.replace(' ', '_')}"
-        elif not href.startswith(('http://', 'https://')):
-            full_url = f"{base_url}{href.replace(' ', '_')}"
-        else:
-            full_url = href
-
-        return f'[{text}]({full_url})'
-
-    return re.sub(pattern, replace_link, html_content)
+def html_to_markdown_inline(text):
+    text = re.sub(r'<em>(.*?)</em>', r'*\1*', text)
+    text = re.sub(r'<strong>(.*?)</strong>', r'**\1**', text)
+    text = re.sub(r'<strike>(.*?)</strike>', r'~~\1~~', text)
+    text = re.sub(r'<code>(.*?)</code>', r'`\1`', text)
+    return text
 
 
-def convert_with_parser(wikitext, base_url="https://en.wikipedia.org/wiki/"):
-    parsed = mwparserfromhell.parse(wikitext)
+def convert_wikilinks(text, base_url=BASE_URL, commons_url=COMMONS_URL):
+    media_namespaces = ['file', 'image', 'media', 'timedtext']
+    if text.startswith('c:'):
+        return f"{commons_url}{text[2:].replace(' ', '_')}"
+    if ':' in text:
+        namespace, page_name = text.split(':', 1)
+        namespace = namespace.lower()
+        if namespace == 'commons':
+            if ':' in page_name:
+                return f"{commons_url}{page_name.replace(' ', '_')}"
+            else:
+                return f"{commons_url}{text.replace(' ', '_')}"
+        if namespace in media_namespaces:
+            return f"{commons_url}File:{page_name.replace(' ', '_')}"
+        elif namespace in ['category']:
+            return f"{base_url}Category:{page_name.replace(' ', '_')}"
+        return f"{base_url}{text.replace(' ', '_')}"
+    return f"{base_url}{text.replace(' ', '_')}"
 
-    for link in parsed.filter_wikilinks():
-        if link.text:
-            # [[Page|Text]] format
-            replacement = f"[{link.text}]({base_url}{str(link.title).replace(' ', '_')})"
-        else:
-            # [[Page]] format
-            replacement = f"[{link.title}]({base_url}{str(link.title).replace(' ', '_')})"
-        wikitext = wikitext.replace(str(link), replacement)
-    return wikitext
+
+def fix_a(markdown, base_url=BASE_URL):
+    pattern = r'<a[^>]*>(.+?)</a>'
+
+    def replacer(match):
+        link_text = html_to_markdown_inline(match.group(1))
+        href_pattern = r'href=["\'](.+?)["\']'
+        class_pattern = r'class=["\'](.+?)["\']'
+        title_pattern = r'title=["\'](.+?)["\']'
+        href_match = re.search(href_pattern, match[0])
+        title_match = re.search(title_pattern, match[0])
+        class_match = re.search(class_pattern, match[0])
+        href = ori_href = href_match.group(1) if href_match else None
+        title = title_match.group(1) if title_match else None
+        sclass = class_match.group(1) if class_match else None
+        if sclass == 'wikilink' and not ori_href.startswith(('http://', 'https://')):
+            href = convert_wikilinks(ori_href)
+        text = link_text or title or ori_href or sclass
+        return f'[{text}]({href} "{text}")'
+
+    return re.sub(pattern, replacer, markdown)
 
 
 def fix_img(markdown):
-    """
-    将 HTML 图片标签转换为 Markdown 格式，并补全图片路径
-    """
-    # 匹配 HTML 图片标签
     pattern = r'<img[^>]*>'
-    src_pattern = r'src=(["\'])(.*?)\1'
-    title_pattern = r'title=(["\'])(.*?)\1'
-    alt_pattern = r'alt=(["\'])(.*?)\1'
+    src_pattern = r'src=["\'](.+?)["\']'
+    title_pattern = r'title=["\'](.+?)["\']'
+    alt_pattern = r'alt=["\'](.+?)["\']'
 
-    def replace_img(match):
+    def replacer(match):
         src_match = re.search(src_pattern, match[0])
         title_match = re.search(title_pattern, match[0])
         alt_match = re.search(alt_pattern, match[0])
-
-        src = src_match.group(2) if src_match else None
-        title = title_match.group(2) if title_match else None
-        alt = alt_match.group(2) if alt_match else None
-
+        src = src_match.group(1) if src_match else None
+        title = title_match.group(1) if title_match else None
+        alt = alt_match.group(1) if alt_match else None
         full_src = complete_image_path(src)
-        return f'[![{title or alt or src}]({full_src[0]})]({full_src[1]})'
+        text = title or alt or src
+        return f'[![{text}]({full_src[0]})]({full_src[1]} "{text}")'
 
-    # 替换所有图片标签
-    return re.sub(pattern, replace_img, markdown)
+    return re.sub(pattern, replacer, markdown)
 
 
 def complete_image_path(src):
     if src.startswith(('http://', 'https://')):
         return src
 
-    # 清理文件名
     filename = src.replace(' ', '_')
 
     md5hash = hashlib.md5(filename.encode('utf-8')).hexdigest()
@@ -95,9 +97,23 @@ def complete_image_path(src):
     )
 
 
+def fix_img_2(markdown):
+    img_pattern = r'!\[((?:[^\[\]]|(?:\[[^\[\]]*\]))*)\]\(((?:[^()]|(?:\([^()]*\)))*)\)'
+
+    def replace_image_path(match):
+        image_path = match.group(2).split(' ')[0]
+        if not image_path.startswith(('http://', 'https://')):
+            image_path = match[0].replace(
+                image_path, complete_image_path(image_path)[0])
+        return image_path
+    fixed_markdown = re.sub(img_pattern, replace_image_path, markdown)
+    return fixed_markdown
+
+
 def fix_urls(markdown):
     markdown = fix_a(markdown)
     markdown = fix_img(markdown)
+    markdown = fix_img_2(markdown)
     return markdown
 
 
