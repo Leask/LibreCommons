@@ -1,19 +1,65 @@
 import hashlib
-import wikitextparser as wtp
+import wikitextparser
 import xml.etree.ElementTree as etree
-import time
 import sys
 import pypandoc
 import re
 
-# Path to the Wikipedia dump file
+URL_BASE = 'https://en.wikipedia.org/wiki/'
+URL_COMMONS = 'https://commons.wikimedia.org/wiki/'
+URL_FILE = 'https://upload.wikimedia.org/wikipedia/commons/'
+PATTERN_A = r'<a[^>]*>(.+?)</a>'
+PATTERN_ALT = r'alt=["\'](.+?)["\']'
+PATTERN_CLASS = r'class=["\'](.+?)["\']'
+PATTERN_HREF = r'href=["\'](.+?)["\']'
+PATTERN_IMG_HTML = r'<img[^>]*>'
+PATTERN_IMG_MD = r'!\[((?:[^\[\]]|(?:\[[^\[\]]*\]))*)\]\(((?:[^()]|(?:\([^()]*\)))*)\)'
+PATTERN_TITLE = r'title=["\'](.+?)["\']'
+PATTERN_SRC = r'src=["\'](.+?)["\']'
+PROTOCOLS = ('http://', 'https://')
+
 pathWikiXML = '/Volumes/Betty/Datasets/enwiki-20250201-pages-articles-multistream.xml'
 
-BASE_URL = "https://en.wikipedia.org/wiki/"
-COMMONS_URL = "https://commons.wikimedia.org/wiki/"
+
+def is_url(text):
+    return text.startswith(PROTOCOLS)
 
 
-def html_to_markdown_inline(text):
+def replacer_a(match):
+    link_text = parse_inline_html_style(match.group(1))
+    href_match = re.search(PATTERN_HREF, match[0])
+    title_match = re.search(PATTERN_TITLE, match[0])
+    class_match = re.search(PATTERN_CLASS, match[0])
+    href = ori_href = href_match.group(1) if href_match else None
+    title = title_match.group(1) if title_match else None
+    sclass = class_match.group(1) if class_match else None
+    if sclass == 'wikilink' and not ori_href.startswith(('http://', 'https://')):
+        href = parse_wikilinks(ori_href)
+    text = link_text or title or ori_href or sclass
+    return f'[{text}]({href} "{text}")'
+
+
+def replacer_img_html(match):
+    src_match = re.search(PATTERN_SRC, match[0])
+    title_match = re.search(PATTERN_TITLE, match[0])
+    alt_match = re.search(PATTERN_ALT, match[0])
+    src = src_match.group(1) if src_match else None
+    title = title_match.group(1) if title_match else None
+    alt = alt_match.group(1) if alt_match else None
+    full_src = parse_image_path(src)
+    text = title or alt or src
+    return f'[![{text}]({full_src[0]})]({full_src[1]} "{text}")'
+
+
+def replacer_img_md(match):
+    image_path = match.group(2).split(' ')[0]
+    if not is_url(image_path):
+        image_path = match[0].replace(
+            image_path, parse_image_path(image_path)[0])
+    return image_path
+
+
+def parse_inline_html_style(text):
     text = re.sub(r'<em>(.*?)</em>', r'*\1*', text)
     text = re.sub(r'<strong>(.*?)</strong>', r'**\1**', text)
     text = re.sub(r'<strike>(.*?)</strike>', r'~~\1~~', text)
@@ -21,159 +67,75 @@ def html_to_markdown_inline(text):
     return text
 
 
-def convert_wikilinks(text, base_url=BASE_URL, commons_url=COMMONS_URL):
+def parse_filename(text):
+    return text.replace(' ', '_')
+
+
+def parse_wikilinks(text, URL_BASE=URL_BASE, URL_COMMONS=URL_COMMONS):
     media_namespaces = ['file', 'image', 'media', 'timedtext']
     if text.startswith('c:'):
-        return f"{commons_url}{text[2:].replace(' ', '_')}"
+        return f"{URL_COMMONS}{parse_filename(text[2:])}"
     if ':' in text:
         namespace, page_name = text.split(':', 1)
         namespace = namespace.lower()
         if namespace == 'commons':
             if ':' in page_name:
-                return f"{commons_url}{page_name.replace(' ', '_')}"
+                return f"{URL_COMMONS}{parse_filename(page_name)}"
             else:
-                return f"{commons_url}{text.replace(' ', '_')}"
+                return f"{URL_COMMONS}{parse_filename(text)}"
         if namespace in media_namespaces:
-            return f"{commons_url}File:{page_name.replace(' ', '_')}"
+            return f"{URL_COMMONS}File:{parse_filename(page_name)}"
         elif namespace in ['category']:
-            return f"{base_url}Category:{page_name.replace(' ', '_')}"
-        return f"{base_url}{text.replace(' ', '_')}"
-    return f"{base_url}{text.replace(' ', '_')}"
+            return f"{URL_BASE}Category:{parse_filename(page_name)}"
+        return f"{URL_BASE}{parse_filename(text)}"
+    return f"{URL_BASE}{parse_filename(text)}"
 
 
-def fix_a(markdown, base_url=BASE_URL):
-    pattern = r'<a[^>]*>(.+?)</a>'
-
-    def replacer(match):
-        link_text = html_to_markdown_inline(match.group(1))
-        href_pattern = r'href=["\'](.+?)["\']'
-        class_pattern = r'class=["\'](.+?)["\']'
-        title_pattern = r'title=["\'](.+?)["\']'
-        href_match = re.search(href_pattern, match[0])
-        title_match = re.search(title_pattern, match[0])
-        class_match = re.search(class_pattern, match[0])
-        href = ori_href = href_match.group(1) if href_match else None
-        title = title_match.group(1) if title_match else None
-        sclass = class_match.group(1) if class_match else None
-        if sclass == 'wikilink' and not ori_href.startswith(('http://', 'https://')):
-            href = convert_wikilinks(ori_href)
-        text = link_text or title or ori_href or sclass
-        return f'[{text}]({href} "{text}")'
-
-    return re.sub(pattern, replacer, markdown)
+def parse_a(text):
+    return re.sub(PATTERN_A, replacer_a, text)
 
 
-def fix_img(markdown):
-    pattern = r'<img[^>]*>'
-    src_pattern = r'src=["\'](.+?)["\']'
-    title_pattern = r'title=["\'](.+?)["\']'
-    alt_pattern = r'alt=["\'](.+?)["\']'
-
-    def replacer(match):
-        src_match = re.search(src_pattern, match[0])
-        title_match = re.search(title_pattern, match[0])
-        alt_match = re.search(alt_pattern, match[0])
-        src = src_match.group(1) if src_match else None
-        title = title_match.group(1) if title_match else None
-        alt = alt_match.group(1) if alt_match else None
-        full_src = complete_image_path(src)
-        text = title or alt or src
-        return f'[![{text}]({full_src[0]})]({full_src[1]} "{text}")'
-
-    return re.sub(pattern, replacer, markdown)
+def parse_img_html(text):
+    return re.sub(PATTERN_IMG_HTML, replacer_img_html, text)
 
 
-def complete_image_path(src):
-    if src.startswith(('http://', 'https://')):
-        return src
+def parse_img_md(text):
+    return re.sub(PATTERN_IMG_MD, replacer_img_md, text)
 
-    filename = src.replace(' ', '_')
 
+def parse_image_path(src):
+    if is_url(src):
+        return (src, src)
+    filename = parse_filename(src)
     md5hash = hashlib.md5(filename.encode('utf-8')).hexdigest()
-
     return (
-        f"https://upload.wikimedia.org/wikipedia/commons/{md5hash[0]}/{md5hash[0:2]}/{filename}",
-        f'https://commons.wikimedia.org/wiki/File:{filename}'
+        f"{URL_FILE}{md5hash[0]}/{md5hash[0:2]}/{filename}",
+        f'{URL_COMMONS}File:{filename}'
     )
 
 
-def fix_img_2(markdown):
-    img_pattern = r'!\[((?:[^\[\]]|(?:\[[^\[\]]*\]))*)\]\(((?:[^()]|(?:\([^()]*\)))*)\)'
-
-    def replace_image_path(match):
-        image_path = match.group(2).split(' ')[0]
-        if not image_path.startswith(('http://', 'https://')):
-            image_path = match[0].replace(
-                image_path, complete_image_path(image_path)[0])
-        return image_path
-    fixed_markdown = re.sub(img_pattern, replace_image_path, markdown)
-    return fixed_markdown
-
-
-def fix_urls(markdown):
-    markdown = fix_a(markdown)
-    markdown = fix_img(markdown)
-    markdown = fix_img_2(markdown)
-    return markdown
+def post_process(text):
+    text = parse_a(text)
+    text = parse_img_html(text)
+    text = parse_img_md(text)
+    return text
 
 
 def wikitext_to_markdown(text):
-    # 使用 wikitextparser 处理模板
-    parsed = wtp.parse(text)
-
-    # 可以在这里处理模板
+    parsed = wikitextparser.parse(text)
     for template in parsed.templates:
-        # 如果需要，可以自定义处理某些模板
         pass
-
-    # 使用 pandoc 转换为 Markdown
     markdown = pypandoc.convert_text(
-        str(parsed),
-        'gfm',  # Output format
-        format='mediawiki',  # Input format
-        extra_args=['--wrap=none']  # Optional arguments
+        str(parsed), 'gfm', format='mediawiki', extra_args=['--wrap=none']
     )
-
-    return fix_urls(markdown)
-
-
-# def convert_with_pypandoc(wikitext_content):
-#     # https://pandoc.org/MANUAL.html#markdown-variants
-#     try:
-#         markdown = pypandoc.convert_text(
-#             wikitext_content,
-#             'gfm',  # Output format
-#             format='mediawiki',  # Input format
-#             extra_args=['--wrap=none']  # Optional arguments
-#         )
-#         return clean_wiki_links(markdown)
-#     except Exception as e:
-#         print(f"Conversion error: {e}")
-#         print(wikitext_content)
-#         return wikitext_content
+    return post_process(markdown)
 
 
 def parse_wikipedia_dump(file_path):
-    """
-    Parse the Wikipedia XML dump and extract titles and content of articles.
-    """
-
-    totalCount = 0
-    articleCount = 0
-    redirectCount = 0
-    templateCount = 0
-    title = None
-    start_time = time.time()
-
-    def hms_string(sec_elapsed):
-        h = int(sec_elapsed / (60 * 60))
-        m = int((sec_elapsed % (60 * 60)) / 60)
-        s = sec_elapsed % 60
-        return "{}:{:>02}:{:>05.2f}".format(h, m, s)
 
     def strip_tag_name(t):
         t = elem.tag
-        idx = k = t.rfind("}")
+        idx = t.rfind("}")
         if idx != -1:
             t = t[idx + 1:]
         return t
@@ -185,11 +147,12 @@ def parse_wikipedia_dump(file_path):
         tname = strip_tag_name(elem.tag)
         if event == 'start':
             if tname == 'page':
-                # sys.exit()
                 item = {
                     'id': None,
                     'title': '',
+                    'url': '',
                     'redirect': '',
+                    'redirecturl': '',
                     'contributor': {},
                     'revisionid': None,
                     'parentid': None,
@@ -219,16 +182,19 @@ def parse_wikipedia_dump(file_path):
                 if in_group['contributor']:
                     item['contributor']['username'] = elem.text
             elif tname == 'redirect':
-                item['redirect'] = elem.get('title') or ''
+                item['redirect'] = (elem.get('title') or '').strip()
+                item['redirecturl'] = f"{URL_BASE}{parse_filename(item['redirect'])}"
             elif tname == 'ns' and elem.text != None:
                 item['namespace'] = namespaces.get(elem.text) \
                     or namespaces['0']
             elif tname == 'parentid' and elem.text != None:
                 item['parentid'] = int(elem.text)
-            elif tname in [
-                'timestamp', 'origin', 'model', 'format', 'sha1', 'title',
-            ] and elem.text != None:
+            elif tname in ['timestamp', 'origin', 'model', 'format', 'sha1'] \
+                    and elem.text != None:
                 item[tname] = elem.text.strip()
+            elif tname == 'title' and elem.text != None:
+                item[tname] = elem.text.strip()
+                item['url'] = f"{URL_BASE}{parse_filename(elem.text)}"
             elif tname in ['comment', 'text'] and elem.text != None:
                 if item['id'] is not None:
                     if int(item['id']) < 911:
@@ -239,14 +205,6 @@ def parse_wikipedia_dump(file_path):
         elif tname == 'page':
             print(item)
         elem.clear()
-
-    elapsed_time = time.time() - start_time
-
-    print("Total pages: {:,}".format(totalCount))
-    print("Template pages: {:,}".format(templateCount))
-    print("Article pages: {:,}".format(articleCount))
-    print("Redirect pages: {:,}".format(redirectCount))
-    print("Elapsed time: {}".format(hms_string(elapsed_time)))
 
 
 if __name__ == "__main__":
