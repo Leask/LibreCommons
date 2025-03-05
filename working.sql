@@ -57,6 +57,10 @@ CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(v
 
 -- Working on Wikipedia dataset:
 -- wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --no-templates
+
+wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --links --sections
+
+
 CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
     id BIGSERIAL PRIMARY KEY,
     revid BIGINT NOT NULL,

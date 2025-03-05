@@ -10,6 +10,7 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tqdm import tqdm
+import sys
 
 # Configure logging
 logging.basicConfig(
@@ -34,6 +35,7 @@ DATA_DIR = "/Volumes/Ann/Tmp/wiki_ext"
 MAX_WORKERS = 8
 BATCH_SIZE = 1000
 
+
 def create_s3_client():
     """Create and return an S3 client"""
     try:
@@ -42,14 +44,18 @@ def create_s3_client():
         logger.error(f"S3 connection error: {e}")
         raise
 
+
 def get_all_jsonl_files(root_dir):
     """Recursively find all JSONL files in the given directory structure"""
     jsonl_files = []
-    for root, _, files in os.walk(root_dir):
+    for root, _, files in sorted(os.walk(root_dir)):
         for file in files:
             if file.startswith("wiki_") and os.path.isfile(os.path.join(root, file)):
                 jsonl_files.append(os.path.join(root, file))
     return jsonl_files
+
+# all_ids = {}
+
 
 def process_jsonl_file(file_path, s3_client):
     """Process a single JSONL file"""
@@ -61,6 +67,27 @@ def process_jsonl_file(file_path, s3_client):
                 try:
                     # Parse JSON record
                     record = json.loads(line.strip())
+
+                    # if all_ids.get(record['id']):
+                    #     print(f"Duplicate id {record['id']}")
+                    #     sys.exit(1)
+
+                    # all_ids[record['id']] = True
+
+                    # for key in record:
+                    #     if key not in ['id', 'revid', 'url', 'title', 'text'] or record['text'] == '':
+                    #         print(line)
+                    # sys.exit(1)
+
+                    # check if already exists {
+                    ids = [record['id']]
+                    res = query(
+                        f"SELECT id FROM ts_wikipedia_en WHERE id in ({','.join(ids)})")
+                    if len(ids) == len(res):
+                        logger.info(
+                            f"Skipping {ids}, already exist in the database")
+                        continue
+                    # }
 
                     # Generate a unique S3 key
                     s3_key = os.path.join(
@@ -91,10 +118,12 @@ def process_jsonl_file(file_path, s3_client):
                         records_to_insert = []
 
                 except json.JSONDecodeError as je:
-                    logger.error(f"JSON decode error in {file_path}, line {line_num}: {je}")
+                    logger.error(
+                        f"JSON decode error in {file_path}, line {line_num}: {je}")
                     continue
                 except Exception as e:
-                    logger.error(f"Error processing line {line_num} in {file_path}: {e}")
+                    logger.error(
+                        f"Error processing line {line_num} in {file_path}: {e}")
                     continue
 
         # Insert any remaining records
@@ -108,20 +137,15 @@ def process_jsonl_file(file_path, s3_client):
         logger.error(f"Failed to process file {file_path}: {e}")
         return 0
 
+
 def insert_records_batch(records):
-    # check if already exists {
-    ids = [r[0] for r in records]
-    res = query(f"SELECT id FROM ts_wikipedia_en WHERE id in ({','.join(ids)})")
-    if len(ids) == len(res):
-        logger.info(f"Skipping {len(ids)} items records that already exist in the database")
-        return
-    # }
     """Insert a batch of records into the database"""
     insert_query = """
     INSERT INTO ts_wikipedia_en (id, revid, url, title, origin_storage_id)
     VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING
     """
     batch_insert(insert_query, records)
+
 
 def main():
     """Main function to orchestrate the processing"""
@@ -139,7 +163,8 @@ def main():
     try:
         s3_client.head_bucket(Bucket=S3_BUCKET)
     except:
-        logger.error(f"S3 bucket {S3_BUCKET} not accessible. Please check your configuration.")
+        logger.error(
+            f"S3 bucket {S3_BUCKET} not accessible. Please check your configuration.")
         return
 
     total_processed = 0
@@ -149,9 +174,10 @@ def main():
         futures = []
 
         # Submit tasks to thread pool
-        for file_path in jsonl_files:
+        for file_path in sorted(jsonl_files):
             # Create a new DB connection for each worker thread
-            futures.append(executor.submit(process_jsonl_file, file_path, s3_client))
+            futures.append(executor.submit(
+                process_jsonl_file, file_path, s3_client))
 
         # Process results with progress bar
         for future in tqdm(futures, desc="Processing files"):
@@ -166,6 +192,7 @@ def main():
     logger.info(f"Processing completed at {end_time}")
     logger.info(f"Total duration: {duration}")
     logger.info(f"Total records processed: {total_processed}")
+
 
 if __name__ == "__main__":
     main()
