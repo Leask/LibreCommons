@@ -196,11 +196,11 @@ def parse_wikipedia_dump(file_path):
                 item[tname] = elem.text.strip()
                 item['url'] = f"{URL_BASE}{parse_filename(elem.text)}"
             elif tname in ['comment', 'text'] and elem.text != None:
-                if item['id'] is not None:
-                    if int(item['id']) < 911:
-                        continue
-                    elif int(item['id']) > 911:
-                        sys.exit()
+                # if item['id'] is not None:
+                #     if int(item['id']) < 911:
+                #         continue
+                #     elif int(item['id']) > 911:
+                #         sys.exit()
                 item[tname] = wikitext_to_markdown(elem.text).strip()
         elif tname == 'page':
             print(item)
