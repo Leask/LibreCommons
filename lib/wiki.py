@@ -123,9 +123,13 @@ def wikitext_to_markdown(text):
     parsed = wikitextparser.parse(text)
     for template in parsed.templates:
         pass
-    markdown = pypandoc.convert_text(
-        str(parsed), 'gfm', format='mediawiki', extra_args=['--wrap=none']
-    )
+    try:
+        markdown = pypandoc.convert_text(
+            str(parsed), 'gfm', format='mediawiki', extra_args=['--wrap=none']
+        )
+    except Exception as e:
+        print(f"Error: {e}")
+        markdown = str(parsed)
     return post_process(markdown)
 
 

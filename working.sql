@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
     namespace VARCHAR NOT NULL DEFAULT '',
     timestamp TIMESTAMP DEFAULT NULL,
     comment VARCHAR NOT NULL DEFAULT '',
-    model VARCHAR NOT NULL DEFAULT '',
+    model VARCHAR DEFAULT NULL,
     format VARCHAR DEFAULT NULL,
     sha1 VARCHAR DEFAULT NULL,
     origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
