@@ -56,17 +56,25 @@ CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_null_index ON ii_alpha (vector
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);
 
 -- Working on Wikipedia dataset:
--- wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --no-templates
-
-wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --links --sections
-
 
 CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
     id BIGSERIAL PRIMARY KEY,
-    revid BIGINT NOT NULL,
-    url VARCHAR NOT NULL,
     title VARCHAR NOT NULL DEFAULT '',
+    url VARCHAR NOT NULL,
+    redirect VARCHAR NOT NULL DEFAULT '',
+    redirecturl VARCHAR NOT NULL DEFAULT '',
+    contributor_username VARCHAR DEFAULT NULL,
+    contributor_id BIGINT DEFAULT NULL,
+    revisionid BIGINT DEFAULT NULL,
+    parentid BIGINT DEFAULT NULL,
+    origin BIGINT DEFAULT NULL,
+    namespace VARCHAR NOT NULL DEFAULT '',
+    timestamp TIMESTAMP DEFAULT NULL,
+    comment VARCHAR NOT NULL DEFAULT '',
+    model VARCHAR NOT NULL DEFAULT '',
+    format VARCHAR DEFAULT NULL,
+    sha1 VARCHAR DEFAULT NULL,
     origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-)
+);

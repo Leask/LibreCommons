@@ -1,7 +1,7 @@
 import hashlib
 import wikitextparser
 import xml.etree.ElementTree as etree
-import sys
+from dateutil import parser
 import pypandoc
 import re
 
@@ -17,8 +17,6 @@ PATTERN_IMG_MD = r'!\[((?:[^\[\]]|(?:\[[^\[\]]*\]))*)\]\(((?:[^()]|(?:\([^()]*\)
 PATTERN_TITLE = r'title=["\'](.+?)["\']'
 PATTERN_SRC = r'src=["\'](.+?)["\']'
 PROTOCOLS = ('http://', 'https://')
-
-pathWikiXML = '/Volumes/Betty/Datasets/enwiki-20250201-pages-articles-multistream.xml'
 
 
 def is_url(text):
@@ -131,7 +129,7 @@ def wikitext_to_markdown(text):
     return post_process(markdown)
 
 
-def parse_wikipedia_dump(file_path):
+def parse_wikipedia_dump(file_path, callback=None, check_exist=None):
 
     def strip_tag_name(t):
         t = elem.tag
@@ -140,9 +138,10 @@ def parse_wikipedia_dump(file_path):
             t = t[idx + 1:]
         return t
 
-    # Open the XML file
     namespaces = {'0': 'Page'}
     item = {}
+    should_continue = False
+
     for event, elem in etree.iterparse(file_path, events=('start', 'end')):
         tname = strip_tag_name(elem.tag)
         if event == 'start':
@@ -166,6 +165,9 @@ def parse_wikipedia_dump(file_path):
                     'text': '',
                 }
                 in_group = {}
+                should_continue = False
+            elif should_continue:
+                continue
             elif tname == 'namespace' and elem.get('key') != None and elem.text != None:
                 namespaces[elem.get('key')] = elem.text
             elif tname in ['revision', 'contributor']:
@@ -178,6 +180,9 @@ def parse_wikipedia_dump(file_path):
                     item['revisionid'] = id
                 else:
                     item['id'] = id
+                    if check_exist and check_exist(item['id']):
+                        should_continue = True
+                        continue
             elif tname == 'username' and elem.text != None:
                 if in_group['contributor']:
                     item['contributor']['username'] = elem.text
@@ -189,9 +194,11 @@ def parse_wikipedia_dump(file_path):
                     or namespaces['0']
             elif tname == 'parentid' and elem.text != None:
                 item['parentid'] = int(elem.text)
-            elif tname in ['timestamp', 'origin', 'model', 'format', 'sha1'] \
+            elif tname in ['origin', 'model', 'format', 'sha1'] \
                     and elem.text != None:
                 item[tname] = elem.text.strip()
+            elif tname == 'timestamp' and elem.text != None:
+                item['timestamp'] = parser.parse(elem.text)
             elif tname == 'title' and elem.text != None:
                 item[tname] = elem.text.strip()
                 item['url'] = f"{URL_BASE}{parse_filename(elem.text)}"
@@ -203,9 +210,18 @@ def parse_wikipedia_dump(file_path):
                 #         sys.exit()
                 item[tname] = wikitext_to_markdown(elem.text).strip()
         elif tname == 'page':
-            print(item)
+            # if not item['contributor'].get('username') or not item['contributor'].get('id'):
+            #     print('............................................')
+            #     print(item)
+            if should_continue:
+                continue
+            elif callback:
+                callback(item)
+            else:
+                print(item)
         elem.clear()
 
 
-if __name__ == "__main__":
-    parse_wikipedia_dump(pathWikiXML)
+__all__ = [
+    'parse_wikipedia_dump',
+]
