@@ -51,7 +51,7 @@ def replacer_img_html(match):
 
 def replacer_img_md(match):
     image_path = match.group(2).split(' ')[0]
-    if not is_url(image_path):
+    if image_path and not is_url(image_path):
         image_path = match[0].replace(
             image_path, parse_image_path(image_path)[0])
     return image_path
@@ -102,7 +102,7 @@ def parse_img_md(text):
 
 
 def parse_image_path(src):
-    if is_url(src):
+    if src and is_url(src):
         return (src, src)
     filename = parse_filename(src)
     md5hash = hashlib.md5(filename.encode('utf-8')).hexdigest()

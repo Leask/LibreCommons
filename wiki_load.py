@@ -65,7 +65,8 @@ def processor(item):
         item['contributor_username'] = ''
         item['contributor_id'] = None
     del item['contributor']
-    # print(item)
+    if not item['id']:
+        return
     print(f"[{item['id']}] {get_url_by_key(s3_key)} => {item['title']} ({item['url']})")
     records_to_insert.append(item)
     if len(records_to_insert) >= BATCH_SIZE:
