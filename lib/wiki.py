@@ -44,6 +44,8 @@ def replacer_img_html(match):
     src = src_match.group(1) if src_match else None
     title = title_match.group(1) if title_match else None
     alt = alt_match.group(1) if alt_match else None
+    if not src:
+        return match[0]
     full_src = parse_image_path(src)
     text = title or alt or src
     return f'[![{text}]({full_src[0]})]({full_src[1]} "{text}")'
@@ -51,7 +53,7 @@ def replacer_img_html(match):
 
 def replacer_img_md(match):
     image_path = match.group(2).split(' ')[0]
-    if image_path and not is_url(image_path):
+    if not is_url(image_path):
         image_path = match[0].replace(
             image_path, parse_image_path(image_path)[0])
     return image_path
@@ -102,7 +104,7 @@ def parse_img_md(text):
 
 
 def parse_image_path(src):
-    if src and is_url(src):
+    if is_url(src):
         return (src, src)
     filename = parse_filename(src)
     md5hash = hashlib.md5(filename.encode('utf-8')).hexdigest()
