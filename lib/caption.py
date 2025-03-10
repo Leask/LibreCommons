@@ -11,6 +11,7 @@ import time
 import base64
 from io import BytesIO
 from openai import OpenAI
+from lib.api import CaptionAPI
 
 MODEL_NAME = os.getenv('CAPTION_MODEL') or 'Qwen/Qwen2.5-VL-7B-Instruct'
 SAMPLING_PARAMS = SamplingParams(
@@ -178,69 +179,23 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
         ids.extend(_ids)
         imgs.extend(_imgs)
     
-    # Initialize OpenAI client
-    client = OpenAI(
-        base_url=api_endpoint,
-        api_key=api_key
+    # Initialize CaptionAPI client
+    caption_api = CaptionAPI(
+        api_endpoint=api_endpoint,
+        api_key=api_key,
+        model_name=model_name,
+        max_retries=max_retries,
+        retry_wait_seconds=retry_wait_seconds
     )
     
-    # Process each image and make API requests
-    start_time = time.time()
+    # Process images using the CaptionAPI
+    result = caption_api.batch_process_images(
+        imgs=imgs, 
+        ids=ids, 
+        prompt=prompts[prompt_name],
+        extract_captions_func=extract_captions
+    )
     
-    for i, img in enumerate(imgs):
-        # Convert PIL image to base64
-        buffered = BytesIO()
-        img.save(buffered, format="JPEG")
-        img_base64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
-        
-        try:
-            # Make API request using OpenAI client
-            retry_count = 0
-            
-            while retry_count <= max_retries:
-                try:
-                    response = client.chat.completions.create(
-                        model=model_name,  # Using the function input parameter
-                        messages=[
-                            {"role": "system", "content": "You are a helpful assistant."},
-                            {"role": "user", "content": [
-                                {"type": "text", "text": prompts[prompt_name]},
-                                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_base64}"}},
-                            ]}
-                        ],
-                    )
-                    
-                    # Extract text from response
-                    text = response.choices[0].message.content
-                    
-                    # Extract captions using the same function as caption_image
-                    long, short = extract_captions(text)
-                    
-                    if not long or not short:
-                        print(f"⚠️ Warning: Unable to extract captions for image {i+1}/{len(imgs)}")
-                        break
-                        
-                    # Store result
-                    result[ids[i]] = {'caption_long': long, 'caption': short}
-                    break  # Success, exit the retry loop
-                    
-                except Exception as try_e:
-                    retry_count += 1
-                    if retry_count <= max_retries:
-                        # Exponential backoff: wait time increases with each retry
-                        current_wait_time = retry_wait_seconds * (2 ** (retry_count - 1))
-                        print(f"⚠️ Attempt {retry_count}/{max_retries} failed for image {i+1}/{len(imgs)}: {str(try_e)}. Retrying in {current_wait_time} seconds...")
-                        time.sleep(current_wait_time)
-                    else:
-                        print(f"❌ Error processing image {i+1}/{len(imgs)} after {max_retries} retries: {str(try_e)}")
-            
-        except Exception as e:
-            print(f"❌ Error processing image {i+1}/{len(imgs)}: {str(e)}")
-    
-    end_time = time.time()
-    c, t = len(imgs), end_time - start_time
-    r = t / c if c != 0 else 0
-    print(f'📸 Caption {c} images in {t:.2f} seconds, {r:.2f} sec/img.')
     return result
 
 
