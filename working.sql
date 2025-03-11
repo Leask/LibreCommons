@@ -78,3 +78,23 @@ CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS ts_text_0000001_en (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR NOT NULL,
+    url VARCHAR NOT NULL,
+    snapshot VARCHAR NOT NULL,
+    chunk_index BIGINT NOT NULL,
+    chunk_text VARCHAR NOT NULL,
+    source_db VARCHAR NOT NULL,
+    source_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE ts_text_0000001_en ADD COLUMN vector VECTOR(1536) DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_db_index ON ts_text_0000001_en (source_db);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_id_index ON ts_text_0000001_en (source_id);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_index_index ON ts_text_0000001_en (chunk_index);
+CREATE UNIQUE INDEX IF NOT EXISTS ts_text_0000001_en_source_index ON ts_text_0000001_en (source_db, source_id, chunk_index);

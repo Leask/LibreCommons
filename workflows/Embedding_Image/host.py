@@ -14,7 +14,7 @@ limit = 0
 def trigger(force=False):
     global buffer
     if force or len(buffer) >= BATCH_SIZE:
-        push_dataset_event('embedding', DATASET, buffer)
+        push_dataset_event('embedding_image', DATASET, buffer)
         buffer = []
 
 

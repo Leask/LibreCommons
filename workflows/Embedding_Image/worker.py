@@ -10,8 +10,8 @@ import socket
 import tempfile
 import uuid
 
-WORKFLOW = 'Embedding'
-WORKER = 'Embedding'
+WORKFLOW = 'Embedding_Image'
+WORKER = 'Embedding_Image'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_EMBEDDING', '500'))
 WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_EMBEDDING', '10'))
 
@@ -23,7 +23,7 @@ if hostname == 'lambda2':
 
 @hatchet.workflow(
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:embedding'], concurrency=concurrency(WORKFLOW_LIMIT)
+    on_events=['dataset:embedding_image'], concurrency=concurrency(WORKFLOW_LIMIT)
 )
 class EmbeddingWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)

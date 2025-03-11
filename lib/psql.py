@@ -75,6 +75,8 @@ def get_table_name(dataset, materialized=False):
             head = 'ii'
         case 'xxx_yyy':
             tail = 'v3'
+        case 'text_0000001_en' | 'wikipedia_en':
+            head = 'ts'
     table_name = f'{head}_{dataset}' + (f'_{tail}' if tail else '')
     # todo: disabled for now by @Leask for speed up SSCD
     # vacuum_table(table_name)
@@ -94,7 +96,11 @@ def generate_empty_vector(dim=DIMENSION):
 
 def init(dataset, materialized=False):
     table_name = get_table_name(dataset, materialized=materialized)
-    if dataset == 'alpha':
+    if dataset == 'wikipedia_en':
+        list_sql = []
+    elif dataset == 'text_0000001_en':
+        list_sql = []
+    elif dataset == 'alpha':
         list_sql = [
             f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
             f'CREATE INDEX IF NOT EXISTS {table_name}_origin_width_index ON {table_name} (origin_width)',

@@ -168,6 +168,14 @@ RULES = {
     'testing': {
         'fields': {},
         's3_path': S3_PATH,
+    },
+    'wikipedia_en': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
+    'text_0000001_en' : {
+        'fields': {},
+        's3_path': S3_PATH,
     }
 }
 
