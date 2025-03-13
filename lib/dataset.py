@@ -4,6 +4,7 @@ from lib.s3 import get_address_by_key
 from lib.utilitas import fetch, sha256
 import json
 import os
+import re
 
 S3_PATH = 'vintage-450k'  # legacy issue
 SQL_PROCESSED = "processed_storage_id != ''"
@@ -16,6 +17,13 @@ CC12M_JSONL = {
 I2D_JSON = {
     'origin_hash': 'md5',
 }
+
+
+def split_authors(authors):
+    return list(filter(None, [
+        re.sub(r'\s+', ' ', x.replace('\n', ' ').strip())
+        for x in re.split(r',| and ', authors)
+    ]))
 
 
 def extract_image_meta_from_wiki_page(url):
@@ -128,6 +136,27 @@ def map_meta_megalith_10m(mg_meta):
     }
 
 
+def map_meta_arxiv(ax_meta):
+    hash = ax_meta['abstract_md5']
+    return {
+        'paper_id': ax_meta['id'],
+        'submitter': split_authors(ax_meta['submitter']),
+        'authors': split_authors(ax_meta['authors']),
+        'title': ax_meta['title'],
+        'comments': ax_meta['comments'] or '',
+        'journal_ref': ax_meta['journal-ref'] or '',
+        'doi': ax_meta['doi'] or '',
+        'report_no': ax_meta['report-no'] or '',
+        'categories': ax_meta['categories'] or [],
+        'versions': ax_meta['versions'] or [],
+        'hash': hash,
+        'url': f'https://arxiv.org/pdf/{ax_meta['id']}',
+        # 'origin_storage_id': get_address_by_key(os.path.join(
+        #     RULES['arxiv']['s3_path'], f"{hash}.pdf"
+        # )),
+    }
+
+
 RULES = {
     'vintage_450k': {
         'fields': {
@@ -173,9 +202,13 @@ RULES = {
         'fields': {},
         's3_path': S3_PATH,
     },
-    'text_0000001_en' : {
+    'text_0000001_en': {
         'fields': {},
-        's3_path': S3_PATH,
+        's3_path': 'text_0000001_en',
+    },
+    'arxiv': {
+        'fields': map_meta_arxiv,
+        's3_path': 'arxiv',
     }
 }
 
@@ -203,8 +236,12 @@ def init(name, i2d=False, materialized=False):
             raise Exception(
                 'This function is not supported when using `img2dataset` mode.'
             )
+        subfix = 'jpg'
+        match name:
+            case 'arxiv':
+                subfix = 'pdf'
         return os.path.join(
-            RULES[name].get('s3_path', S3_PATH), f"{meta['hash']}.jpg"
+            RULES[name].get('s3_path', S3_PATH), f"{meta['hash']}.{subfix}"
         )
 
     def get_s3_key_i2d(origin_meta):

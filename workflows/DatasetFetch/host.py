@@ -11,16 +11,17 @@ DATASETS = {
     'vintage_450k': {'meta_path': 'meta.parquet'},  # done
     'PD12M': {'meta_path': 'meta'},  # done
     'wikipedia_featured': {'meta_path': 'meta'},  # done
-    'megalith_10m': {'meta_path': 'meta'},
+    'megalith_10m': {'meta_path': 'meta'},  # Stopped, flickr limitation
+    'arxiv': {'meta_path': 'arxiv-metadata-hash-abstracts-v0.2.0-2019-03-01.json'},
 }
 
-DATASET = 'megalith_10m'
+DATASET = 'arxiv'
 META_PATH = os.path.join(DATASET_BASE, DATASET, DATASETS[DATASET]['meta_path'])
 BATCH_SIZE = 1
 
 buffer = []
 ds = init(DATASET)
-last_item = 0
+last_item = 56930
 limit = 0
 
 
@@ -53,6 +54,8 @@ def run_host():
         elif meta_file.endswith('.parquet'):
             meta_items = parse_parquet(meta_file)
         elif meta_file.endswith('.jsonl'):
+            meta_items = parse_jsonl(meta_file)
+        elif meta_file.endswith('.json'):
             meta_items = parse_jsonl(meta_file)
         elif meta_file.endswith('.DS_Store'):
             continue

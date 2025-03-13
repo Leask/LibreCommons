@@ -98,3 +98,22 @@ CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_db_index ON ts_text_0000001
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_id_index ON ts_text_0000001_en (source_id);
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_index_index ON ts_text_0000001_en (chunk_index);
 CREATE UNIQUE INDEX IF NOT EXISTS ts_text_0000001_en_source_index ON ts_text_0000001_en (source_db, source_id, chunk_index);
+
+CREATE TABLE IF NOT EXISTS ts_arxiv (
+    id BIGSERIAL PRIMARY KEY,
+    paper_id VARCHAR NOT NULL, -- id
+    submitter JSONB NOT NULL DEFAULT '[]',
+    authors JSONB NOT NULL DEFAULT '[]',
+    title VARCHAR NOT NULL,
+    comments VARCHAR NOT NULL DEFAULT '',
+    journal_ref VARCHAR NOT NULL DEFAULT '', -- journal-ref
+    doi VARCHAR NOT NULL DEFAULT '',
+    report_no VARCHAR NOT NULL DEFAULT '', -- report-no
+    categories JSONB NOT NULL DEFAULT '[]',
+    versions JSONB NOT NULL DEFAULT '[]',
+    hash VARCHAR NOT NULL, --abstract_md5
+    url VARCHAR NOT NULL,
+    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

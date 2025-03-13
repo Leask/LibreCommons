@@ -10,7 +10,7 @@ import uuid
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_DATASETFETCH', '500'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '1'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '30'))
 # i = 0
 
 
@@ -43,12 +43,16 @@ class DatasetFetchWorkflow:
         for meta in meta_items:
             # i += 1
             # if i %  == 0:
-            log(f"⏰ Sleeping for 2 second to avoid rate limit...")
-            time.sleep(2)
+            # log(f"⏰ Sleeping for 2 second to avoid rate limit...")
+            # time.sleep(2)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
-            filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
+            subfix = 'jpg'
+            match args['dataset']:
+                case 'arxiv':
+                    subfix = 'pdf'
+            filename = os.path.join(temp_path.name, f"{meta['hash']}.{subfix}")
             try:
                 s3_exs = exists(s3_key)
                 if s3_exs:

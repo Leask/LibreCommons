@@ -75,7 +75,7 @@ def get_table_name(dataset, materialized=False):
             head = 'ii'
         case 'xxx_yyy':
             tail = 'v3'
-        case 'text_0000001_en' | 'wikipedia_en':
+        case 'text_0000001_en' | 'wikipedia_en' | 'arxiv':
             head = 'ts'
     table_name = f'{head}_{dataset}' + (f'_{tail}' if tail else '')
     # todo: disabled for now by @Leask for speed up SSCD
@@ -99,6 +99,8 @@ def init(dataset, materialized=False):
     if dataset == 'wikipedia_en':
         list_sql = []
     elif dataset == 'text_0000001_en':
+        list_sql = []
+    elif dataset == 'arxiv':
         list_sql = []
     elif dataset == 'alpha':
         list_sql = [
@@ -197,6 +199,14 @@ def enrich_data(data):
         data['meta'] = Jsonb(data['meta'])
     if data.get('source') is not None and data['source'] != '':
         data['source'] = Jsonb(data['source'])
+    if data.get('categories') is not None and data['categories'] != '':
+        data['categories'] = Jsonb(data['categories'])
+    if data.get('versions') is not None and data['versions'] != '':
+        data['versions'] = Jsonb(data['versions'])
+    if data.get('authors') is not None and data['authors'] != '':
+        data['authors'] = Jsonb(data['authors'])
+    if data.get('submitter') is not None and data['submitter'] != '':
+        data['submitter'] = Jsonb(data['submitter'])
     if data.get('updated_at') is None:
         data['updated_at'] = datetime.datetime.now()
     return data
@@ -241,9 +251,9 @@ def url_exists(dataset, url, materialized=False):
 
 
 def snapshot(meta):
-    return meta.get('processed_storage_id') \
-        or meta.get('origin_storage_id') \
-        or meta.get('url')
+    return meta.get('url') \
+        or meta.get('processed_storage_id') \
+        or meta.get('origin_storage_id')
 
 
 def assert_materialized(materialized=False):
@@ -300,8 +310,10 @@ def get_unprocessed(dataset, limit=10, offset=0):
         ('', offset, limit)
     )
 
+
 def batch_insert(sql=None, values=None, **kwargs):
     return execute(sql, values, batch=True, **kwargs)
+
 
 def query(sql=None, values=None, **kwargs):
     cursor = execute(sql, values, **kwargs)
