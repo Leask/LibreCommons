@@ -25,7 +25,8 @@ TIMEOUT = (3, 30)
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-    + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36'
+    + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36',
+    'Cookie': 'arxiv_labs={%22sameSite%22:%22strict%22%2C%22expires%22:365}; captchaAuth=REDACTED',
 }
 
 
@@ -451,6 +452,19 @@ def download(url, filename=None, suffix=None, timeout=TIMEOUT):
         raise RuntimeError(f"Download failed '{url}': {e}")
 
 
+def get_file_type(filename):
+    try:
+        with open(filename, 'rb') as f:
+            if f.read(4).startswith(b'%PDF'):
+                return 'PDF'
+        with open(filename, 'r', encoding='utf-8') as f:
+            f.read()  # 嘗試以文本方式讀取
+        return 'TEXT'
+    except UnicodeDecodeError:
+        pass
+    return None
+
+
 # initialize HEIF support
 register_heif_opener()
 
@@ -500,4 +514,5 @@ __all__ = [
     'write_file',
     'write_image',
     'write_json',
+    'get_file_type',
 ]

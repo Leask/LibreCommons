@@ -1,7 +1,7 @@
 from lib.dataset import init
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.s3 import exists, get_address_by_key, upload_file
-from lib.utilitas import download, json_dumps, sha256
+from lib.utilitas import download, json_dumps, sha256, get_file_type
 import os
 import tempfile
 import time
@@ -10,7 +10,7 @@ import uuid
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_DATASETFETCH', '500'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '30'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '1'))
 # i = 0
 
 
@@ -26,6 +26,10 @@ class DatasetFetchWorkflow:
 
         def log(msg, task_id=task_id):
             return logs(context, msg, task_id)
+
+        def sleep(seconds=1):
+            log(f'⏰ Sleeping for {seconds} second to avoid rate limit...')
+            time.sleep(seconds)
 
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
@@ -43,8 +47,7 @@ class DatasetFetchWorkflow:
         for meta in meta_items:
             # i += 1
             # if i %  == 0:
-            # log(f"⏰ Sleeping for 2 second to avoid rate limit...")
-            # time.sleep(2)
+            sleep(3)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
@@ -61,6 +64,8 @@ class DatasetFetchWorkflow:
                 else:
                     download(meta['url'], filename)
                     log(f"Downloaded {meta['url']} to: {filename}")
+                    if get_file_type(filename) != 'PDF':
+                        raise ValueError('Unexpected file type.')
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
                     log(f"Uploaded to S3: {meta['origin_storage_id']}")
                 ds.insert(meta)
