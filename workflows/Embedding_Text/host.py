@@ -7,7 +7,7 @@ DATASET = 'wikipedia_en'
 
 buffer = []
 ds = init(DATASET)
-last_item = 0
+last_item = 2419323
 limit = 0
 
 

@@ -117,3 +117,16 @@ CREATE TABLE IF NOT EXISTS ts_arxiv (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+SELECT * FROM pg_available_extensions;
+CREATE EXTENSION pg_search;
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_text ON ts_text_0000001_en
+USING bm25 (id, title, url, chunk_text) WITH (key_field='id');
+
+
+doing:
+- reembedding images with new embedding model:  ./run_embedding_worker.py
+- python wiki_load.py
+- python run_embedding_text_worker.py
+- python run_datasetfetch_host.py @ 735850
+

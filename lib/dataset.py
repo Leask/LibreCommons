@@ -150,7 +150,7 @@ def map_meta_arxiv(ax_meta):
         'categories': ax_meta['categories'] or [],
         'versions': ax_meta['versions'] or [],
         'hash': hash,
-        'url': f'https://arxiv.org/pdf/{ax_meta['id']}',
+        'url': f"https://arxiv.org/pdf/{ax_meta['id']}",
         # 'origin_storage_id': get_address_by_key(os.path.join(
         #     RULES['arxiv']['s3_path'], f"{hash}.pdf"
         # )),

@@ -458,7 +458,7 @@ def get_file_type(filename):
             if f.read(4).startswith(b'%PDF'):
                 return 'PDF'
         with open(filename, 'r', encoding='utf-8') as f:
-            f.read()  # 嘗試以文本方式讀取
+            f.read()
         return 'TEXT'
     except UnicodeDecodeError:
         pass
