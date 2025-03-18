@@ -449,7 +449,7 @@ class CaptionVideoAPI(CaptionAPI):
                 "0",
                 "-loglevel",
                 "verbose",
-                f"{output_dir}/{uri.stem}_%03d.mp4",
+                f"{output_dir}/{Path(uri).stem}_%03d.mp4",
             ]
             try:
                 process = subprocess.Popen(
