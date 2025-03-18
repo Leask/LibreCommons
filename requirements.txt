@@ -32,3 +32,4 @@ imageio_ffmpeg
 pysrt
 google-genai
 openAI
+yt-dlp

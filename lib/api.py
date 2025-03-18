@@ -11,10 +11,14 @@ from scenedetect import (
 import re
 import mimetypes
 import pprint
+import subprocess
+from imageio_ffmpeg import read_frames, get_ffmpeg_exe
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
+
+from lib.ytdlp import YouTubeDownloader
 
 
 class CaptionAPI:
@@ -252,6 +256,27 @@ class CaptionVideoAPI(CaptionAPI):
         self.detector = AdaptiveDetector(adaptive_threshold, min_scene_len)
         self.scene_list = []
 
+    def _extract_video_path(self, download_result):
+        """
+        Extract video path from download result
+
+        Args:
+            download_result: Either a download result dict or direct file path
+
+        Returns:
+            str: Path to the video file
+        """
+        if isinstance(download_result, dict):
+            return next(
+                (
+                    f["path"]
+                    for f in download_result["files"].values()
+                    if f["type"] == "video"
+                ),
+                None,
+            )
+        return download_result
+
     def call_vision_api(self, uploaded_files, prompt, mime_type):
         """
         Make an API call to the vision model
@@ -292,7 +317,7 @@ class CaptionVideoAPI(CaptionAPI):
                     print(f"Attempt {attempt + 1} failed: {e}")
                     print(f"Retrying in {self.retry_wait_seconds} seconds...")
                     # Exponential backoff: wait time increases with each retry
-                    current_wait_time = self.retry_wait_seconds * (2 ** attempt)
+                    current_wait_time = self.retry_wait_seconds * (2**attempt)
                     time.sleep(current_wait_time)
                 else:
                     print(
@@ -309,7 +334,9 @@ class CaptionVideoAPI(CaptionAPI):
             try:
                 print(f"checking files for: {path}")
                 try:
-                    file = self.client.files.get(name=sanitize_filename(Path(path).name))
+                    file = self.client.files.get(
+                        name=sanitize_filename(Path(path).name)
+                    )
                     if file.size_bytes == Path(path).stat().st_size:
                         print(f"File {file.name} is already at {file.uri}")
                         files = [file]
@@ -359,22 +386,22 @@ class CaptionVideoAPI(CaptionAPI):
             return ""
         return files
 
-    def preprocess_video(self, video_path):
+    def preprocess_video_split(self, uri):
         """
         Preprocess a video by splitting it into scenes
 
         Args:
-            video_path (str): Path to the video file
+            uri (str): URI of the video file
 
         Returns:
             list: List of paths to the processed video files
         """
-        output_dir = Path(video_path).parent / f"{Path(video_path).stem}_scenes"
+        output_dir = Path(uri).parent / f"{Path(uri).stem}_scenes"
         if not output_dir.exists():
             output_dir.mkdir()
-            self.scene_list = detect(video_path, self.detector, show_progress=True)
+            self.scene_list = detect(uri, self.detector, show_progress=True)
             split_video_ffmpeg(
-                video_path,
+                uri,
                 self.scene_list,
                 output_dir=output_dir,
                 output_file_template="$VIDEO_NAME-$SCENE_NUMBER.mp4",
@@ -382,6 +409,69 @@ class CaptionVideoAPI(CaptionAPI):
                 show_output=True,
             )
         return [str(p) for p in output_dir.glob("*.mp4")]
+
+    def preprocess_video_segment(self, uri):
+        """
+        Preprocess a video by segmenting it into fixed-length chunks
+
+        Args:
+            uri (str): URI of the video file
+
+        Returns:
+            list: List of paths to the processed video files
+        """
+        gen = read_frames(uri)
+        meta = next(gen)
+        pprint.pprint(meta)
+        if (
+            meta.get("duration", 0) > 300
+        ):  # Check if video duration is greater than 300 seconds (5 minutes)
+            # For longer videos, segment into chunks
+            print("Video is longer than 300 seconds, segmenting into chunks")
+            output_dir = Path(uri).parent / f"{Path(uri).stem}_segments"
+
+            output_dir.mkdir(exist_ok=True)
+            ffmpeg_exe = get_ffmpeg_exe()
+            cmd = [
+                ffmpeg_exe,
+                "-i",
+                uri,
+                "-f",
+                "segment",
+                "-c",
+                "copy",
+                "-segment_time",
+                "300",
+                "-reset_timestamps",
+                "1",
+                "-y",  # 覆盖输出文件
+                "-break_non_keyframes",
+                "0",
+                "-loglevel",
+                "verbose",
+                f"{output_dir}/{uri.stem}_%03d.mp4",
+            ]
+            try:
+                process = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                stdout, stderr = process.communicate()
+                if process.returncode != 0:
+                    print(f"Error segmenting video: {stderr}")
+                    raise Exception(f"FFmpeg failed: {stderr}")
+            except Exception as e:
+                print(f"Error segmenting video: {e}")
+                raise Exception(f"FFmpeg failed: {stderr}")
+            return [str(p) for p in output_dir.glob("*.mp4")]
+        else:
+            # For shorter videos, just return the original path
+            print("Video is shorter than 300 seconds, donot segment")
+            return [uri]
 
     def process_video(self, video_path, prompt, extract_captions_func):
         """
@@ -410,14 +500,16 @@ class CaptionVideoAPI(CaptionAPI):
             else response_text
         )
 
-    def batch_process_videos(self, video_paths, prompt, extract_captions_func=None):
+    def batch_process_videos(
+        self, uris, prompt, split=False, extract_captions_func=None
+    ):
         """
         Process multiple videos with the API
 
         Args:
-            video_paths: List of paths to video files
-            video_ids: List of video identifiers
+            uris: List of paths to video files
             prompt: The prompt to use for captioning
+            split: Whether to split the video into scenes
             extract_captions_func: Function to extract captions from API response
 
         Returns:
@@ -425,27 +517,41 @@ class CaptionVideoAPI(CaptionAPI):
         """
         result = {}
         start_time = time.time()
+        downloader = YouTubeDownloader()
 
-        for i, video_path in enumerate(video_paths):
+        for i, uri in enumerate(uris):
             try:
-                print(f"🎥 Processing video {i+1}/{len(video_paths)}: {video_path}")
-                processed_videos = self.preprocess_video(video_path)
+                print(f"🎥 Processing video {i+1}/{len(uris)}: {uri}")
+                if downloader.is_youtube_url(uri):
+                    download_result = downloader.download_video(uri)
+                    video_path = self._extract_video_path(download_result)
+                    if not video_path:
+                        print(f"❌ Failed to download video {uri}")
+                        continue
+                elif Path(uri).is_file():
+                    video_path = uri
+                else:
+                    print(f"❌ Invalid uri path: {uri}")
+                    continue
+                processed_videos = (
+                    self.preprocess_video_split(video_path)
+                    if split
+                    else self.preprocess_video_segment(video_path)
+                )
                 for processed_video in processed_videos:
                     caption_result = self.process_video(
                         processed_video, prompt, extract_captions_func
                     )
 
                     if caption_result:
-                        print(
-                            f"✅ Captioned video {i+1}/{len(video_paths)}: {video_path}"
-                        )
+                        print(f"✅ Captioned video {i+1}/{len(uris)}: {uri}")
                         pprint.pprint(caption_result)
                         result[processed_video] = caption_result
             except Exception as e:
-                print(f"❌ Error processing video {i+1}/{len(video_paths)}: {str(e)}")
+                print(f"❌ Error processing video {i+1}/{len(uris)}: {str(e)}")
 
         end_time = time.time()
-        c, t = len(video_paths), end_time - start_time
+        c, t = len(uris), end_time - start_time
         r = t / c if c != 0 else 0
         print(f"🎬 Caption {c} videos in {t:.2f} seconds, {r:.2f} sec/video.")
 
@@ -549,23 +655,28 @@ def main():
         print("Please set GEMINI_API_KEY environment variable")
         return
 
-    caption_api = CaptionVideoAPI(api_key, model_name="gemini-2.0-pro-exp-02-05", max_retries=2, retry_wait_seconds=1)
+    caption_api = CaptionVideoAPI(
+        api_key,
+        model_name="gemini-2.0-pro-exp-02-05",
+        max_retries=2,
+        retry_wait_seconds=1,
+    )
 
     # Test videos
-    video_paths = ["F:\\Downloads\\Video\\wogwucqLtFFjmlQg.mp4"]
+    uris = ["F:\\Downloads\\Video\\wogwucqLtFFjmlQg.mp4"]
 
     # Example prompt
     prompt = """Please return your response in Pure SRT json format ONLY.
 To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is used."""
 
     # Process videos
-    results = caption_api.batch_process_videos(video_paths, prompt)
+    results = caption_api.batch_process_videos(uris, prompt)
 
     # Print results
     print("\nFinal Results:")
-    for video_path, caption in results.items():
-        print(f"\nVideo: {Path(video_path).name}")
-        print(f"Caption: {caption}")
+    for uri, caption in results.items():
+        pprint.pprint(f"\nVideo: {uri}")
+        pprint.pprint(f"Caption: {caption}")
 
 
 if __name__ == "__main__":
