@@ -8,7 +8,7 @@ DATASET = 'alpha'
 buffer = []
 ds = init(DATASET)
 last_item = 0
-limit = 0
+limit = 1000000
 
 
 def trigger(force=False):

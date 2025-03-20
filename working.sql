@@ -51,7 +51,7 @@ CREATE INDEX IF NOT EXISTS ii_alpha_caption_long_qw25vl_index ON ii_alpha (capti
 
 -- Working on siglip:
 
-ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(768) DEFAULT NULL;
+ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(1152) DEFAULT NULL;
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_null_index ON ii_alpha (vector_siglip) WHERE vector_siglip IS NULL;
 CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);
 
@@ -98,6 +98,7 @@ CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_db_index ON ts_text_0000001
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_id_index ON ts_text_0000001_en (source_id);
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_index_index ON ts_text_0000001_en (chunk_index);
 CREATE UNIQUE INDEX IF NOT EXISTS ts_text_0000001_en_source_index ON ts_text_0000001_en (source_db, source_id, chunk_index);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_vector_index ON ts_text_0000001_en USING hnsw(vector vector_cosine_ops);
 
 CREATE TABLE IF NOT EXISTS ts_arxiv (
     id BIGSERIAL PRIMARY KEY,
@@ -129,4 +130,3 @@ doing:
 - python wiki_load.py
 - python run_embedding_text_worker.py
 - python run_datasetfetch_host.py @ 735850
-

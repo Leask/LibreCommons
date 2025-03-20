@@ -22,7 +22,7 @@ def search_similar(
     # str_time = time.time()
     resp = ds.query(
         f"""SELECT id, processed_storage_id,
-        (vector <=> %s) as distance,
+        (vector <=>% s) as distance,
         ((2 - (vector <=> %s)) / 2) as similarity
         FROM {ds.get_table_name()}
         WHERE id > %s AND {SQL_PROCESSED} AND {SQL_SIMILARITY_NOT_CHECKED}

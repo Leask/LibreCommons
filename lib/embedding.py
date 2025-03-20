@@ -3,8 +3,12 @@ from PIL import Image
 from transformers import AutoProcessor, AutoTokenizer, AutoModel
 import time
 import torch
+import os
 
-MODEL_NAME = 'google/siglip-base-patch16-224'
+os.environ['TOKENIZERS_PARALLELISM'] = 'false'
+
+# pip install git+https://github.com/huggingface/transformers.git
+MODEL_NAME = 'google/siglip2-so400m-patch16-naflex'
 BATCH_SIZE = 30
 MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
@@ -32,7 +36,8 @@ def encode_text(texts, raw=False):
     if not model:
         init()
     start_time = time.time()
-    inputs = tokenizer(texts, padding="max_length", return_tensors='pt').to(device)
+    inputs = tokenizer(texts, padding="max_length",
+                       return_tensors='pt').to(device)
     with torch.no_grad():
         text_features = model.get_text_features(**inputs)
     end_time = time.time()

@@ -52,25 +52,27 @@ if __name__ == '__main__':
     ds = get_dataset('alpha')
 
     # print(end_res[0])
-    SIMILARITY_THRESHOLD = 0.1
-    resp =  search_similar_siglip(ds,  end_res[0], threshold=SIMILARITY_THRESHOLD);
+    # SIMILARITY_THRESHOLD = 0.1
+    # resp = search_similar_siglip(
+    #     ds,  end_res[0], threshold=SIMILARITY_THRESHOLD)
 
-    end_res = encode_text(['human using notebook'])
-    resp = ds.query(
-        """
-        SELECT id, vector_siglip,
-        (vector_siglip <=> %s) as distance,
-        ((2 - (vector_siglip <=> %s)) / 2) as similarity,
-        processed_storage_id
-        FROM ii_alpha
-        ORDER BY vector_siglip <=> %s
-        LIMIT 1000
-        """,
-        (end_res[0], end_res[0], end_res[0])
-    )
-    for item in resp:
-        print(item['id'], get_url_by_key(item['processed_storage_id']))
-    exit()
+    # end_res = encode_text(['human using notebook'])
+    # print(end_res)
+    # resp = ds.query(
+    #     """
+    #     SELECT id, vector_siglip,
+    #     (vector_siglip <=> %s) as distance,
+    #     ((2 - (vector_siglip <=> %s)) / 2) as similarity,
+    #     processed_storage_id
+    #     FROM ii_alpha
+    #     ORDER BY vector_siglip <=> %s
+    #     LIMIT 1000
+    #     """,
+    #     (end_res[0], end_res[0], end_res[0])
+    # )
+    # for item in resp:
+    #     print(item['id'], get_url_by_key(item['processed_storage_id']))
+    # exit()
     image_list = [
         {'id': 1, 'processed_storage_id': 's3://testing-01/pd12m_v3/00245/002458078.jpg'},
         {'id': 1, 'processed_storage_id': 's3://testing-01/pd12m_v3/00245/002458079.jpg'},
