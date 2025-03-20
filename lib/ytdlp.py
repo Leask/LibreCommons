@@ -68,7 +68,7 @@ class YouTubeDownloader:
         
         # yt-dlp configuration
         ydl_opts = {
-            'format': 'bestvideo[height<=1080]+bestaudio/best[height<=1080]',  # Select best video and best audio separately, then merge
+            'format': 'bestvideo[vcodec^=vp9]+bestaudio/best[vcodec^=vp9]',  # Prioritize VP9 codec
             'merge_output_format': 'mp4',  # Merge to mp4 format
             'audioquality': 0,  # Best audio quality
             'writesubtitles': True,  # Download subtitles
