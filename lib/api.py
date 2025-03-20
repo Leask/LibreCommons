@@ -410,12 +410,13 @@ class CaptionVideoAPI(CaptionAPI):
             )
         return [str(p) for p in output_dir.glob("*.mp4")]
 
-    def preprocess_video_segment(self, uri):
+    def preprocess_video_segment(self, uri, segment_time=300):
         """
         Preprocess a video by segmenting it into fixed-length chunks
 
         Args:
             uri (str): URI of the video file
+            segment_time (int): Segment length in seconds
 
         Returns:
             list: List of paths to the processed video files
@@ -424,10 +425,10 @@ class CaptionVideoAPI(CaptionAPI):
         meta = next(gen)
         pprint.pprint(meta)
         if (
-            meta.get("duration", 0) > 300
+            meta.get("duration", 0) > segment_time
         ):  # Check if video duration is greater than 300 seconds (5 minutes)
             # For longer videos, segment into chunks
-            print("Video is longer than 300 seconds, segmenting into chunks")
+            print(f"Video is longer than {segment_time} seconds, segmenting into chunks")
             output_dir = Path(uri).parent / f"{Path(uri).stem}_segments"
 
             output_dir.mkdir(exist_ok=True)
@@ -441,7 +442,7 @@ class CaptionVideoAPI(CaptionAPI):
                 "-c",
                 "copy",
                 "-segment_time",
-                "300",
+                str(segment_time),
                 "-reset_timestamps",
                 "1",
                 "-y",  # 覆盖输出文件
@@ -470,7 +471,7 @@ class CaptionVideoAPI(CaptionAPI):
             return [str(p) for p in output_dir.glob("*.mp4")]
         else:
             # For shorter videos, just return the original path
-            print("Video is shorter than 300 seconds, donot segment")
+            print(f"Video is shorter than {segment_time} seconds, donot segment")
             return [uri]
 
     def process_video(self, video_path, prompt, extract_captions_func):
@@ -501,7 +502,7 @@ class CaptionVideoAPI(CaptionAPI):
         )
 
     def batch_process_videos(
-        self, uris, prompt, split=False, extract_captions_func=None
+        self, uris, prompt, split=False, segment_time=300, extract_captions_func=None
     ):
         """
         Process multiple videos with the API
@@ -510,6 +511,7 @@ class CaptionVideoAPI(CaptionAPI):
             uris: List of paths to video files
             prompt: The prompt to use for captioning
             split: Whether to split the video into scenes
+            segment_time: Segment length in seconds
             extract_captions_func: Function to extract captions from API response
 
         Returns:
@@ -536,7 +538,7 @@ class CaptionVideoAPI(CaptionAPI):
                 processed_videos = (
                     self.preprocess_video_split(video_path)
                     if split
-                    else self.preprocess_video_segment(video_path)
+                    else self.preprocess_video_segment(video_path, segment_time)
                 )
                 for processed_video in processed_videos:
                     caption_result = self.process_video(
