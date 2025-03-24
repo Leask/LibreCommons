@@ -1,13 +1,13 @@
 from lib.dataset import init
-from lib.embedding import BATCH_SIZE
 from lib.hatchet import push_dataset_event
 from lib.utilitas import sha256
 
 DATASET = 'wikipedia_en'
 
+BATCH_SIZE = 1
 buffer = []
 ds = init(DATASET)
-last_item = 2419323
+last_item = 0
 limit = 0
 
 
@@ -19,10 +19,17 @@ def trigger(force=False):
 
 
 def get_unprocessed():
-    return ds.query(
-        sql=f"SELECT id, origin_storage_id FROM {ds.get_table_name()} WHERE namespace = 'Page' AND redirecturl = '' AND id > {last_item} ORDER BY id ASC LIMIT {BATCH_SIZE}"
-    )
-    # return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
+    match DATASET:
+        case 'wikipedia_en':
+            return ds.query(
+                f"SELECT id, origin_storage_id FROM {ds.get_table_name()}"
+                + ' WHERE id NOT IN (select source_id from ts_text_0000001_en)'
+                + ' AND namespace = %s AND redirecturl = %s'
+                + ' AND id > %s ORDER BY id ASC LIMIT %s',
+                ('Page', '', last_item, BATCH_SIZE)
+            )
+        case _:
+            raise ValueError(f'Unsupported dataset: {DATASET}')
 
 
 def run_host():

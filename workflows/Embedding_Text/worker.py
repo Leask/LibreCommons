@@ -11,7 +11,7 @@ import uuid
 WORKFLOW = 'Embedding_Text'
 WORKER = 'Embedding_Text'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_EMBEDDING', '500'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_EMBEDDING', '3'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_EMBEDDING', '1'))
 
 def insert_records_batch(ds, items):
     """Insert a batch of records into the database"""

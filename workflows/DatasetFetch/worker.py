@@ -64,14 +64,22 @@ class DatasetFetchWorkflow:
                 log(f"Skipping download: {meta['url']}")
                 continue
             try:
-                # hacking
-                # s3_exs = exists(s3_key)
-                s3_exs = False
+                if args['dataset'] == 'arxiv':
+                    s3_exs = False
+                else:
+                    s3_exs = exists(s3_key)
                 if s3_exs:
                     meta['origin_storage_id'] = get_address_by_key(s3_key)
                     log(f"Skipping download: {meta['origin_storage_id']}")
                 else:
-                    gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{meta['versions'][-1]}.pdf"
+                    arr_pid = meta['paper_id'].split('/')
+                    if len(arr_pid) == 1:
+                        gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{meta['versions'][-1]}.pdf"
+                    elif len(arr_pid) == 2:
+                        gcs_url = f"gs://arxiv-dataset/arxiv/{arr_pid[0]}/pdf/{arr_pid[1][:4]}/{arr_pid[1]}{meta['versions'][-1]}.pdf"
+                    else:
+                        print(meta)
+                        raise ValueError('Invalid paper_id.')
                     try:
                         download_file(gcs_url, filename)
                         log(f"Downloaded {gcs_url} to: {filename}")

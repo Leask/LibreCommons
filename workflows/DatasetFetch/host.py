@@ -1,7 +1,10 @@
 from lib.dataset import init
 from lib.hatchet import push_dataset_event
 from lib.meta import parse_jsonl, parse_parquet, parse_wiki_featured, parse_megalith_parquet
+from lib.utilitas import get_file_type
 import os
+import tempfile
+from lib.s3 import download_file
 
 DATASET_BASE = '/Volumes/Betty/Datasets/meta'
 DATASETS = {
@@ -21,7 +24,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = init(DATASET)
-last_item = 1092400
+last_item = 0
 limit = 0
 
 
@@ -72,7 +75,27 @@ def run_host():
                 print(f"Error mapping meta: {str(e)}")
                 continue
             meta_snapshot = ds.snapshot(meta)
-            if ds.exists(meta):
+            if DATASET == 'arxiv':
+                temp_path = tempfile.TemporaryDirectory(suffix=f'-{meta['hash']}')
+                filename = os.path.join(temp_path.name, f"{meta['hash']}.pdf")
+                s3_key = ds.get_s3_key(meta)
+                if ds.exists(meta):
+                    try:
+                        download_file(s3_key, filename)
+                        type = get_file_type(filename)
+                        if type == 'PDF':
+                            print(f"File is OK: {s3_key}")
+                            continue
+                        elif type == 'TEXT':
+                            print(f"File is TEXT: {s3_key}")
+                    except Exception as e:
+                        print(f"Not ready: {s3_key}, refetch...")
+                    print('Delete old metas...')
+                    ds.query(
+                        f"DELETE FROM {ds.get_table_name()} WHERE paper_id = %s",
+                        (meta['paper_id'],)
+                    )
+            elif ds.exists(meta):
                 print(f"Skipping existing: {meta_snapshot}")
                 continue
             print(f"Processing row {i}: {meta_snapshot}")

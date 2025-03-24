@@ -159,6 +159,7 @@ def map_meta_arxiv(ax_meta):
 
 RULES = {
     'vintage_450k': {
+        'pool_id': 'pool_1',
         'fields': {
             'caption': 'long_caption',
             'origin_hash': 'hash',
@@ -167,6 +168,7 @@ RULES = {
         's3_path': S3_PATH,
     },
     'cc12m_woman': {
+        'pool_id': 'pool_1',
         'fields': CC12M_JSONL,
         's3_path': S3_PATH,
     },
@@ -175,38 +177,47 @@ RULES = {
         's3_path': 'cc12m_cleaned_v3',
     },
     'cc12m': {
+        'pool_id': 'pool_1',
         'fields': {},
         's3_path': 'cc12m_v3',
     },
     'pd12m': {
+        'pool_id': 'pool_1',
         'fields': {},
         's3_path': 'pd12m_v3',
     },
     'wikipedia_featured': {
+        'pool_id': 'pool_1',
         'fields': map_meta_wikipedia_featured,
         's3_path': S3_PATH,
     },
     'megalith_10m': {
+        'pool_id': 'pool_1',
         'fields': map_meta_megalith_10m,
         's3_path': S3_PATH,
     },
     'alpha': {
+        'pool_id': 'pool_2',
         'fields': {},
         's3_path': S3_PATH,
     },
     'testing': {
+        'pool_id': 'pool_1',
         'fields': {},
         's3_path': S3_PATH,
     },
     'wikipedia_en': {
+        'pool_id': 'pool_1',
         'fields': {},
         's3_path': S3_PATH,
     },
     'text_0000001_en': {
+        'pool_id': 'pool_1',
         'fields': {},
         's3_path': 'text_0000001_en',
     },
     'arxiv': {
+        'pool_id': 'pool_1',
         'fields': map_meta_arxiv,
         's3_path': 'arxiv',
     }
@@ -228,7 +239,7 @@ def init(name, i2d=False, materialized=False):
         raise Exception(
             f'Only `img2dataset` mode is supported for this dataset: {name}'
         )
-    dataset = get_dataset(name, materialized=materialized)
+    dataset = get_dataset(RULES[name]['pool_id'], name, materialized=materialized)
     dataset.init()
 
     def get_s3_key(meta):
@@ -297,16 +308,21 @@ def init(name, i2d=False, materialized=False):
 
 
 def get_datasets():
-    resp_tb = query("""SELECT table_name
+    SQL = """SELECT table_name
         FROM information_schema.tables
         WHERE table_schema = 'public'
         AND table_type = 'BASE TABLE'
-        ORDER BY table_name""")
-    return sorted([table['table_name'][3:] for table in resp_tb])
+        ORDER BY table_name"""
+    resp_tb_1 = query('pool_1', SQL)
+    resp_tb_2 = query('pool_2', SQL)
+    resp_tb_1 = [{**table, 'pool_id': 'pool_1'} for table in resp_tb_1]
+    resp_tb_2 = [{**table, 'pool_id': 'pool_2'} for table in resp_tb_2]
+    resp = resp_tb_1 + resp_tb_2
+    return sorted([table['table_name'][3:] for table in resp])
 
 
-def count(sql):
-    return query(sql)[0]['count']
+def count(pool_id, sql):
+    return query(pool_id, sql)[0]['count']
 
 
 def get_ratio(a, b, format=True):
@@ -318,19 +334,23 @@ def analyze(ds):
     SQL_COUNT = f'SELECT count(id) FROM {ds.get_table_name()}'
     SQL_PROCESSED_FULL = f'{SQL_COUNT} WHERE {SQL_PROCESSED}'
     result = {}
-    result['fetched'] = count(SQL_COUNT)
-    result['valid'] = count(SQL_PROCESSED_FULL)
+    result['fetched'] = count(ds.pool_id, SQL_COUNT)
+    result['valid'] = count(ds.pool_id, SQL_PROCESSED_FULL)
     result['valid_ratio'] = get_ratio(result['valid'], result['fetched'])
     result['reprocessed'] = count(
-        SQL_PROCESSED_FULL
+        ds.pool_id, SQL_PROCESSED_FULL
         + " AND processed_storage_id SIMILAR TO '%processed\\.jpg'"
     )
     result['reprocessed_ratio'] = get_ratio(
         result['reprocessed'], result['valid']
     )
-    result['unique'] = count(f'{SQL_PROCESSED_FULL} AND similar_to = 0')
+    result['unique'] = count(
+        ds.pool_id, f'{SQL_PROCESSED_FULL} AND similar_to = 0'
+    )
     result['unique_ratio'] = get_ratio(result['unique'], result['valid'])
-    result['duplicated'] = count(f'{SQL_PROCESSED_FULL} AND similar_to != 0')
+    result['duplicated'] = count(
+        ds.pool_id, f'{SQL_PROCESSED_FULL} AND similar_to != 0'
+    )
     result['duplicated_ratio'] = get_ratio(
         result['duplicated'], result['valid']
     )

@@ -8,7 +8,7 @@ DATASET = 'alpha'
 buffer = []
 ds = init(DATASET)
 last_item = 0
-limit = 1000000
+limit = 0
 
 
 def trigger(force=False):
@@ -19,10 +19,7 @@ def trigger(force=False):
 
 
 def get_unprocessed():
-    return ds.query(
-        sql=f'SELECT id, processed_storage_id FROM {ds.get_table_name()} WHERE vector_siglip IS NULL AND id > {last_item} ORDER BY id ASC LIMIT {BATCH_SIZE}'
-    )
-    # return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
+    return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
 
 
 def run_host():

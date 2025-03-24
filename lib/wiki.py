@@ -115,9 +115,18 @@ def parse_image_path(src):
 
 
 def post_process(text):
-    text = parse_a(text)
-    text = parse_img_html(text)
-    text = parse_img_md(text)
+    try:
+        text = parse_a(text)
+    except Exception as e:
+        print(f"Error: {e}, handlled!")
+    try:
+        text = parse_img_html(text)
+    except Exception as e:
+        print(f"Error: {e}, handlled!")
+    try:
+        text = parse_img_md(text)
+    except Exception as e:
+        print(f"Error: {e}, handlled!")
     return text
 
 
@@ -209,16 +218,8 @@ def parse_wikipedia_dump(file_path, callback=None, check_exist=None):
                 item[tname] = elem.text.strip()
                 item['url'] = f"{URL_BASE}{parse_filename(elem.text)}"
             elif tname in ['comment', 'text'] and elem.text != None:
-                # if item['id'] is not None:
-                #     if int(item['id']) < 911:
-                #         continue
-                #     elif int(item['id']) > 911:
-                #         sys.exit()
                 item[tname] = wikitext_to_markdown(elem.text).strip()
         elif tname == 'page':
-            # if not item['contributor'].get('username') or not item['contributor'].get('id'):
-            #     print('............................................')
-            #     print(item)
             if should_continue:
                 continue
             elif callback:

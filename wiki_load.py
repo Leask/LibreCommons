@@ -39,7 +39,7 @@ total_processed = 0
 
 
 def check_exist(id):
-    if id < 5242000:
+    if id < 199000:
         print(f"Skipping {id}, already exist in the database")
         return True
     global ids

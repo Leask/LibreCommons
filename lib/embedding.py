@@ -7,6 +7,7 @@ import os
 
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 
+# https://huggingface.co/google/siglip2-so400m-patch16-naflex
 # pip install git+https://github.com/huggingface/transformers.git
 MODEL_NAME = 'google/siglip2-so400m-patch16-naflex'
 BATCH_SIZE = 30
