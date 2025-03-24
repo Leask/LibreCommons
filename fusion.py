@@ -8,8 +8,8 @@ ds = init('text_0000001_en')
 
 tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
 
-# topic = "想知道二次世界大戰有關的紀錄片信息"
-topic = "水果的分類知識"
+topic = "想知道二次世界大戰有關的紀錄片信息"
+# topic = "水果的分類知識"
 
 
 print(">>> Question: ", topic)
@@ -69,29 +69,25 @@ print("-" * 50)
 for row in b_res:
     print(f"{row['id']:<10}{row['score']:<15.6f}{row['title']}")
 
-# 合併 e_res 和 b_res，基於 id 去重，保留所有字段
 fusion_results = {}
 for row in e_res:
     result_id = row['id']
     fusion_results[result_id] = {
-        **row,  # 保留 e_res 中的所有字段
-        'score': None  # e_res 中沒有 score，初始化為 None
+        **row,
+        'score': None
     }
 
 for row in b_res:
     result_id = row['id']
     if result_id in fusion_results:
-        # 如果 id 已存在，更新 score 並保留其他字段
         fusion_results[result_id].update(row)
     else:
-        # 如果 id 不存在，直接添加 b_res 的所有字段
         fusion_results[result_id] = {
-            **row,  # 保留 b_res 中的所有字段
-            'distance': None,  # b_res 中沒有 distance，初始化為 None
-            'similarity': None  # b_res 中沒有 similarity，初始化為 None
+            **row,
+            'distance': None,
+            'similarity': None
         }
 
-# 打印合併後的結果（可選）
 print("Merged Results:")
 for result_id, result in fusion_results.items():
     print(result)
@@ -118,11 +114,11 @@ print("-" * 200)
 for row in m_res:
     distance = f"{row['distance']:.4f}" if isinstance(row['distance'], (int, float)) else "N/A"
     score = f"{row['score']:.4f}" if isinstance(row['score'], (int, float)) else "N/A"
-    chunk_text = row.get('chunk_text', '').replace('\n', ' ')  # 去掉換行符
+    chunk_text = row.get('chunk_text', '').replace('\n', ' ')
     if len(chunk_text) > 80:
         start = (len(chunk_text) - 80) // 2
         chunk_text = f"...{chunk_text[start:start + 80]}..."
-    url = row.get('url', 'N/A')  # 获取 URL，如果不存在则显示 "N/A"
+    url = row.get('url', 'N/A')
     if len(url) > 50:
-        url = f"{url[:47]}..."  # 截断 URL，保留前 47 个字符并加上 "..."
+        url = f"{url[:47]}..."
     print(f"{row['id']:<10}    {distance:<15}    {score:<15}    {row['title']:<50}    {url:<50}    {chunk_text}")

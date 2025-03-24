@@ -239,7 +239,8 @@ def init(name, i2d=False, materialized=False):
         raise Exception(
             f'Only `img2dataset` mode is supported for this dataset: {name}'
         )
-    dataset = get_dataset(RULES[name]['pool_id'], name, materialized=materialized)
+    dataset = get_dataset(RULES[name]['pool_id'],
+                          name, materialized=materialized)
     dataset.init()
 
     def get_s3_key(meta):

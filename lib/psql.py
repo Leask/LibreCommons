@@ -1,5 +1,5 @@
 from lib.embedding import DIMENSION
-from lib.utilitas import Empty, sha256
+from lib.utilitas import Empty
 from lib.s3 import get_url_by_key
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
@@ -40,6 +40,7 @@ pool_2 = ConnectionPool(
     conninfo=f'postgresql://{POSTGRES_USER_2}:{POSTGRES_PASSWORD_2}@{POSTGRES_HOST_2}:{POSTGRES_PORT_2}/{POSTGRES_DB_2}',
     open=True, configure=configure, min_size=3, max_size=100000
 )
+
 
 def execute(pool_id, sql, values=None, log=False, autocommit=True, batch=False):
     match pool_id:
@@ -254,19 +255,18 @@ def insert(pool_id, dataset, data, deplicate_ignore=[], tail='', materialized=Fa
 
 def hash_exists(pool_id, dataset, hash, materialized=False):
     table_name = get_table_name(dataset, materialized=materialized)
-    result = query(pool_id,
-        f'SELECT hash FROM {table_name} WHERE hash = %s', (hash,)
+    result = query(
+        pool_id, f'SELECT hash FROM {table_name} WHERE hash = %s', (hash,)
     )
     return len(result) > 0
 
 
 def url_exists(pool_id, dataset, url, materialized=False):
     table_name = get_table_name(dataset, materialized=materialized)
-    result = query(pool_id,
-        f'SELECT hash FROM {table_name} WHERE url = %s', (url,)
+    result = query(
+        pool_id, f'SELECT url FROM {table_name} WHERE url = %s', (url,)
     )
     return len(result) > 0
-    # return hash_exists(dataset, sha256(url), materialized=materialized)
 
 
 def snapshot(meta):
@@ -331,11 +331,11 @@ def update_by_id(pool_id, dataset, id, data, deplicate_ignore=[], tail='', mater
 def get_unprocessed(pool_id, dataset, limit=10, offset=0):
     table_name = get_table_name(dataset)
     return query(pool_id,
-        f'SELECT * FROM {table_name}'
-        + ' WHERE (processed_storage_id = %s OR vector_siglip IS NULL)'
-        + ' AND id > %s ORDER BY id ASC LIMIT %s',
-        ('', offset, limit)
-    )
+                 f'SELECT * FROM {table_name}'
+                 + ' WHERE (processed_storage_id = %s OR vector_siglip IS NULL)'
+                 + ' AND id > %s ORDER BY id ASC LIMIT %s',
+                 ('', offset, limit)
+                 )
 
 
 def batch_insert(pool_id, sql=None, values=None, **kwargs):
@@ -385,8 +385,8 @@ def get_dataset(pool_id, dataset, materialized=False):
         assert not ds.materialized, 'No unprocessed data in materialized view.'
         return get_unprocessed(pool_id, dataset, **kwargs)
 
-    def exists(pool_id, meta):
-        return url_exists_instant(pool_id, meta['url'])
+    def exists(meta):
+        return url_exists_instant(meta['url'])
 
     ds.pool_id = pool_id
     ds.materialized = materialized
