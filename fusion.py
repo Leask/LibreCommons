@@ -24,11 +24,13 @@ print("> Embedding phrases...")
 eb_resp = encode_text(tp_resp["sentences"])
 e_res = []
 for e in eb_resp:
-    e_res.append(ds.query(f"""SELECT id, title, url, snapshot, chunk_index, chunk_text,
-            (vector <=> %s::vector) as distance,
-            ((2 - (vector <=> %s::vector)) / 2) as similarity
-            FROM {ds.get_table_name()} order by (vector <=> %s::vector) ASC OFFSET %s LIMIT %s""",
-             (e, e, e, 0, 100), alter_pool=False))
+    e_res.append(ds.query(
+        f"""SELECT id, title, url, snapshot, chunk_index, chunk_text,
+        (vector <=> %s::vector) as distance,
+        ((2 - (vector <=> %s::vector)) / 2) as similarity
+        FROM {ds.get_table_name()} order by (vector <=> %s::vector) ASC OFFSET %s LIMIT %s""",
+        (e, e, e, 0, 100)
+    ))
 
 unique_e_res = {}
 for result_set in e_res:
@@ -44,14 +46,17 @@ print("Vector Results:")
 print(f"{'ID':<10}{'Distance':<15}{'Similarity':<15}{'Title'}")
 print("-" * 50)
 for row in e_res:
-    print(f"{row['id']:<10}{row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']}")
+    print(
+        f"{row['id']:<10}{row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']}")
 
 b_res = []
 for b in tp_resp['keywords']:
-    b_res.append(ds.query(f"""SELECT id, title, url, snapshot, chunk_index, chunk_text, paradedb.score(id) as score
-            FROM {ds.get_table_name()} WHERE title @@@ %s or url @@@ %s or chunk_text @@@ %s
-            ORDER BY score DESC OFFSET %s LIMIT %s""",
-            (b, b, b, 0, 100), alter_pool=False))
+    b_res.append(ds.query(
+        f"""SELECT id, title, url, snapshot, chunk_index, chunk_text, paradedb.score(id) as score
+        FROM {ds.get_table_name()} WHERE title @@@ %s or url @@@ %s or chunk_text @@@ %s
+        ORDER BY score DESC OFFSET %s LIMIT %s""",
+        (b, b, b, 0, 100)
+    ))
 
 unique_b_res = {}
 for result_set in b_res:
@@ -61,7 +66,8 @@ for result_set in b_res:
         if result_id not in unique_b_res or result_score > unique_b_res[result_id]['score']:
             unique_b_res[result_id] = row
 
-b_res = sorted(list(unique_b_res.values()), key=lambda x: x['score'], reverse=True)
+b_res = sorted(list(unique_b_res.values()),
+               key=lambda x: x['score'], reverse=True)
 
 print("Sorted BM25 Results:")
 print(f"{'ID':<10}{'Score':<15}{'Title'}")
@@ -94,6 +100,8 @@ for result_id, result in fusion_results.items():
 
 max_distance = 2
 max_score = 50
+
+
 def fusion_sort_key(result):
     distance = result['distance'] if result['distance'] is not None else max_distance
     score = result['score'] if result['score'] is not None else 0
@@ -104,6 +112,7 @@ def fusion_sort_key(result):
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
 
+
 m_res = sorted(fusion_results.values(), key=fusion_sort_key, reverse=True)
 m_res = m_res[:100]
 
@@ -112,8 +121,10 @@ print("Fusion Results:")
 print(f"{'ID':<10}    {'Distance':<15}    {'Score':<15}    {'Title':<50}    {'URL':<50}    {'Chunk Text'}")
 print("-" * 200)
 for row in m_res:
-    distance = f"{row['distance']:.4f}" if isinstance(row['distance'], (int, float)) else "N/A"
-    score = f"{row['score']:.4f}" if isinstance(row['score'], (int, float)) else "N/A"
+    distance = f"{row['distance']:.4f}" if isinstance(
+        row['distance'], (int, float)) else "N/A"
+    score = f"{row['score']:.4f}" if isinstance(
+        row['score'], (int, float)) else "N/A"
     chunk_text = row.get('chunk_text', '').replace('\n', ' ')
     if len(chunk_text) > 80:
         start = (len(chunk_text) - 80) // 2
