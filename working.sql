@@ -48,3 +48,85 @@ ALTER TABLE ii_alpha ADD COLUMN caption_qw25vl VARCHAR NOT NULL DEFAULT '';
 ALTER TABLE ii_alpha ADD COLUMN caption_long_qw25vl VARCHAR NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS ii_alpha_caption_qw25vl_index ON ii_alpha (caption_qw25vl) WHERE caption_qw25vl = '';
 CREATE INDEX IF NOT EXISTS ii_alpha_caption_long_qw25vl_index ON ii_alpha (caption_long_qw25vl) WHERE caption_long_qw25vl = '';
+
+-- Working on siglip:
+
+ALTER TABLE ii_alpha ADD COLUMN vector_siglip VECTOR(1152) DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_null_index ON ii_alpha (vector_siglip) WHERE vector_siglip IS NULL;
+CREATE INDEX IF NOT EXISTS ii_alpha_vector_siglip_index ON ii_alpha USING hnsw(vector_siglip vector_cosine_ops);
+
+-- Working on Wikipedia dataset:
+
+CREATE TABLE IF NOT EXISTS ts_wikipedia_en (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR NOT NULL DEFAULT '',
+    url VARCHAR NOT NULL,
+    redirect VARCHAR NOT NULL DEFAULT '',
+    redirecturl VARCHAR NOT NULL DEFAULT '',
+    contributor_username VARCHAR DEFAULT NULL,
+    contributor_id BIGINT DEFAULT NULL,
+    revisionid BIGINT DEFAULT NULL,
+    parentid BIGINT DEFAULT NULL,
+    origin BIGINT DEFAULT NULL,
+    namespace VARCHAR NOT NULL DEFAULT '',
+    timestamp TIMESTAMP DEFAULT NULL,
+    comment VARCHAR NOT NULL DEFAULT '',
+    model VARCHAR DEFAULT NULL,
+    format VARCHAR DEFAULT NULL,
+    sha1 VARCHAR DEFAULT NULL,
+    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS ts_text_0000001_en (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR NOT NULL,
+    url VARCHAR NOT NULL,
+    snapshot VARCHAR NOT NULL,
+    chunk_index BIGINT NOT NULL,
+    chunk_text VARCHAR NOT NULL,
+    source_db VARCHAR NOT NULL,
+    source_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE ts_text_0000001_en ADD COLUMN vector VECTOR(1536) DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_db_index ON ts_text_0000001_en (source_db);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_source_id_index ON ts_text_0000001_en (source_id);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_index_index ON ts_text_0000001_en (chunk_index);
+CREATE UNIQUE INDEX IF NOT EXISTS ts_text_0000001_en_source_index ON ts_text_0000001_en (source_db, source_id, chunk_index);
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_vector_index ON ts_text_0000001_en USING hnsw(vector vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS ts_arxiv (
+    id BIGSERIAL PRIMARY KEY,
+    paper_id VARCHAR NOT NULL, -- id
+    submitter JSONB NOT NULL DEFAULT '[]',
+    authors JSONB NOT NULL DEFAULT '[]',
+    title VARCHAR NOT NULL,
+    comments VARCHAR NOT NULL DEFAULT '',
+    journal_ref VARCHAR NOT NULL DEFAULT '', -- journal-ref
+    doi VARCHAR NOT NULL DEFAULT '',
+    report_no VARCHAR NOT NULL DEFAULT '', -- report-no
+    categories JSONB NOT NULL DEFAULT '[]',
+    versions JSONB NOT NULL DEFAULT '[]',
+    hash VARCHAR NOT NULL, --abstract_md5
+    url VARCHAR NOT NULL,
+    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+SELECT * FROM pg_available_extensions;
+CREATE EXTENSION pg_search;
+CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_text ON ts_text_0000001_en
+USING bm25 (id, title, url, chunk_text) WITH (key_field='id');
+
+
+doing:
+- reembedding images with new embedding model:  ./run_embedding_worker.py
+- python wiki_load.py
+- python run_embedding_text_worker.py
+- python run_datasetfetch_host.py @ 735850
