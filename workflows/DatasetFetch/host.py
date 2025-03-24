@@ -85,13 +85,13 @@ def run_host():
                         download_file(s3_key, filename)
                         type = get_file_type(filename)
                         if type == 'PDF':
-                            print(f"File is OK: {s3_key}")
+                            print(f"File is OK {i}: {s3_key}")
                             continue
                         elif type == 'TEXT':
-                            print(f"File is TEXT: {s3_key}")
+                            print(f"File is TEXT {i}: {s3_key}")
                     except Exception as e:
-                        print(f"Not ready: {s3_key}, refetch...")
-                    print('Delete old metas...')
+                        print(f"Not ready {i}: {s3_key}, refetch...")
+                    print(f'Delete old meta {i}: {meta["paper_id"]}')
                     ds.query(
                         f"DELETE FROM {ds.get_table_name()} WHERE paper_id = %s",
                         (meta['paper_id'],)
