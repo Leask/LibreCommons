@@ -25,7 +25,7 @@ eb_resp = encode_text(tp_resp["sentences"])
 e_res = []
 for e in eb_resp:
     e_res.append(ds.query(
-        f"""SELECT id, title, url, snapshot, chunk_index, chunk_text,
+        f"""SELECT id, title, url, snapshot, source_db, source_id, chunk_index, chunk_text,
         (vector <=> %s::vector) as distance,
         ((2 - (vector <=> %s::vector)) / 2) as similarity
         FROM {ds.get_table_name()} order by (vector <=> %s::vector) ASC OFFSET %s LIMIT %s""",
@@ -52,7 +52,7 @@ for row in e_res:
 b_res = []
 for b in tp_resp['keywords']:
     b_res.append(ds.query(
-        f"""SELECT id, title, url, snapshot, chunk_index, chunk_text, paradedb.score(id) as score
+        f"""SELECT id, title, url, snapshot, source_db, source_id, chunk_index, chunk_text, paradedb.score(id) as score
         FROM {ds.get_table_name()} WHERE title @@@ %s or url @@@ %s or chunk_text @@@ %s
         ORDER BY score DESC OFFSET %s LIMIT %s""",
         (b, b, b, 0, 100)
@@ -111,6 +111,8 @@ def fusion_sort_key(result):
     bm25_weight = 0.45
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
+
+
 
 
 m_res = sorted(fusion_results.values(), key=fusion_sort_key, reverse=True)
