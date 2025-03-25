@@ -10,8 +10,8 @@ import socket
 import tempfile
 import uuid
 
-WORKFLOW = 'Embedding'
-WORKER = 'Embedding'
+WORKFLOW = 'Embedding_Image'
+WORKER = 'Embedding_Image'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_EMBEDDING', '500'))
 WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_EMBEDDING', '10'))
 
@@ -23,7 +23,7 @@ if hostname == 'lambda2':
 
 @hatchet.workflow(
     name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:embedding'], concurrency=concurrency(WORKFLOW_LIMIT)
+    on_events=['dataset:embedding_image'], concurrency=concurrency(WORKFLOW_LIMIT)
 )
 class EmbeddingWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
@@ -51,13 +51,16 @@ class EmbeddingWorkflow:
                 return {'dataset': args['dataset'], 'meta_items': []}
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
-            s3_address = meta['origin_storage_id']
+            s3_address = meta['processed_storage_id'] if args['dataset'] == 'alpha' else meta['origin_storage_id']
             filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
             try:
                 download_file(s3_address, filename)
                 log(f'Downloaded {s3_address} to: {filename}')
                 ps_result = process(filename)
-                if ps_result['processed']:
+                id = meta['id']
+                if args['dataset'] == 'alpha':
+                    meta['processed_storage_id'] = s3_address
+                elif args['dataset'] != 'alpha' and ps_result['processed']: # alpha does not need processed image
                     subfix = '.processed.jpg'
                     sub_name = f"{meta['hash']}{subfix}"
                     filename = os.path.join(temp_path.name, sub_name)
@@ -65,11 +68,12 @@ class EmbeddingWorkflow:
                     s3_key = f'{s3_address}{subfix}'
                     s3_address = upload_file(filename, s3_key)
                     log(f"Uploaded processed image to S3: {s3_address}")
+                    meta = ps_result['meta']
+                    meta['processed_storage_id'] = s3_address
+                else:
+                    meta = {}
                 if not os.path.exists(filename) and not s3_address:
                     raise Exception(f'Download / upload failed.')
-                id = meta['id']
-                meta = ps_result['meta']
-                meta['processed_storage_id'] = s3_address
                 images.append({
                     'image': ps_result['processed_image'],
                     'id': id, 'meta': meta,
@@ -90,11 +94,16 @@ class EmbeddingWorkflow:
                     log(f"❌ Job canceled: {args['dataset']}.")
                     return {'dataset': args['dataset'], 'meta_items': []}
                 snapshot = img['meta']['processed_storage_id']
-                img['meta']['vector'] = end_res[i].tolist()
+                img['meta']['vector_siglip'] = end_res[i].tolist()
                 try:
+                    if args['dataset'] == 'alpha':
+                        del img['meta']['hash']
+                        del img['meta']['origin_storage_id']
+                        del img['meta']['processed_storage_id']
+                    # print(img['id'], img['meta'])
                     ds.update_by_id(img['id'], img['meta'])
                     log(f'🔥 ({snapshot}) Updated meta.')
-                    del img['meta']['vector']
+                    del img['meta']['vector_siglip']
                     meta_items.append({'id': img['id'], **img['meta']})
                 except Exception as e:
                     log(f'❌ ({snapshot}) Error updating meta: {e}')

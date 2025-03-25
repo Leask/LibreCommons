@@ -1,18 +1,10 @@
 from lib.dataset import init
-from lib.embedding import BATCH_SIZE
 from lib.hatchet import push_dataset_event
+from lib.utilitas import sha256
 
-# Done!
-# DATASET = 'vintage_450k'
-# DATASET = 'cc12m_woman'
-# DATASET = 'wikipedia_featured'
-# DATASET = 'cc12m_cleaned'
-# DATASET = 'cc12m'
+DATASET = 'wikipedia_en'
 
-# Processing!
-DATASET = 'pd12m'
-
-
+BATCH_SIZE = 1
 buffer = []
 ds = init(DATASET)
 last_item = 0
@@ -22,12 +14,22 @@ limit = 0
 def trigger(force=False):
     global buffer
     if force or len(buffer) >= BATCH_SIZE:
-        push_dataset_event('embedding', DATASET, buffer)
+        push_dataset_event('embedding_text', 'text_0000001_en', buffer)
         buffer = []
 
 
 def get_unprocessed():
-    return ds.get_unprocessed(limit=BATCH_SIZE, offset=last_item)
+    match DATASET:
+        case 'wikipedia_en':
+            return ds.query(
+                f"SELECT id, origin_storage_id FROM {ds.get_table_name()}"
+                + ' WHERE id NOT IN (select source_id from ts_text_0000001_en)'
+                + ' AND namespace = %s AND redirecturl = %s'
+                + ' AND id > %s ORDER BY id ASC LIMIT %s',
+                ('Page', '', last_item, BATCH_SIZE)
+            )
+        case _:
+            raise ValueError(f'Unsupported dataset: {DATASET}')
 
 
 def run_host():
@@ -45,7 +47,7 @@ def run_host():
             # print(meta)
             buffer.append({
                 'id': meta['id'],
-                'hash': meta['hash'],
+                'hash': sha256(meta['origin_storage_id']),
                 'origin_storage_id': meta['origin_storage_id'],
             })
             trigger()

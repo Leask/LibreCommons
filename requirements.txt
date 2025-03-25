@@ -1,5 +1,4 @@
 hatchet_sdk==0.38.3
-numpy<2.0.0
 torch==2.5.1
 pymediainfo==6.1.0
 transformers==4.48.2

@@ -1,7 +1,8 @@
 from lib.dataset import init
 from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
 from lib.s3 import exists, get_address_by_key, upload_file
-from lib.utilitas import download, json_dumps, sha256
+from lib.gcs import download_file
+from lib.utilitas import download, json_dumps, sha256, get_file_type
 import os
 import tempfile
 import time
@@ -10,7 +11,7 @@ import uuid
 WORKFLOW = 'DatasetFetch'
 WORKER = 'DatasetFetch'
 WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_DATASETFETCH', '500'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '1'))
+WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_DATASETFETCH', '30'))
 # i = 0
 
 
@@ -27,9 +28,15 @@ class DatasetFetchWorkflow:
         def log(msg, task_id=task_id):
             return logs(context, msg, task_id)
 
+        def sleep(seconds=1):
+            log(f'⏰ Sleeping for {seconds} second(s) to avoid rate limit...')
+            time.sleep(seconds)
+
         # https://docs.hatchet.run/home/features/timeouts
         # context.refresh_timeout("15s")
         args = context.workflow_input()
+        if args['dataset'] == 'megalith_10m':
+            return {}
         try:
             ds = init(args['dataset'])
         except Exception as e:
@@ -43,20 +50,47 @@ class DatasetFetchWorkflow:
         for meta in meta_items:
             # i += 1
             # if i %  == 0:
-            log(f"⏰ Sleeping for 2 second to avoid rate limit...")
-            time.sleep(2)
+            # sleep(5)
             snapshot = ds.snapshot(meta)
             log(f'✨ Processing item: {snapshot}')
             s3_key = ds.get_s3_key(meta)
-            filename = os.path.join(temp_path.name, f"{meta['hash']}.jpg")
+            subfix = 'jpg'
+            match args['dataset']:
+                case 'arxiv':
+                    subfix = 'pdf'
+            filename = os.path.join(temp_path.name, f"{meta['hash']}.{subfix}")
+            # hack:
+            if meta['url'].endswith('.jpg'):
+                log(f"Skipping download: {meta['url']}")
+                continue
             try:
-                s3_exs = exists(s3_key)
+                if args['dataset'] == 'arxiv':
+                    s3_exs = False
+                else:
+                    s3_exs = exists(s3_key)
                 if s3_exs:
                     meta['origin_storage_id'] = get_address_by_key(s3_key)
                     log(f"Skipping download: {meta['origin_storage_id']}")
                 else:
-                    download(meta['url'], filename)
-                    log(f"Downloaded {meta['url']} to: {filename}")
+                    arr_pid = meta['paper_id'].split('/')
+                    if len(arr_pid) == 1:
+                        gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{meta['versions'][-1]}.pdf"
+                    elif len(arr_pid) == 2:
+                        gcs_url = f"gs://arxiv-dataset/arxiv/{arr_pid[0]}/pdf/{arr_pid[1][:4]}/{arr_pid[1]}{meta['versions'][-1]}.pdf"
+                    else:
+                        print(meta)
+                        raise ValueError('Invalid paper_id.')
+                    try:
+                        download_file(gcs_url, filename)
+                        log(f"Downloaded {gcs_url} to: {filename}")
+                    except Exception as e:
+                        log(
+                            f"Fownload failed from GCS: {gcs_url}, try direct download..."
+                        )
+                        download(meta['url'], filename)
+                        log(f"Downloaded {meta['url']} to: {filename}")
+                    if get_file_type(filename) != 'PDF':
+                        raise ValueError('Unexpected file type.')
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
                     log(f"Uploaded to S3: {meta['origin_storage_id']}")
                 ds.insert(meta)
