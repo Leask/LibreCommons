@@ -31,6 +31,7 @@ def init(model_name=MODEL_NAME):
         print('> 🐧 Using CUDA...')
         device = torch.device('cuda')
     elif torch.backends.mps.is_available():
+        # https://github.com/pytorch/pytorch/issues/77764
         print('>  Using MPS...')
         device = torch.device('mps')
     else:
