@@ -1,18 +1,23 @@
+import os
 from lib.gemini import generate
 from lib.text import encode as encode_text
 from lib.embedding import encode_text as encode_text_sig
 from lib.dataset import init
+from lib.utilitas import sha256, read_json
+from lib.s3 import download_file
+import tempfile
 import json
 
 # Initialize the dataset
 MAX_DISTANCE = 2
 MAX_SCORE = 50
 ds = init('text_0000001_en')
-tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
+tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
 
 # Topic
-topic = "想知道二次世界大戰有關的紀錄片信息"
-# topic = "水果的分類知識"
+topic = "I want to know information about documentaries related to World War II."
+# topic = "Knowledge of Fruit Classification"
+# topic = "I want to know information about diabetes diet."
 
 # Generate embedding phrases and searching keywords
 print(">>> Question: ", topic)
@@ -150,8 +155,6 @@ m_res = sorted(merged_results.values(
 #     print(f"{row['id']:<10}{row['distance']:<15.6f}{row['score']:<15.6f}{row['title']}")
 
 # Fusion results
-
-
 def fusion_sort_key(result):
     distance = result['distance'] if result['distance'] is not None else MAX_DISTANCE
     score = result['score'] if result['score'] is not None else 0
@@ -161,16 +164,13 @@ def fusion_sort_key(result):
     bm25_weight = 0.45
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
-
-
 m_res = sorted(m_res, key=fusion_sort_key, reverse=True)
 m_res = m_res[:100]
 
-print(f'\n\n\nTopic: {topic}')
+# Print fusion results
 print("Fusion Results:")
 print(f"{'ID':<10}    {'Distance':<15}    {'Score':<15}    {'Title':<50}    {'URL':<50}    {'Chunk Index':<15}    {'Chunk Text':<90}")
 print("-" * 200)
-
 for row in m_res:
     distance = f"{row['distance']:.4f}" if isinstance(
         row['distance'], (int, float)) else "N/A"
@@ -193,3 +193,35 @@ for row in m_res:
         else:
             print(
                 f"{'':<10}    {'':<15}    {'':<15}    {'':<50}    {'':<50}    {chunk['chunk_index']:<15}    {chunk_text:<80}")
+
+# Using LLM to verify the results
+print("> Using LLM to verify the results...")
+llm_filter_pmt = f"""You are an intelligent AI document retrieval expert, and you have been asked a question: "{topic}".\n\nBelow is a document retrieval result that may relate to this question. Please read this document. Based on your judgment, if you find any information within the text that aids in answering the question, Extract and organize the useful information. If not, return an empty string. For matching documents, be sure to extract the corresponding content from the original text, rather than merely returning a summary. When organizing information, please ensure the original format and context flow smoothly, making the content relatively complete and readable. If it is in Markdown format, retain the Markdown hyperlinks and image references. If it is other formatted text like XML or HTML, please convert it to Markdown format. Please delete and output any other invalid formats and citation marks. For content you consider useless or of little use, please output an empty string. Please output in JSON format {{"result": "SUMMARY"}} or {{"result": ""}}. Here are the text excerpts you need to process:\n\n"""
+task_hash = sha256(topic)
+temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
+llm_res = []
+MAX_RESULTS = 10
+for i, row in enumerate(m_res):
+    try:
+        file_name = os.path.join(temp_path.name, f"{row['id']}.json")
+        download_file(row['snapshot'], file_name)
+        file = read_json(file_name)
+        file = file['text']
+        row['snapshot_text'] = file
+        llm_resp = generate(f"{llm_filter_pmt}{row['snapshot_text']}", json=True)
+        llm_resp = json.loads(llm_resp)
+        llm_resp = llm_resp.get('result', '')
+        if llm_resp:
+            row['summary'] = f'Title: {row["title"]}\n\nURL: {row["url"]}\n\nSummary:\n{llm_resp}'
+            llm_res.append(row)
+    except Exception as e:
+        # print(f"Error: {e}")
+        continue
+    if len(llm_res) >= MAX_RESULTS:
+        break
+
+# Print summary results
+print(f'\n\n\nTopic: {topic}')
+print("> Summary results:")
+for row in llm_res:
+    print(row['summary'], end='\n-------------------------------------------\n')
