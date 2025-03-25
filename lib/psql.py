@@ -330,12 +330,17 @@ def update_by_id(pool_id, dataset, id, data, deplicate_ignore=[], tail='', mater
 
 def get_unprocessed(pool_id, dataset, limit=10, offset=0):
     table_name = get_table_name(dataset)
-    return query(pool_id,
-                 f'SELECT * FROM {table_name}'
-                 + ' WHERE (processed_storage_id = %s OR vector_siglip IS NULL)'
-                 + ' AND id > %s ORDER BY id ASC LIMIT %s',
-                 ('', offset, limit)
-                 )
+    res = query(pool_id,
+        f'SELECT * FROM {table_name}'
+        + ' WHERE (processed_storage_id = %s OR vector_siglip IS NULL)'
+        + ' AND id > %s ORDER BY id ASC LIMIT %s',
+        ('', offset, limit)
+    )
+    for item in res:
+        for field in item.keys():
+            if field.startswith('vector'):
+                item.pop(field, None)
+    return res
 
 
 def batch_insert(pool_id, sql=None, values=None, **kwargs):
