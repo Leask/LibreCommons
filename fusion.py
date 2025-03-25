@@ -4,24 +4,30 @@ from lib.embedding import encode_text as encode_text_sig
 from lib.dataset import init
 import json
 
+# Initialize the dataset
+MAX_DISTANCE = 2
+MAX_SCORE = 50
 ds = init('text_0000001_en')
-
 tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
 
+# Topic
 topic = "想知道二次世界大戰有關的紀錄片信息"
 # topic = "水果的分類知識"
 
-
+# Generate embedding phrases and searching keywords
 print(">>> Question: ", topic)
-
 print("> Generating embedding phrases and searching keywords...")
 tp_resp = generate(f"{tp_prompt} {topic}", json=True)
 tp_resp = json.loads(tp_resp)
 print(f'= Phrases: {", ".join(tp_resp["sentences"])}')
 print(f'= Keywords: {", ".join(tp_resp["keywords"])}')
 
+# Embedding phrases
 print("> Embedding phrases...")
 eb_resp = encode_text(tp_resp["sentences"])
+
+# Embedding phrases search
+print("> Embedding vector search...")
 e_res = []
 for e in eb_resp:
     e_res.append(ds.query(
@@ -32,6 +38,7 @@ for e in eb_resp:
         (e, e, e, 0, 100)
     ))
 
+# Unique embedding phrases search results
 unique_e_res = {}
 for result_set in e_res:
     for row in result_set:
@@ -39,16 +46,18 @@ for result_set in e_res:
         result_distance = row['distance']
         if result_id not in unique_e_res or result_distance < unique_e_res[result_id]['distance']:
             unique_e_res[result_id] = row
-
 e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
 
-print("Vector Results:")
-print(f"{'ID':<10}{'Distance':<15}{'Similarity':<15}{'Title'}")
-print("-" * 50)
-for row in e_res:
-    print(
-        f"{row['id']:<10}{row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']}")
+# Print embedding phrases search results
+# print("Vector Results:")
+# print(f"{'ID':<10}{'Distance':<15}{'Similarity':<15}{'Title'}")
+# print("-" * 50)
+# for row in e_res:
+#     print(
+#         f"{row['id']:<10}{row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']}")
 
+# BM25 search
+print("> BM25 search...")
 b_res = []
 for b in tp_resp['keywords']:
     b_res.append(ds.query(
@@ -58,6 +67,7 @@ for b in tp_resp['keywords']:
         (b, b, b, 0, 100)
     ))
 
+# Unique BM25 search results
 unique_b_res = {}
 for result_set in b_res:
     for row in result_set:
@@ -65,73 +75,121 @@ for result_set in b_res:
         result_score = row['score']
         if result_id not in unique_b_res or result_score > unique_b_res[result_id]['score']:
             unique_b_res[result_id] = row
-
 b_res = sorted(list(unique_b_res.values()),
                key=lambda x: x['score'], reverse=True)
 
-print("Sorted BM25 Results:")
-print(f"{'ID':<10}{'Score':<15}{'Title'}")
-print("-" * 50)
-for row in b_res:
-    print(f"{row['id']:<10}{row['score']:<15.6f}{row['title']}")
+# Print BM25 search results
+# print("Sorted BM25 Results:")
+# print(f"{'ID':<10}{'Score':<15}{'Title'}")
+# print("-" * 50)
+# for row in b_res:
+#     print(f"{row['id']:<10}{row['score']:<15.6f}{row['title']}")
 
-fusion_results = {}
+# Merge Vector and BM25 search results
+merged_results = {}
 for row in e_res:
     result_id = row['id']
-    fusion_results[result_id] = {
+    merged_results[result_id] = {
         **row,
         'score': None
     }
-
 for row in b_res:
     result_id = row['id']
-    if result_id in fusion_results:
-        fusion_results[result_id].update(row)
+    if result_id in merged_results:
+        merged_results[result_id].update(row)
     else:
-        fusion_results[result_id] = {
+        merged_results[result_id] = {
             **row,
             'distance': None,
             'similarity': None
         }
+m_res = sorted(merged_results.values(
+), key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
 
-print("Merged Results:")
-for result_id, result in fusion_results.items():
-    print(result)
+# Print merged results
+# print("Merged Results:")
+# print(f"{'ID':<10}{'Distance':<15}{'Score':<15}{'Title'}")
+# print("-" * 50)
+# for row in m_res:
+#     print(f"{row['id']:<10}{row['distance']:<15.6f}{row['score']:<15.6f}{row['title']}")
 
-max_distance = 2
-max_score = 50
+# Merge chunks
+print("> Merge chunks...")
+merged_results = {}
+for row in m_res:
+    group_key = (row['source_id'], row['source_db'])
+    if group_key not in merged_results:
+        merged_results[group_key] = {**row, 'chunks': []}
+    merged_results[group_key]['distance'] = min(
+        merged_results[group_key]['distance'] if merged_results[group_key]['distance'] is not None else MAX_DISTANCE,
+        row['distance'] if row['distance'] is not None else MAX_DISTANCE
+    )
+    merged_results[group_key]['similarity'] = max(
+        merged_results[group_key]['similarity'] if merged_results[group_key]['similarity'] is not None else 0,
+        row['similarity'] if row['similarity'] is not None else 0
+    )
+    merged_results[group_key]['score'] = max(
+        merged_results[group_key]['score'] if merged_results[group_key]['score'] is not None else 0,
+        row['score'] if row['score'] is not None else 0
+    )
+    merged_results[group_key]['chunks'].append({
+        'chunk_index': row['chunk_index'],
+        'chunk_text': row['chunk_text']
+    })
+    merged_results[group_key]['chunks'].sort(key=lambda x: x['chunk_index'])
+    merged_results[group_key].pop('chunk_index', None)
+    merged_results[group_key].pop('chunk_text', None)
+m_res = sorted(merged_results.values(
+), key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
+
+# Print merged results
+# print("Merged Results:")
+# print(f"{'ID':<10}{'Distance':<15}{'Score':<15}{'Title'}")
+# print("-" * 50)
+# for row in m_res:
+#     print(f"{row['id']:<10}{row['distance']:<15.6f}{row['score']:<15.6f}{row['title']}")
+
+# Fusion results
 
 
 def fusion_sort_key(result):
-    distance = result['distance'] if result['distance'] is not None else max_distance
+    distance = result['distance'] if result['distance'] is not None else MAX_DISTANCE
     score = result['score'] if result['score'] is not None else 0
-    normalized_score = score / max_score
-    normalized_distance = 1 - (distance / max_distance)
+    normalized_score = score / MAX_SCORE
+    normalized_distance = 1 - (distance / MAX_DISTANCE)
     vector_weight = 0.55
     bm25_weight = 0.45
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
 
 
-
-
-m_res = sorted(fusion_results.values(), key=fusion_sort_key, reverse=True)
+m_res = sorted(m_res, key=fusion_sort_key, reverse=True)
 m_res = m_res[:100]
 
 print(f'\n\n\nTopic: {topic}')
 print("Fusion Results:")
-print(f"{'ID':<10}    {'Distance':<15}    {'Score':<15}    {'Title':<50}    {'URL':<50}    {'Chunk Text'}")
+print(f"{'ID':<10}    {'Distance':<15}    {'Score':<15}    {'Title':<50}    {'URL':<50}    {'Chunk Index':<15}    {'Chunk Text':<90}")
 print("-" * 200)
+
 for row in m_res:
     distance = f"{row['distance']:.4f}" if isinstance(
         row['distance'], (int, float)) else "N/A"
     score = f"{row['score']:.4f}" if isinstance(
         row['score'], (int, float)) else "N/A"
-    chunk_text = row.get('chunk_text', '').replace('\n', ' ')
-    if len(chunk_text) > 80:
-        start = (len(chunk_text) - 80) // 2
-        chunk_text = f"...{chunk_text[start:start + 80]}..."
     url = row.get('url', 'N/A')
-    if len(url) > 50:
+    if len(row['title']) >= 50:
+        title = f"{row['title'][:47]}..."
+    else:
+        title = row['title']
+    if len(url) >= 50:
         url = f"{url[:47]}..."
-    print(f"{row['id']:<10}    {distance:<15}    {score:<15}    {row['title']:<50}    {url:<50}    {chunk_text}")
+    for index, chunk in enumerate(row['chunks']):
+        chunk_text = chunk['chunk_text'].replace('\n', ' ')
+        if len(chunk_text) >= 80:
+            start = (len(chunk_text) - 80) // 2
+            chunk_text = f"...{chunk_text[start:start + 80 - 6]}..."
+        if index == 0:
+            print(f"{row['id']:<10}    {distance:<15}    {score:<15}    {title:<50}    {url:<50}    {chunk['chunk_index']:<15}    {chunk_text:<80}")
+        else:
+            print(
+                f"{'':<10}    {'':<15}    {'':<15}    {'':<50}    {'':<50}    {chunk['chunk_index']:<15}    {chunk_text:<80}")
