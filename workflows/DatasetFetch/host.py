@@ -24,7 +24,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = init(DATASET)
-last_item = 0
+last_item = 80800
 limit = 0
 
 
