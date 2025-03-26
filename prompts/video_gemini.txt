@@ -11,14 +11,14 @@ Your task is to describe every aspect, object, and interaction within this video
 - If you recognize popular fictional characters or real-world concepts/people/etc. then you should be sure to mention them in your descriptions.
 - If the name of the artist/characters/etc. is known/available, then you should try to mention them in your descriptions where possible.
 Please return your response in Pure SRT json format ONLY.
-To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is used.
+To specify the timestamps minutes:seconds,milliseconds (MM:SS,ZZZ) format is used.
 Describe the visual content in as much detail as possible, rather than simply providing voice lrc.
 SRT json format contains:
 
 - index:a sequential number of subtitles
-- start: timestamps in format MM:SS,mmm
-- end: timestamps in format MM:SS,mmm
-- text: detail visual content instead of simple voice lrc. 
+- start: timestamps in format MM:SS,ZZZ
+- end: timestamps in format MM:SS,ZZZ
+- text: detail visual content instead of simple voice lrc, if quotes appear in the text, use single quotes (e.g., 'quoted text').
 
 End timestamps MUST greater than start timestamps.
 Remember, your response should be **VERY LONG** if you need to give long time video.
