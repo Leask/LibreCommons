@@ -77,7 +77,8 @@ def run_host():
             meta_snapshot = ds.snapshot(meta)
             if DATASET == 'arxiv':
                 temp_path = tempfile.TemporaryDirectory(
-                    suffix=f'-{meta['hash']}')
+                    suffix=f'-{meta["hash"]}'
+                )
                 filename = os.path.join(temp_path.name, f"{meta['hash']}.pdf")
                 s3_key = ds.get_s3_key(meta)
                 if ds.exists(meta):

@@ -1,3 +1,4 @@
+import sys
 import os
 from lib.gemini import generate
 from lib.text import encode as encode_text
@@ -12,6 +13,7 @@ import json
 MAX_DISTANCE = 2
 MAX_SCORE = 50
 ds = init('text_0000001_en')
+di = init('alpha')
 tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
 
 # Topic
@@ -90,6 +92,37 @@ b_res = sorted(list(unique_b_res.values()),
 # for row in b_res:
 #     print(f"{row['id']:<10}{row['score']:<15.6f}{row['title']}")
 
+# Image search
+# print("> Image search...")
+# ie_resp = encode_text_sig(tp_resp['keywords'] + tp_resp['sentences'])
+# is_res = []
+# for ir in ie_resp:
+#     is_res.append(di.query(
+#         f"""SELECT id, url, caption, processed_storage_id, aspect_ratio, exif, meta, source, vector_siglip,
+#         (vector_siglip <=> %s::vector) as distance,
+#         ((2 - (vector_siglip <=> %s::vector)) / 2) as similarity
+#         FROM {di.get_table_name()} ORDER BY (vector_siglip <=> %s::vector) ASC OFFSET %s LIMIT %s""",
+#         (ir, ir, ir, 0, 100)
+#     ))
+# Building INDEXING!
+
+# Unique Image search results
+unique_is_res = {}
+for result_set in is_res:
+    for row in result_set:
+        result_id = row['id']
+        result_distance = row['distance']
+        if result_id not in unique_is_res or result_distance < unique_is_res[result_id]['distance']:
+            unique_is_res[result_id] = row
+is_res = sorted(list(unique_is_res.values()), key=lambda x: x['distance'])
+
+# Print Image search results
+# print("Image Results:")
+# print(f"{'ID':<10}{'Distance':<15}{'Similarity':<15}{'Title'}")
+# print("-" * 50)
+# for row in is_res:
+#     print(f"{row['id']:<10}{row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']}")
+
 # Merge Vector and BM25 search results
 merged_results = {}
 for row in e_res:
@@ -155,6 +188,8 @@ m_res = sorted(merged_results.values(
 #     print(f"{row['id']:<10}{row['distance']:<15.6f}{row['score']:<15.6f}{row['title']}")
 
 # Fusion results
+
+
 def fusion_sort_key(result):
     distance = result['distance'] if result['distance'] is not None else MAX_DISTANCE
     score = result['score'] if result['score'] is not None else 0
@@ -164,6 +199,8 @@ def fusion_sort_key(result):
     bm25_weight = 0.45
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
+
+
 m_res = sorted(m_res, key=fusion_sort_key, reverse=True)
 m_res = m_res[:100]
 
@@ -208,7 +245,8 @@ for i, row in enumerate(m_res):
         file = read_json(file_name)
         file = file['text']
         row['snapshot_text'] = file
-        llm_resp = generate(f"{llm_filter_pmt}{row['snapshot_text']}", json=True)
+        llm_resp = generate(
+            f"{llm_filter_pmt}{row['snapshot_text']}", json=True)
         llm_resp = json.loads(llm_resp)
         llm_resp = llm_resp.get('result', '')
         if llm_resp:
@@ -225,3 +263,6 @@ print(f'\n\n\nTopic: {topic}')
 print("> Summary results:")
 for row in llm_res:
     print(row['summary'], end='\n-------------------------------------------\n')
+print('\n\nImage results:')
+for row in is_res:
+    print(f"{row['id']:<10}    {row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']:<50}    {row['url']:<50}")
