@@ -29,7 +29,11 @@ def get_url_by_key(s3_key):
 
 
 def download_file(s3_key, filename):
+    import time
+    start = time.time()
     s3.download_file(S3_BUCKET, ensure_key(s3_key), filename)
+    end = time.time()
+    print(f'Downloaded {s3_key} in {end - start} seconds')
     return filename
 
 

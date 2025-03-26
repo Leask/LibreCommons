@@ -17,6 +17,7 @@ DIMENSION = 768
 
 model, processor, tokenizer, device = None, None, None, None
 
+
 def prepare_image(img):
     return Image.fromarray(reshape_image(img, size=MAX_IMAGE_SIZE, fit=False))
 
@@ -26,7 +27,16 @@ def init(model_name=MODEL_NAME):
     global processor
     global tokenizer
     global device
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if torch.cuda.is_available():
+        print('> 🐧 Using CUDA...')
+        device = torch.device('cuda')
+    elif torch.backends.mps.is_available():
+        # https://github.com/pytorch/pytorch/issues/77764
+        print('>  Using MPS...')
+        device = torch.device('mps')
+    else:
+        print('> ⚠️ Using CPU...')
+        device = torch.device('cpu')
     model = AutoModel.from_pretrained(model_name).to(device)
     processor = AutoProcessor.from_pretrained(model_name)
     tokenizer = AutoTokenizer.from_pretrained(model_name)

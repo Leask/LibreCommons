@@ -383,6 +383,12 @@ def get_dataset(pool_id, dataset, materialized=False):
             tail=tail, materialized=ds.materialized
         )
 
+    def execute_instant(sql, values=None, **kwargs):
+        return execute(pool_id, sql, values, **kwargs)
+
+    def query_instant(sql, values=None, **kwargs):
+        return query(pool_id, sql, values, **kwargs)
+
     def truncate_instant(force=False):
         return truncate(pool_id, dataset, force=force, materialized=ds.materialized)
 
@@ -395,14 +401,14 @@ def get_dataset(pool_id, dataset, materialized=False):
 
     ds.pool_id = pool_id
     ds.materialized = materialized
-    ds.execute = execute
+    ds.execute = execute_instant
     ds.init = init_instant
     ds.exists = exists
     ds.get_table_name = get_table_name_instant
     ds.get_unprocessed = get_unprocessed_instant
     ds.insert = insert_instant
     ds.truncate = truncate_instant
-    ds.query = query
+    ds.query = query_instant
     ds.snapshot = snapshot
     ds.update_by_id = update_by_id_instant
     ds.url_exists = url_exists_instant
