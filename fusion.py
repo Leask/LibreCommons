@@ -107,14 +107,14 @@ b_res = sorted(list(unique_b_res.values()),
 # Building INDEXING!
 
 # Unique Image search results
-unique_is_res = {}
-for result_set in is_res:
-    for row in result_set:
-        result_id = row['id']
-        result_distance = row['distance']
-        if result_id not in unique_is_res or result_distance < unique_is_res[result_id]['distance']:
-            unique_is_res[result_id] = row
-is_res = sorted(list(unique_is_res.values()), key=lambda x: x['distance'])
+# unique_is_res = {}
+# for result_set in is_res:
+#     for row in result_set:
+#         result_id = row['id']
+#         result_distance = row['distance']
+#         if result_id not in unique_is_res or result_distance < unique_is_res[result_id]['distance']:
+#             unique_is_res[result_id] = row
+# is_res = sorted(list(unique_is_res.values()), key=lambda x: x['distance'])
 
 # Print Image search results
 # print("Image Results:")
@@ -263,6 +263,6 @@ print(f'\n\n\nTopic: {topic}')
 print("> Summary results:")
 for row in llm_res:
     print(row['summary'], end='\n-------------------------------------------\n')
-print('\n\nImage results:')
-for row in is_res:
-    print(f"{row['id']:<10}    {row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']:<50}    {row['url']:<50}")
+# print('\n\nImage results:')
+# for row in is_res:
+#     print(f"{row['id']:<10}    {row['distance']:<15.6f}{row['similarity']:<15.6f}{row['title']:<50}    {row['url']:<50}")
