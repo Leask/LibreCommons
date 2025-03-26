@@ -13,12 +13,105 @@ import mimetypes
 import pprint
 import subprocess
 from imageio_ffmpeg import read_frames, get_ffmpeg_exe
+import json
+import pysrt
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
+from pymediainfo import MediaInfo
 
 from lib.ytdlp import YouTubeDownloader
+
+
+def extract_captions_to_srt(response_text, video_path=None):
+    """
+    Process the JSON caption result and convert it to standard SRT format using pysrt
+
+    Args:
+        response_text (str or dict): JSON string or dict containing caption data
+        video_path (str): Path to the video file
+
+    Returns:
+        str: Formatted SRT content string
+    """
+    # Parse JSON from string if it's a string
+    if isinstance(response_text, str):
+        try:
+            pprint.pprint(response_text)
+            captions = json.loads(response_text)
+        except json.JSONDecodeError as e:
+            print(f"Error decoding JSON: {e}")
+            return ""
+
+    else:
+        # If it's already a dict/list, use it directly
+        captions = response_text
+
+    # Create a new SubRipFile
+    srt_file = pysrt.SubRipFile()
+
+    for caption in captions:
+        # Extract caption data
+        index = caption.get("index", 0)
+        start_str = caption.get("start", "00:00,000")
+        end_str = caption.get("end", "00:00,000")
+        text = caption.get("text", "")
+
+        try:
+            print(f"Processing time formats - start: '{start_str}', end: '{end_str}'")
+
+            # Convert timestamp to standard SRT format: HH:MM:SS,mmm
+            def normalize_timestamp(timestamp):
+                # Replace dots with commas for milliseconds
+                if "." in timestamp:
+                    timestamp = timestamp.replace(".", ",")
+
+                # Check for two colons (common typo in timestamps)
+                if timestamp.count(":") == 2:
+                    # Find the position of the second colon
+                    first_colon = timestamp.find(":")
+                    second_colon = timestamp.find(":", first_colon + 1)
+
+                    # Replace the second colon with a comma
+                    timestamp = (
+                        timestamp[:second_colon] + "," + timestamp[second_colon + 1 :]
+                    )
+
+                time_part, ms_part = timestamp.split(",")
+                minutes, seconds = time_part.split(":")
+
+                # Ensure proper formatting
+                minutes = minutes.zfill(2)  # Pad minutes to 2 digits
+                seconds = seconds.zfill(2)  # Pad seconds to 2 digits
+                ms_part = ms_part.ljust(3, "0")  # Pad milliseconds to 3 digits
+
+                # Return properly formatted timestamp
+                print(
+                    f"Corrected timestamp with two colons: 00:{minutes}:{seconds},{ms_part}"
+                )
+                return f"00:{minutes}:{seconds},{ms_part}"
+
+            # Apply normalization to both timestamps
+            start_str = normalize_timestamp(start_str)
+            end_str = normalize_timestamp(end_str)
+
+            print(f"Normalized timestamps - start: '{start_str}', end: '{end_str}'")
+
+            start = pysrt.SubRipTime.from_string(start_str)
+            end = pysrt.SubRipTime.from_string(end_str)
+
+            srt_file.append(
+                pysrt.SubRipItem(index=index, start=start, end=end, text=text)
+            )
+        except Exception as e:
+            print(f"Error processing caption: {e}")
+            print(
+                f"Problematic caption data: index={index}, start={start_str}, end={end_str}"
+            )
+            # 继续处理下一个字幕，不中断整个过程
+
+    return srt_file
 
 
 class CaptionAPI:
@@ -228,16 +321,28 @@ class CaptionVideoAPI(CaptionAPI):
                 temperature=1.0,
                 top_p=0.95,
                 top_k=64,
-                max_output_tokens=8192,
+                max_output_tokens=65536,
                 presence_penalty=0.0,
                 frequency_penalty=0.0,
                 safety_settings=[
+                    types.SafetySetting(
+                        category=types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                        threshold=types.HarmBlockThreshold.BLOCK_NONE,
+                    ),
+                    types.SafetySetting(
+                        category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+                        threshold=types.HarmBlockThreshold.BLOCK_NONE,
+                    ),
                     types.SafetySetting(
                         category=types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
                         threshold=types.HarmBlockThreshold.BLOCK_NONE,
                     ),
                     types.SafetySetting(
-                        category=types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+                        category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+                        threshold=types.HarmBlockThreshold.BLOCK_NONE,
+                    ),
+                    types.SafetySetting(
+                        category=types.HarmCategory.HARM_CATEGORY_CIVIC_INTEGRITY,
                         threshold=types.HarmBlockThreshold.BLOCK_NONE,
                     ),
                 ],
@@ -255,6 +360,23 @@ class CaptionVideoAPI(CaptionAPI):
 
         self.detector = AdaptiveDetector(adaptive_threshold, min_scene_len)
         self.scene_list = []
+
+    def get_video_duration(self, file_path):
+        """
+        Get the duration of a video file
+
+        Args:
+            file_path: Video file path
+
+        Returns:
+            float: Video duration in milliseconds
+        """
+        for track in MediaInfo.parse(file_path).tracks:
+            if track.track_type == "Video":
+                return track.duration
+            elif track.track_type == "Audio":
+                return track.duration
+        return 0
 
     def _extract_video_path(self, download_result):
         """
@@ -304,13 +426,19 @@ class CaptionVideoAPI(CaptionAPI):
                         ],
                         config=self.genai_config,
                     )
-                    chunks = []
+                    full_response_text = ""
                     for chunk in response:
+                        if (
+                            not chunk.candidates
+                            or not chunk.candidates[0].content
+                            or not chunk.candidates[0].content.parts
+                        ):
+                            continue
                         if chunk.text:
-                            chunks.append(chunk.text)
                             print(chunk.text, end="")
+                            full_response_text += chunk.text
 
-                    response_json = "".join(chunks)
+                    response_json = full_response_text
                     return response_json
             except Exception as e:
                 if attempt < self.max_retries - 1:
@@ -319,6 +447,7 @@ class CaptionVideoAPI(CaptionAPI):
                     # Exponential backoff: wait time increases with each retry
                     current_wait_time = self.retry_wait_seconds * (2**attempt)
                     time.sleep(current_wait_time)
+                    continue
                 else:
                     print(
                         f"Failed to generate captions after {self.max_retries} attempts. Skipping."
@@ -428,7 +557,9 @@ class CaptionVideoAPI(CaptionAPI):
             meta.get("duration", 0) > segment_time
         ):  # Check if video duration is greater than 300 seconds (5 minutes)
             # For longer videos, segment into chunks
-            print(f"Video is longer than {segment_time} seconds, segmenting into chunks")
+            print(
+                f"Video is longer than {segment_time} seconds, segmenting into chunks"
+            )
             output_dir = Path(uri).parent / f"{Path(uri).stem}_segments"
 
             output_dir.mkdir(exist_ok=True)
@@ -474,7 +605,9 @@ class CaptionVideoAPI(CaptionAPI):
             print(f"Video is shorter than {segment_time} seconds, donot segment")
             return [uri]
 
-    def process_video(self, video_path, prompt, extract_captions_func):
+    def process_video(
+        self, video_path, prompt, extract_captions_func=extract_captions_to_srt
+    ):
         """
         Process a single video with the API
 
@@ -488,21 +621,23 @@ class CaptionVideoAPI(CaptionAPI):
         """
         mime_type = mimetypes.guess_type(video_path)[0] or "video/mp4"
         upload_files = self.upload_file(video_path, mime_type)
-        if not upload_files:
-            return None
 
         response_text = self.call_vision_api(upload_files, prompt, mime_type)
         if not response_text:
-            return None
-
+            return ""
         return (
-            extract_captions_func(response_text)
+            extract_captions_func(response_text, video_path)
             if extract_captions_func
             else response_text
         )
 
     def batch_process_videos(
-        self, uris, prompt, split=False, segment_time=300, extract_captions_func=None
+        self,
+        uris,
+        prompt,
+        split=False,
+        segment_time=600,
+        extract_captions_func=extract_captions_to_srt,
     ):
         """
         Process multiple videos with the API
@@ -524,31 +659,93 @@ class CaptionVideoAPI(CaptionAPI):
         for i, uri in enumerate(uris):
             try:
                 print(f"🎥 Processing video {i+1}/{len(uris)}: {uri}")
+                video_path = None
                 if downloader.is_youtube_url(uri):
-                    download_result = downloader.download_video(uri)
-                    video_path = self._extract_video_path(download_result)
-                    if not video_path:
-                        print(f"❌ Failed to download video {uri}")
-                        continue
+                    # Check if a directory with video ID already exists
+                    # 这是youtube网址，获取最后的视频ID
+                    video_id = downloader.extract_video_id(uri)
+                    existing_dir = Path(f"downloads/{video_id}")
+                    if existing_dir.exists() and existing_dir.is_dir():
+                        print(f"📁 Found existing directory for video {video_id}")
+                        video_path = str(next(existing_dir.glob("*.mp4"), None))
+                        if video_path:
+                            print(f"🎬 Using existing video file: {video_path}")
+                        else:
+                            print(
+                                f"❌ No video file found in directory: {existing_dir}"
+                            )
+                            download_result = downloader.download_video(uri)
+                            video_path = self._extract_video_path(download_result)
+                            if not video_path:
+                                print(f"❌ Failed to download video {uri}")
+                                continue
+                    else:
+                        # Directory doesn't exist, download the video
+                        download_result = downloader.download_video(uri)
+                        video_path = self._extract_video_path(download_result)
+                        if not video_path:
+                            print(f"❌ Failed to download video {uri}")
+                            continue
                 elif Path(uri).is_file():
                     video_path = uri
                 else:
                     print(f"❌ Invalid uri path: {uri}")
                     continue
+
+                # Ensure video_path is not None before proceeding
+                if not video_path:
+                    print(f"❌ No valid video path for {uri}")
+                    continue
+
                 processed_videos = (
                     self.preprocess_video_split(video_path)
                     if split
                     else self.preprocess_video_segment(video_path, segment_time)
                 )
+                duration = 0
+                merged_subs = pysrt.SubRipFile()
                 for processed_video in processed_videos:
                     caption_result = self.process_video(
                         processed_video, prompt, extract_captions_func
                     )
+                    chunk_subs = caption_result
 
-                    if caption_result:
+                    for sub in list(chunk_subs):
+                        if sub.start.ordinal > segment_time * 1000:
+                            chunk_subs.remove(sub)
+
+                    chunk_subs.save(
+                        Path(processed_video).with_suffix(".srt"), encoding="utf-8"
+                    )
+
+                    if duration > 0:
+                        last_duration_minutes = int(duration / 60000)
+                        last_duration_seconds = int((duration % 60000) / 1000)
+                        last_duration_milliseconds = duration % 1000
+                        print(
+                            f"⏰ Total duration: {last_duration_minutes}m {last_duration_seconds}s {last_duration_milliseconds}ms"
+                        )
+                        chunk_subs.shift(
+                            minutes=last_duration_minutes,
+                            seconds=last_duration_seconds,
+                            milliseconds=last_duration_milliseconds,
+                        )
+
+                    duration += int(float(self.get_video_duration(processed_video)))
+
+                    if chunk_subs:
                         print(f"✅ Captioned video {i+1}/{len(uris)}: {uri}")
-                        pprint.pprint(caption_result)
-                        result[processed_video] = caption_result
+                        merged_subs.extend(chunk_subs)
+
+                merged_subs.clean_indexes()
+                merged_subs.save(Path(video_path).with_suffix(".srt"), encoding="utf-8")
+                output = ""
+                for i, sub in enumerate(merged_subs, start=1):
+                    # 格式: 序号 + 时间戳 + 文本
+                    output += f"{i}\n"
+                    output += f"{sub.start} --> {sub.end}\n"
+                    output += f"{sub.text}\n\n"
+                result[uri] = output
             except Exception as e:
                 print(f"❌ Error processing video {i+1}/{len(uris)}: {str(e)}")
 
@@ -644,11 +841,68 @@ def wait_for_files_active(client, files):
     print("...all files ready")
 
 
+def save_srt_file(video_path, srt_content):
+    """
+    Save SRT content to a file with the same base name as the video
+
+    Args:
+        video_path (str): Path to the video file
+        srt_content (str or pysrt.SubRipFile): SRT content to save
+
+    Returns:
+        str: Path to the saved SRT file
+    """
+    # Create SRT file path with same name as video
+    video_file = Path(video_path)
+    srt_file = video_file.with_suffix(".srt")
+
+    # Check if srt_content is already a SubRipFile object
+    if isinstance(srt_content, pysrt.SubRipFile):
+        # Save directly using pysrt
+        srt_content.save(str(srt_file), encoding="utf-8")
+    else:
+        # If it's a string, write it directly
+        srt_file.write_text(srt_content, encoding="utf-8")
+
+    print(f"✅ Saved SRT captions to: {srt_file}")
+
+    return str(srt_file)
+
+
+def extract_and_save_srt(caption_result, video_path):
+    """
+    Process caption JSON result, convert to SRT, and save to file
+
+    Args:
+        caption_result (str): JSON string containing caption data
+        video_path (str): Path to the video file
+
+    Returns:
+        dict: Dictionary with 'srt_content' and 'srt_file' keys
+    """
+    # Convert JSON to SRT using pysrt
+    srt_content = extract_captions_to_srt(caption_result)
+
+    # Save the SRT file and get the path
+    srt_file = save_srt_file(video_path, srt_content)
+
+    # Handle different return types (pysrt object or string)
+    if isinstance(srt_content, pysrt.SubRipFile):
+        srt_text = str(srt_content)
+    else:
+        srt_text = srt_content
+
+    return {
+        "srt_content": srt_text,
+        "srt_file": srt_file,
+        "original": caption_result,
+    }
+
+
 def main():
     """
     Test function for batch video processing with the API
     """
-    from pathlib import Path
     import os
 
     # Initialize API with your API key
@@ -659,20 +913,22 @@ def main():
 
     caption_api = CaptionVideoAPI(
         api_key,
-        model_name="gemini-2.0-pro-exp-02-05",
-        max_retries=2,
+        model_name="gemini-2.5-pro-exp-03-25",
+        max_retries=3,
         retry_wait_seconds=1,
     )
 
     # Test videos
-    uris = ["F:\\Downloads\\Video\\wogwucqLtFFjmlQg.mp4"]
+    uris = ["https://www.youtube.com/watch?v=M85UvH0TRPc"]
 
     # Example prompt
     prompt = """Please return your response in Pure SRT json format ONLY.
 To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is used."""
 
     # Process videos
-    results = caption_api.batch_process_videos(uris, prompt)
+    results = caption_api.batch_process_videos(
+        uris, prompt, segment_time=600, extract_captions_func=extract_captions_to_srt
+    )
 
     # Print results
     print("\nFinal Results:")
