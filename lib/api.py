@@ -714,9 +714,10 @@ class CaptionVideoAPI(CaptionAPI):
                         if sub.start.ordinal > segment_time * 1000:
                             chunk_subs.remove(sub)
 
-                    chunk_subs.save(
-                        Path(processed_video).with_suffix(".srt"), encoding="utf-8"
-                    )
+                    if len(chunk_subs) > 0:
+                        chunk_subs.save(
+                            Path(processed_video).with_suffix(".srt"), encoding="utf-8"
+                        )
 
                     if duration > 0:
                         last_duration_minutes = int(duration / 60000)
@@ -733,7 +734,7 @@ class CaptionVideoAPI(CaptionAPI):
 
                     duration += int(float(self.get_video_duration(processed_video)))
 
-                    if chunk_subs:
+                    if len(chunk_subs) > 0:
                         print(f"✅ Captioned video {i+1}/{len(uris)}: {uri}")
                         merged_subs.extend(chunk_subs)
 
