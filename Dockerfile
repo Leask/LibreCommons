@@ -1,0 +1,27 @@
+# Use an official Python runtime as a parent image
+FROM python:3.11-slim
+
+# Set the working directory in the container
+WORKDIR /app
+
+# Install system dependencies required by requirements.txt (git for transformers, mediainfo)
+# Also install build-essential for potential C extensions during pip install
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git mediainfo build-essential && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Copy the requirements file into the container at /app
+COPY requirements.txt ./
+
+# Install any needed packages specified in requirements.txt
+# Using --no-cache-dir reduces image size
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the rest of the application code into the container at /app
+# This assumes your Dockerfile is in the root of your project
+# and includes run_embedding_image_worker.py, workflows/, lib/, etc.
+COPY . .
+
+# Run run_embedding_image_worker.py when the container launches
+CMD ["python", "run_embedding_image_worker.py"]
