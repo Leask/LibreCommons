@@ -7,9 +7,9 @@ WORKDIR /app
 
 # Install system dependencies required by requirements.txt (git for transformers, mediainfo)
 # Also install build-essential for potential C extensions during pip install
-# Install libgl1-mesa-glx for OpenCV dependency
+# Install libgl1-mesa-glx and libglib2.0-0 for OpenCV dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends git mediainfo build-essential libgl1-mesa-glx && \
+    apt-get install -y --no-install-recommends git mediainfo build-essential libgl1-mesa-glx libglib2.0-0 && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
