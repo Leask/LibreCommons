@@ -1,6 +1,7 @@
 hatchet_sdk==0.38.3
 pymediainfo==6.1.0
 git+https://github.com/huggingface/transformers.git
+accelerate
 pandas==2.2.3
 boto3==1.35.73
 pillow_heif==0.21.0
