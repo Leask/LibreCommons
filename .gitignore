@@ -173,3 +173,4 @@ cython_debug/
 !/models/.gitkeep
 !/models/*.sh
 # }
+.aider*
