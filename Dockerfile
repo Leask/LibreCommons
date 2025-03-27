@@ -1,5 +1,6 @@
 # Use an official PyTorch image with CUDA 12.1 and Python 3.11
-FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn8-runtime
+# Note: 2.5.1 tag was not found, using 2.4.0 instead.
+FROM pytorch/pytorch:2.4.0-cuda12.1-cudnn8-runtime
 
 # Set the working directory in the container
 WORKDIR /app
