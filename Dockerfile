@@ -1,5 +1,5 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-slim
+# Use an official PyTorch image with CUDA 12.1 and Python 3.11
+FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn8-runtime
 
 # Set the working directory in the container
 WORKDIR /app

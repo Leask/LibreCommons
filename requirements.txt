@@ -1,5 +1,4 @@
 hatchet_sdk==0.38.3
-torch==2.5.1
 pymediainfo==6.1.0
 git+https://github.com/huggingface/transformers.git
 pandas==2.2.3
