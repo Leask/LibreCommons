@@ -13,6 +13,16 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# Install Tailscale using the official script
+RUN apt-get update && \
+    apt-get install -y ca-certificates curl gnupg && \
+    curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/focal.gpg | gpg --dearmor -o /usr/share/keyrings/tailscale-archive-keyring.gpg && \
+    echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu focal main" | tee /etc/apt/sources.list.d/tailscale.list && \
+    apt-get update && \
+    apt-get install -y tailscale && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
 # Copy the requirements file into the container at /app
 COPY requirements.txt ./
 
@@ -25,5 +35,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # and includes run_embedding_image_worker.py, workflows/, lib/, etc.
 COPY . .
 
-# Run run_embedding_image_worker.py when the container launches
-CMD ["python", "run_embedding_image_worker.py"]
+# Create entrypoint script to handle Tailscale setup and application startup
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Use the entrypoint script to handle Tailscale and application startup
+ENTRYPOINT ["/entrypoint.sh"]
