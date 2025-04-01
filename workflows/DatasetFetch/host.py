@@ -24,7 +24,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = init(DATASET)
-last_item = 799735
+last_item = 855497
 limit = 0
 
 
@@ -98,9 +98,9 @@ def run_host():
             #             (meta['paper_id'],)
             #         )
             # el
-            if ds.exists(meta):
-                print(f"Skipping existing: {meta_snapshot}")
-                continue
+            # if ds.exists(meta):
+            #     print(f"Skipping existing: {meta_snapshot}")
+            #     continue
             print(f"Processing row {i}: {meta_snapshot}")
             # print(meta)
             buffer.append(meta)

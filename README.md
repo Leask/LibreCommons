@@ -115,3 +115,8 @@ proxies = {
 
 response = requests.get('https://example.com', proxies=proxies)
 ```
+
+
+## Notes:
+
+- Wikipedia benchmark dataset: s3://testing-01/processed_text_datastes/wiki_dataset_enwiki-20250201-pa-ms_processed.jsonl
