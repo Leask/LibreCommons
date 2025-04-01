@@ -24,7 +24,7 @@ BATCH_SIZE = 1
 
 buffer = []
 ds = init(DATASET)
-last_item = 80800
+last_item = 855497
 limit = 0
 
 
@@ -75,30 +75,32 @@ def run_host():
                 print(f"Error mapping meta: {str(e)}")
                 continue
             meta_snapshot = ds.snapshot(meta)
-            if DATASET == 'arxiv':
-                temp_path = tempfile.TemporaryDirectory(
-                    suffix=f'-{meta['hash']}')
-                filename = os.path.join(temp_path.name, f"{meta['hash']}.pdf")
-                s3_key = ds.get_s3_key(meta)
-                if ds.exists(meta):
-                    try:
-                        download_file(s3_key, filename)
-                        type = get_file_type(filename)
-                        if type == 'PDF':
-                            print(f"File is OK {i}: {s3_key}")
-                            continue
-                        elif type == 'TEXT':
-                            print(f"File is TEXT {i}: {s3_key}")
-                    except Exception as e:
-                        print(f"Not ready {i}: {s3_key}, refetch...")
-                    print(f'Delete old meta {i}: {meta["paper_id"]}')
-                    ds.query(
-                        f"DELETE FROM {ds.get_table_name()} WHERE paper_id = %s",
-                        (meta['paper_id'],)
-                    )
-            elif ds.exists(meta):
-                print(f"Skipping existing: {meta_snapshot}")
-                continue
+            # if DATASET == 'arxiv':
+            #     temp_path = tempfile.TemporaryDirectory(
+            #         suffix=f'-{meta["hash"]}'
+            #     )
+            #     filename = os.path.join(temp_path.name, f"{meta['hash']}.pdf")
+            #     s3_key = ds.get_s3_key(meta)
+            #     if ds.exists(meta):
+            #         try:
+            #             download_file(s3_key, filename)
+            #             type = get_file_type(filename)
+            #             if type == 'PDF':
+            #                 print(f"File is OK {i}: {s3_key}")
+            #                 continue
+            #             elif type == 'TEXT':
+            #                 print(f"File is TEXT {i}: {s3_key}")
+            #         except Exception as e:
+            #             print(f"Not ready {i}: {s3_key}, refetch...")
+            #         print(f'Delete old meta {i}: {meta["paper_id"]}')
+            #         ds.query(
+            #             f"DELETE FROM {ds.get_table_name()} WHERE paper_id = %s",
+            #             (meta['paper_id'],)
+            #         )
+            # el
+            # if ds.exists(meta):
+            #     print(f"Skipping existing: {meta_snapshot}")
+            #     continue
             print(f"Processing row {i}: {meta_snapshot}")
             # print(meta)
             buffer.append(meta)

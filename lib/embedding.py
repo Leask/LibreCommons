@@ -47,8 +47,9 @@ def encode_text(texts, raw=False):
     if not model:
         init()
     start_time = time.time()
-    inputs = tokenizer(texts, padding="max_length",
-                       return_tensors='pt').to(device)
+    inputs = tokenizer(
+        texts, padding=True, truncation=True, max_length=64, return_tensors='pt'
+    ).to(device)
     with torch.no_grad():
         text_features = model.get_text_features(**inputs)
     end_time = time.time()

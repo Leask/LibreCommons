@@ -157,6 +157,30 @@ def map_meta_arxiv(ax_meta):
     }
 
 
+def map_meta_arxiv_oai(ax_meta):
+    # 'categories': 'astro-ph.CO',
+    hash = sha256(ax_meta['abstract'])
+    return {
+        'paper_id': ax_meta['id'],
+        'submitter': split_authors(ax_meta['submitter']),
+        'authors': split_authors(ax_meta['authors']),
+        'title': ax_meta['title'],
+        'comments': ax_meta['comments'] or '',
+        'journal_ref': ax_meta['journal-ref'] or '',
+        'doi': ax_meta['doi'] or '',
+        'report_no': ax_meta['report-no'] or '',
+        'categories': [ax_meta['categories']] if len(ax_meta['categories']) > 0 else [],
+        'versions': [r['version'] for r in ax_meta['versions']] if len(ax_meta['versions']) > 0 else [],
+        'license': ax_meta['license'] or '',
+        'abstract': ax_meta['abstract'] or '',
+        'hash': hash,
+        'url': f"https://arxiv.org/pdf/{ax_meta['id']}",
+        # 'origin_storage_id': get_address_by_key(os.path.join(
+        #     RULES['arxiv']['s3_path'], f"{hash}.pdf"
+        # )),
+    }
+
+
 RULES = {
     'vintage_450k': {
         'pool_id': 'pool_1',
@@ -219,6 +243,11 @@ RULES = {
     'arxiv': {
         'pool_id': 'pool_1',
         'fields': map_meta_arxiv,
+        's3_path': 'arxiv',
+    },
+    'arxiv_oai': {
+        'pool_id': 'pool_1',
+        'fields': map_meta_arxiv_oai,
         's3_path': 'arxiv',
     }
 }

@@ -305,6 +305,12 @@ def write_json(data, filename):
     return write_file(json_dumps(data), filename)
 
 
+def write_jsonl(data, filename, append=False):
+    with open(filename, 'a' if append else 'w+', encoding='utf-8') as file:
+        for item in data:
+            file.write(json_dumps(item) + '\n')
+
+
 def json_dumps(data,  indent=4, sort_keys=True, cls=JsonEncoder, compact=True):
     """
     Dump data to JSON string
@@ -514,5 +520,6 @@ __all__ = [
     'write_file',
     'write_image',
     'write_json',
+    'write_jsonl',
     'get_file_type',
 ]

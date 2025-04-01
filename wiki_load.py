@@ -45,7 +45,7 @@ def check_exist(id):
     global ids
     ids = [str(id)]
     res = query(
-        f"SELECT id FROM ts_wikipedia_en WHERE id in ({','.join(ids)})"
+        'pool_1', f"SELECT id FROM ts_wikipedia_en WHERE id in ({','.join(ids)})"
     )
     if len(ids) == len(res):
         print(f"Skipping {ids}, already exist in the database")
@@ -98,7 +98,7 @@ def insert_records_batch():
         ))
         # print(records)
     try:
-        batch_insert(insert_query, records)
+        batch_insert('pool_1', insert_query, records)
         total_processed += len(records)
         # print(f"Inserted {len(records)} records")
         records_to_insert.clear()

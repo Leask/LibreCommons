@@ -64,10 +64,10 @@ class DatasetFetchWorkflow:
                 log(f"Skipping download: {meta['url']}")
                 continue
             try:
-                if args['dataset'] == 'arxiv':
-                    s3_exs = False
-                else:
-                    s3_exs = exists(s3_key)
+                # if args['dataset'] == 'arxiv':
+                #     s3_exs = False
+                # else:
+                s3_exs = exists(s3_key)
                 if s3_exs:
                     meta['origin_storage_id'] = get_address_by_key(s3_key)
                     log(f"Skipping download: {meta['origin_storage_id']}")
