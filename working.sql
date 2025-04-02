@@ -127,6 +127,19 @@ CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_text ON ts_text_0000001_en
 USING bm25 (id, title, url, chunk_text) WITH (key_field='id');
 
 
+-- Working on Wikipedia dataset:
+-- wikiextractor enwiki-20250201-pages-articles-multistream.xml --json -o wiki_ext --no-templates
+CREATE TABLE IF NOT EXISTS ts_wikipedia_en_2 (
+    id BIGSERIAL PRIMARY KEY,
+    revid BIGINT NOT NULL,
+    url VARCHAR NOT NULL,
+    title VARCHAR NOT NULL DEFAULT '',
+    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+)
+
+
 doing:
 - reembedding images with new embedding model:  ./run_embedding_worker.py
 - python wiki_load.py
