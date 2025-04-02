@@ -700,12 +700,7 @@ class CaptionVideoAPI(CaptionAPI):
                         else self.preprocess_video_segment(video_paths, segment_time)
                     )
                 else:
-                    # processed_videos = video_paths
-                    processed_videos = (
-                        self.preprocess_video_split(video_paths)
-                        if split
-                        else self.preprocess_video_segment(video_paths, segment_time)
-                    )
+                    processed_videos = video_paths
                 duration = 0
                 merged_subs = pysrt.SubRipFile()
                 for processed_video in processed_videos:
