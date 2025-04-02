@@ -117,8 +117,8 @@ def process_jsonl_file(file_path, s3_client):
 def insert_records_batch(records):
     # check if already exists {
     ids = [r[0] for r in records]
-    res = query(
-        f"SELECT id FROM ts_wikipedia_en_2 WHERE id in ({','.join(ids)})")
+    res = query('pool_1',
+                f"SELECT id FROM ts_wikipedia_en_2 WHERE id in ({','.join(ids)})")
     if len(ids) == len(res):
         logger.info(
             f"Skipping {len(ids)} items records that already exist in the database")
@@ -129,7 +129,7 @@ def insert_records_batch(records):
     INSERT INTO ts_wikipedia_en_2 (id, revid, url, title, origin_storage_id)
     VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING
     """
-    batch_insert(insert_query, records)
+    batch_insert('pool_1', insert_query, records)
 
 
 def main():
