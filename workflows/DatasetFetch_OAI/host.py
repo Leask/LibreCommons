@@ -78,7 +78,7 @@ def run_host():
                 continue
             meta_snapshot = ds.snapshot(meta)
             if ds.exists(meta):
-                print(f"Skipping existing: {meta_snapshot}")
+                print(f"Skipping existing {i}: {meta_snapshot}")
                 continue
             print(f"Processing row {i}: {meta_snapshot}")
             buffer.append(meta)
