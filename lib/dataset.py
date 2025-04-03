@@ -22,7 +22,7 @@ I2D_JSON = {
 def split_authors(authors):
     return list(filter(None, [
         re.sub(r'\s+', ' ', x.replace('\n', ' ').strip())
-        for x in re.split(r',| and ', authors)
+        for x in re.split(r',| and ', authors or '')
     ]))
 
 

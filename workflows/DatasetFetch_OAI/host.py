@@ -42,6 +42,7 @@ def trigger(force=False):
 
 
 def run_host():
+    print(f"Running {DATASET}...")
     global buffer
     i = 0
     meta_files = []

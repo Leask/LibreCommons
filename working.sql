@@ -120,6 +120,8 @@ CREATE TABLE IF NOT EXISTS ts_arxiv (
 );
 ALTER TABLE ts_arxiv ADD COLUMN license VARCHAR NOT NULL DEFAULT '';
 ALTER TABLE ts_arxiv ADD COLUMN abstract VARCHAR NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS ts_arxiv_url_index ON ts_arxiv (url);
+
 
 SELECT * FROM pg_available_extensions;
 CREATE EXTENSION pg_search;
