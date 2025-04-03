@@ -84,16 +84,11 @@ class DatasetFetchWorkflow:
                         download_file(gcs_url, filename)
                         log(f"Downloaded {gcs_url} to: {filename}")
                     except Exception as e:
-                        try:
-                            gcs_url = f"gs://arxiv-dataset/arxiv/{arr_pid[0]}/pdf/{arr_pid[1][:4]}/{arr_pid[1]}{meta['versions'][-1]}.pdf"
-                            download_file(gcs_url, filename)
-                            log(f"Downloaded {gcs_url} to: {filename}")
-                        except Exception as e:
-                            log(
-                                f"Fownload failed from GCS: {gcs_url}, try direct download..."
-                            )
-                            download(meta['url'], filename)
-                            log(f"Downloaded {meta['url']} to: {filename}")
+                        log(
+                            f"Fownload failed from GCS: {gcs_url}, try direct download..."
+                        )
+                        download(meta['url'], filename)
+                        log(f"Downloaded {meta['url']} to: {filename}")
                     if get_file_type(filename) != 'PDF':
                         raise ValueError('Unexpected file type.')
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
