@@ -2,8 +2,9 @@ from sentence_transformers import SentenceTransformer
 import nltk
 import re
 
-MODEL = 'Alibaba-NLP/gte-Qwen2-1.5B-instruct'
+MODEL = 'Alibaba-NLP/gte-Qwen2-7B-instruct'
 model, nltkReady = None, False
+
 
 def init():
     global nltkReady
@@ -53,7 +54,7 @@ def process(document, size=2048, overlap=1):
         embeddings = encode(chunks)
         result = []
         for i in range(len(chunks)):
-            result.append({ 'chunk': chunks[i], 'embedding': embeddings[i] })
+            result.append({'chunk': chunks[i], 'embedding': embeddings[i]})
         return result
     except Exception as e:
         print(f'Error processing document: {e}')
