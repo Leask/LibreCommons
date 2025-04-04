@@ -55,17 +55,6 @@ def load():
 #         passages_idx = 0
 #         for rel, text in zip(data.iloc[i]['passages']['is_selected'], data.iloc[i]['passages']['passage_text']):
 
-res = query(
-    'pool_1', 'SELECT item_id FROM ms_marco group by item_id order by item_id')
-ids = [r['item_id'] for r in res]
-
-for id in ids:
-    res = query(
-        'pool_1', 'SELECT id, item_id FROM ms_marco WHERE item_id = %s ORDER BY id', (id,))
-    for r in range(len(res)):
-        print('fixed:', res[r]['id'], res[r]['item_id'], r)
-        query('pool_1', 'UPDATE ms_marco SET passage_id = %s WHERE id = %s', (
-            r, res[r]['id']))
 
 # if __name__ == '__main__':
 # load()
