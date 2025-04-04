@@ -46,6 +46,7 @@ def search_similar(
         recursion_depth=recursion_depth + 1
     ) if ctn else pervious_result + resp
 
+
 def search_similar_siglip(
     ds,  vector, id=0, threshold=0.1, batch_size=100,
     pervious_result=[], recursion_depth=0, render=None, origin=None
@@ -77,6 +78,7 @@ def search_similar_siglip(
         pervious_result=pervious_result + resp,
         recursion_depth=recursion_depth + 1
     ) if ctn else pervious_result + resp
+
 
 def get_next_item(ds, id=0):
     resp = ds.query(

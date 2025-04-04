@@ -13,3 +13,6 @@ CREATE TABLE ms_marco (
 );
 
 ALTER TABLE ms_marco ADD COLUMN passage_id BIGINT;
+
+CREATE INDEX IF NOT EXISTS ms_marco_passage_text ON ms_marco
+USING bm25 (id, passage_text) WITH (key_field='id');

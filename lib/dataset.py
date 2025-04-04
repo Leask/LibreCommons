@@ -249,6 +249,10 @@ RULES = {
         'pool_id': 'pool_1',
         'fields': map_meta_arxiv_oai,
         's3_path': 'arxiv',
+    },
+    'ms_marco': {
+        'pool_id': 'pool_1',
+        'fields': {},
     }
 }
 
