@@ -227,7 +227,7 @@ m_res = m_res[:100]
 
 # Print fusion results
 print("Fusion Results:")
-print(f"{'Item ID':<10}    {'Passage ID':<10}    {'Distance':<15}    {'Score':<15}    {'URL':<50}    {'Passage Text':<90}")
+print(f"{'Item ID':<10}    {'Passage ID':<10}    {'Is Selected':<5}    {'Distance':<15}    {'Score':<15}    {'URL':<50}    {'Passage Text':<30}")
 print("-" * 200)
 for row in m_res:
     distance = f"{row['distance']:.4f}" if isinstance(
@@ -237,8 +237,8 @@ for row in m_res:
     url = row.get('url', 'N/A')
     if len(url) >= 50:
         url = f"{url[:47]}..."
-    passage_text = f"{row['passage_text']:<80}..."
-    print(f"{row['item_id']:<10}    {row['passage_id']:<10}    {distance:<15}    {score:<15}    {url:<50}    {passage_text:<80}")
+    passage_text = f"{row['passage_text']:<25}..."
+    print(f"{row['item_id']:<10}    {row['passage_id']:<10}    {row['is_selected']:<5}    {distance:<15}    {score:<15}    {url:<50}    {passage_text:<25}")
 
 ##################### return results for benchmark #######################
 
