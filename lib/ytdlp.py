@@ -50,6 +50,30 @@ class YouTubeDownloader:
             return match.group(1)
         return None
 
+    def get_video_info(self, url):
+        """
+        Get video information from URL
+
+        Args:
+            url: YouTube URL
+
+        Returns:
+            dict: Dictionary containing video information
+        """
+        if not self.is_youtube_url(url):
+            return {"status": "error", "message": f"Not a YouTube URL: {url}"}
+
+        video_id = self.extract_video_id(url)
+        video_dir = self.output_dir / video_id
+        video_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+                info = ydl.extract_info(url, download=False)
+                return {"status": "success", "info": info}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
     def download_video(self, url):
         """
         Download YouTube video, subtitles, thumbnail and metadata
@@ -68,19 +92,19 @@ class YouTubeDownloader:
         video_dir.mkdir(parents=True, exist_ok=True)
 
         def download_ranges_callback(info_dict, ydl):
-            duration = info_dict.get('duration', 0)
-            title = info_dict.get('title', '')
+            duration = info_dict.get("duration", 0)
+            title = info_dict.get("title", "")
             sections = []
             if duration > 600:
                 for i in range(0, duration, 600):
                     section = {
-                        'start_time': i,
-                        'end_time': i + 600,
-                        'title': f"{title}_{i//600}",
-                        'index': i//600 + 1
+                        "start_time": i,
+                        "end_time": i + 600,
+                        "title": f"{title}_{i//600}",
+                        "index": i // 600 + 1,
                     }
                     sections.append(section)
-            sections[-1]['end_time'] = duration
+            sections[-1]["end_time"] = duration
             return sections
 
         # yt-dlp configuration
@@ -99,7 +123,10 @@ class YouTubeDownloader:
             "subtitlesformat": "ass/best",  # Subtitle format
             "writethumbnail": True,  # Download thumbnail
             "embedthumbnail": False,  # Don't embed thumbnail in video file
-            "outtmpl": str(video_dir / "%(title)s.%(ext)s"),  # Output filename template
+            "outtmpl": str(
+                video_dir
+                / "%(title)s_%(section_number)s_%(section_start)s-%(section_end)s.%(ext)s"
+            ),  # Output filename template with segment info
             "quiet": False,
             "progress": True,
             "writedescription": True,  # Download video description
@@ -118,7 +145,7 @@ class YouTubeDownloader:
             "url": url,
             "download_time": datetime.now().isoformat(),
             "download_path": str(video_dir),
-            "files": {}
+            "files": {},
         }
 
         try:
@@ -165,6 +192,76 @@ class YouTubeDownloader:
             json.dump(result, f, ensure_ascii=False, indent=2)
 
         return result
+
+    def download_video_with_time(self, url, start_time, end_time):
+        """
+        Download YouTube video, subtitles, thumbnail and metadata
+
+        Args:
+            url: YouTube URL
+            start_time: Start time in seconds
+            end_time: End time in seconds
+        Returns:
+            dict: Dictionary containing download information
+        """
+        if not self.is_youtube_url(url):
+            return {"status": "error", "message": f"Not a YouTube URL: {url}"}
+        video_id = self.extract_video_id(url)
+        video_dir = self.output_dir / video_id
+        video_dir.mkdir(parents=True, exist_ok=True)
+
+        def download_ranges_callback(info_dict, ydl):
+            sections = [
+                {
+                    "start_time": start_time,
+                    "end_time": end_time,
+                }
+            ]
+            return sections
+
+        # yt-dlp configuration
+        ydl_opts = {
+            "format": "bestvideo[vcodec^=vp9][height<=480]+bestaudio/best[vcodec^=vp9][height<=480]",  # Prioritize VP9 codec and 480p resolution
+            "merge_output_format": "mp4",  # Merge to mkv format
+            "audioquality": 0,  # Best audio quality
+            "writesubtitles": True,  # Download subtitles
+            "subtitleslangs": [
+                "en",
+                "zh-Hans",
+                "zh-Hant",
+                "ja",
+                "ko",
+            ],  # Download these languages if available
+            "subtitlesformat": "ass/best",  # Subtitle format
+            "writethumbnail": False,  # Download thumbnail
+            "embedthumbnail": False,  # Don't embed thumbnail in video file
+            "outtmpl": str(
+                video_dir
+                / "%(title)s_%(section_number)s_%(section_start)s-%(section_end)s.%(ext)s"
+            ),  # Output filename template with segment info
+            "quiet": False,
+            "progress": True,
+            "writedescription": False,  # Download video description
+            "writeinfojson": True,  # Write metadata to JSON file
+            # Convert webp thumbnails to jpg for better compatibility
+            "postprocessors": [
+                {"key": "FFmpegThumbnailsConvertor", "format": "jpg"},
+                {"key": "FFmpegSubtitlesConvertor", "format": "ass"},
+            ],
+            "download_ranges": download_ranges_callback,
+            "verbose": True,
+        }
+
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.params = {
+                    "start_time": start_time,
+                    "end_time": end_time,
+                }
+                info = ydl.extract_info(url)
+                return {"status": "success", "info": info}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
 
     def _get_file_type(self, filename):
         """Determine file type based on extension"""
