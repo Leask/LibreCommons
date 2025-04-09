@@ -100,29 +100,6 @@ CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_index_index ON ts_text_00000
 CREATE UNIQUE INDEX IF NOT EXISTS ts_text_0000001_en_source_index ON ts_text_0000001_en (source_db, source_id, chunk_index);
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_vector_index ON ts_text_0000001_en USING hnsw(vector vector_cosine_ops);
 
-CREATE TABLE IF NOT EXISTS ts_arxiv (
-    id BIGSERIAL PRIMARY KEY,
-    paper_id VARCHAR NOT NULL, -- id
-    submitter JSONB NOT NULL DEFAULT '[]',
-    authors JSONB NOT NULL DEFAULT '[]',
-    title VARCHAR NOT NULL,
-    comments VARCHAR NOT NULL DEFAULT '',
-    journal_ref VARCHAR NOT NULL DEFAULT '', -- journal-ref
-    doi VARCHAR NOT NULL DEFAULT '',
-    report_no VARCHAR NOT NULL DEFAULT '', -- report-no
-    categories JSONB NOT NULL DEFAULT '[]',
-    versions JSONB NOT NULL DEFAULT '[]',
-    hash VARCHAR NOT NULL, --abstract_md5
-    url VARCHAR NOT NULL,
-    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-ALTER TABLE ts_arxiv ADD COLUMN license VARCHAR NOT NULL DEFAULT '';
-ALTER TABLE ts_arxiv ADD COLUMN abstract VARCHAR NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS ts_arxiv_url_index ON ts_arxiv (url);
-
-
 SELECT * FROM pg_available_extensions;
 CREATE EXTENSION pg_search;
 CREATE INDEX IF NOT EXISTS ts_text_0000001_en_chunk_text ON ts_text_0000001_en
