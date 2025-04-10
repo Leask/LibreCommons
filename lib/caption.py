@@ -196,21 +196,56 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
     return result
 
 
-def caption_video_api(video_list, api_key=None, model_name="gemini-2.5-pro-exp-03-25", max_retries=10, retry_wait_seconds=1):
+def caption_video_api(
+    video_list,
+    api_key=None,
+    model_name="gemini-2.5-pro-exp-03-25",
+    max_retries=10,
+    retry_wait_seconds=1,
+):
     caption_api = CaptionVideoAPI(
         api_key=api_key,
         model_name=model_name,
         max_retries=max_retries,
-        retry_wait_seconds=retry_wait_seconds
+        retry_wait_seconds=retry_wait_seconds,
     )
-    
+
     # Process videos using the CaptionVideoAPI
     result = caption_api.batch_process_videos(
-        videos=video_list, 
+        videos=video_list,
         prompt=prompts[prompt_name],
-        extract_captions_func=extract_captions_to_srt
     )
-    
+
+    return result
+
+
+def Caption_video_api_segment(
+    meta_items,
+    api_key=None,
+    model_name="gemini-2.5-pro-exp-03-25",
+    max_retries=10,
+    retry_wait_seconds=1,
+):
+    caption_api = CaptionVideoAPI(
+        api_key=api_key,
+        model_name=model_name,
+        max_retries=max_retries,
+        retry_wait_seconds=retry_wait_seconds,
+    )
+
+    # Process videos using the CaptionVideoAPI
+    result = []
+    for meta in meta_items:
+        result.append(
+            caption_api.process_segment_video(
+                video=meta["video_uri"],
+                prompt="""Please return your response in Pure SRT json format ONLY.
+    To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is used.""",
+                start_time=meta["start_time"],
+                end_time=meta["end_time"],
+            )
+        )
+
     return result
 
 
@@ -220,4 +255,5 @@ __all__ = [
     'caption_image',
     'caption_image_api',
     'caption_video_api',
+    'Caption_video_api_segment',
 ]

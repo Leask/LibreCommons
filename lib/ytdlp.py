@@ -215,6 +215,7 @@ class YouTubeDownloader:
                 {
                     "start_time": start_time,
                     "end_time": end_time,
+                    "title": f"{info_dict.get('title')}",
                 }
             ]
             return sections
@@ -237,7 +238,7 @@ class YouTubeDownloader:
             "embedthumbnail": False,  # Don't embed thumbnail in video file
             "outtmpl": str(
                 video_dir
-                / "%(title)s_%(section_number)s_%(section_start)s-%(section_end)s.%(ext)s"
+                / "%(title)s_%(section_start)s-%(section_end)s.%(ext)s"
             ),  # Output filename template with segment info
             "quiet": False,
             "progress": True,
@@ -245,7 +246,6 @@ class YouTubeDownloader:
             "writeinfojson": True,  # Write metadata to JSON file
             # Convert webp thumbnails to jpg for better compatibility
             "postprocessors": [
-                {"key": "FFmpegThumbnailsConvertor", "format": "jpg"},
                 {"key": "FFmpegSubtitlesConvertor", "format": "ass"},
             ],
             "download_ranges": download_ranges_callback,

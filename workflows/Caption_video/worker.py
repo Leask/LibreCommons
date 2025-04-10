@@ -1,19 +1,31 @@
-from lib.caption import caption_image
+from lib.caption import MODEL_NAME, Caption_video_api_segment
 from lib.dataset import init
-from lib.hatchet import SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs
-from lib.s3 import get_url_by_key
+from lib.hatchet import (
+    SCHEDULE_TIMEOUT,
+    STEP_RETRIES,
+    STEP_TIMEOUT,
+    concurrency,
+    hatchet,
+    logs,
+)
 import os
 import uuid
 
-WORKFLOW = 'Caption_video'
-WORKER = 'Caption_video'
-WORKFLOW_LIMIT = int(os.environ.get('WORKFLOW_LIMIT_CAPTION_VIDEO', '10'))
-WORKER_LIMIT = int(os.environ.get('WORKER_LIMIT_CAPTION_VIDEO', '1'))
+WORKFLOW = "Caption_Video"
+WORKER = "Caption_Video"
+WORKFLOW_LIMIT = int(os.environ.get("WORKFLOW_LIMIT_CAPTION_VIDEO", "10"))
+WORKER_LIMIT = int(os.environ.get("WORKER_LIMIT_CAPTION_VIDEO", "1"))
+API_KEY = os.environ.get("API_KEY")
+VIDEO_CAPTION_MODEL = os.environ.get("VIDEO_CAPTION_MODEL")
+MAX_RETRIES = int(os.environ.get("MAX_RETRIES", "10"))
+RETRY_WAIT_SECONDS = int(os.environ.get("RETRY_WAIT_SECONDS", "1"))
 
 
 @hatchet.workflow(
-    name=WORKFLOW, schedule_timeout=SCHEDULE_TIMEOUT,
-    on_events=['dataset:caption'], concurrency=concurrency(WORKFLOW_LIMIT)
+    name=WORKFLOW,
+    schedule_timeout=SCHEDULE_TIMEOUT,
+    on_events=["dataset:caption_video"],
+    concurrency=concurrency(WORKFLOW_LIMIT),
 )
 class CaptionWorkflow:
     @hatchet.step(timeout=STEP_TIMEOUT, retries=STEP_RETRIES)
@@ -26,38 +38,47 @@ class CaptionWorkflow:
 
         args = context.workflow_input()
         try:
-            ds = init(args['dataset'])
+            ds = init(args["dataset"])
         except Exception as e:
             log(f"❌ Unable to init dataset: {args['dataset']}. Error: {e}")
-            return {'dataset': args['dataset'], 'meta_items': []}
-        meta_items = args['meta_items'] if type(args['meta_items']) == list \
-            else [args['meta_items']]
-        urls = {}
-        for _, meta in enumerate(meta_items):
-            urls[meta['id']] = get_url_by_key(meta['processed_storage_id'])
-        log('Caption images...')
+            return {"dataset": args["dataset"], "meta_items": []}
+        meta_items = (
+            args["meta_items"]
+            if type(args["meta_items"]) == list
+            else [args["meta_items"]]
+        )
+        log("Caption video segments...")
         try:
-            cap_res = caption_image(meta_items)
-            for i in cap_res:
+            cap_res = Caption_video_api_segment(
+                meta_items,
+                api_key=API_KEY,
+                model_name=VIDEO_CAPTION_MODEL,
+                max_retries=MAX_RETRIES,
+                retry_wait_seconds=RETRY_WAIT_SECONDS,
+            )
+
+            for i, cap_res in enumerate(cap_res):
                 if context.done():
                     log(f"❌ Job canceled: {args['dataset']}.")
-                    return {'dataset': args['dataset'], 'captions': {}}
-                snapshot = f'[{i}] {urls[i]}'
+                    return {"dataset": args["dataset"], "captions": {}}
+                snapshot = f'[{i}] {meta_items[i]["video_uri"]}'
                 try:
-                    ds.update_by_id(i, {
-                        'caption_gemini': cap_res[i]['caption'],
-                        'video_meta': cap_res[i]['video_meta']
-                    })
-                    log(f'🔥 ({snapshot}) Updated caption: ' +
-                        cap_res[i]['caption'])
+                    ds.update_by_id(
+                        i,
+                        {
+                            "caption": cap_res[i]["caption"],
+                            "status": "finished",
+                        },
+                    )
+                    log(f"🔥 ({snapshot}) Updated caption: " + cap_res[i]["caption"])
                 except Exception as e:
-                    log(f'❌ ({snapshot}) Error updating caption: {e}')
+                    log(f"❌ ({snapshot}) Error updating caption: {e}")
                     print(cap_res)
         except Exception as e:
-            log(f'❌ Error captioning: {e}')
-            return {'dataset': args['dataset'], 'captions': {}}
-        log('👌 Done!')
-        return {'dataset': args['dataset'], 'captions': cap_res}
+            log(f"❌ Error captioning: {e}")
+            return {"dataset": args["dataset"], "captions": {}}
+        log("👌 Done!")
+        return {"dataset": args["dataset"], "captions": cap_res}
 
 
 def run_worker():

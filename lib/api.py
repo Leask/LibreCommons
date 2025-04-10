@@ -665,7 +665,9 @@ class CaptionVideoAPI(CaptionAPI):
                         print(f"📁 Found existing directory for video {video_id}")
                         video_paths = list(existing_dir.glob("*.mp4"))
                         if video_paths:
-                            print(f"🎬 Found {len(video_paths)} video files in directory")
+                            print(
+                                f"🎬 Found {len(video_paths)} video files in directory"
+                            )
                         else:
                             print(
                                 f"❌ No video file found in directory: {existing_dir}"
@@ -754,6 +756,60 @@ class CaptionVideoAPI(CaptionAPI):
         print(f"🎬 Caption {c} videos in {t:.2f} seconds, {r:.2f} sec/video.")
 
         return result
+
+    def process_segment_video(
+        self,
+        video_url,
+        prompt,
+        start_time,
+        end_time,
+        extract_captions_func=extract_captions_to_srt,
+    ):
+        """
+        Process a single video with the API
+
+        Args:
+            video_url: Path to the video file
+            prompt: The prompt to use for captioning
+            start_time: Start time in seconds
+            end_time: End time in seconds
+            extract_captions_func: Function to extract captions from API response
+
+        Returns:
+            str: Captions for the video segment
+        """
+
+        output = ""
+        start_time = time.time()
+        downloader = YouTubeDownloader()
+
+        download_result = downloader.download_video_with_time(
+            video_url, start_time, end_time
+        )
+        video_paths = self._extract_video_path(download_result)
+        if not video_paths:
+            print(f"❌ Failed to download video {video_url}")
+            return output
+
+        try:
+            caption_result = self.process_video(
+                video_paths[0], prompt, extract_captions_func
+            )
+
+            for i, sub in enumerate(caption_result, start=1):
+                output += f"{i}\n"
+                output += f"{sub.start} --> {sub.end}\n"
+                output += f"{sub.text}\n\n"
+            return output
+        except Exception as e:
+            print(f"❌ Error processing video {video_url}: {str(e)}")
+
+        end_time = time.time()
+        c, t = 1, end_time - start_time
+        r = t / c if c != 0 else 0
+        print(f"🎬 Caption {c} video in {t:.2f} seconds, {r:.2f} sec/video.")
+
+        return output
 
 
 def load_all_prompts(tmpl_dir="prompts"):
@@ -935,6 +991,11 @@ To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is use
         pprint.pprint(f"\nVideo: {uri}")
         pprint.pprint(f"Caption: {caption}")
 
+
+__all__ = [
+    "CaptionAPI",
+    "CaptionVideoAPI",
+]
 
 if __name__ == "__main__":
     main()
