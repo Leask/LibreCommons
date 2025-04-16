@@ -8,10 +8,7 @@ import os
 import re
 import tempfile
 import time
-import base64
-from io import BytesIO
-from openai import OpenAI
-from lib.api import CaptionAPI
+from lib.api import CaptionAPI, CaptionVideoAPI
 
 MODEL_NAME = os.getenv('CAPTION_MODEL') or 'Qwen/Qwen2.5-VL-7B-Instruct'
 SAMPLING_PARAMS = SamplingParams(
@@ -199,9 +196,64 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
     return result
 
 
+def caption_video_api(
+    video_list,
+    api_key=None,
+    model_name="gemini-2.5-pro-exp-03-25",
+    max_retries=10,
+    retry_wait_seconds=1,
+):
+    caption_api = CaptionVideoAPI(
+        api_key=api_key,
+        model_name=model_name,
+        max_retries=max_retries,
+        retry_wait_seconds=retry_wait_seconds,
+    )
+
+    # Process videos using the CaptionVideoAPI
+    result = caption_api.batch_process_videos(
+        videos=video_list,
+        prompt=prompts[prompt_name],
+    )
+
+    return result
+
+
+def Caption_video_api_segment(
+    meta_items,
+    api_key=None,
+    model_name="gemini-2.5-pro-exp-03-25",
+    max_retries=10,
+    retry_wait_seconds=1,
+):
+    caption_api = CaptionVideoAPI(
+        api_key=api_key,
+        model_name=model_name,
+        max_retries=max_retries,
+        retry_wait_seconds=retry_wait_seconds,
+    )
+
+    # Process videos using the CaptionVideoAPI
+    result = []
+    for meta in meta_items:
+        result.append(
+            caption_api.process_segment_video(
+                video=meta["video_uri"],
+                prompt="""Please return your response in Pure SRT json format ONLY.
+    To specify the timestamps minutes:seconds,milliseconds (MM:SS,mmm) format is used.""",
+                start_time=meta["start_time"],
+                end_time=meta["end_time"],
+            )
+        )
+
+    return result
+
+
 __all__ = [
     'BATCH_SIZE',
     'init',
     'caption_image',
     'caption_image_api',
+    'caption_video_api',
+    'Caption_video_api_segment',
 ]
