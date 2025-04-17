@@ -9,7 +9,7 @@ def load():
     limit = 1000
     cur = 0
     res = []
-    query('pool_1', 'TRUNCATE TABLE ms_marco')
+    query('pool_1', 'TRUNCATE TABLE ts_ms_marco')
     while cur < limit:
         print('Loading:', data[cur]['id'], data[cur]['query'])
         print('Embedding...')
@@ -29,7 +29,7 @@ def load():
                 'vector': chunks[i],
             }
             res.append(item)
-            query('pool_1', 'INSERT INTO ms_marco (item_id, answers, query, passage_text, is_selected, url, query_id, query_type, well_formed_answers, vector, passage_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)', (
+            query('pool_1', 'INSERT INTO ts_ms_marco (item_id, answers, query, passage_text, is_selected, url, query_id, query_type, well_formed_answers, vector, passage_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)', (
                 item['item_id'],
                 item['answers'],
                 item['query'],
