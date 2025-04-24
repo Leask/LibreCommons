@@ -30,7 +30,7 @@ S3_CONFIG = {
 }
 
 S3_BUCKET = "testing-01"
-DATA_DIR = "/Volumes/Ann/Tmp/wiki_ext"
+DATA_DIR = "/Volumes/Betty/Datasets/wiki_ext"
 MAX_WORKERS = 8
 BATCH_SIZE = 1000
 
