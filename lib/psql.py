@@ -94,7 +94,7 @@ def get_table_name(dataset):
             head = 'ii'
         case 'pd12m':
             head = 'is'
-        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco':
+        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco' | 'ms_marco_embed' | 'beir':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -161,24 +161,46 @@ def init(dataset):
                     spherical_centroids = true
                 $$)""",
             ])
-        case 'ms_marco':
+        case 'ms_marco_embed':
+            list_sql.extend([
+                f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                    id BIGSERIAL PRIMARY KEY,
+                    title VARCHAR,
+                    url VARCHAR,
+                    snapshot VARCHAR,
+                    source_id BIGINT NOT NULL,
+                    chunk_index BIGINT NOT NULL,
+                    chunk_text VARCHAR NOT NULL,
+                    vector halfvec(768) DEFAULT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )""",
+                f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index ON {table_name} (source_id)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
+                f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, chunk_text) WITH (key_field='id')",
+                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
+                    [build.internal]
+                    lists = [11000]
+                    build_threads = 4
+                    spherical_centroids = true
+                $$)""",
+            ])
+        case 'beir':
             list_sql = [
                 f"""CREATE TABLE IF NOT EXISTS {table_name} (
                     id BIGSERIAL PRIMARY KEY,
-                    item_id BIGINT,
-                    passage_id BIGINT,
-                    answers TEXT[],  -- Array of answers
-                    query TEXT,
-                    passage_text TEXT,
-                    is_selected INTEGER,
-                    url TEXT,
-                    query_id TEXT,
-                    query_type TEXT,
-                    well_formed_answers TEXT[],  -- Array of well formed answers
+                    item_id TEXT,
+                    title TEXT,
+                    content TEXT,
                     vector halfvec(768)
                 )""",
-                f'CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops)',
-                f"CREATE INDEX IF NOT EXISTS {table_name}_passage_text_index ON {table_name} USING bm25(id, passage_text) WITH(key_field='id')",
+                f"CREATE INDEX IF NOT EXISTS {table_name}_passage_text_index ON {table_name} USING bm25(id, content) WITH(key_field='id')",
+                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
+                    [build.internal]
+                    lists = [1]
+                    build_threads = 1
+                    spherical_centroids = true
+                $$)""",
             ]
         case 'arxiv':
             list_sql = [
