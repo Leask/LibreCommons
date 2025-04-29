@@ -60,6 +60,7 @@ def ensure_vector_extension():
     sqls = [
         'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
         # 'SET vchordrq.probes = 100'
+        # "ALTER SYSTEM SET vchordrq.prewarm_dim = '64,128,256,384,512,768,1024,1152,1536'"
     ]
     for sql in sqls:
         res = execute(sql)
@@ -94,7 +95,7 @@ def get_table_name(dataset):
             head = 'ii'
         case 'pd12m':
             head = 'is'
-        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco' | 'ms_marco_embed' | 'beir':
+        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco' | 'ms_marco_embed':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -136,7 +137,7 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_ignored_index ON {table_name} (ignored)',
             ]
             init('wikipedia_en_embed')
-        case 'wikipedia_en_embed':
+        case 'wikipedia_en_embed' | 'ms_marco_embed':
             list_sql.extend([
                 f"""CREATE TABLE IF NOT EXISTS {table_name} (
                     id BIGSERIAL PRIMARY KEY,
@@ -160,6 +161,8 @@ def init(dataset):
                     build_threads = 6
                     spherical_centroids = true
                 $$)""",
+                f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
+                f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
             ])
         case 'ms_marco_embed':
             list_sql.extend([
@@ -185,23 +188,6 @@ def init(dataset):
                     spherical_centroids = true
                 $$)""",
             ])
-        case 'beir':
-            list_sql = [
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    item_id TEXT,
-                    title TEXT,
-                    content TEXT,
-                    vector halfvec(768)
-                )""",
-                f"CREATE INDEX IF NOT EXISTS {table_name}_passage_text_index ON {table_name} USING bm25(id, content) WITH(key_field='id')",
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
-                    [build.internal]
-                    lists = [1]
-                    build_threads = 1
-                    spherical_centroids = true
-                $$)""",
-            ]
         case 'arxiv':
             list_sql = [
                 f"""CREATE TABLE IF NOT EXISTS {table_name} (
@@ -285,6 +271,7 @@ def init(dataset):
                 f"CREATE INDEX IF NOT EXISTS {table_name}_caption_index ON {table_name} (caption) WHERE caption = ''",
                 f"CREATE INDEX IF NOT EXISTS {table_name}_caption_long_index ON {table_name} (caption_long) WHERE caption_long = ''",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
+                f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
             ]
         case 'workers':
             list_sql = [
@@ -299,6 +286,7 @@ def init(dataset):
             ]
         case _:
             raise ValueError(f'Unsupported dataset: {dataset}')
+            # KEEP this for SDSS algorithm
             # list_sql = [
             #     f"""CREATE TABLE IF NOT EXISTS {table_name} (
             #         id BIGSERIAL PRIMARY KEY,

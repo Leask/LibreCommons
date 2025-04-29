@@ -1,76 +1,91 @@
-# from lib.caption import caption_image
-# from lib.dataset import init
-# from lib.hatchet import Context, SCHEDULE_TIMEOUT, STEP_RETRIES, STEP_TIMEOUT, concurrency, hatchet, logs, set_signal_handler, WORKFLOW_LIMIT, WorkflowInput
-# from lib.s3 import get_url_by_key
-# import os
-# import uuid
+from lib.caption import BATCH_SIZE, caption_image
+from lib.config import GlobalConfig
+from lib.coordination import heartbeat
+from lib.dataset import init
+from lib.s3 import get_url_by_key
 
-# WORKFLOW = 'Caption'
-# WORKER = 'Caption'
-# SLOTS = int(os.environ.get('WORKER_SLOTS_CAPTION', '1'))
-
-
-# CaptionWorkflow = hatchet.workflow(
-#     name=WORKFLOW,
-#     on_events=['dataset:caption'],
-#     concurrency=concurrency(WORKFLOW_LIMIT),
-#     input_validator=WorkflowInput
-# )
-# @CaptionWorkflow.task(
-#     schedule_timeout=SCHEDULE_TIMEOUT,
-#     execution_timeout=STEP_TIMEOUT,
-#     retries=STEP_RETRIES
-# )
-# def caption(args: WorkflowInput, context: Context) -> dict:
-
-#     task_id = uuid.uuid4()
-
-#     def log(msg, task_id=task_id):
-#         return logs(context, msg, task_id)
-
-#     try:
-#         ds = init(args.dataset)
-#     except Exception as e:
-#         log(f"❌ Unable to init dataset: {args.dataset}. Error: {e}")
-#         return {'dataset': args.dataset, 'meta_items': []}
-#     meta_items = args.meta_items if type(args.meta_items) == list \
-#         else [args.meta_items]
-#     urls = {}
-#     for _, meta in enumerate(meta_items):
-#         urls[meta['id']] = get_url_by_key(meta['processed_storage_id'])
-#     log('Caption images...')
-#     try:
-#         cap_res = caption_image(meta_items)
-#         for i in cap_res:
-#             if context.done():
-#                 log(f"❌ Job canceled: {args.dataset}.")
-#                 return {'dataset': args.dataset, 'captions': {}}
-#             snapshot = f'[{i}] {urls[i]}'
-#             try:
-#                 ds.update_by_id(i, {
-#                     'caption_qw25vl': cap_res[i]['caption'],
-#                     'caption_long_qw25vl': cap_res[i]['caption_long']
-#                 })
-#                 log(f'🔥 ({snapshot}) Updated caption: ' +
-#                     cap_res[i]['caption'])
-#             except Exception as e:
-#                 log(f'❌ ({snapshot}) Error updating caption: {e}')
-#                 print(cap_res)
-#     except Exception as e:
-#         log(f'❌ Error captioning: {e}')
-#         return {'dataset': args.dataset, 'captions': {}}
-#     log('👌 Done!')
-#     return {'dataset': args.dataset, 'captions': cap_res}
+last_item, limit = 0, 0
+dataset_name = None
+ds = None
+buffer = []
 
 
-def run():
-    pass
-    # worker = hatchet.worker(
-    #     WORKER, slots=SLOTS,
-    #     workflows=[CaptionWorkflow]
-    # )
-    # set_signal_handler()
-    # worker.start()
+def get_unprocessed(name):
+    global last_item
+    worker_count, worker_order, reset = heartbeat(name)
+    if reset:
+        last_item = 0
+    return ds.query(
+        f'SELECT id, processed_storage_id FROM {ds.get_table_name()}'
+        + " WHERE  id %% %s = %s AND id > %s AND caption != ''"
+        + ' ORDER BY id ASC LIMIT %s',
+        (worker_count, worker_order, last_item, BATCH_SIZE)
+    )
+
+
+def trigger(force=False):
+    global buffer
+    if force or len(buffer) >= BATCH_SIZE:
+        if GlobalConfig.DRYRUN:
+            print(f"Dryrun: {buffer}")
+        else:
+            caption({'meta_items': buffer})
+        buffer = []
+
+
+def caption(args) -> dict:
+    meta_items = args['meta_items'] if type(args['meta_items']) == list \
+        else [args['meta_items']]
+    urls = {}
+    for _, meta in enumerate(meta_items):
+        urls[meta['id']] = get_url_by_key(meta['processed_storage_id'])
+    print('Caption images...')
+    try:
+        cap_res = caption_image(meta_items)
+        for i in cap_res:
+            snapshot = f'[{i}] {urls[i]}'
+            try:
+                ds.update_by_id(i, {
+                    'caption_qw25vl': cap_res[i]['caption'],
+                    'caption_long_qw25vl': cap_res[i]['caption_long']
+                })
+                print(f'🔥 ({snapshot}) Updated caption: ' +
+                    cap_res[i]['caption'])
+            except Exception as e:
+                print(f'❌ ({snapshot}) Error updating caption: {e}')
+                print(cap_res)
+    except Exception as e:
+        print(f'❌ Error captioning: {e}')
+    print('👌 Done!')
+    return {'meta_items': meta_items}
+
+
+def run(name):
+    global buffer, ds, last_item, dataset_name
+    dataset_name = name
+    ds = init(name)
+    i = 0
+    meta_items = get_unprocessed()
+    while len(meta_items) > 0:
+        should_break = False
+        for meta in meta_items:
+            i += 1
+            last_item = meta['id']
+            print(f"✨ Processing {last_item}: {meta['processed_storage_id']}")
+            # print(meta)
+            buffer.append({
+                'id': meta['id'],
+                'processed_storage_id': meta['processed_storage_id'],
+            })
+            trigger()
+            if i >= limit > 0:
+                should_break = True
+                break
+        if should_break:
+            break
+        meta_items = get_unprocessed()
+    trigger(force=True)
+    print('Done!')
 
 
 __all__ = [
