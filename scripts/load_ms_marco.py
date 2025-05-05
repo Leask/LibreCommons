@@ -21,7 +21,7 @@ def load():
             doc_id = line[0]
             content = line[1]
             if cur < limit:
-                print('Loading:', cur, doc_id, content)
+                print('Loading:', doc_id)
                 if cur >= start:
                     ds.query(f'INSERT INTO {ds.get_table_name()} (source_id, chunk_index, chunk_text) VALUES (%s, %s, %s)', (
                     doc_id, 0, content

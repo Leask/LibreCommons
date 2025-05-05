@@ -155,14 +155,14 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
                 f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, title, chunk_text) WITH (key_field='id')",
                 f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_source_index ON {table_name} (source_id, chunk_index)',
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
-                    [build.internal]
-                    lists = [20000]
-                    build_threads = 6
-                    spherical_centroids = true
-                $$)""",
+                #f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
+                #    [build.internal]
+                #    lists = [20000]
+                #    build_threads = 6
+                #    spherical_centroids = true
+                #$$)""",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
-                f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
+                #f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
             ])
         case 'ms_marco_embed':
             list_sql.extend([
@@ -181,12 +181,12 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index ON {table_name} (source_id)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
                 f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, chunk_text) WITH (key_field='id')",
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
-                    [build.internal]
-                    lists = [11000]
-                    build_threads = 4
-                    spherical_centroids = true
-                $$)""",
+                #f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
+                #    [build.internal]
+                #    lists = [11000]
+                #    build_threads = 4
+                #    spherical_centroids = true
+                #$$)""",
             ])
         case 'arxiv':
             list_sql = [
@@ -262,16 +262,16 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_source_index ON {table_name} USING gin(source)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops)  WITH (options = $$
-                    [build.internal]
-                    lists = [14000]
-                    build_threads = 6
-                    spherical_centroids = true
-                $$)""",
+                #f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops)  WITH (options = $$
+                #    [build.internal]
+                #    lists = [14000]
+                #    build_threads = 6
+                #    spherical_centroids = true
+                #$$)""",
                 f"CREATE INDEX IF NOT EXISTS {table_name}_caption_index ON {table_name} (caption) WHERE caption = ''",
                 f"CREATE INDEX IF NOT EXISTS {table_name}_caption_long_index ON {table_name} (caption_long) WHERE caption_long = ''",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
-                f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
+                #f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
             ]
         case 'workers':
             list_sql = [
