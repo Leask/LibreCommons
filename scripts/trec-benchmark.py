@@ -4,6 +4,7 @@ import sys
 import ir_datasets
 import ir_measures
 import torch
+import time
 from ir_measures import ScoredDoc
 from sentence_transformers import CrossEncoder
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -24,18 +25,18 @@ MEASURES = [
 
 MAX_DISTANCE = 2
 MAX_SCORE = 50
-vector_weight = 0.8
-bm25_weight = 0.2
+vector_weight = 1.0
+bm25_weight = 0.0
 
 ds = init('ms_marco_embed')
 
 rerankmodel = AutoModelForSequenceClassification.from_pretrained(
-        '/data1/models/bge-reranker-v2-m3',
+        'BAAI/bge-reranker-v2-m3',
         torch_dtype="auto",
         trust_remote_code=True,
 )
 
-reranktokenizer = AutoTokenizer.from_pretrained('/data1/models/bge-reranker-v2-m3')
+reranktokenizer = AutoTokenizer.from_pretrained('BAAI/bge-reranker-v2-m3')
 
 rerankmodel.half().to('cuda') # or 'cpu' if no GPU is available
 rerankmodel.eval()
@@ -47,19 +48,14 @@ def fusion_sort_key(result, vector_weight=0.6, bm25_weight=0.4):
     score = result['score'] if 'score' in result and result['score'] is not None else 0
     normalized_score = score / MAX_SCORE
     normalized_distance = 1 - (distance / MAX_DISTANCE)
-    #vector_weight = 0.6
-    #bm25_weight = 0.4
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
 
-def search(topic, top_k=100, retrieve_only=False): 
-    #retrieve_only will return both embedding and bm25 results, without scores. 
-    #It will request a rerank model to sort results.
 
-    tp_resp = {"sentences": [topic], "keywords": [topic]}
+def search_embedding(tp_resp, top_k):
     # Embedding phrases
     print("> Embedding phrases...")
-    eb_resp = encode_text(tp_resp["sentences"])
+    eb_resp = encode_text(tp_resp["sentences"], query=True)
 
     # Embedding phrases search
     print("> Embedding vector search...")
@@ -82,7 +78,9 @@ def search(topic, top_k=100, retrieve_only=False):
             if result_id not in unique_e_res or result_distance < unique_e_res[result_id]['distance']:
                 unique_e_res[result_id] = row
     e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
+    return e_res
 
+def search_bm25(tp_resp, top_k):
     # BM25 search
     print("> BM25 search...")
     b_res = []
@@ -117,6 +115,22 @@ def search(topic, top_k=100, retrieve_only=False):
         key=lambda x: x['score'],
         reverse=True
     )
+    return b_res
+
+def search(topic, top_k=100, mode="hybrid"):
+    tp_resp = {"sentences": [topic], "keywords": [topic]}
+    start_time = time.time()
+    if mode == "bm25" or mode == "hybrid":
+        b_res = search_bm25(tp_resp, top_k)
+        if mode == "bm25":
+            return b_res
+
+    e_res = search_embedding(tp_resp, top_k)
+    if mode == "embedding":
+        return e_res
+    end_time = time.time()
+    offset = end_time - start_time
+    print(f"searching: {offset} seconds")
 
     # Merge Vector and BM25 search results
     merged_results = {}
@@ -139,28 +153,37 @@ def search(topic, top_k=100, retrieve_only=False):
     m_res = sorted(merged_results.values(
     ), key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
 
-    #fusion_score = fusion_sort_key(r, vector_weight=vector_weight, bm25_weight=bm25_weight)
-    m_res = sorted(m_res, key=fusion_sort_key, reverse=True)
-    if retrieve_only is False:
-        return m_res[:top_k], e_res[:top_k], b_res[:top_k]
-    return m_res, e_res, b_res
+    for r in m_res:
+        fusion_score = fusion_sort_key(r, vector_weight=vector_weight, bm25_weight=bm25_weight)
+        r["fusion_score"] = fusion_score
+
+    m_res = sorted(m_res, key=lambda r: r["fusion_score"] , reverse=True)
+    return m_res, offset
 
 def run_ir(queries_iterator, max_results_per_query=100):
     ranked_results = []
     reranked_results = []
     bgereranked_results = []
+
+    all_duration = 0
+    queries_count = 0
     for idx, query in enumerate(queries_iterator):
-        #if idx == 100:
-        #    break
+        queries_count += 1
         query_id = query.query_id
         query_text = query.text
 
-        res, e_res, b_res = search(query_text, top_k=max_results_per_query, retrieve_only=True)
-        print(len(res), len(e_res), len(b_res))
-        for r in res:
-            fusion_score = fusion_sort_key(r, vector_weight=vector_weight, bm25_weight=bm25_weight)
-            ranked_results.append(ScoredDoc(query_id, str(r["source_id"]), fusion_score))
+        mode = "hybrid"
 
+        res, duration = search(query_text, top_k=max_results_per_query, mode=mode)
+        all_duration += duration
+        for r in res:
+            if mode == "bm25":
+                ranked_results.append(ScoredDoc(query_id, str(r["source_id"]), r["score"]))
+            elif mode == "embedding":
+                normalized_distance = 1 - (r["distance"]/ MAX_DISTANCE)
+                ranked_results.append(ScoredDoc(query_id, str(r["source_id"]), normalized_distance))
+            else:
+                ranked_results.append(ScoredDoc(query_id, str(r["source_id"]), r["fusion_score"]))
 
         rerank_res = cross_encoder_rerank(query.text, res)
         for r in rerank_res:
@@ -169,9 +192,9 @@ def run_ir(queries_iterator, max_results_per_query=100):
 
         bgererank_res = bge_rerank(query.text, res)
         for r in bgererank_res:
-            #llmreranked_results.append(ScoredDoc(query_id, str(r["source_id"]), llmrerank_res[str(r["source_id"])]))
             bgereranked_results.append(ScoredDoc(query_id, r, bgererank_res[r]))
 
+    print("avarage search duration:", all_duration/queries_count)
     return ranked_results, reranked_results, bgereranked_results
 
 def cross_encoder_rerank(query, res):
@@ -216,7 +239,7 @@ if __name__ == "__main__":
     queries = dataset.queries_iter()
     qrels = dataset.qrels_iter()
 
-    run_iterator, reranked_run_iterator, llmreranked_run_iterator = run_ir(queries, max_results_per_query=60)
+    run_iterator, reranked_run_iterator, llmreranked_run_iterator = run_ir(queries, max_results_per_query=30)
 
     print(f"\nCalculating measures: {[str(m) for m in MEASURES]}...")
     results = ir_measures.calc_aggregate(MEASURES, qrels, run_iterator)
