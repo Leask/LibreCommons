@@ -2,7 +2,7 @@
 
 Tools to work with II datasets.
 
-⚠️ This project is no longer maintained. Please use [Chipmunk](https://github.com/LeaskH/Chipmunk) instead.
+⚠️ This project is no longer maintained. Please use [Chipmunk](https://github.com/Intelligent-Internet/Chipmunk) instead.
 
 ## Current Datasets Progress
 
