@@ -17,6 +17,7 @@ pool = None
 MAX_DISTANCE = 2
 MAX_SCORE = 50
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
+TEI_URL_BASE = os.getenv("TEI_URL_BASE", "")
 MAX_RERANK_INPUT_LEN = 200
 MAX_SUBQUERY_COUNT = 3
 
@@ -97,6 +98,20 @@ async def refine_query(query: str) -> dict:
                 print("Error:", response.status, await response.text())
                 return {} # Return empty dict on error
 
+
+async def text_encode_TEI(input: list) -> list:
+    headers = {"Content-Type": "application/json"}
+    query_prefix = 'query: '
+    query_input = {"inputs": "{}{}".format(query_prefix, input[0])}
+
+    async with aiohttp.ClientSession() as session:
+        async with session.post(f"{TEI_URL_BASE}/embed", json=query_input, headers=headers) as response:
+            if response.status == 200:
+                return await response.json()
+            else:
+                print("Error:", response.status, await response.text())
+                return []
+
 async def text_encode(input: list) -> list:
     headers = {"Content-Type": "application/json"}
     data = {
@@ -158,7 +173,12 @@ def timeit(func):
 async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
-    eb_resp = await text_encode(tp_resp["sentences"])
+    print(tp_resp["sentences"])
+    if TEI_URL_BASE != "":  # using huggingface's text-embeddings-inference
+        eb_resp = await text_encode_TEI(tp_resp["sentences"])
+    else
+        eb_resp = await text_encode(tp_resp["sentences"])
+
     tasks = []
     if not eb_resp: # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
