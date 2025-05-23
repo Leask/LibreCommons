@@ -82,7 +82,9 @@ def load(_ds, meta_path):
     jsonl_files = get_all_jsonl_files(meta_path)
     logger.info(f"🔍 Found {len(jsonl_files)} JSONL files to process")
     total_processed = 0
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as executor:
+    thread_count = os.cpu_count()
+    logger.info(f"💻 Using {thread_count} threads to process files")
+    with ThreadPoolExecutor(max_workers=thread_count) as executor:
         futures = []
         for file_path in jsonl_files:
             futures.append(executor.submit(process_jsonl_file, file_path))

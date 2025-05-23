@@ -168,6 +168,7 @@ cython_debug/
 *.jsonl
 *.lock
 *.parquet
+/certs
 /temp
 /models/*
 !/models/.gitkeep

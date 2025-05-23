@@ -110,7 +110,7 @@ def get_table_name(dataset):
             head = 'ii'
         case 'pd12m':
             head = 'is'
-        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco' | 'ms_marco_embed':
+        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'ms_marco' | 'ms_marco_embed' | 'medpub':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -185,6 +185,40 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
                 f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
             ])
+        case 'medpub':
+            list_sql = [
+                f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                    id BIGSERIAL PRIMARY KEY,
+                    title VARCHAR NOT NULL,
+                    abstract VARCHAR NOT NULL DEFAULT '',
+                    journal VARCHAR NOT NULL DEFAULT '',
+                    authors JSONB NOT NULL DEFAULT '[]',
+                    isbn VARCHAR NOT NULL DEFAULT '',
+                    pub_date VARCHAR NOT NULL DEFAULT '',
+                    language VARCHAR NOT NULL DEFAULT '',
+                    country VARCHAR NOT NULL DEFAULT '',
+                    publication_types JSONB NOT NULL DEFAULT '[]',
+                    mesh_headings JSONB NOT NULL DEFAULT '[]',
+                    chemicals JSONB NOT NULL DEFAULT '[]',
+                    article_ids JSONB NOT NULL DEFAULT '[]',
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )""",
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} (abstract)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_pub_date_index ON {table_name} (pub_date)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_language_index ON {table_name} (language)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_country_index ON {table_name} (country)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_publication_types_index ON {table_name} USING gin(publication_types)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_mesh_headings_index ON {table_name} USING gin(mesh_headings)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_chemicals_index ON {table_name} USING gin(chemicals)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+            ]
         case 'arxiv':
             list_sql = [
                 # todo: disabled temporary by @Leask
