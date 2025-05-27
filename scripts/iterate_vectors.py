@@ -3,7 +3,7 @@ import sys
 import torch
 #project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #sys.path.insert(0, project_root)
-#from lib.psql import batch_insert
+from lib.psql import batch_insert
 #from sklearn.preprocessing import normalize
 
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,10 +54,17 @@ def main():
 
         records = []
         update_query = f"""UPDATE ms_marco_embed SET vector_mrl_2= %s WHERE id = %s"""
-        for idx, id in enumerate(idarray):
+        for idx, id_val in enumerate(idarray): # Renamed id to id_val to avoid conflict with built-in id
             vector = normalized_embeddings_256[idx]
-            records.append((vector.cpu().numpy(), id))
+            records.append((vector.cpu().numpy().tolist(), id_val)) # Convert numpy array to list for psycopg2
+        
         # update into vector_mrl_2
+        if records:
+            try:
+                batch_insert(sql=update_query, values=records)
+                print(f"Successfully updated {len(records)} records in this batch.")
+            except Exception as e:
+                print(f"Error during batch update: {e}")
  
         print(f"Processed {len(results)} rows in this batch. Total processed: {total_processed}")
         offset += batch_size
