@@ -1,7 +1,7 @@
 FROM paradedb/paradedb@sha256:788bbbbbc04f7989eba433813347bf11aeeb1b32b57905c6bab07364b3f8411d AS base
 
 # --- Pull vchord.so from vchord image ---
-FROM ghcr.io/tensorchord/vchord-postgres:pg17-v0.3.0 AS vchord
+FROM ghcr.io/tensorchord/vchord-postgres:pg17-v0.4.1 AS vchord
 
 # --- Back to main ---
 FROM base
