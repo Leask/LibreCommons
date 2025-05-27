@@ -2,6 +2,7 @@ import os
 import sys
 import torch
 import time
+import argparse
 #project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #sys.path.insert(0, project_root)
 #from sklearn.preprocessing import normalize
@@ -13,6 +14,10 @@ from lib.dataset import init as init_dataset
 from lib.psql import batch_insert
 
 def main():
+    parser = argparse.ArgumentParser(description="Update mlr256 vectors based on ID prefix.")
+    parser.add_argument("id_prefix", type=str, help="The prefix of the ID to filter records (e.g., '0', 'a').")
+    args = parser.parse_args()
+
     print("Initializing dataset connection...")
     ds = init_dataset('ms_marco_embed')
     table_name = ds.get_table_name()
@@ -27,7 +32,7 @@ def main():
     while True:
         query_sql = f"SELECT id, vector FROM {table_name} where vector_mrl_2 is NULL and left(id::text, 1) = %s LIMIT 5000;"
         try:
-            results = ds.query(query_sql)
+            results = ds.query(query_sql, (args.id_prefix,))
         except Exception as e:
             print(f"Error querying database: {e}")
             break
