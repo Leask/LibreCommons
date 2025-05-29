@@ -219,18 +219,6 @@ RULES = {
         'fields': map_meta_arxiv,
         's3_path': S3_PATH,
     },
-    'ms_marco_embed': {
-        'fields': {},
-        's3_path': S3_PATH,
-    },
-    'beir': {
-        'fields': {},
-        's3_path': S3_PATH,
-    },
-    'ms_marco_embed': {
-        'fields': {},
-        's3_path': S3_PATH,
-    },
     'workers': {
         'fields': {},
         's3_path': S3_PATH,
@@ -242,6 +230,14 @@ def map_field(set_name, meta, field, i2d=False, default=None):
     return meta.get((
         I2D_JSON if i2d else RULES[set_name]
     ).get(field, field), default)
+
+
+def init_benchmark(name, i2d=False):
+    if name is None:
+        raise Exception('Dataset name is required.')
+    dataset = get_dataset(name)
+    dataset.init_benchmark()
+    return dataset
 
 
 def init(name, i2d=False):

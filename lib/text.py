@@ -1,6 +1,7 @@
 from sentence_transformers import SentenceTransformer
 import nltk
 import re
+import torch
 
 # https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0
 # MODEL = 'Snowflake/snowflake-arctic-embed-l-v2.0'
@@ -45,13 +46,16 @@ def chunk(document, size=2048, overlap=1, join=True):
     return [' '.join(chunk) for chunk in chunks] if join else chunks
 
 
-def encode(chunks, query=False):
+def encode(chunks, query=False, mrl=0):
     init()
     resp = None
     if query:
-        resp = model.encode(chunks, prompt_name='query')
+        resp = model.encode(chunks, prompt_name='query', convert_to_tensor=True)
     else:
-        resp = model.encode(chunks)
+        resp = model.encode(chunks, convert_to_tensor=True)
+    if mrl > 0:
+        resp = resp[:, :mrl]
+        resp = torch.nn.functional.normalize(resp, p=2, dim=1)
     resp = resp.tolist()
     assert len(resp) == len(chunks), f"Length mismatch: {len(resp)} != {len(chunks)}"
     return resp

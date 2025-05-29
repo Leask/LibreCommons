@@ -49,7 +49,7 @@ def load_data(ds, beir_dataset_name):
             # If not, this might error or not behave as expected.
             # ds.query returns the cursor, result = ds.query(...); result.rowcount
             result = ds.execute(
-                f'INSERT INTO {tablename} (title, url, chunk_index, chunk_text) VALUES (%s, %s, %s, %s) ON CONFLICT (chunk_index) DO NOTHING',
+                f'INSERT INTO {tablename} (title, url, chunk_index, chunk_text) VALUES (%s, %s, %s, %s)',
                 (doc_data['title'], doc_data['url'], doc_data['chunk_index'], doc_data['chunk_text'])
             )
             if result and result.rowcount > 0:

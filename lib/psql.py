@@ -87,9 +87,13 @@ def vacuum_table(table_name, force=False):
         return execute(f'VACUUM {table_name}', log=True)
 
 
-def get_table_name(dataset):
+def get_table_name(dataset, is_benchmark=False):
     check_dataset(dataset)
     head, tail = '', ''
+    if is_benchmark:
+        head = 'bm'
+        return f'{head}_{dataset}' + (f'_{tail}' if tail else '')
+
     match dataset:
         case 'alpha':
             head = 'ii'
@@ -115,6 +119,35 @@ def truncate(dataset, force=False):
 
 def generate_empty_vector(dim=DIMENSION):
     return f"'{','.join(['0'] * dim)}'::vector"
+
+
+def init_benchmark(dataset):
+    table_name = get_table_name(dataset, is_benchmark=True)
+    result, list_sql = [], []
+    list_sql.extend([
+        f"""CREATE TABLE IF NOT EXISTS {table_name} (
+            id BIGSERIAL PRIMARY KEY,
+            title VARCHAR,
+            url VARCHAR,
+            chunk_index VARCHAR NOT NULL,
+            chunk_text VARCHAR NOT NULL,
+            vector_1 halfvec(768) DEFAULT NULL,
+            vector_2 halfvec(256) DEFAULT NULL,
+            vector_3 halfvec(128) DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""",
+        f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_1_null_index ON {table_name} (vector_1) WHERE vector_1 IS NULL;',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_2_null_index ON {table_name} (vector_2) WHERE vector_2 IS NULL;',
+        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_3_null_index ON {table_name} (vector_3) WHERE vector_3 IS NULL;'
+    ])
+    for sql in list_sql:
+        res = execute(sql)
+        result.append(res)
+        if GlobalConfig.DEBUG:
+            print(f'Init: {sql} => {res.statusmessage}')
+    return result
 
 
 def init(dataset):
@@ -153,7 +186,7 @@ def init(dataset):
                 )""",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index ON {table_name} (source_id)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
-                f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, title, chunk_text) WITH (key_field='id')",
+                #f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, title, chunk_text) WITH (key_field='id')",
                 f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_source_index ON {table_name} (source_id, chunk_index)',
                 #f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
                 #    [build.internal]
@@ -161,32 +194,8 @@ def init(dataset):
                 #    build_threads = 6
                 #    spherical_centroids = true
                 #$$)""",
-                f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
+                #f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
                 #f"SELECT vchordrq_prewarm('{table_name}_vector_index')"
-            ])
-        case 'ms_marco_embed':
-            list_sql.extend([
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    title VARCHAR,
-                    url VARCHAR,
-                    snapshot VARCHAR,
-                    source_id BIGINT NOT NULL,
-                    chunk_index BIGINT NOT NULL,
-                    chunk_text VARCHAR NOT NULL,
-                    vector halfvec(768) DEFAULT NULL,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index ON {table_name} (source_id)',
-                f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
-                f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, chunk_text) WITH (key_field='id')",
-                #f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
-                #    [build.internal]
-                #    lists = [11000]
-                #    build_threads = 4
-                #    spherical_centroids = true
-                #$$)""",
             ])
         case 'arxiv':
             list_sql = [
@@ -497,8 +506,14 @@ def get_dataset(dataset):
     def init_instant():
         return init(dataset)
 
+    def init_bm():
+        return init_benchmark(dataset)
+
     def get_table_name_instant():
         return get_table_name(dataset)
+
+    def get_table_name_bm():
+        return get_table_name(dataset, is_benchmark=True)
 
     def url_exists_instant(url):
         return url_exists(dataset, url)
@@ -530,8 +545,10 @@ def get_dataset(dataset):
 
     ds.execute = execute_instant
     ds.init = init_instant
+    ds.init_benchmark = init_bm
     ds.exists = exists
     ds.get_table_name = get_table_name_instant
+    ds.get_table_name_benchmark = get_table_name_bm
     ds.get_unprocessed = get_unprocessed_instant
     ds.insert = insert_instant
     ds.truncate = truncate_instant
