@@ -49,63 +49,68 @@ def search_embedding(query, top_k=100, mrl=0):
     e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
     return e_res
 
-dataset = ir_datasets.load(dataset_name)
-dev_dataset = ir_datasets.load(dev_dataset_name)
+def benchmark():
+    global ds, tablename
+    dataset = ir_datasets.load(dataset_name)
+    dev_dataset = ir_datasets.load(dev_dataset_name)
 
-print("Initializing dataset connection...")
-ds = init_benchmark(f"{short_name}_embed")
-tablename = ds.get_table_name_benchmark()
-print(f"Target table: {tablename}")
-
-
-# --- 2. 获取Qrels (相关性判断) ---
-# qrels是 (query_id, doc_id, relevance, iteration) 的元组列表/迭代器
-# BEIR数据集的relevance通常是 >0 的值表示相关。
-# 例如，NFCorpus的relevance可能是1, 2, 3。
-# ir_measures 的 R(rel=X) 中的 X 表示最低相关等级。
-# R(rel=1) 表示所有relevance >= 1的文档都被视为相关。
-qrels = list(dev_dataset.qrels_iter())
-
-print(f"加载了 {len(qrels)} 条相关性判断 (qrels)。")
-if not qrels:
-    print("错误：未能加载qrels，无法进行评估。")
-    exit()
-
-# --- 3. 准备你的系统运行结果 (Run File) ---
-# 这是你需要用你的IR系统实际生成的部分。
-# 运行结果应该是一个 (query_id, doc_id, score) 的元组列表/迭代器。
-# score 越高表示越相关。ir_measures会根据score排序来确定rank。
-run = []
-bgereranked_run = []
-queries_for_run = list(dev_dataset.queries_iter()) # 获取所有查询
-
-num_queries_to_simulate = len(queries_for_run)
-
-for query_obj in queries_for_run[:num_queries_to_simulate]:
-    query_id = query_obj.query_id
-    query_text = query_obj.text
-    results = search_embedding(query_text, top_k=100, mrl=128)
-
-    for r in results:
-        run.append(ScoredDoc(query_id, r["chunk_index"], r["similarity"]))
-
-if not run:
-    print("错误：未能生成虚拟运行结果。")
-    exit()
-print(f"{len(run)} results ，{num_queries_to_simulate} queries")
+    print("Initializing dataset connection...")
+    ds = init_benchmark(f"{short_name}_embed")
+    tablename = ds.get_table_name_benchmark()
+    print(f"Target table: {tablename}")
 
 
-# --- 4. 定义你想要计算的Recall指标 (以及其他常用指标) ---
-metrics = [
-    R(rel=1)@100,   # Recall at 100
-    nDCG@10         # Normalized Discounted Cumulative Gain at 10 (默认使用qrels中的原始relevance值)
-]
+    # --- 2. 获取Qrels (相关性判断) ---
+    # qrels是 (query_id, doc_id, relevance, iteration) 的元组列表/迭代器
+    # BEIR数据集的relevance通常是 >0 的值表示相关。
+    # 例如，NFCorpus的relevance可能是1, 2, 3。
+    # ir_measures 的 R(rel=X) 中的 X 表示最低相关等级。
+    # R(rel=1) 表示所有relevance >= 1的文档都被视为相关。
+    qrels = list(dev_dataset.qrels_iter())
 
-# --- 5. 使用 ir_measures 计算指标 ---
-print("正在计算评估指标...")
-# calc_aggregate 会计算每个查询的指标，然后取平均值（或其他聚合方式）
-aggregated_results = ir_measures.calc_aggregate(metrics, qrels, run)
+    print(f"加载了 {len(qrels)} 条相关性判断 (qrels)。")
+    if not qrels:
+        print("错误：未能加载qrels，无法进行评估。")
+        exit()
 
-print(f"\n--- 评估结果 ({dataset_name}) ---")
-for metric, value in aggregated_results.items():
-    print(f"{str(metric):<20}: {value:.4f}")
+    # --- 3. 准备你的系统运行结果 (Run File) ---
+    # 这是你需要用你的IR系统实际生成的部分。
+    # 运行结果应该是一个 (query_id, doc_id, score) 的元组列表/迭代器。
+    # score 越高表示越相关。ir_measures会根据score排序来确定rank。
+    run = []
+    bgereranked_run = []
+    queries_for_run = list(dev_dataset.queries_iter()) # 获取所有查询
+
+    num_queries_to_simulate = len(queries_for_run)
+
+    for query_obj in queries_for_run[:num_queries_to_simulate]:
+        query_id = query_obj.query_id
+        query_text = query_obj.text
+        results = search_embedding(query_text, top_k=100, mrl=128)
+
+        for r in results:
+            run.append(ScoredDoc(query_id, r["chunk_index"], r["similarity"]))
+
+    if not run:
+        print("错误：未能生成虚拟运行结果。")
+        exit()
+    print(f"{len(run)} results ，{num_queries_to_simulate} queries")
+
+
+    # --- 4. 定义你想要计算的Recall指标 (以及其他常用指标) ---
+    metrics = [
+        R(rel=1)@100,   # Recall at 100
+        nDCG@10         # Normalized Discounted Cumulative Gain at 10 (默认使用qrels中的原始relevance值)
+    ]
+
+    # --- 5. 使用 ir_measures 计算指标 ---
+    print("正在计算评估指标...")
+    # calc_aggregate 会计算每个查询的指标，然后取平均值（或其他聚合方式）
+    aggregated_results = ir_measures.calc_aggregate(metrics, qrels, run)
+
+    print(f"\n--- 评估结果 ({dataset_name}) ---")
+    for metric, value in aggregated_results.items():
+        print(f"{str(metric):<20}: {value:.4f}")
+
+    if __name__ == "__main__":
+        benchmark()
