@@ -12,7 +12,7 @@ from lib.dataset import init_benchmark
 from lib.text import encode as encode_text
 
 short_name = "arguana"
-dataset_name = f"beir/{short_name}"
+#dataset_name = f"beir/{short_name}"
 dev_dataset_name = f"beir/{short_name}"
 
 def search_embedding(query, top_k=100, mrl=0):
@@ -51,7 +51,7 @@ def search_embedding(query, top_k=100, mrl=0):
 
 def benchmark():
     global ds, tablename
-    dataset = ir_datasets.load(dataset_name)
+    #dataset = ir_datasets.load(dataset_name)
     dev_dataset = ir_datasets.load(dev_dataset_name)
 
     print("Initializing dataset connection...")
@@ -112,5 +112,5 @@ def benchmark():
     for metric, value in aggregated_results.items():
         print(f"{str(metric):<20}: {value:.4f}")
 
-    if __name__ == "__main__":
-        benchmark()
+if __name__ == "__main__":
+    benchmark()
