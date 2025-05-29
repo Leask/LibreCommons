@@ -11,10 +11,6 @@ sys.path.insert(0, project_root)
 from lib.dataset import init_benchmark
 from lib.text import encode as encode_text
 
-short_name = "arguana"
-#dataset_name = f"beir/{short_name}"
-dev_dataset_name = f"beir/{short_name}"
-
 def search_embedding(query, top_k=100, mrl=0):
     # Embedding phrases
     tablename = ds.get_table_name_benchmark()
@@ -49,12 +45,11 @@ def search_embedding(query, top_k=100, mrl=0):
     e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
     return e_res
 
-def benchmark():
+def benchmark(dev_dataset_name, short_name):
     global ds, tablename
-    #dataset = ir_datasets.load(dataset_name)
     dev_dataset = ir_datasets.load(dev_dataset_name)
 
-    print("Initializing dataset connection...")
+    print(f"Initializing dataset connection for: {dev_dataset_name} (short name: {short_name})")
     ds = init_benchmark(f"{short_name}_embed")
     tablename = ds.get_table_name_benchmark()
     print(f"Target table: {tablename}")
@@ -108,9 +103,23 @@ def benchmark():
     # calc_aggregate 会计算每个查询的指标，然后取平均值（或其他聚合方式）
     aggregated_results = ir_measures.calc_aggregate(metrics, qrels, run)
 
-    print(f"\n--- 评估结果 ({dataset_name}) ---")
+    print(f"\n--- 评估结果 ({dev_dataset_name}) ---")
     for metric, value in aggregated_results.items():
         print(f"{str(metric):<20}: {value:.4f}")
 
 if __name__ == "__main__":
-    benchmark()
+    parser = argparse.ArgumentParser(description="Run recall benchmark for a given BEIR dataset.")
+    parser.add_argument("dev_dataset_name", type=str, help="Name of the development dataset (e.g., 'beir/quora' or 'beir/quora/test').")
+    args = parser.parse_args()
+
+    # Extract short_name (e.g., "quora" from "beir/quora" or "beir/quora/test")
+    parts = args.dev_dataset_name.split('/')
+    if len(parts) > 1:
+        short_name_extracted = parts[1]
+    else:
+        # Fallback or error if the format is unexpected, though ir_datasets might handle it.
+        # For now, let's assume the format "beir/dataset_name" or "beir/dataset_name/subset"
+        print(f"Warning: Could not reliably extract short_name from '{args.dev_dataset_name}'. Using the full name.")
+        short_name_extracted = args.dev_dataset_name
+
+    benchmark(args.dev_dataset_name, short_name_extracted)
