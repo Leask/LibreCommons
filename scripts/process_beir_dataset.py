@@ -32,8 +32,10 @@ def load_data(ds, beir_dataset_name):
     for doc in dataset.docs_iter():
         title = getattr(doc, 'title', "")
         url = getattr(doc, 'url', "")
+        text = getattr(doc, 'text', "")
         # Using doc.doc_id as chunk_index and doc.text as chunk_text
-        docs_to_insert.append({'title': title, 'url': url, 'chunk_index': doc.doc_id, 'chunk_text': doc.text})
+        if text != "":
+            docs_to_insert.append({'title': title, 'url': url, 'chunk_index': doc.doc_id, 'chunk_text': text})
 
     if not docs_to_insert:
         print("No documents found in the dataset to load.")
@@ -150,7 +152,7 @@ def main():
     
     # Sanitize dataset name for use as an internal key (e.g. replace '/' with '_')
     # This key is used by init_benchmark, often forming part of the table name.
-    internal_dataset_key = args.beir_dataset_name.replace('/', '_') + "_embed"
+    internal_dataset_key = args.beir_dataset_name.replace('/', '_').replace('-', '_') + "_embed"
 
     print(f"Initializing dataset connection for internal key: {internal_dataset_key}")
     try:

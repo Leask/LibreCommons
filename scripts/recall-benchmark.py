@@ -45,11 +45,12 @@ def search_embedding(query, top_k=100, mrl=0):
     e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
     return e_res
 
-def benchmark(dev_dataset_name, short_name):
+def benchmark(dataset_name, short_name, mrl):
     global ds, tablename
-    dev_dataset = ir_datasets.load(dev_dataset_name)
+    dev_dataset = ir_datasets.load(dataset_name)
 
-    print(f"Initializing dataset connection for: {dev_dataset_name} (short name: {short_name})")
+    print(f"Initializing dataset connection for: {dataset_name} (short name: {short_name})")
+    short_name = short_name.replace('/', '_').replace('-', '_')
     ds = init_benchmark(f"{short_name}_embed")
     tablename = ds.get_table_name_benchmark()
     print(f"Target table: {tablename}")
@@ -73,7 +74,6 @@ def benchmark(dev_dataset_name, short_name):
     # 运行结果应该是一个 (query_id, doc_id, score) 的元组列表/迭代器。
     # score 越高表示越相关。ir_measures会根据score排序来确定rank。
     run = []
-    bgereranked_run = []
     queries_for_run = list(dev_dataset.queries_iter()) # 获取所有查询
 
     num_queries_to_simulate = len(queries_for_run)
@@ -81,7 +81,7 @@ def benchmark(dev_dataset_name, short_name):
     for query_obj in queries_for_run[:num_queries_to_simulate]:
         query_id = query_obj.query_id
         query_text = query_obj.text
-        results = search_embedding(query_text, top_k=100, mrl=128)
+        results = search_embedding(query_text, top_k=100, mrl=mrl)
 
         for r in results:
             run.append(ScoredDoc(query_id, r["chunk_index"], r["similarity"]))
@@ -103,23 +103,24 @@ def benchmark(dev_dataset_name, short_name):
     # calc_aggregate 会计算每个查询的指标，然后取平均值（或其他聚合方式）
     aggregated_results = ir_measures.calc_aggregate(metrics, qrels, run)
 
-    print(f"\n--- 评估结果 ({dev_dataset_name}) ---")
+    print(f"\n--- 评估结果 ({dataset_name}) ---")
     for metric, value in aggregated_results.items():
         print(f"{str(metric):<20}: {value:.4f}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run recall benchmark for a given BEIR dataset.")
-    parser.add_argument("dev_dataset_name", type=str, help="Name of the development dataset (e.g., 'beir/quora' or 'beir/quora/test').")
+    parser.add_argument("dataset_name", type=str, help="Name of the dataset (e.g., 'beir/quora' or 'beir/quora/test').")
+    parser.add_argument("mrl", type=int, help="mrl vector.  0/256/128, 0 is the full vector")
     args = parser.parse_args()
 
     # Extract short_name (e.g., "quora" from "beir/quora" or "beir/quora/test")
-    parts = args.dev_dataset_name.split('/')
+    parts = args.dataset_name.split('/')
     if len(parts) > 1:
         short_name_extracted = parts[1]
     else:
         # Fallback or error if the format is unexpected, though ir_datasets might handle it.
         # For now, let's assume the format "beir/dataset_name" or "beir/dataset_name/subset"
-        print(f"Warning: Could not reliably extract short_name from '{args.dev_dataset_name}'. Using the full name.")
-        short_name_extracted = args.dev_dataset_name
+        print(f"Warning: Could not reliably extract short_name from '{args.dataset_name}'. Using the full name.")
+        short_name_extracted = args.dataset_name
 
-    benchmark(args.dev_dataset_name, short_name_extracted)
+    benchmark(args.dataset_name, short_name_extracted, args.mrl)
