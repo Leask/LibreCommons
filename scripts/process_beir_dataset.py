@@ -236,6 +236,8 @@ def main():
     parser = argparse.ArgumentParser(description="Load a BEIR dataset into PostgreSQL and generate text embeddings.")
     parser.add_argument("beir_dataset_name", type=str, 
                         help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
+    parser.add_argument("--use-multi-vectors", action="store_true",
+                        help="Use multi-vector embeddings instead of single vector embeddings.")
     args = parser.parse_args()
 
     full_beir_dataset_name = f"beir/{args.beir_dataset_name}"
@@ -261,8 +263,12 @@ def main():
 
     # Step 2: Generate embeddings and update the database table
     print(f"\n--- Starting Vector Update Phase for {internal_dataset_key} ---")
-    #update_vectors(ds)
-    update_multi_vectors(ds)
+    if args.use_multi_vectors:
+        print("Using multi-vector update process.")
+        update_multi_vectors(ds)
+    else:
+        print("Using single-vector update process.")
+        update_vectors(ds)
 
     print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
 
