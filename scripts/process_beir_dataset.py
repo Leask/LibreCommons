@@ -4,6 +4,7 @@ import ir_datasets
 import torch
 import time
 import argparse
+import numpy as np
 
 # Setup project root
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +14,8 @@ sys.path.insert(0, project_root)
 from lib.dataset import init_benchmark
 from lib.text import encode as encode_text
 from lib.psql import batch_insert
+
+colbert_model = None
 
 def load_data(ds, beir_dataset_name):
     """
@@ -142,6 +145,93 @@ def update_vectors(ds):
     print(f"Finished updating vectors. Total records fetched for processing: {total_processed_records}. Total records updated with vectors: {total_updated_records}.")
 
 
+def update_multi_vectors(ds):
+    """
+    Generates embeddings for records in the table where vector_1 is NULL and updates them.
+    """
+
+    global colbert_model
+
+    if not colbert_model:
+        from pylate import models
+        colbert_model = models.ColBERT(
+                model_name_or_path="/data1/models/Reason-ModernColBERT/",
+        )
+        colbert_model.to("cuda")
+    print(colbert_model)
+
+    tablename = ds.get_table_name_benchmark()
+    print(f"Starting vector update process for table: {tablename}")
+
+    batch_fetch_size = 1000  # How many records to fetch from DB at a time
+    total_processed_records = 0
+    total_updated_records = 0
+
+    while True:
+        query_sql = f"SELECT id, chunk_text FROM {tablename} WHERE vector_1 IS NULL LIMIT {batch_fetch_size};"
+        try:
+            results = ds.query(query_sql)
+        except Exception as e:
+            print(f"Error querying database for records to update: {e}")
+            break
+
+        if not results:
+            print("No more records to process for vector generation.")
+            break
+        
+        current_batch_size = len(results)
+        total_processed_records += current_batch_size
+        print(f"Processing a batch of {current_batch_size} records for vector generation...")
+
+        records_to_update = []
+        update_query = f"""UPDATE {tablename} SET vector_1=%s WHERE id = %s"""
+
+        for row_index, row in enumerate(results):
+            id_val = row.get('id')
+            chunk_text = row.get('chunk_text')
+
+            if chunk_text is None or not chunk_text.strip():
+                print(f"Skipping record ID {id_val} due to empty or missing chunk_text.")
+                continue
+
+            try:
+
+                emb = colbert_model.encode(chunk_text, is_query=False)
+                emb = emb.astype(np.float16)
+                print(emb.shape)
+                emb_array = []
+                for npitem in emb:
+                    emb_array.append(npitem)
+
+                # encode_text expects a list of texts and returns a list of embeddings
+                #emb_list = encode_text([chunk_text], query=False, mrl=0)
+                #if not emb_list or not emb_list[0]:
+                #    print(f"Failed to generate embedding for ID {id_val}. Skipping.")
+                #    continue
+                #full_embedding = emb_list[0]
+                #embtensor = torch.tensor([full_embedding]) # Wrap in list to make it 2D for tensor operations
+
+                records_to_update.append((emb_array, id_val))
+            except Exception as e:
+                print(f"Error encoding text or preparing embeddings for ID {id_val}: {e}")
+
+        if records_to_update:
+            try:
+                start_time = time.time()
+                batch_insert(sql=update_query, values=records_to_update) # batch_insert is from lib.psql
+                duration = time.time() - start_time
+                total_updated_records += len(records_to_update)
+                print(f"Successfully updated vectors for {len(records_to_update)} records in this batch. Time: {duration:.2f}s")
+            except Exception as e:
+                print(f"Error during batch vector update: {e}")
+        else:
+            if current_batch_size > 0 :
+                 print(f"No records in the current batch of {current_batch_size} required an update or could be processed.")
+
+
+    print(f"Finished updating vectors. Total records fetched for processing: {total_processed_records}. Total records updated with vectors: {total_updated_records}.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Load a BEIR dataset into PostgreSQL and generate text embeddings.")
     parser.add_argument("beir_dataset_name", type=str, 
@@ -157,7 +247,7 @@ def main():
     print(f"Initializing dataset connection for internal key: {internal_dataset_key}")
     try:
         # init_benchmark should handle table creation/verification.
-        ds = init_benchmark(internal_dataset_key)
+        ds = init_benchmark(internal_dataset_key, db_type="multi_vec")
         # Ensure the table exists and necessary extensions like vector are enabled.
         # ds.ensure_vector_extension() # This might be called within init_benchmark or globally.
                                    # Assuming init_benchmark handles necessary setup.
@@ -167,13 +257,16 @@ def main():
 
     # Step 1: Load data from BEIR dataset and insert into the database
     print(f"\n--- Starting Data Loading Phase for {full_beir_dataset_name} ---")
-    load_data(ds, full_beir_dataset_name)
+    #load_data(ds, full_beir_dataset_name)
 
     # Step 2: Generate embeddings and update the database table
     print(f"\n--- Starting Vector Update Phase for {internal_dataset_key} ---")
-    update_vectors(ds)
+    #update_vectors(ds)
+    update_multi_vectors(ds)
 
     print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
+
+
 
 if __name__ == "__main__":
     main()
