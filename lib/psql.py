@@ -121,27 +121,43 @@ def generate_empty_vector(dim=DIMENSION):
     return f"'{','.join(['0'] * dim)}'::vector"
 
 
-def init_benchmark(dataset):
+def init_benchmark(dataset, db_type="vec"):
     table_name = get_table_name(dataset, is_benchmark=True)
     result, list_sql = [], []
-    list_sql.extend([
-        f"""CREATE TABLE IF NOT EXISTS {table_name} (
-            id BIGSERIAL PRIMARY KEY,
-            title VARCHAR,
-            url VARCHAR,
-            chunk_index VARCHAR NOT NULL,
-            chunk_text VARCHAR NOT NULL,
-            vector_1 halfvec(768) DEFAULT NULL,
-            vector_2 halfvec(256) DEFAULT NULL,
-            vector_3 halfvec(128) DEFAULT NULL,
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )""",
-        f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_1_null_index ON {table_name} (vector_1) WHERE vector_1 IS NULL;',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_2_null_index ON {table_name} (vector_2) WHERE vector_2 IS NULL;',
-        f'CREATE INDEX IF NOT EXISTS {table_name}_vector_3_null_index ON {table_name} (vector_3) WHERE vector_3 IS NULL;'
-    ])
+    if db_type == "vec":
+        list_sql.extend([
+            f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                id BIGSERIAL PRIMARY KEY,
+                title VARCHAR,
+                url VARCHAR,
+                chunk_index VARCHAR NOT NULL,
+                chunk_text VARCHAR NOT NULL,
+                vector_1 halfvec(768) DEFAULT NULL,
+                vector_2 halfvec(256) DEFAULT NULL,
+                vector_3 halfvec(128) DEFAULT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""",
+            f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_1_null_index ON {table_name} (vector_1) WHERE vector_1 IS NULL;',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_2_null_index ON {table_name} (vector_2) WHERE vector_2 IS NULL;',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_3_null_index ON {table_name} (vector_3) WHERE vector_3 IS NULL;'
+        ])
+    elif db_type == "multi_vec":
+        list_sql.extend([
+            f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                id BIGSERIAL PRIMARY KEY,
+                title VARCHAR,
+                url VARCHAR,
+                chunk_index VARCHAR NOT NULL,
+                chunk_text VARCHAR NOT NULL,
+                vector_1 halfvec(128)[] DEFAULT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""",
+            f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
+            f'CREATE INDEX IF NOT EXISTS {table_name}_vector_1_null_index ON {table_name} (vector_1) WHERE vector_1 IS NULL;',
+        ])
     for sql in list_sql:
         res = execute(sql)
         result.append(res)
@@ -506,8 +522,8 @@ def get_dataset(dataset):
     def init_instant():
         return init(dataset)
 
-    def init_bm():
-        return init_benchmark(dataset)
+    def init_bm(db_type="vec"):
+        return init_benchmark(dataset, db_type=db_type)
 
     def get_table_name_instant():
         return get_table_name(dataset)

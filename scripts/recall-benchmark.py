@@ -5,11 +5,62 @@ import ir_datasets
 import ir_measures
 from ir_measures import ScoredDoc
 from ir_measures import R, MAP, P, nDCG
+import numpy as np
 
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
 from lib.dataset import init_benchmark
 from lib.text import encode as encode_text
+
+colbert_model = None
+
+def search_embedding_multi_vec(query, top_k=100):
+
+    global colbert_model
+    if not colbert_model:
+        from pylate import models
+        colbert_model = models.ColBERT(
+                model_name_or_path="/data1/models/Reason-ModernColBERT/",
+        )
+        colbert_model.to("cuda")
+        print(colbert_model)
+
+    # Embedding phrases
+    tablename = ds.get_table_name_benchmark()
+    print("> Embedding phrases...")
+    #eb_resp = encode_text([query], query=True, mrl=mrl)
+
+    query_vector = colbert_model.encode(query, is_query=True)
+    query_vector = query_vector.astype(np.float16)
+    e = []
+    for v in query_vector:
+        e.append(v)
+
+    vector_field = "vector_1"
+
+    # Embedding phrases search
+    print("> Embedding vector search...")
+    e_res = []
+    #for e in eb_resp:
+    e_res.append(ds.query(
+        f"""SELECT chunk_index, chunk_text,
+        ({vector_field} @# %s::vector[]) as distance,
+        ((2 - ({vector_field} @# %s::vector[])) / 2) as similarity
+        FROM {tablename} order by ({vector_field} @# %s::vector[]) ASC OFFSET %s LIMIT %s""",
+        (e, e, e, 0, top_k)
+    ))
+
+    # Unique embedding phrases search results
+    unique_e_res = {}
+    for result_set in e_res:
+        for row in result_set:
+            result_id = row['chunk_index']
+            result_distance = row['distance']
+            if result_id not in unique_e_res or result_distance < unique_e_res[result_id]['distance']:
+                unique_e_res[result_id] = row
+    e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
+    return e_res
+
 
 def search_embedding(query, top_k=100, mrl=0):
     # Embedding phrases
@@ -45,13 +96,13 @@ def search_embedding(query, top_k=100, mrl=0):
     e_res = sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
     return e_res
 
-def benchmark(dataset_name, short_name, mrl):
+def benchmark(dataset_name, short_name, mrl, db_type="vec"):
     global ds, tablename
     dev_dataset = ir_datasets.load(dataset_name)
 
     print(f"Initializing dataset connection for: {dataset_name} (short name: {short_name})")
     short_name = short_name.replace('/', '_').replace('-', '_')
-    ds = init_benchmark(f"{short_name}_embed")
+    ds = init_benchmark(f"{short_name}_embed", db_type=db_type)
     tablename = ds.get_table_name_benchmark()
     print(f"Target table: {tablename}")
 
@@ -80,11 +131,15 @@ def benchmark(dataset_name, short_name, mrl):
 
     for query_obj in queries_for_run[:num_queries_to_simulate]:
         query_id = query_obj.query_id
-        query_text = query_obj.text
-        results = search_embedding(query_text, top_k=100, mrl=mrl)
+        if hasattr(query_obj, 'text'):
+            query_text = query_obj.text
+            if db_type == "vec":
+                results = search_embedding(query_text, top_k=100, mrl=mrl)
+            else:
+                results = search_embedding_multi_vec(query_text, top_k=100)
 
-        for r in results:
-            run.append(ScoredDoc(query_id, r["chunk_index"], r["similarity"]))
+            for r in results:
+                run.append(ScoredDoc(query_id, r["chunk_index"], r["similarity"]))
 
     if not run:
         print("错误：未能生成虚拟运行结果。")
@@ -111,6 +166,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run recall benchmark for a given BEIR dataset.")
     parser.add_argument("dataset_name", type=str, help="Name of the dataset (e.g., 'beir/quora' or 'beir/quora/test').")
     parser.add_argument("mrl", type=int, help="mrl vector.  0/256/128, 0 is the full vector")
+    parser.add_argument("--use-multi-vectors", action="store_true",
+                        help="Use multi-vector embeddings instead of single vector embeddings.")
     args = parser.parse_args()
 
     # Extract short_name (e.g., "quora" from "beir/quora" or "beir/quora/test")
@@ -123,4 +180,7 @@ if __name__ == "__main__":
         print(f"Warning: Could not reliably extract short_name from '{args.dataset_name}'. Using the full name.")
         short_name_extracted = args.dataset_name
 
-    benchmark(args.dataset_name, short_name_extracted, args.mrl)
+    if args.use_multi_vectors:
+        benchmark(args.dataset_name, short_name_extracted, args.mrl, db_type="multi_vec")
+    else:
+        benchmark(args.dataset_name, short_name_extracted, args.mrl, db_type="vec")

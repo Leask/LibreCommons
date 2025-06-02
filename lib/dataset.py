@@ -232,11 +232,11 @@ def map_field(set_name, meta, field, i2d=False, default=None):
     ).get(field, field), default)
 
 
-def init_benchmark(name, i2d=False):
+def init_benchmark(name, db_type="vec"):
     if name is None:
         raise Exception('Dataset name is required.')
     dataset = get_dataset(name)
-    dataset.init_benchmark()
+    dataset.init_benchmark(db_type=db_type)
     return dataset
 
 

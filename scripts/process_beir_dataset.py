@@ -249,7 +249,11 @@ def main():
     print(f"Initializing dataset connection for internal key: {internal_dataset_key}")
     try:
         # init_benchmark should handle table creation/verification.
-        ds = init_benchmark(internal_dataset_key, db_type="multi_vec")
+        if args.use_multi_vectors:
+            ds = init_benchmark(internal_dataset_key, db_type="multi_vec")
+        else:
+            ds = init_benchmark(internal_dataset_key)
+
         # Ensure the table exists and necessary extensions like vector are enabled.
         # ds.ensure_vector_extension() # This might be called within init_benchmark or globally.
                                    # Assuming init_benchmark handles necessary setup.
@@ -271,7 +275,6 @@ def main():
         update_vectors(ds)
 
     print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
-
 
 
 if __name__ == "__main__":
