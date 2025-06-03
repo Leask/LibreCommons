@@ -1,0 +1,17 @@
+magic-pdf[full]
+accelerate
+sentence-transformers
+pillow
+requests
+nltk
+sqlalchemy
+boto3
+pg8000
+psycopg2-binary
+py-cpuinfo
+tqdm
+huggingface_hub
+PySocks
+pgvector
+urllib3[socks]
+flask
