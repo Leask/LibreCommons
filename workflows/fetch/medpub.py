@@ -1,3 +1,4 @@
+from pymysql import DATE
 from lib.s3 import get_address_by_key as _get_address_by_key, get_url_by_key as _get_url_by_key
 from lib.psql import batch_insert
 import os
@@ -34,6 +35,13 @@ def check_buffer(force=False):
         AND origin_storage_id_pdf != %s
         """
         batch_insert(sql, buffer)
+        sql = f"""
+        UPDATE ts_medpub
+        SET tags = array_append(tags, %s)
+        WHERE article_ids @> %s
+        AND NOT tags @> ARRAY[%s]
+        """
+        batch_insert(sql, [['oa', x[1], 'oa'] for x in buffer])
         print(f'✅ Update {len(buffer)} records')
         buffer = []
 
