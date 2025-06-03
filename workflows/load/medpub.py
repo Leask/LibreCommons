@@ -107,38 +107,24 @@ def parse_pubmed_article(article_elem: ET.Element) -> Dict[str, Any]:
     # ArticleIdList
     article_id_list_elem = article_elem.find('./PubmedData/ArticleIdList')
     article_id_list = []
+    pmcid = None
     if article_id_list_elem is not None:
         for aid in article_id_list_elem.findall('ArticleId'):
+            if aid.attrib.get('IdType') == 'pmc':
+                pmcid = aid.text
             article_id_list.append({
                 'IdType': aid.attrib.get('IdType'),
                 'Value': aid.text
             })
     # Merge Result
-    # result = {
-    #     'id': pmid,
-    #     'title': article_title,
-    #     'abstract': abstract,
-    #     'journal': journal,
-    #     'authors': author_names,
-    #     'issn': issn,
-    #     'pub_date': pub_date,
-    #     'language': language,
-    #     'country': country,
-    #     'publication_types': publication_types,
-    #     'mesh_headings': mesh_list,
-    #     'chemicals': chemical_list,
-    #     'article_ids': article_id_list,
-    # }
     result = [
         pmid, article_title or '', abstract or '', journal or '',
         Jsonb(author_names or []), issn or '', pub_date or '', language or '',
         country or '', Jsonb(publication_types or []), Jsonb(mesh_list or []),
-        Jsonb(chemical_list or []), Jsonb(article_id_list or []),
+        Jsonb(chemical_list or []), Jsonb(article_id_list or []), pmcid or ''
     ]
     # Preview
-    logger.info(f'🌟 PMID: {pmid}')
-    # logger.info(f'--- Article PMID: {pmid} ---')
-    # logger.info(json.dumps(result, ensure_ascii=False, indent=2))
+    logger.info(f'🌟 PMID: {pmid}, PMCID: {pmcid}')
     return result
 
 

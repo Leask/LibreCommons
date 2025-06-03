@@ -18,16 +18,16 @@ def get_key_by_address(s3_key):
     return s3_key[5:][s3_key[5:].index('/') + 1:]
 
 
-def get_address_by_key(s3_key):
-    return f's3://{S3_BUCKET}/{s3_key}'
+def get_address_by_key(s3_key, REDACTED):
+    return f's3://{bucket}/{s3_key}'
 
 
 def ensure_key(s3_key):
     return get_key_by_address(s3_key) if s3_key.startswith('s3://') else s3_key
 
 
-def get_url_by_key(s3_key):
-    return f'https://s3.jhuo.ca/{S3_BUCKET}/{ensure_key(s3_key)}'
+def get_url_by_key(s3_key, REDACTED):
+    return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
 
 
 def download_file(s3_key, filename=None, log=False, parse_json=False):

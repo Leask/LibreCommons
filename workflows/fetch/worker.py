@@ -1,3 +1,4 @@
+from .medpub import fetch_txt, fetch_pdf, fetch_tar
 from lib.config import GlobalConfig
 from lib.coordination import heartbeat
 from lib.dataset import init
@@ -117,7 +118,7 @@ def download_data(args) -> dict:
     return {'meta_items': results}
 
 
-def run(name):
+def run(name, file_path, source = None):
     global buffer, dataset_name, ds
     limit, i = 0, 0
     dataset_name = name
@@ -126,6 +127,18 @@ def run(name):
     except Exception as e:
         print(f"❌ Unable to init src-dataset: {dataset_name}. Error: {e}")
         sys.exit(1)
+    match name:
+        case 'medpub':
+            assert file_path is not None, "Raw data path is required"
+            match source:
+                case 'txt':
+                    return fetch_txt(ds, file_path)
+                case 'pdf':
+                    return fetch_pdf(ds, file_path)
+                case 'tar':
+                    return fetch_tar(ds, file_path)
+                case _:
+                    raise ValueError(f'Unsupported source: {source}')
     meta_items = get_unprocessed(name)
     while len(meta_items) > 0:
         should_break = False

@@ -39,6 +39,7 @@ atexit.register(cleanup)
 def run_workflow(
         workflow_name: str,
         dataset_name: str,
+        source: str = None,
         path: str = None,
         force: bool = False,
         input: str = None,
@@ -48,7 +49,7 @@ def run_workflow(
         case 'load':
             run_load_worker(dataset_name, path)
         case 'fetch':
-            run_fetch_worker(dataset_name)
+            run_fetch_worker(dataset_name, path, source)
         case 'embed_text':
             run_embed_text_worker(dataset_name)
         case 'embed_image':
@@ -120,8 +121,8 @@ Demo:
     )
 
     parser.add_argument(
-        '-lq', '--lite-query',
-        help='lite query: topic',
+        '-s', '--source',
+        help='source: txt, pdf, tar, etc.',
         type=str,
         required=False
     )
@@ -194,8 +195,8 @@ def main() -> Optional[int]:
         if args.workflow:
             logger.info(f"Run workflow: {args.workflow}...")
             run_workflow(
-                args.workflow, args.dataset, args.path, args.force,
-                args.input, args.output
+                args.workflow, args.dataset, args.source, args.path,
+                args.force, args.input, args.output
             )
         elif args.analyze:
             logger.info(f"Run analyze...")

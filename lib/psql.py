@@ -66,10 +66,7 @@ def execute(sql, values=None, log=False, autocommit=True, batch=False):
 
 
 def config_extensions(conn):
-    sqls = [
-        "SET vchordrq.prewarm_dim = '64,128,256,384,512,768,1024,1152,1536'",
-        'SET vchordrq.probes = 100'
-    ]
+    sqls = ['SET vchordrq.probes = 100']
     conn.autocommit = True
     with conn.cursor() as cur:
         for sql in sqls:
@@ -201,6 +198,10 @@ def init(dataset):
                     mesh_headings JSONB NOT NULL DEFAULT '[]',
                     chemicals JSONB NOT NULL DEFAULT '[]',
                     article_ids JSONB NOT NULL DEFAULT '[]',
+                    origin_storage_id_txt VARCHAR(1024) NOT NULL DEFAULT '',
+                    origin_storage_id_pdf VARCHAR(1024) NOT NULL DEFAULT '',
+                    origin_storage_id_tar VARCHAR(1024) NOT NULL DEFAULT '',
+                    tags JSONB NOT NULL DEFAULT '[]',
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""",
@@ -215,7 +216,11 @@ def init(dataset):
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_publication_types_index ON {table_name} USING gin(publication_types)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_mesh_headings_index ON {table_name} USING gin(mesh_headings)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_chemicals_index ON {table_name} USING gin(chemicals)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_txt_index ON {table_name} (origin_storage_id_txt)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_pdf_index ON {table_name} (origin_storage_id_pdf)',
+                # f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_tar_index ON {table_name} (origin_storage_id_tar)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_tags_index ON {table_name} USING gin(tags)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
             ]
