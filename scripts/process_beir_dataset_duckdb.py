@@ -1,0 +1,203 @@
+import os
+import sys
+import ir_datasets
+import torch
+import time
+import argparse
+import duckdb
+import numpy as np
+
+# Setup project root
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, project_root)
+
+# Imports from lib
+from lib.text import encode as encode_text
+
+DB_FILE = "beir_datasets.duckdb"
+
+def get_table_name(beir_dataset_key: str) -> str:
+    """Generates a sanitized table name for DuckDB."""
+    return f"beir_{beir_dataset_key.replace('/', '_').replace('-', '_')}"
+
+def init_table(conn: duckdb.DuckDBPyConnection, table_name: str):
+    """Creates the table in DuckDB if it doesn't exist."""
+    create_table_sql = f"""
+    CREATE TABLE IF NOT EXISTS {table_name} (
+        doc_id TEXT PRIMARY KEY,
+        title TEXT,
+        url TEXT,
+        text TEXT,
+        vector FLOAT[128]
+    );
+    """
+    conn.execute(create_table_sql)
+    print(f"Table '{table_name}' ensured in '{DB_FILE}'.")
+
+def load_data(conn: duckdb.DuckDBPyConnection, table_name: str, beir_dataset_name_full: str):
+    """Loads data from the BEIR dataset into DuckDB."""
+    print(f"Loading BEIR dataset: {beir_dataset_name_full} into table {table_name}")
+    try:
+        dataset = ir_datasets.load(beir_dataset_name_full)
+    except Exception as e:
+        print(f"Error loading BEIR dataset {beir_dataset_name_full}: {e}")
+        return
+
+    docs_to_insert_tuples = []
+    for doc in dataset.docs_iter():
+        doc_id = str(doc.doc_id)  # Ensure doc_id is string
+        title = getattr(doc, 'title', "")
+        url = getattr(doc, 'url', "")
+        text_content = getattr(doc, 'text', "")
+        if text_content and text_content.strip():  # Only consider if text is not empty
+            docs_to_insert_tuples.append((doc_id, title, url, text_content))
+
+    if not docs_to_insert_tuples:
+        print("No documents found in the dataset to load.")
+        return
+
+    print(f"Attempting to insert {len(docs_to_insert_tuples)} documents into {table_name}...")
+    inserted_count = 0
+    skipped_count = 0
+    
+    insert_sql = f"INSERT INTO {table_name} (doc_id, title, url, text) VALUES (?, ?, ?, ?) ON CONFLICT(doc_id) DO NOTHING;"
+    
+    for doc_tuple in docs_to_insert_tuples:
+        try:
+            cursor = conn.execute(insert_sql, doc_tuple)
+            if cursor.rowcount > 0:
+                inserted_count += 1
+            else:
+                skipped_count += 1  # Skipped due to conflict
+        except Exception as e:
+            print(f"Error inserting doc_id {doc_tuple[0]}: {e}")
+            skipped_count += 1
+            
+    print(f"Finished loading data: {inserted_count} documents inserted, {skipped_count} documents skipped (e.g., due to conflict or error).")
+
+
+def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str):
+    """Generates 128-dim embeddings for records and updates them."""
+    print(f"Starting vector update process for table: {table_name}")
+
+    batch_fetch_size = 1000
+    total_processed_records = 0
+    total_updated_records = 0
+
+    while True:
+        query_sql = f"SELECT doc_id, text FROM {table_name} WHERE vector IS NULL LIMIT {batch_fetch_size};"
+        try:
+            # fetchall() returns a list of tuples
+            results = conn.execute(query_sql).fetchall()
+        except Exception as e:
+            print(f"Error querying database for records to update: {e}")
+            break
+
+        if not results:
+            print("No more records to process for vector generation.")
+            break
+        
+        current_batch_size = len(results)
+        total_processed_records += current_batch_size
+        print(f"Processing a batch of {current_batch_size} records for vector generation...")
+
+        records_to_update_params = []  # List of (vector_list, doc_id)
+
+        for row_tuple in results:  # row_tuple is (doc_id, text)
+            doc_id_val = row_tuple[0]
+            text_content = row_tuple[1]
+
+            if not text_content or not text_content.strip():
+                print(f"Skipping record ID {doc_id_val} due to empty or missing text.")
+                continue
+
+            try:
+                emb_list = encode_text([text_content], query=False, mrl=0)
+                if not emb_list or not emb_list[0]: # Check if embedding was generated
+                    print(f"Failed to generate embedding for ID {doc_id_val}. Skipping.")
+                    continue
+                
+                full_embedding = emb_list[0]
+                
+                if isinstance(full_embedding, np.ndarray):
+                    full_embedding_tensor = torch.from_numpy(full_embedding).float()
+                elif isinstance(full_embedding, list):
+                    full_embedding_tensor = torch.tensor(full_embedding, dtype=torch.float32)
+                elif torch.is_tensor(full_embedding):
+                    full_embedding_tensor = full_embedding.float()
+                else:
+                    print(f"Unsupported embedding type for ID {doc_id_val}. Skipping.")
+                    continue
+
+                if full_embedding_tensor.ndim == 1:
+                    full_embedding_tensor = full_embedding_tensor.unsqueeze(0)
+
+                if full_embedding_tensor.shape[1] < 128:
+                    print(f"Embedding dimension for ID {doc_id_val} is {full_embedding_tensor.shape[1]} (less than 128). Skipping.")
+                    continue
+
+                embeddings_128 = full_embedding_tensor[:, :128]
+                normalized_embeddings_128 = torch.nn.functional.normalize(embeddings_128, p=2, dim=1)
+                
+                vector_128_list = normalized_embeddings_128.cpu().numpy().tolist()[0]
+                
+                records_to_update_params.append((vector_128_list, doc_id_val))
+            except Exception as e:
+                print(f"Error encoding text or preparing embeddings for ID {doc_id_val}: {e}")
+                # import traceback; traceback.print_exc() # Uncomment for detailed debugging
+
+        if records_to_update_params:
+            update_query = f"UPDATE {table_name} SET vector = ? WHERE doc_id = ?"
+            try:
+                start_time = time.time()
+                conn.executemany(update_query, records_to_update_params)
+                duration = time.time() - start_time
+                num_attempted_updates = len(records_to_update_params)
+                total_updated_records += num_attempted_updates
+                print(f"Successfully submitted updates for {num_attempted_updates} records in this batch. Time: {duration:.2f}s")
+            except Exception as e:
+                print(f"Error during batch vector update: {e}")
+        else:
+            if current_batch_size > 0:
+                 print(f"No records in the current batch of {current_batch_size} required an update or could be processed.")
+
+    print(f"Finished updating vectors. Total records fetched for processing: {total_processed_records}. Total records updated with vectors: {total_updated_records}.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Load a BEIR dataset into DuckDB and generate 128-dim text embeddings.")
+    parser.add_argument("beir_dataset_name", type=str, 
+                        help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
+    args = parser.parse_args()
+
+    beir_dataset_key = args.beir_dataset_name
+    full_beir_dataset_name = f"beir/{beir_dataset_key}"
+    
+    table_name = get_table_name(beir_dataset_key)
+    conn = None
+    try:
+        print(f"Connecting to DuckDB database: {DB_FILE}")
+        conn = duckdb.connect(database=DB_FILE, read_only=False)
+        
+        print(f"Initializing table '{table_name}' for BEIR dataset '{beir_dataset_key}'")
+        init_table(conn, table_name)
+
+        print(f"\n--- Starting Data Loading Phase for {full_beir_dataset_name} ---")
+        load_data(conn, table_name, full_beir_dataset_name)
+
+        print(f"\n--- Starting Vector Update Phase for {table_name} ---")
+        update_vectors(conn, table_name)
+
+        print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
+
+    except Exception as e:
+        print(f"An error occurred during the process: {e}")
+        # import traceback; traceback.print_exc() # Uncomment for detailed debugging
+    finally:
+        if conn:
+            conn.close()
+            print("DuckDB connection closed.")
+
+
+if __name__ == "__main__":
+    main()
