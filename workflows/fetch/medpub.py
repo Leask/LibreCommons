@@ -1,12 +1,12 @@
-from pymysql import DATE
-from lib.s3 import get_address_by_key as _get_address_by_key, get_url_by_key as _get_url_by_key
 from lib.psql import batch_insert
+from lib.s3 import get_address_by_key as _get_address_by_key, get_url_by_key as _get_url_by_key
 import os
 import re
 
 S3_BUCKET = 'medpub'
 SUB_DIR_PDF = 'oa_pdf'
-BATCH_SIZE = 1000
+SUB_DIR_TXT = 'oa_txt'
+BATCH_SIZE = 100
 buffer = []
 
 def get_address_by_key(sub_dir, rel_path):
@@ -21,28 +21,75 @@ def get_address_by_key_pdf(rel_path):
 def get_url_by_key_pdf(key):
     return get_url_by_key(key)
 
-def fetch_txt(ds, file_path):
-    print("fetching medpub txt")
-    pass
+def get_address_by_key_txt(rel_path):
+    return get_address_by_key(SUB_DIR_TXT, rel_path)
 
-def check_buffer(force=False):
+def get_url_by_key_txt(key):
+    return get_url_by_key(key)
+
+def check_buffer_txt(force=False, source=None, file_path=None):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
         sql = f"""
         UPDATE ts_medpub
-        SET origin_storage_id_pdf = %s
+        SET origin_storage_id_txt = %s,
+            tags = tags || '{{"oa": true, "{source}": true}}'::jsonb
         WHERE article_ids @> %s
-        AND origin_storage_id_pdf != %s
+        AND (origin_storage_id_txt != %s
+        OR NOT tags @> '{{"oa": true, "{source}": true}}'::jsonb)
         """
-        batch_insert(sql, buffer)
+        try:
+            batch_insert(sql, buffer)
+            print(f'✅ Update {len(buffer)} records')
+            if file_path:
+                for record in buffer:
+                    try:
+                        local_path = os.path.join(file_path, record[0].split('/')[-1])
+                        if os.path.exists(local_path):
+                            os.remove(local_path)
+                            print(f'🗑️ Deleted {local_path}')
+                    except Exception as e:
+                        print(f'⚠️ Failed to delete {local_path}: {e}')
+        except Exception as e:
+            print(f'❌ Update failed: {e}')
+        buffer = []
+
+def fetch_txt(ds, file_path, source):
+    global buffer
+    with os.scandir(file_path) as entries:
+        for entry in entries:
+            if entry.name.lower().endswith('.txt'):
+                m = re.search(r'PMC(\d+)\.txt$', entry.name)
+                if m:
+                    pmc_id = m.group(1)
+                    rel_path = entry.name
+                    s3_key = get_address_by_key_txt(os.path.join(source, rel_path))
+                    s3_url = get_url_by_key_txt(s3_key)
+                    print(f'🌟 Found {pmc_id} => {s3_url}')
+                    buffer.append([
+                        s3_key,
+                        f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
+                        s3_key
+                    ])
+                    check_buffer_txt(force=False, source=source, file_path=file_path)
+    check_buffer_txt(force=True, source=source, file_path=file_path)
+
+def check_buffer_pdf(force=False):
+    global buffer
+    if len(buffer) >= BATCH_SIZE or force:
         sql = f"""
         UPDATE ts_medpub
-        SET tags = array_append(tags, %s)
+        SET origin_storage_id_pdf = %s,
+            tags = tags || '{{"oa": true}}'::jsonb
         WHERE article_ids @> %s
-        AND NOT tags @> ARRAY[%s]
+        AND (origin_storage_id_pdf != %s
+        OR NOT tags @> '{{"oa": true}}'::jsonb)
         """
-        batch_insert(sql, [['oa', x[1], 'oa'] for x in buffer])
-        print(f'✅ Update {len(buffer)} records')
+        try:
+            batch_insert(sql, buffer)
+            print(f'✅ Update {len(buffer)} records')
+        except Exception as e:
+            print(f'❌ Update failed: {e}')
         buffer = []
 
 def fetch_pdf(ds, file_path):
@@ -69,8 +116,8 @@ def fetch_pdf(ds, file_path):
                             f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
                             s3_key
                         ])
-                        check_buffer(force=False)
-    check_buffer(force=True)
+                        check_buffer_pdf(force=False)
+    check_buffer_pdf(force=True)
 
 def fetch_tar(ds, file_path):
     print("fetching medpub tar")

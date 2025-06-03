@@ -201,7 +201,7 @@ def init(dataset):
                     origin_storage_id_txt VARCHAR(1024) NOT NULL DEFAULT '',
                     origin_storage_id_pdf VARCHAR(1024) NOT NULL DEFAULT '',
                     origin_storage_id_tar VARCHAR(1024) NOT NULL DEFAULT '',
-                    tags JSONB NOT NULL DEFAULT '[]',
+                    tags JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""",
@@ -217,7 +217,7 @@ def init(dataset):
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_mesh_headings_index ON {table_name} USING gin(mesh_headings)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_chemicals_index ON {table_name} USING gin(chemicals)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_txt_index ON {table_name} (origin_storage_id_txt)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_txt_index ON {table_name} (origin_storage_id_txt)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_pdf_index ON {table_name} (origin_storage_id_pdf)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_tar_index ON {table_name} (origin_storage_id_tar)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_tags_index ON {table_name} USING gin(tags)',

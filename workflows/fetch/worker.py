@@ -131,8 +131,14 @@ def run(name, file_path, source = None):
         case 'medpub':
             assert file_path is not None, "Raw data path is required"
             match source:
-                case 'txt':
-                    return fetch_txt(ds, file_path)
+                case 'txt_comm':
+                    return fetch_txt(ds, file_path, 'comm')
+                case 'txt_noncomm':
+                    return fetch_txt(ds, file_path, 'noncomm')
+                case 'txt_timebound':
+                    return fetch_txt(ds, file_path, 'timebound')
+                case 'txt_manuscript':
+                    return fetch_txt(ds, file_path, 'manuscript')
                 case 'pdf':
                     return fetch_pdf(ds, file_path)
                 case 'tar':
