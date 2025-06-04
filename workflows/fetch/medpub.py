@@ -1,3 +1,4 @@
+from lib.coordination import heartbeat
 from lib.psql import batch_insert
 from lib.s3 import get_address_by_key as _get_address_by_key, get_url_by_key as _get_url_by_key
 from lib.utilitas import run
@@ -12,6 +13,7 @@ SUB_DIR_TXT = 'oa_txt'
 SUB_DIR_TAR = 'oa_package'
 BATCH_SIZE = 100
 FETCH_PASS = 2
+LIVE_TIME = 60 * 60 * 5 # 5 hours
 buffer = []
 
 def get_address_by_key(sub_dir, rel_path):
@@ -158,6 +160,19 @@ def check_buffer_tar(force=False):
     return True
 
 
+def get_unprocessed_tar(file_path):
+    name = 'MEDPUB_TAR_FETCH'
+    worker_count, worker_order, _ = heartbeat(name, live_time=LIVE_TIME)
+    # worker_count, worker_order, _ = 1, 0, False
+    for first_level in sorted(os.listdir(file_path)):
+        if len(first_level) == 2 \
+            and os.path.isdir(os.path.join(file_path, first_level)) \
+            and int(first_level, 16) % worker_count == worker_order:
+            return first_level
+    return None
+
+
+
 def fetch_tar(ds, file_path):
     # '00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '0a', '0b', '0c', '0d', '0e', '0f',
     # '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '1a', '1b', '1c', '1d', '1e', '1f',
@@ -176,9 +191,8 @@ def fetch_tar(ds, file_path):
     # 'e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'ea', 'eb', 'ec', 'ed', 'ee', 'ef',
     # 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'fa', 'fb', 'fc', 'fd', 'fe', 'ff',
     global buffer
-    for first_level in sorted(os.listdir(file_path)):
-        if len(first_level) != 2:
-            continue
+    first_level = get_unprocessed_tar(file_path)
+    while first_level is not None:
         failed = False
         for i in range(FETCH_PASS):
             try:
@@ -197,6 +211,7 @@ def fetch_tar(ds, file_path):
                 break
         if failed:
             print(f'❌ Failed to fetch/sync {first_level}')
+            first_level = get_unprocessed_tar(file_path)
             continue
         tar_files = find_tar_files(os.path.join(file_path, first_level))
         for tar_file in tar_files:
@@ -217,6 +232,7 @@ def fetch_tar(ds, file_path):
             failed = True
         if failed:
             print(f'❌ Failed to insert {first_level}')
+            first_level = get_unprocessed_tar(file_path)
             continue
         print(f'✅ Inserted {first_level}')
         try:

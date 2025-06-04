@@ -7,7 +7,7 @@ dataset, ds = 'workers', None
 _uuid, _worker_count = None, 0
 
 
-def heartbeat(workflow):
+def heartbeat(workflow, live_time=LIVE_TIME):
     global ds, _uuid, _worker_count
     if ds is None:
         ds = init(dataset)
@@ -19,7 +19,7 @@ def heartbeat(workflow):
     # delete expired workers
     ds.query(
         f"DELETE FROM {ds.get_table_name()} WHERE last_heartbeat < to_timestamp(%s)",
-        (now - LIVE_TIME,)
+        (now - live_time,)
     )
     # register new worker
     ds.query(
