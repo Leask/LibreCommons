@@ -219,7 +219,7 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_txt_index ON {table_name} (origin_storage_id_txt)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_pdf_index ON {table_name} (origin_storage_id_pdf)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_tar_index ON {table_name} (origin_storage_id_tar)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_tar_index ON {table_name} (origin_storage_id_tar)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_tags_index ON {table_name} USING gin(tags)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',

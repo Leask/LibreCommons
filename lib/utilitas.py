@@ -11,6 +11,7 @@ import math
 import numpy
 import os
 import requests
+import subprocess
 import tempfile
 import types
 import warnings
@@ -478,6 +479,26 @@ def get_file_type(filename):
     return None
 
 
+def run(command, live=False):
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        shell=True
+    )
+    result = ''
+    while True:
+        output = process.stdout.readline()
+        if output == '' and process.poll() is not None:
+            break
+        if output:
+            result += output
+            if live:
+                print(output, end='')
+    return process.poll(), result
+
+
 # initialize HEIF support
 register_heif_opener()
 
@@ -509,6 +530,7 @@ __all__ = [
     'fetch',
     'get_2d_distance',
     'get_color',
+    'get_file_type',
     'get_hull_by_points',
     'init_image',
     'inspect_file',
@@ -522,11 +544,11 @@ __all__ = [
     'reshape_image',
     'resize_image',
     'rotate_image',
+    'run,'
     'sha256',
     'tweak_mask',
     'write_file',
     'write_image',
     'write_json',
     'write_jsonl',
-    'get_file_type',
 ]
