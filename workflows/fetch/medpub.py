@@ -30,16 +30,19 @@ def get_url_by_key_txt(key):
 def check_buffer_txt(force=False, source=None, file_path=None):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
-        sql = f"""
+        sql_ins = f"""
+        UPDATE ts_medpub SET origin_storage_id_txt = %s
+        WHERE article_ids @> %s AND origin_storage_id_txt = ''
+        """
+        sql_tag = f"""
         UPDATE ts_medpub
-        SET origin_storage_id_txt = %s,
-            tags = tags || '{{"oa": true, "{source}": true}}'::jsonb
+        SET tags = tags || '{{"oa": true, "{source}": true}}'::jsonb
         WHERE article_ids @> %s
-        AND (origin_storage_id_txt != %s
-        OR NOT tags @> '{{"oa": true, "{source}": true}}'::jsonb)
+        AND NOT tags @> '{{"oa": true, "{source}": true}}'::jsonb
         """
         try:
-            batch_insert(sql, buffer)
+            batch_insert(sql_ins, buffer)
+            batch_insert(sql_tag, [[x[1]] for x in buffer])
             print(f'✅ Update {len(buffer)} records')
             if file_path:
                 for record in buffer:
@@ -69,7 +72,6 @@ def fetch_txt(ds, file_path, source):
                     buffer.append([
                         s3_key,
                         f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
-                        s3_key
                     ])
                     check_buffer_txt(force=False, source=source, file_path=file_path)
     check_buffer_txt(force=True, source=source, file_path=file_path)
@@ -77,16 +79,17 @@ def fetch_txt(ds, file_path, source):
 def check_buffer_pdf(force=False):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
-        sql = f"""
-        UPDATE ts_medpub
-        SET origin_storage_id_pdf = %s,
-            tags = tags || '{{"oa": true}}'::jsonb
-        WHERE article_ids @> %s
-        AND (origin_storage_id_pdf != %s
-        OR NOT tags @> '{{"oa": true}}'::jsonb)
+        sql_ins = f"""
+        UPDATE ts_medpub SET origin_storage_id_pdf = %s
+        WHERE article_ids @> %s AND origin_storage_id_pdf = ''
+        """
+        sql_tag = f"""
+        UPDATE ts_medpub SET tags = tags || '{{"oa": true}}'::jsonb
+        WHERE article_ids @> %s AND NOT tags @> '{{"oa": true}}'::jsonb
         """
         try:
-            batch_insert(sql, buffer)
+            batch_insert(sql_ins, buffer)
+            batch_insert(sql_tag, [[x[1]] for x in buffer])
             print(f'✅ Update {len(buffer)} records')
         except Exception as e:
             print(f'❌ Update failed: {e}')
@@ -114,7 +117,6 @@ def fetch_pdf(ds, file_path):
                         buffer.append([
                             s3_key,
                             f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
-                            s3_key
                         ])
                         check_buffer_pdf(force=False)
     check_buffer_pdf(force=True)
