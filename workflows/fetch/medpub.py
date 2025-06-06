@@ -13,7 +13,7 @@ SUB_DIR_TXT = 'oa_txt'
 SUB_DIR_TAR = 'oa_package'
 BATCH_SIZE = 100
 FETCH_PASS = 2
-LIVE_TIME = 60 * 60 * 5 # 5 hours
+LIVE_TIME = 60 * 60 * 10 # 10 hours
 buffer = []
 
 def get_address_by_key(sub_dir, rel_path):
@@ -172,7 +172,6 @@ def get_unprocessed_tar(file_path):
     return None
 
 
-
 def fetch_tar(ds, file_path):
     # '00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '0a', '0b', '0c', '0d', '0e', '0f',
     # '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '1a', '1b', '1c', '1d', '1e', '1f',
@@ -241,6 +240,7 @@ def fetch_tar(ds, file_path):
             print(f'🗑️ Deleted {local_path}')
         except Exception as e:
             print(f'⚠️ Failed to delete {local_path}: {e}')
+        first_level = get_unprocessed_tar(file_path)
 
 def generate_hex_sub_task():
     hex_codes = []
