@@ -168,9 +168,17 @@ def main():
     parser = argparse.ArgumentParser(description="Load a BEIR dataset into DuckDB and generate 128-dim text embeddings.")
     parser.add_argument("beir_dataset_name", type=str, 
                         help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
+    parser.add_argument("--quantization", type=str, choices=['int8', 'int4'], default=None,
+                        help="Specify quantization level: 'int8' or 'int4'. No quantization if not set.")
     args = parser.parse_args()
 
     beir_dataset_key = args.beir_dataset_name
+    quantization_level = args.quantization
+
+    if quantization_level:
+        print(f"Quantization level set to: {quantization_level}")
+    else:
+        print("No quantization will be applied.")
     full_beir_dataset_name = f"beir/{beir_dataset_key}"
     
     table_name = get_table_name(beir_dataset_key)
