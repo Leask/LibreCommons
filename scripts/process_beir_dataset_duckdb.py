@@ -179,7 +179,7 @@ def main():
         print(f"Connecting to DuckDB database: {DB_FILE}")
         conn = duckdb.connect(database=DB_FILE, read_only=False)
         
-        print(f"Initializing table '{table_name}' for BEIR dataset '{beir_dataset_key}'")
+        print(f"Initializing table '{table_name}' for BEIR dataset '{full_beir_dataset_name}'")
         init_table(conn, table_name)
 
         print(f"\n--- Starting Data Loading Phase for {full_beir_dataset_name} ---")
