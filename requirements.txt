@@ -9,6 +9,7 @@ google-cloud-storage
 google-genai
 imageio_ffmpeg
 nltk
+numba
 openAI
 opencv-python
 pandas

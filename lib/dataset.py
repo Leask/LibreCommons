@@ -219,6 +219,10 @@ RULES = {
         'fields': map_meta_arxiv,
         's3_path': S3_PATH,
     },
+    'arxiv_embed_text': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
     'medpub': {
         'fields': {},
         's3_path': S3_PATH,
