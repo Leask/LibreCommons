@@ -236,7 +236,7 @@ def dump_data_arxiv_embed_text_duckdb(ds_name, path, force=False):
                 i += len(data)
                 last_item = data[-1]['id']
                 pbar.update(len(data))
-                print(f'✨ Processed {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
+                # print(f'✨ Processed {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
                 if limit > 0 and i >= limit:
                     break
                 data = get_unprocessed(ds)
