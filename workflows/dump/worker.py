@@ -9,7 +9,7 @@ import os
 import shutil
 import time
 
-BATCH_SIZE = 1000
+BATCH_SIZE = 100
 ENCODE = 'utf-8'
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
 last_item, slice_size = 0, 1000 * 1000 * 1000  # 1GB
@@ -104,7 +104,6 @@ def fast_uniform_scalar_quantize(
     return out
 
 
-@numba.njit(error_model="numpy", parallel=True)
 def batch_reduce_vector_dimension(
     vectors: NDArray[numpy.float32],
     target_dim: int,
@@ -145,7 +144,10 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
         VALUES ({','.join(['?'] * len(columns))})""", values)
 
 
-def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=False):
+def dump_data_arxiv_meta_duckdb(
+    ds_name, path, categories=None, dimension=0,
+    quantize=0, limit=0, force=False
+):
     global last_item
     last_item = -1
     columns_meta = [
@@ -155,26 +157,33 @@ def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=F
         'categories_flat', 'priority', 'validated',
     ]
     query_patch = f"'{categories}' = ANY (categories_flat)" if categories else ""
-    ds = init(ds_name)
+    ds_meta = init(ds_name)
+    ds_embed_text = init(f'{ds_name}_embed_text')
+    dimension = dimension or 128
+    quantize = quantize or 8
     assert path is not None, "Path is required."
+    assert 0 < dimension <= 768, "Dimension must be between 1 and 768"
+    assert 1 <= quantize <= 8, "Quantize must be between 1 and 8"
     output_dir = Path(path) / ds_name
     output_file = output_dir / f'{ds_name}.db'
-    os.makedirs(output_dir, exist_ok=True)
-    if output_file.exists():
+    if output_dir.exists():
         if force:
-            os.remove(output_file)
+            shutil.rmtree(output_dir)
         else:
-            raise Exception(f'{output_file} already exists, use --force to overwrite')
-    total_lines = ds.query(
-        f'SELECT COUNT(*) FROM {ds.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
+            raise Exception(f'{output_dir} already exists, use --force to overwrite')
+    os.makedirs(output_dir, exist_ok=False)
+    total_lines = ds_meta.query(
+        f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
     )[0]['count']
-    print(f'⏬ Starting to process {total_lines} records...')
+    print(f'⏬ Starting to process {ds_meta.get_table_name()} with {total_lines} records...')
     def _get_unprocessed():
-        return get_unprocessed(ds, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
+        return get_unprocessed(ds_meta, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
     data = _get_unprocessed()
     i = 0
     with duckdb.connect(output_file) as duck:
-        duck.sql(f"""CREATE TABLE {ds.get_table_name()} (
+        version = duck.sql("SELECT version()").fetchone()[0]
+        print(f"🔔 Using DuckDB version: {version}")
+        duck.sql(f"""CREATE TABLE {ds_meta.get_table_name()} (
             id BIGINT NOT NULL,
             paper_id VARCHAR NOT NULL,
             submitter VARCHAR[] NOT NULL,
@@ -196,47 +205,7 @@ def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=F
             priority INTEGER NOT NULL DEFAULT 1000,
             validated BOOLEAN NOT NULL DEFAULT FALSE
         )""")
-        duck.sql(f"""
-        """);
-        with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
-            while len(data) > 0:
-                migrate_data_to_duckdb(ds, duck, data)
-                i += len(data)
-                last_item = data[-1]['id']
-                pbar.update(len(data))
-                # print(f'✨ Processed {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
-                if limit > 0 and i >= limit:
-                    break
-                data = _get_unprocessed()
-
-
-def dump_data_arxiv_embed_text_duckdb(
-    ds_name, path, dimension=0, quantize=0, limit=0, force=False
-):
-    global last_item
-    last_item = -1
-    dimension = dimension or 128
-    quantize = quantize or 8
-    assert dimension > 0, "Dimension must be greater than 0"
-    assert dimension <= 768, "Dimension must be less than or equal to 768"
-    assert 1 <= quantize <= 8, "Quantize must be between 1 and 8"
-    ds = init(ds_name)
-    assert path is not None, "Path is required."
-    output_dir = Path(path) / ds_name
-    output_file = output_dir / f'{ds_name}.db'
-    os.makedirs(output_dir, exist_ok=True)
-    if output_file.exists() and force:
-        os.remove(output_file)
-    total_lines = ds.query(
-        f'SELECT COUNT(*) FROM {ds.get_table_name()}'
-    )[0]['count']
-    print(f'⏬ Starting to process {total_lines} records...')
-    data = get_unprocessed(ds)
-    i = 0
-    with duckdb.connect(output_file) as duck:
-        # version = duck.sql("SELECT version()").fetchone()[0]
-        # print(f"🔔 Using DuckDB version: {version}")
-        duck.sql(f"""CREATE TABLE {ds.get_table_name()} (
+        duck.sql(f"""CREATE TABLE {ds_embed_text.get_table_name()} (
             id BIGINT NOT NULL PRIMARY KEY,
             title VARCHAR,
             url VARCHAR,
@@ -254,14 +223,27 @@ def dump_data_arxiv_embed_text_duckdb(
         )""")
         with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
             while len(data) > 0:
-                migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
+                migrate_data_to_duckdb(ds_meta, duck, data)
+                print(f'🚀 Processing {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
+                for item in data:
+                    dump_data_arxiv_embed_text_duckdb(
+                        ds_embed_text, duck, item['id'], dimension, quantize
+                    )
                 i += len(data)
                 last_item = data[-1]['id']
                 pbar.update(len(data))
-                # print(f'✨ Processed {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
                 if limit > 0 and i >= limit:
                     break
-                data = get_unprocessed(ds)
+                data = _get_unprocessed()
+
+
+def dump_data_arxiv_embed_text_duckdb(ds, duck, source_id, dimension=0, quantize=0):
+    data = ds.query(
+        f'SELECT * FROM {ds.get_table_name()} WHERE source_id = %s',
+        (source_id,)
+    )
+    print(f'✨ Processing {ds.get_table_name()} -> {source_id} with {len(data)} records...')
+    migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
 
 
 def run(name, path, category=None, dimension=0, quantize=0, limit=0, force=False):
@@ -274,8 +256,7 @@ def run(name, path, category=None, dimension=0, quantize=0, limit=0, force=False
             dump_data('wikipedia_en', path, force)
             dump_data('wikipedia_en_embed', path, force)
         case 'arxiv_duckdb':
-            dump_data_arxiv_meta_duckdb('arxiv', path, category, limit, force)
-            dump_data_arxiv_embed_text_duckdb('arxiv_embed_text', path, dimension, quantize, limit, force)
+            dump_data_arxiv_meta_duckdb('arxiv', path, category, dimension, quantize, limit, force)
         case _:
             raise ValueError(f'Unsupported dataset: {name}')
     print(f'👌 Done! Time taken: {time.time() - start_time:.2f} seconds')

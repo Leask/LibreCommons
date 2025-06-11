@@ -41,13 +41,13 @@ def run_workflow(
         dataset_name: str,
         source: str = None,
         path: str = None,
-        force: bool = False,
         input: str = None,
         output: str = None,
-        limit: int = 0,
         category: str = None,
         dimension: int = 0,
         quantize: int = 0,
+        limit: int = 0,
+        force: bool = False,
 ):
     match workflow_name:
         case 'load':
@@ -62,8 +62,8 @@ def run_workflow(
             run_validate_worker(dataset_name)
         case 'dump':
             run_dump_worker(
-                dataset_name, path, category,
-                dimension, quantize, limit, force,
+                dataset_name, path, category, dimension,
+                quantize, limit, force,
             )
         case 'pack':
             run_pack_worker(input, output, force)
@@ -233,9 +233,9 @@ def main() -> Optional[int]:
         if args.workflow:
             logger.info(f"Run workflow: {args.workflow}...")
             run_workflow(
-                args.workflow, args.dataset, args.source, args.path, args.force,
-                args.input, args.output, args.limit, args.dimension,
-                args.quantize
+                args.workflow, args.dataset, args.source, args.path,
+                args.input, args.output, args.category,
+                args.dimension, args.quantize, args.limit, args.force,
             )
         elif args.analyze:
             logger.info(f"Run analyze...")
