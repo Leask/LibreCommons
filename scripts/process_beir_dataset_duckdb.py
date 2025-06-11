@@ -14,6 +14,7 @@ import asyncio
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
 from lib.text import encode as encode_text
+from lib import text as lib_text_module # Added for model initialization
 
 from teiencoder import text_encode_TEI
 
@@ -129,9 +130,9 @@ def load_data(conn: duckdb.DuckDBPyConnection, table_name: str, beir_dataset_nam
     print(f"Finished loading data: {inserted_count} documents inserted, {skipped_count} documents skipped (e.g., due to conflict or error).")
 
 
-def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str, mrl: int, quantization_level:str):
+def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str, mrl: int, quantization_level:str, embedding_mode: str):
     """Generates embeddings for records and updates them."""
-    print(f"Starting vector update process for table: {table_name}")
+    print(f"Starting vector update process for table: {table_name} using {embedding_mode} mode.")
 
     batch_fetch_size = 1000
     total_processed_records = 0
@@ -165,10 +166,16 @@ def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str, mrl: int, q
                 continue
 
             try:
-                #emb_list = encode_text([text_content], query=False, mrl=0)
-                emb_list = asyncio.run(text_encode_TEI(text_content, query=False))
+                if embedding_mode == "tei":
+                    emb_list = asyncio.run(text_encode_TEI(text_content, query=False))
+                elif embedding_mode in ["transformers", "api"]:
+                    emb_list = encode_text([text_content], query=False, mrl=0) # mrl=0 to get full embedding
+                else: # Should not happen due to arg choices
+                    print(f"Unknown embedding mode: {embedding_mode}. Skipping ID {doc_id_val}.")
+                    continue
+                    
                 if not emb_list or not emb_list[0]: # Check if embedding was generated
-                    print(f"Failed to generate embedding for ID {doc_id_val}. Skipping.")
+                    print(f"Failed to generate embedding for ID {doc_id_val} using {embedding_mode} mode. Skipping.")
                     continue
                 
                 full_embedding = emb_list[0]
@@ -239,12 +246,33 @@ def main():
                         help="Specify mrl size: 256 or 128. default is 768 if not set.")
     parser.add_argument("--db_file", type=str, default=DB_FILE,
                         help="Path to the DuckDB database file (default: beir_datasets.duckdb).")
+    parser.add_argument("--embedding_mode", type=str, choices=['api', 'tei', 'transformers'], default='tei',
+                        help="Specify the embedding inference mode (default: tei).")
+    parser.add_argument("--model_id", type=str, default=None,
+                        help="Model ID for 'api' or 'transformers' mode.")
     args = parser.parse_args()
 
     beir_dataset_key = args.beir_dataset_name
     quantization_level = args.quantization
     mrl = args.mrl
     db_file_path = args.db_file
+    embedding_mode = args.embedding_mode
+    model_id = args.model_id
+
+    print(f"Selected embedding mode: {embedding_mode}")
+    if model_id:
+        print(f"Specified model ID: {model_id}")
+
+    if embedding_mode == "tei" and model_id:
+        print(f"Warning: --model_id '{model_id}' is provided but will be ignored for 'tei' embedding mode.")
+
+    if embedding_mode in ["transformers", "api"]:
+        if model_id:
+            print(f"Initializing lib.text with model: {model_id}")
+            lib_text_module.init(model_name=model_id)
+        else:
+            print("Initializing lib.text with default model.")
+            lib_text_module.init() # Initialize with default model in lib.text
 
     if quantization_level:
         print(f"Quantization level set to: {quantization_level}")
@@ -266,7 +294,7 @@ def main():
         load_data(conn, table_name, full_beir_dataset_name)
 
         print(f"\n--- Starting Vector Update Phase for {table_name} ---")
-        update_vectors(conn, table_name, mrl, quantization_level)
+        update_vectors(conn, table_name, mrl, quantization_level, embedding_mode)
 
         print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
 
