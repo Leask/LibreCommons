@@ -172,20 +172,23 @@ Demo:
         '-l', '--limit',
         help='limit: limit',
         type=int,
+        default=0,
         required=False
     )
 
     parser.add_argument(
-        '-d', '--dimension',
+        '-m', '--dimension',
         help='dimension: dimension',
         type=int,
+        default=0,
         required=False
     )
 
     parser.add_argument(
-        '-q', '--quantize',
+        '-u', '--quantize',
         help='quantize: quantize',
         type=int,
+        default=0,
         required=False
     )
 

@@ -148,7 +148,7 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
 def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=False):
     global last_item
     last_item = -1
-    columns = [
+    columns_meta = [
         'id', 'paper_id', 'submitter', 'authors', 'title', 'comments',
         'journal_ref', 'doi', 'report_no', 'versions', 'hash', 'url',
         'created_at', 'updated_at', 'license', 'abstract', 'processing_status',
@@ -160,14 +160,17 @@ def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=F
     output_dir = Path(path) / ds_name
     output_file = output_dir / f'{ds_name}.db'
     os.makedirs(output_dir, exist_ok=True)
-    if output_file.exists() and force:
-        os.remove(output_file)
+    if output_file.exists():
+        if force:
+            os.remove(output_file)
+        else:
+            raise Exception(f'{output_file} already exists, use --force to overwrite')
     total_lines = ds.query(
         f'SELECT COUNT(*) FROM {ds.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
     )[0]['count']
     print(f'⏬ Starting to process {total_lines} records...')
     def _get_unprocessed():
-        return get_unprocessed(ds, columns, f'{f"AND {query_patch}" if query_patch else ""}')
+        return get_unprocessed(ds, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
     data = _get_unprocessed()
     i = 0
     with duckdb.connect(output_file) as duck:
@@ -193,6 +196,8 @@ def dump_data_arxiv_meta_duckdb(ds_name, path, categories=None, limit=0, force=F
             priority INTEGER NOT NULL DEFAULT 1000,
             validated BOOLEAN NOT NULL DEFAULT FALSE
         )""")
+        duck.sql(f"""
+        """);
         with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
             while len(data) > 0:
                 migrate_data_to_duckdb(ds, duck, data)
