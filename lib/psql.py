@@ -107,7 +107,7 @@ def get_table_name(dataset):
             head = 'ii'
         case 'pd12m':
             head = 'is'
-        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'arxiv_embed_text' | 'ms_marco' | 'ms_marco_embed' | 'medpub':
+        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -224,7 +224,7 @@ def init(dataset):
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
             ]
-        case 'arxiv' | 'arxiv_embed_text':
+        case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image':
             list_sql = [
                 # todo: disabled temporary by @Leask
                 # f"""CREATE TABLE IF NOT EXISTS {table_name} (

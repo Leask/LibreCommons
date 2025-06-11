@@ -122,6 +122,10 @@ def batch_reduce_vector_dimension(
 def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
     if not data_list:
         return
+    # for data in data_list:
+    #     if 'normalvector' in data:
+    #         data['vector'] = data['normalvector']
+    #         data.pop('normalvector')
     columns = data_list[0].keys()
     columns_str = ', '.join(columns)
     values = []
@@ -150,41 +154,25 @@ def dump_data_arxiv_meta_duckdb(
 ):
     global last_item
     last_item = -1
+    query_patch = f"'{categories}' = ANY (categories_flat)" if categories else ""
+    ds_meta = init(ds_name)
+    ds_abstract = init(f'{ds_name}_embed_abstract')
+    ds_text = init(f'{ds_name}_embed_text')
+    ds_image = init(f'{ds_name}_embed_image')
     columns_meta = [
         'id', 'paper_id', 'submitter', 'authors', 'title', 'comments',
         'journal_ref', 'doi', 'report_no', 'versions', 'hash', 'url',
         'created_at', 'updated_at', 'license', 'abstract', 'processing_status',
         'categories_flat', 'priority', 'validated',
     ]
-    query_patch = f"'{categories}' = ANY (categories_flat)" if categories else ""
-    ds_meta = init(ds_name)
-    ds_embed_text = init(f'{ds_name}_embed_text')
     dimension = dimension or 128
     quantize = quantize or 8
     assert path is not None, "Path is required."
     assert 0 < dimension <= 768, "Dimension must be between 1 and 768"
     assert 1 <= quantize <= 8, "Quantize must be between 1 and 8"
-    output_dir = Path(path) / ds_name
-    output_file = output_dir / f'{ds_name}.db'
-    if output_dir.exists():
-        if force:
-            shutil.rmtree(output_dir)
-        else:
-            raise Exception(f'{output_dir} already exists, use --force to overwrite')
-    os.makedirs(output_dir, exist_ok=False)
-    total_lines = ds_meta.query(
-        f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
-    )[0]['count']
-    print(f'⏬ Starting to process {ds_meta.get_table_name()} with {total_lines} records...')
-    def _get_unprocessed():
-        return get_unprocessed(ds_meta, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
-    data = _get_unprocessed()
-    i = 0
-    with duckdb.connect(output_file) as duck:
-        version = duck.sql("SELECT version()").fetchone()[0]
-        print(f"🔔 Using DuckDB version: {version}")
-        duck.sql(f"""CREATE TABLE {ds_meta.get_table_name()} (
-            id BIGINT NOT NULL,
+    init_sql = [
+        f"""CREATE TABLE {ds_meta.get_table_name()} (
+            id BIGINT NOT NULL PRIMARY KEY,
             paper_id VARCHAR NOT NULL,
             submitter VARCHAR[] NOT NULL,
             authors VARCHAR[] NOT NULL,
@@ -204,8 +192,14 @@ def dump_data_arxiv_meta_duckdb(
             categories_flat VARCHAR[] NOT NULL,
             priority INTEGER NOT NULL DEFAULT 1000,
             validated BOOLEAN NOT NULL DEFAULT FALSE
-        )""")
-        duck.sql(f"""CREATE TABLE {ds_embed_text.get_table_name()} (
+        )""",
+        f"""CREATE TABLE {ds_abstract.get_table_name()} (
+            id BIGINT NOT NULL PRIMARY KEY,
+            vector UTINYINT[{dimension}],
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            app_version VARCHAR NOT NULL DEFAULT 'unknown'
+        )""",
+        f"""CREATE TABLE {ds_text.get_table_name()} (
             id BIGINT NOT NULL PRIMARY KEY,
             title VARCHAR,
             url VARCHAR,
@@ -220,15 +214,56 @@ def dump_data_arxiv_meta_duckdb(
             original_size INTEGER,
             hash VARCHAR,
             source_id BIGINT NOT NULL
-        )""")
+        )""",
+        f"""CREATE TABLE {ds_image.get_table_name()} (
+            id BIGINT NOT NULL PRIMARY KEY,
+            source_id BIGINT NOT NULL,
+            title VARCHAR,
+            url VARCHAR,
+            content_type VARCHAR NOT NULL,
+            chunk_index BIGINT NOT NULL,
+            chunk_text TEXT NOT NULL,
+            vector UTINYINT[{dimension}],
+            model VARCHAR NOT NULL,
+            app_version VARCHAR NOT NULL DEFAULT 'unknown',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            original_size INTEGER,
+            hash VARCHAR,
+            normalvector UTINYINT[{dimension}]
+        )"""
+    ]
+    output_dir = Path(path) / ds_name
+    output_file = output_dir / f'{ds_name}.db'
+    if output_dir.exists():
+        if force:
+            shutil.rmtree(output_dir)
+        else:
+            raise Exception(f'{output_dir} already exists, use --force to overwrite')
+    os.makedirs(output_dir, exist_ok=False)
+    total_lines = ds_meta.query(
+        f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
+    )[0]['count']
+    print(f'⏬ Starting to process {ds_meta.get_table_name()} with {total_lines} records...')
+    def _get_unprocessed():
+        return get_unprocessed(ds_meta, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
+    data = _get_unprocessed()
+    i = 0
+    with duckdb.connect(output_file) as duck:
+        version = duck.sql("SELECT version()").fetchone()[0]
+        print(f"🔔 Using DuckDB version: {version}")
+        for sql in init_sql:
+            duck.sql(sql)
         with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
             while len(data) > 0:
                 migrate_data_to_duckdb(ds_meta, duck, data)
                 print(f'🚀 Processing {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
                 for item in data:
-                    dump_data_arxiv_embed_text_duckdb(
-                        ds_embed_text, duck, item['id'], dimension, quantize
-                    )
+                    for _ds in [ds_abstract, ds_text, ds_image]:
+                        dump_data_arxiv_embed_duckdb(
+                            _ds, duck, item['id'], dimension, quantize,
+                            id_field='id' if _ds == ds_abstract else 'source_id'
+                        )
                 i += len(data)
                 last_item = data[-1]['id']
                 pbar.update(len(data))
@@ -237,9 +272,11 @@ def dump_data_arxiv_meta_duckdb(
                 data = _get_unprocessed()
 
 
-def dump_data_arxiv_embed_text_duckdb(ds, duck, source_id, dimension=0, quantize=0):
+def dump_data_arxiv_embed_duckdb(
+    ds, duck, source_id, dimension=0, quantize=0, id_field='source_id'
+):
     data = ds.query(
-        f'SELECT * FROM {ds.get_table_name()} WHERE source_id = %s',
+        f'SELECT * FROM {ds.get_table_name()} WHERE {id_field} = %s',
         (source_id,)
     )
     print(f'✨ Processing {ds.get_table_name()} -> {source_id} with {len(data)} records...')
