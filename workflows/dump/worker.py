@@ -122,10 +122,10 @@ def batch_reduce_vector_dimension(
 def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
     if not data_list:
         return
-    # for data in data_list:
-    #     if 'normalvector' in data:
-    #         data['vector'] = data['normalvector']
-    #         data.pop('normalvector')
+    for data in data_list:
+        if 'normalvector' in data:
+            data['vector'] = data['normalvector']
+            data.pop('normalvector')
     columns = data_list[0].keys()
     columns_str = ', '.join(columns)
     values = []
@@ -158,7 +158,7 @@ def dump_data_arxiv_meta_duckdb(
     ds_meta = init(ds_name)
     ds_abstract = init(f'{ds_name}_embed_abstract')
     ds_text = init(f'{ds_name}_embed_text')
-    ds_image = init(f'{ds_name}_embed_image')
+    # ds_image = init(f'{ds_name}_embed_image')
     columns_meta = [
         'id', 'paper_id', 'submitter', 'authors', 'title', 'comments',
         'journal_ref', 'doi', 'report_no', 'versions', 'hash', 'url',
@@ -215,23 +215,23 @@ def dump_data_arxiv_meta_duckdb(
             hash VARCHAR,
             source_id BIGINT NOT NULL
         )""",
-        f"""CREATE TABLE {ds_image.get_table_name()} (
-            id BIGINT NOT NULL PRIMARY KEY,
-            source_id BIGINT NOT NULL,
-            title VARCHAR,
-            url VARCHAR,
-            content_type VARCHAR NOT NULL,
-            chunk_index BIGINT NOT NULL,
-            chunk_text TEXT NOT NULL,
-            vector UTINYINT[{dimension}],
-            model VARCHAR NOT NULL,
-            app_version VARCHAR NOT NULL DEFAULT 'unknown',
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            original_size INTEGER,
-            hash VARCHAR,
-            normalvector UTINYINT[{dimension}]
-        )"""
+        # f"""CREATE TABLE {ds_image.get_table_name()} (
+        #     id BIGINT NOT NULL PRIMARY KEY,
+        #     source_id BIGINT NOT NULL,
+        #     title VARCHAR,
+        #     url VARCHAR,
+        #     content_type VARCHAR NOT NULL,
+        #     chunk_index BIGINT NOT NULL,
+        #     chunk_text TEXT NOT NULL,
+        #     vector UTINYINT[{dimension}],
+        #     model VARCHAR NOT NULL,
+        #     app_version VARCHAR NOT NULL DEFAULT 'unknown',
+        #     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        #     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        #     original_size INTEGER,
+        #     hash VARCHAR,
+        #     normalvector UTINYINT[{dimension}]
+        # )"""
     ]
     output_dir = Path(path) / ds_name
     output_file = output_dir / f'{ds_name}.db'
@@ -259,7 +259,7 @@ def dump_data_arxiv_meta_duckdb(
                 migrate_data_to_duckdb(ds_meta, duck, data)
                 print(f'🚀 Processing {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
                 for item in data:
-                    for _ds in [ds_abstract, ds_text, ds_image]:
+                    for _ds in [ds_abstract, ds_text]: # , ds_image
                         dump_data_arxiv_embed_duckdb(
                             _ds, duck, item['id'], dimension, quantize,
                             id_field='id' if _ds == ds_abstract else 'source_id'
