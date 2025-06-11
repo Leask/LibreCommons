@@ -43,7 +43,11 @@ def run_workflow(
         path: str = None,
         force: bool = False,
         input: str = None,
-        output: str = None
+        output: str = None,
+        limit: int = 0,
+        category: str = None,
+        dimension: int = 0,
+        quantize: int = 0,
 ):
     match workflow_name:
         case 'load':
@@ -57,7 +61,10 @@ def run_workflow(
         case 'validate':
             run_validate_worker(dataset_name)
         case 'dump':
-            run_dump_worker(dataset_name, path, force)
+            run_dump_worker(
+                dataset_name, path, category,
+                dimension, quantize, limit, force,
+            )
         case 'pack':
             run_pack_worker(input, output, force)
         # case 'caption':
@@ -155,6 +162,34 @@ Demo:
     )
 
     parser.add_argument(
+        '-c', '--category',
+        help='category: category',
+        type=str,
+        required=False
+    )
+
+    parser.add_argument(
+        '-l', '--limit',
+        help='limit: limit',
+        type=int,
+        required=False
+    )
+
+    parser.add_argument(
+        '-d', '--dimension',
+        help='dimension: dimension',
+        type=int,
+        required=False
+    )
+
+    parser.add_argument(
+        '-q', '--quantize',
+        help='quantize: quantize',
+        type=int,
+        required=False
+    )
+
+    parser.add_argument(
         '-v', '--version',
         help='show version information',
         action='version',
@@ -195,8 +230,9 @@ def main() -> Optional[int]:
         if args.workflow:
             logger.info(f"Run workflow: {args.workflow}...")
             run_workflow(
-                args.workflow, args.dataset, args.source, args.path,
-                args.force, args.input, args.output
+                args.workflow, args.dataset, args.source, args.path, args.force,
+                args.input, args.output, args.limit, args.dimension,
+                args.quantize
             )
         elif args.analyze:
             logger.info(f"Run analyze...")
