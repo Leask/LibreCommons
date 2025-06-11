@@ -4,19 +4,22 @@ import re
 import torch
 
 # https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0
-MODEL = 'Snowflake/snowflake-arctic-embed-l-v2.0'
+#MODEL = 'Snowflake/snowflake-arctic-embed-l-v2.0'
+MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 #MODEL = '/data1/models/jina-embeddings-v3'
 #MODEL = '/data1/models/Qwen3-Embedding-0.6B'
 model, model_transformers, tokenizer_transformers, nltkReady = None, None, None, False
 
 
-def init():
+def init(model_id: str = ''):
     global nltkReady, model
     if not nltkReady:
         nltk.download('punkt_tab')
         nltkReady = True
     if not model:
-        model = SentenceTransformer(MODEL, trust_remote_code=True)
+        if model_id == "":
+            model_id = MODEL
+        model = SentenceTransformer(model_id, trust_remote_code=True)
 
 def init_transformers():
     global nltkReady, model_transformers, tokenizer_transformers

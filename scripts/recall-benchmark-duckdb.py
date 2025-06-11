@@ -18,6 +18,7 @@ sys.path.insert(0, project_root)
 
 # Imports from lib
 from lib.text import encode as encode_text
+from lib import text as lib_text_module
 from teiencoder import text_encode_TEI
 
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
@@ -67,10 +68,20 @@ def get_table_name(beir_dataset_key: str) -> str:
     """Generates a sanitized table name for DuckDB, consistent with processing script."""
     return f"beir_{beir_dataset_key.replace('/', '_').replace('-', '_')}"
 
-def get_query_embedding(query_text: str, mrl: int, quantization_level: str ) -> list:
+def get_query_embedding(query_text: str, mrl: int, quantization_level: str , backend: str) -> list:
     """Generates a normalized embedding for the query text."""
-    emb_list = encode_text([query_text], query=True, mrl=0) # Use query=True for query encoding
+
     #emb_list = asyncio.run(text_encode_TEI(query_text, query=True))
+
+    if backend == "tei":
+        emb_list = asyncio.run(text_encode_TEI(query_text, query=False))
+    elif backend in ["transformers", "api"]:
+        emb_list = encode_text([query_text], query=False, mrl=0) # mrl=0 to get full embedding
+    else: # Should not happen due to arg choices
+        print(f"Unknown embedding backend: {backend}. ")
+    if not emb_list or not emb_list[0]:  # Check if embedding was generated
+        print(f"Failed to generate embedding with backend {backend}. Skipping.")
+
     if not emb_list or not emb_list[0]:
         raise ValueError(f"Failed to generate embedding for query: {query_text}")
 
@@ -109,12 +120,12 @@ def get_query_embedding(query_text: str, mrl: int, quantization_level: str ) -> 
         return full_embedding_tensor.cpu().numpy().tolist()[0]
 
 
-def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, query_text: str, mrl: int, quantization_level: str, top_k: int = 100):
+def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, query_text: str, mrl: int, quantization_level: str, backend: str, top_k: int = 100):
     """
     Searches for similar documents in DuckDB using vector similarity.
     """
     try:
-        query_vector_list = get_query_embedding(query_text, mrl, quantization_level)
+        query_vector_list = get_query_embedding(query_text, mrl, quantization_level, backend)
     except (ValueError, TypeError) as e:
         print(f"Error generating query embedding: {e}")
         return []
@@ -141,7 +152,7 @@ def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, qu
     return [(row[0], row[1]) for row in results]
 
 
-def benchmark_duckdb(DB_FILE, beir_dataset_name_full: str, beir_dataset_key: str, mrl:int, quantization_level:str):
+def benchmark_duckdb(DB_FILE, beir_dataset_name_full: str, beir_dataset_key: str, mrl: int, quantization_level: str, backend: str):
     """
     Runs the benchmark for a given BEIR dataset using DuckDB.
     """
@@ -195,7 +206,7 @@ def benchmark_duckdb(DB_FILE, beir_dataset_name_full: str, beir_dataset_key: str
                  print(f"Processing query {i+1}/{num_queries_to_simulate}: ID {query_id}")
 
             # Results are (doc_id, similarity_score)
-            search_results = search_embedding_duckdb(conn, table_name, query_text, mrl, quantization_level , top_k=100)
+            search_results = search_embedding_duckdb(conn, table_name, query_text, mrl, quantization_level , backend, top_k=100)
             
             for doc_id, score in search_results:
                 run.append(ScoredDoc(query_id, str(doc_id), float(score))) # Ensure doc_id is string, score is float
@@ -238,6 +249,10 @@ def main():
                         help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
     parser.add_argument("db_name", type=str, 
                         help="duckdb filename")
+    parser.add_argument("--backend", type=str, choices=['api', 'tei', 'transformers'], default='transformers',
+                        help="Specify the embedding inference mode (default: tei).")
+    parser.add_argument("--model_id", type=str, default=None,
+                        help="Model ID for 'api' or 'transformers' mode.")
     parser.add_argument("--quantization", type=str, choices=['int8', 'int4'], default=None,
                         help="Specify quantization level: 'int8' or 'int4'. No quantization if not set.")
     parser.add_argument("--mrl", type=int, choices=[256, 128], default=768,
@@ -247,6 +262,24 @@ def main():
     beir_dataset_key = args.beir_dataset_name # e.g., "nfcorpus"
     quantization_level = args.quantization
     mrl = args.mrl
+
+    backend = args.backend
+    model_id = args.model_id
+
+    print(f"Selected embedding inference backend: {backend}")
+    if model_id:
+        print(f"Specified model ID: {model_id}")
+
+    if backend == "tei" and model_id:
+        print(f"Warning: --model_id '{model_id}' is provided but will be ignored for 'tei' embedding mode.")
+
+    if backend in ["transformers", "api"]:
+        if model_id:
+            print(f"Initializing lib.text with model: {model_id}")
+            lib_text_module.init(model_id=model_id)
+        else:
+            print("Initializing lib.text with default model.")
+            lib_text_module.init() # Initialize with default model in lib.text
 
     if quantization_level:
         print(f"Quantization level set to: {quantization_level}")
@@ -259,11 +292,7 @@ def main():
     else:
         short_name_extracted = beir_dataset_key
 
-    # The key used for table naming should be consistent with process_beir_dataset_duckdb.py
-    # which is just the dataset name part (e.g. nfcorpus)
-    
-    #DB_FILE = "beir_datasets.duckdb" # Same DB file as the processing script
-    benchmark_duckdb(args.db_name, beir_dataset_key, short_name_extracted, mrl, quantization_level)
+    benchmark_duckdb(args.db_name, beir_dataset_key, short_name_extracted, mrl, quantization_level, backend)
 
 if __name__ == "__main__":
     main()
