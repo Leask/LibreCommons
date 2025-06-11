@@ -8,16 +8,16 @@ import duckdb
 import numpy as np
 from numpy.typing import NDArray
 import numba
+import asyncio
 
 # Setup project root
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
-
-# Imports from lib
 from lib.text import encode as encode_text
 
-DB_FILE = "beir_datasets.duckdb"
+from teiencoder import text_encode_TEI
 
+DB_FILE = "beir_datasets.duckdb"
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
 SCALAR_QUANTIZATION_LIMIT_4BIT = 0.18 
 
@@ -85,10 +85,6 @@ def init_table(conn: duckdb.DuckDBPyConnection, table_name: str, mrl:int, quanti
     );
     """
     conn.execute(create_table_sql)
-    # The DB_FILE in the print statement below was part of the original code.
-    # It seems like it should refer to the actual db_file_path being used.
-    # However, per instructions, I will only change what is requested.
-    # If you want this log message to use the new db_file_path variable, please let me know.
     print(f"Table '{table_name}' ensured in '{DB_FILE}'.")
 
 def load_data(conn: duckdb.DuckDBPyConnection, table_name: str, beir_dataset_name_full: str):
@@ -169,7 +165,8 @@ def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str, mrl: int, q
                 continue
 
             try:
-                emb_list = encode_text([text_content], query=False, mrl=0)
+                #emb_list = encode_text([text_content], query=False, mrl=0)
+                emb_list = asyncio.run(text_encode_TEI(text_content, query=False))
                 if not emb_list or not emb_list[0]: # Check if embedding was generated
                     print(f"Failed to generate embedding for ID {doc_id_val}. Skipping.")
                     continue

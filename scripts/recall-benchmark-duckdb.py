@@ -10,6 +10,7 @@ import torch
 import numpy as np
 from numpy.typing import NDArray
 import numba
+import asyncio
 
 # Setup project root
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,7 @@ sys.path.insert(0, project_root)
 
 # Imports from lib
 from lib.text import encode as encode_text
+from teiencoder import text_encode_TEI
 
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
 SCALAR_QUANTIZATION_LIMIT_4BIT = 0.18 
@@ -67,7 +69,8 @@ def get_table_name(beir_dataset_key: str) -> str:
 
 def get_query_embedding(query_text: str, mrl: int, quantization_level: str ) -> list:
     """Generates a normalized embedding for the query text."""
-    emb_list = encode_text([query_text], query=False, mrl=0) # Use query=True for query encoding
+    emb_list = encode_text([query_text], query=True, mrl=0) # Use query=True for query encoding
+    #emb_list = asyncio.run(text_encode_TEI(query_text, query=True))
     if not emb_list or not emb_list[0]:
         raise ValueError(f"Failed to generate embedding for query: {query_text}")
 
