@@ -4,9 +4,10 @@ import re
 import torch
 
 # https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0
-# MODEL = 'Snowflake/snowflake-arctic-embed-l-v2.0'
-MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
-model, nltkReady = None, False
+MODEL = 'Snowflake/snowflake-arctic-embed-l-v2.0'
+#MODEL = '/data1/models/jina-embeddings-v3'
+#MODEL = '/data1/models/Qwen3-Embedding-0.6B'
+model, model_transformers, tokenizer_transformers, nltkReady = None, None, None, False
 
 
 def init():
@@ -17,6 +18,24 @@ def init():
     if not model:
         model = SentenceTransformer(MODEL, trust_remote_code=True)
 
+def init_transformers():
+    global nltkReady, model_transformers, tokenizer_transformers
+    if not nltkReady:
+        nltk.download('punkt_tab')
+        nltkReady = True
+    if not model_transformers:
+        from transformers import AutoTokenizer, AutoModel
+        from transformers.utils import is_flash_attn_2_available
+        # for qwen3 embedding
+        if is_flash_attn_2_available():
+            model_transformers = AutoModel.from_pretrained(MODEL, trust_remote_code=True, attn_implementation="flash_attention_2", torch_dtype=torch.float16)
+        else:
+            model_transformers = AutoModel.from_pretrained(MODEL, trust_remote_code=True, torch_dtype=torch.float16)
+        model_transformers = model_transformers.cuda()
+
+        tokenizer_transformers = AutoTokenizer.from_pretrained(MODEL, padding_side='left')
+        tokenizer_transformers.eod_id = tokenizer_transformers.convert_tokens_to_ids("<|endoftext|>")
+        tokenizer_transformers.max_length = 8192
 
 def chunk_by_sentence(document):
     init()
@@ -58,6 +77,51 @@ def encode(chunks, query=False, mrl=0):
         resp = torch.nn.functional.normalize(resp, p=2, dim=1)
     resp = resp.tolist()
     assert len(resp) == len(chunks), f"Length mismatch: {len(resp)} != {len(chunks)}"
+    return resp
+
+
+def qwen3_tokenize(tokenizer, input_texts, eod_id, max_length):
+    batch_dict = tokenizer(input_texts, padding=False, truncation=True, max_length=max_length-2)
+    for seq, att in zip(batch_dict["input_ids"], batch_dict["attention_mask"]):
+        seq.append(eod_id)
+        att.append(1)
+    batch_dict = tokenizer.pad(batch_dict, padding=True, return_tensors="pt")
+    return batch_dict
+
+
+def qwen3_last_token_pool(last_hidden_states: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+    left_padding = (attention_mask[:, -1].sum() == attention_mask.shape[0])
+    if left_padding:
+        return last_hidden_states[:, -1]
+    else:
+        sequence_lengths = attention_mask.sum(dim=1) - 1
+        batch_size = last_hidden_states.shape[0]
+        return last_hidden_states[torch.arange(batch_size, device=last_hidden_states.device), sequence_lengths]
+
+
+def encode_transformers(chunks, query=False, mrl=0):
+    init_transformers()
+    resp = None
+
+    if query:
+        query_chunks = []
+        task = 'Given a web search query, retrieve relevant passages that answer the query'
+        for chunk in chunks:
+            prompt = f'Instruct: {task}\nQuery:{chunk}'
+            query_chunks.append(prompt)
+        chunks = query_chunks
+
+    with torch.no_grad():
+        batch_dict = qwen3_tokenize(tokenizer_transformers, chunks, tokenizer_transformers.eod_id, tokenizer_transformers.max_length)
+        batch_dict.to(model_transformers.device)
+        outputs = model_transformers(**batch_dict)
+        embeddings = qwen3_last_token_pool(outputs.last_hidden_state, batch_dict['attention_mask'])
+    resp = embeddings
+    if mrl > 0:
+        resp = resp[:, :mrl]
+        resp = torch.nn.functional.normalize(resp, p=2, dim=1)
+    assert len(resp) == len(chunks), f"Length mismatch: {len(resp)} != {len(chunks)}"
+    resp = resp.tolist()
     return resp
 
 def process(document, size=2048, overlap=1):

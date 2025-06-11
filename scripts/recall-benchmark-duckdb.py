@@ -5,8 +5,11 @@ import ir_datasets
 import ir_measures
 from ir_measures import ScoredDoc, R, nDCG # Explicitly import R and nDCG
 import duckdb
+import time
 import torch
 import numpy as np
+from numpy.typing import NDArray
+import numba
 
 # Setup project root
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,15 +18,56 @@ sys.path.insert(0, project_root)
 # Imports from lib
 from lib.text import encode as encode_text
 
-DB_FILE = "beir_datasets.duckdb" # Same DB file as the processing script
+SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
+SCALAR_QUANTIZATION_LIMIT_4BIT = 0.18 
+
+@numba.njit(error_model="numpy", parallel=True)
+def fast_8bit_uniform_scalar_quantize(
+    emb_matrix: NDArray[np.float32], limit: float
+) -> NDArray[np.uint8]:
+    num_row, num_col = emb_matrix.shape
+    assert limit > 0
+    out = np.empty((num_row, num_col), dtype=np.uint8)
+    bin_width = 2 * limit / 255
+    for i in numba.prange(num_row):
+        for j in range(num_col):
+            out[i, j] = round(max(0, min(2 * limit, limit + emb_matrix[i, j])) / bin_width)
+    return out
+
+@numba.njit(error_model="numpy", parallel=True)
+def fast_4bit_uniform_scalar_quantize(
+    emb_matrix: NDArray[np.float32], limit: float
+) -> NDArray[np.uint8]:
+    num_row, num_col = emb_matrix.shape
+    assert num_col % 2 == 0
+    assert limit > 0
+    out = np.empty((num_row, num_col // 2), dtype=np.uint8)
+    bin_width = 2 * limit / 15
+    for i in numba.prange(num_row):
+        row = emb_matrix[i, :]
+        for out_j in range(num_col // 2):
+            # Pull out two values at a time.
+            in_j = out_j * 2
+            value1 = row[in_j]
+            value2 = row[in_j + 1]
+
+            # 4-bit quantize the values.
+            value1 = round(max(0, min(2 * limit, limit + value1)) / bin_width)
+            value2 = round(max(0, min(2 * limit, limit + value2)) / bin_width)
+
+            # Pack the values into a single uint8.
+            value_packed = (value1 << 4) | value2
+            out[i, out_j] = value_packed
+    return out
+
 
 def get_table_name(beir_dataset_key: str) -> str:
     """Generates a sanitized table name for DuckDB, consistent with processing script."""
     return f"beir_{beir_dataset_key.replace('/', '_').replace('-', '_')}"
 
-def get_query_embedding(query_text: str) -> list:
-    """Generates a normalized 128-dim embedding for the query text."""
-    emb_list = encode_text([query_text], query=True, mrl=0) # Use query=True for query encoding
+def get_query_embedding(query_text: str, mrl: int, quantization_level: str ) -> list:
+    """Generates a normalized embedding for the query text."""
+    emb_list = encode_text([query_text], query=False, mrl=0) # Use query=True for query encoding
     if not emb_list or not emb_list[0]:
         raise ValueError(f"Failed to generate embedding for query: {query_text}")
 
@@ -44,18 +88,30 @@ def get_query_embedding(query_text: str) -> list:
     if full_embedding_tensor.shape[1] < 128:
         raise ValueError(f"Query embedding dimension {full_embedding_tensor.shape[1]} is less than 128.")
 
-    embeddings_128 = full_embedding_tensor[:, :128]
-    normalized_embeddings_128 = torch.nn.functional.normalize(embeddings_128, p=2, dim=1)
-    
-    return normalized_embeddings_128.cpu().numpy().tolist()[0]
+    if mrl == 256 or mrl == 128:
+        full_embedding_tensor = full_embedding_tensor[:, :mrl]
+        full_embedding_tensor = torch.nn.functional.normalize(full_embedding_tensor, p=2, dim=1)
+
+    if quantization_level=="int8":
+        vec = full_embedding_tensor.cpu().numpy()
+        vec_int8 = fast_8bit_uniform_scalar_quantize(vec, SCALAR_QUANTIZATION_LIMIT_8BIT)
+        vector_int8_list = vec_int8.tolist()[0]
+        return vector_int8_list
+    elif quantization_level=="int4":
+        vec = full_embedding_tensor.cpu().numpy()
+        vec_int4 = fast_4bit_uniform_scalar_quantize(vec, SCALAR_QUANTIZATION_LIMIT_4BIT)
+        vector_int4_list = vec_int4.tolist()[0]
+        return vector_int4_list
+    else:
+        return full_embedding_tensor.cpu().numpy().tolist()[0]
 
 
-def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, query_text: str, top_k: int = 100):
+def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, query_text: str, mrl: int, quantization_level: str, top_k: int = 100):
     """
     Searches for similar documents in DuckDB using vector similarity.
     """
     try:
-        query_vector_list = get_query_embedding(query_text)
+        query_vector_list = get_query_embedding(query_text, mrl, quantization_level)
     except (ValueError, TypeError) as e:
         print(f"Error generating query embedding: {e}")
         return []
@@ -82,13 +138,13 @@ def search_embedding_duckdb(conn: duckdb.DuckDBPyConnection, table_name: str, qu
     return [(row[0], row[1]) for row in results]
 
 
-def benchmark_duckdb(beir_dataset_name_full: str, beir_dataset_key: str):
+def benchmark_duckdb(DB_FILE, beir_dataset_name_full: str, beir_dataset_key: str, mrl:int, quantization_level:str):
     """
     Runs the benchmark for a given BEIR dataset using DuckDB.
     """
     print(f"Loading BEIR dataset: {beir_dataset_name_full}")
     try:
-        dev_dataset = ir_datasets.load(beir_dataset_name_full)
+        dev_dataset = ir_datasets.load(f"beir/{beir_dataset_name_full}")
     except Exception as e:
         print(f"Error loading BEIR dataset {beir_dataset_name_full}: {e}")
         return
@@ -123,6 +179,7 @@ def benchmark_duckdb(beir_dataset_name_full: str, beir_dataset_key: str):
         num_queries_to_simulate = len(queries_for_run)
         print(f"Processing {num_queries_to_simulate} queries...")
 
+        start_time = time.time()
         for i, query_obj in enumerate(queries_for_run):
             query_id = str(query_obj.query_id) # Ensure query_id is string
             query_text = getattr(query_obj, 'text', "")
@@ -135,15 +192,19 @@ def benchmark_duckdb(beir_dataset_name_full: str, beir_dataset_key: str):
                  print(f"Processing query {i+1}/{num_queries_to_simulate}: ID {query_id}")
 
             # Results are (doc_id, similarity_score)
-            search_results = search_embedding_duckdb(conn, table_name, query_text, top_k=100)
+            search_results = search_embedding_duckdb(conn, table_name, query_text, mrl, quantization_level , top_k=100)
             
             for doc_id, score in search_results:
                 run.append(ScoredDoc(query_id, str(doc_id), float(score))) # Ensure doc_id is string, score is float
 
+        end_time = time.time()
+
+        duration = end_time - start_time
         if not run:
             print("No results generated from search. Cannot compute metrics.")
             return
         
+        print(f"{num_queries_to_simulate} queries, in {duration} s")
         print(f"Generated {len(run)} scored documents for {num_queries_to_simulate} queries.")
 
         metrics = [
@@ -172,15 +233,34 @@ def main():
     parser = argparse.ArgumentParser(description="Run recall benchmark for a BEIR dataset using DuckDB.")
     parser.add_argument("beir_dataset_name", type=str, 
                         help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
+    parser.add_argument("db_name", type=str, 
+                        help="duckdb filename")
+    parser.add_argument("--quantization", type=str, choices=['int8', 'int4'], default=None,
+                        help="Specify quantization level: 'int8' or 'int4'. No quantization if not set.")
+    parser.add_argument("--mrl", type=int, choices=[256, 128], default=768,
+                        help="Specify mrl size: 256 or 128. default is 768 if not set.")
     args = parser.parse_args()
 
     beir_dataset_key = args.beir_dataset_name # e.g., "nfcorpus"
-    full_beir_dataset_name = f"beir/{beir_dataset_key}" # e.g., "beir/nfcorpus"
-    
+    quantization_level = args.quantization
+    mrl = args.mrl
+
+    if quantization_level:
+        print(f"Quantization level set to: {quantization_level}")
+    else:
+        print("No quantization will be applied.")
+
+    parts = beir_dataset_key.split('/')
+    if len(parts) > 1:
+        short_name_extracted = parts[0]
+    else:
+        short_name_extracted = beir_dataset_key
+
     # The key used for table naming should be consistent with process_beir_dataset_duckdb.py
     # which is just the dataset name part (e.g. nfcorpus)
     
-    benchmark_duckdb(full_beir_dataset_name, beir_dataset_key)
+    #DB_FILE = "beir_datasets.duckdb" # Same DB file as the processing script
+    benchmark_duckdb(args.db_name, beir_dataset_key, short_name_extracted, mrl, quantization_level)
 
 if __name__ == "__main__":
     main()

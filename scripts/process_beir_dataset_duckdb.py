@@ -6,6 +6,8 @@ import time
 import argparse
 import duckdb
 import numpy as np
+from numpy.typing import NDArray
+import numba
 
 # Setup project root
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,19 +18,70 @@ from lib.text import encode as encode_text
 
 DB_FILE = "beir_datasets.duckdb"
 
+SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
+SCALAR_QUANTIZATION_LIMIT_4BIT = 0.18 
+
+@numba.njit(error_model="numpy", parallel=True)
+def fast_8bit_uniform_scalar_quantize(
+    emb_matrix: NDArray[np.float32], limit: float
+) -> NDArray[np.uint8]:
+    num_row, num_col = emb_matrix.shape
+    assert limit > 0
+    out = np.empty((num_row, num_col), dtype=np.uint8)
+    bin_width = 2 * limit / 255
+    for i in numba.prange(num_row):
+        for j in range(num_col):
+            out[i, j] = round(max(0, min(2 * limit, limit + emb_matrix[i, j])) / bin_width)
+    return out
+
+@numba.njit(error_model="numpy", parallel=True)
+def fast_4bit_uniform_scalar_quantize(
+    emb_matrix: NDArray[np.float32], limit: float
+) -> NDArray[np.uint8]:
+    num_row, num_col = emb_matrix.shape
+    assert num_col % 2 == 0
+    assert limit > 0
+    out = np.empty((num_row, num_col // 2), dtype=np.uint8)
+    bin_width = 2 * limit / 15
+    for i in numba.prange(num_row):
+        row = emb_matrix[i, :]
+        for out_j in range(num_col // 2):
+            # Pull out two values at a time.
+            in_j = out_j * 2
+            value1 = row[in_j]
+            value2 = row[in_j + 1]
+
+            # 4-bit quantize the values.
+            value1 = round(max(0, min(2 * limit, limit + value1)) / bin_width)
+            value2 = round(max(0, min(2 * limit, limit + value2)) / bin_width)
+
+            # Pack the values into a single uint8.
+            value_packed = (value1 << 4) | value2
+            out[i, out_j] = value_packed
+    return out
+
 def get_table_name(beir_dataset_key: str) -> str:
     """Generates a sanitized table name for DuckDB."""
     return f"beir_{beir_dataset_key.replace('/', '_').replace('-', '_')}"
 
-def init_table(conn: duckdb.DuckDBPyConnection, table_name: str):
+def init_table(conn: duckdb.DuckDBPyConnection, table_name: str, mrl:int, quantization_level: str):
     """Creates the table in DuckDB if it doesn't exist."""
+    vector_type = "float"
+
+    if quantization_level == "int8":
+        vector_type = "UTINYINT"
+    elif quantization_level == "int4":
+        vector_type = "UTINYINT"
+        mrl = int(mrl/2)
+
+
     create_table_sql = f"""
     CREATE TABLE IF NOT EXISTS {table_name} (
         doc_id TEXT PRIMARY KEY,
         title TEXT,
         url TEXT,
         text TEXT,
-        vector FLOAT[128]
+        vector {vector_type}[{mrl}]
     );
     """
     conn.execute(create_table_sql)
@@ -76,8 +129,8 @@ def load_data(conn: duckdb.DuckDBPyConnection, table_name: str, beir_dataset_nam
     print(f"Finished loading data: {inserted_count} documents inserted, {skipped_count} documents skipped (e.g., due to conflict or error).")
 
 
-def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str):
-    """Generates 128-dim embeddings for records and updates them."""
+def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str, mrl: int, quantization_level:str):
+    """Generates embeddings for records and updates them."""
     print(f"Starting vector update process for table: {table_name}")
 
     batch_fetch_size = 1000
@@ -136,12 +189,23 @@ def update_vectors(conn: duckdb.DuckDBPyConnection, table_name: str):
                     print(f"Embedding dimension for ID {doc_id_val} is {full_embedding_tensor.shape[1]} (less than 128). Skipping.")
                     continue
 
-                embeddings_128 = full_embedding_tensor[:, :128]
-                normalized_embeddings_128 = torch.nn.functional.normalize(embeddings_128, p=2, dim=1)
-                
-                vector_128_list = normalized_embeddings_128.cpu().numpy().tolist()[0]
-                
-                records_to_update_params.append((vector_128_list, doc_id_val))
+                if mrl == 256 or mrl == 128:
+                    full_embedding_tensor = full_embedding_tensor[:, :mrl]
+                    full_embedding_tensor = torch.nn.functional.normalize(full_embedding_tensor, p=2, dim=1)
+
+                if quantization_level == "int8":
+                    vec = full_embedding_tensor.cpu().numpy()
+                    vec_int8 = fast_8bit_uniform_scalar_quantize(vec, SCALAR_QUANTIZATION_LIMIT_8BIT)
+                    vector_int8_list = vec_int8.tolist()[0]
+                    records_to_update_params.append((vector_int8_list, doc_id_val))
+                elif quantization_level == "int4":
+                    vec = full_embedding_tensor.cpu().numpy()
+                    vec_int4 = fast_4bit_uniform_scalar_quantize(vec, SCALAR_QUANTIZATION_LIMIT_4BIT)
+                    vector_int4_list = vec_int4.tolist()[0]
+                    records_to_update_params.append((vector_int4_list, doc_id_val))
+                else:
+                    vector_list = full_embedding_tensor.cpu().numpy().tolist()[0]
+                    records_to_update_params.append((vector_list, doc_id_val))
             except Exception as e:
                 print(f"Error encoding text or preparing embeddings for ID {doc_id_val}: {e}")
                 # import traceback; traceback.print_exc() # Uncomment for detailed debugging
@@ -170,15 +234,19 @@ def main():
                         help="Name of the BEIR dataset to process (e.g., 'nfcorpus', 'scifact'). Do not include 'beir/' prefix.")
     parser.add_argument("--quantization", type=str, choices=['int8', 'int4'], default=None,
                         help="Specify quantization level: 'int8' or 'int4'. No quantization if not set.")
+    parser.add_argument("--mrl", type=int, choices=[256, 128], default=768,
+                        help="Specify mrl size: 256 or 128. default is 768 if not set.")
     args = parser.parse_args()
 
     beir_dataset_key = args.beir_dataset_name
     quantization_level = args.quantization
+    mrl = args.mrl
 
     if quantization_level:
         print(f"Quantization level set to: {quantization_level}")
     else:
         print("No quantization will be applied.")
+
     full_beir_dataset_name = f"beir/{beir_dataset_key}"
     
     table_name = get_table_name(beir_dataset_key)
@@ -188,13 +256,13 @@ def main():
         conn = duckdb.connect(database=DB_FILE, read_only=False)
         
         print(f"Initializing table '{table_name}' for BEIR dataset '{full_beir_dataset_name}'")
-        init_table(conn, table_name)
+        init_table(conn, table_name, mrl, quantization_level)
 
         print(f"\n--- Starting Data Loading Phase for {full_beir_dataset_name} ---")
         load_data(conn, table_name, full_beir_dataset_name)
 
         print(f"\n--- Starting Vector Update Phase for {table_name} ---")
-        update_vectors(conn, table_name)
+        update_vectors(conn, table_name, mrl, quantization_level)
 
         print(f"\nProcessing complete for dataset {full_beir_dataset_name}.")
 
