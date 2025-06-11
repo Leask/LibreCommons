@@ -149,6 +149,7 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_revid_index ON {table_name} (revid)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_title_index_bm25 ON {table_name} USING bm25 (id, title) WITH (key_field="id")',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_ignored_index ON {table_name} (ignored)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
@@ -205,8 +206,8 @@ def init(dataset):
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""",
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} (abstract)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} (abstract)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
