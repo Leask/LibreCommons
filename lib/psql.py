@@ -210,7 +210,7 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} USING bm25 (id, abstract) WITH (key_field="id")',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_pub_date_index ON {table_name} (pub_date)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_language_index ON {table_name} (language)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_country_index ON {table_name} (country)',
