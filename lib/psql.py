@@ -207,9 +207,9 @@ def init(dataset):
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
-                f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} (abstract)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} USING bm25 (id, abstract) WITH (key_field="id")',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_pub_date_index ON {table_name} (pub_date)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_language_index ON {table_name} (language)',
