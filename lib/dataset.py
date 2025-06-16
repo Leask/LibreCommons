@@ -235,6 +235,10 @@ RULES = {
         'fields': {},
         's3_path': S3_PATH,
     },
+    'medpub_mesh_headings': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
     'ms_marco': {
         'fields': {},
         's3_path': S3_PATH,

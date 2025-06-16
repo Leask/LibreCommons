@@ -6,14 +6,14 @@ from bin.query import query as query
 from lib.config import GlobalConfig
 from typing import Optional
 # from workflows.caption import run_host as run_caption_host, run_worker as run_caption_worker
+from workflows.dump import run_worker as run_dump_worker
 from workflows.embed_image import run_worker as run_embed_image_worker
 from workflows.embed_text import run_worker as run_embed_text_worker
 from workflows.fetch import run_worker as run_fetch_worker
 from workflows.load import run_worker as run_load_worker
-from workflows.validate import run_worker as run_validate_worker
-from workflows.dump import run_worker as run_dump_worker
 from workflows.pack import run_worker as run_pack_worker
-# from workflows.fetch import run_host as run_dataset_fetch_host, run_worker as run_dataset_fetch_worker
+from workflows.tidyup import run_worker as run_tidyup_worker
+from workflows.validate import run_worker as run_validate_worker
 import argparse
 import atexit
 import logging
@@ -67,6 +67,8 @@ def run_workflow(
             )
         case 'pack':
             run_pack_worker(input, output, force)
+        case 'tidyup':
+            run_tidyup_worker(dataset_name, source, limit)
         # case 'caption':
         #     run_caption_worker()
         case _:

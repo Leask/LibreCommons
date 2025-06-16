@@ -107,7 +107,7 @@ def get_table_name(dataset):
             head = 'ii'
         case 'pd12m':
             head = 'is'
-        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub':
+        case 'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub' | 'medpub_mesh_headings':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -199,6 +199,7 @@ def init(dataset):
                     mesh_headings JSONB NOT NULL DEFAULT '[]',
                     chemicals JSONB NOT NULL DEFAULT '[]',
                     article_ids JSONB NOT NULL DEFAULT '[]',
+                    article_ids_flat JSONB DEFAULT NULL,
                     origin_storage_id_txt VARCHAR(1024) NOT NULL DEFAULT '',
                     origin_storage_id_pdf VARCHAR(1024) NOT NULL DEFAULT '',
                     origin_storage_id_tar VARCHAR(1024) NOT NULL DEFAULT '',
@@ -218,12 +219,39 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_mesh_headings_index ON {table_name} USING gin(mesh_headings)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_chemicals_index ON {table_name} USING gin(chemicals)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index ON {table_name} USING gin(article_ids)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_flat_index ON {table_name} USING gin(article_ids_flat)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_flat_index_null ON {table_name} (article_ids_flat) WHERE article_ids_flat IS NULL',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_txt_index ON {table_name} (origin_storage_id_txt)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_pdf_index ON {table_name} (origin_storage_id_pdf)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_tar_index ON {table_name} (origin_storage_id_tar)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_tags_index ON {table_name} USING gin(tags)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+            ]
+        case 'medpub_mesh_headings':
+            list_sql = [
+                f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                    id BIGSERIAL PRIMARY KEY,
+                    article_id BIGINT NOT NULL,
+                    DescriptorName VARCHAR NOT NULL,
+                    DescriptorUI VARCHAR NOT NULL,
+                    DescriptorMajor BOOLEAN NOT NULL,
+                    QualifierName VARCHAR DEFAULT NULL,
+                    QualifierUI VARCHAR DEFAULT NULL,
+                    QualifierMajor BOOLEAN DEFAULT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )""",
+                f'CREATE INDEX IF NOT EXISTS {table_name}_article_id_index ON {table_name} (article_id)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_DescriptorName_index ON {table_name} (DescriptorName)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_DescriptorUI_index ON {table_name} (DescriptorUI)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_DescriptorMajor_index ON {table_name} (DescriptorMajor)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_QualifierName_index ON {table_name} (QualifierName)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_QualifierUI_index ON {table_name} (QualifierUI)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_QualifierMajor_index ON {table_name} (QualifierMajor)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
+                f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+                f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_mesh_headings_unique ON {table_name} (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor)',
             ]
         case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image':
             list_sql = [
