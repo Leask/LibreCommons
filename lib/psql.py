@@ -227,6 +227,10 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_tags_index ON {table_name} USING gin(tags)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
+                f"""CREATE INDEX IF NOT EXISTS {table_name}_unprocessed_article_ids_index ON {table_name} (id)
+                WHERE (jsonb_array_length(article_ids) > 0
+                OR jsonb_array_length(mesh_headings) > 0)
+                AND article_ids_flat IS NULL"""
             ]
         case 'medpub_mesh_headings':
             list_sql = [

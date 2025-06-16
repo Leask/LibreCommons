@@ -1,24 +1,39 @@
+import time
 from lib.dataset import init
 from lib.psql import batch_insert
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
 import sys
 
-BATCH_SIZE = 100
+BATCH_SIZE = 1000
 buffer = []
 dataset_name = None
 ds = None
+debug = False
+
+unprocessed_article_ids_condition = f"""
+    WHERE (jsonb_array_length(article_ids) > 0
+    OR jsonb_array_length(mesh_headings) > 0)
+    AND article_ids_flat IS NULL
+"""
 
 def count_unprocessed_article_ids(ds):
-    return ds.query(f'SELECT COUNT(*) FROM {ds.get_table_name()}')[0]['count']
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()}
+        {unprocessed_article_ids_condition}"""
+    )[0]['count']
 
 def get_unprocessed_article_ids(ds):
-    return ds.query(f"""SELECT id, article_ids, mesh_headings
-        FROM {ds.get_table_name()}
-        WHERE jsonb_array_length(article_ids) > 0
-        AND jsonb_array_length(mesh_headings) > 0
-        AND article_ids_flat IS NULL
-        ORDER BY id ASC LIMIT {BATCH_SIZE}""")
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT id, article_ids, mesh_headings FROM {ds.get_table_name()}
+        {unprocessed_article_ids_condition} ORDER BY id ASC LIMIT %s""",
+        (BATCH_SIZE,)
+    )
+    end_time = time.time()
+    if debug:
+        print(f'🔍 Time taken to get unprocessed article ids: {end_time - begin_time} seconds')
+    return result
 
 def parse_MajorTopicYN(majorTopicYN):
     if majorTopicYN is None:
@@ -26,10 +41,16 @@ def parse_MajorTopicYN(majorTopicYN):
     return True if majorTopicYN == 'Y' else False
 
 def update_article_ids_flat(ds, meta_items):
+    begin_time = time.time()
     sql = f'UPDATE {ds.get_table_name()} SET article_ids_flat = %s WHERE id = %s'
-    return batch_insert(sql, meta_items)
+    result = batch_insert(sql, meta_items)
+    end_time = time.time()
+    if debug:
+        print(f'🔍 Time taken to update article ids flat: {end_time - begin_time} seconds')
+    return result
 
 def update_mesh_headings(ds, meta_items):
+    begin_time = time.time()
     sql = f"""INSERT INTO {ds.get_table_name()} (
         article_id, DescriptorName, DescriptorUI, DescriptorMajor,
         QualifierName, QualifierUI, QualifierMajor
@@ -42,7 +63,11 @@ def update_mesh_headings(ds, meta_items):
         x['DescriptorMajor'], x['QualifierName'], x['QualifierUI'],
         x['QualifierMajor']
     ] for x in meta_items]
-    return batch_insert(sql, meta_items)
+    result = batch_insert(sql, meta_items)
+    end_time = time.time()
+    if debug:
+        print(f'🔍 Time taken to update mesh headings: {end_time - begin_time} seconds')
+    return result
 
 def remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit):
     print('⚙️ Remapping article ids and mesh headings...')
@@ -77,8 +102,7 @@ def remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit):
                     })
             update_mesh_headings(ds_mesh_headings, to_insert)
             update_article_ids_flat(ds, to_update)
-            pbar.n = meta['id']
-            pbar.refresh()
+            pbar.update()
         if i >= limit > 0:
             break
         meta_items = get_unprocessed_article_ids(ds)
