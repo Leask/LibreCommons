@@ -35,11 +35,11 @@ def get_header(item):
 
 def write_file(ds, header, output_dir):
     global buffer, file_index
-    filename = Path(output_dir) / f'{ds.get_table_name()}_{file_index:07}.csv'
-    _header = '' if filename.exists() else header
     if len(buffer) > 0:
-        with open(filename, 'w', encoding=ENCODE) as f:
-            f.write(_header + buffer)
+        with open(
+            Path(output_dir) / f'{ds.get_table_name()}_{file_index:07}.csv', \
+                'w', encoding=ENCODE) as f:
+            f.write(header + buffer)
         buffer = ''
         file_index += 1
 
@@ -65,11 +65,11 @@ def dump_data(ds_name, path, force=False, limit=0):
                 pbar.update(1)
                 last_item = item['id']
                 buffer += f'{item}\n'
-                if len(buffer.encode(ENCODE)) > slice_size:
-                    write_file(ds, header, output_dir)
                 if limit > 0 and i >= limit:
                     should_break = True
                     break
+                if len((header + buffer).encode(ENCODE)) > slice_size:
+                    write_file(ds, header, output_dir)
             if should_break:
                 break
             data = get_unprocessed(ds)
