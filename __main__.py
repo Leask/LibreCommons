@@ -62,8 +62,8 @@ def run_workflow(
             run_validate_worker(dataset_name)
         case 'dump':
             run_dump_worker(
-                dataset_name, path, category, dimension,
-                quantize, limit, force,
+                dataset_name, path, category, source,
+                dimension, quantize, limit, force,
             )
         case 'pack':
             run_pack_worker(input, output, force)
@@ -131,7 +131,7 @@ Demo:
 
     parser.add_argument(
         '-s', '--source',
-        help='source: txt, pdf, tar, etc.',
+        help='source: txt, pdf, tar or tables.',
         type=str,
         required=False
     )

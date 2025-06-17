@@ -149,8 +149,8 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
 
 
 def dump_data_arxiv_meta_duckdb(
-    ds_name, path, categories=None, dimension=0,
-    quantize=0, limit=0, force=False
+    ds_name, path, categories=None, source=None,
+    dimension=0, quantize=0, limit=0, force=False
 ):
     global last_item
     last_item = -1
@@ -165,6 +165,7 @@ def dump_data_arxiv_meta_duckdb(
         'created_at', 'updated_at', 'license', 'abstract', 'processing_status',
         'categories_flat', 'priority', 'validated',
     ]
+    data_list = []
     dimension = dimension or 128
     quantize = quantize or 8
     assert path is not None, "Path is required."
@@ -193,13 +194,20 @@ def dump_data_arxiv_meta_duckdb(
             priority INTEGER NOT NULL DEFAULT 1000,
             validated BOOLEAN NOT NULL DEFAULT FALSE
         )""",
-        f"""CREATE TABLE {ds_abstract.get_table_name()} (
-            id BIGINT NOT NULL PRIMARY KEY,
-            vector UTINYINT[{dimension}],
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            app_version VARCHAR NOT NULL DEFAULT 'unknown'
-        )""",
-        f"""CREATE TABLE {ds_text.get_table_name()} (
+    ]
+    if source is None or source == 'abstract':
+        init_sql.append(
+            f"""CREATE TABLE {ds_abstract.get_table_name()} (
+                id BIGINT NOT NULL PRIMARY KEY,
+                vector UTINYINT[{dimension}],
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                app_version VARCHAR NOT NULL DEFAULT 'unknown'
+            )""",
+        )
+        data_list.append(ds_abstract)
+    if source is None or source == 'text':
+        init_sql.append(
+            f"""CREATE TABLE {ds_text.get_table_name()} (
             id BIGINT NOT NULL PRIMARY KEY,
             title VARCHAR,
             url VARCHAR,
@@ -214,25 +222,30 @@ def dump_data_arxiv_meta_duckdb(
             original_size INTEGER,
             hash VARCHAR,
             source_id BIGINT NOT NULL
-        )""",
-        # f"""CREATE TABLE {ds_image.get_table_name()} (
-        #     id BIGINT NOT NULL PRIMARY KEY,
-        #     source_id BIGINT NOT NULL,
-        #     title VARCHAR,
-        #     url VARCHAR,
-        #     content_type VARCHAR NOT NULL,
-        #     chunk_index BIGINT NOT NULL,
-        #     chunk_text TEXT NOT NULL,
-        #     vector UTINYINT[{dimension}],
-        #     model VARCHAR NOT NULL,
-        #     app_version VARCHAR NOT NULL DEFAULT 'unknown',
-        #     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        #     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        #     original_size INTEGER,
-        #     hash VARCHAR,
-        #     normalvector UTINYINT[{dimension}]
-        # )"""
-    ]
+            )""",
+        )
+        data_list.append(ds_text)
+    # if source is None or source == 'image':
+    #     init_sql.append(
+    #         f"""CREATE TABLE {ds_image.get_table_name()} (
+    #             id BIGINT NOT NULL PRIMARY KEY,
+    #             source_id BIGINT NOT NULL,
+    #             title VARCHAR,
+    #             url VARCHAR,
+    #             content_type VARCHAR NOT NULL,
+    #             chunk_index BIGINT NOT NULL,
+    #             chunk_text TEXT NOT NULL,
+    #             vector UTINYINT[{dimension}],
+    #             model VARCHAR NOT NULL,
+    #             app_version VARCHAR NOT NULL DEFAULT 'unknown',
+    #             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    #             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    #             original_size INTEGER,
+    #             hash VARCHAR,
+    #             normalvector UTINYINT[{dimension}]
+    #         )""",
+    #     )
+    #     data_list.append(ds_image)
     output_dir = Path(path) / ds_name
     output_file = output_dir / f'{ds_name}.db'
     if output_dir.exists():
@@ -259,7 +272,7 @@ def dump_data_arxiv_meta_duckdb(
                 migrate_data_to_duckdb(ds_meta, duck, data)
                 print(f'🚀 Processing {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
                 for item in data:
-                    for _ds in [ds_abstract, ds_text]: # , ds_image
+                    for _ds in data_list:
                         dump_data_arxiv_embed_duckdb(
                             _ds, duck, item['id'], dimension, quantize,
                             id_field='id' if _ds == ds_abstract else 'source_id'
@@ -283,7 +296,10 @@ def dump_data_arxiv_embed_duckdb(
     migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
 
 
-def run(name, path, category=None, dimension=0, quantize=0, limit=0, force=False):
+def run(
+    name, path, category=None, source=None,
+    dimension=0, quantize=0, limit=0, force=False
+):
     print(f'⏬ Dumping {name}...')
     start_time = time.time()
     match name:
@@ -293,7 +309,10 @@ def run(name, path, category=None, dimension=0, quantize=0, limit=0, force=False
             dump_data('wikipedia_en', path, force)
             dump_data('wikipedia_en_embed', path, force)
         case 'arxiv_duckdb':
-            dump_data_arxiv_meta_duckdb('arxiv', path, category, dimension, quantize, limit, force)
+            dump_data_arxiv_meta_duckdb(
+                'arxiv', path, category, source,
+                dimension, quantize, limit, force
+            )
         case _:
             raise ValueError(f'Unsupported dataset: {name}')
     print(f'👌 Done! Time taken: {time.time() - start_time:.2f} seconds')
