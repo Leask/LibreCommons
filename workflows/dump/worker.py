@@ -144,8 +144,9 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
                     data[field] = list(data[field].values())
                 data[field] = [str(x) for x in data[field]]
         values.append(tuple(data[column] for column in columns))
-    duck.executemany(f"""INSERT INTO {ds.get_table_name()} ({columns_str})
-        VALUES ({','.join(['?'] * len(columns))})""", values)
+    sql = f"""INSERT INTO {ds.get_table_name()} ({columns_str})
+        VALUES ({','.join(['?'] * len(columns))})"""
+    return duck.executemany(sql, values)
 
 
 def dump_data_arxiv_meta_duckdb(
@@ -269,15 +270,33 @@ def dump_data_arxiv_meta_duckdb(
             duck.sql(sql)
         with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
             while len(data) > 0:
+                i += len(data)
                 migrate_data_to_duckdb(ds_meta, duck, data)
-                print(f'🚀 Processing {data[0]["id"]} ~ {data[-1]["id"]}: {i} / {total_lines} records...')
+                print(f'✨ [Stage 1] Processing meta   => {data[0]["id"]} - {data[-1]["id"]} ({i}/{total_lines})')
+                to_insert = {}
                 for item in data:
                     for _ds in data_list:
-                        dump_data_arxiv_embed_duckdb(
+                        sub_data = dump_data_arxiv_embed_duckdb(
                             _ds, duck, item['id'], dimension, quantize,
-                            id_field='id' if _ds == ds_abstract else 'source_id'
+                            id_field='id' if _ds == ds_abstract else 'source_id',
+                            no_insert=True
                         )
-                i += len(data)
+                        if len(sub_data) == 0:
+                            continue
+                        if to_insert.get(_ds.get_table_name()) is None:
+                            to_insert[_ds.get_table_name()] = {
+                                'ds': _ds, 'data': [],
+                            }
+                        for item in sub_data:
+                            to_insert[_ds.get_table_name()]['data'].append(item)
+                sub_items = 0
+                for key in to_insert:
+                    sub_items += len(to_insert[key]['data'])
+                    migrate_data_to_duckdb(
+                        to_insert[key]['ds'], duck, to_insert[key]['data'],
+                        dimension, quantize
+                    )
+                print(f'✨ [Stage 2] Processing related => {sub_items} records...')
                 last_item = data[-1]['id']
                 pbar.update(len(data))
                 if limit > 0 and i >= limit:
@@ -286,14 +305,15 @@ def dump_data_arxiv_meta_duckdb(
 
 
 def dump_data_arxiv_embed_duckdb(
-    ds, duck, source_id, dimension=0, quantize=0, id_field='source_id'
+    ds, duck, source_id, dimension=0, quantize=0,
+    id_field='source_id', no_insert=False,
 ):
     data = ds.query(
         f'SELECT * FROM {ds.get_table_name()} WHERE {id_field} = %s',
         (source_id,)
     )
-    print(f'✨ Processing {ds.get_table_name()} -> {source_id} with {len(data)} records...')
-    migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
+    return data if no_insert else \
+        migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
 
 
 def run(
