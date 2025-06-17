@@ -12,7 +12,7 @@ import time
 BATCH_SIZE = 100
 ENCODE = 'utf-8'
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
-last_item, slice_size = 0, 1000 * 1000 * 1000  # 1GB
+last_item, slice_size = 0, 1000 * 1000 # 1GB  # * 1000
 buffer, file_index = '', 0
 
 
@@ -65,7 +65,7 @@ def dump_data(ds_name, path, force=False, limit=0):
                 pbar.update(1)
                 last_item = item['id']
                 buffer += f'{item}\n'
-                if limit > 0 and i >= limit:
+                if i >= limit > 0:
                     should_break = True
                     break
                 if len((header + buffer).encode(ENCODE)) > slice_size:
