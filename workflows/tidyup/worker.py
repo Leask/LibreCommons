@@ -5,7 +5,7 @@ from psycopg.types.json import Jsonb
 from tqdm import tqdm
 import sys
 
-BATCH_SIZE = 1000
+BATCH_SIZE = 100
 buffer = []
 dataset_name = None
 ds = None
@@ -41,6 +41,8 @@ def parse_MajorTopicYN(majorTopicYN):
     return True if majorTopicYN == 'Y' else False
 
 def update_article_ids_flat(ds, meta_items):
+    if len(meta_items) == 0:
+        return
     begin_time = time.time()
     sql = f'UPDATE {ds.get_table_name()} SET article_ids_flat = %s WHERE id = %s'
     result = batch_insert(sql, meta_items)
@@ -50,14 +52,13 @@ def update_article_ids_flat(ds, meta_items):
     return result
 
 def update_mesh_headings(ds, meta_items):
+    if len(meta_items) == 0:
+        return
     begin_time = time.time()
     sql = f"""INSERT INTO {ds.get_table_name()} (
         article_id, DescriptorName, DescriptorUI, DescriptorMajor,
         QualifierName, QualifierUI, QualifierMajor
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (
-        article_id, DescriptorName, DescriptorUI, DescriptorMajor,
-        QualifierName, QualifierUI, QualifierMajor
-    ) DO NOTHING"""
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING"""
     meta_items = [[
         x['article_id'], x['DescriptorName'], x['DescriptorUI'],
         x['DescriptorMajor'], x['QualifierName'], x['QualifierUI'],
@@ -75,7 +76,7 @@ def remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit):
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     meta_items = get_unprocessed_article_ids(ds)
     i = 0
-    pbar = tqdm(total=total_unprocessed_article, desc='Processing')
+    pbar = tqdm(total=total_unprocessed_article, desc='Processing', mininterval=0.1)
     while len(meta_items) > 0:
         to_update, to_insert = [], []
         for meta in meta_items:
@@ -100,9 +101,9 @@ def remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit):
                         'QualifierUI': qual['QualifierUI'],
                         'QualifierMajor': parse_MajorTopicYN(qual['MajorTopicYN']),
                     })
-            update_mesh_headings(ds_mesh_headings, to_insert)
-            update_article_ids_flat(ds, to_update)
             pbar.update()
+        update_mesh_headings(ds_mesh_headings, to_insert)
+        update_article_ids_flat(ds, to_update)
         if i >= limit > 0:
             break
         meta_items = get_unprocessed_article_ids(ds)
