@@ -29,8 +29,8 @@ def get_unprocessed(ds, columns = None, query_patch=''):
     return resp
 
 
-def get_header(item):
-    return ','.join(item.keys()) + '\n'
+def get_header(keys):
+    return ','.join(keys) + '\n'
 
 
 def write_file(ds, header, output_dir):
@@ -55,7 +55,8 @@ def dump_data(ds_name, path, force=False, limit=0):
     os.makedirs(output_dir, exist_ok=False)
     total_lines = ds.query(f'SELECT COUNT(*) FROM {ds.get_table_name()}')[0]['count']
     data = get_unprocessed(ds)
-    header = get_header(data[0]) if len(data) > 0 else ''
+    keys = data[0].keys() if len(data) > 0 else []
+    header = get_header(keys) if len(data) > 0 else ''
     i = 0
     with tqdm(total=total_lines, desc="Processing") as pbar:
         should_break = False
@@ -64,7 +65,7 @@ def dump_data(ds_name, path, force=False, limit=0):
                 i += 1
                 pbar.update(1)
                 last_item = item['id']
-                buffer += f'{item}\n'
+                buffer += format_csv_row(item, keys) + '\n'
                 if i >= limit > 0:
                     should_break = True
                     break
@@ -336,6 +337,24 @@ def run(
         case _:
             raise ValueError(f'Unsupported dataset: {name}')
     print(f'👌 Done! Time taken: {time.time() - start_time:.2f} seconds')
+
+
+def format_csv_value(value):
+    if value is None:
+        return ''
+    if isinstance(value, (list, dict)):
+        value = str(value)
+    value = str(value)
+    if any(c in value for c in [',', '"', '\n', '\r']):
+        value = value.replace('"', '""')
+        value = f'"{value}"'
+    return value
+
+
+def format_csv_row(item, fields=None):
+    return ','.join(
+        format_csv_value(item[field]) for field in fields or item.keys()
+    )
 
 
 __all__ = [
