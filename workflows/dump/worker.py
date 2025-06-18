@@ -168,6 +168,7 @@ def flush_data(ds, force=False):
         to_write[ds.get_table_name()]['file_index'] += 1
         to_write[ds.get_table_name()]['data'] = ''
 
+
 def dump_data_arxiv(
     ds_name, path, categories=None, source=None,
     dimension=0, quantize=0, limit=0, force=False
@@ -232,11 +233,11 @@ def dump_data_arxiv(
             for n in to_write:
                 if n == ds_meta.get_table_name():
                     continue
-                for item in data:
-                    dump_data_arxiv_sub(
-                        to_write[n]['ds'], item['id'], dimension, quantize, \
-                        id_field='id' if to_write[n]['ds'] == ds_abstract else 'source_id',
-                    )
+                ids = [item['id'] for item in data]
+                dump_data_arxiv_sub(
+                    to_write[n]['ds'], ids, dimension, quantize,
+                    id_field='id' if to_write[n]['ds'] == ds_abstract else 'source_id',
+                )
             last_item = data[-1]['id']
             pbar.update(len(data))
             if limit > 0 and i >= limit:
@@ -250,9 +251,10 @@ def dump_data_arxiv(
 def dump_data_arxiv_sub(
     ds, source_id, dimension=0, quantize=0, id_field='source_id',
 ):
+    placeholders = ','.join(['%s'] * len(source_id))
     data = ds.query(
-        f'SELECT * FROM {ds.get_table_name()} WHERE {id_field} = %s',
-        (source_id,)
+        f'SELECT * FROM {ds.get_table_name()} WHERE {id_field} IN ({placeholders})',
+        source_id
     )
     return migrate_arxiv_data(ds, data, dimension, quantize)
 
