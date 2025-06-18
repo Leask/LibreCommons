@@ -1,7 +1,9 @@
+from io import StringIO
 from lib.dataset import init
 from numpy.typing import NDArray
 from pathlib import Path
 from tqdm import tqdm
+import csv
 import numba
 import numpy
 import os
@@ -129,7 +131,7 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
             data['vector'] = data['normalvector']
             data.pop('normalvector')
     columns = data_list[0].keys()
-    values = ''
+    values = []
     if 'vector' in columns:
         vectors = numpy.stack([data['vector'].to_numpy() for data in data_list])
         vectors = vectors.astype(numpy.float32)
@@ -144,29 +146,47 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
                 if isinstance(data[field], dict):
                     data[field] = list(data[field].values())
                 data[field] = [str(x) for x in data[field]]
-        values += format_csv_row(data, columns) + '\n'
+        values.append(format_csv_row(data, columns))
     to_write[ds.get_table_name()]['columns'] = columns
-    to_write[ds.get_table_name()]['data'] += values
+    to_write[ds.get_table_name()]['data'].extend(values)
     flush_data(ds)
 
 
-def flush_data(ds, force=False):
+def flush_data(ds):
     global to_write
     data = to_write[ds.get_table_name()]['data']
     if len(data) == 0:
         return
-    keys = to_write[ds.get_table_name()]['columns']
-    header = get_header(keys)
-    if len((
-        header + to_write[ds.get_table_name()]['data']
-    ).encode(ENCODE)) > slice_size or force:
-        with open(
-            Path(to_write[ds.get_table_name()]['output_dir']) / \
-                f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv', \
-            'w', encoding=ENCODE) as f:
-            f.write(header + to_write[ds.get_table_name()]['data'])
-        to_write[ds.get_table_name()]['file_index'] += 1
-        to_write[ds.get_table_name()]['data'] = ''
+    header = to_write[ds.get_table_name()]['columns']
+    filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
+        f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv'
+    is_new_file = not filename.exists()
+    cur_file = open(filename, 'a', encoding=ENCODE, newline='')
+    writer = csv.writer(cur_file)
+    if is_new_file:
+        writer.writerow(header)
+        cur_file.flush()
+    cur_size = cur_file.tell()
+    for line in to_write[ds.get_table_name()]['data']:
+        temp_buf = StringIO()
+        temp_writer = csv.writer(temp_buf)
+        temp_writer.writerow(line)
+        row_bytes = temp_buf.getvalue().encode(ENCODE)
+        line_size = len(row_bytes)
+        if cur_size + line_size > slice_size:
+            cur_file.close()
+            to_write[ds.get_table_name()]['file_index'] += 1
+            filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
+                f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv'
+            cur_file = open(filename, 'a', encoding=ENCODE, newline='')
+            writer = csv.writer(cur_file)
+            writer.writerow(header)
+            cur_file.flush()
+            cur_size = cur_file.tell()
+        cur_file.write(row_bytes.decode(ENCODE))
+        cur_size += line_size
+    cur_file.close()
+    to_write[ds.get_table_name()]['data'] = []
 
 
 def dump_data_arxiv(
@@ -200,22 +220,22 @@ def dump_data_arxiv(
     os.makedirs(output_dir, exist_ok=False)
     to_write = {ds_meta.get_table_name(): {
         'ds': ds_meta, 'file_index': 0,
-        'columns': [], 'data': '', 'output_dir': output_dir
+        'columns': [], 'data': [], 'output_dir': output_dir
     }}
     if source is None or source == 'abstract':
         to_write[ds_abstract.get_table_name()] = {
             'ds': ds_abstract, 'file_index': 0,
-            'columns': [], 'data': '', 'output_dir': output_dir
+            'columns': [], 'data': [], 'output_dir': output_dir
         }
     if source is None or source == 'text':
         to_write[ds_text.get_table_name()] = {
             'ds': ds_text, 'file_index': 0,
-            'columns': [], 'data': '', 'output_dir': output_dir
+            'columns': [], 'data': [], 'output_dir': output_dir
         }
     # if source is None or source == 'image':
     #     to_write[ds_image.get_table_name()] = {
     #         'ds': ds_image, 'file_index': 0,
-    #         'columns': [], 'data': '', 'output_dir': output_dir
+    #         'columns': [], 'data': [], 'output_dir': output_dir
     #     }
     total_lines = ds_meta.query(
         f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
@@ -243,9 +263,6 @@ def dump_data_arxiv(
             if limit > 0 and i >= limit:
                 break
             data = _get_unprocessed()
-    flush_data(ds_meta, force=True)
-    for n in to_write:
-        flush_data(to_write[n]['ds'], force=True)
 
 
 def dump_data_arxiv_sub(
@@ -294,9 +311,7 @@ def format_csv_value(value):
 
 
 def format_csv_row(item, fields=None):
-    return ','.join(
-        format_csv_value(item[field]) for field in fields or item.keys()
-    )
+    return [item[field] for field in fields or item.keys()]
 
 
 __all__ = [
