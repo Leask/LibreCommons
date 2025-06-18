@@ -6,6 +6,7 @@ from bin.query import query as query
 from lib.config import GlobalConfig
 from typing import Optional
 # from workflows.caption import run_host as run_caption_host, run_worker as run_caption_worker
+from workflows.analyse import run_worker as run_analyse_worker
 from workflows.dump import run_worker as run_dump_worker
 from workflows.embed_image import run_worker as run_embed_image_worker
 from workflows.embed_text import run_worker as run_embed_text_worker
@@ -50,6 +51,8 @@ def run_workflow(
         force: bool = False,
 ):
     match workflow_name:
+        case 'analyse':
+            run_analyse_worker(dataset_name)
         case 'load':
             run_load_worker(dataset_name, path)
         case 'fetch':
