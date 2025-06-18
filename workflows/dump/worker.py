@@ -2,7 +2,6 @@ from lib.dataset import init
 from numpy.typing import NDArray
 from pathlib import Path
 from tqdm import tqdm
-import duckdb
 import numba
 import numpy
 import os
@@ -12,8 +11,9 @@ import time
 BATCH_SIZE = 100
 ENCODE = 'utf-8'
 SCALAR_QUANTIZATION_LIMIT_8BIT = 0.3
-last_item, slice_size = 0, 1000 * 1000 # 1GB  # * 1000
+last_item, slice_size = 0, 1000 * 1000 * 1000 # 1GB
 buffer, file_index = '', 0
+to_write = None
 
 
 def get_unprocessed(ds, columns = None, query_patch=''):
@@ -120,7 +120,8 @@ def batch_reduce_vector_dimension(
     return vectors[:, :target_dim]
 
 
-def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
+def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
+    global to_write
     if not data_list:
         return
     for data in data_list:
@@ -128,8 +129,7 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
             data['vector'] = data['normalvector']
             data.pop('normalvector')
     columns = data_list[0].keys()
-    columns_str = ', '.join(columns)
-    values = []
+    values = ''
     if 'vector' in columns:
         vectors = numpy.stack([data['vector'].to_numpy() for data in data_list])
         vectors = vectors.astype(numpy.float32)
@@ -144,17 +144,35 @@ def migrate_data_to_duckdb(ds, duck, data_list, dimension=0, quantize=0):
                 if isinstance(data[field], dict):
                     data[field] = list(data[field].values())
                 data[field] = [str(x) for x in data[field]]
-        values.append(tuple(data[column] for column in columns))
-    sql = f"""INSERT INTO {ds.get_table_name()} ({columns_str})
-        VALUES ({','.join(['?'] * len(columns))})"""
-    return duck.executemany(sql, values)
+        values += format_csv_row(data, columns) + '\n'
+    to_write[ds.get_table_name()]['columns'] = columns
+    to_write[ds.get_table_name()]['data'] += values
+    flush_data(ds)
 
 
-def dump_data_arxiv_meta_duckdb(
+def flush_data(ds, force=False):
+    global to_write
+    data = to_write[ds.get_table_name()]['data']
+    if len(data) == 0:
+        return
+    keys = to_write[ds.get_table_name()]['columns']
+    header = get_header(keys)
+    if len((
+        header + to_write[ds.get_table_name()]['data']
+    ).encode(ENCODE)) > slice_size or force:
+        with open(
+            Path(to_write[ds.get_table_name()]['output_dir']) / \
+                f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv', \
+            'w', encoding=ENCODE) as f:
+            f.write(header + to_write[ds.get_table_name()]['data'])
+        to_write[ds.get_table_name()]['file_index'] += 1
+        to_write[ds.get_table_name()]['data'] = ''
+
+def dump_data_arxiv(
     ds_name, path, categories=None, source=None,
     dimension=0, quantize=0, limit=0, force=False
 ):
-    global last_item
+    global last_item, to_write
     last_item = -1
     query_patch = f"'{categories}' = ANY (categories_flat)" if categories else ""
     ds_meta = init(ds_name)
@@ -167,95 +185,37 @@ def dump_data_arxiv_meta_duckdb(
         'created_at', 'updated_at', 'license', 'abstract', 'processing_status',
         'categories_flat', 'priority', 'validated',
     ]
-    data_list = []
     dimension = dimension or 128
     quantize = quantize or 8
     assert path is not None, "Path is required."
     assert 0 < dimension <= 768, "Dimension must be between 1 and 768"
     assert 1 <= quantize <= 8, "Quantize must be between 1 and 8"
-    init_sql = [
-        f"""CREATE TABLE {ds_meta.get_table_name()} (
-            id BIGINT NOT NULL PRIMARY KEY,
-            paper_id VARCHAR NOT NULL,
-            submitter VARCHAR[] NOT NULL,
-            authors VARCHAR[] NOT NULL,
-            title VARCHAR NOT NULL,
-            comments VARCHAR NOT NULL DEFAULT '',
-            journal_ref VARCHAR NOT NULL DEFAULT '',
-            doi VARCHAR NOT NULL DEFAULT '',
-            report_no VARCHAR NOT NULL DEFAULT '',
-            versions VARCHAR[] NOT NULL,
-            hash VARCHAR NOT NULL,
-            url VARCHAR NOT NULL,
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            license VARCHAR NOT NULL DEFAULT '',
-            abstract VARCHAR NOT NULL DEFAULT '',
-            processing_status VARCHAR(20) DEFAULT 'pending',
-            categories_flat VARCHAR[] NOT NULL,
-            priority INTEGER NOT NULL DEFAULT 1000,
-            validated BOOLEAN NOT NULL DEFAULT FALSE
-        )""",
-    ]
-    if source is None or source == 'abstract':
-        init_sql.append(
-            f"""CREATE TABLE {ds_abstract.get_table_name()} (
-                id BIGINT NOT NULL PRIMARY KEY,
-                vector UTINYINT[{dimension}],
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                app_version VARCHAR NOT NULL DEFAULT 'unknown'
-            )""",
-        )
-        data_list.append(ds_abstract)
-    if source is None or source == 'text':
-        init_sql.append(
-            f"""CREATE TABLE {ds_text.get_table_name()} (
-            id BIGINT NOT NULL PRIMARY KEY,
-            title VARCHAR,
-            url VARCHAR,
-            content_type VARCHAR NOT NULL,
-            chunk_index BIGINT NOT NULL,
-            chunk_text VARCHAR NOT NULL,
-            vector UTINYINT[{dimension}],
-            model VARCHAR NOT NULL,
-            app_version VARCHAR NOT NULL DEFAULT 'unknown',
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            original_size INTEGER,
-            hash VARCHAR,
-            source_id BIGINT NOT NULL
-            )""",
-        )
-        data_list.append(ds_text)
-    # if source is None or source == 'image':
-    #     init_sql.append(
-    #         f"""CREATE TABLE {ds_image.get_table_name()} (
-    #             id BIGINT NOT NULL PRIMARY KEY,
-    #             source_id BIGINT NOT NULL,
-    #             title VARCHAR,
-    #             url VARCHAR,
-    #             content_type VARCHAR NOT NULL,
-    #             chunk_index BIGINT NOT NULL,
-    #             chunk_text TEXT NOT NULL,
-    #             vector UTINYINT[{dimension}],
-    #             model VARCHAR NOT NULL,
-    #             app_version VARCHAR NOT NULL DEFAULT 'unknown',
-    #             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    #             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    #             original_size INTEGER,
-    #             hash VARCHAR,
-    #             normalvector UTINYINT[{dimension}]
-    #         )""",
-    #     )
-    #     data_list.append(ds_image)
     output_dir = Path(path) / ds_name
-    output_file = output_dir / f'{ds_name}.db'
     if output_dir.exists():
         if force:
             shutil.rmtree(output_dir)
         else:
             raise Exception(f'{output_dir} already exists, use --force to overwrite')
     os.makedirs(output_dir, exist_ok=False)
+    to_write = {ds_meta.get_table_name(): {
+        'ds': ds_meta, 'file_index': 0,
+        'columns': [], 'data': '', 'output_dir': output_dir
+    }}
+    if source is None or source == 'abstract':
+        to_write[ds_abstract.get_table_name()] = {
+            'ds': ds_abstract, 'file_index': 0,
+            'columns': [], 'data': '', 'output_dir': output_dir
+        }
+    if source is None or source == 'text':
+        to_write[ds_text.get_table_name()] = {
+            'ds': ds_text, 'file_index': 0,
+            'columns': [], 'data': '', 'output_dir': output_dir
+        }
+    # if source is None or source == 'image':
+    #     to_write[ds_image.get_table_name()] = {
+    #         'ds': ds_image, 'file_index': 0,
+    #         'columns': [], 'data': '', 'output_dir': output_dir
+    #     }
     total_lines = ds_meta.query(
         f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
     )[0]['count']
@@ -264,57 +224,37 @@ def dump_data_arxiv_meta_duckdb(
         return get_unprocessed(ds_meta, columns_meta, f'{f"AND {query_patch}" if query_patch else ""}')
     data = _get_unprocessed()
     i = 0
-    with duckdb.connect(output_file) as duck:
-        version = duck.sql("SELECT version()").fetchone()[0]
-        print(f"🔔 Using DuckDB version: {version}")
-        for sql in init_sql:
-            duck.sql(sql)
-        with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
-            while len(data) > 0:
-                i += len(data)
-                migrate_data_to_duckdb(ds_meta, duck, data)
-                print(f'✨ [Stage 1] Processing meta   => {data[0]["id"]} - {data[-1]["id"]} ({i}/{total_lines})')
-                to_insert = {}
+    with tqdm(total=total_lines, desc="Processing", unit="records", mininterval=0.1) as pbar:
+        while len(data) > 0:
+            i += len(data)
+            migrate_arxiv_data(ds_meta, data)
+            # print(f'✨ Processing: {data[0]["id"]} - {data[-1]["id"]} ({i}/{total_lines})')
+            for n in to_write:
+                if n == ds_meta.get_table_name():
+                    continue
                 for item in data:
-                    for _ds in data_list:
-                        sub_data = dump_data_arxiv_embed_duckdb(
-                            _ds, duck, item['id'], dimension, quantize,
-                            id_field='id' if _ds == ds_abstract else 'source_id',
-                            no_insert=True
-                        )
-                        if len(sub_data) == 0:
-                            continue
-                        if to_insert.get(_ds.get_table_name()) is None:
-                            to_insert[_ds.get_table_name()] = {
-                                'ds': _ds, 'data': [],
-                            }
-                        for item in sub_data:
-                            to_insert[_ds.get_table_name()]['data'].append(item)
-                sub_items = 0
-                for key in to_insert:
-                    sub_items += len(to_insert[key]['data'])
-                    migrate_data_to_duckdb(
-                        to_insert[key]['ds'], duck, to_insert[key]['data'],
-                        dimension, quantize
+                    dump_data_arxiv_sub(
+                        to_write[n]['ds'], item['id'], dimension, quantize, \
+                        id_field='id' if to_write[n]['ds'] == ds_abstract else 'source_id',
                     )
-                print(f'✨ [Stage 2] Processing related => {sub_items} records...')
-                last_item = data[-1]['id']
-                pbar.update(len(data))
-                if limit > 0 and i >= limit:
-                    break
-                data = _get_unprocessed()
+            last_item = data[-1]['id']
+            pbar.update(len(data))
+            if limit > 0 and i >= limit:
+                break
+            data = _get_unprocessed()
+    flush_data(ds_meta, force=True)
+    for n in to_write:
+        flush_data(to_write[n]['ds'], force=True)
 
 
-def dump_data_arxiv_embed_duckdb(
-    ds, duck, source_id, dimension=0, quantize=0,
-    id_field='source_id', no_insert=False,
+def dump_data_arxiv_sub(
+    ds, source_id, dimension=0, quantize=0, id_field='source_id',
 ):
     data = ds.query(
         f'SELECT * FROM {ds.get_table_name()} WHERE {id_field} = %s',
         (source_id,)
     )
-    return data if no_insert else \
-        migrate_data_to_duckdb(ds, duck, data, dimension, quantize)
+    return migrate_arxiv_data(ds, data, dimension, quantize)
 
 
 def run(
@@ -329,8 +269,8 @@ def run(
         case 'wikipedia_en':
             dump_data('wikipedia_en', path, force)
             dump_data('wikipedia_en_embed', path, force)
-        case 'arxiv_duckdb':
-            dump_data_arxiv_meta_duckdb(
+        case 'arxiv':
+            dump_data_arxiv(
                 'arxiv', path, category, source,
                 dimension, quantize, limit, force
             )

@@ -3,7 +3,6 @@ accelerate
 boto3
 bs4
 dotenv
-duckdb
 flash-attn
 google-cloud-storage
 google-genai
