@@ -198,6 +198,8 @@ def dump_data_arxiv(
     query_patch = f"'{categories}' = ANY (categories_flat)" if categories else ""
     ds_meta = init(ds_name)
     ds_abstract = init(f'{ds_name}_embed_abstract')
+    ds_sections = init(f'{ds_name}_sections')
+    ds_embed_section_text = init(f'{ds_name}_embed_section_text')
     ds_text = init(f'{ds_name}_embed_text')
     # ds_image = init(f'{ds_name}_embed_image')
     columns_meta = [
@@ -227,9 +229,18 @@ def dump_data_arxiv(
             'ds': ds_abstract, 'file_index': 0,
             'columns': [], 'data': [], 'output_dir': output_dir
         }
-    if source is None or source == 'text':
-        to_write[ds_text.get_table_name()] = {
-            'ds': ds_text, 'file_index': 0,
+    # if source is None or source == 'text':
+    #     to_write[ds_text.get_table_name()] = {
+    #         'ds': ds_text, 'file_index': 0,
+    #         'columns': [], 'data': [], 'output_dir': output_dir
+    #     }
+    if source is None or source == 'sections':
+        to_write[ds_sections.get_table_name()] = {
+            'ds': ds_sections, 'file_index': 0,
+            'columns': [], 'data': [], 'output_dir': output_dir
+        }
+        to_write[ds_embed_section_text.get_table_name()] = {
+            'ds': ds_embed_section_text, 'file_index': 0,
             'columns': [], 'data': [], 'output_dir': output_dir
         }
     # if source is None or source == 'image':
@@ -256,7 +267,9 @@ def dump_data_arxiv(
                 ids = [item['id'] for item in data]
                 dump_data_arxiv_sub(
                     to_write[n]['ds'], ids, dimension, quantize,
-                    id_field='id' if to_write[n]['ds'] == ds_abstract else 'source_id',
+                    id_field='id' if to_write[n]['ds'] in [
+                        ds_abstract, ds_sections, ds_embed_section_text
+                    ] else 'source_id',
                 )
             last_item = data[-1]['id']
             pbar.update(len(data))
