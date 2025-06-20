@@ -1,15 +1,17 @@
-import time
+from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.psql import batch_insert
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
 import sys
+import time
 
 BATCH_SIZE = 100
 buffer = []
 dataset_name = None
 ds = None
 debug = False
+JOB_NAME = 'tidyup'
 
 unprocessed_article_ids_condition = f"""
     WHERE (jsonb_array_length(article_ids) > 0
@@ -24,11 +26,12 @@ def count_unprocessed_article_ids(ds):
     )[0]['count']
 
 def get_unprocessed_article_ids(ds):
+    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}')
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, article_ids, mesh_headings FROM {ds.get_table_name()}
-        {unprocessed_article_ids_condition} ORDER BY id ASC LIMIT %s""",
-        (BATCH_SIZE,)
+        {unprocessed_article_ids_condition} AND id %% %s = %s ORDER BY id ASC LIMIT %s""",
+        (worker_count, worker_order, BATCH_SIZE)
     )
     end_time = time.time()
     if debug:
