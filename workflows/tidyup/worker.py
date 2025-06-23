@@ -12,6 +12,8 @@ dataset_name = None
 ds = None
 debug = False
 JOB_NAME = 'tidyup'
+LIVE_TIME = 60 * 60 * 24 # 24 hours
+
 
 unprocessed_article_ids_condition = f"""
     WHERE (jsonb_array_length(article_ids) > 0
@@ -36,7 +38,7 @@ def count_unprocessed_pub_date_year(ds):
 
 
 def get_unprocessed_article_ids(ds):
-    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}')
+    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, article_ids, mesh_headings FROM {ds.get_table_name()}
