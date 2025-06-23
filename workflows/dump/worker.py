@@ -132,13 +132,14 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
             data.pop('normalvector')
     columns = data_list[0].keys()
     values = []
-    if 'vector' in columns:
-        vectors = numpy.stack([data['vector'].to_numpy() for data in data_list])
-        vectors = vectors.astype(numpy.float32)
-        vector_array = batch_reduce_vector_dimension(vectors, dimension)
-        vector_list = fast_uniform_scalar_quantize(vector_array, bits=quantize)
-        for i, _ in enumerate(data_list):
-            data_list[i]['vector'] = vector_list[i]
+    for col in columns:
+        if col.endswith('vector'):
+            vectors = numpy.stack([data[col].to_numpy() for data in data_list])
+            vectors = vectors.astype(numpy.float32)
+            vector_array = batch_reduce_vector_dimension(vectors, dimension)
+            vector_list = fast_uniform_scalar_quantize(vector_array, bits=quantize)
+            for i, _ in enumerate(data_list):
+                data_list[i][col] = vector_list[i]
     for data in data_list:
         data = data.copy()
         for field in ['submitter', 'authors', 'categories_flat', 'versions']:
