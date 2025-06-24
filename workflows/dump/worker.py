@@ -130,6 +130,45 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
         if 'normalvector' in data:
             data['vector'] = data['normalvector']
             data.pop('normalvector')
+    file_key = ds.get_table_name()
+    match ds.get_table_name():
+        case 'ts_arxiv':
+            # no need to remap
+            pass
+        case 'ts_arxiv_embed_abstract':
+            file_key = 'ts_arxiv_embed_section_text'
+            data_list = [
+                {
+                    'id': data['id'],
+                    'type': 'abstract',
+                    'vector': data['vector'],
+                }
+                for data in data_list
+            ]
+        case 'ts_arxiv_sections':
+            # no need to remap
+            pass
+        case 'ts_arxiv_embed_section_text':
+            file_key = 'ts_arxiv_embed_section_text'
+            data_list = [*[
+                {
+                    'id': data['id'],
+                    'type': 'introduction',
+                    'vector': data['introduction_vector'],
+                } for data in data_list if data['introduction_vector'] is not None
+            ], *[
+                {
+                    'id': data['id'],
+                    'type': 'conclusion',
+                    'vector': data['conclusion_vector'],
+                } for data in data_list if data['conclusion_vector'] is not None
+            ]]
+        case 'ts_arxiv_embed_text':
+            pass
+        case 'ts_arxiv_embed_image':
+            pass
+        case _:
+            raise ValueError(f'Unsupported dataset section: {ds.get_table_name()}')
     columns = data_list[0].keys()
     values = []
     for col in columns:
@@ -150,17 +189,18 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
         values.append(format_csv_row(data, columns))
     to_write[ds.get_table_name()]['columns'] = columns
     to_write[ds.get_table_name()]['data'].extend(values)
-    flush_data(ds)
+    flush_data(ds, file_key)
 
 
-def flush_data(ds):
+def flush_data(ds, file_key=''):
     global to_write
     data = to_write[ds.get_table_name()]['data']
     if len(data) == 0:
         return
+    file_key = file_key or ds.get_table_name()
     header = to_write[ds.get_table_name()]['columns']
     filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
-        f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv'
+        f'{file_key}_{to_write[file_key]['file_index']:07}.csv'
     is_new_file = not filename.exists()
     cur_file = open(filename, 'a', encoding=ENCODE, newline='')
     writer = csv.writer(cur_file)
@@ -176,9 +216,9 @@ def flush_data(ds):
         line_size = len(row_bytes)
         if cur_size + line_size > slice_size:
             cur_file.close()
-            to_write[ds.get_table_name()]['file_index'] += 1
+            to_write[file_key]['file_index'] += 1
             filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
-                f'{ds.get_table_name()}_{to_write[ds.get_table_name()]['file_index']:07}.csv'
+                f'{file_key}_{to_write[file_key]['file_index']:07}.csv'
             cur_file = open(filename, 'a', encoding=ENCODE, newline='')
             writer = csv.writer(cur_file)
             writer.writerow(header)
