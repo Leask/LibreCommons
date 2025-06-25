@@ -130,104 +130,110 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
         if 'normalvector' in data:
             data['vector'] = data['normalvector']
             data.pop('normalvector')
-    file_key = ds.get_table_name()
-    match ds.get_table_name():
-        case 'ts_arxiv':
-            # no need to remap
-            pass
-        case 'ts_arxiv_embed_abstract':
-            file_key = 'ts_arxiv_embed_section_text'
-            data_list = [
-                {
-                    'id': data['id'],
-                    'type': 'abstract',
-                    'vector': data['vector'],
-                }
-                for data in data_list
-            ]
-        case 'ts_arxiv_sections':
-            # no need to remap
-            pass
-        case 'ts_arxiv_embed_section_text':
-            file_key = 'ts_arxiv_embed_section_text'
-            data_list = [*[
-                {
-                    'id': data['id'],
-                    'type': 'introduction',
-                    'vector': data['introduction_vector'],
-                } for data in data_list if data['introduction_vector'] is not None
-            ], *[
-                {
-                    'id': data['id'],
-                    'type': 'conclusion',
-                    'vector': data['conclusion_vector'],
-                } for data in data_list if data['conclusion_vector'] is not None
-            ]]
-        case 'ts_arxiv_embed_text':
-            pass
-        case 'ts_arxiv_embed_image':
-            pass
-        case _:
-            raise ValueError(f'Unsupported dataset section: {ds.get_table_name()}')
-    columns = data_list[0].keys()
-    values = []
-    for col in columns:
+    for col in data_list[0].keys():
         if col.endswith('vector'):
-            vectors = numpy.stack([data[col].to_numpy() for data in data_list])
+            id_list, vectors = [], []
+            for i, data in enumerate(data_list):
+                if data[col] is not None:
+                    id_list.append(i)
+                    vectors.append(data[col].to_numpy())
+            if len(vectors) == 0:
+                continue
+            vectors = numpy.stack(vectors)
             vectors = vectors.astype(numpy.float32)
             vector_array = batch_reduce_vector_dimension(vectors, dimension)
             vector_list = fast_uniform_scalar_quantize(vector_array, bits=quantize)
-            for i, _ in enumerate(data_list):
-                data_list[i][col] = vector_list[i]
+            for i, j in enumerate(id_list):
+                data_list[j][col] = vector_list[i]
     for data in data_list:
-        data = data.copy()
         for field in ['submitter', 'authors', 'categories_flat', 'versions']:
             if field in data and isinstance(data[field], (list, dict)):
                 if isinstance(data[field], dict):
                     data[field] = list(data[field].values())
                 data[field] = [str(x) for x in data[field]]
-        values.append(format_csv_row(data, columns))
-    to_write[ds.get_table_name()]['columns'] = columns
-    to_write[ds.get_table_name()]['data'].extend(values)
-    flush_data(ds, file_key)
+        to_write[ds.get_table_name()]['data'].append(data)
 
 
-def flush_data(ds, file_key=''):
+def flush_data():
     global to_write
-    data = to_write[ds.get_table_name()]['data']
-    if len(data) == 0:
-        return
-    file_key = file_key or ds.get_table_name()
-    header = to_write[ds.get_table_name()]['columns']
-    filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
-        f'{file_key}_{to_write[file_key]['file_index']:07}.csv'
-    is_new_file = not filename.exists()
-    cur_file = open(filename, 'a', encoding=ENCODE, newline='')
-    writer = csv.writer(cur_file)
-    if is_new_file:
-        writer.writerow(header)
-        cur_file.flush()
-    cur_size = cur_file.tell()
-    for line in to_write[ds.get_table_name()]['data']:
-        temp_buf = StringIO()
-        temp_writer = csv.writer(temp_buf)
-        temp_writer.writerow(line)
-        row_bytes = temp_buf.getvalue().encode(ENCODE)
-        line_size = len(row_bytes)
-        if cur_size + line_size > slice_size:
-            cur_file.close()
-            to_write[file_key]['file_index'] += 1
-            filename = Path(to_write[ds.get_table_name()]['output_dir']) / \
-                f'{file_key}_{to_write[file_key]['file_index']:07}.csv'
-            cur_file = open(filename, 'a', encoding=ENCODE, newline='')
-            writer = csv.writer(cur_file)
-            writer.writerow(header)
+    if to_write.get('ts_arxiv_sections'):
+        maped_data = {}
+        for item in to_write['ts_arxiv_sections']['data']:
+            maped_data[item['id']] = {
+                'introduction': item['introduction_text'],
+                'conclusion': item['conclusion_text'],
+            }
+        to_write['ts_arxiv_sections']['data'] = maped_data
+        to_write['ts_arxiv_sections']['migrated'] = True
+    if to_write.get('ts_arxiv_embed_section_text'):
+        maped_data = {}
+        for item in to_write['ts_arxiv_embed_section_text']['data']:
+            maped_data[item['id']] = {
+                'abstract_vector': None,
+                'introduction_vector': item['introduction_vector'],
+                'conclusion_vector': item['conclusion_vector'],
+            }
+        to_write['ts_arxiv_embed_section_text']['data'] = maped_data
+    if to_write.get('ts_arxiv_embed_section_text') and \
+        to_write.get('ts_arxiv_embed_abstract'):
+        for item in to_write['ts_arxiv_embed_abstract']['data']:
+            if item['id'] not in to_write['ts_arxiv_embed_section_text']['data']:
+                to_write['ts_arxiv_embed_section_text']['data'][item['id']] = {
+                    'introduction_vector': None,
+                    'conclusion_vector': None,
+                }
+            to_write['ts_arxiv_embed_section_text']['data'][item['id']]['abstract_vector'] = item['vector']
+        to_write['ts_arxiv_embed_abstract']['migrated'] = True
+    if to_write.get('ts_arxiv_embed_section_text'):
+        list_data = []
+        for key in to_write['ts_arxiv_embed_section_text']['data']:
+            list_data.append({
+                'id': key,
+                **to_write['ts_arxiv_embed_section_text']['data'][key]
+            })
+        to_write['ts_arxiv_embed_section_text']['data'] = list_data
+    if to_write.get('ts_arxiv') and to_write.get('ts_arxiv_sections'):
+        to_write['ts_arxiv']['data'] = [
+            {
+                **item,
+                'introduction': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('introduction', ''),
+                'conclusion': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('conclusion', ''),
+            } for item in to_write['ts_arxiv']['data']
+        ]
+    for item in to_write:
+        if len(to_write[item]['data']) == 0 or to_write[item]['migrated']:
+            continue
+        columns = to_write[item]['data'][0].keys()
+        filename = Path(to_write[item]['output_dir']) / \
+            f'{item}_{to_write[item]['file_index']:07}.csv'
+        is_new_file = not filename.exists()
+        cur_file = open(filename, 'a', encoding=ENCODE, newline='')
+        writer = csv.writer(cur_file)
+        if is_new_file:
+            writer.writerow(columns)
             cur_file.flush()
-            cur_size = cur_file.tell()
-        cur_file.write(row_bytes.decode(ENCODE))
-        cur_size += line_size
-    cur_file.close()
-    to_write[ds.get_table_name()]['data'] = []
+        cur_size = cur_file.tell()
+        for line in to_write[item]['data']:
+            temp_buf = StringIO()
+            temp_writer = csv.writer(temp_buf)
+            temp_writer.writerow(format_csv_row(line, columns))
+            row_bytes = temp_buf.getvalue().encode(ENCODE)
+            line_size = len(row_bytes)
+            if cur_size + line_size > slice_size:
+                cur_file.close()
+                to_write[item]['file_index'] += 1
+                filename = Path(to_write[item]['output_dir']) / \
+                    f'{item}_{to_write[item]['file_index']:07}.csv'
+                cur_file = open(filename, 'a', encoding=ENCODE, newline='')
+                writer = csv.writer(cur_file)
+                writer.writerow(columns)
+                cur_file.flush()
+                cur_size = cur_file.tell()
+            cur_file.write(row_bytes.decode(ENCODE))
+            cur_size += line_size
+        cur_file.close()
+    for item in to_write:
+        to_write[item]['data'] = []
 
 
 def dump_data_arxiv(
@@ -263,31 +269,31 @@ def dump_data_arxiv(
     os.makedirs(output_dir, exist_ok=False)
     to_write = {ds_meta.get_table_name(): {
         'ds': ds_meta, 'file_index': 0,
-        'columns': [], 'data': [], 'output_dir': output_dir
+        'data': [], 'output_dir': output_dir, 'migrated': False
     }}
     if source is None or source == 'abstract':
         to_write[ds_abstract.get_table_name()] = {
             'ds': ds_abstract, 'file_index': 0,
-            'columns': [], 'data': [], 'output_dir': output_dir
+            'data': [], 'output_dir': output_dir, 'migrated': False
         }
     # if source is None or source == 'text':
     #     to_write[ds_text.get_table_name()] = {
     #         'ds': ds_text, 'file_index': 0,
-    #         'columns': [], 'data': [], 'output_dir': output_dir
+    #         'data': [], 'output_dir': output_dir, 'migrated': False
     #     }
     if source is None or source == 'sections':
         to_write[ds_sections.get_table_name()] = {
             'ds': ds_sections, 'file_index': 0,
-            'columns': [], 'data': [], 'output_dir': output_dir
+            'data': [], 'output_dir': output_dir, 'migrated': False
         }
         to_write[ds_embed_section_text.get_table_name()] = {
             'ds': ds_embed_section_text, 'file_index': 0,
-            'columns': [], 'data': [], 'output_dir': output_dir
+            'data': [], 'output_dir': output_dir, 'migrated': False
         }
     # if source is None or source == 'image':
     #     to_write[ds_image.get_table_name()] = {
     #         'ds': ds_image, 'file_index': 0,
-    #         'columns': [], 'data': [], 'output_dir': output_dir
+    #         'data': [], 'output_dir': output_dir
     #     }
     total_lines = ds_meta.query(
         f'SELECT COUNT(*) FROM {ds_meta.get_table_name()} {f"WHERE {query_patch}" if query_patch else ""}'
@@ -313,6 +319,7 @@ def dump_data_arxiv(
                     ] else 'source_id',
                 )
             last_item = data[-1]['id']
+            flush_data()
             pbar.update(len(data))
             if limit > 0 and i >= limit:
                 break
