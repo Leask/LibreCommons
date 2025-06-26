@@ -30,14 +30,14 @@ def get_url_by_key(s3_key, REDACTED):
     return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
 
 
-def download_file(s3_key, filename=None, log=False, parse_json=False):
+def download_file(s3_key, filename=None, log=False, parse_json=False, REDACTED):
     import time
     key = ensure_key(s3_key)
     start = time.time()
     if filename:
-        s3.download_file(S3_BUCKET, key, filename)
+        s3.download_file(bucket, key, filename)
     else:
-        content = s3.get_object(Bucket=S3_BUCKET, Key=key)['Body'].read()
+        content = s3.get_object(Bucket=bucket, Key=key)['Body'].read()
         if parse_json:
             content = json.loads(content)
     end = time.time()
@@ -52,15 +52,15 @@ def upload_file(filename, s3_key):
     return get_address_by_key(s3_key)
 
 
-def put(body, s3_key):
+def put(body, s3_key, REDACTED):
     s3_key = ensure_key(s3_key)
     s3.put_object(
-        Bucket=S3_BUCKET,
+        Bucket=bucket,
         Key=s3_key,
         Body=body,
         ContentType='application/json'
     )
-    return get_address_by_key(s3_key)
+    return get_address_by_key(s3_key, bucket=bucket)
 
 
 def head(s3_key):

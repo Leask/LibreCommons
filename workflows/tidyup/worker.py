@@ -1,11 +1,17 @@
 from lib.coordination import heartbeat
 from lib.dataset import init
+from lib.jats_converter import convert_jats_document
 from lib.psql import batch_insert
+from lib.s3 import download_file, put
+from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
 import sys
+import tarfile
+import tempfile
 import time
 
+BUCKET = 'medpub'
 BATCH_SIZE = 100
 buffer = []
 dataset_name = None
@@ -37,6 +43,15 @@ def count_unprocessed_pub_date_year(ds):
     )[0]['count']
 
 
+def count_unprocessed_jats(ds):
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()}
+        WHERE origin_storage_id_txt = ''
+        AND origin_storage_id_tar != ''
+        AND parsed_storage_id_txt IS NULL"""
+    )[0]['count']
+
+
 def get_unprocessed_article_ids(ds):
     worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
     begin_time = time.time()
@@ -63,6 +78,21 @@ def get_unprocessed_pub_date_year(ds):
         print(f'🔍 Time taken to get unprocessed pub date year: {end_time - begin_time} seconds')
     return [str(x['id']) for x in result]
 
+
+def get_unprocessed_jats(ds):
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT id, origin_storage_id_tar FROM {ds.get_table_name()}
+        WHERE origin_storage_id_txt = ''
+        AND origin_storage_id_tar != ''
+        AND parsed_storage_id_txt IS NULL
+        ORDER BY id ASC LIMIT %s""",
+        (1,)
+    )
+    end_time = time.time()
+    if debug:
+        print(f'🔍 Time taken to get unprocessed jats: {end_time - begin_time} seconds')
+    return result
 
 
 def parse_MajorTopicYN(majorTopicYN):
@@ -159,6 +189,63 @@ def parse_pub_date_year(ds, limit):
     print('🎉 All Done!')
 
 
+def process_jats(ds, job):
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            download_file(job['origin_storage_id_tar'], temp_path / 'jats.tar', bucket=BUCKET)
+            tar_path = temp_path / 'jats.tar'
+            print(f"📦 Extracting {tar_path}")
+            with tarfile.open(tar_path, 'r:*') as tar:
+                tar.extractall(temp_path)
+            files = list(temp_path.rglob('*'))
+            uploaded_key = None
+            for file in files:
+                if file.is_file() and file.suffix == '.txt':
+                    print(f'✅ File is ready: {str(file)}, uploading...')
+                    uploaded_key = put(file.read_text(), f'unpacked/{job['id']}.txt', bucket=BUCKET)
+                    break
+            if uploaded_key is None:
+                for file in files:
+                    if file.is_file() and file.suffix == '.nxml':
+                        print(f'JATS/NXML found: {file}')
+                        converter = convert_jats_document(file)
+                        md_content = converter.get_markdown()
+                        uploaded_key = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
+                        break
+            if uploaded_key is None:
+                print(f"❌ No valid file can be processed: {job['id']}")
+                return
+            ds.update_by_id(job['id'], {'parsed_storage_id_txt': uploaded_key})
+            print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_key}")
+    except Exception as e:
+        print(f"❌ Error processing JATS for job ID {job['id']}: {e}")
+        raise
+
+
+def parse_jats(ds, limit):
+    print('⚙️ Parsing JATS...')
+    total_unprocessed_article = 100000
+    # total_unprocessed_article = count_unprocessed_jats(ds)
+    print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
+    processed_count = 0
+    pbar = tqdm(total=total_unprocessed_article, desc='Processing JATS', mininterval=0.1)
+    jobs = get_unprocessed_jats(ds)
+    while len(jobs) > 0:
+        for job in jobs:
+            try:
+                process_jats(ds, job)
+                processed_count += 1
+            except Exception as e:
+                print(f"❌ Failed to process job {job['id']}: {e}")
+            pbar.update(1)
+        if limit > 0 and processed_count >= limit:
+            break
+        jobs = get_unprocessed_jats(ds)
+    pbar.close()
+    print('🎉 JATS processing completed!')
+
+
 def run(name, source = None, limit = 0):
     global buffer, dataset_name, ds
     dataset_name = name
@@ -175,6 +262,8 @@ def run(name, source = None, limit = 0):
                     return remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit)
                 case 'year':
                     return parse_pub_date_year(ds, limit)
+                case 'jats':
+                    return parse_jats(ds, limit)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
         case _:

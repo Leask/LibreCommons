@@ -13,7 +13,7 @@ SUB_DIR_TXT = 'oa_txt'
 SUB_DIR_TAR = 'oa_package'
 BATCH_SIZE = 100
 FETCH_PASS = 2
-LIVE_TIME = 60 * 60 * 24 # 24 hours
+LIVE_TIME = 60 * 60 # * 24 # 24 hours
 buffer = []
 
 def get_address_by_key(sub_dir, rel_path):

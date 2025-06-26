@@ -4,7 +4,7 @@ import logging
 import os
 import json
 import time
-from document_converter_base import DocumentToMarkdownConverter
+from lib.document_converter_base import DocumentToMarkdownConverter
 from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 from typing import List, Dict, Tuple, Optional
