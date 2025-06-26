@@ -13,7 +13,7 @@ SUB_DIR_TXT = 'oa_txt'
 SUB_DIR_TAR = 'oa_package'
 BATCH_SIZE = 100
 FETCH_PASS = 2
-LIVE_TIME = 60 * 60 # * 24 # 24 hours
+LIVE_TIME = 60 * 60 * 24 # 24 hours
 buffer = []
 
 def get_address_by_key(sub_dir, rel_path):
@@ -162,8 +162,8 @@ def check_buffer_tar(force=False):
 
 def get_unprocessed_tar(file_path):
     name = 'MEDPUB_TAR_FETCH'
-    worker_count, worker_order, _ = heartbeat(name, live_time=LIVE_TIME)
-    # worker_count, worker_order, _ = 1, 0, False
+    # worker_count, worker_order, _ = heartbeat(name, live_time=LIVE_TIME)
+    worker_count, worker_order, _ = 1, 0, False
     for first_level in sorted(os.listdir(file_path)):
         if len(first_level) == 2 \
             and os.path.isdir(os.path.join(file_path, first_level)) \
