@@ -100,7 +100,7 @@ def get_unprocessed_pub_date_year(ds):
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id FROM {ds.get_table_name()}
-        WHERE pub_date ~ '\\d{{4}}' AND pub_date_year IS NULL ORDER BY id ASC LIMIT %s""",
+        WHERE pub_date ~ '\\d{{4}}' AND pub_date_year IS NULL LIMIT %s""",
         (BATCH_SIZE,)
     )
     end_time = time.time()
