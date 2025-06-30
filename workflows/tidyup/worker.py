@@ -1,3 +1,4 @@
+from pycountry import Languages
 from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
@@ -43,12 +44,41 @@ def count_unprocessed_pub_date_year(ds):
     )[0]['count']
 
 
+# update view:
+# CREATE OR REPLACE VIEW ts_medpub_ready AS
+# SELECT
+#     id,
+#     article_ids_flat as article_ids,
+#     title,
+#     abstract,
+#     journal,
+#     authors,
+#     isbn,
+#     Languages,
+#     country,
+#     pub_date_year as pub_year,
+#     publication_types,
+#     mesh_headings,
+#     chemicals,
+#     tags,
+#     origin_storage_id_pdf,
+#     origin_storage_id_tar,
+#     COALESCE(parsed_storage_id_txt, origin_storage_id_txt) AS parsed_storage_id_txt,
+#     created_at,
+#     updated_at
+# FROM
+#     ts_medpub
+# WHERE
+#     journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
+#     AND (origin_storage_id_txt != '' OR (parsed_storage_id_txt is NOT NULL and parsed_storage_id_txt != ''))
+
 def count_unprocessed_jats(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
         WHERE origin_storage_id_txt = ''
         AND origin_storage_id_tar != ''
-        AND parsed_storage_id_txt IS NULL"""
+        AND parsed_storage_id_txt IS NULL
+        AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')"""
     )[0]['count']
 
 
@@ -80,14 +110,18 @@ def get_unprocessed_pub_date_year(ds):
 
 
 def get_unprocessed_jats(ds):
+    # worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
+    worker_count, worker_order = 1, 0
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, origin_storage_id_tar FROM {ds.get_table_name()}
         WHERE origin_storage_id_txt = ''
         AND origin_storage_id_tar != ''
         AND parsed_storage_id_txt IS NULL
+        AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
+        AND id %% %s = %s
         ORDER BY id ASC LIMIT %s""",
-        (1,)
+        (worker_count, worker_order, BATCH_SIZE)
     )
     end_time = time.time()
     if debug:
@@ -190,6 +224,7 @@ def parse_pub_date_year(ds, limit):
 
 
 def process_jats(ds, job):
+    uploaded_key = None
     try:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
@@ -199,7 +234,6 @@ def process_jats(ds, job):
             with tarfile.open(tar_path, 'r:*') as tar:
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
-            uploaded_key = None
             for file in files:
                 if file.is_file() and file.suffix == '.txt':
                     print(f'✅ File is ready: {str(file)}, uploading...')
@@ -215,18 +249,18 @@ def process_jats(ds, job):
                         break
             if uploaded_key is None:
                 print(f"❌ No valid file can be processed: {job['id']}")
-                return
-            ds.update_by_id(job['id'], {'parsed_storage_id_txt': uploaded_key})
-            print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_key}")
     except Exception as e:
         print(f"❌ Error processing JATS for job ID {job['id']}: {e}")
-        raise
+    if uploaded_key is None:
+        uploaded_key = ''
+    ds.update_by_id(job['id'], {'parsed_storage_id_txt': uploaded_key})
+    print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_key}")
 
 
 def parse_jats(ds, limit):
     print('⚙️ Parsing JATS...')
-    total_unprocessed_article = 100000
-    # total_unprocessed_article = count_unprocessed_jats(ds)
+    # total_unprocessed_article = 100000
+    total_unprocessed_article = count_unprocessed_jats(ds)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     processed_count = 0
     pbar = tqdm(total=total_unprocessed_article, desc='Processing JATS', mininterval=0.1)
