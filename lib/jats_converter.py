@@ -1,4 +1,4 @@
-# https://github.com/Intelligent-Internet/pdf-embedding-exploration
+# Based on https://github.com/Intelligent-Internet/pdf-embedding-exploration
 
 import logging
 import os
@@ -61,6 +61,7 @@ class JATSTextExtractor:
         self._extract_keywords()
         self._extract_figures()
         self._extract_main_text()  # Now figures are available for reference in main text
+        self._extract_introduction_conclusion()  # Extract Introduction and Conclusion sections
         self._find_figure_positions()
 
     def _extract_title(self):
@@ -172,6 +173,45 @@ class JATSTextExtractor:
                 current_pos = section_end + 2  # +2 for double newline separator
 
         self.main_text = '\n\n'.join(text_parts)
+
+    def _extract_introduction_conclusion(self):
+        """Extract Introduction and Conclusion sections from body as separate attributes."""
+        self.introduction = ""
+        self.conclusion = ""
+
+        # Extract body sections (first level only)
+        body = self.root.find('.//body')
+        if body is not None:
+            # Get direct child sections (first level)
+            first_level_sections = body.findall('./sec')
+            for sec in first_level_sections:
+                title_elem = sec.find('./title')
+                if title_elem is not None:
+                    title_text = self._clean_text(self._extract_text_content(title_elem))
+                    if title_text:
+                        title_lower = title_text.lower()
+
+                        # Check for Introduction
+                        if 'introduction' in title_lower:
+                            content_parts = []
+                            for p in sec.findall('.//p'):
+                                if not self._is_in_nested_section(p, sec):
+                                    para_text = self._clean_text(self._extract_text_content(p))
+                                    if para_text:
+                                        content_parts.append(para_text)
+                            if content_parts:
+                                self.introduction = '\n\n'.join(content_parts)
+
+                        # Check for Conclusion
+                        elif 'conclusion' in title_lower:
+                            content_parts = []
+                            for p in sec.findall('.//p'):
+                                if not self._is_in_nested_section(p, sec):
+                                    para_text = self._clean_text(self._extract_text_content(p))
+                                    if para_text:
+                                        content_parts.append(para_text)
+                            if content_parts:
+                                self.conclusion = '\n\n'.join(content_parts)
 
     def _is_in_nested_section(self, paragraph, parent_section):
         """Check if paragraph is inside a nested section within parent_section."""
@@ -303,6 +343,14 @@ class JATSTextExtractor:
         """Get section information with positions in main text."""
         return self.sections.copy()
 
+    def get_introduction(self) -> str:
+        """Get Introduction section content."""
+        return getattr(self, 'introduction', '')
+
+    def get_conclusion(self) -> str:
+        """Get Conclusion section content."""
+        return getattr(self, 'conclusion', '')
+
     def get_document_info(self) -> Dict:
         """Get summary information about the document."""
         return {
@@ -313,7 +361,7 @@ class JATSTextExtractor:
             'num_figures': len(self.figures),
             'num_sections': len(self.sections),
             'keywords': self.keywords,
-            'section_types': [s['type'] for s in self.sections]
+            'sections': [s.get('title', s.get('type', '[SECTION]')) for s in self.sections]
         }
 
     def get_full_text(self) -> str:
@@ -377,8 +425,12 @@ class JatsConverter(DocumentToMarkdownConverter):
                 'figures': self.extractor.get_figures(),
                 'keywords': self.extractor.get_keywords(),
                 'sections': self.extractor.get_sections(),
+                'introduction': self.extractor.get_introduction(),
+                'conclusion': self.extractor.get_conclusion(),
                 'document_info': self.extractor.get_document_info()
             }
+
+            print(self._extended_data)
 
             # Create response object
             self.response = SimpleNamespace()
@@ -587,6 +639,14 @@ class JatsConverter(DocumentToMarkdownConverter):
             'section_titles': sections_text,
             'keywords': self.get_keywords()
         }
+
+    def get_introduction(self) -> str:
+        """Get Introduction section content."""
+        return self._extended_data.get('introduction', '')
+
+    def get_conclusion(self) -> str:
+        """Get Conclusion section content."""
+        return self._extended_data.get('conclusion', '')
 
 
 # Convenience function for direct use
