@@ -237,21 +237,20 @@ def process_jats(ds, job):
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
             for file in files:
-                if file.is_file() and file.suffix == '.txt':
-                    print(f'✅ File is ready: {str(file)}, uploading...')
+                if not file.is_file():
+                    continue
+                if file.suffix == '.txt':
+                    print(f'✅ TXT File is ready: {str(file)}, uploading...')
                     uploaded_txt = put(file.read_text(), f'unpacked/{job['id']}.txt', bucket=BUCKET)
-                    break
-            if uploaded_txt == '':
-                for file in files:
-                    if file.is_file() and file.suffix == '.nxml':
-                        print(f'JATS/NXML found: {file}')
-                        uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
-                        converter = convert_jats_document(file)
-                        introduction = converter.get_introduction()
-                        conclusion = converter.get_conclusion()
+                if  file.suffix == '.nxml':
+                    print(f'✅ JATS/NXML found: {file}, uploading...')
+                    uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
+                    converter = convert_jats_document(file)
+                    introduction = converter.get_introduction()
+                    conclusion = converter.get_conclusion()
+                    if uploaded_txt == '':
                         md_content = converter.get_markdown()
                         uploaded_txt = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
-                        break
             if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:
