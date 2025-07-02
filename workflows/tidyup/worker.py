@@ -237,12 +237,11 @@ def process_jats(ds, job):
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
             for file in files:
-                if not file.is_file():
-                    continue
-                if file.suffix == '.txt':
+                if file.is_file() and file.suffix == '.txt':
                     print(f'✅ TXT File is ready: {str(file)}, uploading...')
-                    uploaded_txt = put(file.read_text(), f'unpacked/{job['id']}.txt', bucket=BUCKET)
-                if  file.suffix == '.nxml':
+                    uploaded_txt = upload_file(file, f'unpacked/{job['id']}.txt', bucket=BUCKET)
+            for file in files:
+                if  file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
                     uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
                     converter = convert_jats_document(file)
@@ -261,7 +260,8 @@ def process_jats(ds, job):
         'introduction': introduction,
         'conclusion': conclusion,
     })
-    print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
+    if uploaded_txt != '' and uploaded_jats != '':
+        print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
 
 
 def parse_jats(ds, limit):
