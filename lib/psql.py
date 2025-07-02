@@ -193,6 +193,8 @@ def init(dataset):
                     id BIGSERIAL PRIMARY KEY,
                     title VARCHAR NOT NULL,
                     abstract VARCHAR NOT NULL DEFAULT '',
+                    introduction VARCHAR NOT NULL DEFAULT '',
+                    conclusion VARCHAR NOT NULL DEFAULT '',
                     journal VARCHAR NOT NULL DEFAULT '',
                     authors JSONB NOT NULL DEFAULT '[]',
                     isbn VARCHAR NOT NULL DEFAULT '',

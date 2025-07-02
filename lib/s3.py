@@ -46,10 +46,10 @@ def download_file(s3_key, filename=None, log=False, parse_json=False, REDACTED):
     return filename if filename else content
 
 
-def upload_file(filename, s3_key):
+def upload_file(filename, s3_key, REDACTED):
     s3_key = ensure_key(s3_key)
-    s3.upload_file(filename, S3_BUCKET, s3_key)
-    return get_address_by_key(s3_key)
+    s3.upload_file(filename, bucket, s3_key)
+    return get_address_by_key(s3_key, bucket=bucket)
 
 
 def put(body, s3_key, REDACTED):

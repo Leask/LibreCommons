@@ -430,7 +430,8 @@ class JatsConverter(DocumentToMarkdownConverter):
                 'document_info': self.extractor.get_document_info()
             }
 
-            print(self._extended_data)
+            # for debug only
+            # print(self._extended_data)
 
             # Create response object
             self.response = SimpleNamespace()

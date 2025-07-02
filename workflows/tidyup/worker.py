@@ -3,7 +3,7 @@ from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
 from lib.psql import batch_insert
-from lib.s3 import download_file, put
+from lib.s3 import download_file, put, upload_file
 from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
@@ -75,11 +75,10 @@ def count_unprocessed_pub_date_year(ds):
 def count_unprocessed_jats(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
-        WHERE origin_storage_id_txt = ''
-        AND origin_storage_id_tar != ''
-        AND parsed_storage_id_txt IS NULL
+        WHERE origin_storage_id_tar != ''
+        AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
+        AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         """
-        # AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
     )[0]['count']
 
 
@@ -116,9 +115,8 @@ def get_unprocessed_jats(ds):
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, origin_storage_id_tar FROM {ds.get_table_name()}
-        WHERE origin_storage_id_txt = ''
-        AND origin_storage_id_tar != ''
-        AND parsed_storage_id_txt IS NULL
+        WHERE origin_storage_id_tar != ''
+        AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
         AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         AND id %% %s = %s
         ORDER BY id ASC LIMIT %s""",
@@ -225,7 +223,10 @@ def parse_pub_date_year(ds, limit):
 
 
 def process_jats(ds, job):
-    uploaded_key = None
+    uploaded_txt = ''
+    uploaded_jats = ''
+    introduction = ''
+    conclusion = ''
     try:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
@@ -238,24 +239,30 @@ def process_jats(ds, job):
             for file in files:
                 if file.is_file() and file.suffix == '.txt':
                     print(f'✅ File is ready: {str(file)}, uploading...')
-                    uploaded_key = put(file.read_text(), f'unpacked/{job['id']}.txt', bucket=BUCKET)
+                    uploaded_txt = put(file.read_text(), f'unpacked/{job['id']}.txt', bucket=BUCKET)
                     break
-            if uploaded_key is None:
+            if uploaded_txt == '':
                 for file in files:
                     if file.is_file() and file.suffix == '.nxml':
                         print(f'JATS/NXML found: {file}')
+                        uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
                         converter = convert_jats_document(file)
+                        introduction = converter.get_introduction()
+                        conclusion = converter.get_conclusion()
                         md_content = converter.get_markdown()
-                        uploaded_key = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
+                        uploaded_txt = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
                         break
-            if uploaded_key is None:
+            if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:
         print(f"❌ Error processing JATS for job ID {job['id']}: {e}")
-    if uploaded_key is None:
-        uploaded_key = ''
-    ds.update_by_id(job['id'], {'parsed_storage_id_txt': uploaded_key})
-    print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_key}")
+    ds.update_by_id(job['id'], {
+        'parsed_storage_id_txt': uploaded_txt,
+        'parsed_storage_id_jats': uploaded_jats,
+        'introduction': introduction,
+        'conclusion': conclusion,
+    })
+    print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
 
 
 def parse_jats(ds, limit):
