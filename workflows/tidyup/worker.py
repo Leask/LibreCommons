@@ -261,6 +261,7 @@ def process_jats(ds, job):
         'conclusion': conclusion,
     })
     if uploaded_txt != '' and uploaded_jats != '':
+        
         print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
 
 

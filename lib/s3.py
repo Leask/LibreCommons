@@ -67,6 +67,10 @@ def head(s3_key):
     return s3.head_object(Bucket=S3_BUCKET, Key=s3_key)
 
 
+def delete(s3_key, REDACTED):
+    return s3.delete_object(Bucket=bucket, Key=s3_key)
+
+
 def exists(s3_key):
     try:
         head(ensure_key(s3_key))
