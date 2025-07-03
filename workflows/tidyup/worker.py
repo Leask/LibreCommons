@@ -1,9 +1,8 @@
-from pycountry import Languages
 from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
 from lib.psql import batch_insert
-from lib.s3 import download_file, put, upload_file
+from lib.s3 import delete, download_file, put, upload_file
 from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
@@ -20,6 +19,7 @@ ds = None
 debug = False
 JOB_NAME = 'tidyup'
 LIVE_TIME = 60 * 60 * 24 # 24 hours
+LIVE_TIME_UNPACKED = 60 * 10 # 10 minutes
 
 
 unprocessed_article_ids_condition = f"""
@@ -76,6 +76,7 @@ def count_unprocessed_jats(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
         WHERE origin_storage_id_tar != ''
+        AND origin_storage_id_tar_deleted = FALSE
         AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
         AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         """
@@ -110,12 +111,13 @@ def get_unprocessed_pub_date_year(ds):
 
 
 def get_unprocessed_jats(ds):
-    # worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
-    worker_count, worker_order = 1, 0
+    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME_UNPACKED)
+    # worker_count, worker_order = 1, 0
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, origin_storage_id_tar FROM {ds.get_table_name()}
         WHERE origin_storage_id_tar != ''
+        AND origin_storage_id_tar_deleted = FALSE
         AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
         AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         AND id %% %s = %s
@@ -225,6 +227,7 @@ def parse_pub_date_year(ds, limit):
 def process_jats(ds, job):
     uploaded_txt = ''
     uploaded_jats = ''
+    uploaded_pdf = ''
     introduction = ''
     conclusion = ''
     try:
@@ -237,31 +240,38 @@ def process_jats(ds, job):
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
             for file in files:
-                if file.is_file() and file.suffix == '.txt':
-                    print(f'✅ TXT File is ready: {str(file)}, uploading...')
-                    uploaded_txt = upload_file(file, f'unpacked/{job['id']}.txt', bucket=BUCKET)
-            for file in files:
                 if  file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
                     uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
                     converter = convert_jats_document(file)
                     introduction = converter.get_introduction()
                     conclusion = converter.get_conclusion()
-                    if uploaded_txt == '':
-                        md_content = converter.get_markdown()
-                        uploaded_txt = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
+                    md_content = converter.get_markdown()
+                    uploaded_txt = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
+            for file in files:
+                if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
+                    print(f'✅ TXT File found: {str(file)}, uploading...')
+                    uploaded_txt = upload_file(file, f'unpacked/{job['id']}.txt', bucket=BUCKET)
+                if file.is_file() and file.suffix == '.pdf':
+                    print(f'✅ PDF File found: {str(file)}, uploading...')
+                    uploaded_pdf = upload_file(file, f'unpacked/{job['id']}.pdf', bucket=BUCKET)
             if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:
         print(f"❌ Error processing JATS for job ID {job['id']}: {e}")
-    ds.update_by_id(job['id'], {
+    to_update = {
         'parsed_storage_id_txt': uploaded_txt,
         'parsed_storage_id_jats': uploaded_jats,
+        'parsed_storage_id_pdf': uploaded_pdf,
         'introduction': introduction,
         'conclusion': conclusion,
-    })
+    }
     if uploaded_txt != '' and uploaded_jats != '':
         print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
+        delete(job['origin_storage_id_tar'], bucket=BUCKET)
+        to_update['origin_storage_id_tar_deleted'] = True
+        print(f"♻️ Successfully deleted tar package: {job['origin_storage_id_tar']}")
+    ds.update_by_id(job['id'], to_update)
 
 
 def parse_jats(ds, limit):
