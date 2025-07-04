@@ -78,8 +78,8 @@ def count_unprocessed_jats(ds):
         WHERE origin_storage_id_tar != ''
         AND origin_storage_id_tar_deleted = FALSE
         AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
-        AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         """
+        # AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
     )[0]['count']
 
 
@@ -119,9 +119,9 @@ def get_unprocessed_jats(ds):
         WHERE origin_storage_id_tar != ''
         AND origin_storage_id_tar_deleted = FALSE
         AND (parsed_storage_id_txt IS NULL OR parsed_storage_id_jats IS NULL)
-        AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         AND id %% %s = %s
         ORDER BY id ASC LIMIT %s""",
+        # AND journal in ('Nature', 'The New England journal of medicine', 'The Journal of biological chemistry', 'Science (New York, N.Y.)', 'Lancet (London, England)')
         (worker_count, worker_order, BATCH_SIZE)
     )
     end_time = time.time()

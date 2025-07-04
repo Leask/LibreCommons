@@ -179,6 +179,7 @@ def flush_data():
         for item in to_write['ts_arxiv_embed_abstract']['data']:
             if item['id'] not in to_write['ts_arxiv_embed_section_text']['data']:
                 to_write['ts_arxiv_embed_section_text']['data'][item['id']] = {
+                    'abstract_vector': None,
                     'introduction_vector': None,
                     'conclusion_vector': None,
                 }
