@@ -12,6 +12,7 @@ import tempfile
 import time
 
 BUCKET = 'medpub'
+BUCKET_PARSED = 'medpub-processed'
 BATCH_SIZE = 100
 buffer = []
 dataset_name = None
@@ -225,6 +226,8 @@ def parse_pub_date_year(ds, limit):
 
 
 def process_jats(ds, job):
+    str_id = str(job['id'])
+    prefix = f"{str_id[:2]}/{str_id[2:4]}" if len(str_id) >= 4 else '00'
     uploaded_txt = ''
     uploaded_jats = ''
     uploaded_pdf = ''
@@ -242,19 +245,19 @@ def process_jats(ds, job):
             for file in files:
                 if  file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
-                    uploaded_jats = upload_file(file, f'parsed/{job['id']}.nxml', bucket=BUCKET)
+                    uploaded_jats = upload_file(file, f'parsed/{prefix}/{job['id']}.nxml', bucket=BUCKET_PARSED)
                     converter = convert_jats_document(file)
                     introduction = converter.get_introduction()
                     conclusion = converter.get_conclusion()
                     md_content = converter.get_markdown()
-                    uploaded_txt = put(md_content, f'parsed/{job['id']}.md', bucket=BUCKET)
+                    uploaded_txt = put(md_content, f'parsed/{prefix}/{job['id']}.md', bucket=BUCKET_PARSED)
             for file in files:
                 if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
                     print(f'✅ TXT File found: {str(file)}, uploading...')
-                    uploaded_txt = upload_file(file, f'unpacked/{job['id']}.txt', bucket=BUCKET)
+                    uploaded_txt = upload_file(file, f'unpacked/{prefix}/{job['id']}.txt', bucket=BUCKET_PARSED)
                 if file.is_file() and file.suffix == '.pdf':
                     print(f'✅ PDF File found: {str(file)}, uploading...')
-                    uploaded_pdf = upload_file(file, f'unpacked/{job['id']}.pdf', bucket=BUCKET)
+                    uploaded_pdf = upload_file(file, f'unpacked/{prefix}/{job['id']}.pdf', bucket=BUCKET_PARSED)
             if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:
