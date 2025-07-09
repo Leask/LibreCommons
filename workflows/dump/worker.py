@@ -17,6 +17,12 @@ last_item, slice_size = 0, 1000 * 1000 * 1000 # 1GB
 buffer, file_index = '', 0
 to_write = None
 
+# Note, DUMP to sql:
+# CREATE TABLE ts_arxiv_sections_export AS
+# SELECT ts_arxiv_sections.*
+# FROM ts_arxiv_sections
+# JOIN ts_arxiv ON ts_arxiv_sections.id = ts_arxiv.id
+# WHERE ts_arxiv.license LIKE '%creativecommons%';
 
 def get_unprocessed(ds, columns = None, query_patch=''):
     resp = ds.query(
@@ -79,7 +85,7 @@ def dump_data(ds_name, path, force=False, limit=0):
     write_file(ds, header, output_dir)
 
 
-@numba.njit(error_model="numpy", parallel=True)
+@numba.njit(error_model="numpy", parallel=False)
 def fast_uniform_scalar_quantize(
     emb_matrix: NDArray[numpy.float32],
     bits: int = 8,
@@ -156,51 +162,50 @@ def migrate_arxiv_data(ds, data_list, dimension=0, quantize=0):
 
 def flush_data():
     global to_write
-    if to_write.get('ts_arxiv_sections'):
-        maped_data = {}
-        for item in to_write['ts_arxiv_sections']['data']:
-            maped_data[item['id']] = {
-                'introduction': item['introduction_text'],
-                'conclusion': item['conclusion_text'],
-            }
-        to_write['ts_arxiv_sections']['data'] = maped_data
-        to_write['ts_arxiv_sections']['migrated'] = True
-    if to_write.get('ts_arxiv_embed_section_text'):
-        maped_data = {}
-        for item in to_write['ts_arxiv_embed_section_text']['data']:
-            maped_data[item['id']] = {
+    # migrate ts_arxiv_sections
+    maped_data = {}
+    for item in to_write['ts_arxiv_sections']['data']:
+        maped_data[item['id']] = {
+            'introduction': item['introduction_text'],
+            'conclusion': item['conclusion_text'],
+        }
+    to_write['ts_arxiv_sections']['data'] = maped_data
+    to_write['ts_arxiv_sections']['migrated'] = True
+    # migrate ts_arxiv_embed_section_text
+    maped_data = {}
+    for item in to_write['ts_arxiv_embed_section_text']['data']:
+        maped_data[item['id']] = {
+            'abstract_vector': None,
+            'introduction_vector': item['introduction_vector'],
+            'conclusion_vector': item['conclusion_vector'],
+        }
+    to_write['ts_arxiv_embed_section_text']['data'] = maped_data
+    # migrate embedding data
+    for item in to_write['ts_arxiv_embed_abstract']['data']:
+        if item['id'] not in to_write['ts_arxiv_embed_section_text']['data']:
+            to_write['ts_arxiv_embed_section_text']['data'][item['id']] = {
                 'abstract_vector': None,
-                'introduction_vector': item['introduction_vector'],
-                'conclusion_vector': item['conclusion_vector'],
+                'introduction_vector': None,
+                'conclusion_vector': None,
             }
-        to_write['ts_arxiv_embed_section_text']['data'] = maped_data
-    if to_write.get('ts_arxiv_embed_section_text') and \
-        to_write.get('ts_arxiv_embed_abstract'):
-        for item in to_write['ts_arxiv_embed_abstract']['data']:
-            if item['id'] not in to_write['ts_arxiv_embed_section_text']['data']:
-                to_write['ts_arxiv_embed_section_text']['data'][item['id']] = {
-                    'abstract_vector': None,
-                    'introduction_vector': None,
-                    'conclusion_vector': None,
-                }
-            to_write['ts_arxiv_embed_section_text']['data'][item['id']]['abstract_vector'] = item['vector']
-        to_write['ts_arxiv_embed_abstract']['migrated'] = True
-    if to_write.get('ts_arxiv_embed_section_text'):
-        list_data = []
-        for key in to_write['ts_arxiv_embed_section_text']['data']:
-            list_data.append({
-                'id': key,
-                **to_write['ts_arxiv_embed_section_text']['data'][key]
-            })
-        to_write['ts_arxiv_embed_section_text']['data'] = list_data
-    if to_write.get('ts_arxiv') and to_write.get('ts_arxiv_sections'):
-        to_write['ts_arxiv']['data'] = [
-            {
-                **item,
-                'introduction': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('introduction', ''),
-                'conclusion': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('conclusion', ''),
-            } for item in to_write['ts_arxiv']['data']
-        ]
+        to_write['ts_arxiv_embed_section_text']['data'][item['id']]['abstract_vector'] = item['vector']
+    to_write['ts_arxiv_embed_abstract']['migrated'] = True
+    # migrate ts_arxiv_embed_section_text
+    list_data = []
+    for key in to_write['ts_arxiv_embed_section_text']['data']:
+        list_data.append({
+            'id': key,
+            **to_write['ts_arxiv_embed_section_text']['data'][key]
+        })
+    to_write['ts_arxiv_embed_section_text']['data'] = list_data
+    # migrate ts_arxiv
+    to_write['ts_arxiv']['data'] = [
+        {
+            **item,
+            'introduction': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('introduction', ''),
+            'conclusion': to_write['ts_arxiv_sections']['data'].get(item['id'], {}).get('conclusion', ''),
+        } for item in to_write['ts_arxiv']['data']
+    ]
     for item in to_write:
         if len(to_write[item]['data']) == 0 or to_write[item]['migrated']:
             continue
@@ -310,9 +315,12 @@ def dump_data_arxiv(
             migrate_arxiv_data(ds_meta, data)
             # print(f'✨ Processing: {data[0]["id"]} - {data[-1]["id"]} ({i}/{total_lines})')
             for n in to_write:
-                if n == ds_meta.get_table_name():
+                if n == ds_sections.get_table_name():
+                    ids = [item['id'] for item in data if 'creativecommons' in item['license']]
+                else:
+                    ids = [item['id'] for item in data]
+                if n == ds_meta.get_table_name() or not ids:
                     continue
-                ids = [item['id'] for item in data]
                 dump_data_arxiv_sub(
                     to_write[n]['ds'], ids, dimension, quantize,
                     id_field='id' if to_write[n]['ds'] in [

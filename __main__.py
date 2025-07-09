@@ -226,36 +226,36 @@ Demo:
 
 
 def main() -> Optional[int]:
-    try:
-        args = parse_args()
+    # try:
+    args = parse_args()
 
-        if args.verbose:
-            GlobalConfig.set_log_level(logging.DEBUG)
+    if args.verbose:
+        GlobalConfig.set_log_level(logging.DEBUG)
 
-        if args.dryrun:
-            GlobalConfig.set_dryrun(True)
+    if args.dryrun:
+        GlobalConfig.set_dryrun(True)
 
-        if args.workflow:
-            logger.info(f"Run workflow: {args.workflow}...")
-            run_workflow(
-                args.workflow, args.dataset, args.source, args.path,
-                args.input, args.output, args.category,
-                args.dimension, args.quantize, args.limit, args.force,
-            )
-        elif args.analyze:
-            logger.info(f"Run analyze...")
-            run_analyze()
-        elif args.query:
-            logger.info(f"Run query: {args.query}...")
-            query(args.query)
-        else:
-            logger.info("No action specified")
-            return 1
-
-    except Exception as e:
-        logger.error(f"Error: {str(e)}")
+    if args.workflow:
+        logger.info(f"Run workflow: {args.workflow}...")
+        run_workflow(
+            args.workflow, args.dataset, args.source, args.path,
+            args.input, args.output, args.category,
+            args.dimension, args.quantize, args.limit, args.force,
+        )
+    elif args.analyze:
+        logger.info(f"Run analyze...")
+        run_analyze()
+    elif args.query:
+        logger.info(f"Run query: {args.query}...")
+        query(args.query)
+    else:
+        logger.info("No action specified")
         return 1
-    return 0
+
+    # except Exception as e:
+    #     logger.error(f"Error: {str(e)}")
+    #     return 1
+    # return 0
 
 
 if __name__ == '__main__':
