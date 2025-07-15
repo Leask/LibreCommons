@@ -1,3 +1,4 @@
+from huggingface_hub import paper_info
 from .medpub import load as load_medpub
 from .wikipedia import load as load_wikipedia
 from lib.config import GlobalConfig
@@ -44,41 +45,78 @@ def insert_data(args) -> dict:
     # batch_insert(sql, to_update)
     # print(f'🔥 Upserted meta: {len(meta_items)} items.')
     # return {'meta_items': meta_items}
-    sql = f"""INSERT INTO {ds.get_table_name()} (url, hash, caption,
-        caption_long, origin_source, origin_hash, origin_width, origin_height,
-        exif, meta, source, license) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,
-        %s, %s, %s) ON CONFLICT (url) DO NOTHING"""
     meta_items = args['meta_items'] if type(args['meta_items']) == list \
         else [args['meta_items']]
-    urls = []
-    for meta in meta_items:
-        urls.append(meta['url'])
-    chk_res = ds.query(
-        f"SELECT count(*) FROM {ds.get_table_name()} WHERE url IN ({', '.join(['%s'] * len(urls))})",
-        urls
-    )
-    if chk_res[0]['count'] != len(urls):
+    chk_ids = []
+    match ds.get_table_name():
+        case 'ts_arxiv':
+            sql = f"""INSERT INTO {ds.get_table_name()} (
+                paper_id, submitter, authors, title, comments, journal_ref, doi,
+                report_no, categories, versions, hash, url, license, abstract
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            ) ON CONFLICT (paper_id) DO NOTHING"""
+            for meta in meta_items:
+                chk_ids.append(meta['paper_id'])
+            chk_res = ds.query(
+                f"SELECT count(*) FROM {ds.get_table_name()} WHERE paper_id IN ({', '.join(['%s'] * len(chk_ids))})",
+                chk_ids
+            )
+        case _:
+            sql = f"""INSERT INTO {ds.get_table_name()} (
+                url, hash, caption, caption_long, origin_source, origin_hash,
+                origin_width, origin_height, exif, meta, source, license
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            ) ON CONFLICT (url) DO NOTHING"""
+            for meta in meta_items:
+                chk_ids.append(meta['url'])
+            chk_res = ds.query(
+                f"SELECT count(*) FROM {ds.get_table_name()} WHERE url IN ({', '.join(['%s'] * len(chk_ids))})",
+                chk_ids
+            )
+    if chk_res[0]['count'] != len(chk_ids):
         to_insert = []
         for meta in meta_items:
-            meta = enrich_data({**meta, 'source': [meta['source']]})
-            to_insert.append((
-                meta['url'],
-                meta['hash'],
-                meta['caption'],
-                meta['caption_long'],
-                meta['origin_source'],
-                meta['origin_hash'],
-                meta['origin_width'],
-                meta['origin_height'],
-                meta['exif'],
-                meta['meta'],
-                meta['source'],
-                meta['license'],
-            ))
+            match ds.get_table_name():
+                case 'ts_arxiv':
+                    meta = enrich_data(meta)
+                    to_insert.append((
+                        meta['paper_id'],
+                        meta['submitter'],
+                        meta['authors'],
+                        meta['title'],
+                        meta['comments'],
+                        meta['journal_ref'],
+                        meta['doi'],
+                        meta['report_no'],
+                        meta['categories'],
+                        meta['versions'],
+                        meta['hash'],
+                        meta['url'],
+                        meta['license'],
+                        meta['abstract'],
+                    ))
+                case _:
+                    meta = enrich_data({**meta, 'source': [meta['source']]})
+                    to_insert.append((
+                        meta['url'],
+                        meta['hash'],
+                        meta['caption'],
+                        meta['caption_long'],
+                        meta['origin_source'],
+                        meta['origin_hash'],
+                        meta['origin_width'],
+                        meta['origin_height'],
+                        meta['exif'],
+                        meta['meta'],
+                        meta['source'],
+                        meta['license'],
+                    ))
         batch_insert(sql, to_insert)
         print(f'🔥 Upserted meta: {len(to_insert)} items.')
     else:
-        print(f'👌 Skipping existing {len(urls)} items.')
+        print(f'👌 Skipping existing {len(chk_ids)} items.')
     return {'meta_items': meta_items}
 
 

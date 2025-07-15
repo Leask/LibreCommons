@@ -27,7 +27,8 @@ def ensure_key(s3_key):
 
 
 def get_url_by_key(s3_key, REDACTED):
-    return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
+    # return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
+    return f'https://s3.leaskh.com/{bucket}/{ensure_key(s3_key)}'
 
 
 def download_file(s3_key, filename=None, log=False, parse_json=False, REDACTED):

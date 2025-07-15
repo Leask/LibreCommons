@@ -157,6 +157,8 @@ def map_meta_arxiv(ax_meta):
         )),
     }
     if ax_meta.get('abstract_md5') is None:
+        resp['abstract'] = ax_meta['abstract'] or ''
+        resp['license'] = ax_meta['license'] or ''
         resp['categories'] = ax_meta['categories'] or []
         resp['versions'] = ax_meta['versions'] or []
     else:
@@ -165,8 +167,6 @@ def map_meta_arxiv(ax_meta):
         resp['versions'] = [
             r['version'] for r in ax_meta['versions']
         ] if len(ax_meta['versions']) > 0 else []
-        resp['license'] = ax_meta['license'] or ''
-        resp['abstract'] = ax_meta['abstract'] or ''
     return resp
 
 
