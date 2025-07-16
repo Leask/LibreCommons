@@ -6,6 +6,7 @@ from lib.s3 import delete, download_file, put, upload_file
 from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
+import re
 import sys
 import tarfile
 import tempfile
@@ -271,7 +272,9 @@ def process_jats(ds, job):
     }
     if uploaded_txt != '' and uploaded_jats != '':
         print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
-        delete(job['origin_storage_id_tar'], bucket=BUCKET)
+        re_prefix = fr"^s3://{BUCKET}"
+        s3_key = re.sub(re_prefix, "", job['origin_storage_id_tar'])
+        delete(s3_key, bucket=BUCKET)
         to_update['origin_storage_id_tar_deleted'] = True
         print(f"♻️ Successfully deleted tar package: {job['origin_storage_id_tar']}")
     ds.update_by_id(job['id'], to_update)
