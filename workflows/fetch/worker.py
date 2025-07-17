@@ -12,15 +12,16 @@ import time
 
 WORKER = 'fetch'
 BATCH_SIZE = 100
+ERR_NO_CANDIDATE = 'No valid PDF candidate.'
 dataset_name = None
 ds = None
 buffer = []
 
 
 def get_unprocessed(name):
-    worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
-    # worker_count, worker_order, _ = 1, 0, False
-    where_conditions = ['origin_storage_id is NULL']
+    # worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
+    worker_count, worker_order, _ = 1, 0, False
+    where_conditions = ['origin_storage_id is NULL', 'id > 3678444']
     params = []
     if worker_count > 1:
         where_conditions.append('id %% %s = %s')
@@ -71,44 +72,56 @@ def download_data(args) -> dict:
                 subfix = 'jpg'
         filename = os.path.join(temp_path.name, f"{sha256(meta['url'])}.{subfix}")
         try:
-            if exists(s3_key):
-                meta['origin_storage_id'] = get_address_by_key(s3_key)
-                print(f"Skipping download: {meta['origin_storage_id']}")
-            else:
-                match dataset_name:
-                    case 'arxiv':
-                        arr_pid = meta['paper_id'].split('/')
+            match dataset_name:
+                case 'arxiv':
+                    os.environ['GCS_BUCKET'] = "arxiv-dataset"
+                    arr_pid = meta['paper_id'].split('/')
+                    meta['origin_storage_id'] = ''
+                    v = []
+                    for x in meta['versions']:
+                        v.insert(0, x['version'] if x.get('version') else x)
+                    for x in v:
                         if len(arr_pid) == 1:
-                            gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{meta['versions'][-1]}.pdf"
+                            gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{x}.pdf"
                         elif len(arr_pid) == 2:
-                            gcs_url = f"gs://arxiv-dataset/arxiv/{arr_pid[0]}/pdf/{arr_pid[1][:4]}/{arr_pid[1]}{meta['versions'][-1]}.pdf"
+                            gcs_url = f"gs://arxiv-dataset/arxiv/{arr_pid[0]}/pdf/{arr_pid[1][:4]}/{arr_pid[1]}{x}.pdf"
                         else:
-                            print(meta)
                             raise ValueError('Invalid paper_id.')
                         try:
-                            # hack:
-                            os.environ['GCS_BUCKET'] = "arxiv-dataset"
                             download_file(gcs_url, filename)
-                            print(f"Downloaded {gcs_url} to: {filename}")
+                            assert get_file_type(filename) == 'PDF', 'Unexpected file type.'
+                            print(f'✅ Success: {gcs_url} => {filename}')
+                            break
                         except Exception as e:
-                            print(
-                                f"Fownload failed from GCS: {gcs_url}, try direct download..."
-                            )
-                            download(meta['url'], filename)
-                            print(f"Downloaded {meta['url']} to: {filename}")
-                        if get_file_type(filename) != 'PDF':
-                            raise ValueError('Unexpected file type.')
-                        meta['origin_storage_id'] = upload_file(filename, s3_key)
-                        print(f"Uploaded to S3: {meta['origin_storage_id']}")
-                    case _:
-                        download(meta['url'], filename)
-                        print(f"Downloaded {meta['url']} to: {filename}")
-                        meta['origin_storage_id'] = upload_file(filename, s3_key)
-                        print(f"Uploaded to S3: {meta['origin_storage_id']}")
+                            if '404' in str(e):
+                                e = '404 Not Found'
+                            print(f"⚠️  Failed: {gcs_url} => {e}")
+                    if get_file_type(filename) != 'PDF':
+                        for x in v:
+                            url = f"{meta['url']}{x}"
+                            try:
+                                download(url, filename)
+                                assert get_file_type(filename) == 'PDF', 'Unexpected file type.'
+                                print(f'✅ Success: {url} => {filename}')
+                                break
+                            except Exception as e:
+                                if '404' in str(e):
+                                    e = '404 Not Found'
+                                print(f"⚠️  Failed: {url} => {e}")
+                    assert get_file_type(filename) == 'PDF', ERR_NO_CANDIDATE
+                    meta['origin_storage_id'] = upload_file(filename, s3_key)
+                    print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
+                case _:
+                    download(meta['url'], filename)
+                    print(f"✅ Downloaded {meta['url']} to: {filename}")
+                    meta['origin_storage_id'] = upload_file(filename, s3_key)
+                    print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
         except Exception as e:
             print(f'❌ Error handling {snapshot}: {e}')
-            meta['origin_storage_id'] = ''
-            continue
+            if str(e) == ERR_NO_CANDIDATE:
+                continue
+            print(meta)
+            sys.exit(1)
         ds.update_by_id(meta['id'], {
             'origin_storage_id': meta['origin_storage_id'],
         })

@@ -474,7 +474,7 @@ def get_file_type(filename):
         with open(filename, 'r', encoding='utf-8') as f:
             f.read()
         return 'TEXT'
-    except UnicodeDecodeError:
+    except Exception as e:
         pass
     return None
 

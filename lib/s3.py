@@ -69,7 +69,7 @@ def head(s3_key):
 
 
 def delete(s3_key, REDACTED):
-    return s3.delete_object(Bucket=bucket, Key=s3_key)
+    return s3.delete_object(Bucket=bucket, Key=ensure_key(s3_key))
 
 
 def exists(s3_key):
@@ -81,6 +81,7 @@ def exists(s3_key):
 
 
 __all__ = [
+    'delete',
     'download_file',
     'ensure_key',
     'exists',
