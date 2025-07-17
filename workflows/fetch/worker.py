@@ -112,16 +112,16 @@ def download_data(args) -> dict:
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
                     print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
                 case _:
+                    sleep(1)
                     download(meta['url'], filename)
                     print(f"✅ Downloaded {meta['url']} to: {filename}")
                     meta['origin_storage_id'] = upload_file(filename, s3_key)
                     print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
         except Exception as e:
             print(f'❌ Error handling {snapshot}: {e}')
-            if str(e) == ERR_NO_CANDIDATE:
-                continue
-            print(meta)
-            sys.exit(1)
+            if str(e) != ERR_NO_CANDIDATE:
+                print(meta)
+                sys.exit(1)
         ds.update_by_id(meta['id'], {
             'origin_storage_id': meta['origin_storage_id'],
         })
