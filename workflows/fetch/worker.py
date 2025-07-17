@@ -19,8 +19,8 @@ buffer = []
 
 
 def get_unprocessed(name):
-    # worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
-    worker_count, worker_order, _ = 1, 0, False
+    worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
+    # worker_count, worker_order, _ = 1, 0, False
     where_conditions = ['origin_storage_id is NULL', 'id > 3678444']
     params = []
     if worker_count > 1:
