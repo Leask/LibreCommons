@@ -19,9 +19,9 @@ buffer = []
 
 
 def get_unprocessed(name):
-    worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
-    # worker_count, worker_order, _ = 1, 0, False
-    where_conditions = ['origin_storage_id is NULL', 'id > 3678444']
+    # worker_count, worker_order, _ = heartbeat(f'{WORKER}-{name}')
+    worker_count, worker_order, _ = 1, 0, False
+    where_conditions = ['origin_storage_id is NULL'] # 'id > 3678444'
     params = []
     if worker_count > 1:
         where_conditions.append('id %% %s = %s')
@@ -79,7 +79,7 @@ def download_data(args) -> dict:
                     meta['origin_storage_id'] = ''
                     v = []
                     for x in meta['versions']:
-                        v.insert(0, x['version'] if x.get('version') else x)
+                        v.insert(0, x['version'] if x.__class__.__name__ == 'dict' and x.get('version') else x)
                     for x in v:
                         if len(arr_pid) == 1:
                             gcs_url = f"gs://arxiv-dataset/arxiv/arxiv/pdf/{meta['paper_id'].split('.')[0]}/{meta['paper_id']}{x}.pdf"
