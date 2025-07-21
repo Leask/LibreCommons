@@ -211,7 +211,7 @@ def flush_data():
             continue
         columns = to_write[item]['data'][0].keys()
         filename = Path(to_write[item]['output_dir']) / \
-            f'{item}_{to_write[item]['file_index']:07}.csv'
+            f"{item}_{to_write[item]['file_index']:07}.csv"
         is_new_file = not filename.exists()
         cur_file = open(filename, 'a', encoding=ENCODE, newline='')
         writer = csv.writer(cur_file)
@@ -229,7 +229,7 @@ def flush_data():
                 cur_file.close()
                 to_write[item]['file_index'] += 1
                 filename = Path(to_write[item]['output_dir']) / \
-                    f'{item}_{to_write[item]['file_index']:07}.csv'
+                    f"{item}_{to_write[item]['file_index']:07}.csv"
                 cur_file = open(filename, 'a', encoding=ENCODE, newline='')
                 writer = csv.writer(cur_file)
                 writer.writerow(columns)

@@ -316,6 +316,7 @@ def init(dataset):
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_paper_id_index ON {table_name} (paper_id)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
+                f'CREATE INDEX IF NOT EXISTS ts_arxiv_sections_introduction_text_index_bm25 ON ts_arxiv_sections USING bm25 (id, introduction_text) WITH (key_field="id")',
                 # patch for arxiv dataset
                 # f'ALTER TABLE ts_arxiv ADD COLUMN validated BOOLEAN NOT NULL DEFAULT FALSE;',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_validated_index ON ts_arxiv (validated);',

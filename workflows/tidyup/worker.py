@@ -245,19 +245,19 @@ def process_jats(ds, job):
             for file in files:
                 if  file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
-                    uploaded_jats = upload_file(file, f'parsed/{prefix}/{job['id']}.nxml', bucket=BUCKET_PARSED)
+                    uploaded_jats = upload_file(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
                     converter = convert_jats_document(file)
                     introduction = converter.get_introduction()
                     conclusion = converter.get_conclusion()
                     md_content = converter.get_markdown()
-                    uploaded_txt = put(md_content, f'parsed/{prefix}/{job['id']}.md', bucket=BUCKET_PARSED)
+                    uploaded_txt = put(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
             for file in files:
                 if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
                     print(f'✅ TXT File found: {str(file)}, uploading...')
-                    uploaded_txt = upload_file(file, f'unpacked/{prefix}/{job['id']}.txt', bucket=BUCKET_PARSED)
+                    uploaded_txt = upload_file(file, f"unpacked/{prefix}/{job['id']}.txt", bucket=BUCKET_PARSED)
                 if file.is_file() and file.suffix == '.pdf':
                     print(f'✅ PDF File found: {str(file)}, uploading...')
-                    uploaded_pdf = upload_file(file, f'unpacked/{prefix}/{job['id']}.pdf', bucket=BUCKET_PARSED)
+                    uploaded_pdf = upload_file(file, f"unpacked/{prefix}/{job['id']}.pdf", bucket=BUCKET_PARSED)
             if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:

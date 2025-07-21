@@ -3,6 +3,7 @@
 
 from bin.analyze import run as run_analyze
 from bin.query import query as query
+from bin.query_arxiv import query as query_arxiv
 from lib.config import GlobalConfig
 from typing import Optional
 # from workflows.caption import run_host as run_caption_host, run_worker as run_caption_worker
@@ -247,7 +248,10 @@ def main() -> Optional[int]:
         run_analyze()
     elif args.query:
         logger.info(f"Run query: {args.query}...")
-        query(args.query)
+        if args.dataset == 'arxiv':
+            query_arxiv(args.query)
+        else:
+            query(args.query)
     else:
         logger.info("No action specified")
         return 1
