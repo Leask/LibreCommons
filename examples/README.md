@@ -27,7 +27,7 @@ The example setup includes the following components:
 -   **Deployment:** Requires deployment on a machine with significant computational resources (e.g., GPU support) to handle the model inference efficiently.
 -   **Tips:** With only a CPU, query embedding is feasible, but the rerank model will be too slow on CPU inference. Your alternatives are to use a rerank model service from API providers, or to disable reranking and use embedding similarity for ranking (note: rerank models usually have a better ranking quality).
 
-### 3. [API and MCP Server](api_server/)
+### 3. [API and MCP Server](api_server_wikipedia/)
 
 -   **Description:** Offers HTTP APIs for performing text-to-multimodal search, and Model Context Protocol (MCP) bridge to the API. It combines:
     -   BM25: A keyword-based search algorithm.
@@ -36,7 +36,7 @@ The example setup includes the following components:
 
 ### 4. [Demo web](demosite/)
 -   **Description:** A simple web page for demo search apis.
--   **Dependencies:** Needs network access to the `api_server`
+-   **Dependencies:** Needs network access to the `api_server_wikipedia`
 
 ## Configuration
 
