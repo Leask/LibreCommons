@@ -280,7 +280,7 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
     await init()
 
     # Initialize final results lists
-    m_res_final = [] 
+    m_res_final = []
     is_res_final = []
     # Intermediate data storage for search results
     e_res_data, b_res_data, is_res_data = [], [], []
@@ -313,7 +313,7 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
         ))
         bm25_search_task_idx = current_task_idx
         current_task_idx += 1
-    
+
     if config.search_type in ["image", "all"]:
         tasks_to_run.append(asyncio.create_task(
             _perform_img_search(tp_resp, img_search_tmpl_builder)
@@ -328,7 +328,7 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
         if bm25_search_task_idx != -1:
             b_res_data = all_task_results[bm25_search_task_idx]
         if img_search_task_idx != -1:
-            is_res_data = all_task_results[img_search_task_idx] 
+            is_res_data = all_task_results[img_search_task_idx]
 
     # Process text results if requested
     if config.search_type in ["text", "all"]:
@@ -343,9 +343,9 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
                 merged_text_results[result_id].update(row)
             else:
                 merged_text_results[result_id] = {**row, 'distance': None, 'similarity': None}
-        
+
         if merged_text_results:
-            m_res_intermediate = sorted(merged_text_results.values(), 
+            m_res_intermediate = sorted(merged_text_results.values(),
                                      key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
             def sort_key_fn(result):
                 return fusion_sort_key(result, config.vector_weight, config.bm25_weight)
@@ -374,7 +374,7 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
                 merged_chunks_results[group_key].pop('chunk_index', None)
                 merged_chunks_results[group_key].pop('chunk_text', None)
 
-            m_res_intermediate = sorted(merged_chunks_results.values(), 
+            m_res_intermediate = sorted(merged_chunks_results.values(),
                                      key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
             for row in m_res_intermediate:
                 for i, chunk in enumerate(row['chunks']):
@@ -395,7 +395,7 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
             else:
                 for i in range(len(m_res_intermediate)):
                     m_res_intermediate[i]['rank_score'] = m_res_intermediate[i].get('score', 0)
-            
+
             m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
             m_res_final = m_res_final[:max_results]
 
@@ -423,13 +423,13 @@ async def query(topic, max_results=100, config=QueryConfiguration()):
         print("> Processing Image Results...")
         unique_img_results = {}
         # is_res_data is a list of lists of dicts from _perform_img_search
-        for result_set in is_res_data: 
+        for result_set in is_res_data:
             for row in result_set:
                 result_id = row['id']
                 result_distance = row['distance']
                 if result_id not in unique_img_results or result_distance < unique_img_results[result_id]['distance']:
                     unique_img_results[result_id] = row
-        
+
         is_res_final = sorted(list(unique_img_results.values()), key=lambda x: x['distance'])
         is_res_final = is_res_final[:max_results]
         for row in is_res_final:
@@ -446,7 +446,7 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
                        await uploaded_file.read(),
                        filename=uploaded_file.filename,
                        content_type=uploaded_file.content_type)
-    
+
     # Ensure the file pointer is reset if read multiple times or passed around
     await uploaded_file.seek(0)
 
@@ -499,7 +499,7 @@ async def image_query(image_file: UploadFile, max_results: int):
                 )
             )
         )
-    
+
     query_results_list = await asyncio.gather(*tasks)
 
     # Process and merge results from potentially multiple embedding vectors (though usually one for a single image)
