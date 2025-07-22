@@ -299,7 +299,7 @@ def init(dataset):
                 #     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 #     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 # )""",
-                # f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} USING gin(abstract)',
+                f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_abstract_index_bm25 ON ts_arxiv USING bm25 (id, title, abstract) WITH (key_field="id")',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_categories_index ON {table_name} USING gin(categories)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_comments_index ON {table_name} USING gin(comments)',
