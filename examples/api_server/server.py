@@ -94,31 +94,54 @@ app = FastAPI(
     root_path="/api/v1"
 )
 
-@app.post("/search", response_model=SearchResp, tags=["Search"], operation_id="cg_search")
-async def search_text(request: TextRequest):
+@app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_wikipedia")
+async def query_wikipedia(request: TextRequest):
     """
-    Seek common ground knowledge using a text query.
+    Seek common ground knowledge using a text query from Wikipedia.
 
     Args:
         request (TextRequest): The search request containing text query and pagination parameters
 
     Returns:
-        dict: Search results containing similar images
+        dict: Search results containing articles from Wikipedia
 
     Raises:
         HTTPException: If services are not initialized or search fails
     """
     try:
         # Generate embedding for the input text
-        results, images = await handler.query(request.query, request.max_results, request.options)
+        results, images = await handler.query_wikipedia(request.query, request.max_results, request.options)
         return {"results": results, "images": images}
 
     except Exception as e:
         print(f"Search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
-@app.post("/search_image", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
-async def search_image(
+@app.post("/arxiv/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_arxiv")
+async def query_arxiv(request: TextRequest):
+    """
+    Seek common ground knowledge using a text query from arXiv.
+
+    Args:
+        request (TextRequest): The search request containing text query and pagination parameters
+
+    Returns:
+        dict: Search results containing papers from arXiv
+
+    Raises:
+        HTTPException: If services are not initialized or search fails
+    """
+    try:
+        # Generate embedding for the input text
+        results, images = await handler.query_arxiv(request.query, request.max_results, request.options)
+        return {"results": results, "images": images}
+
+    except Exception as e:
+        print(f"Search failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+@app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
+async def query_image(
     image_file: UploadFile = File(...),
     max_results: int = Form(20)
 ):
@@ -136,7 +159,7 @@ async def search_image(
         HTTPException: If services are not initialized or search fails
     """
     try:
-        results, images = await handler.image_query(
+        results, images = await handler.query_image(
             image_file=image_file,
             max_results=max_results
         )
@@ -145,7 +168,7 @@ async def search_image(
     except Exception as e:
         print(f"Image search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
-    
+
 # Generate an MCP server directly from the FastAPI app
 mcp_server = FastMCP.from_fastapi(app)
 
