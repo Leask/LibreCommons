@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Union, Dict
 
 from dotenv import load_dotenv
 
@@ -37,6 +37,28 @@ class SearchResultTextItem(BaseModel):
     title: str
     text: str
 
+class SearchArxivResultTextItem(BaseModel):
+    paper_id: str
+    submitter: List[str]
+    authors: List[str]
+    title: str
+    comments: str
+    journal_ref: str
+    doi: str
+    report_no: str
+    versions: List[Union[str, Dict]]
+    url: str
+    license: str
+    abstract: str
+    categories: List[str]
+    citation_count: Union[int, None]
+    introduction: str
+    vector_distance: float
+    vector_similarity: float
+    bm25_score: float
+    fusion_score: float
+    rank_score: float
+
 class SearchResultImageItem(BaseModel):
     score: float
     url: str
@@ -67,6 +89,39 @@ class SearchResp(BaseModel):
                         "score": 0.1234,
                         "url": "http://example.com/image.jpg",
                         "caption": "Example image caption."
+                    }
+                ]
+            }
+        }
+
+class SearchRespArxiv(BaseModel):
+    papers: List[SearchArxivResultTextItem]
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "papers": [
+                    {
+                        "paper_id": "2209.XXXXX",
+                        "submitter": ["Example Submitter"],
+                        "authors": ["Example Author 1", "Example Author 2", "Example Author 3"],
+                        "title": "Example Title",
+                        "comments": "Example comments",
+                        "journal_ref": "",
+                        "doi": "",
+                        "report_no": "",
+                        "versions": ["v1", "v2"],
+                        "url": "https://arxiv.org/pdf/2209.XXXXX",
+                        "license": "http://creativecommons.org/licenses/by/4.0/",
+                        "abstract": "Example abstract",
+                        "categories": ["Example Category 1", "Example Category 2", "Example Category 3"],
+                        "citation_count": None,
+                        "introduction": "Example introduction",
+                        "vector_distance": 0.1234,
+                        "vector_similarity": 0.5678,
+                        "bm25_score": 0.9876,
+                        "fusion_score": 0.9876,
+                        "rank_score": 0.9876,
                     }
                 ]
             }
@@ -117,7 +172,7 @@ async def query_wikipedia(request: TextRequest):
         print(f"Search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
-@app.post("/arxiv/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_arxiv")
+@app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["Search"], operation_id="cg_search_arxiv")
 async def query_arxiv(request: TextRequest):
     """
     Seek common ground knowledge using a text query from arXiv.
@@ -133,8 +188,8 @@ async def query_arxiv(request: TextRequest):
     """
     try:
         # Generate embedding for the input text
-        results, images = await handler.query_arxiv(request.query, request.max_results, request.options)
-        return {"results": results, "images": images}
+        papers = await handler.query_arxiv(request.query, request.max_results, request.options)
+        return {"papers": papers}
 
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":

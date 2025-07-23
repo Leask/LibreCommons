@@ -590,7 +590,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         for row in m_res_intermediate:
             row.update({
                 **abstract_section_text_map[row['id']],
-                'introduction': row['introduction'] or ''
+                'introduction': row.get('introduction', '')
             })
 
         # Rerank
@@ -609,7 +609,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
         m_res_final = m_res_final[:max_results]
 
-        print("final Results:")
+        print("Final Results:")
         print(f"{'ID':<10}    {'Vector Distance':<15}    {'BM25 Score':<15}    {'Fusion Score':<15}    {'Rank Score':<15}    {'Title':<50}    {'URL':<50}    {'Text':<90}")
         print("-" * 200)
         for row in m_res_final:
@@ -622,10 +622,14 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
             text_display = f"...{text[start:start + 80 - 6]}..." if len(text) > 80 else text
             print(
                 f"{row['id']:<10}    {distance:<15}    {score_val:<15}    {row['fusion_score']:<15}    {row['rank_score']:<15}    {title:<50}    {url:<50}    {text_display:<80}")
+
+        # Clean up
+        for row in m_res_final:
+            del row['id']
     else: # No text results from fusion
         m_res_final = []
 
-    return m_res_final, []
+    return m_res_final
 
 async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
     """
