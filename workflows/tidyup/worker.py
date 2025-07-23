@@ -45,6 +45,13 @@ def count_unprocessed_pub_date_year(ds):
     )[0]['count']
 
 
+def arxiv_count_unprocessed_publish_date(ds):
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()}
+        WHERE pub_date_year_month IS NULL"""
+    )[0]['count']
+
+
 # update view:
 # CREATE OR REPLACE VIEW ts_medpub_ready AS
 # SELECT
@@ -110,6 +117,17 @@ def get_unprocessed_pub_date_year(ds):
         print(f'🔍 Time taken to get unprocessed pub date year: {end_time - begin_time} seconds')
     return [str(x['id']) for x in result]
 
+def arxiv_get_unprocessed_publish_date(ds):
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT id, paper_id FROM {ds.get_table_name()}
+        WHERE pub_date_year_month IS NULL LIMIT %s""",
+        (BATCH_SIZE,)
+    )
+    end_time = time.time()
+    if debug:
+        print(f'🔍 Time taken to get unprocessed publish date: {end_time - begin_time} seconds')
+    return result
 
 def get_unprocessed_jats(ds):
     worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME_UNPACKED)
@@ -225,6 +243,37 @@ def parse_pub_date_year(ds, limit):
     print('🎉 All Done!')
 
 
+def arxiv_parse_publish_date(ds, limit):
+    print('⚙️ Parsing publish date...')
+    total_unprocessed_article = arxiv_count_unprocessed_publish_date(ds)
+    print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
+    jobs = arxiv_get_unprocessed_publish_date(ds)
+    pbar = tqdm(total=total_unprocessed_article, desc='Processing', mininterval=0.1)
+    while len(jobs) > 0:
+        for job in jobs:
+            pid_parts = job['paper_id'].split('/')
+            match len(pid_parts):
+                case 1: # Identifier scheme since 1 April 2007 (0704-): YYMM.number => 0706.0001
+                    yy = int(pid_parts[0][:2])
+                    mm = int(pid_parts[0][2:4])
+                    yy += 2000 if yy >= 7 else 2100
+                case 2: # Identifiers up to March 2007 (9107-0703): arch-ive/YYMMNNNN => math.GT/0309136
+                    yy = int(pid_parts[1][:2])
+                    mm = int(pid_parts[1][2:4])
+                    yy += 2000 if yy <= 7 else 1900
+                case _:
+                    raise ValueError(f"Invalid paper id: {job['paper_id']}")
+            assert yy >= 1900 and yy <= 2100, f"Invalid year: {job['paper_id']} => {yy}"
+            assert mm >= 1 and mm <= 12, f"Invalid month: {job['paper_id']} => {mm}"
+            sql = f"""UPDATE {ds.get_table_name()}
+            SET pub_date_year_month = {yy * 100 + mm}
+            WHERE id = {job['id']}"""
+            ds.query(sql)
+        pbar.update(len(jobs))
+        jobs = arxiv_get_unprocessed_publish_date(ds)
+    print('🎉 All Done!')
+
+
 def process_jats(ds, job):
     str_id = str(job['id'])
     prefix = f"{str_id[:2]}/{str_id[2:4]}" if len(str_id) >= 4 else '00'
@@ -309,6 +358,12 @@ def run(name, source = None, limit = 0):
         print(f"❌ Unable to init src-dataset: {dataset_name}. Error: {e}")
         sys.exit(1)
     match name:
+        case 'arxiv':
+            match source:
+                case 'publish_date':
+                    return arxiv_parse_publish_date(ds, limit)
+                case _:
+                    raise ValueError(f'Unsupported source: {source}')
         case 'medpub':
             match source:
                 case 'id_mesh':

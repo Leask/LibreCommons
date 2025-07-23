@@ -279,6 +279,7 @@ def init(dataset):
         case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image' | 'arxiv_sections' | 'arxiv_embed_section_text':
             list_sql = [
                 # todo: disabled temporary by @Leask
+                # we need to tidy up the table structure
                 # f"""CREATE TABLE IF NOT EXISTS {table_name} (
                 #     id BIGSERIAL PRIMARY KEY,
                 #     paper_id VARCHAR NOT NULL, -- id
@@ -299,7 +300,10 @@ def init(dataset):
                 #     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 #     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 # )""",
-                f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_abstract_index_bm25 ON ts_arxiv USING bm25 (id, title, abstract) WITH (key_field="id")',
+                # alter table  ts_arxiv add column pub_date_year_month INTEGER default null;
+                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month ON ts_arxiv (pub_date_year_month)',
+                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month_null_index ON ts_arxiv (pub_date_year_month) WHERE pub_date_year_month IS NULL'
+                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_abstract_index_bm25 ON ts_arxiv USING bm25 (id, title, abstract) WITH (key_field="id")',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_categories_index ON {table_name} USING gin(categories)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_comments_index ON {table_name} USING gin(comments)',
@@ -316,7 +320,7 @@ def init(dataset):
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_paper_id_index ON {table_name} (paper_id)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
-                f'CREATE INDEX IF NOT EXISTS ts_arxiv_sections_introduction_text_index_bm25 ON ts_arxiv_sections USING bm25 (id, introduction_text) WITH (key_field="id")',
+                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_sections_introduction_text_index_bm25 ON ts_arxiv_sections USING bm25 (id, introduction_text) WITH (key_field="id")',
                 # patch for arxiv dataset
                 # f'ALTER TABLE ts_arxiv ADD COLUMN validated BOOLEAN NOT NULL DEFAULT FALSE;',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_validated_index ON ts_arxiv (validated);',
