@@ -137,7 +137,11 @@ async def query_arxiv(request: TextRequest):
         return {"results": results, "images": images}
 
     except Exception as e:
-        print(f"Search failed: {str(e)}")
+        if os.getenv("DEBUG", "false").lower() == "true":
+            import traceback
+            print(traceback.format_exc())
+        else:
+            print(f"Search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")

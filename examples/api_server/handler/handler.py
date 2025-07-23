@@ -14,8 +14,9 @@ TABLE_NAME = "ts_wikipedia_en_embed"
 IMAGE_TABLE_NAME = "is_pd12m"
 
 ARXIV_TABLE_NAME = "ts_arxiv"
-ARXIV_SECTION_TABLE_NAME = "ts_arxiv_section"
-ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_section_embed"
+ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract"
+ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
+ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text"
 
 pool = None
 MAX_DISTANCE = 2
@@ -86,6 +87,14 @@ def fusion_sort_key(result, vector_weight=0.9, bm25_weight=0.1):
     normalized_score = score / MAX_SCORE
     normalized_distance = 1 - (distance / MAX_DISTANCE)
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
+    return fusion_score
+
+def fusion_sort_key_arxiv(result, vector_weight=0.9, bm25_weight=0.1):
+    vector_distance = result['vector_distance'] if result.get('vector_distance') is not None else MAX_DISTANCE
+    bm25_score = result['bm25_score'] if result.get('bm25_score') is not None else 0
+    normalized_bm25_score = bm25_score / MAX_SCORE
+    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
+    fusion_score = vector_weight * normalized_vector_distance + bm25_weight * normalized_bm25_score
     return fusion_score
 
 async def refine_query(query: str) -> dict:
@@ -159,7 +168,7 @@ def timeit(func):
     return wrapper
 
 @timeit
-async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name):
+async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name, is_arxiv=False):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
     eb_resp = await text_encode(tp_resp["sentences"])
@@ -180,17 +189,18 @@ async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name):
     e_res = await asyncio.gather(*tasks)
 
     # Unique embedding phrases search results
+    distance_key = 'distance' if not is_arxiv else 'vector_distance'
     unique_e_res = {}
     for result_set in e_res:
         for row in result_set:
             result_id = row['id']
-            result_distance = row['distance']
-            if result_id not in unique_e_res or result_distance < unique_e_res[result_id]['distance']:
+            result_distance = row[distance_key]
+            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][distance_key]:
                 unique_e_res[result_id] = row
-    return sorted(list(unique_e_res.values()), key=lambda x: x['distance'])
+    return sorted(list(unique_e_res.values()), key=lambda x: x[distance_key])
 
 @timeit
-async def _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, table_name):
+async def _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, table_name, is_arxiv=False):
     """Performs BM25 search asynchronously."""
     print("> BM25 search...")
     bm25_tasks = []
@@ -207,16 +217,17 @@ async def _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, table_name):
     b_res = await asyncio.gather(*bm25_tasks)
 
     # Unique BM25 search results
+    key = 'bm25_score' if is_arxiv else 'score'
     unique_b_res = {}
     for result_set in b_res:
         for row in result_set:
             result_id = row['id']
-            result_score = row['score']
-            if result_id not in unique_b_res or result_score > unique_b_res[result_id]['score']:
+            result_score = row[key]
+            if result_id not in unique_b_res or result_score > unique_b_res[result_id][key]:
                 unique_b_res[result_id] = row
     return sorted(
         list(unique_b_res.values()),
-        key=lambda x: x['score'],
+        key=lambda x: x[key],
         reverse=True
     )
 
@@ -443,21 +454,31 @@ async def query_wikipedia(topic, max_results=100, config=QueryConfiguration()):
 
 async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
     # Dynamically construct the function name based on TABLE_NAME
-    v_search_fn_name = f"tempalte_vector_search_{TABLE_NAME}"
-    bm25_search_fn_name = f"tempalte_bm25_search_{TABLE_NAME}"
+    abstract_v_search_fn_name = f"tempalte_vector_search_{ARXIV_ABSTRACT_EMBED_TABLE_NAME}"
+    abstract_bm25_search_fn_name = f"tempalte_bm25_search_{ARXIV_TABLE_NAME}"
+    section_v_search_fn_name = f"tempalte_vector_search_{ARXIV_SECTION_EMBED_TABLE_NAME}"
+    section_bm25_search_fn_name = f"tempalte_bm25_search_{ARXIV_SECTION_TABLE_NAME}"
 
-    if not hasattr(db_helper, v_search_fn_name):
-        raise AttributeError(f"Function '{v_search_fn_name}' not found in db_helper.")
-    if not hasattr(db_helper, bm25_search_fn_name):
-        raise AttributeError(f"Function '{bm25_search_fn_name}' not found in db_helper.")
-    v_search_tmpl_builder = getattr(db_helper, v_search_fn_name)
-    bm25_search_tmpl_builder = getattr(db_helper, bm25_search_fn_name)
+    if not hasattr(db_helper, abstract_v_search_fn_name):
+        raise AttributeError(f"Function '{abstract_v_search_fn_name}' not found in db_helper.")
+    if not hasattr(db_helper, abstract_bm25_search_fn_name):
+        raise AttributeError(f"Function '{abstract_bm25_search_fn_name}' not found in db_helper.")
+    if not hasattr(db_helper, section_v_search_fn_name):
+        raise AttributeError(f"Function '{section_v_search_fn_name}' not found in db_helper.")
+    if not hasattr(db_helper, section_bm25_search_fn_name):
+        raise AttributeError(f"Function '{section_bm25_search_fn_name}' not found in db_helper.")
+    abstract_v_search_tmpl_builder = getattr(db_helper, abstract_v_search_fn_name)
+    abstract_bm25_search_tmpl_builder = getattr(db_helper, abstract_bm25_search_fn_name)
+    section_v_search_tmpl_builder = getattr(db_helper, section_v_search_fn_name)
+    section_bm25_search_tmpl_builder = getattr(db_helper, section_bm25_search_fn_name)
     await init()
 
     # Initialize final results lists
     m_res_final = []
     # Intermediate data storage for search results
-    e_res_data, b_res_data = [], []
+    abstract_e_res_data, abstract_b_res_data, \
+        section_e_res_data, section_b_res_data \
+            = [], [], [], []
 
     tp_resp = {"sentences": [topic], "keywords": [topic]}
 
@@ -472,113 +493,135 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
 
     # Conditionally perform searches based on search_type
     tasks_to_run = []
-    embedding_search_task_idx, bm25_search_task_idx = -1, -1
+    abstract_embedding_search_task_idx, abstract_bm25_search_task_idx, \
+        section_embedding_search_task_idx, section_bm25_search_task_idx \
+            = -1, -1, -1, -1
     current_task_idx = 0
 
-    tasks_to_run.append(asyncio.create_task(
-        _perform_embedding_search(tp_resp, v_search_tmpl_builder, TABLE_NAME)
-    ))
-    embedding_search_task_idx = current_task_idx
+    tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
+        tp_resp, abstract_v_search_tmpl_builder,
+        ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
+    )))
+    abstract_embedding_search_task_idx = current_task_idx
     current_task_idx += 1
 
-    tasks_to_run.append(asyncio.create_task(
-        _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, TABLE_NAME)
-    ))
-    bm25_search_task_idx = current_task_idx
+    tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+        tp_resp, abstract_bm25_search_tmpl_builder,
+        ARXIV_TABLE_NAME, is_arxiv=True
+    )))
+    abstract_bm25_search_task_idx = current_task_idx
+    current_task_idx += 1
+
+    tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
+        tp_resp, section_v_search_tmpl_builder,
+        ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
+    )))
+    section_embedding_search_task_idx = current_task_idx
+    current_task_idx += 1
+
+    tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+        tp_resp, section_bm25_search_tmpl_builder,
+        ARXIV_SECTION_TABLE_NAME, is_arxiv=True
+    )))
+    section_bm25_search_task_idx = current_task_idx
     current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
 
-        if embedding_search_task_idx != -1:
-            e_res_data = all_task_results[embedding_search_task_idx]
-        if bm25_search_task_idx != -1:
-            b_res_data = all_task_results[bm25_search_task_idx]
+        if abstract_embedding_search_task_idx != -1:
+            abstract_e_res_data = all_task_results[abstract_embedding_search_task_idx]
+        if abstract_bm25_search_task_idx != -1:
+            abstract_b_res_data = all_task_results[abstract_bm25_search_task_idx]
+        if section_embedding_search_task_idx != -1:
+            section_e_res_data = all_task_results[section_embedding_search_task_idx]
+        if section_bm25_search_task_idx != -1:
+            section_b_res_data = all_task_results[section_bm25_search_task_idx]
 
     # Process text results if requested
-    print("> Fuse Score (Text)...")
+    print("> Fuse Score...")
     merged_text_results = {}
-    for row in e_res_data:
-        result_id = row['id']
-        merged_text_results[result_id] = {**row, 'score': None}
-    for row in b_res_data:
-        result_id = row['id']
-        if result_id in merged_text_results:
-            merged_text_results[result_id].update(row)
-        else:
-            merged_text_results[result_id] = {**row, 'distance': None, 'similarity': None}
+    for rs in [abstract_e_res_data, abstract_b_res_data, section_e_res_data, section_b_res_data]:
+        for row in rs:
+            id = row['id']
+            row = {
+                'vector_distance': MAX_DISTANCE, 'vector_similarity': 0,
+                'bm25_score': 0, **row, 'fusion_score': fusion_sort_key_arxiv(
+                    row, config.vector_weight, config.bm25_weight
+                ),
+            }
+            if id not in merged_text_results:
+                merged_text_results[id] = row
+            else:
+                merged_text_results[id] = {
+                    **row, 'vector_distance': min(
+                        merged_text_results[id]['vector_distance'],
+                        row['vector_distance']
+                    ),
+                    'vector_similarity': max(
+                        merged_text_results[id]['vector_similarity'],
+                        row['vector_similarity']
+                    ),
+                    'bm25_score': max(
+                        merged_text_results[id]['bm25_score'],
+                        row['bm25_score']
+                    ),
+                    'fusion_score': max(
+                        merged_text_results[id]['fusion_score'],
+                        row['fusion_score']
+                    ),
+                }
 
     if merged_text_results:
-        m_res_intermediate = sorted(merged_text_results.values(),
-                                    key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
-        def sort_key_fn(result):
-            return fusion_sort_key(result, config.vector_weight, config.bm25_weight)
-        m_res_intermediate = sorted(m_res_intermediate, key=sort_key_fn, reverse=True)
+        # Pre-sort by fusion score
+        m_res_intermediate = sorted(
+            merged_text_results.values(), key=lambda x: x['fusion_score'], reverse=True
+        )
         m_res_intermediate = m_res_intermediate[:max(MAX_RERANK_INPUT_LEN, max_results*10)]
 
-        print("> Merge chunks (Text)...")
-        merged_chunks_results = {}
+        # fetch abstract and section text
+        sql, values = db_helper.fetch_arxiv_paper_info(
+            [row['id'] for row in m_res_intermediate]
+        )
+        abstract_section_text_res = await execute_query(sql, values)
+        abstract_section_text_map = {}
+        for row in abstract_section_text_res:
+            abstract_section_text_map[row['id']] = row
         for row in m_res_intermediate:
-            group_key = row['source_id']
-            if group_key not in merged_chunks_results:
-                merged_chunks_results[group_key] = {**row, 'chunks': []}
-            # Update aggregated scores/distances for the group
-            merged_chunks_results[group_key]['distance'] = min(
-                merged_chunks_results[group_key]['distance'] if merged_chunks_results[group_key]['distance'] is not None else MAX_DISTANCE,
-                row['distance'] if row['distance'] is not None else MAX_DISTANCE)
-            merged_chunks_results[group_key]['similarity'] = max(
-                merged_chunks_results[group_key]['similarity'] if merged_chunks_results[group_key]['similarity'] is not None else 0,
-                row['similarity'] if row['similarity'] is not None else 0)
-            merged_chunks_results[group_key]['score'] = max(
-                merged_chunks_results[group_key]['score'] if merged_chunks_results[group_key]['score'] is not None else 0,
-                row['score'] if row['score'] is not None else 0)
-            merged_chunks_results[group_key]['chunks'].append({'chunk_index': row['chunk_index'], 'chunk_text': row['chunk_text']})
-            merged_chunks_results[group_key]['chunks'].sort(key=lambda x: x['chunk_index'])
-            # Pop individual chunk data after aggregation if it's part of the row dict itself
-            merged_chunks_results[group_key].pop('chunk_index', None)
-            merged_chunks_results[group_key].pop('chunk_text', None)
+            row.update({
+                **abstract_section_text_map[row['id']],
+                'introduction': row['introduction'] or ''
+            })
 
-        m_res_intermediate = sorted(merged_chunks_results.values(),
-                                    key=lambda x: x['distance'] if x['distance'] is not None else MAX_DISTANCE)
-        for row in m_res_intermediate:
-            for i, chunk in enumerate(row['chunks']):
-                if i > 0 and len(row['chunks']) > 1 and row['chunks'][i-1]['chunk_index'] == row['chunks'][i]['chunk_index'] - 1:
-                    chunk_sentences = chunk_by_sentence(chunk['chunk_text'])
-                    if len(chunk_sentences) >= 3:
-                        chunk_sentences = chunk_sentences[1:]
-                    row['chunks'][i]['chunk_text'] = '...'.join(chunk_sentences)
-            row['text'] = '...'.join([c['chunk_text'] for c in row['chunks']])
-            del row['chunks']
-
+        # Rerank
         if config.rerank and m_res_intermediate:
-            print("> Reranking (Text)...")
+            print("> Reranking...")
             print("> Input size: ", len(m_res_intermediate))
-            scores = await rerank(topic, [row['text'][:4096] for row in m_res_intermediate], max_results)
+            scores = await rerank(topic, ['\n'.join([
+                row['title'], row['abstract'], row['introduction']
+            ])[:4096] for row in m_res_intermediate], max_results)
             for i in range(len(m_res_intermediate)):
                 m_res_intermediate[i]['rank_score'] = scores[i]
         else:
             for i in range(len(m_res_intermediate)):
-                m_res_intermediate[i]['rank_score'] = m_res_intermediate[i].get('score', 0)
+                m_res_intermediate[i]['rank_score'] = m_res_intermediate[i]['fusion_score']
 
         m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
         m_res_final = m_res_final[:max_results]
 
-        print("Fusion Results (Text):")
-        print(f"{'ID':<10}    {'Distance':<15}    {'Score':<15}    {'Rank Score':<15}    {'Title':<50}    {'URL':<50}    {'Text':<90}")
+        print("final Results:")
+        print(f"{'ID':<10}    {'Vector Distance':<15}    {'BM25 Score':<15}    {'Fusion Score':<15}    {'Rank Score':<15}    {'Title':<50}    {'URL':<50}    {'Text':<90}")
         print("-" * 200)
         for row in m_res_final:
-            distance = f"{row['distance']:.4f}" if isinstance(row['distance'], (int, float)) else "N/A"
-            score_val = f"{row['score']:.4f}" if isinstance(row['score'], (int, float)) else "N/A"
-            url = row.get('url', 'N/A')
+            distance = f"{row['vector_distance']:.4f}" if isinstance(row['vector_distance'], (int, float)) else "N/A"
+            score_val = f"{row['bm25_score']:.4f}" if isinstance(row['bm25_score'], (int, float)) else "N/A"
             title = f"{row['title'][:47]}..." if len(row['title']) >= 50 else row['title']
-            url_display = f"{url[:47]}..." if len(url) >= 50 else url # Renamed to avoid conflict
-            text_content = row['text'].replace('\n', ' ') # Renamed to avoid conflict
-            start = max(0, (len(text_content) - 80) // 2)
-            text_display = f"...{text_content[start:start + 80 - 6]}..." if len(text_content) > 80 else text_content
+            url = f"{row['url'][:47]}..." if len(row['url']) >= 50 else row['url']
+            text = '\n'.join([row['abstract'], row['introduction']]).replace('\n', ' ')
+            start = max(0, (len(text) - 80) // 2)
+            text_display = f"...{text[start:start + 80 - 6]}..." if len(text) > 80 else text
             print(
-                f"{row['id']:<10}    {distance:<15}    {score_val:<15}    {row['rank_score']:<15}    {title:<50}    {url_display:<50}    {text_display:<80}")
-        for row in m_res_final: # Ensure final score is set
-            row["score"] = row.get("rank_score", 0)
+                f"{row['id']:<10}    {distance:<15}    {score_val:<15}    {row['fusion_score']:<15}    {row['rank_score']:<15}    {title:<50}    {url:<50}    {text_display:<80}")
     else: # No text results from fusion
         m_res_final = []
 
