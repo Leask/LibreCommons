@@ -52,6 +52,7 @@ class SearchArxivResultTextItem(BaseModel):
     abstract: str
     categories: List[str]
     citation_count: Union[int, None]
+    pub_date_year_month: int
     introduction: str
     vector_distance: float
     vector_similarity: float

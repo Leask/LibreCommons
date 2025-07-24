@@ -95,7 +95,8 @@ def fetch_arxiv_paper_info(ids: list) -> tuple:
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
         ts_arxiv.abstract, ts_arxiv.categories_flat as categories,
-        ts_arxiv.citation_count, ts_arxiv_sections.introduction_text
+        ts_arxiv.citation_count, ts_arxiv.pub_date_year_month,
+        ts_arxiv_sections.introduction_text
         FROM ts_arxiv
         LEFT JOIN ts_arxiv_sections ON ts_arxiv.id = ts_arxiv_sections.id
         WHERE ts_arxiv.id IN ({','.join([str(id) for id in ids])})"""
