@@ -2,7 +2,8 @@ from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
 from lib.psql import batch_insert
-from lib.s3 import delete, download_file, put, upload_file
+from lib.s3 import delete, download_file, get_url_by_key_hj_t01, put, upload_file, put_via_http, upload_file_via_http, delete_via_http
+from lib.utilitas import download as download_http
 from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
@@ -10,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import os
 
 BUCKET = 'medpub'
 BUCKET_PARSED = 'medpub-processed'
@@ -18,6 +20,7 @@ buffer = []
 dataset_name = None
 ds = None
 debug = False
+via_http = False
 JOB_NAME = 'tidyup'
 LIVE_TIME = 60 * 60 * 24 # 24 hours
 LIVE_TIME_UNPACKED = 60 * 10 # 10 minutes
@@ -285,28 +288,38 @@ def process_jats(ds, job):
     try:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
-            download_file(job['origin_storage_id_tar'], temp_path / 'jats.tar', bucket=BUCKET)
             tar_path = temp_path / 'jats.tar'
-            print(f"📦 Extracting {tar_path}")
+            if via_http:
+                http_url = get_url_by_key_hj_t01(job['origin_storage_id_tar'])
+                download_http(http_url, tar_path)
+            else:
+                download_file(job['origin_storage_id_tar'], tar_path, bucket=BUCKET)
+            print(f"📦 Extracting {http_url if via_http else job['origin_storage_id_tar']} => {tar_path}")
             with tarfile.open(tar_path, 'r:*') as tar:
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
             for file in files:
                 if  file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
-                    uploaded_jats = upload_file(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
+                    if via_http:
+                        uploaded_jats = upload_file_via_http(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
+                    else:
+                        uploaded_jats = upload_file(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
                     converter = convert_jats_document(file)
                     introduction = converter.get_introduction()
                     conclusion = converter.get_conclusion()
                     md_content = converter.get_markdown()
-                    uploaded_txt = put(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
-            for file in files:
-                if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
-                    print(f'✅ TXT File found: {str(file)}, uploading...')
-                    uploaded_txt = upload_file(file, f"unpacked/{prefix}/{job['id']}.txt", bucket=BUCKET_PARSED)
-                if file.is_file() and file.suffix == '.pdf':
-                    print(f'✅ PDF File found: {str(file)}, uploading...')
-                    uploaded_pdf = upload_file(file, f"unpacked/{prefix}/{job['id']}.pdf", bucket=BUCKET_PARSED)
+                    if via_http:
+                        uploaded_txt = put_via_http(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
+                    else:
+                        uploaded_txt = put(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
+            # for file in files, disabled: not necessary:
+            #     if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
+            #         print(f'✅ TXT File found: {str(file)}, uploading...')
+            #         uploaded_txt = upload_file(file, f"unpacked/{prefix}/{job['id']}.txt", bucket=BUCKET_PARSED)
+            #     if file.is_file() and file.suffix == '.pdf':
+            #         print(f'✅ PDF File found: {str(file)}, uploading...')
+            #         uploaded_pdf = upload_file(file, f"unpacked/{prefix}/{job['id']}.pdf", bucket=BUCKET_PARSED)
             if uploaded_txt == '' or uploaded_jats == '':
                 print(f"❌ No valid file can be processed: {job['id']}")
     except Exception as e:
@@ -320,14 +333,20 @@ def process_jats(ds, job):
     }
     if uploaded_txt != '' and uploaded_jats != '':
         print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
-        delete(job['origin_storage_id_tar'], bucket=BUCKET)
+        if via_http:
+            delete_via_http(job['origin_storage_id_tar'], bucket=BUCKET)
+        else:
+            delete(job['origin_storage_id_tar'], bucket=BUCKET)
         to_update['origin_storage_id_tar_deleted'] = True
-        print(f"♻️ Successfully deleted tar package: {job['origin_storage_id_tar']}")
+        print(f"♻️  Successfully deleted tar package: {job['origin_storage_id_tar']}")
     ds.update_by_id(job['id'], to_update)
 
 
 def parse_jats(ds, limit):
-    print('⚙️ Parsing JATS...')
+    global via_http
+    print('⚙️  Parsing JATS...')
+    via_http = os.getenv('VIA_HTTP', 'false').lower() == 'true'
+    print(f"🌍 API: {'HTTP' if via_http else 'S3'}")
     # total_unprocessed_article = 100000
     total_unprocessed_article = count_unprocessed_jats(ds)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")

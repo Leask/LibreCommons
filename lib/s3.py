@@ -1,12 +1,14 @@
 import os
 import boto3
 import json
+import requests
 
 
 S3_BUCKET = os.getenv('S3_BUCKET')
 S3_ENDPOINT = os.getenv('S3_ENDPOINT')
 AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
+HJ_T01_ENDPOINT = os.getenv('HJ_T01_ENDPOINT')
 
 s3 = boto3.client(
     's3', endpoint_url=S3_ENDPOINT, aws_access_key_id=AWS_ACCESS_KEY_ID,
@@ -27,9 +29,13 @@ def ensure_key(s3_key):
 
 
 def get_url_by_key(s3_key, REDACTED):
-    # return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
-    return f'https://s3.leaskh.com/{bucket}/{ensure_key(s3_key)}'
+    return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
+    # return f'https://s3.leaskh.com/{bucket}/{ensure_key(s3_key)}'
     # return f'https://ftp.ncbi.nlm.nih.gov/pub/pmc/{ensure_key(s3_key)}'
+
+
+def get_url_by_key_hj_t01(s3_key):
+    return s3_key.replace('s3://', f'{HJ_T01_ENDPOINT}/buckets/')
 
 
 def download_file(s3_key, filename=None, log=False, parse_json=False, REDACTED):
@@ -54,6 +60,16 @@ def upload_file(filename, s3_key, REDACTED):
     return get_address_by_key(s3_key, bucket=bucket)
 
 
+def upload_file_via_http(filename, s3_key, REDACTED):
+    s3_key = ensure_key(s3_key)
+    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
+    with open(filename, 'rb') as f:
+        files = {'file': (os.path.basename(filename), f)}
+        resp = requests.post(url, files=files)
+        resp.raise_for_status()
+    return get_address_by_key(s3_key, bucket=bucket)
+
+
 def put(body, s3_key, REDACTED):
     s3_key = ensure_key(s3_key)
     s3.put_object(
@@ -65,12 +81,29 @@ def put(body, s3_key, REDACTED):
     return get_address_by_key(s3_key, bucket=bucket)
 
 
+def put_via_http(body, s3_key, REDACTED):
+    s3_key = ensure_key(s3_key)
+    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
+    files = {'file': ('file', body)}
+    resp = requests.post(url, files=files)
+    resp.raise_for_status()
+    return get_address_by_key(s3_key, bucket=bucket)
+
+
 def head(s3_key):
     return s3.head_object(Bucket=S3_BUCKET, Key=s3_key)
 
 
 def delete(s3_key, REDACTED):
     return s3.delete_object(Bucket=bucket, Key=ensure_key(s3_key))
+
+
+def delete_via_http(s3_key, REDACTED):
+    s3_key = ensure_key(s3_key)
+    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
+    resp = requests.delete(url)
+    resp.raise_for_status()
+    return get_address_by_key(s3_key, bucket=bucket)
 
 
 def exists(s3_key):
