@@ -31,6 +31,9 @@ class QueryConfiguration(BaseModel):
     vector_weight: float = 0.9
     bm25_weight: float = 0.1
     search_type: Literal["text", "image", "all"] = "text"
+    categories: list[str] = None
+    date_range_start: int = 0
+    date_range_end: int = 999999
 
     class Config:
         json_schema_extra = {
@@ -39,7 +42,10 @@ class QueryConfiguration(BaseModel):
                 "rerank": True,
                 "vector_weight": 0.9,
                 "bm25_weight": 0.1,
-                "search_type": "text"
+                "search_type": "text",
+                "categories": ["cs.AI", "cs.LG"],
+                "date_range_start": 198905,
+                "date_range_end": 198907
             }
         }
 
@@ -168,7 +174,9 @@ def timeit(func):
     return wrapper
 
 @timeit
-async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name, is_arxiv=False):
+async def _perform_embedding_search(
+    tp_resp, v_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
     eb_resp = await text_encode(tp_resp["sentences"])
@@ -177,7 +185,7 @@ async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name, 
         print("Warning: Embedding response was empty.")
         return []
     for e in eb_resp:
-        sql, values = v_search_tmpl_builder(table_name, e)
+        sql, values = v_search_tmpl_builder(table_name, e, **ext_args)
         tasks.append(
             asyncio.create_task(
                 execute_query(
@@ -200,12 +208,14 @@ async def _perform_embedding_search(tp_resp, v_search_tmpl_builder, table_name, 
     return sorted(list(unique_e_res.values()), key=lambda x: x[distance_key])
 
 @timeit
-async def _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, table_name, is_arxiv=False):
+async def _perform_bm25_search(
+    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+):
     """Performs BM25 search asynchronously."""
     print("> BM25 search...")
     bm25_tasks = []
     for b in tp_resp['keywords']:
-        sql, values = bm25_search_tmpl_builder(table_name, b)
+        sql, values = bm25_search_tmpl_builder(table_name, b, **ext_args)
         bm25_tasks.append(
             asyncio.create_task(
                 execute_query(
@@ -232,7 +242,7 @@ async def _perform_bm25_search(tp_resp, bm25_search_tmpl_builder, table_name, is
     )
 
 @timeit
-async def _perform_img_search(tp_resp, img_search_tmpl_builder):
+async def _perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
     """Performs image search asynchronously."""
     print("> Image search...")
     ie_resp = await text_encode_sig(tp_resp['keywords'] + tp_resp['sentences']) # Use await
@@ -241,7 +251,9 @@ async def _perform_img_search(tp_resp, img_search_tmpl_builder):
         print("Warning: Image embedding response was empty.")
     else:
         for ir in ie_resp:
-            sql, values = img_search_tmpl_builder(IMAGE_TABLE_NAME, ir)
+            sql, values = img_search_tmpl_builder(
+                IMAGE_TABLE_NAME, ir, **ext_args
+            )
         tasks.append(
             asyncio.create_task(
                 execute_query(
@@ -498,33 +510,47 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
             = -1, -1, -1, -1
     current_task_idx = 0
 
+    ext_args={
+        "categories": config.categories,
+        "date_range_start": config.date_range_start,
+        "date_range_end": config.date_range_end
+    }
+
     tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
         tp_resp, abstract_v_search_tmpl_builder,
-        ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
+        ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=ext_args, is_arxiv=True
     )))
     abstract_embedding_search_task_idx = current_task_idx
     current_task_idx += 1
 
-    tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-        tp_resp, abstract_bm25_search_tmpl_builder,
-        ARXIV_TABLE_NAME, is_arxiv=True
-    )))
-    abstract_bm25_search_task_idx = current_task_idx
-    current_task_idx += 1
+    if ext_args['categories'] is None \
+        and ext_args['date_range_start'] is None \
+        and ext_args['date_range_end'] is None:
+        # not compatible with bm25 search
+        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, abstract_bm25_search_tmpl_builder,
+            ARXIV_TABLE_NAME, ext_args=ext_args, is_arxiv=True
+        )))
+        abstract_bm25_search_task_idx = current_task_idx
+        current_task_idx += 1
 
     tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
         tp_resp, section_v_search_tmpl_builder,
-        ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
+        ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=ext_args, is_arxiv=True
     )))
     section_embedding_search_task_idx = current_task_idx
     current_task_idx += 1
 
-    tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-        tp_resp, section_bm25_search_tmpl_builder,
-        ARXIV_SECTION_TABLE_NAME, is_arxiv=True
-    )))
-    section_bm25_search_task_idx = current_task_idx
-    current_task_idx += 1
+    if ext_args['categories'] is None \
+        and ext_args['date_range_start'] is None \
+        and ext_args['date_range_end'] is None:
+        # not compatible with bm25 search
+        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, section_bm25_search_tmpl_builder,
+            ARXIV_SECTION_TABLE_NAME, ext_args=ext_args, is_arxiv=True
+        )))
+        section_bm25_search_task_idx = current_task_idx
+        current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)

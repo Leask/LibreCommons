@@ -1,5 +1,8 @@
-SUB_QUERY_COUNT = 300
+import re
 
+SUB_QUERY_COUNT = 300
+DEFAULT_DATE_RANGE_START = 0
+DEFAULT_DATE_RANGE_END = 999999
 
 def escape_bm25_query_simple(q: str) -> str:
     if not isinstance(q, str):
@@ -52,35 +55,90 @@ def tempalte_vector_search_is_pd12m(table_name: str, e: any) -> tuple:
     values = (e, e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
+def assert_categories(categories: list[str]) -> str:
+    for c in categories:
+        if not isinstance(c, str):
+            raise ValueError(f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
+        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c) is None:
+            raise ValueError(f"Category must be a valid category (https://arxiv.org/category_taxonomy): {c}")
+    return categories
 
-def tempalte_vector_search_ts_arxiv_embed_abstract(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id,
-        (vector <=> %s::vector) as vector_distance,
-        ((2 - (vector <=> %s::vector)) / 2) as vector_similarity
-        FROM {table_name} ORDER BY (vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def tempalte_vector_search_ts_arxiv_embed_abstract(
+    table_name: str, e: any,
+    categories: list[str] = None,
+    date_range_start: int = None,
+    date_range_end: int = None
+) -> tuple:
+    if categories:
+        assert_categories(categories)
+        categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
+    else:
+        categories_str = ""
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.vector <=> %s::vector) as vector_distance,
+        ((2 - ({table_name}.vector <=> %s::vector)) / 2) as vector_similarity
+        FROM {table_name}, ts_arxiv
+        WHERE ts_arxiv.id = {table_name}.id {categories_str}
+        AND ts_arxiv.pub_date_year_month >= %s
+        AND ts_arxiv.pub_date_year_month <= %s
+        ORDER BY ({table_name}.vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = (
+        e, e,
+        date_range_start or DEFAULT_DATE_RANGE_START,
+        date_range_end or DEFAULT_DATE_RANGE_END,
+        e, 0, SUB_QUERY_COUNT
+    )
     return sql, values
 
 
-def tempalte_vector_search_ts_arxiv_embed_section_text(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id,
-        (introduction_vector <=> %s::vector) as vector_distance,
-        ((2 - (introduction_vector <=> %s::vector)) / 2) as vector_similarity
-        FROM {table_name} ORDER BY (introduction_vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def tempalte_vector_search_ts_arxiv_embed_section_text(
+    table_name: str, e: any,
+    categories: list[str] = None,
+    date_range_start: int = None,
+    date_range_end: int = None
+) -> tuple:
+    if categories:
+        assert_categories(categories)
+        categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
+    else:
+        categories_str = ""
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.introduction_vector <=> %s::vector) as vector_distance,
+        ((2 - ({table_name}.introduction_vector <=> %s::vector)) / 2) as vector_similarity
+        FROM {table_name}, ts_arxiv
+        WHERE ts_arxiv.id = {table_name}.id {categories_str}
+        AND ts_arxiv.pub_date_year_month >= %s
+        AND ts_arxiv.pub_date_year_month <= %s
+        ORDER BY ({table_name}.introduction_vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = (
+        e, e,
+        date_range_start or DEFAULT_DATE_RANGE_START,
+        date_range_end or DEFAULT_DATE_RANGE_END,
+        e, 0, SUB_QUERY_COUNT
+    )
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv(table_name: str, b: any) -> tuple:
+def tempalte_bm25_search_ts_arxiv(
+    table_name: str, b: any,
+    categories: list[str] = None,
+    date_range_start: int = None,
+    date_range_end: int = None
+) -> tuple:
     b = escape_bm25_query_simple(b)
     sql = f"""SELECT id, paradedb.score(id) as bm25_score
-        FROM {table_name} WHERE title @@@ %s or abstract @@@ %s
+        FROM {table_name} WHERE title @@@ %s OR abstract @@@ %s
         ORDER BY bm25_score DESC OFFSET %s LIMIT %s"""
     values = (b, b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv_sections(table_name: str, b: any) -> tuple:
+def tempalte_bm25_search_ts_arxiv_sections(
+    table_name: str, b: any,
+    categories: list[str] = None,
+    date_range_start: int = DEFAULT_DATE_RANGE_START,
+    date_range_end: int = DEFAULT_DATE_RANGE_END
+) -> tuple:
     b = escape_bm25_query_simple(b)
     sql = f"""SELECT id, paradedb.score(id) as bm25_score
         FROM {table_name} WHERE introduction_text @@@ %s
