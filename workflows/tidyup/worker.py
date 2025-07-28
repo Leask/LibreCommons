@@ -103,6 +103,16 @@ def count_unprocessed_vector_abstract(ds, ds_target):
         """
     )[0]['count']
 
+
+def count_unprocessed_vector_sections(ds, ds_target):
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()} t1
+        LEFT JOIN {ds_target.get_table_name()} t2 ON t1.id = t2.id
+        WHERE t2.id IS NULL
+        """
+    )[0]['count']
+
+
 def get_unprocessed_article_ids(ds):
     worker_count, worker_order, _ = heartbeat(
         f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
@@ -164,6 +174,22 @@ def arxiv_get_unprocessed_vector_abstract(ds, ds_target):
         )
     return result
 
+
+def arxiv_get_unprocessed_vector_sections(ds, ds_target):
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT t1.id as id, t1.introduction_vector as introduction_vector
+        FROM {ds.get_table_name()} t1
+        LEFT JOIN {ds_target.get_table_name()} t2 ON t1.id = t2.id
+        WHERE t2.id IS NULL LIMIT %s""",
+        (BATCH_SIZE,)
+    )
+    end_time = time.time()
+    if debug:
+        print(
+            f'🔍 Time taken to get unprocessed vector sections: {end_time - begin_time} seconds'
+        )
+    return result
 
 def get_unprocessed_jats(ds):
     worker_count, worker_order, _ = heartbeat(
@@ -320,7 +346,7 @@ def arxiv_parse_publish_date(ds, limit):
 
 
 def arxiv_parse_vector_abstract(ds, ds_target, limit):
-    print('⚙️ Reducing vector dimensional for abstract...')
+    print('⚙️  Reducing vector dimensional for abstract...')
     total_unprocessed_article = count_unprocessed_vector_abstract(ds, ds_target)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     jobs = arxiv_get_unprocessed_vector_abstract(ds, ds_target)
@@ -333,6 +359,25 @@ def arxiv_parse_vector_abstract(ds, ds_target, limit):
         result = batch_insert(sql, [(x['id'], x['vector']) for x in jobs])
         pbar.update(len(jobs))
         jobs = arxiv_get_unprocessed_vector_abstract(ds, ds_target)
+    print('🎉 All Done!')
+
+
+def arxiv_parse_vector_sections(ds, ds_target, limit):
+    print('⚙️  Reducing vector dimensional for sections...')
+    total_unprocessed_article = count_unprocessed_vector_sections(ds, ds_target)
+    print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
+    jobs = arxiv_get_unprocessed_vector_sections(ds, ds_target)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
+    sql = f'INSERT INTO {ds_target.get_table_name()} (id, introduction_vector) VALUES (%s, %s)'
+    while len(jobs) > 0:
+        for job in jobs:
+            job['introduction_vector'] = job['introduction_vector'].to_numpy()[:ARXIV_DIMENSION]
+        result = batch_insert(sql, [
+            (x['id'], x['introduction_vector']) for x in jobs
+        ])
+        pbar.update(len(jobs))
+        jobs = arxiv_get_unprocessed_vector_sections(ds, ds_target)
     print('🎉 All Done!')
 
 
@@ -454,8 +499,9 @@ def run(name, source=None, limit=0):
                     ds_target = init('arxiv_embed_abstract_srv')
                     return arxiv_parse_vector_abstract(ds, ds_target, limit)
                 case 'vector_sections':
-                    pass
-                    # return arxiv_parse_vector_sections(ds, limit)
+                    ds = init('arxiv_embed_section_text')
+                    ds_target = init('arxiv_embed_section_text_srv')
+                    return arxiv_parse_vector_sections(ds, ds_target, limit)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
         case 'medpub':

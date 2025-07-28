@@ -243,6 +243,10 @@ RULES = {
         'fields': {},
         's3_path': S3_PATH,
     },
+    'arxiv_embed_section_text_srv': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
     'medpub': {
         'fields': {},
         's3_path': S3_PATH,
