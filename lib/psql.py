@@ -111,12 +111,12 @@ def get_table_name(dataset):
             'arxiv_embed_text' | 'arxiv_embed_abstract' | \
             'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub' | \
             'medpub_mesh_headings' | 'arxiv_sections' | \
-            'arxiv_embed_section_text':
+            'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv':
             head = 'ts'
         case 'workers':
             head = 'sc'
         case _:
-            raise ValueError(f'Unsupported dataset: {dataset}')
+            raise ValueError(f'Unsupported dataset (1): {dataset}')
     table_name = f'{head}_{dataset}' + (f'_{tail}' if tail else '')
     # todo: disabled for now by @Leask for speed up
     # vacuum_table(table_name)
@@ -276,7 +276,9 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
                 f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_mesh_headings_unique ON {table_name} (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor)',
             ]
-        case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' | 'arxiv_embed_image' | 'arxiv_sections' | 'arxiv_embed_section_text':
+        case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' \
+            | 'arxiv_embed_image' | 'arxiv_sections' \
+            | 'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv':
             list_sql = [
                 # todo: disabled temporary by @Leask
                 # we need to tidy up the table structure
@@ -389,7 +391,7 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_last_heartbeat_index ON {table_name} (last_heartbeat)',
             ]
         case _:
-            raise ValueError(f'Unsupported dataset: {dataset}')
+            raise ValueError(f'Unsupported dataset (2): {dataset}')
             # KEEP this for SDSS algorithm
             # list_sql = [
             #     f"""CREATE TABLE IF NOT EXISTS {table_name} (

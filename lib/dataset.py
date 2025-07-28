@@ -239,6 +239,10 @@ RULES = {
         'fields': {},
         's3_path': S3_PATH,
     },
+    'arxiv_embed_abstract_srv': {
+        'fields': {},
+        's3_path': S3_PATH,
+    },
     'medpub': {
         'fields': {},
         's3_path': S3_PATH,
@@ -272,7 +276,7 @@ def init(name, i2d=False):
     if name is None:
         raise Exception('Dataset name is required.')
     if RULES.get(name) is None:
-        raise Exception(f'Unsupported dataset: {name}')
+        raise Exception(f'Unsupported dataset (3): {name}')
     if RULES[name].get('fields') is None and not i2d:
         raise Exception(
             f'Only `img2dataset` mode is supported for this dataset: {name}'
