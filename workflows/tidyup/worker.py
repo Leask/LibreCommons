@@ -22,8 +22,8 @@ ds = None
 debug = False
 via_http = False
 JOB_NAME = 'tidyup'
-LIVE_TIME = 60 * 60 * 24 # 24 hours
-LIVE_TIME_UNPACKED = 60 * 10 # 10 minutes
+LIVE_TIME = 60 * 60 * 24  # 24 hours
+LIVE_TIME_UNPACKED = 60 * 10  # 10 minutes
 
 
 unprocessed_article_ids_condition = f"""
@@ -95,7 +95,8 @@ def count_unprocessed_jats(ds):
 
 
 def get_unprocessed_article_ids(ds):
-    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
+    worker_count, worker_order, _ = heartbeat(
+        f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, article_ids, mesh_headings FROM {ds.get_table_name()}
@@ -104,7 +105,8 @@ def get_unprocessed_article_ids(ds):
     )
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to get unprocessed article ids: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to get unprocessed article ids: {end_time - begin_time} seconds')
     return result
 
 
@@ -117,8 +119,10 @@ def get_unprocessed_pub_date_year(ds):
     )
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to get unprocessed pub date year: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to get unprocessed pub date year: {end_time - begin_time} seconds')
     return [str(x['id']) for x in result]
+
 
 def arxiv_get_unprocessed_publish_date(ds):
     begin_time = time.time()
@@ -129,11 +133,14 @@ def arxiv_get_unprocessed_publish_date(ds):
     )
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to get unprocessed publish date: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to get unprocessed publish date: {end_time - begin_time} seconds')
     return result
 
+
 def get_unprocessed_jats(ds):
-    worker_count, worker_order, _ = heartbeat(f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME_UNPACKED)
+    worker_count, worker_order, _ = heartbeat(
+        f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME_UNPACKED)
     # worker_count, worker_order = 1, 0
     begin_time = time.time()
     result = ds.query(
@@ -148,7 +155,8 @@ def get_unprocessed_jats(ds):
     )
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to get unprocessed jats: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to get unprocessed jats: {end_time - begin_time} seconds')
     return result
 
 
@@ -166,7 +174,8 @@ def update_article_ids_flat(ds, meta_items):
     result = batch_insert(sql, meta_items)
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to update article ids flat: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to update article ids flat: {end_time - begin_time} seconds')
     return result
 
 
@@ -186,7 +195,8 @@ def update_mesh_headings(ds, meta_items):
     result = batch_insert(sql, meta_items)
     end_time = time.time()
     if debug:
-        print(f'🔍 Time taken to update mesh headings: {end_time - begin_time} seconds')
+        print(
+            f'🔍 Time taken to update mesh headings: {end_time - begin_time} seconds')
     return result
 
 
@@ -196,7 +206,8 @@ def remap_article_ids_and_mesh_headings(ds, ds_mesh_headings, limit):
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     meta_items = get_unprocessed_article_ids(ds)
     i = 0
-    pbar = tqdm(total=total_unprocessed_article, desc='Processing', mininterval=0.1)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
     while len(meta_items) > 0:
         to_update, to_insert = [], []
         for meta in meta_items:
@@ -235,7 +246,8 @@ def parse_pub_date_year(ds, limit):
     total_unprocessed_article = count_unprocessed_pub_date_year(ds)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     ids = get_unprocessed_pub_date_year(ds)
-    pbar = tqdm(total=total_unprocessed_article, desc='Processing', mininterval=0.1)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
     while len(ids) > 0:
         sql = f"""UPDATE {ds.get_table_name()}
         SET pub_date_year = substring(pub_date from '\\d{{4}}')::smallint
@@ -251,16 +263,19 @@ def arxiv_parse_publish_date(ds, limit):
     total_unprocessed_article = arxiv_count_unprocessed_publish_date(ds)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     jobs = arxiv_get_unprocessed_publish_date(ds)
-    pbar = tqdm(total=total_unprocessed_article, desc='Processing', mininterval=0.1)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
     while len(jobs) > 0:
         for job in jobs:
             pid_parts = job['paper_id'].split('/')
             match len(pid_parts):
-                case 1: # Identifier scheme since 1 April 2007 (0704-): YYMM.number => 0706.0001
+                # Identifier scheme since 1 April 2007 (0704-): YYMM.number => 0706.0001
+                case 1:
                     yy = int(pid_parts[0][:2])
                     mm = int(pid_parts[0][2:4])
                     yy += 2000 if yy >= 7 else 2100
-                case 2: # Identifiers up to March 2007 (9107-0703): arch-ive/YYMMNNNN => math.GT/0309136
+                # Identifiers up to March 2007 (9107-0703): arch-ive/YYMMNNNN => math.GT/0309136
+                case 2:
                     yy = int(pid_parts[1][:2])
                     mm = int(pid_parts[1][2:4])
                     yy += 2000 if yy <= 7 else 1900
@@ -293,26 +308,32 @@ def process_jats(ds, job):
                 http_url = get_url_by_key_hj_t01(job['origin_storage_id_tar'])
                 download_http(http_url, tar_path)
             else:
-                download_file(job['origin_storage_id_tar'], tar_path, bucket=BUCKET)
-            print(f"📦 Extracting {http_url if via_http else job['origin_storage_id_tar']} => {tar_path}")
+                download_file(job['origin_storage_id_tar'],
+                              tar_path, bucket=BUCKET)
+            print(
+                f"📦 Extracting {http_url if via_http else job['origin_storage_id_tar']} => {tar_path}")
             with tarfile.open(tar_path, 'r:*') as tar:
                 tar.extractall(temp_path)
             files = list(temp_path.rglob('*'))
             for file in files:
-                if  file.is_file() and file.suffix == '.nxml':
+                if file.is_file() and file.suffix == '.nxml':
                     print(f'✅ JATS/NXML found: {file}, uploading...')
                     if via_http:
-                        uploaded_jats = upload_file_via_http(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
+                        uploaded_jats = upload_file_via_http(
+                            file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
                     else:
-                        uploaded_jats = upload_file(file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
+                        uploaded_jats = upload_file(
+                            file, f"parsed/{prefix}/{job['id']}.nxml", bucket=BUCKET_PARSED)
                     converter = convert_jats_document(file)
                     introduction = converter.get_introduction()
                     conclusion = converter.get_conclusion()
                     md_content = converter.get_markdown()
                     if via_http:
-                        uploaded_txt = put_via_http(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
+                        uploaded_txt = put_via_http(
+                            md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
                     else:
-                        uploaded_txt = put(md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
+                        uploaded_txt = put(
+                            md_content, f"parsed/{prefix}/{job['id']}.md", bucket=BUCKET_PARSED)
             # for file in files, disabled: not necessary:
             #     if file.is_file() and file.suffix == '.txt' and uploaded_txt == '':
             #         print(f'✅ TXT File found: {str(file)}, uploading...')
@@ -332,13 +353,15 @@ def process_jats(ds, job):
         'conclusion': conclusion,
     }
     if uploaded_txt != '' and uploaded_jats != '':
-        print(f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
+        print(
+            f"✅ Successfully processed JATS: {job['id']} => {uploaded_txt} {uploaded_jats}")
         if via_http:
             delete_via_http(job['origin_storage_id_tar'], bucket=BUCKET)
         else:
             delete(job['origin_storage_id_tar'], bucket=BUCKET)
         to_update['origin_storage_id_tar_deleted'] = True
-        print(f"♻️  Successfully deleted tar package: {job['origin_storage_id_tar']}")
+        print(
+            f"♻️  Successfully deleted tar package: {job['origin_storage_id_tar']}")
     ds.update_by_id(job['id'], to_update)
 
 
@@ -351,7 +374,8 @@ def parse_jats(ds, limit):
     total_unprocessed_article = count_unprocessed_jats(ds)
     print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
     processed_count = 0
-    pbar = tqdm(total=total_unprocessed_article, desc='Processing JATS', mininterval=0.1)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing JATS', mininterval=0.1)
     jobs = get_unprocessed_jats(ds)
     while len(jobs) > 0:
         for job in jobs:
@@ -368,7 +392,7 @@ def parse_jats(ds, limit):
     print('🎉 JATS processing completed!')
 
 
-def run(name, source = None, limit = 0):
+def run(name, source=None, limit=0):
     global buffer, dataset_name, ds
     dataset_name = name
     try:
@@ -381,6 +405,8 @@ def run(name, source = None, limit = 0):
             match source:
                 case 'publish_date':
                     return arxiv_parse_publish_date(ds, limit)
+                case 'vector':
+
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
         case 'medpub':
