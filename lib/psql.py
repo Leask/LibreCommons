@@ -328,6 +328,20 @@ def init(dataset):
                 # patch for arxiv dataset
                 # f'ALTER TABLE ts_arxiv ADD COLUMN validated BOOLEAN NOT NULL DEFAULT FALSE;',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_validated_index ON ts_arxiv (validated);',
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_embed_section_text_srv_vector_index ON ts_arxiv_embed_section_text_srv USING vchordrq (introduction_vector halfvec_l2_ops)  WITH (options = $$
+                #     residual_quantization = true
+                #     [build.internal]
+                #     lists = [6500]
+                #     build_threads = 4
+                #     spherical_centroids = false
+                # $$);
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_embed_abstract_srv_vector_index ON ts_arxiv_embed_abstract_srv USING vchordrq (vector halfvec_l2_ops)  WITH (options = $$
+                #     residual_quantization = true
+                #     [build.internal]
+                #     lists = [6500]
+                #     build_threads = 4
+                #     spherical_centroids = false
+                # $$);
             ]
         case 'alpha' | 'pd12m':
             list_sql = [
