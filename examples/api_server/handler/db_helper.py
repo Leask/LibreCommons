@@ -55,6 +55,7 @@ def tempalte_vector_search_is_pd12m(table_name: str, e: any) -> tuple:
     values = (e, e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
+
 def assert_categories(categories: list[str]) -> str:
     for c in categories:
         if not isinstance(c, str):
@@ -63,7 +64,8 @@ def assert_categories(categories: list[str]) -> str:
             raise ValueError(f"Category must be a valid category (https://arxiv.org/category_taxonomy): {c}")
     return categories
 
-def tempalte_vector_search_ts_arxiv_embed_abstract(
+
+def tempalte_vector_search_ts_arxiv_embed_abstract_srv(
     table_name: str, e: any,
     categories: list[str] = None,
     date_range_start: int = None,
@@ -91,7 +93,7 @@ def tempalte_vector_search_ts_arxiv_embed_abstract(
     return sql, values
 
 
-def tempalte_vector_search_ts_arxiv_embed_section_text(
+def tempalte_vector_search_ts_arxiv_embed_section_text_srv(
     table_name: str, e: any,
     categories: list[str] = None,
     date_range_start: int = None,

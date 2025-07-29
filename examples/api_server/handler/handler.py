@@ -14,9 +14,10 @@ TABLE_NAME = "ts_wikipedia_en_embed"
 IMAGE_TABLE_NAME = "is_pd12m"
 
 ARXIV_TABLE_NAME = "ts_arxiv"
-ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract"
+ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
-ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text"
+ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
+ARXIV_QUERY_DIMENSION = 256
 
 pool = None
 MAX_DISTANCE = 2
@@ -116,7 +117,7 @@ async def refine_query(query: str) -> dict:
                 print("Error:", response.status, await response.text())
                 return {} # Return empty dict on error
 
-async def text_encode(input: list) -> list:
+async def text_encode(input: list, is_arxiv=False) -> list:
     headers = {"Content-Type": "application/json"}
     data = {
         "queries": input,
@@ -125,7 +126,11 @@ async def text_encode(input: list) -> list:
     async with aiohttp.ClientSession() as session:
         async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/embedding", json=data, headers=headers) as response:
             if response.status == 200:
-                return await response.json()
+                result = await response.json()
+                if is_arxiv:
+                    for i in range(len(result)):
+                        result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                return result
             else:
                 print("Error:", response.status, await response.text())
                 return []
@@ -179,7 +184,7 @@ async def _perform_embedding_search(
 ):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
-    eb_resp = await text_encode(tp_resp["sentences"])
+    eb_resp = await text_encode(tp_resp["sentences"], is_arxiv)
     tasks = []
     if not eb_resp: # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
