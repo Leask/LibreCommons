@@ -23,6 +23,7 @@ pool = None
 MAX_DISTANCE = 2
 MAX_SCORE = 50
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
+TEI_API = os.getenv("TEI_API", None)
 MAX_RERANK_INPUT_LEN = 200
 MAX_SUBQUERY_COUNT = 3
 
@@ -119,21 +120,37 @@ async def refine_query(query: str) -> dict:
 
 async def text_encode(input: list, is_arxiv=False) -> list:
     headers = {"Content-Type": "application/json"}
-    data = {
-        "queries": input,
-        "prompt_name": "query"
-    }
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/embedding", json=data, headers=headers) as response:
-            if response.status == 200:
-                result = await response.json()
-                if is_arxiv:
-                    for i in range(len(result)):
-                        result[i] = result[i][:ARXIV_QUERY_DIMENSION]
-                return result
-            else:
-                print("Error:", response.status, await response.text())
-                return []
+    if TEI_API:
+        print("> Using TEI API for text encoding...")
+        data = {"inputs": input}
+        async with aiohttp.ClientSession() as session:
+            async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
+                if response.status == 200:
+                    result = await response.json()
+                    if is_arxiv:
+                        for i in range(len(result)):
+                            result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                    return result
+                else:
+                    print("Error:", response.status, await response.text())
+                    return []
+    else:
+        print("> Using self-hosted model server for text encoding...")
+        data = {
+            "queries": input,
+            "prompt_name": "query"
+        }
+        async with aiohttp.ClientSession() as session:
+            async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/embedding", json=data, headers=headers) as response:
+                if response.status == 200:
+                    result = await response.json()
+                    if is_arxiv:
+                        for i in range(len(result)):
+                            result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                    return result
+                else:
+                    print("Error:", response.status, await response.text())
+                    return []
 
 async def text_encode_sig(input: list) -> list:
     headers = {"Content-Type": "application/json"}
