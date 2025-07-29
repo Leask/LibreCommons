@@ -15,7 +15,7 @@ import os
 
 BUCKET = 'medpub'
 BUCKET_PARSED = 'medpub-processed'
-BATCH_SIZE = 100
+BATCH_SIZE = 1000
 ARXIV_DIMENSION = 256
 buffer = []
 dataset_name = None
@@ -163,8 +163,11 @@ def arxiv_get_unprocessed_vector_abstract(ds, ds_target):
     result = ds.query(
         f"""SELECT t1.id as id, t1.vector as vector
         FROM {ds.get_table_name()} t1
-        LEFT JOIN {ds_target.get_table_name()} t2 ON t1.id = t2.id
-        WHERE t2.id IS NULL LIMIT %s""",
+        WHERE NOT EXISTS (
+            SELECT 1 FROM {ds_target.get_table_name()} t2
+            WHERE t2.id = t1.id
+        )
+        LIMIT %s""",
         (BATCH_SIZE,)
     )
     end_time = time.time()
@@ -180,8 +183,11 @@ def arxiv_get_unprocessed_vector_sections(ds, ds_target):
     result = ds.query(
         f"""SELECT t1.id as id, t1.introduction_vector as introduction_vector
         FROM {ds.get_table_name()} t1
-        LEFT JOIN {ds_target.get_table_name()} t2 ON t1.id = t2.id
-        WHERE t2.id IS NULL LIMIT %s""",
+        WHERE NOT EXISTS (
+            SELECT 1 FROM {ds_target.get_table_name()} t2
+            WHERE t2.id = t1.id
+        )
+        LIMIT %s""",
         (BATCH_SIZE,)
     )
     end_time = time.time()
