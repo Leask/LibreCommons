@@ -4,6 +4,7 @@ pydantic
 transformers==4.51.3
 xformers==v0.0.29.post2
 torch
+light-embed @ git+https://github.com/huo-ju/light-embed@35c186920f1c2b4f5d8e7a83ab10da937c0026a8
 torchvision
 fastapi
 google-genai

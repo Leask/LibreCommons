@@ -14,6 +14,7 @@ import torch
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from google import genai
 from google.genai import types
+from light_embed import TextEmbedding
 from PIL import Image
 from pydantic import BaseModel
 from transformers import (AutoModel, AutoModelForSequenceClassification,
@@ -162,10 +163,14 @@ async def lifespan(app: FastAPI):
             use_memory_efficient_attention = False
             device = torch.device('cpu')
 
-        embedding_model_tokenizer = AutoTokenizer.from_pretrained(embedding_model_name)
-        embedding_model = AutoModel.from_pretrained(embedding_model_name, add_pooling_layer=False, trust_remote_code=True, use_memory_efficient_attention=use_memory_efficient_attention)
-        embedding_model.to(device)
-        embedding_model.eval()
+        if args.cpu_only:
+            print('> ⚙️ Init light-embed...')
+            embedding_model = TextEmbedding(embedding_model_name)
+        else:
+            embedding_model_tokenizer = AutoTokenizer.from_pretrained(embedding_model_name)
+            embedding_model = AutoModel.from_pretrained(embedding_model_name, add_pooling_layer=False, trust_remote_code=True, use_memory_efficient_attention=use_memory_efficient_attention)
+            embedding_model.to(device)
+            embedding_model.eval()
 
         if use_memory_efficient_attention:
             attn_implementation = "flash_attention_2"
@@ -279,6 +284,8 @@ def refine_query(request: RefineQueryRequest):
 @app.post("/embedding")
 def get_embeddings(request: EmbeddingRequest):
     try:
+        if args.cpu_only:
+            return embedding_model.encode(request.queries).tolist()
         # Compute embeddings
         query_prefix = 'query: '
         queries_with_prefix = ["{}{}".format(query_prefix, i) for i in request.queries]
