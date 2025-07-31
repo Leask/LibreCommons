@@ -24,7 +24,7 @@ MAX_DISTANCE = 2
 MAX_SCORE = 50
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 TEI_API = os.getenv("TEI_API", None)
-MAX_RERANK_INPUT_LEN = 200
+MAX_RERANK_INPUT_LEN = 100
 MAX_SUBQUERY_COUNT = 3
 
 class QueryConfiguration(BaseModel):
