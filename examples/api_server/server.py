@@ -1,15 +1,12 @@
-from typing import List, Union, Dict
-
 from dotenv import load_dotenv
-
 load_dotenv()
-from contextlib import asynccontextmanager
 
-import handler
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastmcp import FastMCP
 from pydantic import BaseModel
-
+from typing import List, Union, Dict
+import handler
 
 class TextRequest(BaseModel):
     query: str
@@ -236,18 +233,75 @@ if __name__ == "__main__":
     import os
     import signal
     from multiprocessing import Process
-
     import uvicorn
+    import asyncio
+
+    # A2A server {
+    from a2a.server.apps import A2AStarletteApplication
+    from a2a.server.request_handlers import DefaultRequestHandler
+    from a2a.server.tasks import InMemoryTaskStore
+    from a2a.types import (
+        AgentCapabilities,
+        AgentCard,
+        AgentSkill,
+    )
+    from handler import (
+        ArxivAgentExecutor,  # type: ignore[import-untyped]
+    )
+    # }
+
     port = os.getenv("API_SERVER_PORT", 8080)
     port = int(port)
     mcp_port = os.getenv("API_MCP_SERVER_PORT", port + 1)
     mcp_port = int(mcp_port)
-
+    a2a_port = os.getenv("API_A2A_SERVER_PORT", port + 2)
+    a2a_port = int(a2a_port)
 
     def run_mcp_server():
-        import asyncio
         print(f"Starting MCP server on port {mcp_port}...")
         asyncio.run(mcp_server.run_sse_async(host="0.0.0.0", port=mcp_port))
+
+    def run_a2a_server():
+        print(f"Starting A2A server on port {a2a_port}...")
+        # --8<-- [start:AgentSkill]
+        skill = AgentSkill(
+            id='query_arxiv',
+            name='Query arxiv',
+            description='Query arxiv papers',
+            tags=['arxiv', 'papers'],
+            examples=['CUDA', 'AI', 'LLM'],
+        )
+        # --8<-- [end:AgentSkill]
+        # --8<-- [start:AgentCard]
+        # This will be the public-facing agent card
+        public_agent_card = AgentCard(
+            name='Arxiv Agent',
+            description='Query arxiv papers',
+            url=f'http://localhost:{a2a_port}/',
+            version='1.0.0',
+            default_input_modes=['text'],
+            default_output_modes=['json'],
+            capabilities=AgentCapabilities(streaming=True),
+            skills=[skill],  # Only the basic skill for the public card
+            supports_authenticated_extended_card=False,
+        )
+        # --8<-- [end:AgentCard]
+        request_handler = DefaultRequestHandler(
+            agent_executor=ArxivAgentExecutor(),
+            task_store=InMemoryTaskStore(),
+        )
+        server = A2AStarletteApplication(
+            agent_card=public_agent_card,
+            http_handler=request_handler,
+        )
+        # 增加超时配置以支持长时间操作
+        uvicorn.run(
+            server.build(),
+            host='0.0.0.0',
+            port=a2a_port,
+            timeout_keep_alive=300,  # 保持连接超时5分钟
+            timeout_graceful_shutdown=300,  # 优雅关闭超时5分钟
+        )
 
     def run_uvicorn_server():
         print(f"Starting Uvicorn server on port {port}...")
@@ -256,13 +310,16 @@ if __name__ == "__main__":
 # Create separate processes for MCP server and Uvicorn server
     mcp_process = Process(target=run_mcp_server)
     uvicorn_process = Process(target=run_uvicorn_server)
+    a2a_process = Process(target=run_a2a_server)
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
         print("\nShutting down gracefully...")
         mcp_process.terminate()
+        a2a_process.terminate()
         uvicorn_process.terminate()
         mcp_process.join()
+        a2a_process.join()
         uvicorn_process.join()
         print("All processes terminated.")
         exit(0)
@@ -272,8 +329,10 @@ if __name__ == "__main__":
 
     # Start both processes
     mcp_process.start()
+    a2a_process.start()
     uvicorn_process.start()
 
     # Wait for both processes to complete
     mcp_process.join()
+    a2a_process.join()
     uvicorn_process.join()

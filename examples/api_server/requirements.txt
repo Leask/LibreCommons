@@ -13,3 +13,4 @@ fastapi
 fastmcp
 nltk
 aiohttp
+a2a-sdk

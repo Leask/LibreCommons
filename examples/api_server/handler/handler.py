@@ -1,14 +1,18 @@
-from psycopg_pool import AsyncConnectionPool
 import aiohttp
 import os
 import asyncio
 import time
 import functools
+import nltk
+
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.events import EventQueue
+from a2a.utils import new_agent_text_message, new_agent_parts_message
+from psycopg_pool import AsyncConnectionPool
 from typing import Literal
 from pydantic import BaseModel
 from fastapi import UploadFile
 from . import db_helper
-import nltk
 
 TABLE_NAME = "ts_wikipedia_en_embed"
 IMAGE_TABLE_NAME = "is_pd12m"
@@ -771,6 +775,44 @@ async def query_image(image_file: UploadFile, max_results: int):
         row.setdefault('source', [])
     # For query_image, text results are typically empty.
     return [], final_image_results
+
+
+# --8<-- [start:ArxivAgent]
+class ArxivAgent:
+    """Arxiv Agent."""
+
+    async def invoke(self, context: RequestContext) -> list:
+        for part in context.message.parts:
+            if part.root.kind == "text":
+                result = await query_arxiv(part.root.text)
+                return [{"data": {"papers": result}, "kind": "data"}]
+        return [{"data": {"error": "No query text part found."}, "kind": "data"}]
+# --8<-- [end:HelloWorldAgent]
+
+# --8<-- [start:ArxivAgentExecutor_init]
+class ArxivAgentExecutor(AgentExecutor):
+    """Arxiv AgentExecutor."""
+
+    def __init__(self):
+        self.agent = ArxivAgent()
+
+    # --8<-- [end:ArxivAgentExecutor_init]
+    # --8<-- [start:ArxivAgentExecutor_execute]
+    async def execute(
+        self,
+        context: RequestContext,
+        event_queue: EventQueue,
+    ) -> None:
+        result = await self.agent.invoke(context)
+        await event_queue.enqueue_event(new_agent_parts_message(result))
+    # --8<-- [end:ArxivAgentExecutor_execute]
+
+    # --8<-- [start:ArxivAgentExecutor_cancel]
+    async def cancel(
+        self, context: RequestContext, event_queue: EventQueue
+    ) -> None:
+        raise Exception('cancel not supported')
+    # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
 if __name__ == "__main__":
