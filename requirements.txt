@@ -3,7 +3,7 @@ accelerate
 boto3
 bs4
 dotenv
-flash-attn
+# flash-attn
 google-cloud-storage
 google-genai
 imageio_ffmpeg
