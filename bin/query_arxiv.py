@@ -1,3 +1,11 @@
+# Note:
+# This module is used to query the arxiv dataset.
+# The dataset is stored in the following files:
+# 1. ts_arxiv.dump: The main table of the arxiv dataset.
+# 2. ts_arxiv_embed_abstract_srv.dump: The table of the abstract embeddings.
+# 3. ts_arxiv_embed_section_text_srv.dump: The table of the section text embeddings.
+# 4. ts_arxiv_sections.dump: The table of the section text.
+
 from lib.text import encode as encode_text
 from lib.dataset import init
 
