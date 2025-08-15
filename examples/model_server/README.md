@@ -2,6 +2,13 @@
 
 This directory contains an example server responsible for handling model-related tasks, such as reranking and potentially other AI model interactions (like Gemini).
 
+
+## Dependencies
+
+```bash
+$ apt-get update && apt-get install -y libgl1 libglib2.0-0
+```
+
 ## Configuration
 
 Create a `.env` file in this directory by copying `.env.example`:
