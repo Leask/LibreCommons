@@ -1,0 +1,19 @@
+# Git config
+.git
+.gitignore
+
+# Docker config
+.dockerignore
+Dockerfile
+
+# Python environment
+__pycache__/
+*.pyc
+.venv/
+
+# Models
+hf_cache/*
+!hf_cache
+
+# Environment variables
+.env
