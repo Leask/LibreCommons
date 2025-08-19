@@ -1,6 +1,6 @@
 # arxiv-search-ui
 
-A knowledge base search interface built with Next.js, providing semantic search capabilities for text and images.
+A knowledge base search interface built with Next.js, providing semantic search capabilities for arxiv papers.
 
 ## Features
 
