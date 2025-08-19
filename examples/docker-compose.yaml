@@ -39,8 +39,7 @@ services:
     depends_on:
       - model_server
     restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    network_mode: host
 
   # demosite:
   #   build:
