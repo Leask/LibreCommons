@@ -1,21 +1,27 @@
 services:
+
+  text_embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    container_name: text_embeddings
+    ports:
+      - "8084:8084"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - /data/tei:/data
+    restart: unless-stopped
+    command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
+
   model_server:
     build:
       context: model_server
       dockerfile: Dockerfile
     container_name: model_server
     ports:
-      - "8001:8001"
+      - "8003:8003"
     env_file:
       - .env
     restart: unless-stopped
-    deploy:
-        resources:
-            reservations:
-                devices:
-                    - driver: "nvidia"
-                      count: "all"
-                      capabilities: ["gpu"]
     volumes:
       - ./model_server/hf_cache:/cache/huggingface # Mount host cache directory to container
 
@@ -25,23 +31,24 @@ services:
       dockerfile: Dockerfile
     container_name: api_server
     ports:
-      - "8080:8080"
       - "8081:8081"
+      - "8082:8082"
+      - "8083:8083"
     env_file:
       - .env
     depends_on:
       - model_server
     restart: unless-stopped
 
-  demosite:
-    build:
-      context: demosite
-      dockerfile: Dockerfile
-    container_name: demosite
-    ports:
-      - "5001:5001"
-    env_file:
-      - .env
-    depends_on:
-      - api_server
-    restart: unless-stopped
+  # demosite:
+  #   build:
+  #     context: demosite
+  #     dockerfile: Dockerfile
+  #   container_name: demosite
+  #   ports:
+  #     - "5001:5001"
+  #   env_file:
+  #     - .env
+  #   depends_on:
+  #     - api_server
+  #   restart: unless-stopped

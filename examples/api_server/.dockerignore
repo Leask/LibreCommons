@@ -16,4 +16,4 @@ hf_cache/*
 !hf_cache
 
 # Environment variables
-.env
+# .env
