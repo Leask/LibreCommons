@@ -39,6 +39,8 @@ services:
     depends_on:
       - model_server
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   # demosite:
   #   build:
