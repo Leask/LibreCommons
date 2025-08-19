@@ -175,11 +175,6 @@
     100% { box-shadow: 0 0 0 0 rgba(0, 212, 255, 0); }
   }
   
-  /* Smooth transitions for all interactive elements */
-  * {
-    transition: all 0.2s ease-in-out;
-  }
-  
   /* Custom scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
