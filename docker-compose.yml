@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  arxiv-search-ui:
+    container_name: arxiv-search-ui
+    image: ii/arxiv-search-ui:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3000"
+    env_file:
+      - .env.production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - arxiv-search-ui-network
+
+networks:
+  arxiv-search-ui-network:
+    driver: bridge
