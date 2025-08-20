@@ -41,6 +41,12 @@ services:
     restart: unless-stopped
     network_mode: host
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run
+    env_file:
+      - .env
+    restart: unless-stopped
   # demosite:
   #   build:
   #     context: demosite
