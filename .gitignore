@@ -174,4 +174,8 @@ cython_debug/
 !/models/.gitkeep
 !/models/*.sh
 !/meta/PD12M/metadata/*.parquet
+/examples/nltk_data/*
+!/examples/nltk_data/.gitkeep
+/examples/TEI_Data/*
+!/examples/TEI_Data/.gitkeep
 # }

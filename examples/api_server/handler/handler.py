@@ -30,6 +30,7 @@ SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://loc
 TEI_API = os.getenv("TEI_API", None)
 MAX_RERANK_INPUT_LEN = 100
 MAX_SUBQUERY_COUNT = 3
+nltk_initialized = False
 
 class QueryConfiguration(BaseModel):
     refine_query: bool = True
@@ -86,9 +87,12 @@ async def clean_db():
 
 async def init():
     await init_db()
-    if os.environ.get('NLTK_PROXY'):
-        nltk.set_proxy(os.environ['NLTK_PROXY'])
-    nltk.download('punkt_tab')
+    global nltk_initialized
+    if not nltk_initialized:
+        if os.environ.get('NLTK_PROXY'):
+            nltk.set_proxy(os.environ['NLTK_PROXY'])
+        nltk.download('punkt_tab')
+        nltk_initialized = True
 
 async def clean():
     await clean_db()

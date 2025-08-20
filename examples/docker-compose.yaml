@@ -48,6 +48,7 @@ services:
       - .env
     restart: unless-stopped
     network_mode: host
+
   # demosite:
   #   build:
   #     context: demosite
