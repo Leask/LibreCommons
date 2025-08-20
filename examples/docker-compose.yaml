@@ -43,7 +43,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:latest
-    command: tunnel run
+    command: tunnel run ${TUNNEL_NAME_OR_ID}
     env_file:
       - .env
     restart: unless-stopped
