@@ -140,12 +140,12 @@ const MultiSelect = React.forwardRef<
       <CommandPrimitive>
         <div className={cn("w-full relative", className)} ref={containerRef}>
           <div
-            className={cn(multiSelectVariants({ variant }), "cursor-pointer")}
+            className={cn(multiSelectVariants({ variant }), "cursor-pointer", "group")}
             onClick={handleTogglePopover}
           >
             <div className="flex items-center gap-1 flex-1">
               {selectedValues.length === 0 && (
-                <span className="text-muted-foreground">{placeholder}</span>
+                <span className="text-muted-foreground group-hover:text-white">{placeholder}</span>
               )}
               {selectedValues.slice(0, maxCount).map((value) => {
                 const option = options.find((o) => o.value === value)
@@ -153,7 +153,7 @@ const MultiSelect = React.forwardRef<
                 return (
                   <Badge
                     key={value}
-                    variant="outline"
+                    variant="secondary"
                     className="mr-1"
                   >
                     {Icon && <Icon className="mr-2 h-4 w-4" />}

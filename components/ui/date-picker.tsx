@@ -32,6 +32,10 @@ export function DatePicker({
     setDate(newDate)
   }
 
+  const handleClear = () => {
+    setDate(undefined)
+  }
+
   return (
     <div className={cn('grid gap-2', className)}>
       <Popover>
@@ -83,6 +87,13 @@ export function DatePicker({
                 </Button>
               ))}
             </div>
+            {date && (
+              <div className="mt-4 flex justify-center">
+                <Button variant="outline" onClick={handleClear}>
+                  Clear
+                </Button>
+              </div>
+            )}
           </div>
         </PopoverContent>
       </Popover>

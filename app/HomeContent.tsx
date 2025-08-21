@@ -27,6 +27,7 @@ import { categoryOptions } from '@/lib/arxivCategories';
 
 const ITEMS_PER_PAGE = 20;
 
+const categoryMap = new Map(categoryOptions.map(opt => [opt.value, opt.label]));
 
 export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
@@ -195,7 +196,7 @@ export const HomeContent = observer(() => {
           </div>
 
           {/* Search Section */}
-          <Card className="p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-2xl">
+          <Card className="relative z-20 p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-2xl">
             <div className="flex gap-4 mb-8">
               <div className="relative flex-1">
                 <Input
@@ -227,24 +228,28 @@ export const HomeContent = observer(() => {
                 )}
               </Button>
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <label htmlFor="category" className="text-sm font-medium text-foreground">Categories</label>
-                <MultiSelect
-                  options={categoryOptions}
-                  onValueChange={store.setCategories}
-                  defaultValue={store.categories}
-                  placeholder="Select categories"
-                  maxCount={3}
-                  className="w-full"
-                />
+            <div className="flex lg:flex-row flex-col gap-4">
+
+              <div className="flex-1 flex items-center gap-2">
+                <label htmlFor="category" className="text-sm font-medium text-foreground">Categories:</label>
+                <div className='flex-1'>
+                  <MultiSelect
+                    options={categoryOptions}
+                    onValueChange={store.setCategories}
+                    defaultValue={store.categories}
+                    placeholder="Select categories"
+                    maxCount={3}
+                    className="w-full"
+                  />
+                </div>
               </div>
-              <div className="space-y-2">
-                <label htmlFor="start-date" className="text-sm font-medium text-foreground">Start Date</label>
+              <div className="flex items-center gap-2">
+                <label htmlFor="start-date" className="flex-shrink-0 text-sm font-medium text-foreground">Publish date: from</label>
+
                 <DatePicker date={store.date_range_start} setDate={store.setDateRangeStart} />
               </div>
-              <div className="space-y-2">
-                <label htmlFor="end-date" className="text-sm font-medium text-foreground">End Date</label>
+              <div className="flex items-center gap-2">
+                <label htmlFor="end-date" className="text-sm font-medium text-foreground">to</label>
                 <DatePicker date={store.date_range_end} setDate={store.setDateRangeEnd} />
               </div>
             </div>
@@ -309,24 +314,24 @@ export const HomeContent = observer(() => {
                         {result.title}
                       </h3>
                       
-                      <div className="flex flex-wrap gap-4 mb-4 text-sm">
+                      <div className="mb-4 text-sm space-y-2">
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground">Authors:</span>
                           <span className="text-foreground font-medium">{result.authors.join(', ')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground">Category:</span>
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
                             {result.categories.map((cat, idx) => (
                               <span key={idx} className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-medium">
-                                {cat}
+                                {categoryMap.get(cat) || cat}
                               </span>
                             ))}
                           </div>
                         </div>
                       </div>
                       
-                      <div className="prose prose-sm max-w-none text-muted-foreground line-clamp-4 mb-6 flex-grow leading-relaxed">
+                      <div className="prose prose-sm max-w-none text-muted-foreground line-clamp-3 mb-4 flex-grow">
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
                       
