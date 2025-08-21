@@ -1,0 +1,114 @@
+# arxiv-search-ui
+
+A knowledge base search interface built with Next.js, providing semantic search capabilities for arxiv papers.
+
+## Features
+
+- 🔍 Text Semantic Search
+- 📱 Responsive Design
+- 🎨 Modern UI
+- ⚡ Fast Search Response
+- 🎯 Accurate Search Results
+
+## Tech Stack
+
+- Next.js 15
+- React 18
+- MobX
+- TailwindCSS
+- TypeScript
+
+## Development Setup
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Configure environment variables:
+
+```bash
+cp .env.example .env.local
+```
+
+Required environment variables:
+
+- `SEARCH_API_URL`: Search service API endpoint
+
+## Development
+
+```bash
+npm run dev
+```
+
+Visit http://localhost:3000 to view the application.
+
+## Production Deployment
+
+### Using Docker
+
+Build the image:
+
+```bash
+docker compose build
+```
+
+Run the container:
+
+```bash
+docker compose up -d
+```
+
+### Manual Deployment
+
+Build the project:
+
+```bash
+npm run build
+```
+
+Start the service:
+
+```bash
+npm run start
+```
+
+## Environment Variables
+
+| Variable | Description | Required |
+|----------|-------------|----------|
+| SEARCH_API_URL | Search service API endpoint | Yes |
+
+## Project Structure
+
+```
+app/                # Next.js application directory
+├── HomeContent.tsx # Home page content component
+├── api/            # API routes
+│   └── arxiv/
+├── favicon.ico     # Favicon
+├── fonts/          # Fonts
+├── globals.css     # Global styles
+├── layout.tsx      # Layout component
+└── page.tsx        # Page component
+components/         # React components
+├── layout/         # Layout components
+│   └── LoadingSpinner.tsx
+└── ui/             # UI components
+lib/                # Library files
+├── arxivCategories.ts # arXiv categories
+├── auth.ts         # Authentication
+└── utils.ts        # Utility functions
+public/             # Public assets
+├── file.svg
+├── globe.svg
+├── next.svg
+├── placeholder-image.png
+├── vercel.svg
+└── window.svg
+```
+
+## License
+
+[Add license information]
