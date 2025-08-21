@@ -43,14 +43,6 @@ services:
     restart: unless-stopped
     network_mode: host
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel run ${TUNNEL_NAME_OR_ID}
-    env_file:
-      - .env
-    restart: unless-stopped
-    network_mode: host
-
   demosite_arxiv:
     build:
       context: demosite_arxiv
@@ -59,7 +51,7 @@ services:
     ports:
       - "3000:3000"
     env_file:
-      - .env
+      - .env.production
     depends_on:
       - api_server
     restart: unless-stopped
@@ -83,3 +75,11 @@ services:
   #   depends_on:
   #     - api_server
   #   restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run ${TUNNEL_NAME_OR_ID}
+    env_file:
+      - .env
+    restart: unless-stopped
+    network_mode: host
