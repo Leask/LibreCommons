@@ -382,6 +382,7 @@ if __name__ == "__main__":
         help="Force all models to run on CPU, ignoring GPU availability.",
     )
     args = parser.parse_args()
+    args.cpu_only = args.cpu_only or os.getenv("CPU_ONLY", "false").lower() == "true"
     port = os.getenv("MODEL_API_PORT", 8001)
     port = int(port)
     uvicorn.run(app, host="0.0.0.0", port=port)

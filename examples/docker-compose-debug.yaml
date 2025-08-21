@@ -1,19 +1,19 @@
 services:
 
-  # text_embeddings:
-  #   image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
-  #   container_name: text_embeddings
-  #   ports:
-  #     - "8084:80"
-  #   environment:
-  #     - HF_TOKEN=${HF_TOKEN}
-  #   volumes:
-  #     - ./TEI_Data:/data
-  #   restart: unless-stopped
-  #   command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
-  #   security_opt:
-  #     - seccomp=unconfined
-  #     - apparmor=unconfined
+  text_embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    container_name: text_embeddings
+    ports:
+      - "8084:80"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - ./TEI_Data:/data
+    restart: unless-stopped
+    command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
 
   model_server:
     build:
@@ -25,7 +25,7 @@ services:
     env_file:
       - .env
     environment:
-      - cpu_only=true
+      - CPU_ONLY=true
     restart: unless-stopped
     volumes:
       - ./model_server/hf_cache:/cache/huggingface # Mount host cache directory to container
@@ -33,28 +33,28 @@ services:
       - seccomp=unconfined
       - apparmor=unconfined
 
-  api_server:
-    build:
-      context: api_server
-      dockerfile: Dockerfile
-    container_name: api_server
-    ports:
-      - "8081:8081"
-      - "8082:8082"
-      - "8083:8083"
-    env_file:
-      - .env
-    environment:
-      - TEI_API=
-    depends_on:
-      - model_server
-    restart: unless-stopped
-    volumes:
-      - ./nltk_data:/root/nltk_data
-    network_mode: host
-    security_opt:
-      - seccomp=unconfined
-      - apparmor=unconfined
+  # api_server:
+  #   build:
+  #     context: api_server
+  #     dockerfile: Dockerfile
+  #   container_name: api_server
+  #   ports:
+  #     - "8081:8081"
+  #     - "8082:8082"
+  #     - "8083:8083"
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     - TEI_API=
+  #   depends_on:
+  #     - model_server
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./nltk_data:/root/nltk_data
+  #   network_mode: host
+  #   security_opt:
+  #     - seccomp=unconfined
+  #     - apparmor=unconfined
 
   # cloudflared:
   #   image: cloudflare/cloudflared:latest

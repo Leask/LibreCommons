@@ -21,6 +21,8 @@ services:
       - text_embeddings
     ports:
       - "8003:8003"
+    environment:
+      - CPU_ONLY=true
     env_file:
       - .env
     restart: unless-stopped
