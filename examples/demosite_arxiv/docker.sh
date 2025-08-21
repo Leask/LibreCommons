@@ -1,8 +1,8 @@
 #!/bin/bash
 
 function check_env_file() {
-    if [ ! -f .env.production ]; then
-        echo "Error: .env.production file not found!"
+    if [ ! -f .env ]; then
+        echo "Error: .env file not found!"
         exit 1
     fi
 }
@@ -60,4 +60,4 @@ if [ $? -eq 0 ]; then
 else
     echo "Operation failed."
     exit 1
-fi 
+fi

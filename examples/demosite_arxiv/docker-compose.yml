@@ -10,7 +10,7 @@ services:
     ports:
       - "3002:3000"
     env_file:
-      - .env.production
+      - .env
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--spider", "http://localhost:3000"]
