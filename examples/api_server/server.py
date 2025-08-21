@@ -256,6 +256,7 @@ if __name__ == "__main__":
     mcp_port = int(mcp_port)
     a2a_port = os.getenv("API_A2A_SERVER_PORT", port + 2)
     a2a_port = int(a2a_port)
+    a2a_card_url = os.getenv("API_A2A_CARD_URL", f'http://localhost:{a2a_port}/')
 
     def run_mcp_server():
         print(f"Starting MCP server on port {mcp_port}...")
@@ -277,7 +278,7 @@ if __name__ == "__main__":
         public_agent_card = AgentCard(
             name='Arxiv Agent',
             description='Query arxiv papers',
-            url=f'http://localhost:{a2a_port}/',
+            url=a2a_card_url,
             version='1.0.0',
             default_input_modes=['text'],
             default_output_modes=['json'],
