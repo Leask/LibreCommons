@@ -17,6 +17,8 @@ services:
       context: model_server
       dockerfile: Dockerfile
     container_name: model_server
+    depends_on:
+      - text_embeddings
     ports:
       - "8003:8003"
     env_file:
@@ -49,7 +51,25 @@ services:
     restart: unless-stopped
     network_mode: host
 
-  # demosite:
+  demosite_arxiv:
+    build:
+      context: demosite_arxiv
+      dockerfile: Dockerfile
+    container_name: demosite_arxiv
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks_mode: host
+
+  # demosite-wiki:
   #   build:
   #     context: demosite
   #     dockerfile: Dockerfile
