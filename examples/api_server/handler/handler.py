@@ -230,6 +230,8 @@ def timeit(func):
                 result = await func(*args, **kwargs)
                 end_time = time.perf_counter()
                 print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+                print(f"Args: {args}")
+                print(f"Kwargs: {kwargs}")
                 return result
             return async_wrapper()
         else:
