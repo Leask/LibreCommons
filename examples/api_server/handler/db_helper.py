@@ -105,19 +105,30 @@ def tempalte_vector_search_ts_arxiv_embed_section_text_srv(
         categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
     else:
         categories_str = ""
-    sql = f"""SELECT {table_name}.id, {ref_table}.citation_count,
-        {ref_table}.pub_date_year_month,
+    # sql = f"""SELECT {table_name}.id, {ref_table}.citation_count,
+    #     {ref_table}.pub_date_year_month,
+    #     ({table_name}.introduction_vector <-> %s::vector) as vector_distance,
+    #     (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as vector_similarity
+    #     FROM {table_name}, {ref_table}
+    #     WHERE {ref_table}.id = {table_name}.id {categories_str}
+    #     AND {ref_table}.pub_date_year_month >= %s
+    #     AND {ref_table}.pub_date_year_month <= %s
+    #     ORDER BY ({table_name}.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    # values = (
+    #     e, e,
+    #     date_range_start or DEFAULT_DATE_RANGE_START,
+    #     date_range_end or DEFAULT_DATE_RANGE_END,
+    #     e, 0, SUB_QUERY_COUNT
+    # )
+    sql = f"""SELECT {table_name}.id,
         ({table_name}.introduction_vector <-> %s::vector) as vector_distance,
         (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as vector_similarity
-        FROM {table_name}, {ref_table}
-        WHERE {ref_table}.id = {table_name}.id {categories_str}
-        AND {ref_table}.pub_date_year_month >= %s
-        AND {ref_table}.pub_date_year_month <= %s
+        FROM {table_name}
         ORDER BY ({table_name}.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
     values = (
         e, e,
-        date_range_start or DEFAULT_DATE_RANGE_START,
-        date_range_end or DEFAULT_DATE_RANGE_END,
+        # date_range_start or DEFAULT_DATE_RANGE_START,
+        # date_range_end or DEFAULT_DATE_RANGE_END,
         e, 0, SUB_QUERY_COUNT
     )
     return sql, values
