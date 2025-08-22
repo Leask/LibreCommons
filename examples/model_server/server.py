@@ -21,7 +21,7 @@ from transformers import (AutoModel, AutoModelForSequenceClassification,
                           AutoProcessor, AutoTokenizer)
 from utils import normalize, reshape_image
 
-refine_query_model = "gemini-2.5-flash"
+refine_query_model = "gemini-2.0-flash"
 embedding_model_name = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 embedding_model = None
 embedding_model_tokenizer = None
@@ -38,6 +38,7 @@ device = None
 JINA_RERANK_API_BASE = 'https://api.jina.ai/v1/rerank'
 USE_RERANK = os.getenv("USE_RERANK", "none").lower()
 JINA_API_KEY = None
+KEY_WORDS_COUNT = 3
 
 MAX_IMAGE_SIZE = (384, 384) # Define MAX_IMAGE_SIZE for prepare_image
 
@@ -79,7 +80,7 @@ def refine_question_gemini(prompt, json=False):
 
 def refine_question(q: str) -> tuple[list[str], list[str]]: # Make async
     try:
-        tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
+        tp_prompt = f"""You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important {KEY_WORDS_COUNT} sentences and {KEY_WORDS_COUNT} keywords. Below begins the user's natural language query or the original keywords the user needs to search:"""
         print("> Generating embedding phrases and searching keywords...")
         tp_resp_text = refine_question_gemini(f"{tp_prompt} {q}", json=True)
         tp_resp = json.loads(tp_resp_text) # Load the JSON string response
