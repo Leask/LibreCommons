@@ -29,7 +29,7 @@ pool = None
 nltk_initialized = False
 MAX_DISTANCE = 2
 MAX_SCORE = 50
-MAX_REFERENCE_COUNT = 50
+MAX_CITATION_COUNT = 50
 SCORING_YEAR_RANGE = 5
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 TEI_API = os.getenv("TEI_API", None)
@@ -145,7 +145,7 @@ def fusion_sort_key_arxiv(
     normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
     fusion_score = vector_weight * normalized_vector_distance \
         + bm25_weight * normalized_bm25_score \
-        + reference_weight * result['reference_score'] \
+        + reference_weight * result['citation_score'] \
         + date_weight * result['date_score']
     return fusion_score
 
@@ -637,7 +637,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         for row in rs:
             id = row['id']
             row = {
-                'reference_score': len(row.get('ads_reference') or []) / MAX_REFERENCE_COUNT,
+                'citation_score': min(1, (row.get('citation_count') or 0) / MAX_CITATION_COUNT),
                 'date_score': get_pub_date_score(row.get('pub_date_year_month')),
                 'vector_distance': MAX_DISTANCE, 'vector_similarity': 0,
                 'bm25_score': 0, **row,
@@ -702,12 +702,12 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         m_res_final = m_res_final[:max_results]
 
         print("Final Results:")
-        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'Ref':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}")
+        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'CIT':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}")
         print("-" * 200)
         for row in m_res_final:
             distance = f"{row['vector_distance']:.4f}" if isinstance(row['vector_distance'], (int, float)) else "N/A"
             bm25_score = f"{row['bm25_score']:.4f}" if isinstance(row['bm25_score'], (int, float)) else "N/A"
-            reference_score = f"{row['reference_score']:.4f}" if isinstance(row['reference_score'], (int, float)) else "N/A"
+            citation_score = f"{row['citation_score']:.4f}" if isinstance(row['citation_score'], (int, float)) else "N/A"
             date_score = f"{row['date_score']:.4f}" if isinstance(row['date_score'], (int, float)) else "N/A"
             fusion_score = f"{row['fusion_score']:.4f}" if isinstance(row['fusion_score'], (int, float)) else "N/A"
             rank_score = f"{row['rank_score']:.4f}" if isinstance(row['rank_score'], (int, float)) else "N/A"
@@ -717,7 +717,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
             start = max(0, (len(text) - 47) // 2)
             text_display = f"...{text[start:start + 47 - 6]}..." if len(text) > 47 else text
             print(
-                f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
+                f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
 
         # Clean up
         for row in m_res_final:

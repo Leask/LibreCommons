@@ -76,7 +76,7 @@ def tempalte_vector_search_ts_arxiv_embed_abstract_srv(
         categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
     else:
         categories_str = ""
-    sql = f"""SELECT {table_name}.id, ads_reference, pub_date_year_month,
+    sql = f"""SELECT {table_name}.id, citation_count, pub_date_year_month,
         ({table_name}.vector <=> %s::vector) as vector_distance,
         ((2 - ({table_name}.vector <=> %s::vector)) / 2) as vector_similarity
         FROM {table_name}, ts_arxiv
@@ -105,7 +105,7 @@ def tempalte_vector_search_ts_arxiv_embed_section_text_srv(
         categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
     else:
         categories_str = ""
-    sql = f"""SELECT {table_name}.id, {ref_table}.ads_reference,
+    sql = f"""SELECT {table_name}.id, {ref_table}.citation_count,
         {ref_table}.pub_date_year_month,
         ({table_name}.introduction_vector <=> %s::vector) as vector_distance,
         ((2 - ({table_name}.introduction_vector <=> %s::vector)) / 2) as vector_similarity
@@ -130,7 +130,7 @@ def tempalte_bm25_search_ts_arxiv(
     date_range_end: int = None
 ) -> tuple:
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, ads_reference, pub_date_year_month,
+    sql = f"""SELECT id, citation_count, pub_date_year_month,
         paradedb.score(id) as bm25_score
         FROM {table_name} WHERE title @@@ %s OR abstract @@@ %s
         ORDER BY bm25_score DESC OFFSET %s LIMIT %s"""
@@ -146,7 +146,7 @@ def tempalte_bm25_search_ts_arxiv_sections(
 ) -> tuple:
     b = escape_bm25_query_simple(b)
     # TODO:
-    # should fetch ads_reference, pub_date_year_month from ts_arxiv
+    # should fetch citation_count, pub_date_year_month from ts_arxiv
     # but bm25 search is not compatible for join
     sql = f"""SELECT id, paradedb.score(id) as bm25_score
         FROM {table_name} WHERE introduction_text @@@ %s
@@ -162,7 +162,7 @@ def fetch_arxiv_paper_info(ids: list) -> tuple:
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
         ts_arxiv.abstract, ts_arxiv.categories_flat as categories,
         ts_arxiv.citation_count, ts_arxiv.pub_date_year_month,
-        ts_arxiv_sections.introduction_text, ts_arxiv.ads_reference
+        ts_arxiv_sections.introduction_text, ts_arxiv.citation_count
         FROM ts_arxiv
         LEFT JOIN ts_arxiv_sections ON ts_arxiv.id = ts_arxiv_sections.id
         WHERE ts_arxiv.id IN ({','.join([str(id) for id in ids])})"""
