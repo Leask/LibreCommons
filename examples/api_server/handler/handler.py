@@ -8,10 +8,12 @@ import nltk
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.utils import new_agent_text_message, new_agent_parts_message
-from psycopg_pool import AsyncConnectionPool
-from typing import Literal
-from pydantic import BaseModel
+from datetime import date
+from dateutil.relativedelta import relativedelta
 from fastapi import UploadFile
+from psycopg_pool import AsyncConnectionPool
+from pydantic import BaseModel
+from typing import Literal
 from . import db_helper
 
 TABLE_NAME = "ts_wikipedia_en_embed"
@@ -24,31 +26,49 @@ ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
 ARXIV_QUERY_DIMENSION = 256
 
 pool = None
+nltk_initialized = False
 MAX_DISTANCE = 2
 MAX_SCORE = 50
+MAX_REFERENCE_COUNT = 50
+SCORING_YEAR_RANGE = 5
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 TEI_API = os.getenv("TEI_API", None)
 MAX_RERANK_INPUT_LEN = 100
 MAX_SUBQUERY_COUNT = 3
-nltk_initialized = False
+MIN_DATE_RANGE = 0
+MAX_DATE_RANGE = 999999
+VECTOR_SOURCE = 0.9
+BM25_SOURCE = 0.1
+VECTOR_WEIGHT = 0.75
+BM25_WEIGHT = 0.05
+REFERENCE_WEIGHT = 0.15
+DATE_WEIGHT = 0.05
 
 class QueryConfiguration(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    vector_weight: float = 0.9
-    bm25_weight: float = 0.1
+    vector_source: float = VECTOR_SOURCE
+    bm25_source: float = BM25_SOURCE
+    vector_weight: float = VECTOR_WEIGHT
+    bm25_weight: float = BM25_WEIGHT
+    reference_weight: float = REFERENCE_WEIGHT
+    date_weight: float = DATE_WEIGHT
     search_type: Literal["text", "image", "all"] = "text"
     categories: list[str] = None
-    date_range_start: int = 0
-    date_range_end: int = 999999
+    date_range_start: int = MIN_DATE_RANGE
+    date_range_end: int = MAX_DATE_RANGE
 
     class Config:
         json_schema_extra = {
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "vector_weight": 0.9,
-                "bm25_weight": 0.1,
+                "vector_source": VECTOR_SOURCE,
+                "bm25_source": BM25_SOURCE,
+                "vector_weight": VECTOR_WEIGHT,
+                "bm25_weight": BM25_WEIGHT,
+                "reference_weight": REFERENCE_WEIGHT,
+                "date_weight": DATE_WEIGHT,
                 "search_type": "text",
                 "categories": ["cs.AI", "cs.LG"],
                 "date_range_start": 198905,
@@ -97,6 +117,16 @@ async def init():
 async def clean():
     await clean_db()
 
+def get_pub_date_score(pub_date_year_month):
+    pub_date_year_month = pub_date_year_month or 0
+    today = date.today()
+    start_date = today - relativedelta(years=SCORING_YEAR_RANGE)
+    min_pub_date = start_date.year * 100 + start_date.month
+    max_pub_date = today.year * 100 + today.month
+    return max(0, min(1,
+        (pub_date_year_month - min_pub_date) / (max_pub_date - min_pub_date)
+    ))
+
 def fusion_sort_key(result, vector_weight=0.9, bm25_weight=0.1):
     distance = result['distance'] if result['distance'] is not None else MAX_DISTANCE
     score = result['score'] if result['score'] is not None else 0
@@ -105,12 +135,18 @@ def fusion_sort_key(result, vector_weight=0.9, bm25_weight=0.1):
     fusion_score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return fusion_score
 
-def fusion_sort_key_arxiv(result, vector_weight=0.9, bm25_weight=0.1):
+def fusion_sort_key_arxiv(
+    result, vector_weight=VECTOR_WEIGHT, bm25_weight=BM25_WEIGHT,
+    reference_weight=REFERENCE_WEIGHT, date_weight=DATE_WEIGHT
+):
     vector_distance = result['vector_distance'] if result.get('vector_distance') is not None else MAX_DISTANCE
     bm25_score = result['bm25_score'] if result.get('bm25_score') is not None else 0
     normalized_bm25_score = bm25_score / MAX_SCORE
     normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
-    fusion_score = vector_weight * normalized_vector_distance + bm25_weight * normalized_bm25_score
+    fusion_score = vector_weight * normalized_vector_distance \
+        + bm25_weight * normalized_bm25_score \
+        + reference_weight * result['reference_score'] \
+        + date_weight * result['date_score']
     return fusion_score
 
 async def refine_query(query: str) -> dict:
@@ -553,9 +589,11 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
     abstract_embedding_search_task_idx = current_task_idx
     current_task_idx += 1
 
-    if ext_args['categories'] is None \
-        and ext_args['date_range_start'] is None \
-        and ext_args['date_range_end'] is None:
+    bm25_search_compatible = ext_args['categories'] is None \
+        and (ext_args['date_range_start'] is None or ext_args['date_range_start'] == MIN_DATE_RANGE) \
+        and (ext_args['date_range_end'] is None or ext_args['date_range_end'] == MAX_DATE_RANGE)
+
+    if bm25_search_compatible:
         # not compatible with bm25 search
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, abstract_bm25_search_tmpl_builder,
@@ -571,9 +609,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
     section_embedding_search_task_idx = current_task_idx
     current_task_idx += 1
 
-    if ext_args['categories'] is None \
-        and ext_args['date_range_start'] is None \
-        and ext_args['date_range_end'] is None:
+    if bm25_search_compatible:
         # not compatible with bm25 search
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, section_bm25_search_tmpl_builder,
@@ -601,10 +637,10 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         for row in rs:
             id = row['id']
             row = {
+                'reference_score': len(row.get('ads_reference') or []) / MAX_REFERENCE_COUNT,
+                'date_score': get_pub_date_score(row.get('pub_date_year_month')),
                 'vector_distance': MAX_DISTANCE, 'vector_similarity': 0,
-                'bm25_score': 0, **row, 'fusion_score': fusion_sort_key_arxiv(
-                    row, config.vector_weight, config.bm25_weight
-                ),
+                'bm25_score': 0, **row,
             }
             if id not in merged_text_results:
                 merged_text_results[id] = row
@@ -622,18 +658,18 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
                         merged_text_results[id]['bm25_score'],
                         row['bm25_score']
                     ),
-                    'fusion_score': max(
-                        merged_text_results[id]['fusion_score'],
-                        row['fusion_score']
-                    ),
                 }
+            merged_text_results[id]['fusion_score'] = fusion_sort_key_arxiv(
+                merged_text_results[id], config.vector_weight, config.bm25_weight,
+                config.reference_weight, config.date_weight
+            )
 
     if merged_text_results:
         # Pre-sort by fusion score
         m_res_intermediate = sorted(
             merged_text_results.values(), key=lambda x: x['fusion_score'], reverse=True
         )
-        m_res_intermediate = m_res_intermediate[:max(MAX_RERANK_INPUT_LEN, max_results*10)]
+        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * 10)]
 
         # fetch abstract and section text
         sql, values = db_helper.fetch_arxiv_paper_info(
@@ -666,18 +702,22 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         m_res_final = m_res_final[:max_results]
 
         print("Final Results:")
-        print(f"{'ID':<10}    {'Vector Distance':<15}    {'BM25 Score':<15}    {'Fusion Score':<15}    {'Rank Score':<15}    {'Title':<50}    {'URL':<50}    {'Text':<90}")
+        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'Ref':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}")
         print("-" * 200)
         for row in m_res_final:
             distance = f"{row['vector_distance']:.4f}" if isinstance(row['vector_distance'], (int, float)) else "N/A"
-            score_val = f"{row['bm25_score']:.4f}" if isinstance(row['bm25_score'], (int, float)) else "N/A"
-            title = f"{row['title'][:47]}..." if len(row['title']) >= 50 else row['title']
-            url = f"{row['url'][:47]}..." if len(row['url']) >= 50 else row['url']
+            bm25_score = f"{row['bm25_score']:.4f}" if isinstance(row['bm25_score'], (int, float)) else "N/A"
+            reference_score = f"{row['reference_score']:.4f}" if isinstance(row['reference_score'], (int, float)) else "N/A"
+            date_score = f"{row['date_score']:.4f}" if isinstance(row['date_score'], (int, float)) else "N/A"
+            fusion_score = f"{row['fusion_score']:.4f}" if isinstance(row['fusion_score'], (int, float)) else "N/A"
+            rank_score = f"{row['rank_score']:.4f}" if isinstance(row['rank_score'], (int, float)) else "N/A"
+            title = f"{row['title'][:27]}..." if len(row['title']) >= 30 else row['title']
+            url = f"{row['url'][:37]}..." if len(row['url']) >= 40 else row['url']
             text = '\n'.join([row['abstract'], row['introduction']]).replace('\n', ' ')
-            start = max(0, (len(text) - 80) // 2)
-            text_display = f"...{text[start:start + 80 - 6]}..." if len(text) > 80 else text
+            start = max(0, (len(text) - 47) // 2)
+            text_display = f"...{text[start:start + 47 - 6]}..." if len(text) > 47 else text
             print(
-                f"{row['id']:<10}    {distance:<15}    {score_val:<15}    {row['fusion_score']:<15}    {row['rank_score']:<15}    {title:<50}    {url:<50}    {text_display:<80}")
+                f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
 
         # Clean up
         for row in m_res_final:
