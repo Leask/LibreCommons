@@ -77,13 +77,13 @@ def tempalte_vector_search_ts_arxiv_embed_abstract_srv(
     else:
         categories_str = ""
     sql = f"""SELECT {table_name}.id, citation_count, pub_date_year_month,
-        ({table_name}.vector <=> %s::vector) as vector_distance,
-        ((2 - ({table_name}.vector <=> %s::vector)) / 2) as vector_similarity
+        ({table_name}.vector <-> %s::vector) as vector_distance,
+        (1 / (1 + ({table_name}.vector <-> %s::vector))) as vector_similarity
         FROM {table_name}, ts_arxiv
         WHERE ts_arxiv.id = {table_name}.id {categories_str}
         AND ts_arxiv.pub_date_year_month >= %s
         AND ts_arxiv.pub_date_year_month <= %s
-        ORDER BY ({table_name}.vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
+        ORDER BY ({table_name}.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
     values = (
         e, e,
         date_range_start or DEFAULT_DATE_RANGE_START,
@@ -107,13 +107,13 @@ def tempalte_vector_search_ts_arxiv_embed_section_text_srv(
         categories_str = ""
     sql = f"""SELECT {table_name}.id, {ref_table}.citation_count,
         {ref_table}.pub_date_year_month,
-        ({table_name}.introduction_vector <=> %s::vector) as vector_distance,
-        ((2 - ({table_name}.introduction_vector <=> %s::vector)) / 2) as vector_similarity
+        ({table_name}.introduction_vector <-> %s::vector) as vector_distance,
+        (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as vector_similarity
         FROM {table_name}, {ref_table}
         WHERE {ref_table}.id = {table_name}.id {categories_str}
         AND {ref_table}.pub_date_year_month >= %s
         AND {ref_table}.pub_date_year_month <= %s
-        ORDER BY ({table_name}.introduction_vector <=> %s::vector) ASC OFFSET %s LIMIT %s"""
+        ORDER BY ({table_name}.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
     values = (
         e, e,
         date_range_start or DEFAULT_DATE_RANGE_START,
