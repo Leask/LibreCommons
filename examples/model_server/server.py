@@ -21,7 +21,7 @@ from transformers import (AutoModel, AutoModelForSequenceClassification,
                           AutoProcessor, AutoTokenizer)
 from utils import normalize, reshape_image
 
-refine_query_model = "gemini-2.0-flash"
+refine_query_model = "gemini-2.0-flash-lite"
 embedding_model_name = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 embedding_model = None
 embedding_model_tokenizer = None
