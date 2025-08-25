@@ -33,7 +33,7 @@ MAX_CITATION_COUNT = 50
 SCORING_YEAR_RANGE = 5
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 TEI_API = os.getenv("TEI_API", None)
-MAX_RERANK_INPUT_LEN = 100
+MAX_RERANK_INPUT_LEN = 70
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
@@ -149,6 +149,25 @@ def fusion_sort_key_arxiv(
         + date_weight * result['date_score']
     return fusion_score
 
+def timeit(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start_time = time.perf_counter()
+        if asyncio.iscoroutinefunction(func):
+            async def async_wrapper():
+                result = await func(*args, **kwargs)
+                end_time = time.perf_counter()
+                print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+                return result
+            return async_wrapper()
+        else:
+            result = func(*args, **kwargs)
+            end_time = time.perf_counter()
+            print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+            return result
+    return wrapper
+
+@timeit
 async def refine_query(query: str) -> dict:
     headers = {"Content-Type": "application/json"}
     data = {
@@ -220,24 +239,6 @@ async def query_db(cur, sql=None, values=None, **kwargs):
         print(f"SQL: {sql}")
         print(f"Values: {values}")
         raise e
-
-def timeit(func):
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        start_time = time.perf_counter()
-        if asyncio.iscoroutinefunction(func):
-            async def async_wrapper():
-                result = await func(*args, **kwargs)
-                end_time = time.perf_counter()
-                print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
-                return result
-            return async_wrapper()
-        else:
-            result = func(*args, **kwargs)
-            end_time = time.perf_counter()
-            print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
-            return result
-    return wrapper
 
 @timeit
 async def _perform_embedding_search(
@@ -563,6 +564,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
     if config.refine_query:
         print("> Refining query...")
         tp_resp = await refine_query(topic)
+        print(tp_resp)
         if not tp_resp:
             print("Refined query is empty, using original topic.")
             tp_resp = {"sentences": [topic], "keywords": [topic]}
@@ -690,8 +692,10 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
             print("> Reranking...")
             print("> Input size: ", len(m_res_intermediate))
             scores = await rerank(topic, ['\n'.join([
-                row['title'], row['abstract'], row['introduction']
-            ])[:4096] for row in m_res_intermediate], max_results)
+               f"Title: {row['title']}",
+               f"Abstract: {row['abstract'][:1024]}",
+               f"Introduction: {row['introduction'][:1024]}"
+            ]) for row in m_res_intermediate], max_results)
             for i in range(len(m_res_intermediate)):
                 m_res_intermediate[i]['rank_score'] = scores[i]
         else:
