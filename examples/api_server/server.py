@@ -2,11 +2,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastmcp import FastMCP
 from pydantic import BaseModel
 from typing import List, Union, Dict
 import handler
+import tarfile
+import io
+import aiohttp
 
 class TextRequest(BaseModel):
     query: str
@@ -51,11 +54,31 @@ class SearchArxivResultTextItem(BaseModel):
     citation_count: Union[int, None]
     pub_date_year_month: int
     introduction: str
+    hash: str
     vector_distance: float
     vector_similarity: float
     bm25_score: float
     fusion_score: float
     rank_score: float
+
+class ArxivMetaItem(BaseModel):
+    paper_id: str
+    submitter: List[str]
+    authors: List[str]
+    title: str
+    comments: str
+    journal_ref: str
+    doi: str
+    report_no: str
+    versions: List[Union[str, Dict]]
+    url: str
+    license: str
+    abstract: str
+    categories: List[str]
+    citation_count: Union[int, None]
+    pub_date_year_month: int
+    introduction: str
+    hash: str
 
 class SearchResultImageItem(BaseModel):
     score: float
@@ -115,6 +138,7 @@ class SearchRespArxiv(BaseModel):
                         "categories": ["Example Category 1", "Example Category 2", "Example Category 3"],
                         "citation_count": None,
                         "introduction": "Example introduction",
+                        "hash": "000002a9e37b68f1fd6ed23ddf6d3ad07bd0d60722c094a6391fb2ba8a6fcf03",
                         "vector_distance": 0.1234,
                         "vector_similarity": 0.5678,
                         "bm25_score": 0.9876,
@@ -122,6 +146,33 @@ class SearchRespArxiv(BaseModel):
                         "rank_score": 0.9876,
                     }
                 ]
+            }
+        }
+
+class GetRespArxiv(BaseModel):
+    paper: ArxivMetaItem
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "paper": {
+                    "paper_id": "2209.XXXXX",
+                    "submitter": ["Example Submitter"],
+                    "authors": ["Example Author 1", "Example Author 2", "Example Author 3"],
+                    "title": "Example Title",
+                    "comments": "Example comments",
+                    "journal_ref": "",
+                    "doi": "",
+                    "report_no": "",
+                    "versions": ["v1", "v2"],
+                    "url": "https://arxiv.org/pdf/2209.XXXXX",
+                    "license": "http://creativecommons.org/licenses/by/4.0/",
+                    "abstract": "Example abstract",
+                    "categories": ["Example Category 1", "Example Category 2", "Example Category 3"],
+                    "citation_count": None,
+                    "introduction": "Example introduction",
+                    "hash": "000002a9e37b68f1fd6ed23ddf6d3ad07bd0d60722c094a6391fb2ba8a6fcf03",
+                }
             }
         }
 
@@ -196,6 +247,78 @@ async def query_arxiv(request: TextRequest):
         else:
             print(f"Search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+@app.get("/arxiv/meta/{paper_id}", response_model=GetRespArxiv, tags=["Get"], operation_id="cg_get_arxiv_meta")
+async def get_arxiv_meta(paper_id: str):
+    """
+    Get an arxiv paper metadata by its ID.
+    """
+    try:
+        res = await handler.get_arxiv_meta(paper_id)
+        if res is None:
+            raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
+        return {"paper": res}
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            import traceback
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        if isinstance(e, HTTPException):
+            raise e
+        else:
+            raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
+
+
+async def download_paper_tar(hash: str) -> str:
+    paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
+    async with aiohttp.ClientSession() as session:
+        async with session.get(paper_tar_url) as response:
+            tar_data = await response.read()
+            with tarfile.open(fileobj=io.BytesIO(tar_data), mode='r:*') as tar:
+                for member in tar.getmembers():
+                    if member.name.endswith('.md'):
+                        f = tar.extractfile(member)
+                        if f:
+                            content = f.read().decode('utf-8')
+                            return content
+    raise HTTPException(status_code=404, detail="Markdown file not found")
+
+def render_markdown(content: str):
+    return Response(content=content, media_type="text/markdown")
+
+@app.get("/arxiv/md/{paper_id}", tags=["Get"], operation_id="cg_get_arxiv_markdown")
+async def get_arxiv_markdown(paper_id: str):
+    """
+    Get an arxiv paper markdown by its ID.
+    """
+    try:
+        res = await handler.get_arxiv_meta(paper_id)
+        if res is None:
+            raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
+        try:
+            markdown = await download_paper_tar(res['hash'])
+            return render_markdown(markdown)
+        except Exception as e:
+            print('⚠️', e)
+            fallback_content = '\n\n'.join([
+                f"# {res['title']}",
+                f"## Abstract\n{res['abstract']}",
+                f"## Introduction\n{res['introduction']}",
+            ])
+            return render_markdown(fallback_content)
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            import traceback
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        if isinstance(e, HTTPException):
+            raise e
+        else:
+            raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
+
 
 @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
 async def query_image(

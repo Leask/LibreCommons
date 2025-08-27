@@ -65,6 +65,13 @@ def assert_categories(categories: list[str]) -> str:
     return categories
 
 
+def assert_id(id: str) -> str:
+    id = str(id)
+    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
+        raise ValueError(f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
+    return id
+
+
 def tempalte_vector_search_ts_arxiv_embed_abstract_srv(
     table_name: str, e: any,
     categories: list[str] = None,
@@ -155,15 +162,17 @@ def tempalte_bm25_search_ts_arxiv_sections(
     return sql, values
 
 
-def fetch_arxiv_paper_info(ids: list) -> tuple:
+def fetch_arxiv_paper_info(ids: list, paper_id: bool = False) -> tuple:
     sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
         ts_arxiv.abstract, ts_arxiv.categories_flat as categories,
         ts_arxiv.citation_count, ts_arxiv.pub_date_year_month,
-        ts_arxiv_sections.introduction_text, ts_arxiv.citation_count
+        ts_arxiv_sections.introduction_text as introduction,
+        ts_arxiv.hash
         FROM ts_arxiv
         LEFT JOIN ts_arxiv_sections ON ts_arxiv.id = ts_arxiv_sections.id
-        WHERE ts_arxiv.id IN ({','.join([str(id) for id in ids])})"""
+        WHERE ts_arxiv.{'paper_id' if paper_id else 'id'}
+        IN ('{"','".join([assert_id(id) for id in ids])}')"""
     return sql, ()

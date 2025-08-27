@@ -167,6 +167,15 @@ def timeit(func):
             return result
     return wrapper
 
+async def get_arxiv_paper_info_by_ids(ids: list, paper_id: bool = False):
+    sql, values = db_helper.fetch_arxiv_paper_info(ids, paper_id)
+    res = await execute_query(sql, values)
+    return res
+
+async def get_arxiv_paper_info_by_id(id: str, paper_id: bool = False):
+    res = await get_arxiv_paper_info_by_ids([id], paper_id)
+    return res[0] if res else None
+
 @timeit
 async def refine_query(query: str) -> dict:
     headers = {"Content-Type": "application/json"}
@@ -674,17 +683,16 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * 10)]
 
         # fetch abstract and section text
-        sql, values = db_helper.fetch_arxiv_paper_info(
+        paper_info_res = await get_arxiv_paper_info_by_ids(
             [row['id'] for row in m_res_intermediate]
         )
-        abstract_section_text_res = await execute_query(sql, values)
-        abstract_section_text_map = {}
-        for row in abstract_section_text_res:
-            abstract_section_text_map[row['id']] = row
+        paper_info_map = {}
+        for row in paper_info_res:
+            paper_info_map[row['id']] = row
         for row in m_res_intermediate:
             row.update({
-                **abstract_section_text_map[row['id']],
-                'introduction': row.get('introduction', '')
+                **paper_info_map[row['id']],
+                'introduction': paper_info_map[row['id']].get('introduction') or ''
             })
 
         # Rerank
@@ -823,6 +831,22 @@ async def query_image(image_file: UploadFile, max_results: int):
         row.setdefault('source', [])
     # For query_image, text results are typically empty.
     return [], final_image_results
+
+
+async def get_arxiv_meta(paper_id: str):
+    """
+    Get an arxiv paper metadata by its ID.
+    """
+    res = await get_arxiv_paper_info_by_id(paper_id, paper_id=True)
+    return res
+
+
+async def get_arxiv_markdown(paper_id: str):
+    """
+    Get an arxiv paper markdown by its ID.
+    """
+    res = await get_arxiv_paper_info_by_id(paper_id, paper_id=True)
+    return res
 
 
 # --8<-- [start:ArxivAgent]
