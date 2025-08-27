@@ -288,10 +288,44 @@ async def download_paper_tar(hash: str) -> str:
 def render_markdown(content: str):
     return Response(content=content, media_type="text/markdown")
 
-@app.get("/arxiv/md/{paper_id}", tags=["Get"], operation_id="cg_get_arxiv_markdown")
+@app.get(
+    "/arxiv/md/{paper_id}",
+    tags=["Get"],
+    operation_id="cg_get_arxiv_markdown",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Markdown content of the paper",
+            "content": {
+                "text/markdown": {
+                    "schema": {"type": "string"}
+                }
+            }
+        },
+        404: {
+            "description": "Paper not found",
+            "content": {
+                "application/json": {
+                    "schema": {"type": "object", "properties": {"detail": {"type": "string"}}}
+                }
+            }
+        },
+        500: {
+            "description": "Internal server error",
+            "content": {
+                "application/json": {
+                    "schema": {"type": "object", "properties": {"detail": {"type": "string"}}}
+                }
+            }
+        }
+    }
+)
 async def get_arxiv_markdown(paper_id: str):
     """
     Get an arxiv paper markdown by its ID.
+
+    Returns:
+        The markdown content of the paper as plain text with media type text/markdown
     """
     try:
         res = await handler.get_arxiv_meta(paper_id)
