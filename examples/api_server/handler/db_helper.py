@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 SUB_QUERY_COUNT = 20
 DEFAULT_DATE_RANGE_START = 0
