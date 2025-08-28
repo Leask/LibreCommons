@@ -273,6 +273,7 @@ async def get_arxiv_meta(paper_id: str):
 
 async def download_paper_tar(hash: str) -> str:
     paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
+    print(f"⏬ Downloading: {paper_tar_url}")
     async with aiohttp.ClientSession() as session:
         async with session.get(paper_tar_url) as response:
             tar_data = await response.read()
