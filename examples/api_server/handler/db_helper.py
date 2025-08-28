@@ -162,7 +162,9 @@ def tempalte_bm25_search_ts_arxiv_sections(
     return sql, values
 
 
-def fetch_arxiv_paper_info(ids: list, paper_id: bool = False) -> tuple:
+def fetch_arxiv_paper_info(
+    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id"
+) -> tuple:
     sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
@@ -173,6 +175,6 @@ def fetch_arxiv_paper_info(ids: list, paper_id: bool = False) -> tuple:
         ts_arxiv.hash
         FROM ts_arxiv
         LEFT JOIN ts_arxiv_sections ON ts_arxiv.id = ts_arxiv_sections.id
-        WHERE ts_arxiv.{'paper_id' if paper_id else 'id'}
+        WHERE ts_arxiv.{id_type}
         IN ('{"','".join([assert_id(id) for id in ids])}')"""
     return sql, ()

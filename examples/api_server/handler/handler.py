@@ -167,13 +167,13 @@ def timeit(func):
             return result
     return wrapper
 
-async def get_arxiv_paper_info_by_ids(ids: list, paper_id: bool = False):
-    sql, values = db_helper.fetch_arxiv_paper_info(ids, paper_id)
+async def get_arxiv_paper_info_by_ids(ids: list, id_type: Literal["paper_id", "id", "hash"] = "id"):
+    sql, values = db_helper.fetch_arxiv_paper_info(ids, id_type)
     res = await execute_query(sql, values)
     return res
 
-async def get_arxiv_paper_info_by_id(id: str, paper_id: bool = False):
-    res = await get_arxiv_paper_info_by_ids([id], paper_id)
+async def get_arxiv_paper_info_by_id(id: str, id_type: Literal["paper_id", "id", "hash"] = "id"):
+    res = await get_arxiv_paper_info_by_ids([id], id_type)
     return res[0] if res else None
 
 @timeit
@@ -833,19 +833,19 @@ async def query_image(image_file: UploadFile, max_results: int):
     return [], final_image_results
 
 
-async def get_arxiv_meta(paper_id: str):
+async def get_arxiv_meta_by_paper_id(paper_id: str):
     """
     Get an arxiv paper metadata by its ID.
     """
-    res = await get_arxiv_paper_info_by_id(paper_id, paper_id=True)
+    res = await get_arxiv_paper_info_by_id(paper_id, id_type="paper_id")
     return res
 
 
-async def get_arxiv_markdown(paper_id: str):
+async def get_arxiv_meta_by_hash(hash: str):
     """
-    Get an arxiv paper markdown by its ID.
+    Get an arxiv paper metadata by its hash.
     """
-    res = await get_arxiv_paper_info_by_id(paper_id, paper_id=True)
+    res = await get_arxiv_paper_info_by_id(hash, id_type="hash")
     return res
 
 

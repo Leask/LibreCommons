@@ -255,7 +255,7 @@ async def get_arxiv_meta(paper_id: str):
     Get an arxiv paper metadata by its ID.
     """
     try:
-        res = await handler.get_arxiv_meta(paper_id)
+        res = await handler.get_arxiv_meta_by_paper_id(paper_id)
         if res is None:
             raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
         return {"paper": res}
@@ -289,7 +289,7 @@ def render_markdown(content: str):
     return Response(content=content, media_type="text/markdown")
 
 @app.get(
-    "/arxiv/md/{paper_id}",
+    "/arxiv/md/{hash}",
     tags=["Get"],
     operation_id="cg_get_arxiv_markdown",
     response_class=Response,
@@ -320,7 +320,8 @@ def render_markdown(content: str):
         }
     }
 )
-async def get_arxiv_markdown(paper_id: str):
+
+async def get_arxiv_markdown(hash: str):
     """
     Get an arxiv paper markdown by its ID.
 
@@ -328,9 +329,9 @@ async def get_arxiv_markdown(paper_id: str):
         The markdown content of the paper as plain text with media type text/markdown
     """
     try:
-        res = await handler.get_arxiv_meta(paper_id)
+        res = await handler.get_arxiv_meta_by_hash(hash)
         if res is None:
-            raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
+            raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
         try:
             markdown = await download_paper_tar(res['hash'])
             return render_markdown(markdown)
