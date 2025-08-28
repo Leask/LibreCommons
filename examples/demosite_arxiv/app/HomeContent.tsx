@@ -11,13 +11,27 @@ import ReactMarkdown from 'react-markdown';
 
 interface SearchResult {
   paper_id: string;
-  url: string;
-  title: string;
+  submitter: string[];
   abstract: string;
   authors: string[];
+  bm25_score: number;
   categories: string[];
   citation_count: number;
+  comments: string;
+  doi: string;
+  fusion_score: number;
+  hash: string;
+  introduction: string;
+  journal_ref: string;
+  license: string;
   pub_date_year_month: number;
+  rank_score: number;
+  report_no: string;
+  title: string;
+  url: string;
+  vector_distance: number;
+  vector_similarity: number;
+  versions: string[];
 }
 
 import { DatePicker } from '@/components/ui/date-picker';
@@ -28,6 +42,35 @@ import { categoryOptions } from '@/lib/arxivCategories';
 const ITEMS_PER_PAGE = 20;
 
 const categoryMap = new Map(categoryOptions.map(opt => [opt.value, opt.label]));
+
+/**
+ * Collapsible Introduction Component
+ * Displays paper introduction with expand/collapse functionality
+ */
+const CollapsibleIntroduction = ({ introduction }: { introduction: string }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  return (
+    <div className="border-t border-border/20">
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors mb-2"
+      >
+        <span className={`transform transition-transform duration-200 ${
+          isExpanded ? 'rotate-90' : 'rotate-0'
+        }`}>
+          ▶
+        </span>
+        Introduction
+      </button>
+      {isExpanded && (
+        <div className="prose prose-sm max-w-none text-muted-foreground pl-6 animate-in slide-in-from-top-2 duration-200">
+          <ReactMarkdown>{introduction}</ReactMarkdown>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
@@ -136,37 +179,6 @@ export const HomeContent = observer(() => {
       store.handleTextSearch();
     }
   }, [store]);
-
-  const searchResults = useMemo(() => (
-    store.results.length > 0 && (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Results</h2>
-        <div className="flex flex-col gap-4">
-          {store.results.map((result, index) => (
-            <Card 
-              key={result.paper_id || (result.url + index)} 
-              className="p-4 cursor-pointer hover:shadow-lg transition-shadow flex flex-col"
-              onClick={() => window.open(result.url, '_blank')}
-            >
-              <h3 className="text-lg font-semibold mb-2 text-gray-900 hover:underline">
-                {result.title}
-              </h3>
-              <p className="text-sm text-gray-600 mb-2"><strong>Authors:</strong> {result.authors.join(', ')}</p>
-              <p className="text-sm text-gray-600 mb-2"><strong>Category:</strong> {result.categories.join(', ')}</p>
-              <div className="prose prose-sm max-w-none text-gray-700 line-clamp-6 mb-4 flex-grow">
-                <ReactMarkdown>{result.abstract}</ReactMarkdown>
-              </div>
-              <div className="text-xs text-gray-500 mt-auto pt-2 border-t border-gray-200">
-                <span>Published: {result.pub_date_year_month}</span>
-                <span className="mx-2">|</span>
-                <span>Citations: {result.citation_count}</span>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
-    )
-  ), [store.results]);
 
   if (!isClient) {
     return (
@@ -303,8 +315,7 @@ export const HomeContent = observer(() => {
                 {store.results.map((result, index) => (
                   <Card 
                     key={result.paper_id || (result.url + index)} 
-                    className="group p-6 cursor-pointer hover:shadow-2xl hover:shadow-cyber-purple/10 transition-all duration-300 flex flex-col bg-card/60 backdrop-blur-sm border-border/50 hover:border-primary/30 relative overflow-hidden"
-                    onClick={() => window.open(result.url, '_blank')}
+                    className="group p-6 hover:shadow-2xl hover:shadow-cyber-purple/10 transition-all duration-300 flex flex-col bg-card/60 backdrop-blur-sm border-border/50 hover:border-primary/30 relative overflow-hidden"
                   >
                     {/* Hover gradient effect */}
                     <div className="absolute inset-0 bg-gradient-to-r from-electric-blue/5 via-cyber-blue/5 to-electric-blue/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -335,7 +346,7 @@ export const HomeContent = observer(() => {
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
                       
-                      <div className="flex items-center justify-between pt-4 border-t border-border/30">
+                      <div className="flex items-center justify-between mb-4 border-t border-border/30">
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             📅 {result.pub_date_year_month}
@@ -344,10 +355,47 @@ export const HomeContent = observer(() => {
                             📊 {result.citation_count} citations
                           </span>
                         </div>
-                        <div className="text-xs text-primary group-hover:text-primary/80 transition-colors">
-                          Click to view paper →
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs px-3 py-1 h-auto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.open(`https://arxiv.org/abs/${result.paper_id}`, '_blank');
+                            }}
+                          >
+                            Open Origin
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs px-3 py-1 h-auto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.open(`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`, '_blank');
+                            }}
+                          >
+                            Open Markdown
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs px-3 py-1 h-auto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.open(`https://arxiv.org/pdf/${result.paper_id}`, '_blank');
+                            }}
+                          >
+                            Open PDF
+                          </Button>
                         </div>
                       </div>
+                      
+                      {/* Collapsible Introduction Section */}
+                      {result.introduction && (
+                        <CollapsibleIntroduction introduction={result.introduction} />
+                      )}
                     </div>
                   </Card>
                 ))}
