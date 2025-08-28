@@ -1,4 +1,5 @@
 import re
+import json
 from typing import Literal
 
 SUB_QUERY_COUNT = 20
@@ -179,3 +180,22 @@ def fetch_arxiv_paper_info(
         WHERE ts_arxiv.{id_type}
         IN ('{"','".join([assert_id(id) for id in ids])}')"""
     return sql, ()
+
+# CREATE TABLE IF NOT EXISTS sc_query_cache (
+#     id SERIAL PRIMARY KEY,
+#     query TEXT NOT NULL,
+#     result JSONB NOT NULL,
+#     touched_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+# );
+
+# CREATE UNIQUE INDEX IF NOT EXISTS idx_sc_query_cache_query ON sc_query_cache (query);
+# CREATE INDEX IF NOT EXISTS idx_sc_query_cache_touched_at ON sc_query_cache (touched_at);
+
+def upsert_query_cache(query: any, result: any) -> tuple:
+    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
+        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
+    return sql, (json.dumps(query), json.dumps(result))
+
+def get_query_cache(query: any) -> tuple:
+    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
+    return sql, (json.dumps(query),)

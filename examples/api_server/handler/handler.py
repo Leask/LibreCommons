@@ -1,9 +1,10 @@
 import aiohttp
-import os
 import asyncio
-import time
 import functools
+import json
 import nltk
+import os
+import time
 
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
@@ -240,9 +241,16 @@ async def text_encode_sig(input: list) -> list:
 async def query_db(cur, sql=None, values=None, **kwargs):
     try:
         cursor = await cur.execute(sql, values, **kwargs)
-        columns = [desc[0] for desc in cursor.description]
-        results = await cursor.fetchall()
-        return [dict(zip(columns, row)) for row in results]
+
+        # Check if this is a SELECT query (has results)
+        if cursor.description:
+            columns = [desc[0] for desc in cursor.description]
+            results = await cursor.fetchall()
+            return [dict(zip(columns, row)) for row in results]
+        else:
+            # This is an INSERT/UPDATE/DELETE query, no results to return
+            return []
+
     except Exception as e:
         print(f"Error executing or fetching from query: {e}")
         print(f"SQL: {sql}")
@@ -561,6 +569,20 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
     section_bm25_search_tmpl_builder = getattr(db_helper, section_bm25_search_fn_name)
     await init()
 
+    # Check query cache
+    query_cache_key = {
+        "dataset": "arxiv",
+        "query": topic,
+        "config": config.model_dump(),
+    }
+    cache_sql, cache_values = db_helper.get_query_cache(query_cache_key)
+    query_cache = await execute_query(cache_sql, cache_values)
+    if query_cache:
+        print(f"🔍 Query cache hit: {query_cache_key}")
+        return query_cache[0]['result']
+    else:
+        print(f"🔍 Query cache miss: {query_cache_key}")
+
     # Initialize final results lists
     m_res_final = []
     # Intermediate data storage for search results
@@ -734,6 +756,11 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         # Clean up
         for row in m_res_final:
             del row['id']
+
+        # Update query cache
+        print("🔍 Update query cache for: ", query_cache_key)
+        cache_sql, cache_values = db_helper.upsert_query_cache(query_cache_key, m_res_final)
+        await execute_query(cache_sql, cache_values)
     else: # No text results from fusion
         m_res_final = []
 
