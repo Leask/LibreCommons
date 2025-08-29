@@ -387,8 +387,9 @@ if __name__ == "__main__":
     mcp_port = int(mcp_port)
     a2a_port = os.getenv("API_A2A_SERVER_PORT", port + 2)
     a2a_port = int(a2a_port)
-    # a2a_card_url = os.getenv("API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
-    a2a_card_url = f'http://localhost:{a2a_port}/'
+    a2a_card_url = os.getenv("API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
+    # for local testing
+    # a2a_card_url = f'http://localhost:{a2a_port}/'
     def run_mcp_server():
         print(f"Starting MCP server on port {mcp_port}...")
         asyncio.run(mcp_server.run_sse_async(host="0.0.0.0", port=mcp_port))
