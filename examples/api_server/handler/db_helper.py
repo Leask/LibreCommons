@@ -171,8 +171,8 @@ def fetch_arxiv_paper_info(
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
-        ts_arxiv.abstract, ts_arxiv.categories_flat as categories,
-        ts_arxiv.citation_count, ts_arxiv.pub_date_year_month,
+        ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
+        ts_arxiv.pub_date_year_month,
         ts_arxiv_sections.introduction_text as introduction,
         ts_arxiv.hash
         FROM ts_arxiv

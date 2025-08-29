@@ -58,6 +58,7 @@ class QueryConfiguration(BaseModel):
     categories: list[str] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
+    refresh: bool = False
 
     class Config:
         json_schema_extra = {
@@ -73,7 +74,8 @@ class QueryConfiguration(BaseModel):
                 "search_type": "text",
                 "categories": ["cs.AI", "cs.LG"],
                 "date_range_start": 198905,
-                "date_range_end": 198907
+                "date_range_end": 198907,
+                "refresh": False
             }
         }
 
@@ -171,6 +173,11 @@ def timeit(func):
 async def get_arxiv_paper_info_by_ids(ids: list, id_type: Literal["paper_id", "id", "hash"] = "id"):
     sql, values = db_helper.fetch_arxiv_paper_info(ids, id_type)
     res = await execute_query(sql, values)
+    for r in res:
+        r['categories'] = [r['categories']] if isinstance(
+            r['categories'], str
+        ) else r['categories']
+        r['categories'] = [item for s in r['categories'] for item in s.split(' ')]
     return res
 
 async def get_arxiv_paper_info_by_id(id: str, id_type: Literal["paper_id", "id", "hash"] = "id"):
@@ -575,13 +582,19 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         "query": topic,
         "config": config.model_dump(),
     }
-    cache_sql, cache_values = db_helper.get_query_cache(query_cache_key)
-    query_cache = await execute_query(cache_sql, cache_values)
-    if query_cache:
-        print(f"🔍 Query cache hit: {query_cache_key}")
-        return query_cache[0]['result']
+    # avoid refresh value in query cache key
+    del query_cache_key['config']['refresh']
+    if config.refresh:
+        query_cache = None
+        print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        print(f"🔍 Query cache miss: {query_cache_key}")
+        cache_sql, cache_values = db_helper.get_query_cache(query_cache_key)
+        query_cache = await execute_query(cache_sql, cache_values)
+        if query_cache:
+            print(f"🔍 Query cache hit: {query_cache_key}")
+            return query_cache[0]['result']
+        else:
+            print(f"🔍 Query cache miss: {query_cache_key}")
 
     # Initialize final results lists
     m_res_final = []

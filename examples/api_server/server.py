@@ -26,7 +26,8 @@ class TextRequest(BaseModel):
                     "rerank": True,
                     "vector_weight": 0.9,
                     "bm25_weight": 0.1,
-                    "search_type": "all"
+                    "search_type": "all",
+                    "refresh": False,
                 },
             }
         }
