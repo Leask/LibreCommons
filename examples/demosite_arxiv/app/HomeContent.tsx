@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalObservable, observer } from 'mobx-react-lite';
+import { useRouter, useSearchParams } from 'next/navigation';
 import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,6 +75,8 @@ const CollapsibleIntroduction = ({ introduction }: { introduction: string }) => 
 
 export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const store = useLocalObservable(() => ({
     // 状态
@@ -103,6 +106,64 @@ export const HomeContent = observer(() => {
     },
     setCategories(categories: string[]) {
       this.categories = categories;
+    },
+
+    // URL synchronization methods
+    updateURL() {
+      const params = new URLSearchParams();
+      
+      if (this.searchText.trim()) {
+        params.set('q', this.searchText);
+      }
+      
+      if (this.categories.length > 0) {
+        params.set('categories', this.categories.join(','));
+      }
+      
+      if (this.date_range_start) {
+        params.set('start', format(this.date_range_start, 'yyyy-MM'));
+      }
+      
+      if (this.date_range_end) {
+        params.set('end', format(this.date_range_end, 'yyyy-MM'));
+      }
+      
+      const newUrl = params.toString() ? `?${params.toString()}` : '/';
+      router.push(newUrl);
+    },
+
+    loadFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      const query = params.get('q');
+      const categories = params.get('categories');
+      const startDate = params.get('start');
+      const endDate = params.get('end');
+
+      this.searchText = query || '';
+      this.categories = categories ? categories.split(',').filter(Boolean) : [];
+
+      try {
+        this.date_range_start = startDate ? new Date(startDate + '-01') : undefined;
+      } catch (e) {
+        console.warn('Invalid start date in URL:', startDate);
+        this.date_range_start = undefined;
+      }
+
+      try {
+        this.date_range_end = endDate ? new Date(endDate + '-01') : undefined;
+      } catch (e) {
+        console.warn('Invalid end date in URL:', endDate);
+        this.date_range_end = undefined;
+      }
+      
+      // If there are search parameters, trigger a search
+      if (query || categories || startDate || endDate) {
+        this.handleTextSearch();
+      } else {
+        // Clear results if there are no search parameters
+        this.results = [];
+        this.hasSearched = false;
+      }
     },
 
     async handleTextSearch() {
@@ -165,20 +226,32 @@ export const HomeContent = observer(() => {
 
   useEffect(() => {
     setIsClient(true);
+    // Load search parameters from URL when component mounts
+    if (searchParams.toString()) {
+      store.loadFromURL();
+    }
   }, []);
 
+  // Handle text search by updating URL only
   const startNewTextSearch = () => {
-    store.handleTextSearch();
+    store.updateURL();
   };
 
+  // Listen for URL changes and trigger search
   useEffect(() => {
-    if (!store.hasSearched) return;
+    const handleURLChange = () => {
+      store.loadFromURL();
+    };
+
+    // Listen for popstate events (browser navigation)
+    window.addEventListener('popstate', handleURLChange);
     
-    // 如果有搜索文本，重新执行文本搜索
-    if (store.searchText.trim()) {
-      store.handleTextSearch();
-    }
-  }, [store]);
+    return () => {
+      window.removeEventListener('popstate', handleURLChange);
+    };
+  }, []);
+
+
 
   if (!isClient) {
     return (
