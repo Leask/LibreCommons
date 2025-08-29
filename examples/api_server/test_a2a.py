@@ -28,8 +28,8 @@ async def main() -> None:
 
     base_url = 'http://localhost:8083'
 
-    # 设置更长的超时时间来处理耗时操作
-    timeout = httpx.Timeout(300.0)  # 5分钟超时
+    # timeout for 5 minutes
+    timeout = httpx.Timeout(300.0)
 
     async with httpx.AsyncClient(timeout=timeout) as httpx_client:
         # Initialize A2ACardResolver
