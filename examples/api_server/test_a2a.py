@@ -1,5 +1,5 @@
 import logging
-
+import json
 from typing import Any
 from uuid import uuid4
 
@@ -80,11 +80,15 @@ async def main() -> None:
         )
         logger.info('A2AClient initialized.')
 
+        # Example 1: Query arxiv papers
         send_message_payload: dict[str, Any] = {
             'message': {
                 'role': 'user',
                 'parts': [
-                    {'kind': 'text', 'text': 'CUDA'}
+                    {'kind': 'text', 'text': json.dumps({
+                        'skill_id': 'query_arxiv_papers',
+                        'topic': 'CUDA'
+                    })}
                 ],
                 'messageId': uuid4().hex,
             },
@@ -94,13 +98,13 @@ async def main() -> None:
             )
         }
 
-        # Method 1: Non-blocking request
+        # Method 1: Non-blocking request for query_arxiv_papers
         try:
             request = SendMessageRequest(
                 id=str(uuid4()), params=MessageSendParams(**send_message_payload)
             )
             response = await client.send_message(request)
-            print("Standard request response:")
+            print("Standard request response (query_arxiv_papers):")
             print(response.model_dump(mode='json', exclude_none=True))
         except Exception as e:
             logger.error(f"Standard request failed: {e}")
@@ -118,6 +122,62 @@ async def main() -> None:
                 print(chunk.model_dump(mode='json', exclude_none=True))
         except Exception as e:
             logger.error(f"Streaming request failed: {e}")
+
+        # Example 2: Get arxiv paper metadata
+        send_message_payload_meta: dict[str, Any] = {
+            'message': {
+                'role': 'user',
+                'parts': [
+                    {'kind': 'text', 'text': json.dumps({
+                        'skill_id': 'get_arxiv_paper_meta',
+                        'paper_id': '2506.08330'
+                    })}
+                ],
+                'messageId': uuid4().hex,
+            },
+            'configuration': MessageSendConfiguration(
+                blocking=False,
+                history_length=10
+            )
+        }
+
+        try:
+            request = SendMessageRequest(
+                id=str(uuid4()), params=MessageSendParams(**send_message_payload_meta)
+            )
+            response = await client.send_message(request)
+            print("Standard request response (get_arxiv_paper_meta):")
+            print(response.model_dump(mode='json', exclude_none=True))
+        except Exception as e:
+            logger.error(f"Meta request failed: {e}")
+
+        # Example 3: Get arxiv paper markdown
+        send_message_payload_md: dict[str, Any] = {
+            'message': {
+                'role': 'user',
+                'parts': [
+                    {'kind': 'text', 'text': json.dumps({
+                        'skill_id': 'get_arxiv_paper_markdown',
+                        'paper_hash': '185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'
+                    })}
+                ],
+                'messageId': uuid4().hex,
+            },
+            'configuration': MessageSendConfiguration(
+                blocking=False,
+                history_length=10
+            )
+        }
+
+        try:
+            request = SendMessageRequest(
+                id=str(uuid4()), params=MessageSendParams(**send_message_payload_md)
+            )
+            response = await client.send_message(request)
+            print("Standard request response (get_arxiv_paper_markdown):")
+            print(response.model_dump(mode='json', exclude_none=True))
+        except Exception as e:
+            logger.error(f"Markdown request failed: {e}")
 
         # --8<-- [end:send_message]
 

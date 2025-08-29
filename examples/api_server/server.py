@@ -7,9 +7,7 @@ from fastmcp import FastMCP
 from pydantic import BaseModel
 from typing import List, Union, Dict
 import handler
-import tarfile
-import io
-import aiohttp
+
 
 class TextRequest(BaseModel):
     query: str
@@ -271,22 +269,6 @@ async def get_arxiv_meta(paper_id: str):
         else:
             raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
 
-
-async def download_paper_tar(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
-    print(f"⏬ Downloading: {paper_tar_url}")
-    async with aiohttp.ClientSession() as session:
-        async with session.get(paper_tar_url) as response:
-            tar_data = await response.read()
-            with tarfile.open(fileobj=io.BytesIO(tar_data), mode='r:*') as tar:
-                for member in tar.getmembers():
-                    if member.name.endswith('.md'):
-                        f = tar.extractfile(member)
-                        if f:
-                            content = f.read().decode('utf-8')
-                            return content
-    raise HTTPException(status_code=404, detail="Markdown file not found")
-
 def render_markdown(content: str):
     return Response(content=content, media_type="text/markdown")
 
@@ -322,7 +304,6 @@ def render_markdown(content: str):
         }
     }
 )
-
 async def get_arxiv_markdown(hash: str):
     """
     Get an arxiv paper markdown by its ID.
@@ -331,20 +312,10 @@ async def get_arxiv_markdown(hash: str):
         The markdown content of the paper as plain text with media type text/markdown
     """
     try:
-        res = await handler.get_arxiv_meta_by_hash(hash)
-        if res is None:
+        markdown = await handler.get_arxiv_markdown_by_hash(hash)
+        if not markdown:
             raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
-        try:
-            markdown = await download_paper_tar(res['hash'])
-            return render_markdown(markdown)
-        except Exception as e:
-            print('⚠️', e)
-            fallback_content = '\n\n'.join([
-                f"# {res['title']}",
-                f"## Abstract\n{res['abstract']}",
-                f"## Introduction\n{res['introduction']}",
-            ])
-            return render_markdown(fallback_content)
+        return render_markdown(markdown)
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             import traceback
@@ -416,7 +387,8 @@ if __name__ == "__main__":
     mcp_port = int(mcp_port)
     a2a_port = os.getenv("API_A2A_SERVER_PORT", port + 2)
     a2a_port = int(a2a_port)
-    a2a_card_url = os.getenv("API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
+    # a2a_card_url = os.getenv("API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
+    a2a_card_url = f'http://localhost:{a2a_port}/'
     def run_mcp_server():
         print(f"Starting MCP server on port {mcp_port}...")
         asyncio.run(mcp_server.run_sse_async(host="0.0.0.0", port=mcp_port))
@@ -424,25 +396,89 @@ if __name__ == "__main__":
     def run_a2a_server():
         print(f"Starting A2A server on port {a2a_port}...")
         # --8<-- [start:AgentSkill]
-        skill = AgentSkill(
-            id='query_arxiv',
-            name='Query arxiv',
-            description='Query arxiv papers',
-            tags=['arxiv', 'papers'],
+        skill_1 = AgentSkill(
+            id='query_arxiv_papers',
+            name='Query arxiv papers',
+            description='Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.',
+            tags=['arxiv', 'papers', 'query'],
             examples=['CUDA', 'AI', 'LLM'],
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["query_arxiv_papers"]
+                    },
+                    "topic": {
+                        "type": "string",
+                        "description": "The research topic or keywords to search for papers"
+                    },
+                    "max_results": {
+                        "type": "integer",
+                        "description": "The maximum number of results to return"
+                    }
+                },
+                "required": ["skill_id", "topic"]
+            }
+        )
+        skill_2 = AgentSkill(
+            id='get_arxiv_paper_meta',
+            name='Get arxiv paper metadata',
+            description='Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.',
+            tags=['arxiv', 'papers', 'get', 'metadata'],
+            examples=['2506.08330'],
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["get_arxiv_paper_meta"]
+                    },
+                    "paper_id": {
+                        "type": "string",
+                        "description": "The ArXiv paper ID (e.g., 2506.08330)"
+                    }
+                },
+                "required": ["skill_id", "paper_id"]
+            }
+        )
+        skill_3 = AgentSkill(
+            id='get_arxiv_paper_markdown',
+            name='Get arxiv paper markdown',
+            description='Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.',
+            tags=['arxiv', 'papers', 'get', 'markdown'],
+            examples=['185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'],
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["get_arxiv_paper_markdown"]
+                    },
+                    "paper_hash": {
+                        "type": "string",
+                        "description": "The hash value of the paper (64 character hex string)"
+                    }
+                },
+                "required": ["skill_id", "paper_hash"]
+            }
         )
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]
         # This will be the public-facing agent card
         public_agent_card = AgentCard(
-            name='Arxiv Agent',
-            description='Query arxiv papers',
+            name='II Arxiv Agent',
+            description='Query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown',
             url=a2a_card_url,
             version='1.0.0',
-            default_input_modes=['text'],
-            default_output_modes=['json'],
+            default_input_modes=['text', 'json'],  # 只支持JSON输入，符合input_schema定义
+            default_output_modes=['json', 'markdown'],
             capabilities=AgentCapabilities(streaming=True),
-            skills=[skill],  # Only the basic skill for the public card
+            skills=[skill_1, skill_2, skill_3],
+            # Only the basic skill for the public card:
             supports_authenticated_extended_card=False,
         )
         # --8<-- [end:AgentCard]
@@ -459,8 +495,8 @@ if __name__ == "__main__":
             server.build(),
             host='0.0.0.0',
             port=a2a_port,
-            timeout_keep_alive=300,  # 保持连接超时5分钟
-            timeout_graceful_shutdown=300,  # 优雅关闭超时5分钟
+            timeout_keep_alive=180,  # 保持连接超时3分钟
+            timeout_graceful_shutdown=180,  # 优雅关闭超时3分钟
         )
 
     def run_uvicorn_server():

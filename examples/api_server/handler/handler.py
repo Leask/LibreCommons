@@ -1,9 +1,11 @@
 import aiohttp
 import asyncio
 import functools
+import io
 import json
 import nltk
 import os
+import tarfile
 import time
 
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -873,6 +875,22 @@ async def query_image(image_file: UploadFile, max_results: int):
     return [], final_image_results
 
 
+async def download_paper_tar(hash: str) -> str:
+    paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
+    print(f"⏬ Downloading: {paper_tar_url}")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(paper_tar_url) as response:
+            tar_data = await response.read()
+            with tarfile.open(fileobj=io.BytesIO(tar_data), mode='r:*') as tar:
+                for member in tar.getmembers():
+                    if member.name.endswith('.md'):
+                        f = tar.extractfile(member)
+                        if f:
+                            content = f.read().decode('utf-8')
+                            return content
+    return None
+
+
 async def get_arxiv_meta_by_paper_id(paper_id: str):
     """
     Get an arxiv paper metadata by its ID.
@@ -889,16 +907,91 @@ async def get_arxiv_meta_by_hash(hash: str):
     return res
 
 
+async def get_arxiv_markdown_by_hash(hash: str):
+    """
+    Get an arxiv paper markdown by its hash.
+    """
+    res = await get_arxiv_meta_by_hash(hash)
+    if not res:
+        return None
+    try:
+        markdown = await download_paper_tar(res['hash'])
+        if not markdown:
+            return None
+    except Exception as e:
+        print('⚠️', e)
+    return '\n\n'.join([
+        f"# {res['title']}",
+        f"## Abstract\n{res['abstract']}",
+        f"## Introduction\n{res['introduction']}",
+    ])
+
+
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """Arxiv Agent."""
 
     async def invoke(self, context: RequestContext) -> list:
+        # Parse JSON input from context
+        input_data = {}
         for part in context.message.parts:
-            if part.root.kind == "text":
-                result = await query_arxiv(part.root.text)
+            if part.root.kind == "json":
+                try:
+                    input_data = part.root.json
+                except Exception as e:
+                    return [{"data": {"error": f"Invalid JSON input: {e}"}, "kind": "data"}]
+            elif part.root.kind == "text":
+                # Fallback: try to parse text as JSON
+                try:
+                    import json
+                    input_data = json.loads(part.root.text)
+                except json.JSONDecodeError:
+                    return [{"data": {"error": "Input must be valid JSON format"}, "kind": "data"}]
+
+        if not input_data:
+            return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+
+        # Get the skill id from JSON input
+        skill_id = input_data.get('skill_id')
+        if not skill_id:
+            return [{"data": {"error": "Missing required field: skill_id"}, "kind": "data"}]
+
+        try:
+            if skill_id == 'query_arxiv_papers':
+                # Execute arxiv paper search
+                topic = input_data.get('topic', '').strip()
+                if not topic:
+                    return [{"data": {"error": "Missing required field: topic"}, "kind": "data"}]
+                result = await query_arxiv(topic)
                 return [{"data": {"papers": result}, "kind": "data"}]
-        return [{"data": {"error": "No query text part found."}, "kind": "data"}]
+
+            elif skill_id == 'get_arxiv_paper_meta':
+                # Execute arxiv paper metadata retrieval
+                paper_id = input_data.get('paper_id', '').strip()
+                if not paper_id:
+                    return [{"data": {"error": "Missing required field: paper_id"}, "kind": "data"}]
+                result = await get_arxiv_meta_by_paper_id(paper_id)
+                return [{
+                    "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
+                    "kind": "data"
+                }]
+
+            elif skill_id == 'get_arxiv_paper_markdown':
+                # Execute arxiv paper markdown retrieval
+                paper_hash = input_data.get('paper_hash', '').strip()
+                if not paper_hash:
+                    return [{"data": {"error": "Missing required field: paper_hash"}, "kind": "data"}]
+                result = await get_arxiv_markdown_by_hash(paper_hash)
+                return [{
+                    "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
+                    "kind": "data"
+                }]
+
+            else:
+                return [{"data": {"error": f"Unknown skill ID: {skill_id}"}, "kind": "data"}]
+
+        except Exception as e:
+            return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 # --8<-- [end:HelloWorldAgent]
 
 # --8<-- [start:ArxivAgentExecutor_init]
@@ -915,6 +1008,7 @@ class ArxivAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
+        # Pass the skill information to the agent
         result = await self.agent.invoke(context)
         await event_queue.enqueue_event(new_agent_parts_message(result))
     # --8<-- [end:ArxivAgentExecutor_execute]
