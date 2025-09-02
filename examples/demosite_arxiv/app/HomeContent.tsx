@@ -430,37 +430,46 @@ export const HomeContent = observer(() => {
                         </div>
                         <div className="flex gap-2">
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv.org/abs/${result.paper_id}`, '_blank');
-                            }}
                           >
-                            Open Origin
+                            <a
+                              href={`https://arxiv.org/abs/${result.paper_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open Origin
+                            </a>
                           </Button>
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`, '_blank');
-                            }}
                           >
-                            Open Markdown
+                            <a
+                              href={`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open Markdown
+                            </a>
                           </Button>
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv.org/pdf/${result.paper_id}`, '_blank');
-                            }}
                           >
-                            Open PDF
+                            <a
+                              href={`https://arxiv.org/pdf/${result.paper_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open PDF
+                            </a>
                           </Button>
                         </div>
                       </div>
