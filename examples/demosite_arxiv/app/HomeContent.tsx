@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useLocalObservable, observer } from 'mobx-react-lite';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -394,8 +395,13 @@ export const HomeContent = observer(() => {
                     <div className="absolute inset-0 bg-gradient-to-r from-electric-blue/5 via-cyber-blue/5 to-electric-blue/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     
                     <div className="relative z-10">
-                      <h3 className="text-lg font-nunito-sans font-semibold mb-4 text-foreground group-hover:text-primary transition-colors leading-tight">
-                        {result.title}
+                      <h3 className="text-lg font-nunito-sans font-semibold mb-4 leading-tight">
+                        <Link
+                          href={`/paper/${result.paper_id}`}
+                          className="text-foreground hover:text-primary transition-colors"
+                        >
+                          {result.title}
+                        </Link>
                       </h3>
                       
                       <div className="mb-4 text-sm space-y-2">
