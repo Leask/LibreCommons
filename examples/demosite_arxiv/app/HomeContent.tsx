@@ -8,6 +8,7 @@ import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ReactMarkdown from 'react-markdown';
 
 
@@ -90,10 +91,43 @@ export const HomeContent = observer(() => {
     date_range_start: undefined as Date | undefined,
     date_range_end: undefined as Date | undefined,
     categories: [] as string[],
+    sortOrder: 'relevance' as 'relevance' | 'date' | 'citations',
 
     // 计算属性
     get isLoading() {
       return this.textSearchLoading;
+    },
+    get sortedResults() {
+      const arr = [...this.results]
+      const byNum = (v: any) => (typeof v === 'number' ? v : Number(v) || 0)
+      if (this.sortOrder === 'date') {
+        return arr.sort((a, b) => {
+          const bd = byNum(b.pub_date_year_month)
+          const ad = byNum(a.pub_date_year_month)
+          if (bd !== ad) return bd - ad
+          const bc = byNum(b.citation_count)
+          const ac = byNum(a.citation_count)
+          if (bc !== ac) return bc - ac
+          const br = byNum(b.rank_score)
+          const ar = byNum(a.rank_score)
+          return br - ar
+        })
+      }
+      if (this.sortOrder === 'citations') {
+        return arr.sort((a, b) => {
+          const bc = byNum(b.citation_count)
+          const ac = byNum(a.citation_count)
+          if (bc !== ac) return bc - ac
+          const bd = byNum(b.pub_date_year_month)
+          const ad = byNum(a.pub_date_year_month)
+          if (bd !== ad) return bd - ad
+          const br = byNum(b.rank_score)
+          const ar = byNum(a.rank_score)
+          return br - ar
+        })
+      }
+      // relevance: preserve API order (rank_score desc)
+      return arr
     },
 
     // actions
@@ -108,6 +142,9 @@ export const HomeContent = observer(() => {
     },
     setCategories(categories: string[]) {
       this.categories = categories;
+    },
+    setSortOrder(order: 'relevance' | 'date' | 'citations') {
+      this.sortOrder = order;
     },
 
     // URL synchronization methods
@@ -339,6 +376,19 @@ export const HomeContent = observer(() => {
                 <label htmlFor="end-date" className="text-sm font-medium text-foreground">to</label>
                 <DatePicker date={store.date_range_end} setDate={store.setDateRangeEnd} />
               </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-foreground">Sort by:</label>
+                <Select value={store.sortOrder} onValueChange={(val) => store.setSortOrder(val as any)}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Relevance" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="relevance">Relevance (desc)</SelectItem>
+                    <SelectItem value="date">Date (desc)</SelectItem>
+                    <SelectItem value="citations">Citations (desc)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </Card>
 
@@ -387,7 +437,7 @@ export const HomeContent = observer(() => {
                 </span>
               </div>
               <div className="grid gap-6">
-                {store.results.map((result, index) => (
+                {store.sortedResults.map((result, index) => (
                   <Card 
                     key={result.paper_id || (result.url + index)} 
                     className="group p-6 hover:shadow-2xl hover:shadow-cyber-purple/10 transition-all duration-300 flex flex-col bg-card/60 backdrop-blur-sm border-border/50 hover:border-primary/30 relative overflow-hidden"
