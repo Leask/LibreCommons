@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useLocalObservable, observer } from 'mobx-react-lite';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ReactMarkdown from 'react-markdown';
 
 
@@ -77,6 +79,7 @@ export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [expandedAbstracts, setExpandedAbstracts] = useState<Set<string>>(new Set());
 
   const store = useLocalObservable(() => ({
     // 状态
@@ -88,10 +91,43 @@ export const HomeContent = observer(() => {
     date_range_start: undefined as Date | undefined,
     date_range_end: undefined as Date | undefined,
     categories: [] as string[],
+    sortOrder: 'relevance' as 'relevance' | 'date' | 'citations',
 
     // 计算属性
     get isLoading() {
       return this.textSearchLoading;
+    },
+    get sortedResults() {
+      const arr = [...this.results]
+      const byNum = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
+      if (this.sortOrder === 'date') {
+        return arr.sort((a, b) => {
+          const bd = byNum(b.pub_date_year_month)
+          const ad = byNum(a.pub_date_year_month)
+          if (bd !== ad) return bd - ad
+          const bc = byNum(b.citation_count)
+          const ac = byNum(a.citation_count)
+          if (bc !== ac) return bc - ac
+          const br = byNum(b.rank_score)
+          const ar = byNum(a.rank_score)
+          return br - ar
+        })
+      }
+      if (this.sortOrder === 'citations') {
+        return arr.sort((a, b) => {
+          const bc = byNum(b.citation_count)
+          const ac = byNum(a.citation_count)
+          if (bc !== ac) return bc - ac
+          const bd = byNum(b.pub_date_year_month)
+          const ad = byNum(a.pub_date_year_month)
+          if (bd !== ad) return bd - ad
+          const br = byNum(b.rank_score)
+          const ar = byNum(a.rank_score)
+          return br - ar
+        })
+      }
+      // relevance: preserve API order (rank_score desc)
+      return arr
     },
 
     // actions
@@ -106,6 +142,9 @@ export const HomeContent = observer(() => {
     },
     setCategories(categories: string[]) {
       this.categories = categories;
+    },
+    setSortOrder(order: 'relevance' | 'date' | 'citations') {
+      this.sortOrder = order;
     },
 
     // URL synchronization methods
@@ -144,14 +183,14 @@ export const HomeContent = observer(() => {
 
       try {
         this.date_range_start = startDate ? new Date(startDate + '-01') : undefined;
-      } catch (e) {
+      } catch {
         console.warn('Invalid start date in URL:', startDate);
         this.date_range_start = undefined;
       }
 
       try {
         this.date_range_end = endDate ? new Date(endDate + '-01') : undefined;
-      } catch (e) {
+      } catch {
         console.warn('Invalid end date in URL:', endDate);
         this.date_range_end = undefined;
       }
@@ -337,6 +376,19 @@ export const HomeContent = observer(() => {
                 <label htmlFor="end-date" className="text-sm font-medium text-foreground">to</label>
                 <DatePicker date={store.date_range_end} setDate={store.setDateRangeEnd} />
               </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-foreground">Sort by:</label>
+                <Select value={store.sortOrder} onValueChange={(val) => store.setSortOrder(val as 'relevance' | 'date' | 'citations')}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Relevance" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="relevance">Relevance (desc)</SelectItem>
+                    <SelectItem value="date">Date (desc)</SelectItem>
+                    <SelectItem value="citations">Citations (desc)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </Card>
 
@@ -385,7 +437,7 @@ export const HomeContent = observer(() => {
                 </span>
               </div>
               <div className="grid gap-6">
-                {store.results.map((result, index) => (
+                {store.sortedResults.map((result, index) => (
                   <Card 
                     key={result.paper_id || (result.url + index)} 
                     className="group p-6 hover:shadow-2xl hover:shadow-cyber-purple/10 transition-all duration-300 flex flex-col bg-card/60 backdrop-blur-sm border-border/50 hover:border-primary/30 relative overflow-hidden"
@@ -394,8 +446,13 @@ export const HomeContent = observer(() => {
                     <div className="absolute inset-0 bg-gradient-to-r from-electric-blue/5 via-cyber-blue/5 to-electric-blue/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     
                     <div className="relative z-10">
-                      <h3 className="text-lg font-nunito-sans font-semibold mb-4 text-foreground group-hover:text-primary transition-colors leading-tight">
-                        {result.title}
+                      <h3 className="text-lg font-nunito-sans font-semibold mb-4 leading-tight">
+                        <Link
+                          href={`/paper/${result.paper_id}`}
+                          className="text-foreground hover:text-primary transition-colors"
+                        >
+                          {result.title}
+                        </Link>
                       </h3>
                       
                       <div className="mb-4 text-sm space-y-2">
@@ -415,7 +472,28 @@ export const HomeContent = observer(() => {
                         </div>
                       </div>
                       
-                      <div className="prose prose-sm max-w-none text-muted-foreground line-clamp-3 mb-4 flex-grow">
+                      <div
+                        className={`prose prose-sm max-w-none text-muted-foreground mb-4 flex-grow ${
+                          expandedAbstracts.has(result.paper_id || result.hash) ? '' : 'line-clamp-3'
+                        }`}
+                        onClick={(e) => {
+                          // Ignore clicks on interactive elements inside markdown
+                          if ((e.target as HTMLElement)?.closest('a,button')) return;
+                          // Do not toggle when user is selecting text
+                          const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+                          if (sel && sel.toString().trim().length > 0) return;
+                          const key = result.paper_id || result.hash;
+                          setExpandedAbstracts((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(key)) next.delete(key); else next.add(key);
+                            return next;
+                          });
+                        }}
+                        role="button"
+                        aria-expanded={expandedAbstracts.has(result.paper_id || result.hash)}
+                        title={expandedAbstracts.has(result.paper_id || result.hash) ? 'Collapse abstract' : 'Expand abstract'}
+                        style={{ cursor: 'pointer' }}
+                      >
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
                       
@@ -430,37 +508,46 @@ export const HomeContent = observer(() => {
                         </div>
                         <div className="flex gap-2">
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv.org/abs/${result.paper_id}`, '_blank');
-                            }}
                           >
-                            Open Origin
+                            <a
+                              href={`https://arxiv.org/abs/${result.paper_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open Origin
+                            </a>
                           </Button>
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`, '_blank');
-                            }}
                           >
-                            Open Markdown
+                            <a
+                              href={`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open Markdown
+                            </a>
                           </Button>
                           <Button
+                            asChild
                             size="sm"
                             variant="outline"
                             className="text-xs px-3 py-1 h-auto"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`https://arxiv.org/pdf/${result.paper_id}`, '_blank');
-                            }}
                           >
-                            Open PDF
+                            <a
+                              href={`https://arxiv.org/pdf/${result.paper_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open PDF
+                            </a>
                           </Button>
                         </div>
                       </div>

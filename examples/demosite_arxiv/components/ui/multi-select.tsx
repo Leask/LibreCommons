@@ -6,7 +6,7 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import {
-  Command,
+  // Command,
   CommandGroup,
   CommandItem,
   CommandList,
@@ -37,7 +37,7 @@ const multiSelectVariants = cva(
 )
 
 interface MultiSelectProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof multiSelectVariants> {
   options: {
     value: string
@@ -54,7 +54,7 @@ interface MultiSelectProps
 }
 
 const MultiSelect = React.forwardRef<
-  HTMLButtonElement,
+  HTMLDivElement,
   MultiSelectProps
 >(
   (
@@ -64,18 +64,18 @@ const MultiSelect = React.forwardRef<
       variant,
       defaultValue = [],
       placeholder = "Select options",
-      animation = 0,
+      // animation = 0,
       maxCount = 3,
-      asChild = false,
+      // asChild = false,
       className,
-      ...props
+      // ...props
     },
     ref
   ) => {
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue)
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false)
-    const [isAnimating, setIsAnimating] = React.useState(false)
+    // const [isAnimating, setIsAnimating] = React.useState(false)
     const containerRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
@@ -100,18 +100,18 @@ const MultiSelect = React.forwardRef<
         };
     }, [isPopoverOpen]);
 
-    const handleInputKeyDown = (
-      event: React.KeyboardEvent<HTMLInputElement>
-    ) => {
-      if (event.key === "Enter") {
-        setIsPopoverOpen(true)
-      } else if (event.key === "Backspace" && !event.currentTarget.value) {
-        const newSelectedValues = [...selectedValues]
-        newSelectedValues.pop()
-        setSelectedValues(newSelectedValues)
-        onValueChange(newSelectedValues)
-      }
-    }
+    // const handleInputKeyDown = (
+    //   event: React.KeyboardEvent<HTMLInputElement>
+    // ) => {
+    //   if (event.key === "Enter") {
+    //     setIsPopoverOpen(true)
+    //   } else if (event.key === "Backspace" && !event.currentTarget.value) {
+    //     const newSelectedValues = [...selectedValues]
+    //     newSelectedValues.pop()
+    //     setSelectedValues(newSelectedValues)
+    //     onValueChange(newSelectedValues)
+    //   }
+    // }
 
     const toggleOption = (value: string) => {
       const newSelectedValues = selectedValues.includes(value)
@@ -140,6 +140,7 @@ const MultiSelect = React.forwardRef<
       <CommandPrimitive>
         <div className={cn("w-full relative", className)} ref={containerRef}>
           <div
+            ref={ref}
             className={cn(multiSelectVariants({ variant }), "cursor-pointer", "group")}
             onClick={handleTogglePopover}
           >
