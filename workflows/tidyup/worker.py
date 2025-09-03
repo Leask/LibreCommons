@@ -70,8 +70,9 @@ def arxiv_get_unprocessed_summary(ds):
         ts_arxiv_sections.introduction_text as introduction
         FROM {ds.get_table_name()}, ts_arxiv_sections
         WHERE ts_arxiv_sections.id = {ds.get_table_name()}.id
-        AND {ds.get_table_name()}.summary IS NULL LIMIT %s""",
-        (BATCH_SIZE,)
+        AND {ds.get_table_name()}.summary IS NULL AND id %% %s = %s
+        ORDER BY id ASC LIMIT %s""",
+        (worker_count, worker_order, BATCH_SIZE)
     )
     end_time = time.time()
     if debug:
