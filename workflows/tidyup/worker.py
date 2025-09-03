@@ -2,6 +2,7 @@ from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
 from lib.psql import batch_insert
+from lib.gpt import generate_by_ollama
 from lib.s3 import delete, download_file, get_url_by_key_hj_t01, put, upload_file, put_via_http, upload_file_via_http, delete_via_http
 from lib.utilitas import download as download_http
 from pathlib import Path
@@ -33,6 +34,50 @@ unprocessed_article_ids_condition = f"""
     AND article_ids_flat IS NULL
 """
 
+def generate_summary(title, abstract, introduction):
+    return generate_by_ollama(f"""
+    You are a helpful assistant that generates a summary of a research paper.
+    Try your best to keep all the important information, concepts, professional vocabulary, findings and conclusions in the summary.
+    YOU HAVE TO FOLLOW THE INSTRUCTIONS STRICTLY.
+    Be sure to RETURN THE SUMMARY ONLY in ABOUT 500 CHARACTERS, no question, no explanation, no other text.
+    Be sure to RETURN IN PURE TEXT, ONE SINGLE PARAGRAPH, NO TITLES, NO OTHER TEXT, NO MARKDOWN, NO CODE BLOCK, NO JSON, NO FORMATTING.
+    Here comes the title, abstract and introduction that you need to summarize:
+
+    Title:
+    {title.strip()}
+
+    Abstract:
+    {abstract.strip()}
+
+    Introduction:
+    {introduction.strip()}
+    """.strip())
+
+def count_unprocessed_summary(ds):
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()}
+        WHERE summary IS NULL"""
+    )[0]['count']
+
+def arxiv_get_unprocessed_summary(ds):
+    worker_count, worker_order, _ = heartbeat(
+        f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME_UNPACKED)
+    # worker_count, worker_order = 1, 0
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT {ds.get_table_name()}.id, {ds.get_table_name()}.title,
+        {ds.get_table_name()}.abstract,
+        ts_arxiv_sections.introduction_text as introduction
+        FROM {ds.get_table_name()}, ts_arxiv_sections
+        WHERE ts_arxiv_sections.id = {ds.get_table_name()}.id
+        AND {ds.get_table_name()}.summary IS NULL LIMIT %s""",
+        (BATCH_SIZE,)
+    )
+    end_time = time.time()
+    if debug:
+        print(
+            f'🔍 Time taken to get unprocessed summary: {end_time - begin_time} seconds')
+    return result
 
 def count_unprocessed_article_ids(ds):
     return ds.query(
@@ -54,7 +99,6 @@ def arxiv_count_unprocessed_publish_date(ds):
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
         WHERE pub_date_year_month IS NULL"""
     )[0]['count']
-
 
 # update view:
 # CREATE OR REPLACE VIEW ts_medpub_ready AS
@@ -223,6 +267,25 @@ def parse_MajorTopicYN(majorTopicYN):
     if majorTopicYN is None:
         return None
     return True if majorTopicYN == 'Y' else False
+
+
+def arxiv_parse_summary(ds, limit):
+    print('⚙️  Parsing summary...')
+    total_unprocessed_article = count_unprocessed_summary(ds)
+    print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
+    jobs = arxiv_get_unprocessed_summary(ds)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
+    while len(jobs) > 0:
+        for job in jobs:
+            job['summary'] = generate_summary(
+                job['title'], job['abstract'], job['introduction']
+            )
+            print(f"ID: {job['id']} => Summary: {job['summary']}")
+            ds.update_by_id(job['id'], {'summary': job['summary']})
+        pbar.update(len(jobs))
+        jobs = arxiv_get_unprocessed_summary(ds)
+    print('🎉 All Done!')
 
 
 def update_article_ids_flat(ds, meta_items):
@@ -508,6 +571,8 @@ def run(name, source=None, limit=0):
                     ds = init('arxiv_embed_section_text')
                     ds_target = init('arxiv_embed_section_text_srv')
                     return arxiv_parse_vector_sections(ds, ds_target, limit)
+                case 'summary':
+                    return arxiv_parse_summary(ds, limit)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
         case 'medpub':

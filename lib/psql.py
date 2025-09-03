@@ -342,6 +342,8 @@ def init(dataset):
                 #     build_threads = 4
                 #     spherical_centroids = false
                 # $$);
+                # alter table ts_arxiv add column summary TEXT DEFAULT NULL;
+                # create index ts_arxiv_summary_index on ts_arxiv (summary) WHERE summary IS NULL;
             ]
         case 'alpha' | 'pd12m':
             list_sql = [
