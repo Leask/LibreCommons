@@ -41,7 +41,7 @@ def generate_by_ollama(messages, json=False, model=OLLAMA_MODEL_NAME, api_base=O
             messages=messages,
             response_format=response_format,
         )
-        return response.choices[0].message.content.replace('<start_of_turn>', '').replace('</end_of_turn>', '').strip()
+        return response.choices[0].message.content.replace('<start_of_turn>', '').replace('<end_of_turn>', '').replace('</start_of_turn>', '').replace('</end_of_turn>', '').strip()
     except Exception as e:
         print(f"Ollama API error: {e}")
         print(f"Make sure Ollama is running at {api_base}")
