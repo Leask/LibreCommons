@@ -38,9 +38,11 @@ def generate_summary(title, abstract, introduction):
     return generate_by_ollama(f"""
     You are a helpful assistant that generates a summary of a research paper.
     Try your best to keep all the important information, concepts, professional vocabulary, findings and conclusions in the summary.
+    Focus on conveying the most critical information within the limited word count, avoiding unnecessary verbosity.
+    Include all essential details as comprehensively as possible within the word limit.
     YOU HAVE TO FOLLOW THE INSTRUCTIONS STRICTLY.
     Be sure to RETURN THE SUMMARY ONLY in ABOUT 500 CHARACTERS, no question, no explanation, no other text.
-    Be sure to RETURN IN PURE TEXT, ONE SINGLE PARAGRAPH, NO TITLES, NO OTHER TEXT, NO MARKDOWN, NO CODE BLOCK, NO JSON, NO FORMATTING.
+    Be sure to RETURN IN PURE TEXT, ONE SINGLE PARAGRAPH, NO TITLES, NO OTHER TEXT, NO MARKDOWN, NO MATH FORMULAS, NO CODE BLOCK, NO JSON, NO FORMATTING, NO EMOJIS.
     Here comes the title, abstract and introduction that you need to summarize:
 
     Title:
@@ -70,8 +72,9 @@ def arxiv_get_unprocessed_summary(ds):
         ts_arxiv_sections.introduction_text as introduction
         FROM {ds.get_table_name()}, ts_arxiv_sections
         WHERE ts_arxiv_sections.id = {ds.get_table_name()}.id
-        AND {ds.get_table_name()}.summary IS NULL AND id %% %s = %s
-        ORDER BY id ASC LIMIT %s""",
+        AND {ds.get_table_name()}.summary IS NULL
+        AND {ds.get_table_name()}.id %% %s = %s
+        ORDER BY {ds.get_table_name()}.id ASC LIMIT %s""",
         (worker_count, worker_order, BATCH_SIZE)
     )
     end_time = time.time()
