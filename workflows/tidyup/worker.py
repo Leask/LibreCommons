@@ -576,6 +576,7 @@ def run(name, source=None, limit=0):
                     ds_target = init('arxiv_embed_section_text_srv')
                     return arxiv_parse_vector_sections(ds, ds_target, limit)
                 case 'summary':
+                    print('⚠️ Remember to pull the model `ollama pull gemma3:27b` on your own Ollama server.')
                     return arxiv_parse_summary(ds, limit)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
