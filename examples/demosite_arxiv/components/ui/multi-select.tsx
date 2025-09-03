@@ -70,7 +70,7 @@ const MultiSelect = React.forwardRef<
       className,
       // ...props
     },
-    // ref
+    ref
   ) => {
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue)
@@ -140,6 +140,7 @@ const MultiSelect = React.forwardRef<
       <CommandPrimitive>
         <div className={cn("w-full relative", className)} ref={containerRef}>
           <div
+            ref={ref}
             className={cn(multiSelectVariants({ variant }), "cursor-pointer", "group")}
             onClick={handleTogglePopover}
           >
