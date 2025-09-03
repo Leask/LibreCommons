@@ -7,7 +7,7 @@ from fastmcp import FastMCP
 from pydantic import BaseModel
 from typing import List, Union, Dict
 import handler
-
+import json
 
 class TextRequest(BaseModel):
     query: str
