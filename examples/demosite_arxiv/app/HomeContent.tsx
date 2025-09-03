@@ -99,7 +99,7 @@ export const HomeContent = observer(() => {
     },
     get sortedResults() {
       const arr = [...this.results]
-      const byNum = (v: any) => (typeof v === 'number' ? v : Number(v) || 0)
+      const byNum = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
       if (this.sortOrder === 'date') {
         return arr.sort((a, b) => {
           const bd = byNum(b.pub_date_year_month)
@@ -183,14 +183,14 @@ export const HomeContent = observer(() => {
 
       try {
         this.date_range_start = startDate ? new Date(startDate + '-01') : undefined;
-      } catch (e) {
+      } catch {
         console.warn('Invalid start date in URL:', startDate);
         this.date_range_start = undefined;
       }
 
       try {
         this.date_range_end = endDate ? new Date(endDate + '-01') : undefined;
-      } catch (e) {
+      } catch {
         console.warn('Invalid end date in URL:', endDate);
         this.date_range_end = undefined;
       }
@@ -378,7 +378,7 @@ export const HomeContent = observer(() => {
               </div>
               <div className="flex items-center gap-2">
                 <label className="text-sm font-medium text-foreground">Sort by:</label>
-                <Select value={store.sortOrder} onValueChange={(val) => store.setSortOrder(val as any)}>
+                <Select value={store.sortOrder} onValueChange={(val) => store.setSortOrder(val as 'relevance' | 'date' | 'citations')}>
                   <SelectTrigger className="w-40">
                     <SelectValue placeholder="Relevance" />
                   </SelectTrigger>

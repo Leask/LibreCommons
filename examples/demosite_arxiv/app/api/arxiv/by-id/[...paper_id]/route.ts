@@ -25,7 +25,7 @@ export async function GET(
     })
     if (res.ok) {
       const data = await res.json()
-      const paper = (data as any)?.paper || null
+      const paper = (data as { paper?: unknown })?.paper || null
       if (paper) {
         return NextResponse.json({ paper })
       }
@@ -35,7 +35,7 @@ export async function GET(
     const tryBodies = [
       { query: id, options: { refine_query: false, rerank: false, vector_weight: 0, bm25_weight: 1 }, max_results: 10 },
       { query: id, options: { search_type: 'all' }, max_results: 25 },
-    ] as any[]
+    ] as Array<{ query: string; options: Record<string, unknown>; max_results: number }>
 
     for (const body of tryBodies) {
       const sres = await fetch(`${base}/api/v1/arxiv/query`, {
@@ -45,7 +45,7 @@ export async function GET(
       })
       if (!sres.ok) continue
       const sdata = await sres.json().catch(() => null)
-      const papers: any[] = sdata?.papers || []
+      const papers: Array<{ paper_id?: string }> = sdata?.papers || []
       if (!papers.length) continue
       const exact = papers.find((p) => p?.paper_id === id)
       const byNorm = papers.find((p) => normalizeId(p?.paper_id || '') === normalizeId(id))
@@ -76,7 +76,7 @@ export async function GET(
 
     // Not found across strategies
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  } catch (e) {
+  } catch {
     return NextResponse.json({ error: 'Upstream error' }, { status: 502 })
   }
 }

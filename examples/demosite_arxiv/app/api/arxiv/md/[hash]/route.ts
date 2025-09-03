@@ -23,7 +23,7 @@ export async function GET(
       status: 200,
       headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
     })
-  } catch (e) {
+  } catch {
     return new NextResponse('Upstream error', { status: 502 })
   }
 }

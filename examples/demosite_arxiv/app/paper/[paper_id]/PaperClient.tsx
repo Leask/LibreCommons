@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { CardContent } from '@/components/ui/card'
 
@@ -12,9 +12,9 @@ type Paper = {
   abstract?: string
 }
 
-function normalizeId(id: string) {
-  return id.replace(/v\d+$/i, '')
-}
+// function normalizeId(id: string) {
+//   return id.replace(/v\d+$/i, '')
+// }
 
 export default function PaperClient({ paper_id }: { paper_id: string }) {
   const [paper, setPaper] = useState<Paper | null>(null)
@@ -49,8 +49,8 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
             if (!cancelled) setMarkdown(text)
           }
         }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message || 'Failed to load paper')
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load paper')
       } finally {
         if (!cancelled) setLoading(false)
       }
