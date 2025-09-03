@@ -403,25 +403,28 @@ if __name__ == "__main__":
             description='Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.',
             tags=['arxiv', 'papers', 'query'],
             examples=['CUDA', 'AI', 'LLM'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["query_arxiv_papers"]
+            input_modes=['application/json'],
+            metadata={
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "skill_id": {
+                            "type": "string",
+                            "description": "The skill identifier",
+                            "enum": ["query_arxiv_papers"]
+                        },
+                        "topic": {
+                            "type": "string",
+                            "description": "The research topic or keywords to search for papers"
+                        },
+                        "max_results": {
+                            "type": "integer",
+                            "description": "The maximum number of results to return"
+                        }
                     },
-                    "topic": {
-                        "type": "string",
-                        "description": "The research topic or keywords to search for papers"
-                    },
-                    "max_results": {
-                        "type": "integer",
-                        "description": "The maximum number of results to return"
-                    }
+                    "required": ["skill_id", "topic"]
                 },
-                "required": ["skill_id", "topic"]
-            }
+            },
         )
         skill_2 = AgentSkill(
             id='get_arxiv_paper_meta',
@@ -429,21 +432,24 @@ if __name__ == "__main__":
             description='Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.',
             tags=['arxiv', 'papers', 'get', 'metadata'],
             examples=['2506.08330'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["get_arxiv_paper_meta"]
+            input_modes=['application/json'],
+            metadata={
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "skill_id": {
+                            "type": "string",
+                            "description": "The skill identifier",
+                            "enum": ["get_arxiv_paper_meta"]
+                        },
+                        "paper_id": {
+                            "type": "string",
+                            "description": "The ArXiv paper ID (e.g., 2506.08330)"
+                        }
                     },
-                    "paper_id": {
-                        "type": "string",
-                        "description": "The ArXiv paper ID (e.g., 2506.08330)"
-                    }
+                    "required": ["skill_id", "paper_id"]
                 },
-                "required": ["skill_id", "paper_id"]
-            }
+            },
         )
         skill_3 = AgentSkill(
             id='get_arxiv_paper_markdown',
@@ -451,21 +457,24 @@ if __name__ == "__main__":
             description='Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.',
             tags=['arxiv', 'papers', 'get', 'markdown'],
             examples=['185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["get_arxiv_paper_markdown"]
+            input_modes=['application/json'],
+            metadata={
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "skill_id": {
+                            "type": "string",
+                            "description": "The skill identifier",
+                            "enum": ["get_arxiv_paper_markdown"]
+                        },
+                        "paper_hash": {
+                            "type": "string",
+                            "description": "The hash value of the paper (64 character hex string)"
+                        }
                     },
-                    "paper_hash": {
-                        "type": "string",
-                        "description": "The hash value of the paper (64 character hex string)"
-                    }
+                    "required": ["skill_id", "paper_hash"]
                 },
-                "required": ["skill_id", "paper_hash"]
-            }
+            },
         )
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]
@@ -475,8 +484,8 @@ if __name__ == "__main__":
             description='Query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown',
             url=a2a_card_url,
             version='1.0.0',
-            default_input_modes=['text', 'json'],  # 只支持JSON输入，符合input_schema定义
-            default_output_modes=['json', 'markdown'],
+            default_input_modes=['application/json'],
+            default_output_modes=['application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill_1, skill_2, skill_3],
             # Only the basic skill for the public card:

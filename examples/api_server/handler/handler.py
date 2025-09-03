@@ -932,33 +932,28 @@ class ArxivAgent:
     """Arxiv Agent."""
 
     async def invoke(self, context: RequestContext) -> list:
-        # Parse JSON input from context
         input_data = {}
         for part in context.message.parts:
-            if part.root.kind == "json":
-                try:
-                    input_data = part.root.json
-                except Exception as e:
-                    return [{"data": {"error": f"Invalid JSON input: {e}"}, "kind": "data"}]
+            if part.root.kind == "data":
+                input_data = part.root.data
+                break
             elif part.root.kind == "text":
-                # Fallback: try to parse text as JSON
                 try:
                     import json
                     input_data = json.loads(part.root.text)
-                except json.JSONDecodeError:
+                    break
+                except Exception:
                     return [{"data": {"error": "Input must be valid JSON format"}, "kind": "data"}]
 
         if not input_data:
             return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
 
-        # Get the skill id from JSON input
         skill_id = input_data.get('skill_id')
         if not skill_id:
             return [{"data": {"error": "Missing required field: skill_id"}, "kind": "data"}]
 
         try:
             if skill_id == 'query_arxiv_papers':
-                # Execute arxiv paper search
                 topic = input_data.get('topic', '').strip()
                 if not topic:
                     return [{"data": {"error": "Missing required field: topic"}, "kind": "data"}]
@@ -966,7 +961,6 @@ class ArxivAgent:
                 return [{"data": {"papers": result}, "kind": "data"}]
 
             elif skill_id == 'get_arxiv_paper_meta':
-                # Execute arxiv paper metadata retrieval
                 paper_id = input_data.get('paper_id', '').strip()
                 if not paper_id:
                     return [{"data": {"error": "Missing required field: paper_id"}, "kind": "data"}]
@@ -977,7 +971,6 @@ class ArxivAgent:
                 }]
 
             elif skill_id == 'get_arxiv_paper_markdown':
-                # Execute arxiv paper markdown retrieval
                 paper_hash = input_data.get('paper_hash', '').strip()
                 if not paper_hash:
                     return [{"data": {"error": "Missing required field: paper_hash"}, "kind": "data"}]
@@ -986,10 +979,8 @@ class ArxivAgent:
                     "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
                     "kind": "data"
                 }]
-
             else:
                 return [{"data": {"error": f"Unknown skill ID: {skill_id}"}, "kind": "data"}]
-
         except Exception as e:
             return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 # --8<-- [end:HelloWorldAgent]

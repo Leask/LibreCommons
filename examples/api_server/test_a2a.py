@@ -26,8 +26,8 @@ async def main() -> None:
 
     # --8<-- [start:A2ACardResolver]
 
-    # base_url = 'http://localhost:8083'
-    base_url = 'https://arxiv-a2a.kalos.art/'
+    base_url = 'http://localhost:8083'
+    # base_url = 'https://arxiv-a2a.kalos.art/'
 
     # timeout for 5 minutes
     timeout = httpx.Timeout(300.0)
@@ -86,10 +86,10 @@ async def main() -> None:
             'message': {
                 'role': 'user',
                 'parts': [
-                    {'kind': 'text', 'text': json.dumps({
+                    {'kind': 'data', 'data': {
                         'skill_id': 'query_arxiv_papers',
                         'topic': 'CUDA'
-                    })}
+                    }}
                 ],
                 'messageId': uuid4().hex,
             },
@@ -129,10 +129,10 @@ async def main() -> None:
             'message': {
                 'role': 'user',
                 'parts': [
-                    {'kind': 'text', 'text': json.dumps({
+                    {'kind': 'data', 'data': {
                         'skill_id': 'get_arxiv_paper_meta',
                         'paper_id': '2506.08330'
-                    })}
+                    }}
                 ],
                 'messageId': uuid4().hex,
             },
@@ -157,10 +157,10 @@ async def main() -> None:
             'message': {
                 'role': 'user',
                 'parts': [
-                    {'kind': 'text', 'text': json.dumps({
+                    {'kind': 'data', 'data': {
                         'skill_id': 'get_arxiv_paper_markdown',
                         'paper_hash': '185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'
-                    })}
+                    }}
                 ],
                 'messageId': uuid4().hex,
             },

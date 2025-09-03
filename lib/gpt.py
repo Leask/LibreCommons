@@ -3,7 +3,7 @@ import os
 import requests
 
 GPT_MODEL_NAME = os.getenv('GPT_MODEL') or 'gpt-5'
-OLLAMA_MODEL_NAME = os.getenv('OLLAMA_MODEL') or 'gemma3:27b'
+OLLAMA_MODEL_NAME = os.getenv('OLLAMA_MODEL') or 'gemma3:12b-it-qat' #'gemma3:27b'
 GPT_API_KEY = os.getenv('GPT_API_KEY') or ''
 OLLAMA_API_BASE = f"{os.getenv('OLLAMA_API_BASE') or 'http://localhost:11434'}/v1"
 
@@ -41,7 +41,7 @@ def generate_by_ollama(messages, json=False, model=OLLAMA_MODEL_NAME, api_base=O
             messages=messages,
             response_format=response_format,
         )
-        return response.choices[0].message.content
+        return response.choices[0].message.content.replace('<start_of_turn>', '').replace('</end_of_turn>', '').strip()
     except Exception as e:
         print(f"Ollama API error: {e}")
         print(f"Make sure Ollama is running at {api_base}")
