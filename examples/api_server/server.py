@@ -404,26 +404,24 @@ if __name__ == "__main__":
             tags=['arxiv', 'papers', 'query'],
             examples=['CUDA', 'AI', 'LLM'],
             input_modes=['application/json'],
-            metadata={
-                "input_schema": {
-                    "type": "object",
-                    "properties": {
-                        "skill_id": {
-                            "type": "string",
-                            "description": "The skill identifier",
-                            "enum": ["query_arxiv_papers"]
-                        },
-                        "topic": {
-                            "type": "string",
-                            "description": "The research topic or keywords to search for papers"
-                        },
-                        "max_results": {
-                            "type": "integer",
-                            "description": "The maximum number of results to return"
-                        }
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["query_arxiv_papers"]
                     },
-                    "required": ["skill_id", "topic"]
+                    "topic": {
+                        "type": "string",
+                        "description": "The research topic or keywords to search for papers"
+                    },
+                    "max_results": {
+                        "type": "integer",
+                        "description": "The maximum number of results to return"
+                    }
                 },
+                "required": ["skill_id", "topic"]
             },
         )
         skill_2 = AgentSkill(
@@ -433,22 +431,20 @@ if __name__ == "__main__":
             tags=['arxiv', 'papers', 'get', 'metadata'],
             examples=['2506.08330'],
             input_modes=['application/json'],
-            metadata={
-                "input_schema": {
-                    "type": "object",
-                    "properties": {
-                        "skill_id": {
-                            "type": "string",
-                            "description": "The skill identifier",
-                            "enum": ["get_arxiv_paper_meta"]
-                        },
-                        "paper_id": {
-                            "type": "string",
-                            "description": "The ArXiv paper ID (e.g., 2506.08330)"
-                        }
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["get_arxiv_paper_meta"]
                     },
-                    "required": ["skill_id", "paper_id"]
+                    "paper_id": {
+                        "type": "string",
+                        "description": "The ArXiv paper ID (e.g., 2506.08330)"
+                    }
                 },
+                "required": ["skill_id", "paper_id"]
             },
         )
         skill_3 = AgentSkill(
@@ -458,22 +454,20 @@ if __name__ == "__main__":
             tags=['arxiv', 'papers', 'get', 'markdown'],
             examples=['185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'],
             input_modes=['application/json'],
-            metadata={
-                "input_schema": {
-                    "type": "object",
-                    "properties": {
-                        "skill_id": {
-                            "type": "string",
-                            "description": "The skill identifier",
-                            "enum": ["get_arxiv_paper_markdown"]
-                        },
-                        "paper_hash": {
-                            "type": "string",
-                            "description": "The hash value of the paper (64 character hex string)"
-                        }
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "skill_id": {
+                        "type": "string",
+                        "description": "The skill identifier",
+                        "enum": ["get_arxiv_paper_markdown"]
                     },
-                    "required": ["skill_id", "paper_hash"]
+                    "paper_hash": {
+                        "type": "string",
+                        "description": "The hash value of the paper (64 character hex string)"
+                    }
                 },
+                "required": ["skill_id", "paper_hash"]
             },
         )
         # --8<-- [end:AgentSkill]
