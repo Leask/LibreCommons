@@ -5,7 +5,7 @@ import requests
 GPT_MODEL_NAME = os.getenv('GPT_MODEL') or 'gpt-5'
 OLLAMA_MODEL_NAME = os.getenv('OLLAMA_MODEL') or 'gemma3:27b'
 GPT_API_KEY = os.getenv('GPT_API_KEY') or ''
-OLLAMA_API_BASE = f'{os.getenv('OLLAMA_API_BASE') or 'http://localhost:11434'}/v1'
+OLLAMA_API_BASE = f"{os.getenv('OLLAMA_API_BASE') or 'http://localhost:11434'}/v1"
 
 gpt_client = None
 ollama_client = None
@@ -29,7 +29,7 @@ def generate_by_ollama(messages, json=False, model=OLLAMA_MODEL_NAME, api_base=O
     global ollama_client
     if not ollama_client:
         ollama_client = OpenAI(
-            api_key='',
+            api_key=None,  # Ollama typically doesn't require an API key
             base_url=api_base,
         )
     if isinstance(messages, str):
