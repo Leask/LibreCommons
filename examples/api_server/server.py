@@ -402,73 +402,85 @@ if __name__ == "__main__":
             name='Query arxiv papers',
             description='Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.',
             tags=['arxiv', 'papers', 'query'],
-            examples=['CUDA', 'AI', 'LLM'],
+            examples=[json.dumps({"data": {
+                "skill_id": "query_arxiv_papers", "topic": "CUDA", "max_results": 10
+            }})],
             input_modes=['application/json'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["query_arxiv_papers"]
-                    },
-                    "topic": {
-                        "type": "string",
-                        "description": "The research topic or keywords to search for papers"
-                    },
-                    "max_results": {
-                        "type": "integer",
-                        "description": "The maximum number of results to return"
-                    }
-                },
-                "required": ["skill_id", "topic"]
-            },
+            # metadata={
+            #     "input_schema": {
+            #         "type": "object",
+            #         "properties": {
+            #             "skill_id": {
+            #                 "type": "string",
+            #                 "description": "The skill identifier",
+            #                 "enum": ["query_arxiv_papers"]
+            #             },
+            #             "topic": {
+            #                 "type": "string",
+            #                 "description": "The research topic or keywords to search for papers"
+            #             },
+            #             "max_results": {
+            #                 "type": "integer",
+            #                 "description": "The maximum number of results to return"
+            #             }
+            #         },
+            #         "required": ["skill_id", "topic"]
+            #     },
+            # },
         )
         skill_2 = AgentSkill(
             id='get_arxiv_paper_meta',
             name='Get arxiv paper metadata',
             description='Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.',
             tags=['arxiv', 'papers', 'get', 'metadata'],
-            examples=['2506.08330'],
+            examples=[json.dumps({"data": {
+                "skill_id": "get_arxiv_paper_meta", "paper_id": "2506.08330"
+            }})],
             input_modes=['application/json'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["get_arxiv_paper_meta"]
-                    },
-                    "paper_id": {
-                        "type": "string",
-                        "description": "The ArXiv paper ID (e.g., 2506.08330)"
-                    }
-                },
-                "required": ["skill_id", "paper_id"]
-            },
+            # metadata={
+            #     "input_schema": {
+            #         "type": "object",
+            #         "properties": {
+            #             "skill_id": {
+            #                 "type": "string",
+            #                 "description": "The skill identifier",
+            #                 "enum": ["get_arxiv_paper_meta"]
+            #             },
+            #             "paper_id": {
+            #                 "type": "string",
+            #                 "description": "The ArXiv paper ID (e.g., 2506.08330)"
+            #             }
+            #         },
+            #         "required": ["skill_id", "paper_id"]
+            #     },
+            # },
         )
         skill_3 = AgentSkill(
             id='get_arxiv_paper_markdown',
             name='Get arxiv paper markdown',
             description='Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.',
             tags=['arxiv', 'papers', 'get', 'markdown'],
-            examples=['185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'],
+            examples=[json.dumps({"data": {
+                "skill_id": "get_arxiv_paper_markdown", "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
+            }})],
             input_modes=['application/json'],
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "skill_id": {
-                        "type": "string",
-                        "description": "The skill identifier",
-                        "enum": ["get_arxiv_paper_markdown"]
-                    },
-                    "paper_hash": {
-                        "type": "string",
-                        "description": "The hash value of the paper (64 character hex string)"
-                    }
-                },
-                "required": ["skill_id", "paper_hash"]
-            },
+            # metadata={
+            #     "input_schema": {
+            #         "type": "object",
+            #         "properties": {
+            #             "skill_id": {
+            #                 "type": "string",
+            #                 "description": "The skill identifier",
+            #                 "enum": ["get_arxiv_paper_markdown"]
+            #             },
+            #             "paper_hash": {
+            #                 "type": "string",
+            #                 "description": "The hash value of the paper (64 character hex string)"
+            #             }
+            #         },
+            #         "required": ["skill_id", "paper_hash"]
+            #     },
+            # },
         )
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]
