@@ -33,7 +33,7 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
         setMarkdown(null)
 
         // Use internal ID resolver API for robust matching
-        const res = await fetch(`/api/arxiv/by-id/${encodeURIComponent(paper_id)}`)
+        const res = await fetch(`/api/arxiv/by-id/${paper_id.split('/').map(encodeURIComponent).join('/')}`)
         if (!res.ok) throw new Error('Paper not found by ID')
         const data = await res.json()
         const chosen: Paper | null = data?.paper || null
