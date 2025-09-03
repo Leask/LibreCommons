@@ -78,6 +78,7 @@ export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [expandedAbstracts, setExpandedAbstracts] = useState<Set<string>>(new Set());
 
   const store = useLocalObservable(() => ({
     // 状态
@@ -421,7 +422,28 @@ export const HomeContent = observer(() => {
                         </div>
                       </div>
                       
-                      <div className="prose prose-sm max-w-none text-muted-foreground line-clamp-3 mb-4 flex-grow">
+                      <div
+                        className={`prose prose-sm max-w-none text-muted-foreground mb-4 flex-grow ${
+                          expandedAbstracts.has(result.paper_id || result.hash) ? '' : 'line-clamp-3'
+                        }`}
+                        onClick={(e) => {
+                          // Ignore clicks on interactive elements inside markdown
+                          if ((e.target as HTMLElement)?.closest('a,button')) return;
+                          // Do not toggle when user is selecting text
+                          const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+                          if (sel && sel.toString().trim().length > 0) return;
+                          const key = result.paper_id || result.hash;
+                          setExpandedAbstracts((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(key)) next.delete(key); else next.add(key);
+                            return next;
+                          });
+                        }}
+                        role="button"
+                        aria-expanded={expandedAbstracts.has(result.paper_id || result.hash)}
+                        title={expandedAbstracts.has(result.paper_id || result.hash) ? 'Collapse abstract' : 'Expand abstract'}
+                        style={{ cursor: 'pointer' }}
+                      >
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
                       
