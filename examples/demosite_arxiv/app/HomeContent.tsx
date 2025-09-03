@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ReactMarkdown from 'react-markdown';
+import { NavTabs } from '@/components/layout/NavTabs';
+import { TimeWindowToggle } from '@/components/ui/time-window-toggle';
 
 
 interface SearchResult {
@@ -38,7 +40,7 @@ interface SearchResult {
 }
 
 import { DatePicker } from '@/components/ui/date-picker';
-import { format } from 'date-fns';
+import { addDays, format } from 'date-fns';
 import { MultiSelect } from "@/components/ui/multi-select";
 import { categoryOptions } from '@/lib/arxivCategories';
 
@@ -92,6 +94,16 @@ export const HomeContent = observer(() => {
     date_range_end: undefined as Date | undefined,
     categories: [] as string[],
     sortOrder: 'relevance' as 'relevance' | 'date' | 'citations',
+    // feed state
+    feedTab: 'most' as 'most' | 'top',
+    feedWindow: 'week' as 'day' | '3d' | 'week' | 'month',
+    feedResults: [] as SearchResult[],
+    feedOffset: 0,
+    feedLimit: 20,
+    feedTotal: 0,
+    feedLoading: false,
+    feedHasMore: true,
+    windowFilterEnabled: false,
 
     // 计算属性
     get isLoading() {
@@ -146,6 +158,29 @@ export const HomeContent = observer(() => {
     setSortOrder(order: 'relevance' | 'date' | 'citations') {
       this.sortOrder = order;
     },
+    clearSearch() {
+      this.searchText = ''
+      this.results = []
+      this.hasSearched = false
+    },
+    setFeedTab(tab: 'most' | 'top') {
+      this.feedTab = tab
+      this.updateURL()
+    },
+    setFeedWindow(win: 'day' | '3d' | 'week' | 'month') {
+      this.feedWindow = win
+      this.updateURL()
+    },
+    applyWindowToDates() {
+      const now = new Date()
+      let start = new Date()
+      if (this.feedWindow === 'day') start = addDays(now, -1)
+      else if (this.feedWindow === '3d') start = addDays(now, -3)
+      else if (this.feedWindow === 'week') start = addDays(now, -7)
+      else if (this.feedWindow === 'month') start = addDays(now, -30)
+      this.setDateRangeStart(start)
+      this.setDateRangeEnd(now)
+    },
 
     // URL synchronization methods
     updateURL() {
@@ -154,17 +189,22 @@ export const HomeContent = observer(() => {
       if (this.searchText.trim()) {
         params.set('q', this.searchText);
       }
+      // When not searching, encode feed state
+      if (!this.searchText.trim()) {
+        params.set('tab', this.feedTab)
+        params.set('window', this.feedWindow)
+      }
       
       if (this.categories.length > 0) {
         params.set('categories', this.categories.join(','));
       }
       
       if (this.date_range_start) {
-        params.set('start', format(this.date_range_start, 'yyyy-MM'));
+        // encode day-level precision when present
+        params.set('start', format(this.date_range_start, 'yyyy-MM-dd'));
       }
-      
       if (this.date_range_end) {
-        params.set('end', format(this.date_range_end, 'yyyy-MM'));
+        params.set('end', format(this.date_range_end, 'yyyy-MM-dd'));
       }
       
       const newUrl = params.toString() ? `?${params.toString()}` : '/';
@@ -177,31 +217,45 @@ export const HomeContent = observer(() => {
       const categories = params.get('categories');
       const startDate = params.get('start');
       const endDate = params.get('end');
+      const tab = params.get('tab') as 'most' | 'top' | null
+      const win = params.get('window') as 'day' | '3d' | 'week' | 'month' | null
 
       this.searchText = query || '';
       this.categories = categories ? categories.split(',').filter(Boolean) : [];
+      if (tab === 'most' || tab === 'top') this.feedTab = tab
+      if (win === 'day' || win === '3d' || win === 'week' || win === 'month') this.feedWindow = win
 
       try {
-        this.date_range_start = startDate ? new Date(startDate + '-01') : undefined;
+        if (startDate) {
+          // Support both yyyy-MM and yyyy-MM-dd
+          this.date_range_start = new Date(startDate.length === 7 ? startDate + '-01' : startDate);
+        } else {
+          this.date_range_start = undefined;
+        }
       } catch {
         console.warn('Invalid start date in URL:', startDate);
         this.date_range_start = undefined;
       }
 
       try {
-        this.date_range_end = endDate ? new Date(endDate + '-01') : undefined;
+        if (endDate) {
+          this.date_range_end = new Date(endDate.length === 7 ? endDate + '-01' : endDate);
+        } else {
+          this.date_range_end = undefined;
+        }
       } catch {
         console.warn('Invalid end date in URL:', endDate);
         this.date_range_end = undefined;
       }
+      this.windowFilterEnabled = Boolean(startDate || endDate)
       
-      // If there are search parameters, trigger a search
+      // If there are search parameters, trigger a search; else load feed
       if (query || categories || startDate || endDate) {
         this.handleTextSearch();
       } else {
-        // Clear results if there are no search parameters
         this.results = [];
         this.hasSearched = false;
+        this.loadFeed(true);
       }
     },
 
@@ -213,6 +267,10 @@ export const HomeContent = observer(() => {
         this.error = null;
         this.results = [];
         this.hasSearched = true;
+        // If user enabled window filter but dates are not set (e.g., selected before searching), apply it now
+        if (this.windowFilterEnabled && (!this.date_range_start || !this.date_range_end)) {
+          this.applyWindowToDates()
+        }
 
         const body: {
           max_results: number;
@@ -233,10 +291,10 @@ export const HomeContent = observer(() => {
         }
 
         if (this.date_range_start) {
-          body.options.date_range_start = format(this.date_range_start, 'yyyyMM');
+          body.options.date_range_start = format(this.date_range_start, 'yyyyMMdd');
         }
         if (this.date_range_end) {
-          body.options.date_range_end = format(this.date_range_end, 'yyyyMM');
+          body.options.date_range_end = format(this.date_range_end, 'yyyyMMdd');
         }
 
         const response = await fetch('/api/arxiv/search', {
@@ -261,6 +319,44 @@ export const HomeContent = observer(() => {
         this.textSearchLoading = false;
       }
     },
+    async loadFeed(reset = false) {
+      if (this.feedLoading) return
+      try {
+        this.feedLoading = true
+        this.error = null
+        if (reset) {
+          this.feedResults = []
+          this.feedOffset = 0
+          this.feedHasMore = true
+        }
+        const res = await fetch('/api/arxiv/feed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            feed: this.feedTab,
+            window: this.feedWindow,
+            categories: this.categories,
+            offset: this.feedOffset,
+            limit: this.feedLimit,
+          })
+        })
+        if (!res.ok) throw new Error(`Feed failed: ${res.status}`)
+        const data = await res.json()
+        const items: SearchResult[] = data?.papers || []
+        this.feedResults = this.feedResults.concat(items)
+        const nextOffset = typeof data?.nextOffset === 'number' ? data.nextOffset : null
+        if (nextOffset === null) {
+          this.feedHasMore = false
+        } else {
+          this.feedOffset = nextOffset
+        }
+      } catch (e) {
+        console.error(e)
+        this.error = e instanceof Error ? e.message : 'Failed to load feed'
+      } finally {
+        this.feedLoading = false
+      }
+    }
   }));
 
   useEffect(() => {
@@ -273,7 +369,13 @@ export const HomeContent = observer(() => {
 
   // Handle text search by updating URL only
   const startNewTextSearch = () => {
+    // If the user interacted with the window controls, apply them to search
+    if (store.windowFilterEnabled) {
+      store.applyWindowToDates()
+    }
     store.updateURL();
+    // Proactively run search for immediate feedback
+    store.handleTextSearch();
   };
 
   // Listen for URL changes and trigger search
@@ -289,6 +391,22 @@ export const HomeContent = observer(() => {
       window.removeEventListener('popstate', handleURLChange);
     };
   }, []);
+
+  // Infinite scroll for feed mode
+  const [feedSentinel, setFeedSentinel] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!feedSentinel) return
+    const obs = new IntersectionObserver((entries) => {
+      const first = entries[0]
+      if (first?.isIntersecting) {
+        if (!store.searchText && store.feedHasMore && !store.feedLoading) {
+          store.loadFeed(false)
+        }
+      }
+    }, { rootMargin: '150px' })
+    obs.observe(feedSentinel)
+    return () => obs.disconnect()
+  }, [feedSentinel, store])
 
 
 
@@ -392,6 +510,45 @@ export const HomeContent = observer(() => {
             </div>
           </Card>
 
+          {/* Global tabs and window controls (always visible) */}
+          <div className="flex items-center justify-between -mt-8 mb-4 px-2">
+            <NavTabs
+              value={store.feedTab}
+              onChange={(v) => {
+                // Switch to feed view when user clicks a tab
+                store.clearSearch()
+                store.setFeedTab(v)
+                store.loadFeed(true)
+              }}
+            />
+            <TimeWindowToggle
+              value={store.feedWindow}
+              onChange={(v) => {
+                // If searching, treat time window as a date filter and re-run search
+                if (store.searchText || store.hasSearched) {
+                  const now = new Date()
+                  let start = new Date()
+                  // derive start by window
+                  if (v === 'day') start = addDays(now, -1)
+                  else if (v === '3d') start = addDays(now, -3)
+                  else if (v === 'week') start = addDays(now, -7)
+                  else if (v === 'month') start = addDays(now, -30)
+                  store.setDateRangeStart(start)
+                  store.setDateRangeEnd(now)
+                  store.setFeedWindow(v)
+                  store.windowFilterEnabled = true
+                  store.updateURL()
+                  store.handleTextSearch()
+                } else {
+                  // No active search: update feed window
+                  store.setFeedWindow(v)
+                  store.windowFilterEnabled = true
+                  store.loadFeed(true)
+                }
+              }}
+            />
+          </div>
+
           {/* Loading Spinner */}
           {store.isLoading && (
             <div className="flex flex-col items-center justify-center gap-4" style={{ minHeight: "calc(100vh - 500px)", maxHeight: "60vh" }}>
@@ -415,7 +572,7 @@ export const HomeContent = observer(() => {
             </Card>
           )}
 
-          {/* Results Section with placeholder height when no results */}
+          {/* Search Results Section with placeholder height when no results */}
           {!store.isLoading && !store.results.length && store.hasSearched && (
             <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground" style={{ minHeight: "calc(100vh - 500px)", maxHeight: "60vh" }}>
               <div className="w-16 h-16 rounded-full bg-muted/20 flex items-center justify-center">
@@ -426,7 +583,7 @@ export const HomeContent = observer(() => {
             </div>
           )}
 
-          {/* Results Section */}
+          {/* Search Results Section */}
           {store.results.length > 0 && (
             <div className="space-y-8">
               <div className="flex items-center gap-3">
@@ -560,6 +717,63 @@ export const HomeContent = observer(() => {
                   </Card>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Feed Mode (no q in URL) */}
+          {!store.searchText && !store.hasSearched && (
+            <div className="space-y-6">
+              <div className="grid gap-6">
+                {store.feedResults.map((result, index) => (
+                  <Card 
+                    key={result.paper_id || (result.url + index)} 
+                    className="group p-6 hover:shadow-2xl hover:shadow-cyber-purple/10 transition-all duration-300 flex flex-col bg-card/60 backdrop-blur-sm border-border/50 hover:border-primary/30 relative overflow-hidden"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-electric-blue/5 via-cyber-blue/5 to-electric-blue/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                    <div className="relative z-10">
+                      <h3 className="text-lg font-nunito-sans font-semibold mb-4 leading-tight">
+                        <Link href={`/paper/${result.paper_id}`} className="text-foreground hover:text-primary transition-colors">
+                          {result.title}
+                        </Link>
+                      </h3>
+                      <div className="mb-4 text-sm space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">Authors:</span>
+                          <span className="text-foreground font-medium">{result.authors.join(', ')}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">Category:</span>
+                          <div className="flex flex-wrap gap-1">
+                            {result.categories.map((cat, idx) => (
+                              <span key={idx} className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-medium">
+                                {categoryMap.get(cat) || cat}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="prose prose-sm max-w-none text-muted-foreground mb-4 line-clamp-3">
+                        <ReactMarkdown>{result.abstract}</ReactMarkdown>
+                      </div>
+                      <div className="flex items-center justify-between mb-2 border-t border-border/30">
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">📅 {result.pub_date_year_month}</span>
+                          <span className="flex items-center gap-1">📊 {result.citation_count} citations</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button asChild size="sm" variant="outline" className="text-xs px-3 py-1 h-auto"><a href={`https://arxiv.org/abs/${result.paper_id}`} target="_blank" rel="noopener noreferrer">Open Origin</a></Button>
+                          <Button asChild size="sm" variant="outline" className="text-xs px-3 py-1 h-auto"><a href={`https://arxiv.org/pdf/${result.paper_id}`} target="_blank" rel="noopener noreferrer">Open PDF</a></Button>
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+                {/* Sentinel for infinite loading */}
+                <div ref={setFeedSentinel} />
+              </div>
+              {store.feedLoading && (
+                <div className="flex items-center justify-center py-6"><LoadingSpinner /></div>
+              )}
             </div>
           )}
         </div>
