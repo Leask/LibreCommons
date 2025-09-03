@@ -37,7 +37,7 @@ const multiSelectVariants = cva(
 )
 
 interface MultiSelectProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof multiSelectVariants> {
   options: {
     value: string
@@ -54,7 +54,7 @@ interface MultiSelectProps
 }
 
 const MultiSelect = React.forwardRef<
-  HTMLButtonElement,
+  HTMLDivElement,
   MultiSelectProps
 >(
   (
