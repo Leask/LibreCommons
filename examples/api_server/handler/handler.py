@@ -948,39 +948,49 @@ class ArxivAgent:
         if not input_data:
             return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
 
-        skill_id = input_data.get('skill_id')
-        if not skill_id:
-            return [{"data": {"error": "Missing required field: skill_id"}, "kind": "data"}]
+        method = input_data.get('method')
+        if not method:
+            return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
+
+        params = input_data.get('params', {})
+        if not isinstance(params, dict):
+            return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
 
         try:
-            if skill_id == 'query_arxiv_papers':
-                topic = input_data.get('topic', '').strip()
+            if method == 'query_arxiv_papers':
+                topic = params.get('topic', '').strip()
                 if not topic:
-                    return [{"data": {"error": "Missing required field: topic"}, "kind": "data"}]
-                result = await query_arxiv(topic)
+                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+
+                try:
+                    max_results = int(params.get('max_results', 10))
+                except (ValueError, TypeError):
+                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+
+                result = await query_arxiv(topic, max_results=max_results) # Make sure your function accepts this
                 return [{"data": {"papers": result}, "kind": "data"}]
 
-            elif skill_id == 'get_arxiv_paper_meta':
-                paper_id = input_data.get('paper_id', '').strip()
+            elif method == 'get_arxiv_paper_meta':
+                paper_id = params.get('paper_id', '').strip()
                 if not paper_id:
-                    return [{"data": {"error": "Missing required field: paper_id"}, "kind": "data"}]
+                    return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
                 result = await get_arxiv_meta_by_paper_id(paper_id)
                 return [{
                     "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
                     "kind": "data"
                 }]
 
-            elif skill_id == 'get_arxiv_paper_markdown':
-                paper_hash = input_data.get('paper_hash', '').strip()
+            elif method == 'get_arxiv_paper_markdown':
+                paper_hash = params.get('paper_hash', '').strip()
                 if not paper_hash:
-                    return [{"data": {"error": "Missing required field: paper_hash"}, "kind": "data"}]
+                    return [{"data": {"error": "Missing required field in params: paper_hash"}, "kind": "data"}]
                 result = await get_arxiv_markdown_by_hash(paper_hash)
                 return [{
                     "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
                     "kind": "data"
                 }]
             else:
-                return [{"data": {"error": f"Unknown skill ID: {skill_id}"}, "kind": "data"}]
+                return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
         except Exception as e:
             return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 # --8<-- [end:HelloWorldAgent]

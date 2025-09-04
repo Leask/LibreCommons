@@ -400,11 +400,17 @@ if __name__ == "__main__":
         skill_1 = AgentSkill(
             id='query_arxiv_papers',
             name='Query arxiv papers',
-            description='Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.',
+            description="""
+                Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.\n\n
+                **Parameters:**\n
+                * `topic` (string, required): The search topic or keywords.\n
+                * `max_results` (integer, optional, default: 20, maximum: 20): The maximum number of results to return.
+            """,
             tags=['arxiv', 'papers', 'query'],
-            examples=[json.dumps({"data": {
-                "skill_id": "query_arxiv_papers", "topic": "CUDA", "max_results": 10
-            }})],
+            examples=[json.dumps({
+                "method": "query_arxiv_papers",
+                "params": {"topic": "CUDA", "max_results": 10}
+            })],
             input_modes=['application/json'],
             # metadata={
             #     "input_schema": {
@@ -431,11 +437,18 @@ if __name__ == "__main__":
         skill_2 = AgentSkill(
             id='get_arxiv_paper_meta',
             name='Get arxiv paper metadata',
-            description='Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.',
+            description="""
+                Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.\n\n
+                **Parameters:**\n
+                * `paper_id` (string, required): The paper ID.
+            """,
             tags=['arxiv', 'papers', 'get', 'metadata'],
-            examples=[json.dumps({"data": {
-                "skill_id": "get_arxiv_paper_meta", "paper_id": "2506.08330"
-            }})],
+            examples=[json.dumps({
+                "method": "get_arxiv_paper_meta",
+                "params": {
+                    "paper_id": "2506.08330"
+                }
+            })],
             input_modes=['application/json'],
             # metadata={
             #     "input_schema": {
@@ -458,11 +471,18 @@ if __name__ == "__main__":
         skill_3 = AgentSkill(
             id='get_arxiv_paper_markdown',
             name='Get arxiv paper markdown',
-            description='Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.',
+            description="""
+                Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.\n\n
+                **Parameters:**\n
+                * `paper_hash` (string, required): The paper hash.
+            """,
             tags=['arxiv', 'papers', 'get', 'markdown'],
-            examples=[json.dumps({"data": {
-                "skill_id": "get_arxiv_paper_markdown", "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
-            }})],
+            examples=[json.dumps({
+                "method": "get_arxiv_paper_markdown",
+                "params": {
+                    "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
+                }
+            })],
             input_modes=['application/json'],
             # metadata={
             #     "input_schema": {

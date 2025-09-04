@@ -87,8 +87,11 @@ async def main() -> None:
                 'role': 'user',
                 'parts': [
                     {'kind': 'data', 'data': {
-                        'skill_id': 'query_arxiv_papers',
-                        'topic': 'CUDA'
+                        'method': 'query_arxiv_papers',
+                        'params': {
+                            'topic': 'CUDA',
+                            'max_results': 5
+                        }
                     }}
                 ],
                 'messageId': uuid4().hex,
@@ -130,8 +133,10 @@ async def main() -> None:
                 'role': 'user',
                 'parts': [
                     {'kind': 'data', 'data': {
-                        'skill_id': 'get_arxiv_paper_meta',
-                        'paper_id': '2506.08330'
+                        'method': 'get_arxiv_paper_meta',
+                        'params': {
+                            'paper_id': '2506.08330'
+                        }
                     }}
                 ],
                 'messageId': uuid4().hex,
@@ -158,8 +163,10 @@ async def main() -> None:
                 'role': 'user',
                 'parts': [
                     {'kind': 'data', 'data': {
-                        'skill_id': 'get_arxiv_paper_markdown',
-                        'paper_hash': '185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'
+                        'method': 'get_arxiv_paper_markdown',
+                        'params': {
+                            'paper_hash': '185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'
+                        }
                     }}
                 ],
                 'messageId': uuid4().hex,
