@@ -934,8 +934,6 @@ class ArxivAgent:
     async def invoke(self, context: RequestContext) -> list:
         input_data = {}
         for part in context.message.parts:
-            print('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>')
-            print(part.root)
             if part.root.kind == "data":
                 input_data = part.root.data
                 break
