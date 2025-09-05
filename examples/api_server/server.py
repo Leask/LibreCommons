@@ -397,6 +397,17 @@ if __name__ == "__main__":
     def run_a2a_server():
         print(f"Starting A2A server on port {a2a_port}...")
         # --8<-- [start:AgentSkill]
+        skill_0 = AgentSkill(
+            id='chat_with_arxiv_agent',
+            name='Chat with arxiv agent',
+            description="""
+                Chat with arxiv agent. Use this skill when you want to chat with arxiv agent.\n\n
+            """,
+            tags=['arxiv', 'papers', 'chat'],
+            examples=[
+                "What is the latest paper on CUDA?"
+            ],
+        ),
         skill_1 = AgentSkill(
             id='query_arxiv_papers',
             name='Query arxiv papers',
@@ -510,7 +521,7 @@ if __name__ == "__main__":
             default_input_modes=['text/plain', 'application/json'],
             default_output_modes=['text/plain', 'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
-            skills=[skill_1, skill_2, skill_3],
+            skills=[skill_0, skill_1, skill_2, skill_3],
             # Only the basic skill for the public card:
             supports_authenticated_extended_card=False,
         )
