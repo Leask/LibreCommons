@@ -1,0 +1,3 @@
+#!/bin/bash
+
+adk web .
