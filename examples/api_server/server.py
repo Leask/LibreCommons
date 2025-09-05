@@ -1,6 +1,7 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastmcp import FastMCP
@@ -361,7 +362,6 @@ async def query_image(
 mcp_server = FastMCP.from_fastapi(app)
 
 if __name__ == "__main__":
-    import os
     import signal
     from multiprocessing import Process
     import uvicorn
