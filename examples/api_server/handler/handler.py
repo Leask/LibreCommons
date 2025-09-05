@@ -18,7 +18,7 @@ from fastapi import UploadFile
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 from typing import Literal
-from .agent import generate, generate_stream, generate_with_thinking, register_tool
+from .agent import generate, generate_stream, register_tool
 from . import db_helper
 
 TABLE_NAME = "ts_wikipedia_en_embed"
@@ -1049,8 +1049,8 @@ async def handle_llm_input(input_data: str, streaming=False):
     if streaming:
         return handle_llm_input_stream(input_data)
     else:
-        # Use the new generate_with_thinking function for non-streaming mode
-        res = await generate_with_thinking(input_data, tools=tools)
+        # Use the generate function for non-streaming mode
+        res = await generate(input_data, tools=tools)
 
         # Handle the response based on its type
         if isinstance(res, dict) and res.get("type") == "final":
@@ -1062,10 +1062,10 @@ async def handle_llm_input(input_data: str, streaming=False):
             response = [{"text": content, "kind": "text"}]
 
             if thinking:
-                response.append({"text": f"💭 Thinking: {thinking}", "kind": "thinking"})
+                response.append({"text": f"<think>{thinking}</think>", "kind": "text"})
 
             if tool_calls and tool_results:
-                response.append({"text": "🔧 Tool execution completed", "kind": "info", "tool_results": tool_results})
+                response.append({"text": "🔧 Tool execution completed", "kind": "text", "tool_results": tool_results})
 
             return response
         else:
@@ -1081,19 +1081,19 @@ async def handle_llm_input_stream(input_data: str):
             yield [{"text": chunk["content"], "kind": "text", "streaming": True}]
 
         elif chunk_type == "thinking":
-            yield [{"text": chunk["content"], "kind": "thinking", "streaming": True}]
+            yield [{"text": f"<think>{chunk['content']}</think>", "kind": "text", "streaming": True}]
 
         elif chunk_type == "tool_calls_start":
             tool_calls_info = [{"name": tc["name"], "args": tc["args"]} for tc in chunk["tool_calls"]]
-            yield [{"text": f"🔧 Calling tools: {', '.join([tc['name'] for tc in tool_calls_info])}", "kind": "info", "tool_calls": tool_calls_info}]
+            yield [{"text": f"🔧 Calling tools: {', '.join([tc['name'] for tc in tool_calls_info])}", "kind": "text", "tool_calls": tool_calls_info}]
 
         elif chunk_type == "tool_result":
             tool_name = chunk["tool_name"]
             result = chunk["result"]
             if "error" in result:
-                yield [{"text": f"❌ Tool {tool_name} failed: {result['error']}", "kind": "error"}]
+                yield [{"text": f"❌ Tool {tool_name} failed: {result['error']}", "kind": "text"}]
             else:
-                yield [{"text": f"✅ Tool {tool_name} completed", "kind": "success", "tool_result": result}]
+                yield [{"text": f"✅ Tool {tool_name} completed", "kind": "text", "tool_result": result}]
 
         elif chunk_type == "final":
             final_content = chunk.get("content", "")
@@ -1105,10 +1105,10 @@ async def handle_llm_input_stream(input_data: str):
             response = [{"text": final_content, "kind": "text", "streaming": False}]
 
             if thinking:
-                response.append({"text": f"💭 Thinking: {thinking}", "kind": "thinking", "streaming": False})
+                response.append({"text": f"<think>{thinking}</think>", "kind": "text", "streaming": False})
 
             if tool_calls and tool_results:
-                response.append({"text": "🔧 Tool execution completed", "kind": "info", "tool_results": tool_results, "streaming": False})
+                response.append({"text": "🔧 Tool execution completed", "kind": "text", "tool_results": tool_results, "streaming": False})
 
             yield response
             return

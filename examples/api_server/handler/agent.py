@@ -1,11 +1,12 @@
 from google import genai
 from google.genai import types
 import os
-import json
 import asyncio
-from typing import Dict, Any, List, Optional, Callable, AsyncGenerator, Union
+import json
+from typing import Dict, Any, Callable, AsyncGenerator
 
 MODEL_GEMINI = "gemini-2.5-flash"
+DEBUG_CHUNKS = os.environ.get("DEBUG_CHUNKS", "false").lower() == "true"
 
 # Tool function registry
 TOOL_FUNCTIONS = {}
@@ -42,7 +43,7 @@ async def execute_tool_call(tool_call: types.FunctionCall) -> Dict[str, Any]:
             "function_name": function_name
         }
 
-async def _process_chunk(chunk, iteration: int, streaming: bool = False) -> tuple[str, list, str, list]:
+async def _process_chunk(chunk, iteration: int, streaming: bool = False, debug: bool = False) -> tuple[str, list, str, list]:
     """Process a single chunk from the LLM response
 
     Returns:
@@ -53,6 +54,11 @@ async def _process_chunk(chunk, iteration: int, streaming: bool = False) -> tupl
     thinking_text = ''
     yield_items = []
 
+    # Debug mode to understand chunk structure
+    if debug:
+        _debug_chunk_structure(chunk, iteration)
+
+    # Handle direct text content
     if chunk.text:
         response_text += chunk.text
         if streaming:
@@ -62,26 +68,79 @@ async def _process_chunk(chunk, iteration: int, streaming: bool = False) -> tupl
                 "iteration": iteration
             })
 
-    # Check for thinking content and tool calls
+    # Check for detailed content in candidates
     if hasattr(chunk, 'candidates') and chunk.candidates:
         for candidate in chunk.candidates:
             if hasattr(candidate, 'content') and candidate.content:
                 for part in candidate.content.parts:
+                    # Handle text parts
                     if hasattr(part, 'text') and part.text:
-                        # Check if this looks like thinking content
-                        if part.text.strip().startswith(('Let me think', 'I need to', 'First,', 'Let me')):
-                            thinking_text += part.text
-                            if streaming:
-                                yield_items.append({
-                                    "type": "thinking",
-                                    "content": part.text,
-                                    "iteration": iteration
-                                })
+                        response_text += part.text
+                        if streaming:
+                            yield_items.append({
+                                "type": "text",
+                                "content": part.text,
+                                "iteration": iteration
+                            })
 
+                    # Handle thinking content (from thinkingConfig)
+                    if hasattr(part, 'thinking') and part.thinking:
+                        thinking_text += part.thinking
+                        if streaming:
+                            yield_items.append({
+                                "type": "thinking",
+                                "content": _format_thinking_content(part.thinking),
+                                "iteration": iteration
+                            })
+
+                    # Handle function calls
                     if hasattr(part, 'function_call') and part.function_call:
                         tool_calls.append(part.function_call)
 
+                    # Skip thought_signature and other non-text parts for thinking content
+                    # Thinking content should only come from actual thinking parts
+
     return response_text, tool_calls, thinking_text, yield_items
+
+
+
+def _format_thinking_content(thinking_text: str) -> str:
+    """Format thinking content with proper <think> tags and line breaks"""
+    if not thinking_text:
+        return ""
+
+    # Clean up the thinking text
+    thinking_text = thinking_text.strip()
+
+    # If it already has <think> tags, add line breaks around it
+    if thinking_text.startswith('<think>') and thinking_text.endswith('</think>'):
+        return f"\n{thinking_text}\n"
+
+    # If it doesn't have tags, wrap it with line breaks
+    if not thinking_text.startswith('<think>'):
+        thinking_text = f"<think>{thinking_text}</think>\n"
+
+    return thinking_text
+
+def _debug_chunk_structure(chunk, iteration: int):
+    """Debug function to understand chunk structure"""
+    print(f"=== Chunk Debug (iteration {iteration}) ===")
+    print(f"Chunk text: {chunk.text}")
+    print(f"Chunk type: {type(chunk)}")
+
+    if hasattr(chunk, 'candidates') and chunk.candidates:
+        for i, candidate in enumerate(chunk.candidates):
+            print(f"Candidate {i}: {type(candidate)}")
+            if hasattr(candidate, 'content') and candidate.content:
+                print(f"  Content type: {type(candidate.content)}")
+                if hasattr(candidate.content, 'parts'):
+                    for j, part in enumerate(candidate.content.parts):
+                        print(f"    Part {j}: {type(part)}")
+                        print(f"    Part attributes: {[attr for attr in dir(part) if not attr.startswith('_')]}")
+                        if hasattr(part, 'text'):
+                            print(f"    Part text: {part.text}")
+                        # Skip thought_signature and data debugging as they're not relevant for thinking
+    print("=== End Chunk Debug ===")
 
 async def _handle_tool_calls(tool_calls: list, iteration: int, streaming: bool = False) -> tuple[list, list]:
     """Handle tool calls execution
@@ -163,7 +222,7 @@ def _create_final_result(response_text: str, thinking_text: str, tool_calls: lis
     result = {
         "type": "final",
         "content": response_text,
-        "thinking": thinking_text,
+        "thinking": _format_thinking_content(thinking_text),
         "iteration": iteration
     }
 
@@ -175,7 +234,7 @@ def _create_final_result(response_text: str, thinking_text: str, tool_calls: lis
     return result
 
 async def _generate_iteration(client, model: str, contents: list, config: types.GenerateContentConfig,
-                            iteration: int, streaming: bool = False) -> tuple[str, list, str, list, bool]:
+                            iteration: int, streaming: bool = False, debug: bool = False) -> tuple[str, list, str, list, bool]:
     """Generate content for one iteration
 
     Returns:
@@ -191,7 +250,7 @@ async def _generate_iteration(client, model: str, contents: list, config: types.
         contents=contents,
         config=config,
     ):
-        chunk_text, chunk_tool_calls, chunk_thinking, chunk_yield_items = await _process_chunk(chunk, iteration, streaming)
+        chunk_text, chunk_tool_calls, chunk_thinking, chunk_yield_items = await _process_chunk(chunk, iteration, streaming, debug)
 
         response_text += chunk_text
         tool_calls.extend(chunk_tool_calls)
@@ -227,7 +286,7 @@ async def _generate_with_mode_streaming(prompt, json=False, tools=None, model=MO
     # Support multi-turn conversation and tool calling
     for iteration in range(max_iterations):
         response_text, tool_calls, thinking_text, yield_items, is_final, tool_results = await _generate_iteration(
-            client, model, contents, config, iteration, streaming=True
+            client, model, contents, config, iteration, streaming=True, debug=DEBUG_CHUNKS
         )
 
         # Yield all items from this iteration
@@ -248,7 +307,7 @@ async def _generate_with_mode_non_streaming(prompt, json=False, tools=None, mode
     # Support multi-turn conversation and tool calling
     for iteration in range(max_iterations):
         response_text, tool_calls, thinking_text, yield_items, is_final, tool_results = await _generate_iteration(
-            client, model, contents, config, iteration, streaming=False
+            client, model, contents, config, iteration, streaming=False, debug=DEBUG_CHUNKS
         )
 
         # If this is the final iteration or no tool calls, return final result
@@ -263,98 +322,13 @@ async def generate_stream(prompt, json=False, tools=None, model=MODEL_GEMINI, ma
     async for result in _generate_with_mode_streaming(prompt, json, tools, model, max_iterations):
         yield result
 
-async def generate_with_thinking(prompt, json=False, tools=None, model=MODEL_GEMINI, max_iterations=5) -> Dict[str, Any]:
+async def generate(prompt, json=False, tools=None, model=MODEL_GEMINI, max_iterations=5):
     """Generate content with thinking support (non-streaming)"""
     return await _generate_with_mode_non_streaming(prompt, json, tools, model, max_iterations)
-
-async def generate(prompt, json=False, tools=None, model=MODEL_GEMINI, max_iterations=5):
-    client = genai.Client(
-        api_key=os.environ.get("GEMINI_API_KEY"),
-    )
-
-    contents = [
-        types.Content(
-            role="user",
-            parts=[types.Part.from_text(text=prompt)],
-        ),
-    ]
-
-    generate_content_config = types.GenerateContentConfig(
-        temperature=0.7,
-        top_p=0.95,
-        top_k=64,
-        max_output_tokens=8192,
-        response_mime_type="application/json" if json else "text/plain",
-        tools=tools,
-    )
-
-    # Support multi-turn conversation and tool calling
-    for iteration in range(max_iterations):
-        # Generate content
-        response_text = ''
-        tool_calls = []
-
-        for chunk in client.models.generate_content_stream(
-            model=model,
-            contents=contents,
-            config=generate_content_config,
-        ):
-            if chunk.text:
-                response_text += chunk.text
-            if chunk.candidates and chunk.candidates[0].content.parts:
-                for part in chunk.candidates[0].content.parts:
-                    if hasattr(part, 'function_call') and part.function_call:
-                        tool_calls.append(part.function_call)
-
-        # If no tool calls, return text response directly
-        if not tool_calls:
-            return response_text
-
-        # Handle tool calls
-        tool_results = []
-        for tool_call in tool_calls:
-            tool_result = await execute_tool_call(tool_call)
-            tool_results.append(tool_result)
-
-        # Add tool call results to conversation history
-        tool_parts = []
-        for i, (tool_call, tool_result) in enumerate(zip(tool_calls, tool_results)):
-            tool_parts.append(
-                types.Part(
-                    function_call=tool_call
-                )
-            )
-            tool_parts.append(
-                types.Part(
-                    function_response=types.FunctionResponse(
-                        name=tool_call.name,
-                        response=tool_result
-                    )
-                )
-            )
-
-        # Add assistant response and tool call results to conversation history
-        contents.append(
-            types.Content(
-                role="model",
-                parts=tool_parts
-            )
-        )
-
-        # If this is the last iteration, return tool call results
-        if iteration == max_iterations - 1:
-            return {
-                "text": response_text,
-                "tool_calls": tool_calls,
-                "tool_results": tool_results
-            }
-
-    return response_text
 
 __all__ = [
     "generate",
     "generate_stream",
-    "generate_with_thinking",
     "register_tool",
     "execute_tool_call",
     "TOOL_FUNCTIONS",
