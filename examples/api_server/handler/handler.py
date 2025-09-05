@@ -1130,7 +1130,7 @@ class ArxivAgent:
         if input_data:
             return await handle_data_input(input_data)
         if input_text:
-            return await handle_llm_input(input_text)
+            return await handle_llm_input(input_text, streaming=False)
         return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
 # --8<-- [end:ArxivAgent]
 
@@ -1148,9 +1148,26 @@ class ArxivAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
-        # Pass the skill information to the agent
-        result = await self.agent.invoke(context)
-        await event_queue.enqueue_event(new_agent_parts_message(result))
+        # Check if this is a streaming request
+        input_data, input_text = None, None
+        for part in context.message.parts:
+            if part.root.kind == "data":
+                input_data = part.root.data
+                break
+            elif part.root.kind == "text":
+                input_text = part.root.text
+                break
+
+        # For streaming requests, use streaming mode
+        if input_text:
+            async for chunk in handle_llm_input_stream(input_text):
+                await event_queue.enqueue_event(new_agent_parts_message(chunk))
+        elif input_data:
+            result = await handle_data_input(input_data)
+            await event_queue.enqueue_event(new_agent_parts_message(result))
+        else:
+            error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+            await event_queue.enqueue_event(new_agent_parts_message(error_result))
     # --8<-- [end:ArxivAgentExecutor_execute]
 
     # --8<-- [start:ArxivAgentExecutor_cancel]
