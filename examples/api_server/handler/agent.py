@@ -72,33 +72,38 @@ async def _process_chunk(chunk, iteration: int, streaming: bool = False, debug: 
     if hasattr(chunk, 'candidates') and chunk.candidates:
         for candidate in chunk.candidates:
             if hasattr(candidate, 'content') and candidate.content:
-                for part in candidate.content.parts:
-                    # Handle text parts
-                    if hasattr(part, 'text') and part.text:
-                        response_text += part.text
-                        if streaming:
-                            yield_items.append({
-                                "type": "text",
-                                "content": part.text,
-                                "iteration": iteration
-                            })
+                if hasattr(candidate.content, 'parts') and candidate.content.parts:
+                    for part in candidate.content.parts:
+                        # Handle text parts
+                        if hasattr(part, 'text') and part.text:
+                            response_text += part.text
+                            if streaming:
+                                yield_items.append({
+                                    "type": "text",
+                                    "content": part.text,
+                                    "iteration": iteration
+                                })
 
-                    # Handle thinking content (from thinkingConfig)
-                    if hasattr(part, 'thinking') and part.thinking:
-                        thinking_text += part.thinking
-                        if streaming:
-                            yield_items.append({
-                                "type": "thinking",
-                                "content": _format_thinking_content(part.thinking),
-                                "iteration": iteration
-                            })
+                        # Handle thinking content (from thinkingConfig)
+                        if hasattr(part, 'thinking') and part.thinking:
+                            thinking_text += part.thinking
+                            if streaming:
+                                yield_items.append({
+                                    "type": "thinking",
+                                    "content": _format_thinking_content(part.thinking),
+                                    "iteration": iteration
+                                })
 
-                    # Handle function calls
-                    if hasattr(part, 'function_call') and part.function_call:
-                        tool_calls.append(part.function_call)
+                        # Handle function calls
+                        if hasattr(part, 'function_call') and part.function_call:
+                            tool_calls.append(part.function_call)
 
-                    # Skip thought_signature and other non-text parts for thinking content
-                    # Thinking content should only come from actual thinking parts
+                        # Skip thought_signature and other non-text parts for thinking content
+                        # Thinking content should only come from actual thinking parts
+                else:
+                    # Debug: candidate.content exists but parts is None or empty
+                    if debug:
+                        print(f"DEBUG: Candidate content exists but parts is None or empty: {type(candidate.content)}")
 
     return response_text, tool_calls, thinking_text, yield_items
 
