@@ -407,7 +407,8 @@ if __name__ == "__main__":
             examples=[
                 "What is the latest paper on CUDA?"
             ],
-        ),
+            input_modes=['text/plain'],
+        )
         skill_1 = AgentSkill(
             id='query_arxiv_papers',
             name='Query arxiv papers',
