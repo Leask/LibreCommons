@@ -1084,16 +1084,12 @@ async def handle_llm_input_stream(input_data: str):
             yield [{"text": f"<think>{chunk['content']}</think>", "kind": "text", "streaming": True}]
 
         elif chunk_type == "tool_calls_start":
-            tool_calls_info = [{"name": tc["name"], "args": tc["args"]} for tc in chunk["tool_calls"]]
-            yield [{"text": f"🔧 Calling tools: {', '.join([tc['name'] for tc in tool_calls_info])}", "kind": "text", "tool_calls": tool_calls_info}]
+            # Don't display tool calls to user, LLM will process and return results
+            pass
 
         elif chunk_type == "tool_result":
-            tool_name = chunk["tool_name"]
-            result = chunk["result"]
-            if "error" in result:
-                yield [{"text": f"❌ Tool {tool_name} failed: {result['error']}", "kind": "text"}]
-            else:
-                yield [{"text": f"✅ Tool {tool_name} completed", "kind": "text", "tool_result": result}]
+            # Don't display tool results separately, they will be shown as normal text
+            pass
 
         elif chunk_type == "final":
             final_content = chunk.get("content", "")

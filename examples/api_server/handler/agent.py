@@ -239,11 +239,11 @@ def _create_final_result(response_text: str, thinking_text: str, tool_calls: lis
     return result
 
 async def _generate_iteration(client, model: str, contents: list, config: types.GenerateContentConfig,
-                            iteration: int, streaming: bool = False, debug: bool = False) -> tuple[str, list, str, list, bool]:
+                            iteration: int, streaming: bool = False, debug: bool = False) -> tuple[str, list, str, list, bool, list]:
     """Generate content for one iteration
 
     Returns:
-        tuple: (response_text, tool_calls, thinking_text, yield_items, is_final)
+        tuple: (response_text, tool_calls, thinking_text, yield_items, is_final, tool_results)
     """
     response_text = ''
     tool_calls = []
