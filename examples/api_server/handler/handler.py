@@ -3,6 +3,7 @@ import asyncio
 import functools
 import io
 import json
+from google.genai import types
 import nltk
 import os
 import tarfile
@@ -17,6 +18,7 @@ from fastapi import UploadFile
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 from typing import Literal
+from .agent import generate, generate_stream, generate_with_thinking, register_tool
 from . import db_helper
 
 TABLE_NAME = "ts_wikipedia_en_embed"
@@ -926,76 +928,211 @@ async def get_arxiv_markdown_by_hash(hash: str):
         f"## Introduction\n{res['introduction']}",
     ])
 
+async def handle_data_input(input_data: dict):
+    method = input_data.get('method')
+    if not method:
+        return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
+    params = input_data.get('params', {})
+    if not isinstance(params, dict):
+        return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
+    try:
+        if method == 'query_arxiv_papers':
+            topic = params.get('topic', '').strip()
+            if not topic:
+                return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+            try:
+                max_results = int(params.get('max_results', 10))
+            except (ValueError, TypeError):
+                return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+            result = await query_arxiv(topic, max_results=max_results) # Make sure your function accepts this
+            return [{"data": {"papers": result}, "kind": "data"}]
+        elif method == 'get_arxiv_paper_meta':
+            paper_id = params.get('paper_id', '').strip()
+            if not paper_id:
+                return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
+            result = await get_arxiv_meta_by_paper_id(paper_id)
+            return [{
+                "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
+                "kind": "data"
+            }]
+        elif method == 'get_arxiv_paper_markdown':
+            paper_hash = params.get('paper_hash', '').strip()
+            if not paper_hash:
+                return [{"data": {"error": "Missing required field in params: paper_hash"}, "kind": "data"}]
+            result = await get_arxiv_markdown_by_hash(paper_hash)
+            return [{
+                "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
+                "kind": "data"
+            }]
+        else:
+            return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
+    except Exception as e:
+            return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
+
+tools = [
+    types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name='query_arxiv_papers',
+                description='Query arxiv papers by topic',
+                parameters=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        'topic': {
+                            'type': 'string',
+                            'description': 'The search topic or keywords.',
+                        },
+                        'max_results': {
+                            'type': 'integer',
+                            'description': 'The maximum number of results to return.',
+                        },
+                    },
+                    required=['topic']
+                )
+            )
+        ]
+    ),
+    types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name='get_arxiv_paper_meta',
+                description='Get arxiv paper metadata by paper ID.',
+                parameters=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        'paper_id': {
+                            'type': 'string',
+                            'description': 'The ArXiv paper ID (e.g., 2506.08330).',
+                        },
+                    },
+                    required=['paper_id']
+                )
+            )
+        ]
+    ),
+    types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name='get_arxiv_paper_markdown',
+                description='Get arxiv paper markdown by paper hash.',
+                parameters=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        'paper_hash': {
+                            'type': 'string',
+                            'description': 'The hash value of the paper (32 or 64 character hex string) in paper metadata.',
+                        },
+                    },
+                    required=['paper_hash']
+                )
+            )
+        ]
+    )
+]
+
+# Register tool functions
+register_tool('query_arxiv_papers', query_arxiv)
+register_tool('get_arxiv_paper_meta', get_arxiv_meta_by_paper_id)
+register_tool('get_arxiv_paper_markdown', get_arxiv_markdown_by_hash)
+
+async def handle_llm_input(input_data: str, streaming=False):
+    """Handle LLM input with optional streaming support
+
+    Args:
+        input_data: Input prompt
+        streaming: If True, use streaming mode. If False, use non-streaming mode.
+
+    Returns:
+        If streaming=False: List of response messages
+        If streaming=True: AsyncGenerator yielding streaming chunks
+    """
+    if streaming:
+        return handle_llm_input_stream(input_data)
+    else:
+        # Use the new generate_with_thinking function for non-streaming mode
+        res = await generate_with_thinking(input_data, tools=tools)
+
+        # Handle the response based on its type
+        if isinstance(res, dict) and res.get("type") == "final":
+            content = res.get("content", "")
+            thinking = res.get("thinking", "")
+            tool_calls = res.get("tool_calls", [])
+            tool_results = res.get("tool_results", [])
+
+            response = [{"text": content, "kind": "text"}]
+
+            if thinking:
+                response.append({"text": f"💭 Thinking: {thinking}", "kind": "thinking"})
+
+            if tool_calls and tool_results:
+                response.append({"text": "🔧 Tool execution completed", "kind": "info", "tool_results": tool_results})
+
+            return response
+        else:
+            print('⚠️', res)
+            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+
+async def handle_llm_input_stream(input_data: str):
+    """Handle LLM input with streaming support and thinking output"""
+    async for chunk in generate_stream(input_data, tools=tools):
+        chunk_type = chunk.get("type")
+
+        if chunk_type == "text":
+            yield [{"text": chunk["content"], "kind": "text", "streaming": True}]
+
+        elif chunk_type == "thinking":
+            yield [{"text": chunk["content"], "kind": "thinking", "streaming": True}]
+
+        elif chunk_type == "tool_calls_start":
+            tool_calls_info = [{"name": tc["name"], "args": tc["args"]} for tc in chunk["tool_calls"]]
+            yield [{"text": f"🔧 Calling tools: {', '.join([tc['name'] for tc in tool_calls_info])}", "kind": "info", "tool_calls": tool_calls_info}]
+
+        elif chunk_type == "tool_result":
+            tool_name = chunk["tool_name"]
+            result = chunk["result"]
+            if "error" in result:
+                yield [{"text": f"❌ Tool {tool_name} failed: {result['error']}", "kind": "error"}]
+            else:
+                yield [{"text": f"✅ Tool {tool_name} completed", "kind": "success", "tool_result": result}]
+
+        elif chunk_type == "final":
+            final_content = chunk.get("content", "")
+            thinking = chunk.get("thinking", "")
+            tool_calls = chunk.get("tool_calls", [])
+            tool_results = chunk.get("tool_results", [])
+
+            # Return final response
+            response = [{"text": final_content, "kind": "text", "streaming": False}]
+
+            if thinking:
+                response.append({"text": f"💭 Thinking: {thinking}", "kind": "thinking", "streaming": False})
+
+            if tool_calls and tool_results:
+                response.append({"text": "🔧 Tool execution completed", "kind": "info", "tool_results": tool_results, "streaming": False})
+
+            yield response
+            return
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """Arxiv Agent."""
-
     async def invoke(self, context: RequestContext) -> list:
-        input_data = {}
-        print('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>.')
+        input_data, input_text = None, None
+        print('[USER]:')
         print(context.message.parts)
         for part in context.message.parts:
             if part.root.kind == "data":
                 input_data = part.root.data
                 break
             elif part.root.kind == "text":
-                try:
-                    import json
-                    input_data = json.loads(part.root.text)
-                    break
-                except Exception:
-                    return [{"data": {"error": "Input must be valid JSON format"}, "kind": "data"}]
-
-        if not input_data:
-            return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
-
-        method = input_data.get('method')
-        if not method:
-            return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
-
-        params = input_data.get('params', {})
-        if not isinstance(params, dict):
-            return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
-
-        try:
-            if method == 'query_arxiv_papers':
-                topic = params.get('topic', '').strip()
-                if not topic:
-                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
-
-                try:
-                    max_results = int(params.get('max_results', 10))
-                except (ValueError, TypeError):
-                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-
-                result = await query_arxiv(topic, max_results=max_results) # Make sure your function accepts this
-                return [{"data": {"papers": result}, "kind": "data"}]
-
-            elif method == 'get_arxiv_paper_meta':
-                paper_id = params.get('paper_id', '').strip()
-                if not paper_id:
-                    return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
-                result = await get_arxiv_meta_by_paper_id(paper_id)
-                return [{
-                    "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
-                    "kind": "data"
-                }]
-
-            elif method == 'get_arxiv_paper_markdown':
-                paper_hash = params.get('paper_hash', '').strip()
-                if not paper_hash:
-                    return [{"data": {"error": "Missing required field in params: paper_hash"}, "kind": "data"}]
-                result = await get_arxiv_markdown_by_hash(paper_hash)
-                return [{
-                    "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
-                    "kind": "data"
-                }]
-            else:
-                return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
-        except Exception as e:
-            return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
-# --8<-- [end:HelloWorldAgent]
+                input_text = part.root.text
+                break
+        if input_data:
+            return await handle_data_input(input_data)
+        if input_text:
+            return await handle_llm_input(input_text)
+        return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+# --8<-- [end:ArxivAgent]
 
 # --8<-- [start:ArxivAgentExecutor_init]
 class ArxivAgentExecutor(AgentExecutor):

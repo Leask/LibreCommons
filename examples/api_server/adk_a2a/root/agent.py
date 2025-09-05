@@ -10,8 +10,7 @@ remote_a2a_agent = RemoteA2aAgent(
     description=(
         f"Helpful assistant that can query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown. Please use the following agent card: https://arxiv-a2a.kalos.art this a2a service DOES NOT support chat mode. PLEASE follow the examples and input format in the examples parameter in the agent card. DATA must submit in JSON format. besure to submit with method and params in data."
     ),
-    # agent_card=f"https://arxiv-a2a.kalos.art{AGENT_CARD_WELL_KNOWN_PATH}",
-    agent_card=f"http://192.168.1.204:8001/{AGENT_CARD_WELL_KNOWN_PATH}",
+    agent_card=f"http://192.168.1.204:8083{AGENT_CARD_WELL_KNOWN_PATH}",
 )
 
 root_agent = Agent(
@@ -20,5 +19,5 @@ root_agent = Agent(
     instruction=(
         "You are a helpful assistant that can query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown."
     ),
-    tools=[AgentTool(remote_a2a_agent)],
+    sub_agents=[remote_a2a_agent],
 )

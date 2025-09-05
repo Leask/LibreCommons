@@ -411,7 +411,6 @@ if __name__ == "__main__":
                 "method": "query_arxiv_papers",
                 "params": {"topic": "CUDA", "max_results": 10}
             })],
-            input_modes=['application/json'],
             # metadata={
             #     "input_schema": {
             #         "type": "object",
@@ -449,7 +448,6 @@ if __name__ == "__main__":
                     "paper_id": "2506.08330"
                 }
             })],
-            input_modes=['application/json'],
             # metadata={
             #     "input_schema": {
             #         "type": "object",
@@ -483,7 +481,6 @@ if __name__ == "__main__":
                     "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
                 }
             })],
-            input_modes=['application/json'],
             # metadata={
             #     "input_schema": {
             #         "type": "object",
@@ -510,8 +507,8 @@ if __name__ == "__main__":
             description='Query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown',
             url=a2a_card_url,
             version='1.0.0',
-            default_input_modes=['application/json'],
-            default_output_modes=['application/json', 'text/markdown'],
+            default_input_modes=['text/plain', 'application/json'],
+            default_output_modes=['text/plain', 'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill_1, skill_2, skill_3],
             # Only the basic skill for the public card:
