@@ -1085,11 +1085,13 @@ async def handle_llm_input_stream(input_data: str):
 
         elif chunk_type == "tool_calls_start":
             # Don't display tool calls to user, LLM will process and return results
-            pass
+            # Continue streaming without yielding anything to user
+            continue
 
         elif chunk_type == "tool_result":
             # Don't display tool results separately, they will be shown as normal text
-            pass
+            # Continue streaming without yielding anything to user
+            continue
 
         elif chunk_type == "final":
             final_content = chunk.get("content", "")
