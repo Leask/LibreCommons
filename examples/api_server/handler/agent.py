@@ -74,8 +74,11 @@ async def _process_chunk(chunk, iteration: int, streaming: bool = False, debug: 
             if hasattr(candidate, 'content') and candidate.content:
                 if hasattr(candidate.content, 'parts') and candidate.content.parts:
                     for part in candidate.content.parts:
-                        # Handle text parts
-                        if hasattr(part, 'text') and part.text:
+                        # Handle function calls first - don't process as text
+                        if hasattr(part, 'function_call') and part.function_call:
+                            tool_calls.append(part.function_call)
+                        # Handle text parts (but skip if it's function call content)
+                        elif hasattr(part, 'text') and part.text:
                             response_text += part.text
                             if streaming:
                                 yield_items.append({
@@ -93,10 +96,6 @@ async def _process_chunk(chunk, iteration: int, streaming: bool = False, debug: 
                                     "content": _format_thinking_content(part.thinking),
                                     "iteration": iteration
                                 })
-
-                        # Handle function calls
-                        if hasattr(part, 'function_call') and part.function_call:
-                            tool_calls.append(part.function_call)
 
                         # Skip thought_signature and other non-text parts for thinking content
                         # Thinking content should only come from actual thinking parts
@@ -156,24 +155,11 @@ async def _handle_tool_calls(tool_calls: list, iteration: int, streaming: bool =
     tool_results = []
     yield_items = []
 
-    if streaming:
-        yield_items.append({
-            "type": "tool_calls_start",
-            "tool_calls": [{"name": tc.name, "args": tc.args} for tc in tool_calls],
-            "iteration": iteration
-        })
-
+    # In streaming mode, don't yield tool call events to user
+    # Tool calls should be handled internally
     for tool_call in tool_calls:
         tool_result = await execute_tool_call(tool_call)
         tool_results.append(tool_result)
-
-        if streaming:
-            yield_items.append({
-                "type": "tool_result",
-                "tool_name": tool_call.name,
-                "result": tool_result,
-                "iteration": iteration
-            })
 
     return tool_results, yield_items
 
@@ -231,11 +217,6 @@ def _create_final_result(response_text: str, thinking_text: str, tool_calls: lis
         "iteration": iteration
     }
 
-    if tool_calls:
-        result["tool_calls"] = tool_calls
-    if tool_results:
-        result["tool_results"] = tool_results
-
     return result
 
 async def _generate_iteration(client, model: str, contents: list, config: types.GenerateContentConfig,
@@ -284,25 +265,49 @@ async def _generate_iteration(client, model: str, contents: list, config: types.
         return response_text, tool_calls, thinking_text, yield_items, is_final, []
 
 async def _generate_with_mode_streaming(prompt, json=False, tools=None, model=MODEL_GEMINI, max_iterations=5):
-    """Core generation logic for streaming mode"""
+    """Core generation logic for streaming mode - tools are handled internally"""
     client, config = _create_client_and_config(json, tools, model)
     contents = _create_initial_contents(prompt)
 
     # Support multi-turn conversation and tool calling
     for iteration in range(max_iterations):
+        # Generate content for this iteration (without streaming to user)
         response_text, tool_calls, thinking_text, yield_items, is_final, tool_results = await _generate_iteration(
-            client, model, contents, config, iteration, streaming=True, debug=DEBUG_CHUNKS
+            client, model, contents, config, iteration, streaming=False, debug=DEBUG_CHUNKS
         )
 
-        # Yield all items from this iteration
-        for item in yield_items:
-            yield item
+        # If this is the final iteration (no tool calls), stream the final result to user
+        if is_final:
+            # Stream the final content to user
+            if response_text:
+                yield {"type": "text", "content": response_text}
+            if thinking_text:
+                yield {"type": "thinking", "content": _format_thinking_content(thinking_text)}
 
-        # If this is the final iteration or no tool calls, return final result
-        if is_final or iteration == max_iterations - 1:
+            # Yield final result
             final_result = _create_final_result(response_text, thinking_text, tool_calls, tool_results, iteration)
             yield final_result
             return
+
+        # If we have tool calls, execute them internally and continue to next iteration
+        if tool_calls:
+            # Tool calls are already executed in _generate_iteration
+            # Continue to next iteration without yielding anything to user
+            pass
+        else:
+            # No tool calls and not final - this shouldn't happen, but handle it
+            if response_text:
+                yield {"type": "text", "content": response_text}
+            if thinking_text:
+                yield {"type": "thinking", "content": _format_thinking_content(thinking_text)}
+
+            final_result = _create_final_result(response_text, thinking_text, tool_calls, tool_results, iteration)
+            yield final_result
+            return
+
+    # If we reach here, we've hit max_iterations
+    final_result = _create_final_result("", "", [], [], max_iterations - 1)
+    yield final_result
 
 async def _generate_with_mode_non_streaming(prompt, json=False, tools=None, model=MODEL_GEMINI, max_iterations=5):
     """Core generation logic for non-streaming mode"""
