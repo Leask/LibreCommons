@@ -308,6 +308,11 @@ def init(dataset):
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month ON ts_arxiv (pub_date_year_month)',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month_null_index ON ts_arxiv (pub_date_year_month) WHERE pub_date_year_month IS NULL'
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_abstract_index_bm25 ON ts_arxiv USING bm25 (id, title, abstract) WITH (key_field="id")',
+                # new table for title bm25 index
+                # f'CREATE TABLE IF NOT EXISTS ts_arxiv_title (id BIGSERIAL PRIMARY KEY, title VARCHAR NOT NULL)',
+                # f'INSERT INTO ts_arxiv_title (id, title) SELECT id, title FROM ts_arxiv',
+                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_index_bm25 ON ts_arxiv_title USING bm25 (id, title) WITH (key_field="id")',
+
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_categories_index ON {table_name} USING gin(categories)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_comments_index ON {table_name} USING gin(comments)',
