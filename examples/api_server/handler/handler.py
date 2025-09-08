@@ -182,6 +182,7 @@ async def get_arxiv_paper_info_by_ids(ids: list, id_type: Literal["paper_id", "i
             r['categories'], str
         ) else r['categories']
         r['categories'] = [item for s in r['categories'] for item in s.split(' ')]
+        r['introduction'] = r['introduction'] or ''
     return res
 
 async def get_arxiv_paper_info_by_id(id: str, id_type: Literal["paper_id", "id", "hash"] = "id"):
