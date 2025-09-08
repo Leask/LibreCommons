@@ -55,7 +55,7 @@ export const PaperThumbnails = ({ hash, className = '' }: PaperThumbnailsProps) 
             className={`relative overflow-hidden rounded border border-border/20 bg-muted/10 transition-opacity duration-300 ${
               isLoaded ? 'opacity-100' : 'opacity-0'
             }`}
-            style={{ width: '100px', height: '133px' }}
+            style={{ width: '125px', height: '167px' }}
           >
             <Image
               src={imageUrl}
