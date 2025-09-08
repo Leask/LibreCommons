@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ReactMarkdown from 'react-markdown';
 import { NavTabs } from '@/components/layout/NavTabs';
 import { TimeWindowToggle } from '@/components/ui/time-window-toggle';
+import { PaperThumbnails } from '@/components/ui/paper-thumbnails';
 
 
 interface SearchResult {
@@ -654,6 +655,13 @@ export const HomeContent = observer(() => {
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
                       
+                      {/* Paper Thumbnails */}
+                      {result.hash && (
+                        <div className="mb-4">
+                          <PaperThumbnails hash={result.hash} />
+                        </div>
+                      )}
+                      
                       <div className="flex items-center justify-between mb-4 border-t border-border/30">
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
@@ -755,6 +763,13 @@ export const HomeContent = observer(() => {
                       <div className="prose prose-sm max-w-none text-muted-foreground mb-4 line-clamp-3">
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
+                      
+                      {/* Paper Thumbnails */}
+                      {result.hash && (
+                        <div className="mb-4">
+                          <PaperThumbnails hash={result.hash} />
+                        </div>
+                      )}
                       <div className="flex items-center justify-between mb-2 border-t border-border/30">
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">📅 {result.pub_date_year_month}</span>
