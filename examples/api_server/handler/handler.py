@@ -5,7 +5,6 @@ import aiohttp
 import os
 import nltk
 
-from fastapi import UploadFile
 from .db import execute_query
 from ._shared import (
     IMAGE_TABLE_NAME,

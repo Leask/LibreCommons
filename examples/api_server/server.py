@@ -1,9 +1,9 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import handler
 import json
 import os
-
-from dotenv import load_dotenv
-load_dotenv()
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
@@ -382,6 +382,12 @@ if __name__ == "__main__":
     from multiprocessing import Process
     import uvicorn
     import asyncio
+    import warnings
+
+    # Suppress deprecation warnings
+    warnings.filterwarnings("ignore", message=".*fork.*", category=DeprecationWarning)
+    warnings.filterwarnings("ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
+    warnings.filterwarnings("ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
 
     # A2A server {
     from a2a.server.apps import A2AStarletteApplication
