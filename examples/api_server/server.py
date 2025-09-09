@@ -1,22 +1,33 @@
+import handler
+import json
+import os
+
 from dotenv import load_dotenv
 load_dotenv()
 
-import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastmcp import FastMCP
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from typing import List, Union, Dict
-import handler
-import json
+
+from handler import (
+    query_wikipedia as _query_wikipedia,
+    query_arxiv as _query_arxiv,
+    get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
+    get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
+    query_image as _query_image,
+)
+
 
 class TextRequest(BaseModel):
     query: str
     max_results: int = 20
     options: handler.QueryConfiguration = handler.QueryConfiguration()
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "query": "I want to know information about documentaries related to World War II.",
                 "max_results": 20,
@@ -30,6 +41,7 @@ class TextRequest(BaseModel):
                 },
             }
         }
+    )
 
 class SearchResultTextItem(BaseModel):
     score: float
@@ -94,8 +106,8 @@ class SearchResp(BaseModel):
     results: List[SearchResultTextItem]
     images: List[SearchResultImageItem]
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "results": [
                     {
@@ -114,12 +126,13 @@ class SearchResp(BaseModel):
                 ]
             }
         }
+    )
 
 class SearchRespArxiv(BaseModel):
     papers: List[SearchArxivResultTextItem]
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "papers": [
                     {
@@ -148,12 +161,13 @@ class SearchRespArxiv(BaseModel):
                 ]
             }
         }
+    )
 
 class GetRespArxiv(BaseModel):
     paper: ArxivMetaItem
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "paper": {
                     "paper_id": "2209.XXXXX",
@@ -175,6 +189,8 @@ class GetRespArxiv(BaseModel):
                 }
             }
         }
+    )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -214,7 +230,7 @@ async def query_wikipedia(request: TextRequest):
     """
     try:
         # Generate embedding for the input text
-        results, images = await handler.query_wikipedia(request.query, request.max_results, request.options)
+        results, images = await _query_wikipedia(request.query, request.max_results, request.options)
         return {"results": results, "images": images}
 
     except Exception as e:
@@ -237,7 +253,7 @@ async def query_arxiv(request: TextRequest):
     """
     try:
         # Generate embedding for the input text
-        papers = await handler.query_arxiv(request.query, request.max_results, request.options)
+        papers = await _query_arxiv(request.query, request.max_results, request.options)
         return {"papers": papers}
 
     except Exception as e:
@@ -255,7 +271,7 @@ async def get_arxiv_meta(paper_id: str):
     Get an arxiv paper metadata by its ID.
     """
     try:
-        res = await handler.get_arxiv_meta_by_paper_id(paper_id)
+        res = await _get_arxiv_meta_by_paper_id(paper_id)
         if res is None:
             raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
         return {"paper": res}
@@ -313,7 +329,7 @@ async def get_arxiv_markdown(hash: str):
         The markdown content of the paper as plain text with media type text/markdown
     """
     try:
-        markdown = await handler.get_arxiv_markdown_by_hash(hash)
+        markdown = await _get_arxiv_markdown_by_hash(hash)
         if not markdown:
             raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
         return render_markdown(markdown)
@@ -348,7 +364,7 @@ async def query_image(
         HTTPException: If services are not initialized or search fails
     """
     try:
-        results, images = await handler.query_image(
+        results, images = await _query_image(
             image_file=image_file,
             max_results=max_results
         )
@@ -392,7 +408,7 @@ if __name__ == "__main__":
     # a2a_card_url = f'http://localhost:{a2a_port}/'
     def run_mcp_server():
         print(f"Starting MCP server on port {mcp_port}...")
-        asyncio.run(mcp_server.run_sse_async(host="0.0.0.0", port=mcp_port))
+        asyncio.run(mcp_server.run_http_async(host="0.0.0.0", port=mcp_port))
 
     def run_a2a_server():
         print(f"Starting A2A server on port {a2a_port}...")
@@ -556,12 +572,23 @@ if __name__ == "__main__":
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
         print("\nShutting down gracefully...")
-        mcp_process.terminate()
-        a2a_process.terminate()
-        uvicorn_process.terminate()
-        mcp_process.join()
-        a2a_process.join()
-        uvicorn_process.join()
+
+        # Terminate processes if they exist and are alive
+        if mcp_process and mcp_process.is_alive():
+            mcp_process.terminate()
+        if a2a_process and a2a_process.is_alive():
+            a2a_process.terminate()
+        if uvicorn_process and uvicorn_process.is_alive():
+            uvicorn_process.terminate()
+
+        # Join processes if they exist
+        if mcp_process:
+            mcp_process.join()
+        if a2a_process:
+            a2a_process.join()
+        if uvicorn_process:
+            uvicorn_process.join()
+
         print("All processes terminated.")
         exit(0)
 
