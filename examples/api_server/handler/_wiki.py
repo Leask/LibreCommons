@@ -18,14 +18,8 @@ from .handler import (
 TABLE_NAME = "ts_wikipedia_en_embed"
 MAX_RERANK_INPUT_LEN = 70
 MAX_SUBQUERY_COUNT = 3
-MIN_DATE_RANGE = 0
-MAX_DATE_RANGE = 999999
-VECTOR_SOURCE = 0.9
-BM25_SOURCE = 0.1
 VECTOR_WEIGHT = 0.75
 BM25_WEIGHT = 0.05
-REFERENCE_WEIGHT = 0.15
-DATE_WEIGHT = 0.05
 
 
 def tempalte_vector_search_ts_ms_marco(table_name: str, e: any) -> tuple:
@@ -68,12 +62,8 @@ def tempalte_bm25_search_ts_wikipedia_en_embed(table_name: str, b: any) -> tuple
 class QueryConfiguration(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    vector_source: float = VECTOR_SOURCE
-    bm25_source: float = BM25_SOURCE
     vector_weight: float = VECTOR_WEIGHT
     bm25_weight: float = BM25_WEIGHT
-    reference_weight: float = REFERENCE_WEIGHT
-    date_weight: float = DATE_WEIGHT
     search_type: Literal["text", "image", "all"] = "text"
 
     model_config = ConfigDict(
@@ -81,12 +71,8 @@ class QueryConfiguration(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "vector_source": VECTOR_SOURCE,
-                "bm25_source": BM25_SOURCE,
                 "vector_weight": VECTOR_WEIGHT,
                 "bm25_weight": BM25_WEIGHT,
-                "reference_weight": REFERENCE_WEIGHT,
-                "date_weight": DATE_WEIGHT,
                 "search_type": "text",
             }
         }
@@ -271,13 +257,7 @@ __all__ = [
     "TABLE_NAME",
     "MAX_RERANK_INPUT_LEN",
     "MAX_SUBQUERY_COUNT",
-    "MIN_DATE_RANGE",
-    "MAX_DATE_RANGE",
-    "VECTOR_SOURCE",
-    "BM25_SOURCE",
     "VECTOR_WEIGHT",
     "BM25_WEIGHT",
-    "REFERENCE_WEIGHT",
-    "DATE_WEIGHT",
     "query_wikipedia",
 ]
