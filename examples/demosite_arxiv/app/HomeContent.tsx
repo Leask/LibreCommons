@@ -41,6 +41,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { format } from 'date-fns';
 import { MultiSelect } from "@/components/ui/multi-select";
 import { categoryOptions } from '@/lib/arxivCategories';
+import { PaperThumbnails } from '@/components/ui/paper-thumbnails';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -496,6 +497,11 @@ export const HomeContent = observer(() => {
                       >
                         <ReactMarkdown>{result.abstract}</ReactMarkdown>
                       </div>
+
+                      {/* Paper Thumbnails */}
+                      {result.hash && (
+                        <PaperThumbnails hash={result.hash} paperTitle={result.title} />
+                      )}
                       
                       <div className="flex items-center justify-between mb-4 border-t border-border/30">
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
