@@ -52,6 +52,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
+CACHE_VERSION = '3.0.0'
 
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -153,15 +154,19 @@ def fetch_arxiv_paper_info(
 # CREATE INDEX IF NOT EXISTS idx_sc_query_cache_touched_at ON sc_query_cache (touched_at);
 
 
+def pack_query_key(query: any) -> str:
+    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).replace(" ", "").strip().lower()}"
+
+
 def upsert_query_cache(query: any, result: any) -> tuple:
     sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
         ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
-    return sql, (json.dumps(query), json.dumps(result))
+    return sql, (pack_query_key(query), json.dumps(result))
 
 
 def get_query_cache(query: any) -> tuple:
     sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
-    return sql, (json.dumps(query),)
+    return sql, (pack_query_key(query),)
 
 
 def get_pub_date_score(pub_date_year_month):
@@ -311,16 +316,28 @@ async def query_arxiv(topic, max_results=100, config=QueryConfigurationArxiv()):
     m_res_final = [] # Initialize final results lists
     raw_res_final = [] # Intermediate data storage for search results
 
-    tp_resp = {"sentences": [topic], "keywords": [topic]}
-    if config.refine_query:
-        print("> Refining query...")
-        tp_resp = await refine_query(topic)
-        print(tp_resp)
-        if not tp_resp:
-            print("Refined query is empty, using original topic.")
-            tp_resp = {"sentences": [topic], "keywords": [topic]}
-        tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
-        tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
+    tp_resp = None
+    # if topic is parsed and ready
+    if isinstance(topic, dict) and 'sentences' in topic and 'keywords' in topic:
+        tp_resp = {"sentences": topic['sentences'], "keywords": topic['keywords']}
+    # if topic is a wrong format
+    elif not isinstance(topic, str):
+        topic = json.dumps(topic).replace('"', '').replace('{', '').replace('}', '').replace(' ', '').strip()
+    # if topic is not ready
+    if not tp_resp:
+        tp_resp = {"sentences": [topic], "keywords": [topic]}
+        if config.refine_query:
+            print("> Refining query...")
+            try:
+                refined_resp = await refine_query(topic)
+                assert isinstance(refined_resp, dict) and 'sentences' in refined_resp and 'keywords' in refined_resp
+                tp_resp = refined_resp
+            except Exception as e:
+                print(f"Error refining query: {e}")
+                print("Failed to refine query, using original topic.")
+    tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
+    tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
+    print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
     current_task_idx = 0
