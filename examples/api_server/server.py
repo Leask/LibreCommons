@@ -43,7 +43,7 @@ class TextRequestWiki(BaseModel):
 
 
 class TextRequestArxiv(BaseModel):
-    query: str
+    query: Union[str, dict]
     max_results: int = 20
     options: handler.QueryConfigurationArxiv = handler.QueryConfigurationArxiv()
     model_config = ConfigDict(
@@ -469,6 +469,7 @@ if __name__ == "__main__":
             name='Chat with arxiv agent',
             description="""
                 Chat with arxiv agent. Use this skill when you want to chat with arxiv agent.\n\n
+                This agent will help you to query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown.
             """,
             tags=['arxiv', 'papers', 'chat'],
             examples=[
@@ -480,37 +481,20 @@ if __name__ == "__main__":
             id='query_arxiv_papers',
             name='Query arxiv papers',
             description="""
-                Query arxiv papers by topic. Use this skill when you want to search for papers on a specific subject.\n\n
-                **Parameters:**\n
+                Query arxiv papers. Use this skill when you want to search for papers on a specific subject.\n\n
+                The topic can be a string or a dictionary with sentences and keywords.\n\n
+                **Parameters for string topic:**\n
                 * `topic` (string, required): The search topic or keywords.\n
-                * `max_results` (integer, optional, default: 20, maximum: 20): The maximum number of results to return.
+                * `max_results` (integer, optional, default: 20, maximum: 50): The maximum number of results to return.\n\n
+                **Parameters for dictionary structured topic:**\n
+                * `topic` (dictionary, required) Like: {"sentences": ["What is CUDA?", "What CUDA is used for?"], "keywords": ["CUDA", "GPU"]}.\n
+                * `max_results` (integer, optional, default: 20, maximum: 50): The maximum number of results to return.
             """,
             tags=['arxiv', 'papers', 'query'],
             examples=[json.dumps({
                 "method": "query_arxiv_papers",
                 "params": {"topic": "CUDA", "max_results": 10}
             })],
-            # metadata={
-            #     "input_schema": {
-            #         "type": "object",
-            #         "properties": {
-            #             "skill_id": {
-            #                 "type": "string",
-            #                 "description": "The skill identifier",
-            #                 "enum": ["query_arxiv_papers"]
-            #             },
-            #             "topic": {
-            #                 "type": "string",
-            #                 "description": "The research topic or keywords to search for papers"
-            #             },
-            #             "max_results": {
-            #                 "type": "integer",
-            #                 "description": "The maximum number of results to return"
-            #             }
-            #         },
-            #         "required": ["skill_id", "topic"]
-            #     },
-            # },
         )
         skill_2 = AgentSkill(
             id='get_arxiv_paper_meta',
@@ -527,23 +511,6 @@ if __name__ == "__main__":
                     "paper_id": "2506.08330"
                 }
             })],
-            # metadata={
-            #     "input_schema": {
-            #         "type": "object",
-            #         "properties": {
-            #             "skill_id": {
-            #                 "type": "string",
-            #                 "description": "The skill identifier",
-            #                 "enum": ["get_arxiv_paper_meta"]
-            #             },
-            #             "paper_id": {
-            #                 "type": "string",
-            #                 "description": "The ArXiv paper ID (e.g., 2506.08330)"
-            #             }
-            #         },
-            #         "required": ["skill_id", "paper_id"]
-            #     },
-            # },
         )
         skill_3 = AgentSkill(
             id='get_arxiv_paper_markdown',
@@ -560,23 +527,6 @@ if __name__ == "__main__":
                     "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
                 }
             })],
-            # metadata={
-            #     "input_schema": {
-            #         "type": "object",
-            #         "properties": {
-            #             "skill_id": {
-            #                 "type": "string",
-            #                 "description": "The skill identifier",
-            #                 "enum": ["get_arxiv_paper_markdown"]
-            #             },
-            #             "paper_hash": {
-            #                 "type": "string",
-            #                 "description": "The hash value of the paper (64 character hex string)"
-            #             }
-            #         },
-            #         "required": ["skill_id", "paper_hash"]
-            #     },
-            # },
         )
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]

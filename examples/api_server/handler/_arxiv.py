@@ -292,7 +292,7 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
-async def query_arxiv(topic, max_results=100, config=QueryConfigurationArxiv()):
+async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
