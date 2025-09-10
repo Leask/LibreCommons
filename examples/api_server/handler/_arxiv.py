@@ -52,7 +52,8 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.0.0'
+CACHE_VERSION = '3.0.4'
+MAX_RESULTS = 20
 
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -155,7 +156,7 @@ def fetch_arxiv_paper_info(
 
 
 def pack_query_key(query: any) -> str:
-    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).replace(" ", "").strip().lower()}"
+    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).strip().lower()}"
 
 
 def upsert_query_cache(query: any, result: any) -> tuple:
@@ -292,9 +293,32 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
-async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
-    print("QUERY ARXIV =======================================================")
+def pack_resp_for_agent(res):
+    # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
+    # print(agent_resp)
+    # if agent_request:
+    #     return agent_resp
+    for row in res:
+        for key in row:
+            if key not in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
+                del row[key]
+        row['url'] = f"https://arxiv.org/abs/{row['paper_id']}"
+    return res
+
+
+async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationArxiv()):
+    print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
+
+    # If config is a dict, create a new QueryConfigurationArxiv object with dict values overriding defaults
+    # Tips: if config is a dict, this may be a agent request
+    agent_request = False
+    if isinstance(config, dict):
+        config = QueryConfigurationArxiv(**config)
+        print('🤖  Call from agent request.')
+        agent_request = True
+    print("Converted config: ", config)
+
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -311,7 +335,7 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
         query_cache = await execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
-            return query_cache[0]['result']
+            return pack_resp_for_agent(query_cache[0]['result'])
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
 
@@ -326,8 +350,8 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
             "keywords": topic['keywords'] if 'keywords' in topic else []
         }
     # if topic is a wrong format
-    elif not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', '').replace('{', '').replace('}', '').replace(' ', '').strip()
+    if not isinstance(topic, str):
+        topic = json.dumps(topic).replace('"', ' ').replace('{', ' ').replace('}', ' ').strip()
     # if topic is not ready
     if not tp_resp:
         tp_resp = {"sentences": [topic], "keywords": [topic]}
@@ -476,13 +500,7 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
         print("> Reranking...")
         print("> Input size: ", len(m_res_intermediate))
         try:
-            str_topic = topic
-            if isinstance(topic, dict):
-                str_topic = f"""
-                Keywords:\n {[f" - {keyword}" for keyword in topic['keywords']]};\n\n
-                Sentences:\n {[f" - {sentence}" for sentence in topic['sentences']]}.
-                """.strip()
-            scores = await rerank(str_topic, ['\n'.join([
+            scores = await rerank(topic, ['\n'.join([
                 f"Title: {row['title']}",
                 f"Abstract: {row['abstract'][:1024]}",
                 f"Introduction: {row['introduction'][:1024]}"
@@ -529,10 +547,18 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
 
         # Update query cache
         print("🔍 Update query cache for: ", query_cache_key)
+        print(query_cache_key, m_res_final)
         cache_sql, cache_values = upsert_query_cache(query_cache_key, m_res_final)
-        await execute_query(cache_sql, cache_values)
+        print(cache_sql, cache_values)
+        try:
+            await execute_query(cache_sql, cache_values)
+        except Exception as e:
+            print(f"Error: {e}")
     else: # No text results from fusion
         m_res_final = []
+
+    if agent_request:
+        m_res_final = pack_resp_for_agent(m_res_final)
 
     return m_res_final
 
@@ -602,7 +628,7 @@ async def handle_data_input(input_data: dict):
             if not topic:
                 return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
             try:
-                max_results = int(params.get('max_results', 10))
+                max_results = int(params.get('max_results', MAX_RESULTS))
             except (ValueError, TypeError):
                 return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
             result = await query_arxiv(topic, max_results=max_results) # Make sure your function accepts this
