@@ -21,11 +21,10 @@ from handler import (
 )
 
 
-class TextRequest(BaseModel):
+class TextRequestWiki(BaseModel):
     query: str
     max_results: int = 20
-    options: handler.QueryConfiguration = handler.QueryConfiguration()
-
+    options: handler.QueryConfigurationWiki = handler.QueryConfigurationWiki()
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -37,13 +36,47 @@ class TextRequest(BaseModel):
                     "vector_weight": 0.9,
                     "bm25_weight": 0.1,
                     "search_type": "all",
-                    "refresh": False,
                 },
             }
         }
     )
 
-class SearchResultTextItem(BaseModel):
+
+class TextRequestArxiv(BaseModel):
+    query: str
+    max_results: int = 20
+    options: handler.QueryConfigurationArxiv = handler.QueryConfigurationArxiv()
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "query": "I want to know information about CUDA.",
+                "max_results": 20,
+                "options": {
+                    "refine_query": True,
+                    "rerank": True,
+                    "refresh": False,
+                    "title_bm25_share": 0.2,
+                    "abstract_bm25_share": 0.1,
+                    "introduction_bm25_share": 0.1,
+                    "abstract_vector_share": 0.3,
+                    "introduction_vector_share": 0.3,
+                    "title_bm25_weight": 0.2,
+                    "abstract_bm25_weight": 0.1,
+                    "introduction_bm25_weight": 0.1,
+                    "abstract_vector_weight": 0.2,
+                    "introduction_vector_weight": 0.2,
+                    "reference_weight": 0.1,
+                    "date_weight": 0.1,
+                    "categories": ["cs.AI", "cs.LG"],
+                    "date_range_start": 198905,
+                    "date_range_end": 198907,
+                    "refresh": False
+                },
+            }
+        }
+    )
+
+class SearchWikiResultTextItem(BaseModel):
     score: float
     url: str
     title: str
@@ -67,9 +100,15 @@ class SearchArxivResultTextItem(BaseModel):
     pub_date_year_month: int
     introduction: str
     hash: str
-    vector_distance: float
-    vector_similarity: float
-    bm25_score: float
+    title_bm25_score: float
+    abstract_bm25_score: float
+    introduction_bm25_score: float
+    abstract_vector_distance: float
+    abstract_vector_similarity: float
+    introduction_vector_distance: float
+    introduction_vector_similarity: float
+    citation_score: float
+    date_score: float
     fusion_score: float
     rank_score: float
 
@@ -92,7 +131,7 @@ class ArxivMetaItem(BaseModel):
     introduction: str
     hash: str
 
-class SearchResultImageItem(BaseModel):
+class SearchWikiResultImageItem(BaseModel):
     score: float
     url: str
     caption: str
@@ -103,8 +142,8 @@ class SearchResultImageItem(BaseModel):
     distance: float
 
 class SearchResp(BaseModel):
-    results: List[SearchResultTextItem]
-    images: List[SearchResultImageItem]
+    results: List[SearchWikiResultTextItem]
+    images: List[SearchWikiResultImageItem]
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -152,9 +191,15 @@ class SearchRespArxiv(BaseModel):
                         "citation_count": None,
                         "introduction": "Example introduction",
                         "hash": "000002a9e37b68f1fd6ed23ddf6d3ad07bd0d60722c094a6391fb2ba8a6fcf03",
-                        "vector_distance": 0.1234,
-                        "vector_similarity": 0.5678,
-                        "bm25_score": 0.9876,
+                        "title_bm25_score": 0.1234,
+                        "abstract_bm25_score": 0.5678,
+                        "introduction_bm25_score": 0.9876,
+                        "abstract_vector_distance": 0.1234,
+                        "abstract_vector_similarity": 0.5678,
+                        "introduction_vector_distance": 0.9876,
+                        "introduction_vector_similarity": 0.9876,
+                        "citation_score": 0.9876,
+                        "date_score": 0.9876,
                         "fusion_score": 0.9876,
                         "rank_score": 0.9876,
                     }
@@ -215,12 +260,12 @@ app = FastAPI(
 )
 
 @app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_wikipedia")
-async def query_wikipedia(request: TextRequest):
+async def query_wikipedia(request: TextRequestWiki):
     """
     Seek common ground knowledge using a text query from Wikipedia.
 
     Args:
-        request (TextRequest): The search request containing text query and pagination parameters
+        request (TextRequestWiki): The search request containing text query and pagination parameters
 
     Returns:
         dict: Search results containing articles from Wikipedia
@@ -238,12 +283,12 @@ async def query_wikipedia(request: TextRequest):
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 @app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["Search"], operation_id="cg_search_arxiv")
-async def query_arxiv(request: TextRequest):
+async def query_arxiv(request: TextRequestArxiv):
     """
     Seek common ground knowledge using a text query from arXiv.
 
     Args:
-        request (TextRequest): The search request containing text query and pagination parameters
+        request (TextRequestArxiv): The search request containing text query and pagination parameters
 
     Returns:
         dict: Search results containing papers from arXiv

@@ -136,15 +136,22 @@ async def perform_embedding_search(
     e_res = await asyncio.gather(*tasks)
 
     # Unique embedding phrases search results
-    distance_key = 'distance' if not is_arxiv else 'vector_distance'
+    key = None
     unique_e_res = {}
     for result_set in e_res:
         for row in result_set:
+            if key is None:
+                for k in row.keys():
+                    if k.endswith('distance'):
+                        key = k
+                        break
+            if key is None:
+                raise ValueError("No distance key found in embedding search results.")
             result_id = row['id']
-            result_distance = row[distance_key]
-            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][distance_key]:
+            result_distance = row[key]
+            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][key]:
                 unique_e_res[result_id] = row
-    return sorted(list(unique_e_res.values()), key=lambda x: x[distance_key])
+    return sorted(list(unique_e_res.values()), key=lambda x: x[key])
 
 
 @timeit
@@ -167,18 +174,23 @@ async def perform_bm25_search(
     b_res = await asyncio.gather(*bm25_tasks)
 
     # Unique BM25 search results
-    key = 'bm25_score' if is_arxiv else 'score'
+    key = None
     unique_b_res = {}
     for result_set in b_res:
         for row in result_set:
+            if key is None:
+                for k in row.keys():
+                    if k.endswith('score'):
+                        key = k
+                        break
+            if key is None:
+                raise ValueError("No score key found in BM25 search results.")
             result_id = row['id']
             result_score = row[key]
             if result_id not in unique_b_res or result_score > unique_b_res[result_id][key]:
                 unique_b_res[result_id] = row
     return sorted(
-        list(unique_b_res.values()),
-        key=lambda x: x[key],
-        reverse=True
+        list(unique_b_res.values()), key=lambda x: x[key], reverse=True
     )
 
 
@@ -211,7 +223,7 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
 
 
 @timeit
-async def rerank(query, documents, max_results):
+async def rerank(query, documents): # max_results is not used, keep for future use
     headers = {"Content-Type": "application/json"}
     data = {
         "query": query,

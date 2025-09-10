@@ -21,6 +21,23 @@ MAX_SUBQUERY_COUNT = 3
 VECTOR_WEIGHT = 0.75
 BM25_WEIGHT = 0.05
 
+class QueryConfigurationWiki(BaseModel):
+    refine_query: bool = True
+    rerank: bool = True
+    vector_weight: float = VECTOR_WEIGHT
+    bm25_weight: float = BM25_WEIGHT
+    search_type: Literal["text", "image", "all"] = "text"
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "refine_query": True,
+                "rerank": True,
+                "vector_weight": VECTOR_WEIGHT,
+                "bm25_weight": BM25_WEIGHT,
+                "search_type": "text",
+            }
+        }
+    )
 
 def tempalte_vector_search_ts_ms_marco(table_name: str, e: any) -> tuple:
     sql = f"""SELECT id, item_id, answers, query, passage_text, is_selected, url, query_id, query_type, well_formed_answers, passage_id,
@@ -59,26 +76,6 @@ def tempalte_bm25_search_ts_wikipedia_en_embed(table_name: str, b: any) -> tuple
     return sql, values
 
 
-class QueryConfiguration(BaseModel):
-    refine_query: bool = True
-    rerank: bool = True
-    vector_weight: float = VECTOR_WEIGHT
-    bm25_weight: float = BM25_WEIGHT
-    search_type: Literal["text", "image", "all"] = "text"
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "refine_query": True,
-                "rerank": True,
-                "vector_weight": VECTOR_WEIGHT,
-                "bm25_weight": BM25_WEIGHT,
-                "search_type": "text",
-            }
-        }
-    )
-
-
 def fusion_sort_key(result, vector_weight=0.9, bm25_weight=0.1):
     distance = result['distance'] if result['distance'] is not None else MAX_DISTANCE
     score = result['score'] if result['score'] is not None else 0
@@ -88,7 +85,7 @@ def fusion_sort_key(result, vector_weight=0.9, bm25_weight=0.1):
     return fusion_score
 
 
-async def query_wikipedia(topic, max_results=100, config=QueryConfiguration()):
+async def query_wikipedia(topic, max_results=100, config=QueryConfigurationWiki()):
     # Initialize final results lists
     m_res_final = []
     is_res_final = []
@@ -260,4 +257,5 @@ __all__ = [
     "VECTOR_WEIGHT",
     "BM25_WEIGHT",
     "query_wikipedia",
+    "QueryConfigurationWiki",
 ]

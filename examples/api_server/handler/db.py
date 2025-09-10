@@ -1,7 +1,7 @@
 import os
 from psycopg_pool import AsyncConnectionPool
 
-SUB_QUERY_COUNT = 20
+SUB_QUERY_COUNT = 30
 
 pool = None
 

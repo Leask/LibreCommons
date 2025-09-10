@@ -36,19 +36,25 @@ DEFAULT_DATE_RANGE_END = 999999
 
 MAX_CITATION_COUNT = 50
 SCORING_YEAR_RANGE = 5
-MAX_RERANK_INPUT_LEN = 70
+MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
-VECTOR_SOURCE = 0.9
-BM25_SOURCE = 0.1
-VECTOR_WEIGHT = 0.75
-BM25_WEIGHT = 0.05
-REFERENCE_WEIGHT = 0.15
-DATE_WEIGHT = 0.05
+TITLE_BM25_SHARE = 0.2
+ABSTRACT_BM25_SHARE = 0.1
+INTRODUCTION_BM25_SHARE = 0.1
+ABSTRACT_VECTOR_SHARE = 0.3
+INTRODUCTION_VECTOR_SHARE = 0.3
+TITLE_BM25_WEIGHT = 0.2
+ABSTRACT_BM25_WEIGHT = 0.1
+INTRODUCTION_BM25_WEIGHT = 0.1
+ABSTRACT_VECTOR_WEIGHT = 0.2
+INTRODUCTION_VECTOR_WEIGHT = 0.2
+REFERENCE_WEIGHT = 0.1
+DATE_WEIGHT = 0.1
 
 
-def assert_categories(categories: list[str]) -> str:
+def assert_categories(categories: list[str]) -> list[str]:
     for c in categories:
         if not isinstance(c, str):
             raise ValueError(f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
@@ -64,99 +70,63 @@ def assert_id(id: str) -> str:
     return id
 
 
-def tempalte_vector_search_ts_arxiv_embed_abstract_srv(
-    table_name: str, e: any,
-    categories: list[str] = None,
-    date_range_start: int = None,
-    date_range_end: int = None
-) -> tuple:
-    if categories:
-        assert_categories(categories)
-        categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
-    else:
-        categories_str = ""
-    sql = f"""SELECT {table_name}.id, citation_count, pub_date_year_month,
-        ({table_name}.vector <-> %s::vector) as vector_distance,
-        (1 / (1 + ({table_name}.vector <-> %s::vector))) as vector_similarity
-        FROM {table_name}, ts_arxiv
-        WHERE ts_arxiv.id = {table_name}.id {categories_str}
-        AND ts_arxiv.pub_date_year_month >= %s
-        AND ts_arxiv.pub_date_year_month <= %s
-        ORDER BY ({table_name}.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (
-        e, e,
-        date_range_start or DEFAULT_DATE_RANGE_START,
-        date_range_end or DEFAULT_DATE_RANGE_END,
-        e, 0, SUB_QUERY_COUNT
-    )
+def tempalte_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
+    sql = f"""SELECT id, (vector <-> %s::vector) as abstract_vector_distance,
+        (1 / (1 + (vector <-> %s::vector))) as abstract_vector_similarity
+        FROM {table_name}
+        ORDER BY (vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = (e, e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def tempalte_vector_search_ts_arxiv_embed_section_text_srv(
-    table_name: str, e: any,
-    categories: list[str] = None,
-    date_range_start: int = None,
-    date_range_end: int = None
-) -> tuple:
-    ref_table = "ts_arxiv"
-    if categories:
-        assert_categories(categories)
-        categories_str = f"""AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']"""
-    else:
-        categories_str = ""
-    sql = f"""SELECT {table_name}.id, {ref_table}.citation_count,
-        {ref_table}.pub_date_year_month,
-        ({table_name}.introduction_vector <-> %s::vector) as vector_distance,
-        (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as vector_similarity
-        FROM {table_name}, {ref_table}
-        WHERE {ref_table}.id = {table_name}.id {categories_str}
-        AND {ref_table}.pub_date_year_month >= %s
-        AND {ref_table}.pub_date_year_month <= %s
-        ORDER BY ({table_name}.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (
-        e, e,
-        date_range_start or DEFAULT_DATE_RANGE_START,
-        date_range_end or DEFAULT_DATE_RANGE_END,
-        e, 0, SUB_QUERY_COUNT
-    )
+def tempalte_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tuple:
+    sql = f"""SELECT id,
+        (introduction_vector <-> %s::vector) as introduction_vector_distance,
+        (1 / (1 + (introduction_vector <-> %s::vector))) as introduction_vector_similarity
+        FROM {table_name}
+        ORDER BY (introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = (e, e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv(
-    table_name: str, b: any,
-    categories: list[str] = None,
-    date_range_start: int = None,
-    date_range_end: int = None
-) -> tuple:
+def tempalte_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, citation_count, pub_date_year_month,
-        paradedb.score(id) as bm25_score
-        FROM {table_name} WHERE title @@@ %s OR abstract @@@ %s
-        ORDER BY bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, b, 0, SUB_QUERY_COUNT)
+    sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
+        FROM {table_name} WHERE title @@@ %s
+        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+    values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv_sections(
-    table_name: str, b: any,
-    categories: list[str] = None,
-    date_range_start: int = DEFAULT_DATE_RANGE_START,
-    date_range_end: int = DEFAULT_DATE_RANGE_END
-) -> tuple:
+def tempalte_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
     b = escape_bm25_query_simple(b)
-    # TODO:
-    # should fetch citation_count, pub_date_year_month from ts_arxiv
-    # but bm25 search is not compatible for join
-    sql = f"""SELECT id, paradedb.score(id) as bm25_score
+    sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
+        FROM {table_name} WHERE abstract @@@ %s
+        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+    values = (b, 0, SUB_QUERY_COUNT)
+    return sql, values
+
+
+def tempalte_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple:
+    b = escape_bm25_query_simple(b)
+    sql = f"""SELECT id, paradedb.score(id) as introduction_bm25_score
         FROM {table_name} WHERE introduction_text @@@ %s
-        ORDER BY bm25_score DESC OFFSET %s LIMIT %s"""
+        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
     values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
 def fetch_arxiv_paper_info(
-    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id"
+    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
+    categories: list[str] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
+    if categories:
+        assert_categories(categories)
+        categories_str = f""" AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
+    else:
+        categories_str = ""
     sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
@@ -165,11 +135,11 @@ def fetch_arxiv_paper_info(
         ts_arxiv.pub_date_year_month,
         ts_arxiv_sections.introduction_text as introduction,
         ts_arxiv.hash
-        FROM ts_arxiv
-        LEFT JOIN ts_arxiv_sections ON ts_arxiv.id = ts_arxiv_sections.id
-        WHERE ts_arxiv.{id_type}
-        IN ('{"','".join([assert_id(id) for id in ids])}')"""
-    return sql, ()
+        FROM ts_arxiv LEFT JOIN ts_arxiv_sections
+        ON ts_arxiv.id = ts_arxiv_sections.id
+        WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
+        AND ts_arxiv.pub_date_year_month BETWEEN %s AND %s {categories_str}"""
+    return sql, (date_range_start, date_range_end)
 
 
 # CREATE TABLE IF NOT EXISTS sc_query_cache (
@@ -206,22 +176,43 @@ def get_pub_date_score(pub_date_year_month):
 
 
 def fusion_sort_key(
-    result, vector_weight=VECTOR_WEIGHT, bm25_weight=BM25_WEIGHT,
-    reference_weight=REFERENCE_WEIGHT, date_weight=DATE_WEIGHT
+    result, title_bm25_weight=TITLE_BM25_WEIGHT,
+    abstract_bm25_weight=ABSTRACT_BM25_WEIGHT,
+    introduction_bm25_weight=INTRODUCTION_BM25_WEIGHT,
+    abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
+    introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
+    reference_weight=REFERENCE_WEIGHT,
+    date_weight=DATE_WEIGHT
 ):
-    vector_distance = result['vector_distance'] if result.get('vector_distance') is not None else MAX_DISTANCE
-    bm25_score = result['bm25_score'] if result.get('bm25_score') is not None else 0
-    normalized_bm25_score = bm25_score / MAX_SCORE
-    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
-    fusion_score = vector_weight * normalized_vector_distance \
-        + bm25_weight * normalized_bm25_score \
+    title_bm25_score = result['title_bm25_score'] if result.get('title_bm25_score') is not None else 0
+    abstract_bm25_score = result['abstract_bm25_score'] if result.get('abstract_bm25_score') is not None else 0
+    introduction_bm25_score = result['introduction_bm25_score'] if result.get('introduction_bm25_score') is not None else 0
+    abstract_vector_distance = result['abstract_vector_distance'] if result.get('abstract_vector_distance') is not None else MAX_DISTANCE
+    introduction_vector_distance = result['introduction_vector_distance'] if result.get('introduction_vector_distance') is not None else MAX_DISTANCE
+    normalized_title_bm25_score = title_bm25_score / MAX_SCORE
+    normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
+    normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
+    normalized_abstract_vector_distance = 1 - (abstract_vector_distance / MAX_DISTANCE)
+    normalized_introduction_vector_distance = 1 - (introduction_vector_distance / MAX_DISTANCE)
+    fusion_score = title_bm25_weight * normalized_title_bm25_score \
+        + abstract_bm25_weight * normalized_abstract_bm25_score \
+        + introduction_bm25_weight * normalized_introduction_bm25_score \
+        + abstract_vector_weight * normalized_abstract_vector_distance \
+        + introduction_vector_weight * normalized_introduction_vector_distance \
         + reference_weight * result['citation_score'] \
         + date_weight * result['date_score']
     return fusion_score
 
 
-async def get_paper_info_by_ids(ids: list, id_type: Literal["paper_id", "id", "hash"] = "id"):
-    sql, values = fetch_arxiv_paper_info(ids, id_type)
+async def get_paper_info_by_ids(
+    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
+    categories: list[str] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+):
+    sql, values = fetch_arxiv_paper_info(
+        ids, id_type, categories, date_range_start, date_range_end
+    )
     res = await execute_query(sql, values)
     for r in res:
         r['categories'] = [r['categories']] if isinstance(
@@ -232,21 +223,33 @@ async def get_paper_info_by_ids(ids: list, id_type: Literal["paper_id", "id", "h
     return res
 
 
-async def get_paper_info_by_id(id: str, id_type: Literal["paper_id", "id", "hash"] = "id"):
-    res = await get_paper_info_by_ids([id], id_type)
+async def get_paper_info_by_id(
+    id: str, id_type: Literal["paper_id", "id", "hash"] = "id",
+    categories: list[str] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+):
+    res = await get_paper_info_by_ids(
+        [id], id_type, categories, date_range_start, date_range_end
+    )
     return res[0] if res else None
 
 
-class QueryConfiguration(BaseModel):
+class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    vector_source: float = VECTOR_SOURCE
-    bm25_source: float = BM25_SOURCE
-    vector_weight: float = VECTOR_WEIGHT
-    bm25_weight: float = BM25_WEIGHT
+    title_bm25_share: float = TITLE_BM25_SHARE
+    abstract_bm25_share: float = ABSTRACT_BM25_SHARE
+    abstract_vector_share: float = ABSTRACT_VECTOR_SHARE
+    introduction_bm25_share: float = INTRODUCTION_BM25_SHARE
+    introduction_vector_share: float = INTRODUCTION_VECTOR_SHARE
+    title_bm25_weight: float = TITLE_BM25_WEIGHT
+    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
+    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
+    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
+    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
     reference_weight: float = REFERENCE_WEIGHT
     date_weight: float = DATE_WEIGHT
-    search_type: Literal["text", "image", "all"] = "text"
     categories: list[str] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
@@ -256,13 +259,18 @@ class QueryConfiguration(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "vector_source": VECTOR_SOURCE,
-                "bm25_source": BM25_SOURCE,
-                "vector_weight": VECTOR_WEIGHT,
-                "bm25_weight": BM25_WEIGHT,
+                "title_bm25_share": TITLE_BM25_SHARE,
+                "abstract_bm25_share": ABSTRACT_BM25_SHARE,
+                "abstract_vector_share": ABSTRACT_VECTOR_SHARE,
+                "introduction_bm25_share": INTRODUCTION_BM25_SHARE,
+                "introduction_vector_share": INTRODUCTION_VECTOR_SHARE,
+                "title_bm25_weight": TITLE_BM25_WEIGHT,
+                "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
+                "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
+                "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
+                "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
                 "reference_weight": REFERENCE_WEIGHT,
                 "date_weight": DATE_WEIGHT,
-                "search_type": "text",
                 "categories": ["cs.AI", "cs.LG"],
                 "date_range_start": 198905,
                 "date_range_end": 198907,
@@ -272,7 +280,14 @@ class QueryConfiguration(BaseModel):
     )
 
 
-async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
+def pack_max_score(values):
+    values = [value for value in values if isinstance(value, (int, float))]
+    if not values:
+        return "N/A"
+    return f"{max(values):.4f}"
+
+
+async def query_arxiv(topic, max_results=100, config=QueryConfigurationArxiv()):
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -293,15 +308,10 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
 
-    # Initialize final results lists
-    m_res_final = []
-    # Intermediate data storage for search results
-    abstract_e_res_data, abstract_b_res_data, \
-        section_e_res_data, section_b_res_data \
-            = [], [], [], []
+    m_res_final = [] # Initialize final results lists
+    raw_res_final = [] # Intermediate data storage for search results
 
     tp_resp = {"sentences": [topic], "keywords": [topic]}
-
     if config.refine_query:
         print("> Refining query...")
         tp_resp = await refine_query(topic)
@@ -312,11 +322,7 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
         tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
 
-    # Conditionally perform searches based on search_type
     tasks_to_run = []
-    abstract_embedding_search_task_idx, abstract_bm25_search_task_idx, \
-        section_embedding_search_task_idx, section_bm25_search_task_idx \
-            = -1, -1, -1, -1
     current_task_idx = 0
 
     ext_args={
@@ -325,136 +331,169 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         "date_range_end": config.date_range_end
     }
 
-    tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-        tp_resp, tempalte_vector_search_ts_arxiv_embed_abstract_srv,
-        ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=ext_args, is_arxiv=True
-    )))
-    abstract_embedding_search_task_idx = current_task_idx
-    current_task_idx += 1
-
-    bm25_search_compatible = ext_args['categories'] is None \
-        and (ext_args['date_range_start'] is None or ext_args['date_range_start'] == MIN_DATE_RANGE) \
-        and (ext_args['date_range_end'] is None or ext_args['date_range_end'] == MAX_DATE_RANGE)
-
-    if bm25_search_compatible:
-        # not compatible with bm25 search
+    if config.title_bm25_share > 0:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, tempalte_bm25_search_ts_arxiv,
-            ARXIV_TABLE_NAME, ext_args=ext_args, is_arxiv=True
+            tp_resp, tempalte_bm25_search_ts_arxiv_title,
+            ARXIV_TABLE_NAME, is_arxiv=True
         )))
-        abstract_bm25_search_task_idx = current_task_idx
         current_task_idx += 1
-
-    tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-        tp_resp, tempalte_vector_search_ts_arxiv_embed_section_text_srv,
-        ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=ext_args, is_arxiv=True
-    )))
-    section_embedding_search_task_idx = current_task_idx
-    current_task_idx += 1
-
-    if bm25_search_compatible:
-        # not compatible with bm25 search
+    if config.abstract_bm25_share > 0:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, tempalte_bm25_search_ts_arxiv_sections,
-            ARXIV_SECTION_TABLE_NAME, ext_args=ext_args, is_arxiv=True
+            tp_resp, tempalte_bm25_search_ts_arxiv_abstract,
+            ARXIV_TABLE_NAME, is_arxiv=True
         )))
-        section_bm25_search_task_idx = current_task_idx
+        current_task_idx += 1
+    if config.introduction_bm25_share > 0:
+        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, tempalte_bm25_search_ts_arxiv_introduction,
+            ARXIV_SECTION_TABLE_NAME, is_arxiv=True
+        )))
+        current_task_idx += 1
+    if config.abstract_vector_share > 0:
+        tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
+            tp_resp, tempalte_vector_search_ts_arxiv_abstract,
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
+        )))
+        current_task_idx += 1
+    if config.introduction_vector_share > 0:
+        tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
+            tp_resp, tempalte_vector_search_ts_arxiv_introduction,
+            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
+        )))
         current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
+        for rs in all_task_results:
+            raw_res_final.extend(rs)
 
-        if abstract_embedding_search_task_idx != -1:
-            abstract_e_res_data = all_task_results[abstract_embedding_search_task_idx]
-        if abstract_bm25_search_task_idx != -1:
-            abstract_b_res_data = all_task_results[abstract_bm25_search_task_idx]
-        if section_embedding_search_task_idx != -1:
-            section_e_res_data = all_task_results[section_embedding_search_task_idx]
-        if section_bm25_search_task_idx != -1:
-            section_b_res_data = all_task_results[section_bm25_search_task_idx]
-
-    # Process text results if requested
-    print("> Fuse Score...")
+    # Merge RAW results
+    print("> Merge RAW results...")
     merged_text_results = {}
-    for rs in [abstract_e_res_data, abstract_b_res_data, section_e_res_data, section_b_res_data]:
-        for row in rs:
-            id = row['id']
-            row = {
-                'citation_score': min(1, (row.get('citation_count') or 0) / MAX_CITATION_COUNT),
-                'date_score': get_pub_date_score(row.get('pub_date_year_month')),
-                'vector_distance': MAX_DISTANCE, 'vector_similarity': 0,
-                'bm25_score': 0, **row,
+    for row in raw_res_final:
+        id = row['id']
+        row = {
+            'title_bm25_score': 0,
+            'abstract_bm25_score': 0,
+            'introduction_bm25_score': 0,
+            'abstract_vector_distance': MAX_DISTANCE,
+            'abstract_vector_similarity': 0,
+            'introduction_vector_distance': MAX_DISTANCE,
+            'introduction_vector_similarity': 0,
+            **row,
+        }
+        if id not in merged_text_results:
+            merged_text_results[id] = row
+        else:
+            merged_text_results[id] = {
+                **row,
+                'title_bm25_score': max(
+                    merged_text_results[id]['title_bm25_score'],
+                    row['title_bm25_score']
+                ),
+                'abstract_bm25_score': max(
+                    merged_text_results[id]['abstract_bm25_score'],
+                    row['abstract_bm25_score']
+                ),
+                'introduction_bm25_score': max(
+                    merged_text_results[id]['introduction_bm25_score'],
+                    row['introduction_bm25_score']
+                ),
+                'abstract_vector_distance': min(
+                    merged_text_results[id]['abstract_vector_distance'],
+                    row['abstract_vector_distance']
+                ),
+                'abstract_vector_similarity': max(
+                    merged_text_results[id]['abstract_vector_similarity'],
+                    row['abstract_vector_similarity']
+                ),
+                'introduction_vector_distance': min(
+                    merged_text_results[id]['introduction_vector_distance'],
+                    row['introduction_vector_distance']
+                ),
+                'introduction_vector_similarity': max(
+                    merged_text_results[id]['introduction_vector_similarity'],
+                    row['introduction_vector_similarity']
+                ),
             }
-            if id not in merged_text_results:
-                merged_text_results[id] = row
-            else:
-                merged_text_results[id] = {
-                    **row, 'vector_distance': min(
-                        merged_text_results[id]['vector_distance'],
-                        row['vector_distance']
-                    ),
-                    'vector_similarity': max(
-                        merged_text_results[id]['vector_similarity'],
-                        row['vector_similarity']
-                    ),
-                    'bm25_score': max(
-                        merged_text_results[id]['bm25_score'],
-                        row['bm25_score']
-                    ),
-                }
-            merged_text_results[id]['fusion_score'] = fusion_sort_key(
-                merged_text_results[id], config.vector_weight, config.bm25_weight,
-                config.reference_weight, config.date_weight
-            )
 
-    if merged_text_results:
+    m_res_intermediate = []
+    if merged_text_results.values():
+        print("> Enrich results and filter by conditions...")
+        m_res_intermediate = await get_paper_info_by_ids(
+            [row['id'] for row in merged_text_results.values()],
+            categories=config.categories,
+            date_range_start=config.date_range_start,
+            date_range_end=config.date_range_end
+        )
+
+    if m_res_intermediate:
+        print("> Fuse Score...")
+        for row in m_res_intermediate:
+            row['title_bm25_score'] = merged_text_results[row['id']]['title_bm25_score']
+            row['abstract_bm25_score'] = merged_text_results[row['id']]['abstract_bm25_score']
+            row['introduction_bm25_score'] = merged_text_results[row['id']]['introduction_bm25_score']
+            row['abstract_vector_distance'] = merged_text_results[row['id']]['abstract_vector_distance']
+            row['abstract_vector_similarity'] = merged_text_results[row['id']]['abstract_vector_similarity']
+            row['introduction_vector_distance'] = merged_text_results[row['id']]['introduction_vector_distance']
+            row['introduction_vector_similarity'] = merged_text_results[row['id']]['introduction_vector_similarity']
+            row['citation_score'] = min(1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
+            row['date_score'] = get_pub_date_score(row['pub_date_year_month'])
+            row['fusion_score'] = fusion_sort_key(
+                row, title_bm25_weight=config.title_bm25_weight,
+                abstract_bm25_weight=config.abstract_bm25_weight,
+                introduction_bm25_weight=config.introduction_bm25_weight,
+                abstract_vector_weight=config.abstract_vector_weight,
+                introduction_vector_weight=config.introduction_vector_weight,
+                reference_weight=config.reference_weight,
+                date_weight=config.date_weight
+            )
         # Pre-sort by fusion score
         m_res_intermediate = sorted(
-            merged_text_results.values(), key=lambda x: x['fusion_score'], reverse=True
+            m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
         m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * 10)]
 
-        # fetch abstract and section text
-        paper_info_res = await get_paper_info_by_ids(
-            [row['id'] for row in m_res_intermediate]
-        )
-        paper_info_map = {}
-        for row in paper_info_res:
-            paper_info_map[row['id']] = row
-        for row in m_res_intermediate:
-            row.update({
-                **paper_info_map[row['id']],
-                'introduction': paper_info_map[row['id']].get('introduction') or ''
-            })
-
-        # Rerank
-        if config.rerank and m_res_intermediate:
-            print("> Reranking...")
-            print("> Input size: ", len(m_res_intermediate))
+    # Rerank
+    rerank_success = False
+    if config.rerank and m_res_intermediate:
+        print("> Reranking...")
+        print("> Input size: ", len(m_res_intermediate))
+        try:
             scores = await rerank(topic, ['\n'.join([
-               f"Title: {row['title']}",
-               f"Abstract: {row['abstract'][:1024]}",
-               f"Introduction: {row['introduction'][:1024]}"
-            ]) for row in m_res_intermediate], max_results)
+                f"Title: {row['title']}",
+                f"Abstract: {row['abstract'][:1024]}",
+                f"Introduction: {row['introduction'][:1024]}"
+            ]) for row in m_res_intermediate])
             for i in range(len(m_res_intermediate)):
                 m_res_intermediate[i]['rank_score'] = scores[i]
-        else:
-            for i in range(len(m_res_intermediate)):
-                m_res_intermediate[i]['rank_score'] = m_res_intermediate[i]['fusion_score']
+            rerank_success = True
+        except Exception as e:
+            print(f"Error: {e}")
+    if not rerank_success:
+        for i in range(len(m_res_intermediate)):
+            m_res_intermediate[i]['rank_score'] = m_res_intermediate[i]['fusion_score']
+    m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
+    m_res_final = m_res_final[:max_results]
 
-        m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
-        m_res_final = m_res_final[:max_results]
-
+    if m_res_final:
         print("Final Results:")
         print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'CIT':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}")
         print("-" * 200)
         for row in m_res_final:
-            distance = f"{row['vector_distance']:.4f}" if isinstance(row['vector_distance'], (int, float)) else "N/A"
-            bm25_score = f"{row['bm25_score']:.4f}" if isinstance(row['bm25_score'], (int, float)) else "N/A"
-            citation_score = f"{row['citation_score']:.4f}" if isinstance(row['citation_score'], (int, float)) else "N/A"
-            date_score = f"{row['date_score']:.4f}" if isinstance(row['date_score'], (int, float)) else "N/A"
-            fusion_score = f"{row['fusion_score']:.4f}" if isinstance(row['fusion_score'], (int, float)) else "N/A"
-            rank_score = f"{row['rank_score']:.4f}" if isinstance(row['rank_score'], (int, float)) else "N/A"
+            distance = pack_max_score((
+                row['abstract_vector_distance'],
+                row['introduction_vector_distance']
+            ))
+            bm25_score = pack_max_score((
+                row['title_bm25_score'],
+                row['abstract_bm25_score'],
+                row['introduction_bm25_score']
+            ))
+            citation_score = pack_max_score((row['citation_score'],))
+            date_score = pack_max_score((row['date_score'],))
+            fusion_score = pack_max_score((row['fusion_score'],))
+            rank_score = pack_max_score((row['rank_score'],))
             title = f"{row['title'][:27]}..." if len(row['title']) >= 30 else row['title']
             url = f"{row['url'][:37]}..." if len(row['url']) >= 40 else row['url']
             text = '\n'.join([row['abstract'], row['introduction']]).replace('\n', ' ')
@@ -462,7 +501,6 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
             text_display = f"...{text[start:start + 47 - 6]}..." if len(text) > 47 else text
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
-
         # Clean up
         for row in m_res_final:
             del row['id']
@@ -475,8 +513,6 @@ async def query_arxiv(topic, max_results=100, config=QueryConfiguration()):
         m_res_final = []
 
     return m_res_final
-
-
 
 
 async def download_paper_tar(hash: str) -> str:
@@ -788,14 +824,20 @@ __all__ = [
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
     "MAX_DATE_RANGE",
-    "VECTOR_SOURCE",
-    "BM25_SOURCE",
-    "VECTOR_WEIGHT",
-    "BM25_WEIGHT",
+    "TITLE_BM25_SHARE",
+    "ABSTRACT_BM25_SHARE",
+    "ABSTRACT_VECTOR_SHARE",
+    "INTRODUCTION_BM25_SHARE",
+    "INTRODUCTION_VECTOR_SHARE",
+    "TITLE_BM25_WEIGHT",
+    "ABSTRACT_BM25_WEIGHT",
+    "ABSTRACT_VECTOR_WEIGHT",
+    "INTRODUCTION_BM25_WEIGHT",
+    "INTRODUCTION_VECTOR_WEIGHT",
     "REFERENCE_WEIGHT",
     "DATE_WEIGHT",
     "query_arxiv",
-    "QueryConfiguration",
+    "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id",
     "get_arxiv_meta_by_hash",
     "get_arxiv_markdown_by_hash",
