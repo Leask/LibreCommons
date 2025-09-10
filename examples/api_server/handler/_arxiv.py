@@ -40,11 +40,11 @@ MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
-TITLE_BM25_SHARE = 0.2
-ABSTRACT_BM25_SHARE = 0.1
-INTRODUCTION_BM25_SHARE = 0.1
-ABSTRACT_VECTOR_SHARE = 0.3
-INTRODUCTION_VECTOR_SHARE = 0.3
+# TITLE_BM25_SHARE = 0.2
+# ABSTRACT_BM25_SHARE = 0.1
+# INTRODUCTION_BM25_SHARE = 0.1
+# ABSTRACT_VECTOR_SHARE = 0.3
+# INTRODUCTION_VECTOR_SHARE = 0.3
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.1
 INTRODUCTION_BM25_WEIGHT = 0.1
@@ -243,11 +243,11 @@ async def get_paper_info_by_id(
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    title_bm25_share: float = TITLE_BM25_SHARE
-    abstract_bm25_share: float = ABSTRACT_BM25_SHARE
-    abstract_vector_share: float = ABSTRACT_VECTOR_SHARE
-    introduction_bm25_share: float = INTRODUCTION_BM25_SHARE
-    introduction_vector_share: float = INTRODUCTION_VECTOR_SHARE
+    # title_bm25_share: float = TITLE_BM25_SHARE
+    # abstract_bm25_share: float = ABSTRACT_BM25_SHARE
+    # abstract_vector_share: float = ABSTRACT_VECTOR_SHARE
+    # introduction_bm25_share: float = INTRODUCTION_BM25_SHARE
+    # introduction_vector_share: float = INTRODUCTION_VECTOR_SHARE
     title_bm25_weight: float = TITLE_BM25_WEIGHT
     abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
@@ -264,11 +264,11 @@ class QueryConfigurationArxiv(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "title_bm25_share": TITLE_BM25_SHARE,
-                "abstract_bm25_share": ABSTRACT_BM25_SHARE,
-                "abstract_vector_share": ABSTRACT_VECTOR_SHARE,
-                "introduction_bm25_share": INTRODUCTION_BM25_SHARE,
-                "introduction_vector_share": INTRODUCTION_VECTOR_SHARE,
+                # "title_bm25_share": TITLE_BM25_SHARE,
+                # "abstract_bm25_share": ABSTRACT_BM25_SHARE,
+                # "abstract_vector_share": ABSTRACT_VECTOR_SHARE,
+                # "introduction_bm25_share": INTRODUCTION_BM25_SHARE,
+                # "introduction_vector_share": INTRODUCTION_VECTOR_SHARE,
                 "title_bm25_weight": TITLE_BM25_WEIGHT,
                 "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
                 "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
@@ -293,6 +293,8 @@ def pack_max_score(values):
 
 
 async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
+    print("QUERY ARXIV =======================================================")
+    print(topic, max_results, config)
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -318,8 +320,11 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
 
     tp_resp = None
     # if topic is parsed and ready
-    if isinstance(topic, dict) and 'sentences' in topic and 'keywords' in topic:
-        tp_resp = {"sentences": topic['sentences'], "keywords": topic['keywords']}
+    if isinstance(topic, dict) and ('sentences' in topic or 'keywords' in topic):
+        tp_resp = {
+            "sentences": topic['sentences'] if 'sentences' in topic else [],
+            "keywords": topic['keywords'] if 'keywords' in topic else []
+        }
     # if topic is a wrong format
     elif not isinstance(topic, str):
         topic = json.dumps(topic).replace('"', '').replace('{', '').replace('}', '').replace(' ', '').strip()
@@ -342,37 +347,31 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
     tasks_to_run = []
     current_task_idx = 0
 
-    ext_args={
-        "categories": config.categories,
-        "date_range_start": config.date_range_start,
-        "date_range_end": config.date_range_end
-    }
-
-    if config.title_bm25_share > 0:
+    if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, tempalte_bm25_search_ts_arxiv_title,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.abstract_bm25_share > 0:
+    if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, tempalte_bm25_search_ts_arxiv_abstract,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.introduction_bm25_share > 0:
+    if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, tempalte_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.abstract_vector_share > 0:
+    if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, tempalte_vector_search_ts_arxiv_abstract,
             ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.introduction_vector_share > 0:
+    if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, tempalte_vector_search_ts_arxiv_introduction,
             ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
@@ -404,18 +403,18 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
         else:
             merged_text_results[id] = {
                 **row,
-                'title_bm25_score': max(
+                'title_bm25_score': min(MAX_SCORE, max(
                     merged_text_results[id]['title_bm25_score'],
                     row['title_bm25_score']
-                ),
-                'abstract_bm25_score': max(
+                )),
+                'abstract_bm25_score': min(MAX_SCORE, max(
                     merged_text_results[id]['abstract_bm25_score'],
                     row['abstract_bm25_score']
-                ),
-                'introduction_bm25_score': max(
+                )),
+                'introduction_bm25_score': min(MAX_SCORE, max(
                     merged_text_results[id]['introduction_bm25_score'],
                     row['introduction_bm25_score']
-                ),
+                )),
                 'abstract_vector_distance': min(
                     merged_text_results[id]['abstract_vector_distance'],
                     row['abstract_vector_distance']
@@ -477,7 +476,13 @@ async def query_arxiv(topic, max_results=20, config=QueryConfigurationArxiv()):
         print("> Reranking...")
         print("> Input size: ", len(m_res_intermediate))
         try:
-            scores = await rerank(topic, ['\n'.join([
+            str_topic = topic
+            if isinstance(topic, dict):
+                str_topic = f"""
+                Keywords:\n {[f" - {keyword}" for keyword in topic['keywords']]};\n\n
+                Sentences:\n {[f" - {sentence}" for sentence in topic['sentences']]}.
+                """.strip()
+            scores = await rerank(str_topic, ['\n'.join([
                 f"Title: {row['title']}",
                 f"Abstract: {row['abstract'][:1024]}",
                 f"Introduction: {row['introduction'][:1024]}"
@@ -630,17 +635,121 @@ tools = [
         function_declarations=[
             types.FunctionDeclaration(
                 name='query_arxiv_papers',
-                description='Query arxiv papers by topic',
+                description=f"""
+                    Query arxiv papers by related `sentences` and `keywords`.\n
+                    The `topic` contains `sentences` and `keywords` to describe the search topic.\n
+                    This function will use embedding vector to match the `sentences`.\n
+                    This function will use BM25 to match the `keywords`.\n
+                    Generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 sentences and 3 keywords in English.\n
+                    The `max_results` is the maximum number of results to return, maximum is 50, default is 20.\n
+                    The `config` contains the config for the search.\n
+                    The `config` can be `null` means no config.\n
+                    The `config` contains the following fields:\n
+                    - `title_bm25_weight`: The weight of the title BM25 score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
+                    - `abstract_bm25_weight`: The weight of the abstract BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.\n
+                    - `introduction_bm25_weight`: The weight of the introduction BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.\n
+                    - `abstract_vector_weight`: The weight of the abstract vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
+                    - `introduction_vector_weight`: The weight of the introduction vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
+                    - `reference_weight`: The weight of the reference score to sort the results, higher citation count has higher score, default is 0.1, maximum is 1.\n
+                    - `date_weight`: The weight of the date score to sort the results, latest papers have higher score, default is 0.1, maximum is 1.\n
+                    - `categories`: The categories to filter the results, like ["cs.AI", "cs.LG"], default is `null` means no filter, default is no filter.\n
+                    - `date_range_start`: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.\n
+                    - `date_range_end`: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.\n
+                    You DO NOT need to use all the index sources (title_bm25_share, abstract_bm25_share, introduction_bm25_share, abstract_vector_share, introduction_vector_share), you can use some of them or all of them. Try your bese to help users with information extraction.\n\n
+                    Example 1:\n
+                    - topic: {{
+                        "sentences": ["CUDA is a parallel computing platform and programming model created by NVIDIA."],\n
+                        "keywords": ["CUDA", "NVIDIA", "GPU"]\n
+                    }}\n
+                    - max_results: 20\n
+                    - config: {{
+                        "title_bm25_weight": 0.2,\n
+                        "abstract_bm25_weight": 0.1,\n
+                        "introduction_bm25_weight": 0.1,\n
+                        "abstract_vector_weight": 0.3,\n
+                        "introduction_vector_weight": 0.3,\n
+                    }}\n\n
+                    Example 2:\n
+                    - topic: {{
+                        "sentences": [],\n
+                        "keywords": ["CUDA", "GPU", "Parallel Computing"]\n
+                    }}\n
+                    - max_results: 20\n
+                    - config: {{
+                        "title_bm25_weight": 0.8,\n
+                        "abstract_bm25_weight": 0.1,\n
+                        "introduction_bm25_weight": 0.1,\n
+                    }}\n
+                """,
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         'topic': {
-                            'type': 'string',
+                            'type': 'object',
                             'description': 'The search topic or keywords.',
+                            'properties': {
+                                'sentences': {
+                                    'type': 'array',
+                                    'items': {'type': 'string'},
+                                    'description': 'Sentences to describe the search topic, maximum is 3.',
+                                },
+                                'keywords': {
+                                    'type': 'array',
+                                    'items': {'type': 'string'},
+                                    'description': 'Keywords related to the search topic, maximum is 3.',
+                                },
+                            },
                         },
                         'max_results': {
                             'type': 'integer',
-                            'description': 'The maximum number of results to return.',
+                            'description': 'The maximum number of results to return, maximum is 50, default is 20.',
+                        },
+                        'config': {
+                            'type': 'object',
+                            'description': 'The options for the search.',
+                            'properties': {
+                                'title_bm25_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the title BM25 score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
+                                },
+                                'abstract_bm25_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the abstract BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.',
+                                },
+                                'introduction_bm25_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the introduction BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.',
+                                },
+                                'abstract_vector_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the abstract vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
+                                },
+                                'introduction_vector_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the introduction vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
+                                },
+                                'reference_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the reference score to sort the results, default is 0.1, maximum is 1, for weight score only, not related to data source.',
+                                },
+                                'date_weight': {
+                                    'type': 'number',
+                                    'description': 'The weight of the date score to sort the results, default is 0.1, maximum is 1, for weight score only, not related to data source.',
+                                },
+                                'categories': {
+                                    'type': 'array',
+                                    'items': {'type': 'string'},
+                                    'description': 'The categories to filter the results, like ["cs.AI", "cs.LG"], default is `null` means no filter.',
+                                },
+                                'date_range_start': {
+                                    'type': 'integer',
+                                    'description': 'The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter.',
+                                },
+                                'date_range_end': {
+                                    'type': 'integer',
+                                    'description': 'The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter.',
+                                },
+                            },
                         },
                     },
                     required=['topic']
@@ -841,11 +950,6 @@ __all__ = [
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
     "MAX_DATE_RANGE",
-    "TITLE_BM25_SHARE",
-    "ABSTRACT_BM25_SHARE",
-    "ABSTRACT_VECTOR_SHARE",
-    "INTRODUCTION_BM25_SHARE",
-    "INTRODUCTION_VECTOR_SHARE",
     "TITLE_BM25_WEIGHT",
     "ABSTRACT_BM25_WEIGHT",
     "ABSTRACT_VECTOR_WEIGHT",

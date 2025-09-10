@@ -5,7 +5,7 @@ from fastapi import UploadFile
 # Shared constants
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 MAX_DISTANCE = 2
-MAX_SCORE = 50
+MAX_SCORE = 10
 
 # Image table name used across handlers
 IMAGE_TABLE_NAME = "is_pd12m"
