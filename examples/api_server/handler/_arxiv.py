@@ -6,8 +6,9 @@ import os
 import re
 import tarfile
 
-from .agent import create_chat, register_tool
+from .agent import create_chat, register_tool, get_or_create_chat
 from ._shared import MAX_DISTANCE, MAX_SCORE
+
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from .handler import (
     refine_query,
@@ -775,31 +776,32 @@ tools = [
 ]
 
 
-async def handle_llm_input(input_data: str, streaming=False):
+async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
     """Handle LLM input with optional streaming support
 
     Args:
         input_data: Input prompt
         streaming: If True, use streaming mode. If False, use non-streaming mode.
+        session_id: Session ID for maintaining conversation history
 
     Returns:
         If streaming=False: List of response messages
         If streaming=True: AsyncGenerator yielding streaming chunks
     """
     if streaming:
-        return handle_llm_input_stream(input_data)
+        return handle_llm_input_stream(input_data, session_id)
     else:
         # Use chat.send_message for non-streaming mode
-        chat = create_chat()
+        chat = get_or_create_chat(session_id)
         response = chat.send_message(input_data)
         text = getattr(response, 'text', '') or ''
         # Note: tool call results are embedded in response.history; keep simple text for now
         return [{"text": text, "kind": "text"}] if text else [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str):
+async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
-    chat = create_chat()
+    chat = get_or_create_chat(session_id)
     # Wrap sync iterator into async generator to keep interface stable
     for chunk in chat.send_message_stream(input_data):
         yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
@@ -809,9 +811,13 @@ async def handle_llm_input_stream(input_data: str):
 
 # Shared helpers
 def parse_request(context: RequestContext):
-    """Parse RequestContext into (input_text, input_data, is_streaming)."""
+    """Parse RequestContext into (input_text, input_data, is_streaming, session_id)."""
     input_text, input_data = None, None
     is_streaming = False
+    session_id = None
+
+    # Get session ID from context_id (conversation context) or task_id
+    session_id = context.context_id or context.task_id
 
     # Check if this is a streaming request by examining configuration
     config = context.configuration
@@ -826,7 +832,7 @@ def parse_request(context: RequestContext):
         is_streaming = metadata.get('streaming', False)
 
     # Print user parts for debugging consistency with previous behavior
-    print(f'[USER]: streaming={is_streaming}')
+    print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
     print(context.message.parts)
     for part in context.message.parts:
         if part.root.kind == "data":
@@ -835,12 +841,12 @@ def parse_request(context: RequestContext):
         elif part.root.kind == "text":
             input_text = part.root.text
             break
-    return input_text, input_data, is_streaming
+    return input_text, input_data, is_streaming, session_id
 
 
-async def process_text_sync(input_text: str) -> list:
+async def process_text_sync(input_text: str, session_id: str = None) -> list:
     """Process text input in non-streaming mode and return list payload."""
-    return await handle_llm_input(input_text, streaming=False)
+    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
 
 
 async def process_data_sync(input_data) -> list:
@@ -848,16 +854,16 @@ async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str):
+def iter_text_stream(input_text: str, session_id: str = None):
     """Return async iterator over streaming chunks for text input."""
-    return handle_llm_input_stream(input_text)
+    return handle_llm_input_stream(input_text, session_id)
 
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """Arxiv Agent."""
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming = parse_request(context)
+        input_text, input_data, is_streaming, session_id = parse_request(context)
 
         if input_data is not None:
             # Data requests are always non-streaming
@@ -868,11 +874,11 @@ class ArxivAgent:
         if input_text is not None:
             if is_streaming:
                 # Use streaming mode for text requests when client requests it
-                async for chunk in iter_text_stream(input_text):
+                async for chunk in iter_text_stream(input_text, session_id):
                     yield chunk
             else:
                 # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(input_text)
+                result = await process_text_sync(input_text, session_id)
                 yield result
             return
 
@@ -973,6 +979,7 @@ async def query_arxiv_tool(
 
     # Create config object
     config = QueryConfigurationArxiv(
+        refine_query=False,
         title_bm25_weight=title_bm25_weight,
         abstract_bm25_weight=abstract_bm25_weight,
         introduction_bm25_weight=introduction_bm25_weight,
@@ -986,10 +993,14 @@ async def query_arxiv_tool(
     )
 
     # Run the async function
-    return await query_arxiv({
-        "sentences": topic_descriptions if topic_descriptions else [],
-        "keywords": topic_keywords if topic_keywords else []
-    }, max_results=max_results, config=config)
+    try:
+        return await query_arxiv({
+            "sentences": topic_descriptions if topic_descriptions else [],
+            "keywords": topic_keywords if topic_keywords else []
+        }, max_results=max_results, config=config)
+    except Exception as e:
+        print(f"⚠️  Error querying arxiv: {e}")
+        return []
 
 
 register_tool(query_arxiv_tool)

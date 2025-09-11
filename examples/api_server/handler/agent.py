@@ -14,6 +14,9 @@ GEMMA_MODEL = "gemma-3-27b-it"
 client = None
 tools = []
 
+# Chat instance manager for session-based conversations
+_chat_instances = {}
+
 
 def get_client():
     global client
@@ -148,6 +151,29 @@ def create_chat():
     # text = getattr(response, 'text', str(response))
 
 
+def get_or_create_chat(session_id: str = None):
+    """Get or create a chat instance for the given session ID.
+
+    Args:
+        session_id: The session ID (context_id or task_id). If None, creates a new chat.
+
+    Returns:
+        A chat instance for the session.
+    """
+    if session_id is None:
+        # No session ID, create a new chat instance
+        return create_chat()
+
+    if session_id not in _chat_instances:
+        # Create a new chat instance for this session
+        _chat_instances[session_id] = create_chat()
+        print(f'Created new chat instance for session: {session_id}')
+    else:
+        print(f'Using existing chat instance for session: {session_id}')
+
+    return _chat_instances[session_id]
+
+
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
@@ -160,6 +186,7 @@ if __name__ == "__main__":
 
 __all__ = [
     "create_chat",
+    "get_or_create_chat",
     "generate_gemma",
     "generate",
     "register_tool",
