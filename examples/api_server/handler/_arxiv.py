@@ -6,8 +6,7 @@ import os
 import re
 import tarfile
 
-from .agent import generate, generate_stream
-from .agent import register_tool
+from .agent import create_chat, register_tool
 from ._shared import MAX_DISTANCE, MAX_SCORE
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from .handler import (
@@ -24,7 +23,7 @@ from dateutil.relativedelta import relativedelta
 from google.genai import types
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from typing import Literal
+from typing import Literal, Optional
 
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
@@ -120,7 +119,7 @@ def tempalte_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple
 
 def fetch_arxiv_paper_info(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: list[str] = None,
+    categories: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
@@ -212,7 +211,7 @@ def fusion_sort_key(
 
 async def get_paper_info_by_ids(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: list[str] = None,
+    categories: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ):
@@ -231,7 +230,7 @@ async def get_paper_info_by_ids(
 
 async def get_paper_info_by_id(
     id: str, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: list[str] = None,
+    categories: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ):
@@ -256,7 +255,7 @@ class QueryConfigurationArxiv(BaseModel):
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
     reference_weight: float = REFERENCE_WEIGHT
     date_weight: float = DATE_WEIGHT
-    categories: list[str] = None
+    categories: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
     refresh: bool = False
@@ -662,50 +661,6 @@ tools = [
             types.FunctionDeclaration(
                 name='query_arxiv_papers',
                 description=f"""
-                    Query arxiv papers by related `sentences` and `keywords`.\n
-                    The `topic` contains `sentences` and `keywords` to describe the search topic.\n
-                    This function will use embedding vector to match the `sentences`.\n
-                    This function will use BM25 to match the `keywords`.\n
-                    Generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 sentences and 3 keywords in English.\n
-                    The `max_results` is the maximum number of results to return, maximum is 50, default is 20.\n
-                    The `config` contains the config for the search.\n
-                    The `config` can be `null` means no config.\n
-                    The `config` contains the following fields:\n
-                    - `title_bm25_weight`: The weight of the title BM25 score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
-                    - `abstract_bm25_weight`: The weight of the abstract BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.\n
-                    - `introduction_bm25_weight`: The weight of the introduction BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.\n
-                    - `abstract_vector_weight`: The weight of the abstract vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
-                    - `introduction_vector_weight`: The weight of the introduction vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.\n
-                    - `reference_weight`: The weight of the reference score to sort the results, higher citation count has higher score, default is 0.1, maximum is 1.\n
-                    - `date_weight`: The weight of the date score to sort the results, latest papers have higher score, default is 0.1, maximum is 1.\n
-                    - `categories`: The categories to filter the results, like ["cs.AI", "cs.LG"], default is `null` means no filter, default is no filter.\n
-                    - `date_range_start`: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.\n
-                    - `date_range_end`: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.\n
-                    You DO NOT need to use all the index sources (title_bm25_share, abstract_bm25_share, introduction_bm25_share, abstract_vector_share, introduction_vector_share), you can use some of them or all of them. Try your bese to help users with information extraction.\n\n
-                    Example 1:\n
-                    - topic: {{
-                        "sentences": ["CUDA is a parallel computing platform and programming model created by NVIDIA."],\n
-                        "keywords": ["CUDA", "NVIDIA", "GPU"]\n
-                    }}\n
-                    - max_results: 20\n
-                    - config: {{
-                        "title_bm25_weight": 0.2,\n
-                        "abstract_bm25_weight": 0.1,\n
-                        "introduction_bm25_weight": 0.1,\n
-                        "abstract_vector_weight": 0.3,\n
-                        "introduction_vector_weight": 0.3,\n
-                    }}\n\n
-                    Example 2:\n
-                    - topic: {{
-                        "sentences": [],\n
-                        "keywords": ["CUDA", "GPU", "Parallel Computing"]\n
-                    }}\n
-                    - max_results: 20\n
-                    - config: {{
-                        "title_bm25_weight": 0.8,\n
-                        "abstract_bm25_weight": 0.1,\n
-                        "introduction_bm25_weight": 0.1,\n
-                    }}\n
                 """,
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
@@ -822,12 +777,6 @@ tools = [
 ]
 
 
-# Register tool functions
-register_tool('query_arxiv_papers', query_arxiv)
-register_tool('get_arxiv_paper_meta', get_arxiv_meta_by_paper_id)
-register_tool('get_arxiv_paper_markdown', get_arxiv_markdown_by_hash)
-
-
 async def handle_llm_input(input_data: str, streaming=False):
     """Handle LLM input with optional streaming support
 
@@ -842,74 +791,71 @@ async def handle_llm_input(input_data: str, streaming=False):
     if streaming:
         return handle_llm_input_stream(input_data)
     else:
-        # Use the generate function for non-streaming mode
-        res = await generate(input_data, tools=tools)
-
-        # Handle the response based on its type
-        if isinstance(res, dict) and res.get("type") == "final":
-            content = res.get("content", "")
-            thinking = res.get("thinking", "")
-            tool_calls = res.get("tool_calls", [])
-            tool_results = res.get("tool_results", [])
-
-            response = [{"text": content, "kind": "text"}]
-
-            if thinking:
-                response.append({"text": f"<think>{thinking}</think>", "kind": "text"})
-
-            if tool_calls and tool_results:
-                response.append({"text": "🔧 Tool execution completed", "kind": "text", "tool_results": tool_results})
-
-            return response
-        else:
-            print('⚠️', res)
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+        # Use chat.send_message for non-streaming mode
+        chat = create_chat()
+        response = chat.send_message(input_data)
+        text = getattr(response, 'text', '') or ''
+        # Note: tool call results are embedded in response.history; keep simple text for now
+        return [{"text": text, "kind": "text"}] if text else [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
 
 
 async def handle_llm_input_stream(input_data: str):
-    """Handle LLM input with streaming support and thinking output"""
-    async for chunk in generate_stream(input_data, tools=tools):
-        chunk_type = chunk.get("type")
+    """Handle LLM input with streaming support using chat.send_message_stream"""
+    chat = create_chat()
+    # Wrap sync iterator into async generator to keep interface stable
+    for chunk in chat.send_message_stream(input_data):
+        print('Debug >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', chunk)
+        yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
+    # Send a final marker with streaming=False so the consumer can close
+    yield [{"text": "", "kind": "text", "streaming": False}]
 
-        if chunk_type == "text":
-            yield [{"text": chunk["content"], "kind": "text", "streaming": True}]
 
-        elif chunk_type == "thinking":
-            yield [{"text": f"<think>{chunk['content']}</think>", "kind": "text", "streaming": True}]
+# Shared helpers
+def parse_request(context: RequestContext):
+    """Parse RequestContext into (input_text, input_data)."""
+    input_text, input_data = None, None
+    # Print user parts for debugging consistency with previous behavior
+    print('[USER]:')
+    for part in context.message.parts:
+        if part.root.kind == "data":
+            input_data = part.root.data
+            break
+        elif part.root.kind == "text":
+            input_text = part.root.text
+            break
+    return input_text, input_data
 
-        elif chunk_type == "final":
-            final_content = chunk.get("content", "")
-            thinking = chunk.get("thinking", "")
 
-            # Return final response
-            response = [{"text": final_content, "kind": "text", "streaming": False}]
+async def process_text_sync(input_text: str) -> list:
+    """Process text input in non-streaming mode and return list payload."""
+    return await handle_llm_input(input_text, streaming=False)
 
-            if thinking:
-                response.append({"text": f"<think>{thinking}</think>", "kind": "text", "streaming": False})
 
-            yield response
-            return
+async def process_data_sync(input_data) -> list:
+    """Process data input in non-streaming mode and return list payload."""
+    return await handle_data_input(input_data)
+
+
+def iter_text_stream(input_text: str):
+    """Return async iterator over streaming chunks for text input."""
+    return handle_llm_input_stream(input_text)
 
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """Arxiv Agent."""
-    async def invoke(self, context: RequestContext) -> list:
-        input_data, input_text = None, None
-        print('[USER]:')
-        print(context.message.parts)
-        for part in context.message.parts:
-            if part.root.kind == "data":
-                input_data = part.root.data
-                break
-            elif part.root.kind == "text":
-                input_text = part.root.text
-                break
-        if input_data:
-            return await handle_data_input(input_data)
-        if input_text:
-            return await handle_llm_input(input_text, streaming=False)
-        return [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+    async def invoke(self, context: RequestContext):
+        input_text, input_data = parse_request(context)
+        if input_data is not None:
+            result = await process_data_sync(input_data)
+            yield result
+            return
+        if input_text is not None:
+            async for chunk in iter_text_stream(input_text):
+                yield chunk
+            return
+        error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+        yield error_result
 # --8<-- [end:ArxivAgent]
 
 
@@ -927,26 +873,9 @@ class ArxivAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
-        # Check if this is a streaming request
-        input_data, input_text = None, None
-        for part in context.message.parts:
-            if part.root.kind == "data":
-                input_data = part.root.data
-                break
-            elif part.root.kind == "text":
-                input_text = part.root.text
-                break
-
-        # For streaming requests, use streaming mode
-        if input_text:
-            async for chunk in handle_llm_input_stream(input_text):
-                await event_queue.enqueue_event(new_agent_parts_message(chunk))
-        elif input_data:
-            result = await handle_data_input(input_data)
-            await event_queue.enqueue_event(new_agent_parts_message(result))
-        else:
-            error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
-            await event_queue.enqueue_event(new_agent_parts_message(error_result))
+        # Use the agent's invoke method which handles streaming
+        async for chunk in self.agent.invoke(context):
+            await event_queue.enqueue_event(new_agent_parts_message(chunk))
     # --8<-- [end:ArxivAgentExecutor_execute]
 
     # --8<-- [start:ArxivAgentExecutor_cancel]
@@ -955,6 +884,93 @@ class ArxivAgentExecutor(AgentExecutor):
     ) -> None:
         raise Exception('cancel not supported')
     # --8<-- [end:ArxivAgentExecutor_cancel]
+
+
+async def query_arxiv_tool(
+    topic_descriptions: list[str],
+    topic_keywords: list[str],
+    max_results: int = MAX_RESULTS,
+    title_bm25_weight: float = TITLE_BM25_WEIGHT,
+    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
+    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
+    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
+    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
+    reference_weight: float = REFERENCE_WEIGHT,
+    date_weight: float = DATE_WEIGHT,
+    categories: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE):
+    """
+    Query arxiv papers by related `topic_descriptions` and `topic_keywords`.
+
+    This function will use embedding vector to match the `topic_descriptions`.
+    This function will use BM25 to match the `topic_keywords`.
+
+    Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English.
+
+    Args:
+        - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
+        - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
+        - max_results: Integer, maximum number of results to return (default: 20, max: 50).
+        - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+        - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+        - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+        - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+        - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+        - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
+        - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
+        - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
+        - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+        - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+
+    Tip:
+        - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
+        - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
+
+    Returns:
+        List, items is dictionary, paper metadata.
+
+    Example 1:
+        - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
+        - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
+        - max_results: 20
+        - title_bm25_weight: 0.2
+        - abstract_bm25_weight: 0.1
+        - introduction_bm25_weight: 0.1
+        - abstract_vector_weight: 0.3
+        - introduction_vector_weight: 0.3
+
+    Example 2:
+        - topic_descriptions: []
+        - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
+        - max_results: 20
+        - title_bm25_weight: 0.8
+        - abstract_bm25_weight: 0.1
+        - introduction_bm25_weight: 0.1
+    """
+
+    # Create config object
+    config = QueryConfigurationArxiv(
+        title_bm25_weight=title_bm25_weight,
+        abstract_bm25_weight=abstract_bm25_weight,
+        introduction_bm25_weight=introduction_bm25_weight,
+        abstract_vector_weight=abstract_vector_weight,
+        introduction_vector_weight=introduction_vector_weight,
+        reference_weight=reference_weight,
+        date_weight=date_weight,
+        categories=categories,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
+
+    # Run the async function
+    return await query_arxiv({
+        "sentences": topic_descriptions if topic_descriptions else [],
+        "keywords": topic_keywords if topic_keywords else []
+    }, max_results=max_results, config=config)
+
+
+register_tool(query_arxiv_tool)
 
 
 if __name__ == "__main__":
