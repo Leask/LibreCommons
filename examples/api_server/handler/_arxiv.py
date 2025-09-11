@@ -804,7 +804,6 @@ async def handle_llm_input_stream(input_data: str):
     chat = create_chat()
     # Wrap sync iterator into async generator to keep interface stable
     for chunk in chat.send_message_stream(input_data):
-        print('Debug >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', chunk)
         yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
     # Send a final marker with streaming=False so the consumer can close
     yield [{"text": "", "kind": "text", "streaming": False}]
@@ -812,10 +811,25 @@ async def handle_llm_input_stream(input_data: str):
 
 # Shared helpers
 def parse_request(context: RequestContext):
-    """Parse RequestContext into (input_text, input_data)."""
+    """Parse RequestContext into (input_text, input_data, is_streaming)."""
     input_text, input_data = None, None
+    is_streaming = False
+
+    # Check if this is a streaming request by examining configuration
+    config = context.configuration
+    if config and config.accepted_output_modes:
+        # If client accepts streaming modes, it's likely a streaming request
+        streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
+        is_streaming = any(mode in config.accepted_output_modes for mode in streaming_modes)
+
+    # Also check metadata for streaming hints
+    metadata = context.metadata
+    if metadata and 'streaming' in metadata:
+        is_streaming = metadata.get('streaming', False)
+
     # Print user parts for debugging consistency with previous behavior
-    print('[USER]:')
+    print(f'[USER]: streaming={is_streaming}')
+    print(context.message.parts)
     for part in context.message.parts:
         if part.root.kind == "data":
             input_data = part.root.data
@@ -823,7 +837,7 @@ def parse_request(context: RequestContext):
         elif part.root.kind == "text":
             input_text = part.root.text
             break
-    return input_text, input_data
+    return input_text, input_data, is_streaming
 
 
 async def process_text_sync(input_text: str) -> list:
@@ -845,15 +859,25 @@ def iter_text_stream(input_text: str):
 class ArxivAgent:
     """Arxiv Agent."""
     async def invoke(self, context: RequestContext):
-        input_text, input_data = parse_request(context)
+        input_text, input_data, is_streaming = parse_request(context)
+
         if input_data is not None:
+            # Data requests are always non-streaming
             result = await process_data_sync(input_data)
             yield result
             return
+
         if input_text is not None:
-            async for chunk in iter_text_stream(input_text):
-                yield chunk
+            if is_streaming:
+                # Use streaming mode for text requests when client requests it
+                async for chunk in iter_text_stream(input_text):
+                    yield chunk
+            else:
+                # Use non-streaming mode for text requests when client doesn't request streaming
+                result = await process_text_sync(input_text)
+                yield result
             return
+
         error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
         yield error_result
 # --8<-- [end:ArxivAgent]
