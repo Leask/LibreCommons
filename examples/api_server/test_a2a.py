@@ -187,6 +187,31 @@ async def main() -> None:
         except Exception as e:
             logger.error(f"Markdown request failed: {e}")
 
+        # Example 4: Chat with arxiv agent
+        send_message_payload_chat: dict[str, Any] = {
+            'message': {
+                'role': 'user',
+                'parts': [
+                    {'kind': 'text', 'text': 'What is the latest paper on CUDA?'}
+                ],
+                'messageId': uuid4().hex,
+            },
+            'configuration': MessageSendConfiguration(
+                blocking=False,
+                history_length=10
+            )
+        }
+
+        try:
+            request = SendMessageRequest(
+                id=str(uuid4()), params=MessageSendParams(**send_message_payload_chat)
+            )
+            response = await client.send_message(request)
+            print("Standard request response (chat_with_arxiv_agent):")
+            print(response.model_dump(mode='json', exclude_none=True))
+        except Exception as e:
+            logger.error(f"Chat request failed: {e}")
+
         # --8<-- [end:send_message]
 
 

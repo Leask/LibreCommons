@@ -9,6 +9,7 @@ from google.genai import types
 from typing import Callable
 
 MODEL_GEMINI = "gemini-2.5-flash"
+# MODEL_GEMINI = "gemini-2.5-flash-lite"
 GEMMA_MODEL = "gemma-3-27b-it"
 
 client = None
@@ -138,35 +139,49 @@ def tool_test(str_arg: str) -> str:
     return f'Success! The input is: {str_arg}.'
 
 
-def create_chat():
+def create_chat(system_instruction: str = None):
+    """Create a new chat instance with optional system instruction.
+
+    Args:
+        system_instruction: Optional system instruction to guide the model's behavior.
+
+    Returns:
+        A new chat instance.
+    """
     _client = get_client()
+    config = {
+        "tools": tools,
+        "tool_config": {"function_calling_config": {"mode": "AUTO"}}
+    }
+
+    if system_instruction:
+        config["system_instruction"] = system_instruction
+
     return _client.chats.create(
         model=MODEL_GEMINI,
-        config={
-            "tools": tools,
-            "tool_config": {"function_calling_config": {"mode": "AUTO"}}
-        }
+        config=config
     )
     # response = chat.send_message(prompt)
     # text = getattr(response, 'text', str(response))
 
 
-def get_or_create_chat(session_id: str = None):
+def get_or_create_chat(session_id: str = None, system_instruction: str = None):
     """Get or create a chat instance for the given session ID.
 
     Args:
         session_id: The session ID (context_id or task_id). If None, creates a new chat.
+        system_instruction: Optional system instruction to guide the model's behavior.
 
     Returns:
         A chat instance for the session.
     """
     if session_id is None:
         # No session ID, create a new chat instance
-        return create_chat()
+        return create_chat(system_instruction)
 
     if session_id not in _chat_instances:
         # Create a new chat instance for this session
-        _chat_instances[session_id] = create_chat()
+        _chat_instances[session_id] = create_chat(system_instruction)
         print(f'Created new chat instance for session: {session_id}')
     else:
         print(f'Using existing chat instance for session: {session_id}')

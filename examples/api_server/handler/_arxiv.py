@@ -6,9 +6,8 @@ import os
 import re
 import tarfile
 
-from .agent import create_chat, register_tool, get_or_create_chat
+from .agent import register_tool, get_or_create_chat
 from ._shared import MAX_DISTANCE, MAX_SCORE
-
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from .handler import (
     refine_query,
@@ -55,6 +54,21 @@ DATE_WEIGHT = 0.1
 CACHE_VERSION = '3.0.4'
 MAX_RESULTS = 20
 
+ARXIV_SYSTEM_INSTRUCTION = """
+You are an Arxiv paper search assistant. You will do your best to help users search and analyze Arxiv papers and are only allowed to answer questions related to Arxiv papers and their derivatives.
+
+You will have access to external tools to help you complete tasks, including:
+
+- A paper search tool that allows you to search for papers by description and keywords and use filters to find more accurate matches.
+- A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
+- A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
+
+Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to Arxiv papers, politely inform them and offer relevant suggestions.
+
+If you believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
+
+If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories' and 'url' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+"""
 
 def assert_categories(categories: list[str]) -> list[str]:
     for c in categories:
@@ -298,26 +312,24 @@ def pack_resp_for_agent(res):
     # print(agent_resp)
     # if agent_request:
     #     return agent_resp
-    for row in res:
-        for key in row:
-            if key not in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
-                del row[key]
-        row['url'] = f"https://arxiv.org/abs/{row['paper_id']}"
+    for i in range(len(res)):
+        row = {}
+        for key in res[i]:
+            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
+                row[key] = res[i][key]
+        row['url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
+        res[i] = row
     return res
 
 
-async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationArxiv()):
+async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
     print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
 
     # If config is a dict, create a new QueryConfigurationArxiv object with dict values overriding defaults
     # Tips: if config is a dict, this may be a agent request
-    agent_request = False
-    if isinstance(config, dict):
-        config = QueryConfigurationArxiv(**config)
+    if agent_request:
         print('🤖  Call from agent request.')
-        agent_request = True
-    print("Converted config: ", config)
 
     # Check query cache
     query_cache_key = {
@@ -335,7 +347,8 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
         query_cache = await execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(query_cache[0]['result'])
+            return pack_resp_for_agent(query_cache[0]['result']) \
+                if agent_request else query_cache[0]['result']
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
 
@@ -496,7 +509,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
 
     # Rerank
     rerank_success = False
-    if config.rerank and m_res_intermediate:
+    if config.rerank and len(m_res_intermediate) > 1:
         print("> Reranking...")
         print("> Input size: ", len(m_res_intermediate))
         try:
@@ -658,88 +671,6 @@ tools = [
     types.Tool(
         function_declarations=[
             types.FunctionDeclaration(
-                name='query_arxiv_papers',
-                description=f"""
-                """,
-                parameters=types.Schema(
-                    type=types.Type.OBJECT,
-                    properties={
-                        'topic': {
-                            'type': 'object',
-                            'description': 'The search topic or keywords.',
-                            'properties': {
-                                'sentences': {
-                                    'type': 'array',
-                                    'items': {'type': 'string'},
-                                    'description': 'Sentences to describe the search topic, maximum is 3.',
-                                },
-                                'keywords': {
-                                    'type': 'array',
-                                    'items': {'type': 'string'},
-                                    'description': 'Keywords related to the search topic, maximum is 3.',
-                                },
-                            },
-                        },
-                        'max_results': {
-                            'type': 'integer',
-                            'description': 'The maximum number of results to return, maximum is 50, default is 20.',
-                        },
-                        'config': {
-                            'type': 'object',
-                            'description': 'The options for the search.',
-                            'properties': {
-                                'title_bm25_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the title BM25 score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
-                                },
-                                'abstract_bm25_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the abstract BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.',
-                                },
-                                'introduction_bm25_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the introduction BM25 score to sort the results, default is 0.1, maximum is 1, use 0 to disable this source.',
-                                },
-                                'abstract_vector_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the abstract vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
-                                },
-                                'introduction_vector_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the introduction vector score to sort the results, default is 0.2, maximum is 1, use 0 to disable this source.',
-                                },
-                                'reference_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the reference score to sort the results, default is 0.1, maximum is 1, for weight score only, not related to data source.',
-                                },
-                                'date_weight': {
-                                    'type': 'number',
-                                    'description': 'The weight of the date score to sort the results, default is 0.1, maximum is 1, for weight score only, not related to data source.',
-                                },
-                                'categories': {
-                                    'type': 'array',
-                                    'items': {'type': 'string'},
-                                    'description': 'The categories to filter the results, like ["cs.AI", "cs.LG"], default is `null` means no filter.',
-                                },
-                                'date_range_start': {
-                                    'type': 'integer',
-                                    'description': 'The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter.',
-                                },
-                                'date_range_end': {
-                                    'type': 'integer',
-                                    'description': 'The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter.',
-                                },
-                            },
-                        },
-                    },
-                    required=['topic']
-                )
-            )
-        ]
-    ),
-    types.Tool(
-        function_declarations=[
-            types.FunctionDeclaration(
                 name='get_arxiv_paper_meta',
                 description='Get arxiv paper metadata by paper ID.',
                 parameters=types.Schema(
@@ -792,18 +723,24 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         return handle_llm_input_stream(input_data, session_id)
     else:
         # Use chat.send_message for non-streaming mode
-        chat = get_or_create_chat(session_id)
+        chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
         response = chat.send_message(input_data)
+        print('🤖 Debug ============================================', response)
         text = getattr(response, 'text', '') or ''
+
+        if text:
+            return [{"text": text, "kind": "text"}]
+
         # Note: tool call results are embedded in response.history; keep simple text for now
-        return [{"text": text, "kind": "text"}] if text else [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+        return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
 
 
 async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
-    chat = get_or_create_chat(session_id)
+    chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
     # Wrap sync iterator into async generator to keep interface stable
     for chunk in chat.send_message_stream(input_data):
+        # print('🤖 Debug =============================================', chunk)
         yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
     # Send a final marker with streaming=False so the consumer can close
     yield [{"text": "", "kind": "text", "streaming": False}]
@@ -997,13 +934,15 @@ async def query_arxiv_tool(
         return await query_arxiv({
             "sentences": topic_descriptions if topic_descriptions else [],
             "keywords": topic_keywords if topic_keywords else []
-        }, max_results=max_results, config=config)
+        }, max_results=max_results, config=config, agent_request=True)
     except Exception as e:
         print(f"⚠️  Error querying arxiv: {e}")
         return []
 
 
 register_tool(query_arxiv_tool)
+register_tool(get_arxiv_meta_by_paper_id)
+register_tool(get_arxiv_markdown_by_hash)
 
 
 if __name__ == "__main__":
