@@ -546,9 +546,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
 
         # Update query cache
         print("🔍 Update query cache for: ", query_cache_key)
-        print(query_cache_key, m_res_final)
         cache_sql, cache_values = upsert_query_cache(query_cache_key, m_res_final)
-        print(cache_sql, cache_values)
         try:
             await execute_query(cache_sql, cache_values)
         except Exception as e:
