@@ -473,11 +473,11 @@ mcp_app.add_api_route(
     name="get_arxiv_meta",
 )
 mcp_app.add_api_route(
-    "/arxiv/md/{hash}/json",
+    "/arxiv/markdown/{hash}",
     get_arxiv_markdown,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "arxiv", "paper", "markdown", "md", "hash", "json"],
+    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
     name="get_arxiv_markdown",
 )
 
