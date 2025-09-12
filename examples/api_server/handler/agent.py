@@ -7,8 +7,8 @@ from google import genai
 from google.genai import types
 from typing import Callable
 
-# MODEL_GEMINI = "gemini-2.5-flash"
-MODEL_GEMINI = "gemini-2.5-flash-lite"
+MODEL_GEMINI = "gemini-2.5-flash"
+# MODEL_GEMINI = "gemini-2.5-flash-lite"
 GEMMA_MODEL = "gemma-3-27b-it"
 
 client = None
