@@ -24,7 +24,7 @@ interface SearchResult {
   doi: string;
   fusion_score: number;
   hash: string;
-  introduction: string;
+  introduction?: string; // not displayed; safeguard only
   journal_ref: string;
   license: string;
   pub_date_year_month: number;
@@ -47,34 +47,7 @@ const ITEMS_PER_PAGE = 20;
 
 const categoryMap = new Map(categoryOptions.map(opt => [opt.value, opt.label]));
 
-/**
- * Collapsible Introduction Component
- * Displays paper introduction with expand/collapse functionality
- */
-const CollapsibleIntroduction = ({ introduction }: { introduction: string }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
-
-  return (
-    <div className="border-t border-border/20">
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors mb-2"
-      >
-        <span className={`transform transition-transform duration-200 ${
-          isExpanded ? 'rotate-90' : 'rotate-0'
-        }`}>
-          ▶
-        </span>
-        Introduction
-      </button>
-      {isExpanded && (
-        <div className="prose prose-sm max-w-none text-muted-foreground pl-6 animate-in slide-in-from-top-2 duration-200">
-          <ReactMarkdown>{introduction}</ReactMarkdown>
-        </div>
-      )}
-    </div>
-  );
-};
+// No introduction UI component; API layer strips any accidental presence.
 
 export const HomeContent = observer(() => {
   const [isClient, setIsClient] = useState(false);
@@ -534,7 +507,7 @@ export const HomeContent = observer(() => {
                             className="text-xs px-3 py-1 h-auto"
                           >
                             <a
-                              href={`https://arxiv-rest.kalos.art/api/v1/arxiv/md/${result.hash}`}
+                              href={`/api/arxiv/md/${result.hash}`}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
@@ -558,10 +531,7 @@ export const HomeContent = observer(() => {
                         </div>
                       </div>
                       
-                      {/* Collapsible Introduction Section */}
-                      {result.introduction && (
-                        <CollapsibleIntroduction introduction={result.introduction} />
-                      )}
+                      {/* No introduction rendered; API sanitization is a safeguard */}
                     </div>
                   </Card>
                 ))}
