@@ -14,6 +14,7 @@ from a2a.server.tasks import InMemoryTaskStore
 from a2a.types import AgentCapabilities, AgentCard, AgentSkill
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
+from fastapi.responses import PlainTextResponse
 from fastmcp import FastMCP
 from handler import ArxivAgentExecutor # type: ignore[import-untyped]
 from multiprocessing import Process
@@ -343,40 +344,14 @@ async def get_arxiv_meta(paper_id: str):
 
 
 def render_markdown(content: str):
-    return Response(content=content, media_type="text/markdown")
+    return PlainTextResponse(content=content, media_type="text/markdown")
 
 
 @app.get(
     "/arxiv/md/{hash}",
     tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
     operation_id="get_arxiv_markdown",
-    response_class=Response,
-    responses={
-        200: {
-            "description": "Markdown content of the paper",
-            "content": {
-                "text/markdown": {
-                    "schema": {"type": "string"}
-                }
-            }
-        },
-        404: {
-            "description": "Paper not found",
-            "content": {
-                "application/json": {
-                    "schema": {"type": "object", "properties": {"detail": {"type": "string"}}}
-                }
-            }
-        },
-        500: {
-            "description": "Internal server error",
-            "content": {
-                "application/json": {
-                    "schema": {"type": "object", "properties": {"detail": {"type": "string"}}}
-                }
-            }
-        }
-    }
+    response_class=PlainTextResponse,
 )
 async def get_arxiv_markdown(hash: str):
     """
@@ -388,7 +363,7 @@ async def get_arxiv_markdown(hash: str):
     try:
         markdown = await _get_arxiv_markdown_by_hash(hash)
         if not markdown:
-            raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
+            return PlainTextResponse(content=f"Paper {hash} not found", status_code=404)
         return render_markdown(markdown)
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -397,9 +372,9 @@ async def get_arxiv_markdown(hash: str):
         else:
             print(f"Get failed: {str(e)}")
         if isinstance(e, HTTPException):
-            raise e
+            return PlainTextResponse(content=str(e.detail) if hasattr(e, "detail") else "Error", status_code=e.status_code)
         else:
-            raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
+            return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
 
 # Disable image search for now
 # @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="search_image")
