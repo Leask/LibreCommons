@@ -253,15 +253,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"Failed to initialize services: {str(e)}")
         raise e
-
     yield
-
     await handler.clean()
+
 
 app = FastAPI(
     lifespan=lifespan,
-    title="Retrieval API",
-    description="API for retrieval of documents from the knowledge base",
+    title="arXiv query service",
+    description="Restful, MCP, A2A multiple services for query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -324,7 +323,7 @@ async def query_arxiv(request: TextRequestArxiv):
 @app.get("/arxiv/meta/{paper_id}", response_model=GetRespArxiv, tags=["Get"], operation_id="cg_get_arxiv_meta")
 async def get_arxiv_meta(paper_id: str):
     """
-    Get an arxiv paper metadata by its ID.
+    Get an arXiv paper metadata by its ID.
     """
     try:
         res = await _get_arxiv_meta_by_paper_id(paper_id)
@@ -381,7 +380,7 @@ def render_markdown(content: str):
 )
 async def get_arxiv_markdown(hash: str):
     """
-    Get an arxiv paper markdown by its ID.
+    Get an arXiv paper markdown by its ID.
 
     Returns:
         The markdown content of the paper as plain text with media type text/markdown
@@ -463,9 +462,9 @@ if __name__ == "__main__":
             id='arxiv_query_skill',
             name='Arxiv query skill',
             description="""
-This skill will help you to query arxiv papers, get arxiv paper metadata, get arxiv paper markdown and any other related questions about arxiv, papers, research, etc.
+This skill will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
 
-Any questions about arxiv, papers, research, etc. Please directly pass to this skill.
+Any questions about arXiv, papers, research, etc. Please directly pass to this skill.
             """.strip(),
             tags=['arxiv', 'papers', 'chat'],
             examples=[
@@ -479,9 +478,9 @@ Any questions about arxiv, papers, research, etc. Please directly pass to this s
         public_agent_card = AgentCard(
             name='Arxiv query agent',
             description="""
-This agent will help you to query arxiv papers, get arxiv paper metadata, get arxiv paper markdown and any other related questions about arxiv, papers, research, etc.
+This agent will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
 
-Any questions about arxiv, papers, research, etc. Please directly pass to this agent.
+Any questions about arXiv, papers, research, etc. Please directly pass to this agent.
             """.strip(),
             url=a2a_card_url,
             version='1.0.0',

@@ -55,7 +55,7 @@ CACHE_VERSION = '3.0.4'
 MAX_RESULTS = 20
 
 ARXIV_SYSTEM_INSTRUCTION = """
-You are an Arxiv paper search assistant. You will do your best to help users search and analyze Arxiv papers and are only allowed to answer questions related to Arxiv papers and their derivatives.
+You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
 
 You will have access to external tools to help you complete tasks, including:
 
@@ -63,7 +63,7 @@ You will have access to external tools to help you complete tasks, including:
 - A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
 - A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
 
-Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to Arxiv papers, politely inform them and offer relevant suggestions.
+Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
 
 If you believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
@@ -594,7 +594,7 @@ async def download_paper_tar(hash: str) -> str:
 
 async def get_arxiv_meta_by_paper_id(paper_id: str):
     """
-    Get an arxiv paper metadata by its ID.
+    Get an arXiv paper metadata by its ID.
     """
     res = await get_paper_info_by_id(paper_id, id_type="paper_id")
     return res
@@ -602,7 +602,7 @@ async def get_arxiv_meta_by_paper_id(paper_id: str):
 
 async def get_arxiv_meta_by_hash(hash: str):
     """
-    Get an arxiv paper metadata by its hash.
+    Get an arXiv paper metadata by its hash.
     """
     res = await get_paper_info_by_id(hash, id_type="hash")
     return res
@@ -610,7 +610,7 @@ async def get_arxiv_meta_by_hash(hash: str):
 
 async def get_arxiv_markdown_by_hash(hash: str):
     """
-    Get an arxiv paper markdown by its hash.
+    Get an arXiv paper markdown by its hash.
     """
     res = await get_arxiv_meta_by_hash(hash)
     if not res:
@@ -674,13 +674,13 @@ tools = [
         function_declarations=[
             types.FunctionDeclaration(
                 name='get_arxiv_paper_meta',
-                description='Get arxiv paper metadata by paper ID.',
+                description='Get arXiv paper metadata by paper ID.',
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
                         'paper_id': {
                             'type': 'string',
-                            'description': 'The ArXiv paper ID (e.g., 2506.08330).',
+                            'description': 'The arXiv paper ID (e.g., 2506.08330).',
                         },
                     },
                     required=['paper_id']
@@ -692,7 +692,7 @@ tools = [
         function_declarations=[
             types.FunctionDeclaration(
                 name='get_arxiv_paper_markdown',
-                description='Get arxiv paper markdown by paper hash.',
+                description='Get arXiv paper markdown by paper hash.',
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
@@ -727,7 +727,7 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         # Use chat.send_message for non-streaming mode
         chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
         response = chat.send_message(input_data)
-        print('🤖 Debug ============================================', response)
+        # print('🤖 Debug ==========================================', response)
         text = getattr(response, 'text', '') or ''
 
         if text:
@@ -800,7 +800,7 @@ def iter_text_stream(input_text: str, session_id: str = None):
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
-    """Arxiv Agent."""
+    """arXiv Agent."""
     async def invoke(self, context: RequestContext):
         input_text, input_data, is_streaming, session_id = parse_request(context)
 
@@ -828,7 +828,7 @@ class ArxivAgent:
 
 # --8<-- [start:ArxivAgentExecutor_init]
 class ArxivAgentExecutor(AgentExecutor):
-    """Arxiv AgentExecutor."""
+    """arXiv AgentExecutor."""
 
     def __init__(self):
         self.agent = ArxivAgent()
@@ -868,7 +868,7 @@ async def query_arxiv_tool(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
     """
-    Query arxiv papers by related `topic_descriptions` and `topic_keywords`.
+    Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 
     This function will use embedding vector to match the `topic_descriptions`.
     This function will use BM25 to match the `topic_keywords`.
@@ -938,7 +938,7 @@ async def query_arxiv_tool(
             "keywords": topic_keywords if topic_keywords else []
         }, max_results=max_results, config=config, agent_request=True)
     except Exception as e:
-        print(f"⚠️  Error querying arxiv: {e}")
+        print(f"⚠️  Error querying arXiv: {e}")
         return []
 
 
