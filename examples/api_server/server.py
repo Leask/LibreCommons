@@ -365,10 +365,10 @@ def render_markdown(content: str):
 @app.get(
     "/arxiv/md/{hash}",
     tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
-    operation_id="get_arxiv_markdown",
+    operation_id="get_arxiv_md",
     response_class=PlainTextResponse,
 )
-async def get_arxiv_markdown(hash: str):
+async def get_arxiv_md(hash: str):
     """
     Get an arXiv paper markdown by its hash.
 
@@ -392,12 +392,12 @@ async def get_arxiv_markdown(hash: str):
 
 
 @app.get(
-    "/arxiv/md/{hash}/json",
-    tags=["get", "arxiv", "paper", "markdown", "md", "hash", "json"],
-    operation_id="get_arxiv_markdown_json",
+    "/arxiv/markdown/{hash}",
+    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
+    operation_id="get_arxiv_markdown",
     response_model=GetMarkdown,
 )
-async def get_arxiv_markdown_json(hash: str):
+async def get_arxiv_markdown(hash: str):
     """
     Get an arXiv paper markdown by its hash.
 
@@ -474,7 +474,7 @@ mcp_app.add_api_route(
 )
 mcp_app.add_api_route(
     "/arxiv/md/{hash}/json",
-    get_arxiv_markdown_json,
+    get_arxiv_markdown,
     methods=["GET"],
     response_model=GetMarkdown,
     tags=["get", "arxiv", "paper", "markdown", "md", "hash", "json"],
