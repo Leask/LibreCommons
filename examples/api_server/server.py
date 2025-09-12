@@ -1,13 +1,22 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import asyncio
 import handler
-import json
 import os
+import signal
+import uvicorn
+import warnings
 
+from a2a.server.apps import A2AStarletteApplication
+from a2a.server.request_handlers import DefaultRequestHandler
+from a2a.server.tasks import InMemoryTaskStore
+from a2a.types import AgentCapabilities, AgentCard, AgentSkill
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastmcp import FastMCP
+from handler import ArxivAgentExecutor # type: ignore[import-untyped]
+from multiprocessing import Process
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from typing import List, Union, Dict
@@ -418,30 +427,10 @@ async def query_image(
 mcp_server = FastMCP.from_fastapi(app)
 
 if __name__ == "__main__":
-    import signal
-    from multiprocessing import Process
-    import uvicorn
-    import asyncio
-    import warnings
-
     # Suppress deprecation warnings
     warnings.filterwarnings("ignore", message=".*fork.*", category=DeprecationWarning)
     warnings.filterwarnings("ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
     warnings.filterwarnings("ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
-
-    # A2A server {
-    from a2a.server.apps import A2AStarletteApplication
-    from a2a.server.request_handlers import DefaultRequestHandler
-    from a2a.server.tasks import InMemoryTaskStore
-    from a2a.types import (
-        AgentCapabilities,
-        AgentCard,
-        AgentSkill,
-    )
-    from handler import (
-        ArxivAgentExecutor,  # type: ignore[import-untyped]
-    )
-    # }
 
     port = os.getenv("API_SERVER_PORT", 8080)
     port = int(port)
@@ -459,82 +448,36 @@ if __name__ == "__main__":
     def run_a2a_server():
         print(f"Starting A2A server on port {a2a_port}...")
         # --8<-- [start:AgentSkill]
-        skill_0 = AgentSkill(
-            id='chat_with_arxiv_agent',
-            name='Chat with arxiv agent',
+        skill = AgentSkill(
+            id='arxiv_query_skill',
+            name='Arxiv query skill',
             description="""
-                Chat with arxiv agent. Use this skill when you want to chat with arxiv agent.\n\n
-                This agent will help you to query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown.
-            """,
+This skill will help you to query arxiv papers, get arxiv paper metadata, get arxiv paper markdown and any other related questions about arxiv, papers, research, etc.
+
+Any questions about arxiv, papers, research, etc. Please directly pass to this skill.
+            """.strip(),
             tags=['arxiv', 'papers', 'chat'],
             examples=[
                 "What is the latest paper on CUDA?"
             ],
             input_modes=['text/plain'],
         )
-        skill_1 = AgentSkill(
-            id='query_arxiv_papers',
-            name='Query arxiv papers',
-            description="""
-                Query arxiv papers. Use this skill when you want to search for papers on a specific subject.\n\n
-                The topic can be a string or a dictionary with sentences and keywords.\n\n
-                **Parameters for string topic:**\n
-                * `topic` (string, required): The search topic or keywords.\n
-                * `max_results` (integer, optional, default: 20, maximum: 50): The maximum number of results to return.\n\n
-                **Parameters for dictionary structured topic:**\n
-                * `topic` (dictionary, required) Like: {"sentences": ["What is CUDA?", "What CUDA is used for?"], "keywords": ["CUDA", "GPU"]}.\n
-                * `max_results` (integer, optional, default: 20, maximum: 50): The maximum number of results to return.
-            """,
-            tags=['arxiv', 'papers', 'query'],
-            examples=[json.dumps({
-                "method": "query_arxiv_papers",
-                "params": {"topic": "CUDA", "max_results": 10}
-            })],
-        )
-        skill_2 = AgentSkill(
-            id='get_arxiv_paper_meta',
-            name='Get arxiv paper metadata',
-            description="""
-                Get arxiv paper metadata by paper ID. Use this skill when you have a specific paper ID and want to get its metadata.\n\n
-                **Parameters:**\n
-                * `paper_id` (string, required): The paper ID.
-            """,
-            tags=['arxiv', 'papers', 'get', 'metadata'],
-            examples=[json.dumps({
-                "method": "get_arxiv_paper_meta",
-                "params": {
-                    "paper_id": "2506.08330"
-                }
-            })],
-        )
-        skill_3 = AgentSkill(
-            id='get_arxiv_paper_markdown',
-            name='Get arxiv paper markdown',
-            description="""
-                Get arxiv paper markdown content by paper hash. Use this skill when you have a paper hash and want to get the full markdown content.\n\n
-                **Parameters:**\n
-                * `paper_hash` (string, required): The paper hash.
-            """,
-            tags=['arxiv', 'papers', 'get', 'markdown'],
-            examples=[json.dumps({
-                "method": "get_arxiv_paper_markdown",
-                "params": {
-                    "paper_hash": "185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d"
-                }
-            })],
-        )
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]
         # This will be the public-facing agent card
         public_agent_card = AgentCard(
-            name='II Arxiv Agent',
-            description='Query arxiv papers, get arxiv paper metadata, and get arxiv paper markdown',
+            name='Arxiv query agent',
+            description="""
+This agent will help you to query arxiv papers, get arxiv paper metadata, get arxiv paper markdown and any other related questions about arxiv, papers, research, etc.
+
+Any questions about arxiv, papers, research, etc. Please directly pass to this agent.
+            """.strip(),
             url=a2a_card_url,
             version='1.0.0',
             default_input_modes=['text/plain', 'application/json'],
             default_output_modes=['text/plain', 'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
-            skills=[skill_0, skill_1, skill_2, skill_3],
+            skills=[skill],
             # Only the basic skill for the public card:
             supports_authenticated_extended_card=False,
         )
