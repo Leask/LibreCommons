@@ -22,11 +22,11 @@ from pydantic import ConfigDict
 from typing import List, Union, Dict
 
 from handler import (
-    query_wikipedia as _query_wikipedia,
+    # query_wikipedia as _query_wikipedia,
+    # query_image as _query_image,
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
     get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
-    query_image as _query_image,
 )
 
 
@@ -80,11 +80,13 @@ class TextRequestArxiv(BaseModel):
         }
     )
 
+
 class SearchWikiResultTextItem(BaseModel):
     score: float
     url: str
     title: str
     text: str
+
 
 class SearchArxivResultTextItem(BaseModel):
     paper_id: str
@@ -116,6 +118,7 @@ class SearchArxivResultTextItem(BaseModel):
     fusion_score: float
     rank_score: float
 
+
 class ArxivMetaItem(BaseModel):
     paper_id: str
     submitter: List[str]
@@ -135,6 +138,7 @@ class ArxivMetaItem(BaseModel):
     introduction: str
     hash: str
 
+
 class SearchWikiResultImageItem(BaseModel):
     score: float
     url: str
@@ -144,6 +148,7 @@ class SearchWikiResultImageItem(BaseModel):
     exif: dict
     source: List[str]
     distance: float
+
 
 class SearchResp(BaseModel):
     results: List[SearchWikiResultTextItem]
@@ -171,9 +176,9 @@ class SearchResp(BaseModel):
         }
     )
 
+
 class SearchRespArxiv(BaseModel):
     papers: List[SearchArxivResultTextItem]
-
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -212,9 +217,9 @@ class SearchRespArxiv(BaseModel):
         }
     )
 
+
 class GetRespArxiv(BaseModel):
     paper: ArxivMetaItem
-
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -263,28 +268,30 @@ app = FastAPI(
     root_path="/api/v1"
 )
 
-@app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_wikipedia")
-async def query_wikipedia(request: TextRequestWiki):
-    """
-    Seek common ground knowledge using a text query from Wikipedia.
 
-    Args:
-        request (TextRequestWiki): The search request containing text query and pagination parameters
+# @app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_wikipedia")
+# async def query_wikipedia(request: TextRequestWiki):
+#     """
+#     Seek common ground knowledge using a text query from Wikipedia.
 
-    Returns:
-        dict: Search results containing articles from Wikipedia
+#     Args:
+#         request (TextRequestWiki): The search request containing text query and pagination parameters
 
-    Raises:
-        HTTPException: If services are not initialized or search fails
-    """
-    try:
-        # Generate embedding for the input text
-        results, images = await _query_wikipedia(request.query, request.max_results, request.options)
-        return {"results": results, "images": images}
+#     Returns:
+#         dict: Search results containing articles from Wikipedia
 
-    except Exception as e:
-        print(f"Search failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+#     Raises:
+#         HTTPException: If services are not initialized or search fails
+#     """
+#     try:
+#         # Generate embedding for the input text
+#         results, images = await _query_wikipedia(request.query, request.max_results, request.options)
+#         return {"results": results, "images": images}
+
+#     except Exception as e:
+#         print(f"Search failed: {str(e)}")
+#         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
 
 @app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["Search"], operation_id="cg_search_arxiv")
 async def query_arxiv(request: TextRequestArxiv):
@@ -335,8 +342,10 @@ async def get_arxiv_meta(paper_id: str):
         else:
             raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
 
+
 def render_markdown(content: str):
     return Response(content=content, media_type="text/markdown")
+
 
 @app.get(
     "/arxiv/md/{hash}",
@@ -393,38 +402,40 @@ async def get_arxiv_markdown(hash: str):
         else:
             raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
 
+# Disable image search for now
+# @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
+# async def query_image(
+#     image_file: UploadFile = File(...),
+#     max_results: int = Form(20)
+# ):
+#     """
+#     Seek common ground knowledge using an image query.
 
-@app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
-async def query_image(
-    image_file: UploadFile = File(...),
-    max_results: int = Form(20)
-):
-    """
-    Seek common ground knowledge using an image query.
+#     Args:
+#         image_file (UploadFile): The image file to search with.
+#         max_results (int): Maximum number of results to return.
 
-    Args:
-        image_file (UploadFile): The image file to search with.
-        max_results (int): Maximum number of results to return.
+#     Returns:
+#         dict: Search results containing similar images
 
-    Returns:
-        dict: Search results containing similar images
+#     Raises:
+#         HTTPException: If services are not initialized or search fails
+#     """
+#     try:
+#         results, images = await _query_image(
+#             image_file=image_file,
+#             max_results=max_results
+#         )
+#         return {"results": results, "images": images}
 
-    Raises:
-        HTTPException: If services are not initialized or search fails
-    """
-    try:
-        results, images = await _query_image(
-            image_file=image_file,
-            max_results=max_results
-        )
-        return {"results": results, "images": images}
+#     except Exception as e:
+#         print(f"Image search failed: {str(e)}")
+#         raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
 
-    except Exception as e:
-        print(f"Image search failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
 
 # Generate an MCP server directly from the FastAPI app
 mcp_server = FastMCP.from_fastapi(app)
+
 
 if __name__ == "__main__":
     # Suppress deprecation warnings
