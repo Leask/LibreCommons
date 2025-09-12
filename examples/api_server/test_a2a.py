@@ -1,22 +1,11 @@
 import logging
-import json
-from typing import Any
-from uuid import uuid4
-
 import httpx
 
-from a2a.client import A2ACardResolver, A2AClient
-from a2a.types import (
-    AgentCard,
-    MessageSendParams,
-    SendMessageRequest,
-    SendStreamingMessageRequest,
-    MessageSendConfiguration,
-)
-from a2a.utils.constants import (
-    AGENT_CARD_WELL_KNOWN_PATH,
-    EXTENDED_AGENT_CARD_PATH,
-)
+from a2a.client import A2ACardResolver, ClientFactory
+from a2a.client.client import ClientConfig
+from a2a.types import AgentCard, Message
+from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
+from uuid import uuid4
 
 
 async def main() -> None:
@@ -76,142 +65,25 @@ async def main() -> None:
             ) from e
 
         # --8<-- [start:send_message]
-        client = A2AClient(
-            httpx_client=httpx_client, agent_card=final_agent_card_to_use
+        factory = ClientFactory(ClientConfig(httpx_client=httpx_client))
+        client = factory.create(final_agent_card_to_use)
+        logger.info('Client initialized via ClientFactory (JSON-RPC).')
+
+        message = Message(
+            role='user',
+            parts=[{'kind': 'text', 'text': 'What is the latest paper on CUDA?'}],
+            messageId=uuid4().hex,
         )
-        logger.info('A2AClient initialized.')
 
-        # Example 1: Query arxiv papers
-        send_message_payload: dict[str, Any] = {
-            'message': {
-                'role': 'user',
-                'parts': [
-                    {'kind': 'data', 'data': {
-                        'method': 'query_arxiv_papers',
-                        'params': {
-                            'topic': 'CUDA',
-                            'max_results': 5
-                        }
-                    }}
-                ],
-                'messageId': uuid4().hex,
-            },
-            'configuration': MessageSendConfiguration(
-                blocking=False,  # Non-blocking mode, avoid timeout
-                history_length=10
-            )
-        }
-
-        # Method 1: Non-blocking request for query_arxiv_papers
         try:
-            request = SendMessageRequest(
-                id=str(uuid4()), params=MessageSendParams(**send_message_payload)
-            )
-            response = await client.send_message(request)
-            print("Standard request response (query_arxiv_papers):")
-            print(response.model_dump(mode='json', exclude_none=True))
-        except Exception as e:
-            logger.error(f"Standard request failed: {e}")
-
-        # Method 2: Streaming
-        try:
-            streaming_request = SendStreamingMessageRequest(
-                id=str(uuid4()), params=MessageSendParams(**send_message_payload)
-            )
-
-            stream_response = client.send_message_streaming(streaming_request)
-
             print("Streaming request response:")
-            async for chunk in stream_response:
-                print(chunk.model_dump(mode='json', exclude_none=True))
+            async for chunk in client.send_message(message):
+                if hasattr(chunk, 'model_dump'):
+                    print(chunk.model_dump(mode='json', exclude_none=True))
+                else:
+                    print(chunk)
         except Exception as e:
             logger.error(f"Streaming request failed: {e}")
-
-        # Example 2: Get arxiv paper metadata
-        send_message_payload_meta: dict[str, Any] = {
-            'message': {
-                'role': 'user',
-                'parts': [
-                    {'kind': 'data', 'data': {
-                        'method': 'get_arxiv_paper_meta',
-                        'params': {
-                            'paper_id': '2506.08330'
-                        }
-                    }}
-                ],
-                'messageId': uuid4().hex,
-            },
-            'configuration': MessageSendConfiguration(
-                blocking=False,
-                history_length=10
-            )
-        }
-
-        try:
-            request = SendMessageRequest(
-                id=str(uuid4()), params=MessageSendParams(**send_message_payload_meta)
-            )
-            response = await client.send_message(request)
-            print("Standard request response (get_arxiv_paper_meta):")
-            print(response.model_dump(mode='json', exclude_none=True))
-        except Exception as e:
-            logger.error(f"Meta request failed: {e}")
-
-        # Example 3: Get arxiv paper markdown
-        send_message_payload_md: dict[str, Any] = {
-            'message': {
-                'role': 'user',
-                'parts': [
-                    {'kind': 'data', 'data': {
-                        'method': 'get_arxiv_paper_markdown',
-                        'params': {
-                            'paper_hash': '185f022944fc25ab17d540493da2fb9c1105592a35eb5503e79959a5fa80a09d'
-                        }
-                    }}
-                ],
-                'messageId': uuid4().hex,
-            },
-            'configuration': MessageSendConfiguration(
-                blocking=False,
-                history_length=10
-            )
-        }
-
-        try:
-            request = SendMessageRequest(
-                id=str(uuid4()), params=MessageSendParams(**send_message_payload_md)
-            )
-            response = await client.send_message(request)
-            print("Standard request response (get_arxiv_paper_markdown):")
-            print(response.model_dump(mode='json', exclude_none=True))
-        except Exception as e:
-            logger.error(f"Markdown request failed: {e}")
-
-        # Example 4: Chat with arxiv agent
-        send_message_payload_chat: dict[str, Any] = {
-            'message': {
-                'role': 'user',
-                'parts': [
-                    {'kind': 'text', 'text': 'What is the latest paper on CUDA?'}
-                ],
-                'messageId': uuid4().hex,
-            },
-            'configuration': MessageSendConfiguration(
-                blocking=False,
-                history_length=10
-            )
-        }
-
-        try:
-            request = SendMessageRequest(
-                id=str(uuid4()), params=MessageSendParams(**send_message_payload_chat)
-            )
-            response = await client.send_message(request)
-            print("Standard request response (chat_with_arxiv_agent):")
-            print(response.model_dump(mode='json', exclude_none=True))
-        except Exception as e:
-            logger.error(f"Chat request failed: {e}")
-
         # --8<-- [end:send_message]
 
 
