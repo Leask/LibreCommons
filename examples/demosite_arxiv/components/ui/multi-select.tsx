@@ -157,7 +157,7 @@ const MultiSelect = React.forwardRef<
                     variant="secondary"
                     className="mr-1"
                   >
-                    {Icon && <Icon className="mr-2 h-4 w-4" />}
+                    {Icon ? <Icon className="mr-2 h-4 w-4" /> : null}
                     {value}
                     <X
                       className="ml-2 h-4 w-4 cursor-pointer"
@@ -212,9 +212,9 @@ const MultiSelect = React.forwardRef<
                       >
                         <X className={cn("h-4 w-4")} />
                       </div>
-                      {option.icon && (
+                      {option.icon ? (
                         <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
-                      )}
+                      ) : null}
                       <span>{option.label}</span>
                     </CommandItem>
                   )

@@ -83,21 +83,21 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
 
   return (
     <CardContent>
-      {paper?.title && (
-        <h2 className="text-xl font-semibold mb-4 text-foreground">{paper.title}</h2>
-      )}
-      {markdown ? (
+      { paper?.title && (
+        <h2 className="text-xl font-semibold mb-4 text-foreground">{ paper.title }</h2>
+      ) }
+      { markdown ? (
         <div className="prose prose-sm max-w-none text-muted-foreground">
-          <ReactMarkdown>{markdown}</ReactMarkdown>
+          <ReactMarkdown>{ markdown || '' }</ReactMarkdown>
         </div>
       ) : (
         <div className="text-muted-foreground text-sm">
           <p className="mb-2">Markdown not available. Try the origin or PDF links above.</p>
-          {paper?.abstract && (
-            <div className="prose prose-sm max-w-none"><p>{paper.abstract}</p></div>
-          )}
+          { paper?.abstract && (
+            <div className="prose prose-sm max-w-none"><p>{ paper.abstract || '' }</p></div>
+          ) }
         </div>
-      )}
+      ) }
     </CardContent>
   )
 }
