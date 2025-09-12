@@ -12,6 +12,22 @@ type ChatMessage = {
   content: string
 }
 
+type A2APart = {
+  kind: 'text'
+  text: string
+}
+
+type A2AResponse = {
+  id: string
+  jsonrpc: string
+  result: {
+    kind: 'message'
+    messageId: string
+    parts: A2APart[]
+    role: 'agent'
+  }
+}
+
 interface GlobalWithCrypto {
   crypto?: {
     randomUUID?: () => string
@@ -57,32 +73,49 @@ export default observer(function AgentClient() {
     store.messages.push(userMsg)
     store.input = ''
     store.loading = true
+
+    // Create assistant message placeholder for streaming
+    const assistantMsg: ChatMessage = {
+      id: createId(),
+      role: 'assistant',
+      content: '',
+    }
+    store.messages.push(assistantMsg)
+    const assistantIndex = store.messages.length - 1
+
     try {
-      const resp = await fetch('/api/agent/query', {
+      // Call a2a endpoint via our API route
+      const resp = await fetch('/api/agent/a2a', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: store.messages.map(m => ({ role: m.role, content: m.content })),
+          message: text,
         }),
       })
+
       if (!resp.ok) {
         const err = (await resp.json().catch(() => ({}))) as { error?: string }
         throw new Error(err.error || `Request failed: ${resp.status}`)
       }
-      const data = await resp.json()
-      const assistantMsg: ChatMessage = {
-        id: createId(),
-        role: 'assistant',
-        content: data.reply || '',
+
+      // Handle A2A response (non-streaming JSON)
+      const responseData = await resp.json() as A2AResponse
+      console.log('A2A Response:', responseData)
+
+      if (responseData.result && responseData.result.parts) {
+        // Extract text content from A2A response
+        const textParts = responseData.result.parts
+          .filter((part: A2APart) => part.kind === 'text')
+          .map((part: A2APart) => part.text)
+          .join('')
+
+        store.messages[assistantIndex].content = textParts || 'No response received'
+      } else {
+        store.messages[assistantIndex].content = 'No response received'
       }
-      store.messages.push(assistantMsg)
+
     } catch (e) {
-      const assistantMsg: ChatMessage = {
-        id: createId(),
-        role: 'assistant',
-        content: e instanceof Error ? e.message : 'Unknown error',
-      }
-      store.messages.push(assistantMsg)
+      store.messages[assistantIndex].content = e instanceof Error ? e.message : 'Unknown error'
     } finally {
       store.loading = false
     }
@@ -111,7 +144,7 @@ export default observer(function AgentClient() {
           <Input
             value={ store.input }
             onChange={ (e) => (store.input = e.target.value) }
-            placeholder="Ask about arXiv papers, topics, or authors…"
+            placeholder="Ask me anything about arXiv papers..."
             onKeyDown={ (e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()

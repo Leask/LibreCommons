@@ -53,6 +53,8 @@ REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
 CACHE_VERSION = '3.0.4'
 MAX_RESULTS = 20
+RERANK_FACTOR = 3
+MAX_RESULTS_EXTRA_AGENT = 5
 
 ARXIV_SYSTEM_INSTRUCTION = """
 You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
@@ -73,13 +75,14 @@ You can combine multiple tools to complete tasks. When users inquire about paper
 
 If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories' and 'url' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
 
-When returning paper result, please organize it using the following structure whenever possible:
+Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-## Result_Number. paper_title [paper_id]
-- authors
-- abstract
-- categories
-- url
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic:
+
+## Result_Number. [paper_title](url) [arxiv:paper_id]
+- Summary: summary
+- Authors: author1, author2, ...
+- Categories: category1, category2, ...
 """
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -342,6 +345,8 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
     # Tips: if config is a dict, this may be a agent request
     if agent_request:
         print('🤖  Call from agent request.')
+        config.rerank = False
+        max_results += MAX_RESULTS_EXTRA_AGENT
 
     # Check query cache
     query_cache_key = {
@@ -517,7 +522,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
         m_res_intermediate = sorted(
             m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
-        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * 10)]
+        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * RERANK_FACTOR)]
 
     # Rerank
     rerank_success = False
@@ -737,7 +742,7 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         # Use chat.send_message for non-streaming mode
         chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
         response = chat.send_message(input_data)
-        # print('🤖 Debug ==========================================', response)
+        # print('🤖 SYNC Debug =======================================', response)
         text = getattr(response, 'text', '') or ''
 
         if text:
@@ -752,7 +757,7 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
     chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
     # Wrap sync iterator into async generator to keep interface stable
     for chunk in chat.send_message_stream(input_data):
-        # print('🤖 Debug =============================================', chunk)
+        # print('🤖 STREAM Debug ========================================', chunk)
         yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
     # Send a final marker with streaming=False so the consumer can close
     yield [{"text": "", "kind": "text", "streaming": False}]

@@ -1,6 +1,5 @@
 import os
 import asyncio
-import threading
 import functools
 import inspect
 
@@ -61,46 +60,33 @@ def generate_gemma(prompt, json=False):
 def _run_async_in_sync(coro):
     """Run an async coroutine and return its result from sync context.
 
-    Handles cases where an event loop is already running by spawning a new
-    thread with its own event loop.
+    Handles cases where an event loop is already running by creating a new thread.
     """
     try:
+        # Check if we're in an event loop
         loop = asyncio.get_running_loop()
-    except RuntimeError:
-        loop = None
+        if loop.is_running():
+            # We're in a running event loop, need to use a different approach
+            import concurrent.futures
+            import threading
 
-    if loop and loop.is_running():
-        result_container = {"value": None, "error": None}
-
-        def _runner():
-            new_loop = asyncio.new_event_loop()
-            try:
+            def run_in_new_loop():
+                new_loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(new_loop)
-                result_container["value"] = new_loop.run_until_complete(coro)
-            except Exception as exc:  # noqa: BLE001 - propagate to caller below
-                result_container["error"] = exc
-            finally:
                 try:
+                    return new_loop.run_until_complete(coro)
+                finally:
                     new_loop.close()
-                except Exception:
-                    pass
 
-        thread = threading.Thread(target=_runner, daemon=True)
-        thread.start()
-        thread.join()
-        if result_container["error"] is not None:
-            raise result_container["error"]
-        return result_container["value"]
-    else:
-        new_loop = asyncio.new_event_loop()
-        try:
-            asyncio.set_event_loop(new_loop)
-            return new_loop.run_until_complete(coro)
-        finally:
-            try:
-                new_loop.close()
-            except Exception:
-                pass
+            with concurrent.futures.ThreadPoolExecutor() as executor:
+                future = executor.submit(run_in_new_loop)
+                return future.result()
+    except RuntimeError:
+        # No running event loop, safe to use asyncio.run
+        pass
+
+    # No running event loop, safe to use asyncio.run
+    return asyncio.run(coro)
 
 
 def register_tool(func: Callable):
@@ -115,7 +101,8 @@ def register_tool(func: Callable):
 
         @functools.wraps(async_func)
         def _sync_wrapper(*args, **kwargs):
-            return _run_async_in_sync(async_func(*args, **kwargs))
+            coro = async_func(*args, **kwargs)
+            return _run_async_in_sync(coro)
         try:
             _sync_wrapper.__signature__ = inspect.signature(async_func)
         except (TypeError, ValueError):
