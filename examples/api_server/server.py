@@ -52,7 +52,7 @@ class TextRequestWiki(BaseModel):
 
 
 class TextRequestArxiv(BaseModel):
-    query: Union[str, dict]
+    query: str
     max_results: int = 20
     options: handler.QueryConfigurationArxiv = handler.QueryConfigurationArxiv()
     model_config = ConfigDict(
@@ -268,7 +268,7 @@ app = FastAPI(
 )
 
 
-# @app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_wikipedia")
+# @app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="search_wikipedia")
 # async def query_wikipedia(request: TextRequestWiki):
 #     """
 #     Seek common ground knowledge using a text query from Wikipedia.
@@ -292,7 +292,7 @@ app = FastAPI(
 #         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
-@app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["Search"], operation_id="cg_search_arxiv")
+@app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["query", "arxiv", "paper", "search", "topic"], operation_id="query_arxiv_papers")
 async def query_arxiv(request: TextRequestArxiv):
     """
     Query arXiv papers by topic.
@@ -320,7 +320,7 @@ async def query_arxiv(request: TextRequestArxiv):
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
-@app.get("/arxiv/meta/{paper_id}", response_model=GetRespArxiv, tags=["Get"], operation_id="cg_get_arxiv_meta")
+@app.get("/arxiv/meta/{paper_id}", response_model=GetRespArxiv, tags=["get", "arxiv", "paper", "metadata", "meta", "id"], operation_id="get_arxiv_meta")
 async def get_arxiv_meta(paper_id: str):
     """
     Get an arXiv paper metadata by its ID.
@@ -348,8 +348,8 @@ def render_markdown(content: str):
 
 @app.get(
     "/arxiv/md/{hash}",
-    tags=["Get"],
-    operation_id="cg_get_arxiv_markdown",
+    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
+    operation_id="get_arxiv_markdown",
     response_class=Response,
     responses={
         200: {
@@ -402,7 +402,7 @@ async def get_arxiv_markdown(hash: str):
             raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
 
 # Disable image search for now
-# @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="cg_search_image")
+# @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="search_image")
 # async def query_image(
 #     image_file: UploadFile = File(...),
 #     max_results: int = Form(20)
