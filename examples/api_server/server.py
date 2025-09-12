@@ -7,6 +7,7 @@ import os
 import signal
 import uvicorn
 import warnings
+import traceback
 
 from a2a.server.apps import A2AStarletteApplication
 from a2a.server.request_handlers import DefaultRequestHandler
@@ -14,7 +15,7 @@ from a2a.server.tasks import InMemoryTaskStore
 from a2a.types import AgentCapabilities, AgentCard, AgentSkill
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, JSONResponse
 from fastmcp import FastMCP
 from handler import ArxivAgentExecutor # type: ignore[import-untyped]
 from multiprocessing import Process
@@ -247,6 +248,15 @@ class GetRespArxiv(BaseModel):
     )
 
 
+class GetMarkdown(BaseModel):
+    markdown: str
+
+
+class ErrorResp(BaseModel):
+    error: str
+    message: str
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -266,6 +276,13 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     root_path="/api/v1"
+)
+
+# A separate FastAPI app for MCP so we can control which endpoints
+# are exposed as MCP tools (exclude markdown endpoints).
+mcp_app = FastAPI(
+    title="arXiv MCP tools",
+    version="1.0.0",
 )
 
 
@@ -314,7 +331,6 @@ async def query_arxiv(request: TextRequestArxiv):
 
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            import traceback
             print(traceback.format_exc())
         else:
             print(f"Search failed: {str(e)}")
@@ -333,7 +349,6 @@ async def get_arxiv_meta(paper_id: str):
         return {"paper": res}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            import traceback
             print(traceback.format_exc())
         else:
             print(f"Get failed: {str(e)}")
@@ -367,7 +382,6 @@ async def get_arxiv_markdown(hash: str):
         return render_markdown(markdown)
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            import traceback
             print(traceback.format_exc())
         else:
             print(f"Get failed: {str(e)}")
@@ -375,6 +389,41 @@ async def get_arxiv_markdown(hash: str):
             return PlainTextResponse(content=str(e.detail) if hasattr(e, "detail") else "Error", status_code=e.status_code)
         else:
             return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
+
+
+@app.get(
+    "/arxiv/md/{hash}/json",
+    tags=["get", "arxiv", "paper", "markdown", "md", "hash", "json"],
+    operation_id="get_arxiv_markdown_json",
+    response_model=GetMarkdown,
+)
+async def get_arxiv_markdown_json(hash: str):
+    """
+    Get an arXiv paper markdown by its hash.
+
+    Returns:
+        JSON {"markdown": str}
+    """
+    try:
+        markdown = await _get_arxiv_markdown_by_hash(hash)
+        if not markdown:
+            raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
+        return {"markdown": markdown}
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        if isinstance(e, HTTPException):
+            return JSONResponse(
+                status_code=e.status_code,
+                content={
+                    "error": "server_error",
+                    "message": str(e.detail) if hasattr(e, "detail") else "Error"
+                }
+            )
+        return JSONResponse(status_code=500, content={"error": "server_error", "message": str(e)})
+
 
 # Disable image search for now
 # @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="search_image")
@@ -407,8 +456,33 @@ async def get_arxiv_markdown(hash: str):
 #         raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
 
 
-# Generate an MCP server directly from the FastAPI app
-mcp_server = FastMCP.from_fastapi(app)
+mcp_app.add_api_route(
+    "/arxiv/query",
+    query_arxiv,
+    methods=["POST"],
+    response_model=SearchRespArxiv,
+    tags=["query", "arxiv", "paper", "search", "topic"],
+    name="query_arxiv_papers",
+)
+mcp_app.add_api_route(
+    "/arxiv/meta/{paper_id}",
+    get_arxiv_meta,
+    methods=["GET"],
+    response_model=GetRespArxiv,
+    tags=["get", "arxiv", "paper", "metadata", "meta", "id"],
+    name="get_arxiv_meta",
+)
+mcp_app.add_api_route(
+    "/arxiv/md/{hash}/json",
+    get_arxiv_markdown_json,
+    methods=["GET"],
+    response_model=GetMarkdown,
+    tags=["get", "arxiv", "paper", "markdown", "md", "hash", "json"],
+    name="get_arxiv_markdown",
+)
+
+# Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
+mcp_server = FastMCP.from_fastapi(mcp_app)
 
 
 if __name__ == "__main__":
