@@ -37,9 +37,77 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: error.detail || 'A2A service error' }, { status: response.status })
         }
 
-        // Return the JSON response directly
-        const responseData = await response.json()
-        return NextResponse.json(responseData)
+        // Check if the response is streaming
+        const contentType = response.headers.get('content-type')
+        console.log('A2A Response Content-Type:', contentType)
+
+        // For now, let's try to handle all responses as potential streaming
+        // and let the frontend decide how to process them
+        const stream = new ReadableStream({
+            start(controller) {
+                const reader = response.body?.getReader()
+                if (!reader) {
+                    controller.close()
+                    return
+                }
+
+                const decoder = new TextDecoder()
+                let buffer = ''
+
+                const pump = async () => {
+                    try {
+                        while (true) {
+                            const { done, value } = await reader.read()
+                            if (done) {
+                                // Process any remaining buffer
+                                if (buffer.trim()) {
+                                    try {
+                                        const parsed = JSON.parse(buffer.trim())
+                                        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(parsed)}\n\n`))
+                                    } catch {
+                                        // If not JSON, send as text
+                                        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: buffer.trim() })}\n\n`))
+                                    }
+                                }
+                                controller.close()
+                                break
+                            }
+
+                            buffer += decoder.decode(value, { stream: true })
+                            const lines = buffer.split('\n')
+                            buffer = lines.pop() || '' // Keep incomplete line in buffer
+
+                            for (const line of lines) {
+                                const trimmedLine = line.trim()
+                                if (!trimmedLine) continue
+
+                                // Try to parse as JSON first
+                                try {
+                                    const parsed = JSON.parse(trimmedLine)
+                                    // Send as Server-Sent Events format
+                                    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(parsed)}\n\n`))
+                                } catch {
+                                    // If not JSON, treat as plain text
+                                    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: trimmedLine })}\n\n`))
+                                }
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Streaming error:', error)
+                        controller.error(error)
+                    }
+                }
+                pump()
+            }
+        })
+
+        return new Response(stream, {
+            headers: {
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-cache',
+                'Connection': 'keep-alive',
+            },
+        })
 
     } catch (error) {
         console.error('A2A proxy error:', error)

@@ -66,6 +66,17 @@ export default observer(function AgentClient() {
   const scrollToBottom = () => endRef.current?.scrollIntoView({ behavior: 'smooth' })
   useEffect(scrollToBottom, [store.messages.length, store.loading])
 
+  // Auto-scroll during streaming
+  const lastMessage = store.messages[store.messages.length - 1]
+  const lastMessageContent = lastMessage?.content
+  useEffect(() => {
+    if (store.loading && store.messages.length > 0) {
+      if (lastMessage?.role === 'assistant' && lastMessageContent) {
+        scrollToBottom()
+      }
+    }
+  }, [lastMessageContent, store.loading, lastMessage?.role, store.messages.length])
+
   const send = async () => {
     const text = store.input.trim()
     if (!text || store.loading) return
@@ -98,20 +109,135 @@ export default observer(function AgentClient() {
         throw new Error(err.error || `Request failed: ${resp.status}`)
       }
 
-      // Handle A2A response (non-streaming JSON)
-      const responseData = await resp.json() as A2AResponse
-      console.log('A2A Response:', responseData)
+      // Check if response is streaming
+      const contentType = resp.headers.get('content-type')
+      console.log('Response Content-Type:', contentType)
+      if (contentType?.includes('text/event-stream') || contentType?.includes('application/x-ndjson')) {
+        // Handle streaming response
+        const reader = resp.body?.getReader()
+        if (!reader) {
+          throw new Error('No response body')
+        }
 
-      if (responseData.result && responseData.result.parts) {
-        // Extract text content from A2A response
-        const textParts = responseData.result.parts
-          .filter((part: A2APart) => part.kind === 'text')
-          .map((part: A2APart) => part.text)
-          .join('')
+        const decoder = new TextDecoder()
+        let buffer = ''
 
-        store.messages[assistantIndex].content = textParts || 'No response received'
+        try {
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split('\n')
+            buffer = lines.pop() || '' // Keep incomplete line in buffer
+
+            for (const line of lines) {
+              const trimmedLine = line.trim()
+              if (!trimmedLine) continue
+
+              console.log('Processing line:', trimmedLine)
+
+              // Handle different streaming formats
+              if (trimmedLine.startsWith('data: ')) {
+                // Server-Sent Events format
+                const data = trimmedLine.slice(6)
+                if (data === '[DONE]') break
+
+                // Skip empty data lines
+                if (!data) continue
+
+                try {
+                  const parsed = JSON.parse(data)
+
+                  // Handle A2A JSON-RPC response format
+                  if (parsed.result?.parts) {
+                    const textParts = parsed.result.parts
+                      .filter((part: A2APart) => part.kind === 'text')
+                      .map((part: A2APart) => part.text)
+                      .join('')
+
+                    if (textParts) {
+                      store.messages[assistantIndex].content += textParts
+                    }
+                  }
+                  // Handle direct text response
+                  else if (parsed.text) {
+                    store.messages[assistantIndex].content += parsed.text
+                  }
+                  // Handle A2A streaming format with nested result
+                  else if (parsed.result?.message?.parts) {
+                    const textParts = parsed.result.message.parts
+                      .filter((part: A2APart) => part.kind === 'text')
+                      .map((part: A2APart) => part.text)
+                      .join('')
+
+                    if (textParts) {
+                      store.messages[assistantIndex].content += textParts
+                    }
+                  }
+                } catch (error) {
+                  console.warn('Failed to parse SSE data:', data, 'Error:', error)
+                  // If it's not valid JSON, treat as plain text
+                  if (data && typeof data === 'string') {
+                    store.messages[assistantIndex].content += data
+                  }
+                }
+              } else if (trimmedLine.startsWith('{')) {
+                // JSON Lines format
+                try {
+                  const parsed = JSON.parse(trimmedLine)
+
+                  // Handle A2A JSON-RPC response format
+                  if (parsed.result?.parts) {
+                    const textParts = parsed.result.parts
+                      .filter((part: A2APart) => part.kind === 'text')
+                      .map((part: A2APart) => part.text)
+                      .join('')
+
+                    if (textParts) {
+                      store.messages[assistantIndex].content += textParts
+                    }
+                  }
+                  // Handle direct text response
+                  else if (parsed.text) {
+                    store.messages[assistantIndex].content += parsed.text
+                  }
+                  // Handle A2A streaming format with nested result
+                  else if (parsed.result?.message?.parts) {
+                    const textParts = parsed.result.message.parts
+                      .filter((part: A2APart) => part.kind === 'text')
+                      .map((part: A2APart) => part.text)
+                      .join('')
+
+                    if (textParts) {
+                      store.messages[assistantIndex].content += textParts
+                    }
+                  }
+                } catch (error) {
+                  console.warn('Failed to parse JSON line:', trimmedLine, 'Error:', error)
+                }
+              }
+            }
+          }
+        } finally {
+          reader.releaseLock()
+        }
       } else {
-        store.messages[assistantIndex].content = 'No response received'
+        // Handle non-streaming JSON response
+        const responseData = await resp.json() as A2AResponse
+        console.log('A2A Response:', responseData)
+
+        if (responseData.result && responseData.result.parts) {
+          // Extract text content from A2A response
+          const textParts = responseData.result.parts
+            .filter((part: A2APart) => part.kind === 'text')
+            .map((part: A2APart) => part.text)
+            .join('')
+
+          store.messages[assistantIndex].content = textParts || 'No response received'
+        } else {
+          store.messages[assistantIndex].content = 'No response received'
+        }
       }
 
     } catch (e) {
