@@ -295,13 +295,13 @@ app = FastAPI(
 @app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["Search"], operation_id="cg_search_arxiv")
 async def query_arxiv(request: TextRequestArxiv):
     """
-    Seek common ground knowledge using a text query from arXiv.
+    Query arXiv papers by topic.
 
     Args:
-        request (TextRequestArxiv): The search request containing text query and pagination parameters
+        request (TextRequestArxiv): The search request containing topic, max_results and options
 
     Returns:
-        dict: Search results containing papers from arXiv
+        dict: Query results containing papers from arXiv
 
     Raises:
         HTTPException: If services are not initialized or search fails
@@ -380,7 +380,7 @@ def render_markdown(content: str):
 )
 async def get_arxiv_markdown(hash: str):
     """
-    Get an arXiv paper markdown by its ID.
+    Get an arXiv paper markdown by its hash.
 
     Returns:
         The markdown content of the paper as plain text with media type text/markdown
