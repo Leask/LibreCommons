@@ -243,7 +243,7 @@ export const HomeContent = observer(() => {
     if (searchParams.toString()) {
       store.loadFromURL();
     }
-  }, []);
+  }, [searchParams, store]);
 
   // Handle text search by updating URL only
   const startNewTextSearch = () => {
@@ -262,7 +262,7 @@ export const HomeContent = observer(() => {
     return () => {
       window.removeEventListener('popstate', handleURLChange);
     };
-  }, []);
+  }, [store]);
 
 
 

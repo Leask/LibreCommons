@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import NextImage from 'next/image';
 import { generateThumbnailUrls } from '@/lib/utils';
 
 interface PaperThumbnailsProps {
@@ -25,11 +26,11 @@ export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
       loaded: false,
       error: false,
     }));
-    
+
     setThumbnails(initialThumbnails);
-    
+
     // Check if any thumbnails exist by attempting to load the first one
-    const firstThumbnail = new Image();
+    const firstThumbnail = new window.Image();
     firstThumbnail.onload = () => {
       setHasValidThumbnails(true);
     };
@@ -37,7 +38,7 @@ export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
       setHasValidThumbnails(false);
     };
     firstThumbnail.src = thumbnailUrls[0];
-    
+
     // Cleanup function to cancel image loading if component unmounts
     return () => {
       firstThumbnail.onload = null;
@@ -46,13 +47,13 @@ export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
   }, [hash]);
 
   const handleImageLoad = (index: number) => {
-    setThumbnails(prev => prev.map((thumb, i) => 
+    setThumbnails(prev => prev.map((thumb, i) =>
       i === index ? { ...thumb, loaded: true } : thumb
     ));
   };
 
   const handleImageError = (index: number) => {
-    setThumbnails(prev => prev.map((thumb, i) => 
+    setThumbnails(prev => prev.map((thumb, i) =>
       i === index ? { ...thumb, error: true } : thumb
     ));
   };
@@ -77,36 +78,38 @@ export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
         <span className="text-sm font-medium text-muted-foreground">Paper Preview</span>
         <div className="h-px flex-1 bg-border/30" />
       </div>
-      
+
       <div className="flex justify-center">
         <div className="flex gap-2 flex-wrap justify-center max-w-full overflow-hidden">
-          {thumbnails.map((thumbnail, index) => {
+          { thumbnails.map((thumbnail, index) => {
             // Don't render thumbnails that have errored (except during initial load)
             if (thumbnail.error) return null;
-            
+
             return (
               <div
-                key={index}
+                key={ index }
                 className="relative flex-shrink-0 w-[125px] h-[167px] bg-muted/20 rounded border border-border/30 overflow-hidden"
               >
-                <img
-                  src={thumbnail.url}
-                  alt={`${paperTitle} - Page ${index + 1}`}
-                  className={`w-full h-full object-cover transition-opacity duration-200 ${
-                    thumbnail.loaded ? 'opacity-100' : 'opacity-0'
-                  }`}
-                  onLoad={() => handleImageLoad(index)}
-                  onError={() => handleImageError(index)}
+                <NextImage
+                  src={ thumbnail.url }
+                  alt={ `${paperTitle} - Page ${index + 1}` }
+                  fill
+                  sizes="125px"
+                  className={ `object-cover transition-opacity duration-200 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
+                    }` }
+                  onLoad={ () => handleImageLoad(index) }
+                  onError={ () => handleImageError(index) }
                   loading="lazy"
+                  unoptimized
                 />
-                {!thumbnail.loaded && (
+                { !thumbnail.loaded && (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="w-3 h-3 border border-muted border-t-primary rounded-full animate-spin" />
                   </div>
-                )}
+                ) }
               </div>
             );
-          })}
+          }) }
         </div>
       </div>
     </div>
