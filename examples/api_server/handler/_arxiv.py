@@ -73,16 +73,16 @@ If you believe the user's question contains insufficient information, you may as
 
 You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories' and 'url' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url' and 'cite_as_url' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
 When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results:
 
-## Result_Index. [{{paper_title}}](url)
+## Result_Index. [{{paper_title}}]({{url}})
 - Summary: {{summary}}
-- Authors: {{author1, author2, ...}}
-- Cite as: arXiv:{{paper_id}} [{{category1, category2}}]
+- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
+- Cite as: [arXiv:{{paper_id}} [{{category1}}, {{category2}}, ...]]({{cite_as_url}})
 """
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -332,7 +332,7 @@ def pack_resp_for_agent(res):
         for key in res[i]:
             if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
                 row[key] = res[i][key]
-        row['url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
+        row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
         res[i] = row
     return res
 
