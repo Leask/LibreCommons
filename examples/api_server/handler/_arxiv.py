@@ -704,7 +704,7 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         try:
             chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
             response = chat.send_message(input_data)
-            print('🤖 SYNC Debug ===================================', response)
+            # print('🤖 SYNC Debug =================================', response)
             text = getattr(response, 'text', '') or ''
 
             if text:
@@ -723,7 +723,7 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
         # Stream text chunks from the LLM
         for chunk in chat.send_message_stream(input_data):
-            print('🤖 STREAM Debug ====================================', chunk)
+            # print('🤖 STREAM Debug ==================================', chunk)
             yield chunk.text or ''
         # Send empty string to signal completion
         yield ''

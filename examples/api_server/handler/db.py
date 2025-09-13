@@ -28,7 +28,7 @@ def get_pool():
     print(f"> Using database: {POSTGRES_DB}")
     pool = ConnectionPool(
         conninfo=f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}',
-        min_size=3, max_size=1000
+        min_size=3, max_size=1000, open=True
     )
     return pool
 
