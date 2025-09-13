@@ -40,8 +40,8 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
         temperature=0.7,
         top_p=0.95,
         top_k=64,
-        max_output_tokens=8192,
-        # max_output_tokens=65536,
+        # max_output_tokens=8192,
+        max_output_tokens=65535,
         response_mime_type="application/json" if json else "text/plain",
     )
     res = ''
@@ -138,7 +138,13 @@ def create_chat(system_instruction: str = None):
     _client = get_client()
     config = {
         "tools": tools,
-        "tool_config": {"function_calling_config": {"mode": "AUTO"}}
+        "tool_config": {"function_calling_config": {"mode": "AUTO"}},
+        # "temperature": 1,
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "top_k": 64,
+        # "max_output_tokens": 8192,
+        "max_output_tokens": 65535,
     }
 
     if system_instruction:

@@ -5,6 +5,7 @@ import { observer, useLocalObservable } from 'mobx-react-lite'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import ReactMarkdown from 'react-markdown'
 
 type ChatMessage = {
   id: string
@@ -251,9 +252,27 @@ export default observer(function AgentClient() {
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
           { store.messages.map(m => (
             <div key={ m.id } className={ m.role === 'user' ? 'text-right' : 'text-left' }>
-              <div className={ `inline-block px-3 py-2 rounded-lg max-w-[85%] whitespace-pre-wrap break-words ${m.role === 'user' ? 'bg-primary/20 text-primary-foreground/90' : 'bg-muted/40 text-foreground'
+              <div className={ `inline-block px-3 py-2 rounded-lg max-w-[85%] break-words ${m.role === 'user' ? 'bg-primary/20 text-primary-foreground/90' : 'bg-muted/40 text-foreground'
                 }` }>
-                { m.content }
+                { m.role === 'assistant' ? (
+                  <div className="prose prose-sm max-w-none text-foreground prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-pre:bg-muted/20 prose-pre:text-foreground prose-blockquote:text-muted-foreground prose-blockquote:border-l-muted-foreground/30 prose-a:text-sky-blue prose-a:no-underline hover:prose-a:underline">
+                    <ReactMarkdown
+                      components={ {
+                        a: ({ href, children, ...props }) => (
+                          <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                            { children }
+                          </a>
+                        ),
+                      } }
+                    >
+                      { m.content }
+                    </ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="whitespace-pre-wrap">
+                    { m.content }
+                  </div>
+                ) }
               </div>
             </div>
           )) }

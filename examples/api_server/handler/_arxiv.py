@@ -56,7 +56,7 @@ MAX_RESULTS = 20
 RERANK_FACTOR = 3
 MAX_RESULTS_EXTRA_AGENT = 5
 
-ARXIV_SYSTEM_INSTRUCTION = """
+ARXIV_SYSTEM_INSTRUCTION = f"""
 You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
 
 You will have access to external tools to help you complete tasks, including:
@@ -79,10 +79,10 @@ Prioritize the returned papers based on their relevance to the user's search int
 
 When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results:
 
-## Result_Index. [paper_title](url) [arxiv:paper_id]
-- Summary: summary
-- Authors: author1, author2, ...
-- Categories: category1, category2, ...
+## Result_Index. [{{paper_title}}](url)
+- Summary: {{summary}}
+- Authors: {{author1, author2, ...}}
+- Cite as: arXiv:{{paper_id}} [{{category1, category2}}]
 """
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -875,6 +875,184 @@ async def query_arxiv_tool(
     This function will use BM25 to match the `topic_keywords`.
 
     Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English.
+
+    Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`): {
+        "Computer Science": {
+            "cs.AI": "Artificial Intelligence",
+            "cs.AR": "Hardware Architecture",
+            "cs.CC": "Computational Complexity",
+            "cs.CE": "Computational Engineering, Finance, and Science",
+            "cs.CG": "Computational Geometry",
+            "cs.CL": "Computation and Language",
+            "cs.CR": "Cryptography and Security",
+            "cs.CV": "Computer Vision and Pattern Recognition",
+            "cs.CY": "Computers and Society",
+            "cs.DB": "Databases",
+            "cs.DC": "Distributed, Parallel, and Cluster Computing",
+            "cs.DL": "Digital Libraries",
+            "cs.DM": "Discrete Mathematics",
+            "cs.DS": "Data Structures and Algorithms",
+            "cs.ET": "Emerging Technologies",
+            "cs.FL": "Formal Languages and Automata Theory",
+            "cs.GL": "General Literature",
+            "cs.GR": "Graphics",
+            "cs.GT": "Computer Science and Game Theory",
+            "cs.HC": "Human-Computer Interaction",
+            "cs.IR": "Information Retrieval",
+            "cs.IT": "Information Theory",
+            "cs.LG": "Machine Learning",
+            "cs.LO": "Logic in Computer Science",
+            "cs.MA": "Multiagent Systems",
+            "cs.MM": "Multimedia",
+            "cs.MS": "Mathematical Software",
+            "cs.NA": "Numerical Analysis (alias of math.NA)",
+            "cs.NE": "Neural and Evolutionary Computing",
+            "cs.NI": "Networking and Internet Architecture",
+            "cs.OH": "Other Computer Science",
+            "cs.OS": "Operating Systems",
+            "cs.PF": "Performance",
+            "cs.PL": "Programming Languages",
+            "cs.RO": "Robotics",
+            "cs.SC": "Symbolic Computation",
+            "cs.SD": "Sound",
+            "cs.SE": "Software Engineering",
+            "cs.SI": "Social and Information Networks",
+            "cs.SY": "Systems and Control (alias of eess.SY)"
+        },
+        "Economics": {
+            "econ.EM": "Econometrics",
+            "econ.GN": "General Economics",
+            "econ.TH": "Theoretical Economics"
+        },
+        "Electrical Engineering and Systems Science": {
+            "eess.AS": "Audio and Speech Processing",
+            "eess.IV": "Image and Video Processing",
+            "eess.SP": "Signal Processing",
+            "eess.SY": "Systems and Control"
+        },
+        "Mathematics": {
+            "math.AC": "Commutative Algebra",
+            "math.AG": "Algebraic Geometry",
+            "math.AP": "Analysis of PDEs",
+            "math.AT": "Algebraic Topology",
+            "math.CA": "Classical Analysis and ODEs",
+            "math.CO": "Combinatorics",
+            "math.CT": "Category Theory",
+            "math.CV": "Complex Variables",
+            "math.DG": "Differential Geometry",
+            "math.DS": "Dynamical Systems",
+            "math.FA": "Functional Analysis",
+            "math.GM": "General Mathematics",
+            "math.GN": "General Topology",
+            "math.GR": "Group Theory",
+            "math.GT": "Geometric Topology",
+            "math.HO": "History and Overview",
+            "math.IT": "Information Theory (alias of cs.IT)",
+            "math.KT": "K-Theory and Homology",
+            "math.LO": "Logic",
+            "math.MG": "Metric Geometry",
+            "math.MP": "Mathematical Physics (alias of math-ph)",
+            "math.NA": "Numerical Analysis",
+            "math.NT": "Number Theory",
+            "math.OA": "Operator Algebras",
+            "math.OC": "Optimization and Control",
+            "math.PR": "Probability",
+            "math.QA": "Quantum Algebra",
+            "math.RA": "Rings and Algebras",
+            "math.RT": "Representation Theory",
+            "math.SG": "Symplectic Geometry",
+            "math.SP": "Spectral Theory",
+            "math.ST": "Statistics Theory"
+        },
+        "Physics - Astrophysics": {
+            "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
+            "astro-ph.EP": "Earth and Planetary Astrophysics",
+            "astro-ph.GA": "Astrophysics of Galaxies",
+            "astro-ph.HE": "High Energy Astrophysical Phenomena",
+            "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
+            "astro-ph.SR": "Solar and Stellar Astrophysics"
+        },
+        "Physics - Condensed Matter": {
+            "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
+            "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
+            "cond-mat.mtrl-sci": "Materials Science",
+            "cond-mat.other": "Other Condensed Matter",
+            "cond-mat.quant-gas": "Quantum Gases",
+            "cond-mat.soft": "Soft Condensed Matter",
+            "cond-mat.stat-mech": "Statistical Mechanics",
+            "cond-mat.str-el": "Strongly Correlated Electrons",
+            "cond-mat.supr-con": "Superconductivity"
+        },
+        "Physics - Other": {
+            "gr-qc": "General Relativity and Quantum Cosmology",
+            "hep-ex": "High Energy Physics - Experiment",
+            "hep-lat": "High Energy Physics - Lattice",
+            "hep-ph": "High Energy Physics - Phenomenology",
+            "hep-th": "High Energy Physics - Theory",
+            "math-ph": "Mathematical Physics",
+            "nlin.AO": "Adaptation and Self-Organizing Systems",
+            "nlin.CD": "Chaotic Dynamics",
+            "nlin.CG": "Cellular Automata and Lattice Gases",
+            "nlin.PS": "Pattern Formation and Solitons",
+            "nlin.SI": "Exactly Solvable and Integrable Systems",
+            "nucl-ex": "Nuclear Experiment",
+            "nucl-th": "Nuclear Theory",
+            "physics.acc-ph": "Accelerator Physics",
+            "physics.ao-ph": "Atmospheric and Oceanic Physics",
+            "physics.app-ph": "Applied Physics",
+            "physics.atm-clus": "Atomic and Molecular Clusters",
+            "physics.atom-ph": "Atomic Physics",
+            "physics.bio-ph": "Biological Physics",
+            "physics.chem-ph": "Chemical Physics",
+            "physics.class-ph": "Classical Physics",
+            "physics.comp-ph": "Computational Physics",
+            "physics.data-an": "Data Analysis, Statistics and Probability",
+            "physics.ed-ph": "Physics Education",
+            "physics.flu-dyn": "Fluid Dynamics",
+            "physics.gen-ph": "General Physics",
+            "physics.geo-ph": "Geophysics",
+            "physics.hist-ph": "History and Philosophy of Physics",
+            "physics.ins-det": "Instrumentation and Detectors",
+            "physics.med-ph": "Medical Physics",
+            "physics.optics": "Optics",
+            "physics.plasm-ph": "Plasma Physics",
+            "physics.pop-ph": "Popular Physics",
+            "physics.soc-ph": "Physics and Society",
+            "physics.space-ph": "Space Physics",
+            "quant-ph": "Quantum Physics"
+        },
+        "Quantitative Biology": {
+            "q-bio.BM": "Biomolecules",
+            "q-bio.CB": "Cell Behavior",
+            "q-bio.GN": "Genomics",
+            "q-bio.MN": "Molecular Networks",
+            "q-bio.NC": "Neurons and Cognition",
+            "q-bio.OT": "Other Quantitative Biology",
+            "q-bio.PE": "Populations and Evolution",
+            "q-bio.QM": "Quantitative Methods",
+            "q-bio.SC": "Subcellular Processes",
+            "q-bio.TO": "Tissues and Organs"
+        },
+        "Quantitative Finance": {
+            "q-fin.CP": "Computational Finance",
+            "q-fin.EC": "Economics (alias of econ.GN)",
+            "q-fin.GN": "General Finance",
+            "q-fin.MF": "Mathematical Finance",
+            "q-fin.PM": "Portfolio Management",
+            "q-fin.PR": "Pricing of Securities",
+            "q-fin.RM": "Risk Management",
+            "q-fin.ST": "Statistical Finance",
+            "q-fin.TR": "Trading and Market Microstructure"
+        },
+        "Statistics": {
+            "stat.AP": "Applications",
+            "stat.CO": "Computation",
+            "stat.ME": "Methodology",
+            "stat.ML": "Machine Learning",
+            "stat.OT": "Other Statistics",
+            "stat.TH": "Statistics Theory (alias of math.ST)"
+        }
+    }
 
     Args:
         - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
