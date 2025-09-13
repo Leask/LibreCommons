@@ -747,10 +747,12 @@ def parse_request(context: RequestContext):
     streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
 
     is_streaming = (
-        config.accepted_output_modes and any(
+        config and config.accepted_output_modes and any(
             mode in config.accepted_output_modes for mode in streaming_modes
         )
-    ) or (not config.blocking if config.blocking is not None else False)
+    ) or (not config.blocking if (
+        config and config.blocking is not None
+    ) else False)
 
     # Also check metadata for streaming hints
     metadata = context.metadata
