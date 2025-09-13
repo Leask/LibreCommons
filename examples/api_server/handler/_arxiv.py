@@ -6,24 +6,24 @@ import os
 import re
 import tarfile
 
-from .agent import register_tool, get_or_create_chat
 from ._shared import MAX_DISTANCE, MAX_SCORE
+from .agent import register_tool, get_or_create_chat
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.events import EventQueue
+from a2a.types import Part, TextPart
+from a2a.utils.message import new_agent_parts_message
+from datetime import date
+from dateutil.relativedelta import relativedelta
+from pydantic import BaseModel, ConfigDict
+from typing import Literal, Optional
+
 from .handler import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
     rerank,
 )
-from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.events import EventQueue
-from a2a.utils import new_agent_parts_message
-from datetime import date
-from dateutil.relativedelta import relativedelta
-from google.genai import types
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from typing import Literal, Optional
 
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
@@ -704,7 +704,7 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         try:
             chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
             response = chat.send_message(input_data)
-            print('🤖 SYNC Debug =======================================', response)
+            print('🤖 SYNC Debug ===================================', response)
             text = getattr(response, 'text', '') or ''
 
             if text:
@@ -721,16 +721,15 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
     try:
         chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
-        # Wrap sync iterator into async generator to keep interface stable
+        # Stream text chunks from the LLM
         for chunk in chat.send_message_stream(input_data):
-            print('🤖 STREAM Debug ========================================', chunk)
-            yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
-        # Send a final marker with streaming=False so the consumer can close
-        yield [{"text": "", "kind": "text", "streaming": False}]
+            print('🤖 STREAM Debug ====================================', chunk)
+            yield chunk.text or ''
+        # Send empty string to signal completion
+        yield ''
     except Exception as e:
-        print(f'Error in handle_llm_input_stream: {e}')
-        yield [{"text": f'Error: {str(e)}', "kind": "text", "streaming": True}]
-        yield [{"text": "", "kind": "text", "streaming": False}]
+        print(f'❌ Error in handle_llm_input_stream: {e}')
+        yield f'Error: {str(e)}'
 
 
 # Shared helpers
@@ -745,10 +744,13 @@ def parse_request(context: RequestContext):
 
     # Check if this is a streaming request by examining configuration
     config = context.configuration
-    if config and config.accepted_output_modes:
-        # If client accepts streaming modes, it's likely a streaming request
-        streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
-        is_streaming = any(mode in config.accepted_output_modes for mode in streaming_modes)
+    streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
+
+    is_streaming = (
+        config.accepted_output_modes and any(
+            mode in config.accepted_output_modes for mode in streaming_modes
+        )
+    ) or (not config.blocking if config.blocking is not None else False)
 
     # Also check metadata for streaming hints
     metadata = context.metadata
@@ -757,7 +759,6 @@ def parse_request(context: RequestContext):
 
     # Print user parts for debugging consistency with previous behavior
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
-    print(context.message.parts)
     for part in context.message.parts:
         if part.root.kind == "data":
             input_data = part.root.data
@@ -825,9 +826,15 @@ class ArxivAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
-        # Use the agent's invoke method which handles streaming
+        # Collect all streaming chunks and create a single message
+        all_chunks = []
         async for chunk in self.agent.invoke(context):
-            await event_queue.enqueue_event(new_agent_parts_message(chunk))
+            all_chunks.append(chunk)
+        # Create a single message with all collected text
+        combined_text = ''.join(all_chunks)
+        part = Part(root=TextPart(kind='text', text=combined_text))
+        message = new_agent_parts_message([part])
+        await event_queue.enqueue_event(message)
     # --8<-- [end:ArxivAgentExecutor_execute]
 
     # --8<-- [start:ArxivAgentExecutor_cancel]
