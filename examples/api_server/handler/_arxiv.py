@@ -684,45 +684,6 @@ async def handle_data_input(input_data: dict):
     except Exception as e:
             return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
-tools = [
-    types.Tool(
-        function_declarations=[
-            types.FunctionDeclaration(
-                name='get_arxiv_paper_meta',
-                description='Get arXiv paper metadata by paper ID.',
-                parameters=types.Schema(
-                    type=types.Type.OBJECT,
-                    properties={
-                        'paper_id': {
-                            'type': 'string',
-                            'description': 'The arXiv paper ID (e.g., 2506.08330).',
-                        },
-                    },
-                    required=['paper_id']
-                )
-            )
-        ]
-    ),
-    types.Tool(
-        function_declarations=[
-            types.FunctionDeclaration(
-                name='get_arxiv_paper_markdown',
-                description='Get arXiv paper markdown by paper hash.',
-                parameters=types.Schema(
-                    type=types.Type.OBJECT,
-                    properties={
-                        'paper_hash': {
-                            'type': 'string',
-                            'description': 'The hash value of the paper (32 or 64 character hex string) in paper metadata.',
-                        },
-                    },
-                    required=['paper_hash']
-                )
-            )
-        ]
-    )
-]
-
 
 async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
     """Handle LLM input with optional streaming support
@@ -878,8 +839,8 @@ class ArxivAgentExecutor(AgentExecutor):
 
 
 async def query_arxiv_tool(
-    topic_descriptions: list[str],
-    topic_keywords: list[str],
+    topic_descriptions: Optional[list[str]] = None,
+    topic_keywords: Optional[list[str]] = None,
     max_results: int = MAX_RESULTS,
     title_bm25_weight: float = TITLE_BM25_WEIGHT,
     abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
