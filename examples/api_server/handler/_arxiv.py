@@ -77,9 +77,9 @@ If the result is paper information in JSON format, please preserve all the infor
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results:
 
-## Result_Number. [paper_title](url) [arxiv:paper_id]
+## Result_Index. [paper_title](url) [arxiv:paper_id]
 - Summary: summary
 - Authors: author1, author2, ...
 - Categories: category1, category2, ...
@@ -832,8 +832,15 @@ class ArxivAgentExecutor(AgentExecutor):
         all_chunks = []
         async for chunk in self.agent.invoke(context):
             all_chunks.append(chunk)
-        # Create a single message with all collected text
-        combined_text = ''.join(all_chunks)
+
+        # Handle both streaming (strings) and non-streaming (lists) cases
+        if all_chunks and isinstance(all_chunks[0], list):
+            # Non-streaming case: chunks are lists of dictionaries, extract text
+            combined_text = all_chunks[0][0].get('text', '') if all_chunks[0] else ''
+        else:
+            # Streaming case: chunks are strings, join them
+            combined_text = ''.join(all_chunks)
+
         part = Part(root=TextPart(kind='text', text=combined_text))
         message = new_agent_parts_message([part])
         await event_queue.enqueue_event(message)
