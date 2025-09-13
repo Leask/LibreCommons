@@ -278,6 +278,7 @@ app = FastAPI(
     root_path="/api/v1"
 )
 
+
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(

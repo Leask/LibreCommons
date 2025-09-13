@@ -740,27 +740,36 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         return handle_llm_input_stream(input_data, session_id)
     else:
         # Use chat.send_message for non-streaming mode
-        chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
-        response = chat.send_message(input_data)
-        # print('🤖 SYNC Debug =======================================', response)
-        text = getattr(response, 'text', '') or ''
+        try:
+            chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
+            response = chat.send_message(input_data)
+            print('🤖 SYNC Debug =======================================', response)
+            text = getattr(response, 'text', '') or ''
 
-        if text:
-            return [{"text": text, "kind": "text"}]
+            if text:
+                return [{"text": text, "kind": "text"}]
 
-        # Note: tool call results are embedded in response.history; keep simple text for now
-        return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+            # Note: tool call results are embedded in response.history; keep simple text for now
+            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+        except Exception as e:
+            print(f'Error in handle_llm_input: {e}')
+            return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
 async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
-    chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
-    # Wrap sync iterator into async generator to keep interface stable
-    for chunk in chat.send_message_stream(input_data):
-        # print('🤖 STREAM Debug ========================================', chunk)
-        yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
-    # Send a final marker with streaming=False so the consumer can close
-    yield [{"text": "", "kind": "text", "streaming": False}]
+    try:
+        chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
+        # Wrap sync iterator into async generator to keep interface stable
+        for chunk in chat.send_message_stream(input_data):
+            print('🤖 STREAM Debug ========================================', chunk)
+            yield [{"text": chunk.text or '', "kind": "text", "streaming": True}]
+        # Send a final marker with streaming=False so the consumer can close
+        yield [{"text": "", "kind": "text", "streaming": False}]
+    except Exception as e:
+        print(f'Error in handle_llm_input_stream: {e}')
+        yield [{"text": f'Error: {str(e)}', "kind": "text", "streaming": True}]
+        yield [{"text": "", "kind": "text", "streaming": False}]
 
 
 # Shared helpers

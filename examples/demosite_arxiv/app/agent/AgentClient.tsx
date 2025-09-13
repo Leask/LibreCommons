@@ -111,7 +111,6 @@ export default observer(function AgentClient() {
 
       // Check if response is streaming
       const contentType = resp.headers.get('content-type')
-      console.log('Response Content-Type:', contentType)
       if (contentType?.includes('text/event-stream') || contentType?.includes('application/x-ndjson')) {
         // Handle streaming response
         const reader = resp.body?.getReader()
@@ -135,7 +134,6 @@ export default observer(function AgentClient() {
               const trimmedLine = line.trim()
               if (!trimmedLine) continue
 
-              console.log('Processing line:', trimmedLine)
 
               // Handle different streaming formats
               if (trimmedLine.startsWith('data: ')) {

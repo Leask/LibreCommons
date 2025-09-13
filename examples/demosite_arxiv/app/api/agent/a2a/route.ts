@@ -18,6 +18,12 @@ export async function POST(req: NextRequest) {
                     role: 'user',
                     parts: [{ kind: 'text', text: message }],
                     messageId: crypto.randomUUID(),
+                },
+                configuration: {
+                    accepted_output_modes: ['text/stream', 'application/stream', 'text/plain+stream']
+                },
+                metadata: {
+                    streaming: true
                 }
             },
             id: crypto.randomUUID(),
@@ -28,6 +34,8 @@ export async function POST(req: NextRequest) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'Accept': 'text/event-stream, application/stream, text/plain+stream',
+                'Cache-Control': 'no-cache',
             },
             body: JSON.stringify(jsonrpcRequest),
         })
@@ -37,12 +45,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: error.detail || 'A2A service error' }, { status: response.status })
         }
 
-        // Check if the response is streaming
-        const contentType = response.headers.get('content-type')
-        console.log('A2A Response Content-Type:', contentType)
-
-        // For now, let's try to handle all responses as potential streaming
-        // and let the frontend decide how to process them
+        // Handle all responses as streaming since we've configured the request for streaming
         const stream = new ReadableStream({
             start(controller) {
                 const reader = response.body?.getReader()
@@ -84,11 +87,35 @@ export async function POST(req: NextRequest) {
                                 // Try to parse as JSON first
                                 try {
                                     const parsed = JSON.parse(trimmedLine)
-                                    // Send as Server-Sent Events format
-                                    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(parsed)}\n\n`))
+
+                                    // Check if this is an A2A streaming response
+                                    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].text !== undefined) {
+                                        // This is a streaming chunk from A2A
+                                        const chunk = parsed[0]
+                                        const response = {
+                                            result: {
+                                                parts: [{
+                                                    kind: 'text',
+                                                    text: chunk.text
+                                                }]
+                                            }
+                                        }
+                                        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(response)}\n\n`))
+                                    } else {
+                                        // Regular JSON response
+                                        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(parsed)}\n\n`))
+                                    }
                                 } catch {
                                     // If not JSON, treat as plain text
-                                    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: trimmedLine })}\n\n`))
+                                    const response = {
+                                        result: {
+                                            parts: [{
+                                                kind: 'text',
+                                                text: trimmedLine
+                                            }]
+                                        }
+                                    }
+                                    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(response)}\n\n`))
                                 }
                             }
                         }

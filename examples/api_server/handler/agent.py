@@ -1,7 +1,9 @@
-import os
 import asyncio
+import concurrent.futures
 import functools
 import inspect
+import os
+import traceback
 
 from google import genai
 from google.genai import types
@@ -60,33 +62,31 @@ def generate_gemma(prompt, json=False):
 def _run_async_in_sync(coro):
     """Run an async coroutine and return its result from sync context.
 
-    Handles cases where an event loop is already running by creating a new thread.
+    Simple and reliable approach: always use a new thread with its own event loop.
+    This avoids all the complexity of detecting event loop states.
     """
+    def run_in_new_thread():
+        # Create a completely new event loop in this thread
+        new_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(new_loop)
+        try:
+            return new_loop.run_until_complete(coro)
+        except Exception as e:
+            print(f"Error in async tool execution: {e}")
+            print(f"Traceback: {traceback.format_exc()}")
+            # Return a default error response instead of raising
+            return f"Tool execution failed: {str(e)}"
+        finally:
+            new_loop.close()
+
+    # Always run in a separate thread to avoid event loop conflicts
     try:
-        # Check if we're in an event loop
-        loop = asyncio.get_running_loop()
-        if loop.is_running():
-            # We're in a running event loop, need to use a different approach
-            import concurrent.futures
-            import threading
-
-            def run_in_new_loop():
-                new_loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(new_loop)
-                try:
-                    return new_loop.run_until_complete(coro)
-                finally:
-                    new_loop.close()
-
-            with concurrent.futures.ThreadPoolExecutor() as executor:
-                future = executor.submit(run_in_new_loop)
-                return future.result()
-    except RuntimeError:
-        # No running event loop, safe to use asyncio.run
-        pass
-
-    # No running event loop, safe to use asyncio.run
-    return asyncio.run(coro)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(run_in_new_thread)
+            return future.result()
+    except Exception as e:
+        print(f"Error in thread execution: {e}")
+        return f"Tool execution failed: {str(e)}"
 
 
 def register_tool(func: Callable):
