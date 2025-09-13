@@ -87,7 +87,7 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
         <h2 className="text-xl font-semibold mb-4 text-foreground">{ paper.title }</h2>
       ) }
       { markdown ? (
-        <div className="prose prose-sm max-w-none text-muted-foreground">
+        <div className="prose prose-sm max-w-none text-foreground prose-p:text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-pre:text-foreground prose-blockquote:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70">
           <ReactMarkdown>{ markdown || '' }</ReactMarkdown>
         </div>
       ) : (

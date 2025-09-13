@@ -431,11 +431,11 @@ export const HomeContent = observer(() => {
 
                       <div className="mb-4 text-sm space-y-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">Authors:</span>
+                          <span className="text-foreground/70">Authors:</span>
                           <span className="text-foreground font-medium">{ result.authors.join(', ') }</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">Category:</span>
+                          <span className="text-foreground/70">Category:</span>
                           <div className="flex flex-wrap gap-1">
                             { result.categories.map((cat, idx) => (
                               <span key={ idx } className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-medium">
@@ -447,7 +447,7 @@ export const HomeContent = observer(() => {
                       </div>
 
                       <div
-                        className={ `prose prose-sm max-w-none text-muted-foreground mb-4 flex-grow ${expandedAbstracts.has(result.paper_id || result.hash) ? '' : 'line-clamp-3'
+                        className={ `prose prose-sm max-w-none text-foreground prose-p:text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-pre:text-foreground prose-blockquote:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70 mb-4 flex-grow ${expandedAbstracts.has(result.paper_id || result.hash) ? '' : 'line-clamp-3'
                           }` }
                         onClick={ (e) => {
                           // Ignore clicks on interactive elements inside markdown
@@ -467,7 +467,7 @@ export const HomeContent = observer(() => {
                         title={ expandedAbstracts.has(result.paper_id || result.hash) ? 'Collapse abstract' : 'Expand abstract' }
                         style={ { cursor: 'pointer' } }
                       >
-                        <ReactMarkdown>{result.abstract || ''}</ReactMarkdown>
+                        <ReactMarkdown>{ result.abstract || '' }</ReactMarkdown>
                       </div>
 
                       {/* Paper Thumbnails */ }
@@ -476,7 +476,7 @@ export const HomeContent = observer(() => {
                       ) }
 
                       <div className="flex items-center justify-between mb-4 border-t border-border/30">
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-4 text-xs text-foreground/70">
                           <span className="flex items-center gap-1">
                             📅 { result.pub_date_year_month }
                           </span>

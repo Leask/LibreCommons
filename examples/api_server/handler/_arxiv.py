@@ -77,12 +77,12 @@ If the result is paper information in JSON format, please preserve all the infor
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable:
 
 ## Result_Index. [{{paper_title}}]({{url}})
 - Summary: {{summary}}
-- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
-- Cite as: [arXiv:{{paper_id}} [{{category1}}, {{category2}}, ...]]({{cite_as_url}})
+- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+- Cite as: [arXiv:{{paper_id}} [{{category1}}, {{category2}}]]({{cite_as_url}})
 """
 
 def assert_categories(categories: list[str]) -> list[str]:
@@ -333,6 +333,7 @@ def pack_resp_for_agent(res):
             if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
                 row[key] = res[i][key]
         row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
+        row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
         res[i] = row
     return res
 
