@@ -923,7 +923,10 @@ async def query_arxiv_tool(
             "keywords": topic_keywords if topic_keywords else []
         }, max_results=max_results, config=config, agent_request=True)
     except Exception as e:
+        import traceback
         print(f"⚠️  Error querying arXiv: {e}")
+        print(f"Error type: {type(e).__name__}")
+        print(f"Traceback: {traceback.format_exc()}")
         return []
 
 
