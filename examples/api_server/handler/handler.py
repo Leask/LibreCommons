@@ -127,10 +127,7 @@ async def perform_embedding_search(
         sql, values = v_search_tmpl_builder(table_name, e, **ext_args)
         tasks.append(
             asyncio.create_task(
-                execute_query(
-                    sql,
-                    values
-                )
+                asyncio.to_thread(execute_query, sql, values)
             )
         )
     e_res = await asyncio.gather(*tasks)
@@ -165,10 +162,7 @@ async def perform_bm25_search(
         sql, values = bm25_search_tmpl_builder(table_name, b, **ext_args)
         bm25_tasks.append(
             asyncio.create_task(
-                execute_query(
-                    sql,
-                    values
-                )
+                asyncio.to_thread(execute_query, sql, values)
             )
         )
     b_res = await asyncio.gather(*bm25_tasks)
@@ -209,10 +203,7 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
             )
         tasks.append(
             asyncio.create_task(
-                execute_query(
-                    sql,
-                    values
-                )
+                asyncio.to_thread(execute_query, sql, values)
             )
         )
     is_res = await asyncio.gather(*tasks)

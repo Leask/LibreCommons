@@ -248,7 +248,7 @@ async def get_paper_info_by_ids(
     sql, values = fetch_arxiv_paper_info(
         ids, id_type, categories, date_range_start, date_range_end
     )
-    res = await execute_query(sql, values)
+    res = execute_query(sql, values)
     for r in res:
         r['categories'] = [r['categories']] if isinstance(
             r['categories'], str
@@ -361,7 +361,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
         cache_sql, cache_values = get_query_cache(query_cache_key)
-        query_cache = await execute_query(cache_sql, cache_values)
+        query_cache = execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
             return pack_resp_for_agent(query_cache[0]['result']) \
@@ -579,7 +579,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
         print("🔍 Update query cache for: ", query_cache_key)
         cache_sql, cache_values = upsert_query_cache(query_cache_key, m_res_final)
         try:
-            await execute_query(cache_sql, cache_values)
+            execute_query(cache_sql, cache_values)
         except Exception as e:
             print(f"Error: {e}")
     else: # No text results from fusion

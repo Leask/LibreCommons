@@ -33,10 +33,7 @@ async def query_image(image_file: UploadFile, max_results: int):
         sql, values = tempalte_vector_search_is_pd12m(IMAGE_TABLE_NAME, emb_data)
         tasks.append(
             asyncio.create_task(
-                execute_query(
-                    sql,
-                    values
-                )
+                asyncio.to_thread(execute_query, sql, values)
             )
         )
 

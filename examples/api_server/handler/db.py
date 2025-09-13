@@ -1,5 +1,5 @@
 import os
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import ConnectionPool
 
 SUB_QUERY_COUNT = 30
 
@@ -12,7 +12,7 @@ def escape_bm25_query_simple(q: str) -> str:
     return q.replace("'", r"\'")
 
 
-async def get_pool():
+def get_pool():
     global pool
     if pool is not None:
         return pool
@@ -26,39 +26,38 @@ async def get_pool():
 
     print(f"> Connecting to PostgreSQL at {POSTGRES_HOST}:{POSTGRES_PORT}...")
     print(f"> Using database: {POSTGRES_DB}")
-    pool = AsyncConnectionPool(
+    pool = ConnectionPool(
         conninfo=f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}',
-        open=False, min_size=3, max_size=1000
+        min_size=3, max_size=1000
     )
-    await pool.open()
     return pool
 
 
-async def clean_db():
+def clean_db():
     global pool
     if pool:
-        await pool.close()
+        pool.close()
         pool = None
 
 
-async def clean():
-    await clean_db()
+def clean():
+    clean_db()
 
 
-async def execute_query(sql, values=None):
-    pool = await get_pool()
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            return await query_db(cur, sql, values)
+def execute_query(sql, values=None):
+    pool = get_pool()
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            return query_db(cur, sql, values)
 
 
-async def query_db(cur, sql=None, values=None, **kwargs):
+def query_db(cur, sql=None, values=None, **kwargs):
     try:
-        cursor = await cur.execute(sql, values, **kwargs)
+        cursor = cur.execute(sql, values, **kwargs)
         # Check if this is a SELECT query (has results)
         if cursor.description:
             columns = [desc[0] for desc in cursor.description]
-            results = await cursor.fetchall()
+            results = cursor.fetchall()
             return [dict(zip(columns, row)) for row in results]
         else:
             # This is an INSERT/UPDATE/DELETE query, no results to return

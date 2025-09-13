@@ -260,12 +260,12 @@ class ErrorResp(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        await handler.init()
+        handler.init()
     except Exception as e:
         print(f"Failed to initialize services: {str(e)}")
         raise e
     yield
-    await handler.clean()
+    handler.clean()
 
 
 app = FastAPI(

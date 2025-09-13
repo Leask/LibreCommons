@@ -6,14 +6,14 @@ from .db import get_pool, clean as clean_db
 from .handler import init_nltk
 
 
-async def init():
+def init():
     # Initialize shared resources (DB pool, NLTK, etc.)
     init_nltk()
-    await get_pool()
+    get_pool()
 
 
-async def clean():
-    await clean_db()
+def clean():
+    clean_db()
 
 
 __all__ = [
