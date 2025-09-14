@@ -68,12 +68,170 @@ function extractPaperHash(content: string): string | null {
   return hashMatch[1];
 }
 
+// MessageList component - using MobX observer instead of React.memo
+const MessageList = observer(function MessageList({ messages }: { messages: ChatMessage[] }) {
+  console.log('MessageList rendering with messages:', messages.length);
+  return (
+    <div className="flex-1 overflow-y-auto space-y-4 pr-2">
+      { messages.map(m => (
+        <div key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
+          {/* Avatar */ }
+          <div className="flex-shrink-0">
+            <Avatar
+              variant={ m.role === 'user' ? 'user' : 'agent' }
+              size="md"
+              className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
+            />
+          </div>
+
+          {/* Message bubble */ }
+          <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
+            <div className={ `
+              px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border
+              ${m.role === 'user'
+                ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
+                : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'
+              }
+            ` }>
+              { m.role === 'assistant' ? (
+                m.content === 'Processing...' ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex space-x-1">
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } }></div>
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } }></div>
+                    </div>
+                    <span className="text-sm text-cyan-100">Processing...</span>
+                  </div>
+                ) : (
+                  <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
+                    <ReactMarkdown
+                      components={ {
+                        a: ({ href, children, ...props }) => (
+                          <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                            { children }
+                          </a>
+                        ),
+                        p: ({ children, ...props }) => {
+                          // Convert children to string for hash extraction
+                          const text = Array.isArray(children)
+                            ? children.join('')
+                            : (children?.toString() || '');
+
+                          const hash = extractPaperHash(text);
+
+                          // Check if this paragraph contains "Hash:" and has hash
+                          if (text.includes('Hash:') && hash) {
+                            return (
+                              <div>
+                                <ScrollableThumbnails
+                                  hash={ hash }
+                                  paperTitle={ 'Paper Preview' }
+                                  maxThumbnails={ 8 }
+                                />
+                              </div>
+                            );
+                          }
+
+                          return <p { ...props }>{ children }</p>;
+                        },
+                        li: ({ children, ...props }) => {
+                          // Convert children to string for hash extraction
+                          const text = Array.isArray(children)
+                            ? children.join('')
+                            : (children?.toString() || '');
+
+                          const hash = extractPaperHash(text);
+
+                          // Check if this list item contains "Hash:" and has hash
+                          if (text.includes('Hash:') && hash) {
+                            // Create a wrapper component that checks if first thumbnail exists
+                            const ThumbnailWrapper = () => {
+                              const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null);
+
+                              useEffect(() => {
+                                const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`;
+
+                                // Check if first thumbnail exists
+                                const firstThumbnail = new window.Image();
+                                firstThumbnail.onload = () => {
+                                  // Check if the image has valid dimensions (not 0x0 or very small)
+                                  if (firstThumbnail.naturalWidth > 0 && firstThumbnail.naturalHeight > 0 &&
+                                    firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
+                                    setHasThumbnails(true);
+                                  } else {
+                                    setHasThumbnails(false);
+                                  }
+                                };
+                                firstThumbnail.onerror = () => {
+                                  setHasThumbnails(false);
+                                };
+                                firstThumbnail.src = thumbnailUrl;
+
+                                return () => {
+                                  firstThumbnail.onload = null;
+                                  firstThumbnail.onerror = null;
+                                };
+                              }, []); // Empty dependency array since hash is from outer scope
+
+                              if (hasThumbnails === false) {
+                                return null; // Don't render anything if no thumbnails
+                              }
+
+                              if (hasThumbnails === null) {
+                                return <div className="flex justify-center py-1">
+                                  <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                                </div>;
+                              }
+
+                              return (
+                                <ScrollableThumbnails
+                                  hash={ hash }
+                                  paperTitle={ 'Paper Preview' }
+                                  maxThumbnails={ 8 }
+                                />
+                              );
+                            };
+
+                            // Return the ThumbnailWrapper directly instead of wrapping in li
+                            // The ThumbnailWrapper will handle returning null when no thumbnails
+                            return <ThumbnailWrapper />;
+                          }
+
+                          return <li { ...props }>{ children }</li>;
+                        },
+                      } }
+                    >
+                      { m.content }
+                    </ReactMarkdown>
+                  </div>
+                )
+              ) : (
+                <div className="whitespace-pre-wrap text-orange-100">
+                  { m.content }
+                </div>
+              ) }
+            </div>
+
+            {/* Timestamp */ }
+            <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
+              { new Date().toLocaleTimeString() }
+            </div>
+          </div>
+        </div>
+      )) }
+    </div>
+  );
+});
+
 export default observer(function AgentClient() {
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
     input: '',
     loading: false,
   }))
+
+  console.log('AgentClient rendering, messages count:', store.messages.length)
 
 
   const endRef = useRef<HTMLDivElement | null>(null)
@@ -96,6 +254,7 @@ export default observer(function AgentClient() {
     if (!text || store.loading) return
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     store.messages.push(userMsg)
+    console.log('Added user message, total messages:', store.messages.length)
     store.input = ''
     store.loading = true
 
@@ -106,6 +265,7 @@ export default observer(function AgentClient() {
       content: 'Processing...',
     }
     store.messages.push(assistantMsg)
+    console.log('Added assistant message, total messages:', store.messages.length)
     const assistantIndex = store.messages.length - 1
 
     try {
@@ -285,157 +445,8 @@ export default observer(function AgentClient() {
       <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl">
         <div className="flex flex-col gap-6 h-[70vh]">
 
-          <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-            { store.messages.map(m => (
-              <div key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
-                {/* Avatar */ }
-                <div className="flex-shrink-0">
-                  <Avatar
-                    variant={ m.role === 'user' ? 'user' : 'agent' }
-                    size="md"
-                    className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
-                  />
-                </div>
-
-                {/* Message bubble */ }
-                <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
-                  <div className={ `
-                    px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border
-                    ${m.role === 'user'
-                      ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
-                      : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'
-                    }
-                  ` }>
-                    { m.role === 'assistant' ? (
-                      m.content === 'Processing...' ? (
-                        <div className="flex items-center gap-2">
-                          <div className="flex space-x-1">
-                            <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce"></div>
-                            <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } }></div>
-                            <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } }></div>
-                          </div>
-                          <span className="text-sm text-cyan-100">Processing...</span>
-                        </div>
-                      ) : (
-                        <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
-                          <ReactMarkdown
-                            components={ {
-                              a: ({ href, children, ...props }) => (
-                                <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
-                                  { children }
-                                </a>
-                              ),
-                              p: ({ children, ...props }) => {
-                                // Convert children to string for hash extraction
-                                const text = Array.isArray(children)
-                                  ? children.join('')
-                                  : (children?.toString() || '');
-
-                                const hash = extractPaperHash(text);
-
-                                // Check if this paragraph contains "Hash:" and has hash
-                                if (text.includes('Hash:') && hash) {
-                                  return (
-                                    <div>
-                                      <ScrollableThumbnails
-                                        hash={ hash }
-                                        paperTitle={ 'Paper Preview' }
-                                        maxThumbnails={ 8 }
-                                      />
-                                    </div>
-                                  );
-                                }
-
-                                return <p { ...props }>{ children }</p>;
-                              },
-                              li: ({ children, ...props }) => {
-                                // Convert children to string for hash extraction
-                                const text = Array.isArray(children)
-                                  ? children.join('')
-                                  : (children?.toString() || '');
-
-                                const hash = extractPaperHash(text);
-
-                                // Check if this list item contains "Hash:" and has hash
-                                if (text.includes('Hash:') && hash) {
-                                  // Create a wrapper component that checks if first thumbnail exists
-                                  const ThumbnailWrapper = () => {
-                                    const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null);
-
-                                    useEffect(() => {
-                                      const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`;
-
-                                      // Check if first thumbnail exists
-                                      const firstThumbnail = new window.Image();
-                                      firstThumbnail.onload = () => {
-                                        // Check if the image has valid dimensions (not 0x0 or very small)
-                                        if (firstThumbnail.naturalWidth > 0 && firstThumbnail.naturalHeight > 0 &&
-                                          firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
-                                          setHasThumbnails(true);
-                                        } else {
-                                          setHasThumbnails(false);
-                                        }
-                                      };
-                                      firstThumbnail.onerror = () => {
-                                        setHasThumbnails(false);
-                                      };
-                                      firstThumbnail.src = thumbnailUrl;
-
-                                      return () => {
-                                        firstThumbnail.onload = null;
-                                        firstThumbnail.onerror = null;
-                                      };
-                                    }, []); // Empty dependency array since hash is from outer scope
-
-                                    if (hasThumbnails === false) {
-                                      return null; // Don't render anything if no thumbnails
-                                    }
-
-                                    if (hasThumbnails === null) {
-                                      return <div className="flex justify-center py-1">
-                                        <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                                      </div>;
-                                    }
-
-                                    return (
-                                      <ScrollableThumbnails
-                                        hash={ hash }
-                                        paperTitle={ 'Paper Preview' }
-                                        maxThumbnails={ 8 }
-                                      />
-                                    );
-                                  };
-
-                                  // Return the ThumbnailWrapper directly instead of wrapping in li
-                                  // The ThumbnailWrapper will handle returning null when no thumbnails
-                                  return <ThumbnailWrapper />;
-                                }
-
-                                return <li { ...props }>{ children }</li>;
-                              },
-                            } }
-                          >
-                            { m.content }
-                          </ReactMarkdown>
-                        </div>
-                      )
-                    ) : (
-                      <div className="whitespace-pre-wrap text-orange-100">
-                        { m.content }
-                      </div>
-                    ) }
-                  </div>
-
-                  {/* Timestamp */ }
-                  <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
-                    { new Date().toLocaleTimeString() }
-                  </div>
-                </div>
-              </div>
-            )) }
-
-            <div ref={ endRef } />
-          </div>
+          <MessageList messages={ store.messages } />
+          <div ref={ endRef } />
 
           {/* Enhanced input area */ }
           <div className="border-t border-cyan-500/20 pt-4">
