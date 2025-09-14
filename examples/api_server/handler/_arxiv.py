@@ -82,7 +82,7 @@ When returning paper result, please organize it using the following structure wh
 ## Result_Index. [{{paper_title}}]({{url}})
 - Summary: {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
-- Cite as: [arXiv:{{paper_id}} [{{category1}}, {{category2}}]]({{cite_as_url}})
+- Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
 - Hash: {{hash}}
 """
 

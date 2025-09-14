@@ -166,8 +166,9 @@ export function ScrollableThumbnails({
                   alt={ `${paperTitle} - Page ${index + 1}` }
                   fill
                   sizes="80px"
-                  className={ `object-cover transition-opacity duration-200 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
+                  className={ `object-cover transition-opacity duration-200 !m-0 !mt-0 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
                     }` }
+                  style={ { margin: 0, marginTop: 0 } }
                   onLoad={ () => handleImageLoad(index) }
                   onError={ () => handleImageError(index) }
                   loading="lazy"
