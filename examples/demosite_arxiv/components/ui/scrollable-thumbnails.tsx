@@ -17,10 +17,10 @@ interface ThumbnailState {
   error: boolean;
 }
 
-export function ScrollableThumbnails({ 
-  hash, 
-  paperTitle, 
-  maxThumbnails = 8 
+export function ScrollableThumbnails({
+  hash,
+  paperTitle,
+  maxThumbnails = 8
 }: ScrollableThumbnailsProps) {
   const [thumbnails, setThumbnails] = useState<ThumbnailState[]>([]);
   const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(null);
@@ -38,7 +38,7 @@ export function ScrollableThumbnails({
 
     setThumbnails(initialThumbnails);
 
-    // Check if any thumbnails exist by attempting to load the first one
+    // Check if the first thumbnail exists by attempting to load it
     const firstThumbnail = new window.Image();
     firstThumbnail.onload = () => {
       setHasValidThumbnails(true);
@@ -75,10 +75,10 @@ export function ScrollableThumbnails({
     if (scrollContainerRef.current) {
       const scrollAmount = 150; // 每次滾動的距離
       const currentScroll = scrollContainerRef.current.scrollLeft;
-      const newScroll = direction === 'left' 
-        ? currentScroll - scrollAmount 
+      const newScroll = direction === 'left'
+        ? currentScroll - scrollAmount
         : currentScroll + scrollAmount;
-      
+
       scrollContainerRef.current.scrollTo({
         left: newScroll,
         behavior: 'smooth'
@@ -112,65 +112,81 @@ export function ScrollableThumbnails({
     );
   }
 
+  // Filter out only the thumbnails that have errors (failed to load)
   const validThumbnails = thumbnails.filter(thumb => !thumb.error);
 
+  // If all thumbnails have errors, don't render anything
   if (validThumbnails.length === 0) {
     return null;
   }
 
   return (
-    <div className="relative my-3">
-      {/* Left scroll button */}
-      {canScrollLeft && (
-        <button
-          onClick={() => scroll('left')}
-          className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 rounded-full p-1.5 backdrop-blur-sm border border-cyan-400/30 transition-all duration-200"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-      )}
+    <div className="my-3">
+      {/* Paper Preview title */ }
+      <div className="text-sm font-medium text-cyan-200 mb-2">
+        Paper Preview
+      </div>
 
-      {/* Right scroll button */}
-      {canScrollRight && (
-        <button
-          onClick={() => scroll('right')}
-          className="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 rounded-full p-1.5 backdrop-blur-sm border border-cyan-400/30 transition-all duration-200"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      )}
-
-      {/* Thumbnails container */}
-      <div
-        ref={scrollContainerRef}
-        className="flex gap-2 overflow-x-auto scrollbar-hide"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        {validThumbnails.map((thumbnail, index) => (
-          <div
-            key={index}
-            className="relative flex-shrink-0 w-[100px] h-[133px] bg-cyan-900/20 rounded border border-cyan-400/30 overflow-hidden hover:border-cyan-400/50 transition-colors duration-200"
+      {/* Thumbnails container */ }
+      <div className="relative">
+        {/* Left scroll button */ }
+        { canScrollLeft && (
+          <button
+            onClick={ () => scroll('left') }
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 rounded-full p-1.5 backdrop-blur-sm border border-cyan-400/30 transition-all duration-200"
           >
-            <NextImage
-              src={thumbnail.url}
-              alt={`${paperTitle} - Page ${index + 1}`}
-              fill
-              sizes="100px"
-              className={`object-cover transition-opacity duration-200 ${
-                thumbnail.loaded ? 'opacity-100' : 'opacity-0'
-              }`}
-              onLoad={() => handleImageLoad(index)}
-              onError={() => handleImageError(index)}
-              loading="lazy"
-              unoptimized
-            />
-            {!thumbnail.loaded && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-2 h-2 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        ) }
+
+        {/* Right scroll button */ }
+        { canScrollRight && (
+          <button
+            onClick={ () => scroll('right') }
+            className="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 rounded-full p-1.5 backdrop-blur-sm border border-cyan-400/30 transition-all duration-200"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        ) }
+
+        {/* Thumbnails grid */ }
+        <div
+          ref={ scrollContainerRef }
+          className="flex gap-2 overflow-x-auto scrollbar-hide"
+          style={ { scrollbarWidth: 'none', msOverflowStyle: 'none' } }
+        >
+          { thumbnails.map((thumbnail, index) => {
+            // Skip thumbnails that have errors
+            if (thumbnail.error) {
+              return null;
+            }
+
+            return (
+              <div
+                key={ index }
+                className="relative flex-shrink-0 w-[80px] h-[106px] bg-cyan-900/20 rounded border border-cyan-400/30 overflow-hidden hover:border-cyan-400/50 transition-colors duration-200"
+              >
+                <NextImage
+                  src={ thumbnail.url }
+                  alt={ `${paperTitle} - Page ${index + 1}` }
+                  fill
+                  sizes="80px"
+                  className={ `object-cover transition-opacity duration-200 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
+                    }` }
+                  onLoad={ () => handleImageLoad(index) }
+                  onError={ () => handleImageError(index) }
+                  loading="lazy"
+                  unoptimized
+                />
+                { !thumbnail.loaded && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-2 h-2 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                  </div>
+                ) }
               </div>
-            )}
-          </div>
-        ))}
+            );
+          }) }
+        </div>
       </div>
     </div>
   );

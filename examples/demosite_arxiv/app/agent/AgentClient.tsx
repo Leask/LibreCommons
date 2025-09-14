@@ -317,93 +317,64 @@ export default observer(function AgentClient() {
                           <span className="text-sm text-cyan-100">Processing...</span>
                         </div>
                       ) : (
-                        <div>
-                          {/* Check for hash in the entire message content first */ }
-                          { (() => {
-                            const hash = extractPaperHash(m.content);
-                            if (hash) {
-                              console.log('Found hash in message content:', hash);
-                              return (
-                                <div className="mb-4">
-                                  <ScrollableThumbnails
-                                    hash={ hash }
-                                    paperTitle={ 'Paper Preview' }
-                                    maxThumbnails={ 8 }
-                                  />
-                                </div>
-                              );
-                            }
-                            return null;
-                          })() }
+                        <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
+                          <ReactMarkdown
+                            components={ {
+                              a: ({ href, children, ...props }) => (
+                                <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                                  { children }
+                                </a>
+                              ),
+                              p: ({ children, ...props }) => {
+                                // Convert children to string for hash extraction
+                                const text = Array.isArray(children)
+                                  ? children.join('')
+                                  : (children?.toString() || '');
 
-                          <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
-                            <ReactMarkdown
-                              components={ {
-                                a: ({ href, children, ...props }) => (
-                                  <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
-                                    { children }
-                                  </a>
-                                ),
-                                p: ({ children, ...props }) => {
-                                  // Convert children to string for hash extraction
-                                  const text = Array.isArray(children)
-                                    ? children.join('')
-                                    : (children?.toString() || '');
+                                const hash = extractPaperHash(text);
 
-                                  // Debug logging for all paragraphs
-                                  console.log('Paragraph content:', text);
-                                  console.log('Children type:', Array.isArray(children) ? 'array' : typeof children);
-                                  console.log('Children:', children);
+                                // Check if this paragraph contains "Hash:" and has hash
+                                if (text.includes('Hash:') && hash) {
+                                  return (
+                                    <div>
+                                      <ScrollableThumbnails
+                                        hash={ hash }
+                                        paperTitle={ 'Paper Preview' }
+                                        maxThumbnails={ 8 }
+                                      />
+                                    </div>
+                                  );
+                                }
 
-                                  const hash = extractPaperHash(text);
+                                return <p { ...props }>{ children }</p>;
+                              },
+                              li: ({ children, ...props }) => {
+                                // Convert children to string for hash extraction
+                                const text = Array.isArray(children)
+                                  ? children.join('')
+                                  : (children?.toString() || '');
 
-                                  // Check if this paragraph contains "Hash:" and has hash
-                                  if (text.includes('Hash:') && hash) {
-                                    console.log('Found hash line, rendering thumbnails:', hash);
-                                    return (
-                                      <div>
-                                        <ScrollableThumbnails
-                                          hash={ hash }
-                                          paperTitle={ 'Paper Preview' }
-                                          maxThumbnails={ 8 }
-                                        />
-                                      </div>
-                                    );
-                                  }
+                                const hash = extractPaperHash(text);
 
-                                  return <p { ...props }>{ children }</p>;
-                                },
-                                li: ({ children, ...props }) => {
-                                  // Convert children to string for hash extraction
-                                  const text = Array.isArray(children)
-                                    ? children.join('')
-                                    : (children?.toString() || '');
+                                // Check if this list item contains "Hash:" and has hash
+                                if (text.includes('Hash:') && hash) {
+                                  return (
+                                    <li { ...props }>
+                                      <ScrollableThumbnails
+                                        hash={ hash }
+                                        paperTitle={ 'Paper Preview' }
+                                        maxThumbnails={ 8 }
+                                      />
+                                    </li>
+                                  );
+                                }
 
-                                  console.log('List item content:', text);
-
-                                  const hash = extractPaperHash(text);
-
-                                  // Check if this list item contains "Hash:" and has hash
-                                  if (text.includes('Hash:') && hash) {
-                                    console.log('Found hash in list item, rendering thumbnails:', hash);
-                                    return (
-                                      <li { ...props }>
-                                        <ScrollableThumbnails
-                                          hash={ hash }
-                                          paperTitle={ 'Paper Preview' }
-                                          maxThumbnails={ 8 }
-                                        />
-                                      </li>
-                                    );
-                                  }
-
-                                  return <li { ...props }>{ children }</li>;
-                                },
-                              } }
-                            >
-                              { m.content }
-                            </ReactMarkdown>
-                          </div>
+                                return <li { ...props }>{ children }</li>;
+                              },
+                            } }
+                          >
+                            { m.content }
+                          </ReactMarkdown>
                         </div>
                       )
                     ) : (
@@ -457,7 +428,7 @@ export default observer(function AgentClient() {
             </div>
           </div>
         </div>
-      </Card>
-    </div>
+      </Card >
+    </div >
   )
 })
