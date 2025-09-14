@@ -121,12 +121,7 @@ export function ScrollableThumbnails({
   }
 
   return (
-    <div className="my-3">
-      {/* Paper Preview title */ }
-      <div className="text-sm font-medium text-cyan-200 mb-2">
-        Paper Preview
-      </div>
-
+    <div className="my-2">
       {/* Thumbnails container */ }
       <div className="relative">
         {/* Left scroll button */ }

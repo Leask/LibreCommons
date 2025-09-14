@@ -392,7 +392,7 @@ export default observer(function AgentClient() {
                                     }
 
                                     if (hasThumbnails === null) {
-                                      return <div className="flex justify-center py-2">
+                                      return <div className="flex justify-center py-1">
                                         <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
                                       </div>;
                                     }

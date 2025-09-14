@@ -58,6 +58,48 @@ export default function AgentPage() {
 
         <AgentClient />
       </div>
+
+      {/* Footer */ }
+      <footer className="relative mt-16 border-t border-cyan-500/20 bg-slate-900/50 backdrop-blur-sm">
+        <div className="container mx-auto px-4 py-6">
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+            {/* Left side - Copyright */ }
+            <div className="text-sm text-muted-foreground">
+              Copyright © 2025 L42 Ltd. All rights reserved.
+            </div>
+
+            {/* Right side - Links */ }
+            <div className="flex items-center gap-6 text-sm">
+              <a
+                href="https://ii.inc/web/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-400 hover:text-cyan-300 transition-colors duration-200"
+              >
+                Privacy Policy
+              </a>
+              <span className="text-muted-foreground">|</span>
+              <a
+                href="https://ii.inc/web/terms-and-conditions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-400 hover:text-cyan-300 transition-colors duration-200"
+              >
+                Terms and Conditions
+              </a>
+              <span className="text-muted-foreground">|</span>
+              <a
+                href="https://ii.inc/web/use-of-cookies"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-400 hover:text-cyan-300 transition-colors duration-200"
+              >
+                Use of Cookies
+              </a>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }
