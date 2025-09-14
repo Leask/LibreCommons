@@ -76,6 +76,7 @@ export default observer(function AgentClient() {
     loading: false,
   }))
 
+
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollToBottom = () => endRef.current?.scrollIntoView({ behavior: 'smooth' })
   useEffect(scrollToBottom, [store.messages.length, store.loading])
@@ -439,24 +440,42 @@ export default observer(function AgentClient() {
 
           {/* Enhanced input area */ }
           <div className="border-t border-cyan-500/20 pt-4">
-            <div className="flex gap-3">
-              <div className="flex-1 relative">
-                <Input
-                  value={ store.input }
-                  onChange={ (e) => (store.input = e.target.value) }
-                  placeholder="Ask me anything about arXiv papers..."
-                  className="bg-card/50 border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12"
-                  onKeyDown={ (e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      send()
-                    }
-                  } }
-                />
-                <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
-                </div>
+            {/* Input area */ }
+            <div className="relative">
+              <textarea
+                value={ store.input }
+                onChange={ (e) => (store.input = e.target.value) }
+                placeholder={ `Ask me anything about arXiv papers...` }
+                className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
+                rows={ 3 }
+                onKeyDown={ (e) => {
+                  // Enter to send
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    send()
+                  }
+                  // Shift+Enter creates new line (default behavior)
+                } }
+                onInput={ (e) => {
+                  // Auto-resize textarea
+                  const target = e.target as HTMLTextAreaElement
+                  target.style.height = 'auto'
+                  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                } }
+              />
+              <div className="absolute right-3 top-3">
+                <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
               </div>
+            </div>
+
+            {/* Bottom controls */ }
+            <div className="flex justify-between items-center mt-3">
+              {/* Left side - Keyboard shortcut hint */ }
+              <div className="text-xs text-muted-foreground">
+                Press Enter to send, [SHIFT] + [ENTER] for new line.
+              </div>
+
+              {/* Right side - Send button */ }
               <Button
                 onClick={ send }
                 disabled={ store.loading || !store.input.trim() }
