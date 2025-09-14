@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import ReactMarkdown from 'react-markdown'
@@ -75,6 +74,7 @@ export default observer(function AgentClient() {
     input: '',
     loading: false,
   }))
+
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollToBottom = () => endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -358,15 +358,57 @@ export default observer(function AgentClient() {
 
                                 // Check if this list item contains "Hash:" and has hash
                                 if (text.includes('Hash:') && hash) {
-                                  return (
-                                    <li { ...props }>
+                                  // Create a wrapper component that checks if first thumbnail exists
+                                  const ThumbnailWrapper = () => {
+                                    const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null);
+
+                                    useEffect(() => {
+                                      const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`;
+
+                                      // Check if first thumbnail exists
+                                      const firstThumbnail = new window.Image();
+                                      firstThumbnail.onload = () => {
+                                        // Check if the image has valid dimensions (not 0x0 or very small)
+                                        if (firstThumbnail.naturalWidth > 0 && firstThumbnail.naturalHeight > 0 &&
+                                          firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
+                                          setHasThumbnails(true);
+                                        } else {
+                                          setHasThumbnails(false);
+                                        }
+                                      };
+                                      firstThumbnail.onerror = () => {
+                                        setHasThumbnails(false);
+                                      };
+                                      firstThumbnail.src = thumbnailUrl;
+
+                                      return () => {
+                                        firstThumbnail.onload = null;
+                                        firstThumbnail.onerror = null;
+                                      };
+                                    }, []); // Empty dependency array since hash is from outer scope
+
+                                    if (hasThumbnails === false) {
+                                      return null; // Don't render anything if no thumbnails
+                                    }
+
+                                    if (hasThumbnails === null) {
+                                      return <div className="flex justify-center py-1">
+                                        <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                                      </div>;
+                                    }
+
+                                    return (
                                       <ScrollableThumbnails
                                         hash={ hash }
                                         paperTitle={ 'Paper Preview' }
                                         maxThumbnails={ 8 }
                                       />
-                                    </li>
-                                  );
+                                    );
+                                  };
+
+                                  // Return the ThumbnailWrapper directly instead of wrapping in li
+                                  // The ThumbnailWrapper will handle returning null when no thumbnails
+                                  return <ThumbnailWrapper />;
                                 }
 
                                 return <li { ...props }>{ children }</li>;
@@ -389,44 +431,64 @@ export default observer(function AgentClient() {
                     { new Date().toLocaleTimeString() }
                   </div>
                 </div>
+              </div>
             )) }
 
-                <div ref={ endRef } />
-              </div>
+            <div ref={ endRef } />
+          </div>
 
           {/* Enhanced input area */ }
           <div className="border-t border-cyan-500/20 pt-4">
-              <div className="flex gap-3">
-                <div className="flex-1 relative">
-                  <Input
-                    value={ store.input }
-                    onChange={ (e) => (store.input = e.target.value) }
-                    placeholder="Ask me anything about arXiv papers..."
-                    className="bg-card/50 border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12"
-                    onKeyDown={ (e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault()
-                        send()
-                      }
-                    } }
-                  />
-                  <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                    <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
-                  </div>
-                </div>
-                <Button
-                  onClick={ send }
-                  disabled={ store.loading || !store.input.trim() }
-                  className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
-                >
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                  </svg>
-                  Send
-                </Button>
+            {/* Input area */ }
+            <div className="relative">
+              <textarea
+                value={ store.input }
+                onChange={ (e) => (store.input = e.target.value) }
+                placeholder={ `Ask me anything about arXiv papers...` }
+                className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
+                rows={ 3 }
+                onKeyDown={ (e) => {
+                  // Enter to send
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    send()
+                  }
+                  // Shift+Enter creates new line (default behavior)
+                } }
+                onInput={ (e) => {
+                  // Auto-resize textarea
+                  const target = e.target as HTMLTextAreaElement
+                  target.style.height = 'auto'
+                  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                } }
+              />
+              <div className="absolute right-3 top-3">
+                <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
               </div>
+            </div>
+
+            {/* Bottom controls */ }
+            <div className="flex justify-between items-center mt-3">
+              {/* Left side - Keyboard shortcut hint */ }
+              <div className="text-xs text-muted-foreground">
+                Press [ENTER] to send, [SHIFT] + [ENTER] for new line.
+              </div>
+
+              {/* Right side - Send button */ }
+              <Button
+                onClick={ send }
+                disabled={ store.loading || !store.input.trim() }
+                className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
+              >
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                Send
+              </Button>
+            </div>
+          </div>
         </div>
-      </Card>
-    </div>
+      </Card >
+    </div >
   )
 })

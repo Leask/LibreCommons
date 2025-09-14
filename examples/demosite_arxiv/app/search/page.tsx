@@ -3,10 +3,11 @@ import Image from 'next/image'
 import AgentClient from './AgentClient'
 
 export const metadata: Metadata = {
-  title: 'Agent',
+  title: 'Search - Research Assistant',
+  description: 'Search and analyze arXiv papers with AI assistance',
 }
 
-export default function AgentPage() {
+export default function SearchPage() {
   return (
     <div className="min-h-screen relative overflow-hidden">
       {/* Enhanced sci-fi background */ }
