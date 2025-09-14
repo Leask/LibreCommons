@@ -70,7 +70,6 @@ function extractPaperHash(content: string): string | null {
 
 // MessageList component - using MobX observer instead of React.memo
 const MessageList = observer(function MessageList({ messages }: { messages: ChatMessage[] }) {
-  console.log('MessageList rendering with messages:', messages.length);
   return (
     <div className="flex-1 overflow-y-auto space-y-4 pr-2">
       { messages.map(m => (
@@ -231,8 +230,6 @@ export default observer(function AgentClient() {
     loading: false,
   }))
 
-  console.log('AgentClient rendering, messages count:', store.messages.length)
-
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollToBottom = () => endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -254,7 +251,6 @@ export default observer(function AgentClient() {
     if (!text || store.loading) return
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     store.messages.push(userMsg)
-    console.log('Added user message, total messages:', store.messages.length)
     store.input = ''
     store.loading = true
 
@@ -265,7 +261,6 @@ export default observer(function AgentClient() {
       content: 'Processing...',
     }
     store.messages.push(assistantMsg)
-    console.log('Added assistant message, total messages:', store.messages.length)
     const assistantIndex = store.messages.length - 1
 
     try {
@@ -397,7 +392,6 @@ export default observer(function AgentClient() {
       } else {
         // Handle non-streaming JSON response
         const responseData = await resp.json() as A2AResponse
-        console.log('A2A Response:', responseData)
 
         if (responseData.result && responseData.result.parts) {
           // Extract text content from A2A response
