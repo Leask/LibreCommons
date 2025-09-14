@@ -73,7 +73,7 @@ If you believe the user's question contains insufficient information, you may as
 
 You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url' and 'cite_as_url' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url', 'cite_as_url' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
@@ -83,6 +83,7 @@ When returning paper result, please organize it using the following structure wh
 - Summary: {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
 - Cite as: [arXiv:{{paper_id}} [{{category1}}, {{category2}}]]({{cite_as_url}})
+- Hash: {{hash}}
 """
 
 def assert_categories(categories: list[str]) -> list[str]:

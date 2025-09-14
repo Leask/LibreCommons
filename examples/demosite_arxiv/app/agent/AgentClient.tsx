@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
+import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import ReactMarkdown from 'react-markdown'
 
 type ChatMessage = {
@@ -55,6 +56,17 @@ function createId(): string {
     }
   } catch { }
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+// Extract paper hash from markdown content
+function extractPaperHash(content: string): string | null {
+  // Look for Hash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx pattern in the content
+  // Allow for spaces around the colon and flexible whitespace
+  // Match alphanumeric characters (including lowercase letters)
+  const hashMatch = content.match(/Hash\s*:\s*([a-fA-F0-9]+)/);
+  if (!hashMatch) return null;
+
+  return hashMatch[1];
 }
 
 export default observer(function AgentClient() {
@@ -259,6 +271,17 @@ export default observer(function AgentClient() {
         <div className="absolute inset-0 bg-[linear-gradient(rgba(0,212,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(0,212,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
       </div>
 
+      {/* Custom scrollbar styles */ }
+      <style jsx global>{ `
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+      `}</style>
+
       <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl">
         <div className="flex flex-col gap-6 h-[70vh]">
 
@@ -294,18 +317,93 @@ export default observer(function AgentClient() {
                           <span className="text-sm text-cyan-100">Processing...</span>
                         </div>
                       ) : (
-                        <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
-                          <ReactMarkdown
-                            components={ {
-                              a: ({ href, children, ...props }) => (
-                                <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
-                                  { children }
-                                </a>
-                              ),
-                            } }
-                          >
-                            { m.content }
-                          </ReactMarkdown>
+                        <div>
+                          {/* Check for hash in the entire message content first */ }
+                          { (() => {
+                            const hash = extractPaperHash(m.content);
+                            if (hash) {
+                              console.log('Found hash in message content:', hash);
+                              return (
+                                <div className="mb-4">
+                                  <ScrollableThumbnails
+                                    hash={ hash }
+                                    paperTitle={ 'Paper Preview' }
+                                    maxThumbnails={ 8 }
+                                  />
+                                </div>
+                              );
+                            }
+                            return null;
+                          })() }
+
+                          <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
+                            <ReactMarkdown
+                              components={ {
+                                a: ({ href, children, ...props }) => (
+                                  <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                                    { children }
+                                  </a>
+                                ),
+                                p: ({ children, ...props }) => {
+                                  // Convert children to string for hash extraction
+                                  const text = Array.isArray(children)
+                                    ? children.join('')
+                                    : (children?.toString() || '');
+
+                                  // Debug logging for all paragraphs
+                                  console.log('Paragraph content:', text);
+                                  console.log('Children type:', Array.isArray(children) ? 'array' : typeof children);
+                                  console.log('Children:', children);
+
+                                  const hash = extractPaperHash(text);
+
+                                  // Check if this paragraph contains "Hash:" and has hash
+                                  if (text.includes('Hash:') && hash) {
+                                    console.log('Found hash line, rendering thumbnails:', hash);
+                                    return (
+                                      <div>
+                                        <ScrollableThumbnails
+                                          hash={ hash }
+                                          paperTitle={ 'Paper Preview' }
+                                          maxThumbnails={ 8 }
+                                        />
+                                      </div>
+                                    );
+                                  }
+
+                                  return <p { ...props }>{ children }</p>;
+                                },
+                                li: ({ children, ...props }) => {
+                                  // Convert children to string for hash extraction
+                                  const text = Array.isArray(children)
+                                    ? children.join('')
+                                    : (children?.toString() || '');
+
+                                  console.log('List item content:', text);
+
+                                  const hash = extractPaperHash(text);
+
+                                  // Check if this list item contains "Hash:" and has hash
+                                  if (text.includes('Hash:') && hash) {
+                                    console.log('Found hash in list item, rendering thumbnails:', hash);
+                                    return (
+                                      <li { ...props }>
+                                        <ScrollableThumbnails
+                                          hash={ hash }
+                                          paperTitle={ 'Paper Preview' }
+                                          maxThumbnails={ 8 }
+                                        />
+                                      </li>
+                                    );
+                                  }
+
+                                  return <li { ...props }>{ children }</li>;
+                                },
+                              } }
+                            >
+                              { m.content }
+                            </ReactMarkdown>
+                          </div>
                         </div>
                       )
                     ) : (
