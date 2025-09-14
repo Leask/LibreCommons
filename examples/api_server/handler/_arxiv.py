@@ -79,8 +79,8 @@ Prioritize the returned papers based on their relevance to the user's search int
 
 When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable:
 
-## Result_Index. [{{paper_title}}]({{url}})
-- Summary: {{summary}}
+## {{result_index}}. [{{paper_title}}]({{url}})
+{{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
 - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
 - Hash: {{hash}}
