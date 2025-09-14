@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -358,15 +358,73 @@ export default observer(function AgentClient() {
 
                                 // Check if this list item contains "Hash:" and has hash
                                 if (text.includes('Hash:') && hash) {
-                                  return (
-                                    <li { ...props }>
+                                  console.log('🔍 LI: Found Hash in list item:', hash);
+
+                                  // Create a wrapper component that checks if first thumbnail exists
+                                  const ThumbnailWrapper = () => {
+                                    const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null);
+
+                                    useEffect(() => {
+                                      console.log('🖼️ ThumbnailWrapper: Starting thumbnail check for hash:', hash);
+                                      const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`;
+                                      console.log('🖼️ ThumbnailWrapper: Checking URL:', thumbnailUrl);
+
+                                      // Check if first thumbnail exists
+                                      const firstThumbnail = new window.Image();
+                                      firstThumbnail.onload = () => {
+                                        console.log('✅ ThumbnailWrapper: First thumbnail loaded successfully');
+                                        console.log('🖼️ ThumbnailWrapper: Image dimensions:', firstThumbnail.naturalWidth, 'x', firstThumbnail.naturalHeight);
+
+                                        // Check if the image has valid dimensions (not 0x0 or very small)
+                                        if (firstThumbnail.naturalWidth > 0 && firstThumbnail.naturalHeight > 0 &&
+                                          firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
+                                          console.log('✅ ThumbnailWrapper: Valid thumbnail dimensions detected');
+                                          setHasThumbnails(true);
+                                        } else {
+                                          console.log('❌ ThumbnailWrapper: Invalid thumbnail dimensions, treating as no thumbnail');
+                                          setHasThumbnails(false);
+                                        }
+                                      };
+                                      firstThumbnail.onerror = () => {
+                                        console.log('❌ ThumbnailWrapper: First thumbnail failed to load');
+                                        setHasThumbnails(false);
+                                      };
+                                      firstThumbnail.src = thumbnailUrl;
+
+                                      return () => {
+                                        firstThumbnail.onload = null;
+                                        firstThumbnail.onerror = null;
+                                      };
+                                    }, []); // Empty dependency array since hash is from outer scope
+
+                                    console.log('🖼️ ThumbnailWrapper: hasThumbnails state:', hasThumbnails);
+
+                                    if (hasThumbnails === false) {
+                                      console.log('🚫 ThumbnailWrapper: No thumbnails, returning null');
+                                      return null; // Don't render anything if no thumbnails
+                                    }
+
+                                    if (hasThumbnails === null) {
+                                      console.log('⏳ ThumbnailWrapper: Still checking, showing loading');
+                                      return <div className="flex justify-center py-2">
+                                        <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                                      </div>;
+                                    }
+
+                                    console.log('✅ ThumbnailWrapper: Has thumbnails, rendering ScrollableThumbnails');
+                                    return (
                                       <ScrollableThumbnails
                                         hash={ hash }
                                         paperTitle={ 'Paper Preview' }
                                         maxThumbnails={ 8 }
                                       />
-                                    </li>
-                                  );
+                                    );
+                                  };
+
+                                  // Return the ThumbnailWrapper directly instead of wrapping in li
+                                  // The ThumbnailWrapper will handle returning null when no thumbnails
+                                  console.log('📝 LI: Returning ThumbnailWrapper directly');
+                                  return <ThumbnailWrapper />;
                                 }
 
                                 return <li { ...props }>{ children }</li>;
