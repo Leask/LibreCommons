@@ -100,7 +100,6 @@ export function ScrollableThumbnails({
 
   // Don't render anything if we've determined there are no valid thumbnails
   if (hasValidThumbnails === false) {
-    console.log('🚫 ScrollableThumbnails: hasValidThumbnails is false, returning null');
     return null;
   }
 
@@ -118,7 +117,6 @@ export function ScrollableThumbnails({
 
   // If all thumbnails have errors, don't render anything
   if (validThumbnails.length === 0) {
-    console.log('🚫 ScrollableThumbnails: validThumbnails.length is 0, returning null');
     return null;
   }
 
