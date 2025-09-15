@@ -211,6 +211,7 @@ export default observer(function AgentClient() {
     messages: [] as ChatMessage[],
     input: '',
     loading: false,
+    sessionId: null as string | null,
   }))
 
 
@@ -278,13 +279,53 @@ export default observer(function AgentClient() {
     const assistantIndex = store.messages.length - 1
 
     try {
-      // Call a2a endpoint via our API route
+      // Ensure we have a stable session id (frontend owns it)
+      if (!store.sessionId) {
+        const generateUuid = (): string => {
+          const cryptoObj = (globalThis as { crypto?: Crypto }).crypto
+          if (cryptoObj?.randomUUID) return cryptoObj.randomUUID()
+          if (cryptoObj?.getRandomValues) {
+            const bytes = new Uint8Array(16)
+            cryptoObj.getRandomValues(bytes)
+            bytes[6] = (bytes[6] & 0x0f) | 0x40
+            bytes[8] = (bytes[8] & 0x3f) | 0x80
+            const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+            return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+          }
+          return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = (Math.random() * 16) | 0
+            const v = c === 'x' ? r : (r & 0x3) | 0x8
+            return v.toString(16)
+          })
+        }
+        store.sessionId = generateUuid()
+      }
+
+      // Build full JSON-RPC body per A2A spec
+      const jsonrpcRequest = {
+        jsonrpc: '2.0',
+        method: 'message/send',
+        params: {
+          message: {
+            kind: 'message',
+            role: 'user',
+            parts: [{ kind: 'text', text }],
+            message_id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
+            context_id: store.sessionId,
+          },
+          configuration: {
+            blocking: false,
+            accepted_output_modes: ['text/plain', 'application/json', 'text/markdown'],
+          },
+        },
+        id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
+      }
+
+      // Call a2a endpoint via our API route (transparent proxy)
       const resp = await fetch('/api/agent/a2a', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-        }),
+        body: JSON.stringify(jsonrpcRequest),
       })
 
       if (!resp.ok) {

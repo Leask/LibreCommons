@@ -2,34 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
     try {
-        const { message } = (await req.json()) as { message: string }
-        if (!message?.trim()) {
-            return NextResponse.json({ error: 'Message is required' }, { status: 400 })
-        }
-
         const a2aBaseUrl = process.env.A2A_API_URL || 'http://localhost:8083'
+        const incomingContentType = req.headers.get('content-type') || 'application/json'
+        const rawBody = await req.text()
 
-        // Create JSONRPC request for a2a
-        const jsonrpcRequest = {
-            jsonrpc: '2.0',
-            method: 'message/send',
-            params: {
-                message: {
-                    role: 'user',
-                    parts: [{ kind: 'text', text: message }],
-                    messageId: crypto.randomUUID(),
-                }
-            },
-            id: crypto.randomUUID(),
-        }
-
-        // Call a2a JSONRPC endpoint
+        // Transparent proxy: forward body as-is to A2A server
         const response = await fetch(`${a2aBaseUrl}/`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(jsonrpcRequest),
+            headers: { 'Content-Type': incomingContentType },
+            body: rawBody,
         })
 
         if (!response.ok) {
@@ -37,8 +18,9 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: error.detail || 'A2A service error' }, { status: response.status })
         }
 
-        const result = await response.json()
-        return NextResponse.json(result)
+        // Return response as-is (status, headers, body)
+        const resHeaders = new Headers(response.headers)
+        return new Response(response.body, { status: response.status, headers: resHeaders })
 
     } catch (error) {
         console.error('A2A proxy error:', error)
