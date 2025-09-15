@@ -101,10 +101,15 @@ async def main() -> None:
         logger.info(f'Client initialized via ClientFactory (JSON-RPC) in {mode_text} mode.')
         logger.info(f'Server capabilities: streaming={server_supports_streaming}')
 
+        # Use a stable session id for this test run (persist in real apps)
+        stable_session_id = "test-session-12345"
+        print(f"Using context_id for session: {stable_session_id}")
+
         message = Message(
             role='user',
             parts=[{'kind': 'text', 'text': 'What is the latest paper on CUDA?'}],
             message_id=uuid4().hex,
+            context_id=stable_session_id,
         )
 
         try:
