@@ -368,3 +368,28 @@ def get_total_tokens_for_session(session_id: str) -> int:
         return result[0]['total_tokens']
     else:
         return 0
+
+
+def get_or_create_session(session_id: str, topic: str = None) -> Session:
+    """
+    Get an existing session or create a new one if it doesn't exist.
+
+    Args:
+        session_id: UUID string of the session
+        topic: Topic for the session (required if creating new session)
+
+    Returns:
+        Session object (existing or newly created)
+    """
+    # Try to get existing session
+    existing_session = get_session(session_id)
+
+    if existing_session:
+        return existing_session
+
+    # Session doesn't exist, create a new one
+    if topic is None:
+        # Use the last part of UUID as topic
+        topic = f"conversation: {session_id.split('-')[-1]}"
+
+    return create_session(session_id, topic)
