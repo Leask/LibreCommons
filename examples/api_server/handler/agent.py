@@ -18,6 +18,16 @@ GEMINI_MAX_OUTPUT_TOKENS = 65535
 client = None
 tools = []
 
+# Shared default sampling config used across requests
+DEFAULT_SAMPLING = {
+    # temperature=1,
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "top_k": 64,
+    # max_output_tokens=8192,
+    "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
+}
+
 # Chat instance manager for session-based conversations
 _chat_instances = {}
 
@@ -38,12 +48,7 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
         ),
     ]
     generate_content_config = types.GenerateContentConfig(
-        # temperature=1,
-        temperature=0.7,
-        top_p=0.95,
-        top_k=64,
-        # max_output_tokens=8192,
-        max_output_tokens=GEMINI_MAX_OUTPUT_TOKENS,
+        **DEFAULT_SAMPLING,
         response_mime_type="application/json" if json else "text/plain",
     )
     res = ''
@@ -196,12 +201,9 @@ def send(session_id: str, message: str):
     # 4. Send message with tools
     _client = get_client()
     config = types.GenerateContentConfig(
+        **DEFAULT_SAMPLING,
         tools=tools,
         tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
-        temperature=0.7,
-        top_p=0.95,
-        top_k=64,
-        max_output_tokens=GEMINI_MAX_OUTPUT_TOKENS,
     )
 
     # 5. Process streaming response
