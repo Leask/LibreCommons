@@ -128,6 +128,107 @@ def tool_test(str_arg: str) -> str:
     return f'Success! The input is: {str_arg}.'
 
 
+def estimate_tokens(text: str) -> int:
+    """Simple token estimation for text.
+
+    Args:
+        text: Text to estimate tokens for
+
+    Returns:
+        Estimated token count
+    """
+    # Simple estimation: roughly 4 characters per token
+    return len(text) // 4
+
+
+def send(session_id: str, message: str):
+    """
+    Send a message to the agent with session management.
+
+    Args:
+        session_id: UUID string of the session
+        message: User's message
+
+    Yields:
+        Generator of response chunks
+    """
+    # 1. Get or create session
+    session = get_or_create_session(session_id)
+
+    # 2. Get chat history
+    history = get_chat_history(session_id)
+
+    # 3. Calculate tokens and prepare context
+    current_message_tokens = estimate_tokens(message)
+    max_context_tokens = int(GEMINI_MAX_OUTPUT_TOKENS * 0.7) - current_message_tokens
+
+    # Build conversation context
+    contents = []
+
+    # Add history if available (from most recent to oldest), only include full turns
+    if history:
+        used_tokens = 0
+        # Reverse history to start from most recent
+        for record in reversed(history):
+            user_tokens = estimate_tokens(record.user_message)
+            assistant_tokens = estimate_tokens(record.agent_message)
+            turn_tokens = user_tokens + assistant_tokens
+            # Only include the turn if both user+assistant fit together
+            if used_tokens + turn_tokens > max_context_tokens:
+                break
+            # Insert as a pair at the beginning to keep overall chronological order
+            contents.insert(0, types.Content(
+                role="assistant",
+                parts=[types.Part.from_text(text=record.agent_message)]
+            ))
+            contents.insert(0, types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=record.user_message)]
+            ))
+            used_tokens += turn_tokens
+
+    # Add current user message
+    contents.append(types.Content(
+        role="user",
+        parts=[types.Part.from_text(text=message)]
+    ))
+
+    # 4. Send message with tools
+    _client = get_client()
+    config = types.GenerateContentConfig(
+        tools=tools,
+        tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
+        temperature=0.7,
+        top_p=0.95,
+        top_k=64,
+        max_output_tokens=GEMINI_MAX_OUTPUT_TOKENS,
+    )
+
+    # 5. Process streaming response
+    try:
+        response_text = ""
+        for chunk in _client.models.generate_content_stream(
+            model=MODEL_GEMINI,
+            contents=contents,
+            config=config
+        ):
+            if chunk.text:
+                response_text += chunk.text
+                yield chunk.text
+
+        # Save conversation to history
+        if response_text:
+            add_chat_history(
+                session_id=session_id,
+                user_message=message,
+                agent_message=response_text,
+                token=estimate_tokens(message) + estimate_tokens(response_text)
+            )
+
+    except Exception as e:
+        yield f"Error: {str(e)}"
+
+
 def create_chat(system_instruction: str = None):
     """Create a new chat instance with optional system instruction.
 
