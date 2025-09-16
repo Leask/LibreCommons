@@ -8,7 +8,7 @@ import uuid
 
 from google import genai
 from google.genai import types
-from typing import Callable, Optional, Dict
+from typing import Callable, Optional, Dict # Dict is in use
 from .session import get_or_create_session, get_chat_history, add_chat_history
 
 MODEL_GEMINI = "gemini-2.5-flash"
@@ -16,10 +16,9 @@ MODEL_GEMINI = "gemini-2.5-flash"
 GEMMA_MODEL = "gemma-3-27b-it"
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
-client = None
+
 tools = []
-max_tool_iterations = 4
-TOOL_REGISTRY: Dict[str, Callable] = {}
+client = None
 
 # Shared default sampling config used across requests
 DEFAULT_SAMPLING = {
@@ -123,11 +122,8 @@ def register_tool(func: Callable):
         except Exception:
             pass
         tools.append(_sync_wrapper)
-        # Record by function name for tool-calling lookup
-        TOOL_REGISTRY[_sync_wrapper.__name__] = _sync_wrapper
     else:
         tools.append(func)
-        TOOL_REGISTRY[func.__name__] = func
     return tools
 
 
