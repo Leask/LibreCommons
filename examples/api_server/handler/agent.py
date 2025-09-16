@@ -7,7 +7,7 @@ import traceback
 
 from google import genai
 from google.genai import types
-from typing import Callable
+from typing import Callable, Optional
 from .session import get_or_create_session, get_chat_history, add_chat_history
 
 MODEL_GEMINI = "gemini-2.5-flash"
@@ -146,7 +146,7 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4
 
 
-def send(session_id: str, message: str):
+def send(session_id: str, message: str, system_instruction: Optional[str] = None):
     """
     Send a message to the agent with session management.
 
@@ -159,13 +159,18 @@ def send(session_id: str, message: str):
     """
     # 1. Get or create session
     session = get_or_create_session(session_id)
+    if not session:
+        raise Exception("Unable to get or create session")
 
     # 2. Get chat history
     history = get_chat_history(session_id)
 
     # 3. Calculate tokens and prepare context
     current_message_tokens = estimate_tokens(message)
-    max_context_tokens = int(GEMINI_MAX_OUTPUT_TOKENS * 0.7) - current_message_tokens
+    reserved_tokens = current_message_tokens
+    if system_instruction:
+        reserved_tokens += estimate_tokens(system_instruction)
+    max_context_tokens = max(0, int(GEMINI_MAX_OUTPUT_TOKENS * 0.7) - reserved_tokens)
 
     # Build conversation context
     contents = []
@@ -200,11 +205,19 @@ def send(session_id: str, message: str):
 
     # 4. Send message with tools
     _client = get_client()
-    config = types.GenerateContentConfig(
-        **DEFAULT_SAMPLING,
-        tools=tools,
-        tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
-    )
+    if system_instruction:
+        config = types.GenerateContentConfig(
+            **DEFAULT_SAMPLING,
+            tools=tools,
+            tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
+            system_instruction=system_instruction,
+        )
+    else:
+        config = types.GenerateContentConfig(
+            **DEFAULT_SAMPLING,
+            tools=tools,
+            tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
+        )
 
     # 5. Process streaming response
     try:
