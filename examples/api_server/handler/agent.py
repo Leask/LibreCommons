@@ -242,6 +242,14 @@ def send(session_id: str, message: str, system_instruction: Optional[str] = None
                 contents=pending_contents,
                 config=config
             ):
+                # Emit thought block if SDK provides a dedicated field
+                thought = getattr(chunk, 'thought', None)
+                if isinstance(thought, str) and thought.strip():
+                    try:
+                        yield "\n<think>\n" + thought + "\n</think>\n"
+                    except Exception:
+                        pass
+
                 # Stream natural language tokens
                 if getattr(chunk, 'text', None):
                     round_text += chunk.text
