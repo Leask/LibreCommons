@@ -7,7 +7,7 @@ import traceback
 
 from google import genai
 from google.genai import types
-from typing import Callable, Optional
+from typing import Callable, Optional, Dict, Any
 from .session import get_or_create_session, get_chat_history, add_chat_history
 
 MODEL_GEMINI = "gemini-2.5-flash"
@@ -17,6 +17,8 @@ GEMINI_MAX_INPUT_TOKENS = 1048576
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 client = None
 tools = []
+max_tool_iterations = 4
+TOOL_REGISTRY: Dict[str, Callable] = {}
 
 # Shared default sampling config used across requests
 DEFAULT_SAMPLING = {
@@ -119,8 +121,11 @@ def register_tool(func: Callable):
         except Exception:
             pass
         tools.append(_sync_wrapper)
+        # Record by function name for tool-calling lookup
+        TOOL_REGISTRY[_sync_wrapper.__name__] = _sync_wrapper
     else:
         tools.append(func)
+        TOOL_REGISTRY[func.__name__] = func
     return tools
 
 
@@ -222,14 +227,87 @@ def send(session_id: str, message: str, system_instruction: Optional[str] = None
     # 5. Process streaming response
     try:
         response_text = ""
-        for chunk in _client.models.generate_content_stream(
-            model=MODEL_GEMINI,
-            contents=contents,
-            config=config
-        ):
-            if chunk.text:
-                response_text += chunk.text
-                yield chunk.text
+
+        # Tool-calling loop: generate → maybe tool calls → execute → continue
+        iterations = 0
+        pending_contents = contents[:]  # mutable working copy across rounds
+
+        while True:
+            iterations += 1
+            tool_calls: list[dict[str, Any]] = []
+            round_text = ""
+
+            for chunk in _client.models.generate_content_stream(
+                model=MODEL_GEMINI,
+                contents=pending_contents,
+                config=config
+            ):
+                # Stream natural language tokens
+                if getattr(chunk, 'text', None):
+                    round_text += chunk.text
+                    yield chunk.text
+
+                # Collect tool/function call intents via documented field
+                fc_list = getattr(chunk, 'function_calls', None)
+                if isinstance(fc_list, list):
+                    for fc in fc_list:
+                        name = getattr(fc, 'name', None) or (fc.get('name') if isinstance(fc, dict) else None)
+                        args = getattr(fc, 'args', None) or (fc.get('args') if isinstance(fc, dict) else {})
+                        tool_calls.append({"name": name, "args": args})
+
+            # If the model produced tool calls, execute them and continue the loop
+            if tool_calls:
+                for call in tool_calls:
+                    name = (call.get('name') or '').strip()
+                    args = call.get('args') or {}
+
+                    # Stream tool invocation marker to client
+                    try:
+                        tools_str = f"\n<tools>\nƒ {name}"
+                        for arg in args.keys():
+                            tools_str += f"\n- {arg}: {args[arg]}"
+                        tools_str += "\n</tools>\n"
+                        yield tools_str
+                    except Exception:
+                        pass
+
+                    func = TOOL_REGISTRY.get(name)
+                    tool_result: Any = None
+                    if func:
+                        try:
+                            tool_result = func(**args) if isinstance(args, dict) else func(args)
+                        except Exception as te:
+                            tool_result = f"Tool '{name}' error: {te}"
+                    else:
+                        tool_result = f"Tool '{name}' not found"
+
+                    # Append tool result for the model using function response part (per SDK)
+                    if not isinstance(tool_result, (dict, list)):
+                        tool_result_payload = {"result": str(tool_result)}
+                    else:
+                        tool_result_payload = tool_result
+
+                    pending_contents.append(
+                        types.Content(
+                            role="tool",
+                            parts=[
+                                types.Part.from_function_response(
+                                    name=name,
+                                    response=tool_result_payload,
+                                )
+                            ],
+                        )
+                    )
+
+                # Continue another round unless exceeded safety cap
+                if iterations < max_tool_iterations:
+                    continue
+                else:
+                    break
+
+            # No tool calls this round → finalize
+            response_text += round_text
+            break
 
         # Save conversation to history
         if response_text:
