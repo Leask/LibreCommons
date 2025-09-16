@@ -6,7 +6,7 @@ import os
 import re
 import tarfile
 
-from ._shared import MAX_DISTANCE, MAX_SCORE, parse_request
+from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
 from .agent import register_tool, get_or_create_chat
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext

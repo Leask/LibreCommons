@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from typing import Literal
 from ._image import tempalte_vector_search_is_pd12m
-from ._shared import MAX_DISTANCE, MAX_SCORE
+from .shared import MAX_DISTANCE, MAX_SCORE
 from .handler import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,

@@ -6,7 +6,7 @@ import os
 import nltk
 
 from .db import execute_query
-from ._shared import (
+from .shared import (
     IMAGE_TABLE_NAME,
     MAX_DISTANCE,
     MAX_SCORE,
@@ -210,7 +210,7 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
     return is_res
 
 
-# image_encode_sig_from_file is imported from _shared
+# image_encode_sig_from_file is imported from shared
 
 
 @timeit

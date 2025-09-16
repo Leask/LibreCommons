@@ -1,6 +1,6 @@
 import asyncio
 
-from ._shared import MAX_DISTANCE, IMAGE_TABLE_NAME, image_encode_sig_from_file
+from .shared import MAX_DISTANCE, IMAGE_TABLE_NAME, image_encode_sig_from_file
 from .db import execute_query, SUB_QUERY_COUNT
 from fastapi import UploadFile
 
