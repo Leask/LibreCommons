@@ -52,9 +52,9 @@ INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
 CACHE_VERSION = '3.0.4'
+DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
-RERANK_FACTOR = 3
-MAX_RESULTS_EXTRA_AGENT = 5
+RERANK_FACTOR = 1.3
 
 ARXIV_SYSTEM_INSTRUCTION = f"""
 You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
@@ -73,7 +73,7 @@ If you believe the user's question contains insufficient information, you may as
 
 You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url', 'cite_as_url' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
@@ -83,6 +83,7 @@ When returning paper result, please organize it using the following structure wh
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
 - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
+- Citation count: {{citation_count}}
 - Hash: {{hash}}
 """
 
@@ -331,7 +332,7 @@ def pack_resp_for_agent(res):
     for i in range(len(res)):
         row = {}
         for key in res[i]:
-            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash']:
+            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count']:
                 row[key] = res[i][key]
         row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
         row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
@@ -339,16 +340,17 @@ def pack_resp_for_agent(res):
     return res
 
 
-async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
+async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
     print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
 
+    max_results = min(max_results, MAX_RESULTS)
     # If config is a dict, create a new QueryConfigurationArxiv object with dict values overriding defaults
     # Tips: if config is a dict, this may be a agent request
     if agent_request:
         print('🤖  Call from agent request.')
         config.rerank = False
-        max_results += MAX_RESULTS_EXTRA_AGENT
+        max_results = int(max_results * RERANK_FACTOR)
 
     # Check query cache
     query_cache_key = {
@@ -524,7 +526,7 @@ async def query_arxiv(topic, max_results=MAX_RESULTS, config=QueryConfigurationA
         m_res_intermediate = sorted(
             m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
-        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, max_results * RERANK_FACTOR)]
+        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
 
     # Rerank
     rerank_success = False
@@ -1020,7 +1022,7 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
 Args:
     - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
     - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
-    - max_results: Integer, maximum number of results to return (default: 20, max: 50).
+    - max_results: Integer, maximum number of results to return (default: 10, max: 20).
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
     - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
@@ -1042,7 +1044,7 @@ Returns:
 Example 1:
     - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
     - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
-    - max_results: 20
+    - max_results: 10
     - title_bm25_weight: 0.2
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
@@ -1052,7 +1054,7 @@ Example 1:
 Example 2:
     - topic_descriptions: []
     - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
-    - max_results: 20
+    - max_results: 10
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
