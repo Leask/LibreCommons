@@ -14,7 +14,7 @@ from .session import get_or_create_session, get_chat_history, add_chat_history
 MODEL_GEMINI = "gemini-2.5-flash"
 # MODEL_GEMINI = "gemini-2.5-flash-lite"
 GEMMA_MODEL = "gemma-3-27b-it"
-GEMINI_MAX_INPUT_TOKENS = 1048576
+GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 client = None
 tools = []
@@ -67,7 +67,7 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
 
 
 def generate_gemma(prompt, json=False):
-    return generate(prompt, json=False, model=GEMMA_MODEL)
+    return generate(prompt, json=json, model=GEMMA_MODEL)
 
 
 def _run_async_in_sync(coro):
@@ -151,7 +151,7 @@ def estimate_tokens(text: str) -> int:
         Estimated token count
     """
     # Simple estimation: roughly 4 characters per token
-    return len(text) / 4 // 0.7
+    return len(text) // 4
 
 
 def send(
@@ -181,7 +181,7 @@ def send(
     reserved_tokens = current_message_tokens
     if system_instruction:
         reserved_tokens += estimate_tokens(system_instruction)
-    max_context_tokens = max(0, int(GEMINI_MAX_OUTPUT_TOKENS * 0.7) - reserved_tokens)
+    max_context_tokens = max(0, GEMINI_MAX_OUTPUT_TOKENS - reserved_tokens)
 
     # Build conversation context
     contents = []
@@ -296,62 +296,6 @@ def send_sync(
     return response_text
 
 
-def create_chat(system_instruction: str = None):
-    """Create a new chat instance with optional system instruction.
-
-    Args:
-        system_instruction: Optional system instruction to guide the model's behavior.
-
-    Returns:
-        A new chat instance.
-    """
-    _client = get_client()
-    config = {
-        "tools": tools,
-        "tool_config": {"function_calling_config": {"mode": "AUTO"}},
-        # "temperature": 1,
-        "temperature": 0.7,
-        "top_p": 0.95,
-        "top_k": 64,
-        # "max_output_tokens": 8192,
-        "max_output_tokens": 65535,
-    }
-
-    if system_instruction:
-        config["system_instruction"] = system_instruction
-
-    return _client.chats.create(
-        model=MODEL_GEMINI,
-        config=config
-    )
-    # response = chat.send_message(prompt)
-    # text = getattr(response, 'text', str(response))
-
-
-def get_or_create_chat(session_id: str = None, system_instruction: str = None):
-    """Get or create a chat instance for the given session ID.
-
-    Args:
-        session_id: The session ID (context_id or task_id). If None, creates a new chat.
-        system_instruction: Optional system instruction to guide the model's behavior.
-
-    Returns:
-        A chat instance for the session.
-    """
-    if session_id is None:
-        # No session ID, create a new chat instance
-        return create_chat(system_instruction)
-
-    if session_id not in _chat_instances:
-        # Create a new chat instance for this session
-        _chat_instances[session_id] = create_chat(system_instruction)
-        print(f'Created new chat instance for session: {session_id}')
-    else:
-        print(f'Using existing chat instance for session: {session_id}')
-
-    return _chat_instances[session_id]
-
-
 if __name__ == "__main__":
     """
     > python -m handler.agent
@@ -381,10 +325,8 @@ if __name__ == "__main__":
 
 
 __all__ = [
-    "create_chat",
     "generate_gemma",
     "generate",
-    "get_or_create_chat",
     "register_tool",
     "send_sync",
     "send",
