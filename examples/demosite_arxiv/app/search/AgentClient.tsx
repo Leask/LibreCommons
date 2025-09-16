@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
@@ -207,6 +208,9 @@ const MessageList = observer(function MessageList({ messages, endRef, scrollCont
 });
 
 export default observer(function AgentClient() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
     input: '',
@@ -214,6 +218,59 @@ export default observer(function AgentClient() {
     sessionId: null as string | null,
   }))
 
+  // Validate UUID format
+  const isValidUuid = (uuid: string): boolean => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    return uuidRegex.test(uuid)
+  }
+
+  // Generate UUID helper
+  const generateUuid = (): string => {
+    const cryptoObj = (globalThis as { crypto?: Crypto }).crypto
+    if (cryptoObj?.randomUUID) return cryptoObj.randomUUID()
+    if (cryptoObj?.getRandomValues) {
+      const bytes = new Uint8Array(16)
+      cryptoObj.getRandomValues(bytes)
+      bytes[6] = (bytes[6] & 0x0f) | 0x40
+      bytes[8] = (bytes[8] & 0x3f) | 0x80
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = (Math.random() * 16) | 0
+      const v = c === 'x' ? r : (r & 0x3) | 0x8
+      return v.toString(16)
+    })
+  }
+
+  // Initialize session ID from URL or generate new one
+  useEffect(() => {
+    const urlSessionId = searchParams.get('sid')
+    if (urlSessionId && isValidUuid(urlSessionId)) {
+      // Use URL session ID only if it's a valid UUID format
+      store.sessionId = urlSessionId
+    } else if (!store.sessionId) {
+      // Generate new UUID if no valid session ID from URL
+      const newSessionId = generateUuid()
+      store.sessionId = newSessionId
+      // Update URL with new session ID
+      const url = new URL(window.location.href)
+      url.searchParams.set('sid', newSessionId)
+      router.replace(url.pathname + url.search, { scroll: false })
+    }
+  }, [searchParams, store, router])
+
+  // Update URL when session ID changes
+  useEffect(() => {
+    if (store.sessionId) {
+      const url = new URL(window.location.href)
+      const currentSid = url.searchParams.get('sid')
+      if (currentSid !== store.sessionId) {
+        url.searchParams.set('sid', store.sessionId)
+        router.replace(url.pathname + url.search, { scroll: false })
+      }
+    }
+  }, [store.sessionId, router])
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -279,28 +336,6 @@ export default observer(function AgentClient() {
     const assistantIndex = store.messages.length - 1
 
     try {
-      // Ensure we have a stable session id (frontend owns it)
-      if (!store.sessionId) {
-        const generateUuid = (): string => {
-          const cryptoObj = (globalThis as { crypto?: Crypto }).crypto
-          if (cryptoObj?.randomUUID) return cryptoObj.randomUUID()
-          if (cryptoObj?.getRandomValues) {
-            const bytes = new Uint8Array(16)
-            cryptoObj.getRandomValues(bytes)
-            bytes[6] = (bytes[6] & 0x0f) | 0x40
-            bytes[8] = (bytes[8] & 0x3f) | 0x80
-            const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-            return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-          }
-          return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-            const r = (Math.random() * 16) | 0
-            const v = c === 'x' ? r : (r & 0x3) | 0x8
-            return v.toString(16)
-          })
-        }
-        store.sessionId = generateUuid()
-      }
-
       // Build full JSON-RPC body per A2A spec
       const jsonrpcRequest = {
         jsonrpc: '2.0',

@@ -6,7 +6,7 @@ import os
 import re
 import tarfile
 
-from ._shared import MAX_DISTANCE, MAX_SCORE
+from ._shared import MAX_DISTANCE, MAX_SCORE, parse_request
 from .agent import register_tool, get_or_create_chat
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -734,45 +734,6 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f'Error: {str(e)}'
 
 
-# Shared helpers
-def parse_request(context: RequestContext):
-    """Parse RequestContext into (input_text, input_data, is_streaming, session_id)."""
-    input_text, input_data = None, None
-    is_streaming = False
-    session_id = None
-
-    # Get session ID from context_id (conversation context) or task_id
-    session_id = context.context_id or context.task_id
-
-    # Check if this is a streaming request by examining configuration
-    config = context.configuration
-    streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
-
-    is_streaming = (
-        config and config.accepted_output_modes and any(
-            mode in config.accepted_output_modes for mode in streaming_modes
-        )
-    ) or (not config.blocking if (
-        config and config.blocking is not None
-    ) else False)
-
-    # Also check metadata for streaming hints
-    metadata = context.metadata
-    if metadata and 'streaming' in metadata:
-        is_streaming = metadata.get('streaming', False)
-
-    # Print user parts for debugging consistency with previous behavior
-    print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
-    for part in context.message.parts:
-        if part.root.kind == "data":
-            input_data = part.root.data
-            break
-        elif part.root.kind == "text":
-            input_text = part.root.text
-            break
-    return input_text, input_data, is_streaming, session_id
-
-
 async def process_text_sync(input_text: str, session_id: str = None) -> list:
     """Process text input in non-streaming mode and return list payload."""
     return await handle_llm_input(input_text, streaming=False, session_id=session_id)
@@ -871,231 +832,233 @@ async def query_arxiv_tool(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
     """
-    Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
+Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 
-    This function will use embedding vector to match the `topic_descriptions`.
-    This function will use BM25 to match the `topic_keywords`.
+This function will use embedding vector to match the `topic_descriptions`.
+This function will use BM25 to match the `topic_keywords`.
 
-    Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English.
+Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
 
-    Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`): {
-        "Computer Science": {
-            "cs.AI": "Artificial Intelligence",
-            "cs.AR": "Hardware Architecture",
-            "cs.CC": "Computational Complexity",
-            "cs.CE": "Computational Engineering, Finance, and Science",
-            "cs.CG": "Computational Geometry",
-            "cs.CL": "Computation and Language",
-            "cs.CR": "Cryptography and Security",
-            "cs.CV": "Computer Vision and Pattern Recognition",
-            "cs.CY": "Computers and Society",
-            "cs.DB": "Databases",
-            "cs.DC": "Distributed, Parallel, and Cluster Computing",
-            "cs.DL": "Digital Libraries",
-            "cs.DM": "Discrete Mathematics",
-            "cs.DS": "Data Structures and Algorithms",
-            "cs.ET": "Emerging Technologies",
-            "cs.FL": "Formal Languages and Automata Theory",
-            "cs.GL": "General Literature",
-            "cs.GR": "Graphics",
-            "cs.GT": "Computer Science and Game Theory",
-            "cs.HC": "Human-Computer Interaction",
-            "cs.IR": "Information Retrieval",
-            "cs.IT": "Information Theory",
-            "cs.LG": "Machine Learning",
-            "cs.LO": "Logic in Computer Science",
-            "cs.MA": "Multiagent Systems",
-            "cs.MM": "Multimedia",
-            "cs.MS": "Mathematical Software",
-            "cs.NA": "Numerical Analysis (alias of math.NA)",
-            "cs.NE": "Neural and Evolutionary Computing",
-            "cs.NI": "Networking and Internet Architecture",
-            "cs.OH": "Other Computer Science",
-            "cs.OS": "Operating Systems",
-            "cs.PF": "Performance",
-            "cs.PL": "Programming Languages",
-            "cs.RO": "Robotics",
-            "cs.SC": "Symbolic Computation",
-            "cs.SD": "Sound",
-            "cs.SE": "Software Engineering",
-            "cs.SI": "Social and Information Networks",
-            "cs.SY": "Systems and Control (alias of eess.SY)"
-        },
-        "Economics": {
-            "econ.EM": "Econometrics",
-            "econ.GN": "General Economics",
-            "econ.TH": "Theoretical Economics"
-        },
-        "Electrical Engineering and Systems Science": {
-            "eess.AS": "Audio and Speech Processing",
-            "eess.IV": "Image and Video Processing",
-            "eess.SP": "Signal Processing",
-            "eess.SY": "Systems and Control"
-        },
-        "Mathematics": {
-            "math.AC": "Commutative Algebra",
-            "math.AG": "Algebraic Geometry",
-            "math.AP": "Analysis of PDEs",
-            "math.AT": "Algebraic Topology",
-            "math.CA": "Classical Analysis and ODEs",
-            "math.CO": "Combinatorics",
-            "math.CT": "Category Theory",
-            "math.CV": "Complex Variables",
-            "math.DG": "Differential Geometry",
-            "math.DS": "Dynamical Systems",
-            "math.FA": "Functional Analysis",
-            "math.GM": "General Mathematics",
-            "math.GN": "General Topology",
-            "math.GR": "Group Theory",
-            "math.GT": "Geometric Topology",
-            "math.HO": "History and Overview",
-            "math.IT": "Information Theory (alias of cs.IT)",
-            "math.KT": "K-Theory and Homology",
-            "math.LO": "Logic",
-            "math.MG": "Metric Geometry",
-            "math.MP": "Mathematical Physics (alias of math-ph)",
-            "math.NA": "Numerical Analysis",
-            "math.NT": "Number Theory",
-            "math.OA": "Operator Algebras",
-            "math.OC": "Optimization and Control",
-            "math.PR": "Probability",
-            "math.QA": "Quantum Algebra",
-            "math.RA": "Rings and Algebras",
-            "math.RT": "Representation Theory",
-            "math.SG": "Symplectic Geometry",
-            "math.SP": "Spectral Theory",
-            "math.ST": "Statistics Theory"
-        },
-        "Physics - Astrophysics": {
-            "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
-            "astro-ph.EP": "Earth and Planetary Astrophysics",
-            "astro-ph.GA": "Astrophysics of Galaxies",
-            "astro-ph.HE": "High Energy Astrophysical Phenomena",
-            "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
-            "astro-ph.SR": "Solar and Stellar Astrophysics"
-        },
-        "Physics - Condensed Matter": {
-            "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
-            "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
-            "cond-mat.mtrl-sci": "Materials Science",
-            "cond-mat.other": "Other Condensed Matter",
-            "cond-mat.quant-gas": "Quantum Gases",
-            "cond-mat.soft": "Soft Condensed Matter",
-            "cond-mat.stat-mech": "Statistical Mechanics",
-            "cond-mat.str-el": "Strongly Correlated Electrons",
-            "cond-mat.supr-con": "Superconductivity"
-        },
-        "Physics - Other": {
-            "gr-qc": "General Relativity and Quantum Cosmology",
-            "hep-ex": "High Energy Physics - Experiment",
-            "hep-lat": "High Energy Physics - Lattice",
-            "hep-ph": "High Energy Physics - Phenomenology",
-            "hep-th": "High Energy Physics - Theory",
-            "math-ph": "Mathematical Physics",
-            "nlin.AO": "Adaptation and Self-Organizing Systems",
-            "nlin.CD": "Chaotic Dynamics",
-            "nlin.CG": "Cellular Automata and Lattice Gases",
-            "nlin.PS": "Pattern Formation and Solitons",
-            "nlin.SI": "Exactly Solvable and Integrable Systems",
-            "nucl-ex": "Nuclear Experiment",
-            "nucl-th": "Nuclear Theory",
-            "physics.acc-ph": "Accelerator Physics",
-            "physics.ao-ph": "Atmospheric and Oceanic Physics",
-            "physics.app-ph": "Applied Physics",
-            "physics.atm-clus": "Atomic and Molecular Clusters",
-            "physics.atom-ph": "Atomic Physics",
-            "physics.bio-ph": "Biological Physics",
-            "physics.chem-ph": "Chemical Physics",
-            "physics.class-ph": "Classical Physics",
-            "physics.comp-ph": "Computational Physics",
-            "physics.data-an": "Data Analysis, Statistics and Probability",
-            "physics.ed-ph": "Physics Education",
-            "physics.flu-dyn": "Fluid Dynamics",
-            "physics.gen-ph": "General Physics",
-            "physics.geo-ph": "Geophysics",
-            "physics.hist-ph": "History and Philosophy of Physics",
-            "physics.ins-det": "Instrumentation and Detectors",
-            "physics.med-ph": "Medical Physics",
-            "physics.optics": "Optics",
-            "physics.plasm-ph": "Plasma Physics",
-            "physics.pop-ph": "Popular Physics",
-            "physics.soc-ph": "Physics and Society",
-            "physics.space-ph": "Space Physics",
-            "quant-ph": "Quantum Physics"
-        },
-        "Quantitative Biology": {
-            "q-bio.BM": "Biomolecules",
-            "q-bio.CB": "Cell Behavior",
-            "q-bio.GN": "Genomics",
-            "q-bio.MN": "Molecular Networks",
-            "q-bio.NC": "Neurons and Cognition",
-            "q-bio.OT": "Other Quantitative Biology",
-            "q-bio.PE": "Populations and Evolution",
-            "q-bio.QM": "Quantitative Methods",
-            "q-bio.SC": "Subcellular Processes",
-            "q-bio.TO": "Tissues and Organs"
-        },
-        "Quantitative Finance": {
-            "q-fin.CP": "Computational Finance",
-            "q-fin.EC": "Economics (alias of econ.GN)",
-            "q-fin.GN": "General Finance",
-            "q-fin.MF": "Mathematical Finance",
-            "q-fin.PM": "Portfolio Management",
-            "q-fin.PR": "Pricing of Securities",
-            "q-fin.RM": "Risk Management",
-            "q-fin.ST": "Statistical Finance",
-            "q-fin.TR": "Trading and Market Microstructure"
-        },
-        "Statistics": {
-            "stat.AP": "Applications",
-            "stat.CO": "Computation",
-            "stat.ME": "Methodology",
-            "stat.ML": "Machine Learning",
-            "stat.OT": "Other Statistics",
-            "stat.TH": "Statistics Theory (alias of math.ST)"
-        }
+Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
+
+{
+    "Computer Science": {
+        "cs.AI": "Artificial Intelligence",
+        "cs.AR": "Hardware Architecture",
+        "cs.CC": "Computational Complexity",
+        "cs.CE": "Computational Engineering, Finance, and Science",
+        "cs.CG": "Computational Geometry",
+        "cs.CL": "Computation and Language",
+        "cs.CR": "Cryptography and Security",
+        "cs.CV": "Computer Vision and Pattern Recognition",
+        "cs.CY": "Computers and Society",
+        "cs.DB": "Databases",
+        "cs.DC": "Distributed, Parallel, and Cluster Computing",
+        "cs.DL": "Digital Libraries",
+        "cs.DM": "Discrete Mathematics",
+        "cs.DS": "Data Structures and Algorithms",
+        "cs.ET": "Emerging Technologies",
+        "cs.FL": "Formal Languages and Automata Theory",
+        "cs.GL": "General Literature",
+        "cs.GR": "Graphics",
+        "cs.GT": "Computer Science and Game Theory",
+        "cs.HC": "Human-Computer Interaction",
+        "cs.IR": "Information Retrieval",
+        "cs.IT": "Information Theory",
+        "cs.LG": "Machine Learning",
+        "cs.LO": "Logic in Computer Science",
+        "cs.MA": "Multiagent Systems",
+        "cs.MM": "Multimedia",
+        "cs.MS": "Mathematical Software",
+        "cs.NA": "Numerical Analysis (alias of math.NA)",
+        "cs.NE": "Neural and Evolutionary Computing",
+        "cs.NI": "Networking and Internet Architecture",
+        "cs.OH": "Other Computer Science",
+        "cs.OS": "Operating Systems",
+        "cs.PF": "Performance",
+        "cs.PL": "Programming Languages",
+        "cs.RO": "Robotics",
+        "cs.SC": "Symbolic Computation",
+        "cs.SD": "Sound",
+        "cs.SE": "Software Engineering",
+        "cs.SI": "Social and Information Networks",
+        "cs.SY": "Systems and Control (alias of eess.SY)"
+    },
+    "Economics": {
+        "econ.EM": "Econometrics",
+        "econ.GN": "General Economics",
+        "econ.TH": "Theoretical Economics"
+    },
+    "Electrical Engineering and Systems Science": {
+        "eess.AS": "Audio and Speech Processing",
+        "eess.IV": "Image and Video Processing",
+        "eess.SP": "Signal Processing",
+        "eess.SY": "Systems and Control"
+    },
+    "Mathematics": {
+        "math.AC": "Commutative Algebra",
+        "math.AG": "Algebraic Geometry",
+        "math.AP": "Analysis of PDEs",
+        "math.AT": "Algebraic Topology",
+        "math.CA": "Classical Analysis and ODEs",
+        "math.CO": "Combinatorics",
+        "math.CT": "Category Theory",
+        "math.CV": "Complex Variables",
+        "math.DG": "Differential Geometry",
+        "math.DS": "Dynamical Systems",
+        "math.FA": "Functional Analysis",
+        "math.GM": "General Mathematics",
+        "math.GN": "General Topology",
+        "math.GR": "Group Theory",
+        "math.GT": "Geometric Topology",
+        "math.HO": "History and Overview",
+        "math.IT": "Information Theory (alias of cs.IT)",
+        "math.KT": "K-Theory and Homology",
+        "math.LO": "Logic",
+        "math.MG": "Metric Geometry",
+        "math.MP": "Mathematical Physics (alias of math-ph)",
+        "math.NA": "Numerical Analysis",
+        "math.NT": "Number Theory",
+        "math.OA": "Operator Algebras",
+        "math.OC": "Optimization and Control",
+        "math.PR": "Probability",
+        "math.QA": "Quantum Algebra",
+        "math.RA": "Rings and Algebras",
+        "math.RT": "Representation Theory",
+        "math.SG": "Symplectic Geometry",
+        "math.SP": "Spectral Theory",
+        "math.ST": "Statistics Theory"
+    },
+    "Physics - Astrophysics": {
+        "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
+        "astro-ph.EP": "Earth and Planetary Astrophysics",
+        "astro-ph.GA": "Astrophysics of Galaxies",
+        "astro-ph.HE": "High Energy Astrophysical Phenomena",
+        "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
+        "astro-ph.SR": "Solar and Stellar Astrophysics"
+    },
+    "Physics - Condensed Matter": {
+        "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
+        "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
+        "cond-mat.mtrl-sci": "Materials Science",
+        "cond-mat.other": "Other Condensed Matter",
+        "cond-mat.quant-gas": "Quantum Gases",
+        "cond-mat.soft": "Soft Condensed Matter",
+        "cond-mat.stat-mech": "Statistical Mechanics",
+        "cond-mat.str-el": "Strongly Correlated Electrons",
+        "cond-mat.supr-con": "Superconductivity"
+    },
+    "Physics - Other": {
+        "gr-qc": "General Relativity and Quantum Cosmology",
+        "hep-ex": "High Energy Physics - Experiment",
+        "hep-lat": "High Energy Physics - Lattice",
+        "hep-ph": "High Energy Physics - Phenomenology",
+        "hep-th": "High Energy Physics - Theory",
+        "math-ph": "Mathematical Physics",
+        "nlin.AO": "Adaptation and Self-Organizing Systems",
+        "nlin.CD": "Chaotic Dynamics",
+        "nlin.CG": "Cellular Automata and Lattice Gases",
+        "nlin.PS": "Pattern Formation and Solitons",
+        "nlin.SI": "Exactly Solvable and Integrable Systems",
+        "nucl-ex": "Nuclear Experiment",
+        "nucl-th": "Nuclear Theory",
+        "physics.acc-ph": "Accelerator Physics",
+        "physics.ao-ph": "Atmospheric and Oceanic Physics",
+        "physics.app-ph": "Applied Physics",
+        "physics.atm-clus": "Atomic and Molecular Clusters",
+        "physics.atom-ph": "Atomic Physics",
+        "physics.bio-ph": "Biological Physics",
+        "physics.chem-ph": "Chemical Physics",
+        "physics.class-ph": "Classical Physics",
+        "physics.comp-ph": "Computational Physics",
+        "physics.data-an": "Data Analysis, Statistics and Probability",
+        "physics.ed-ph": "Physics Education",
+        "physics.flu-dyn": "Fluid Dynamics",
+        "physics.gen-ph": "General Physics",
+        "physics.geo-ph": "Geophysics",
+        "physics.hist-ph": "History and Philosophy of Physics",
+        "physics.ins-det": "Instrumentation and Detectors",
+        "physics.med-ph": "Medical Physics",
+        "physics.optics": "Optics",
+        "physics.plasm-ph": "Plasma Physics",
+        "physics.pop-ph": "Popular Physics",
+        "physics.soc-ph": "Physics and Society",
+        "physics.space-ph": "Space Physics",
+        "quant-ph": "Quantum Physics"
+    },
+    "Quantitative Biology": {
+        "q-bio.BM": "Biomolecules",
+        "q-bio.CB": "Cell Behavior",
+        "q-bio.GN": "Genomics",
+        "q-bio.MN": "Molecular Networks",
+        "q-bio.NC": "Neurons and Cognition",
+        "q-bio.OT": "Other Quantitative Biology",
+        "q-bio.PE": "Populations and Evolution",
+        "q-bio.QM": "Quantitative Methods",
+        "q-bio.SC": "Subcellular Processes",
+        "q-bio.TO": "Tissues and Organs"
+    },
+    "Quantitative Finance": {
+        "q-fin.CP": "Computational Finance",
+        "q-fin.EC": "Economics (alias of econ.GN)",
+        "q-fin.GN": "General Finance",
+        "q-fin.MF": "Mathematical Finance",
+        "q-fin.PM": "Portfolio Management",
+        "q-fin.PR": "Pricing of Securities",
+        "q-fin.RM": "Risk Management",
+        "q-fin.ST": "Statistical Finance",
+        "q-fin.TR": "Trading and Market Microstructure"
+    },
+    "Statistics": {
+        "stat.AP": "Applications",
+        "stat.CO": "Computation",
+        "stat.ME": "Methodology",
+        "stat.ML": "Machine Learning",
+        "stat.OT": "Other Statistics",
+        "stat.TH": "Statistics Theory (alias of math.ST)"
     }
+}
 
-    Args:
-        - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
-        - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
-        - max_results: Integer, maximum number of results to return (default: 20, max: 50).
-        - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-        - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-        - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-        - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-        - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-        - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
-        - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
-        - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
-        - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
-        - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+Args:
+    - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
+    - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
+    - max_results: Integer, maximum number of results to return (default: 20, max: 50).
+    - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+    - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+    - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
+    - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
+    - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
+    - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+    - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
-    Tip:
-        - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
-        - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
+Tip:
+    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
+    - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
 
-    Returns:
-        List, items is dictionary, paper metadata.
+Returns:
+    List, items is dictionary, paper metadata.
 
-    Example 1:
-        - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
-        - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
-        - max_results: 20
-        - title_bm25_weight: 0.2
-        - abstract_bm25_weight: 0.1
-        - introduction_bm25_weight: 0.1
-        - abstract_vector_weight: 0.3
-        - introduction_vector_weight: 0.3
+Example 1:
+    - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
+    - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
+    - max_results: 20
+    - title_bm25_weight: 0.2
+    - abstract_bm25_weight: 0.1
+    - introduction_bm25_weight: 0.1
+    - abstract_vector_weight: 0.3
+    - introduction_vector_weight: 0.3
 
-    Example 2:
-        - topic_descriptions: []
-        - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
-        - max_results: 20
-        - title_bm25_weight: 0.8
-        - abstract_bm25_weight: 0.1
-        - introduction_bm25_weight: 0.1
-    """
+Example 2:
+    - topic_descriptions: []
+    - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
+    - max_results: 20
+    - title_bm25_weight: 0.8
+    - abstract_bm25_weight: 0.1
+    - introduction_bm25_weight: 0.1
+    """.strip()
 
     # Create config object
     config = QueryConfigurationArxiv(

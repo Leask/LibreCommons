@@ -1,6 +1,8 @@
 import os
+import re
 import aiohttp
 from fastapi import UploadFile
+from a2a.server.agent_execution import RequestContext
 
 # Shared constants
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
@@ -34,10 +36,62 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
                 return []
 
 
+def is_valid_uuid(uuid_string: str) -> bool:
+    """Check if a string is a valid UUID format."""
+    if not uuid_string:
+        return False
+    uuid_pattern = r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    return bool(re.match(uuid_pattern, uuid_string, re.IGNORECASE))
+
+
+def parse_request(context: RequestContext):
+    """Parse RequestContext into (input_text, input_data, is_streaming, session_id)."""
+    input_text, input_data = None, None
+    is_streaming = False
+    session_id = None
+
+    # Get session ID from context_id (conversation context) or task_id
+    session_id = context.context_id or context.task_id
+
+    # Validate session_id format if present
+    if session_id and not is_valid_uuid(session_id):
+        raise ValueError(f"Invalid session_id format: {session_id}. Expected UUID format.")
+
+    # Check if this is a streaming request by examining configuration
+    config = context.configuration
+    streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
+
+    is_streaming = (
+        config and config.accepted_output_modes and any(
+            mode in config.accepted_output_modes for mode in streaming_modes
+        )
+    ) or (not config.blocking if (
+        config and config.blocking is not None
+    ) else False)
+
+    # Also check metadata for streaming hints
+    metadata = context.metadata
+    if metadata and 'streaming' in metadata:
+        is_streaming = metadata.get('streaming', False)
+
+    # Print user parts for debugging consistency with previous behavior
+    print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
+    for part in context.message.parts:
+        if part.root.kind == "data":
+            input_data = part.root.data
+            break
+        elif part.root.kind == "text":
+            input_text = part.root.text
+            break
+    return input_text, input_data, is_streaming, session_id
+
+
 __all__ = [
     "SELF_HOST_MODEL_SERVER_URL_BASE",
     "MAX_DISTANCE",
     "MAX_SCORE",
     "IMAGE_TABLE_NAME",
     "image_encode_sig_from_file",
+    "is_valid_uuid",
+    "parse_request",
 ]
