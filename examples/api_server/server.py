@@ -29,6 +29,8 @@ from handler import (
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
     get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
+    get_session as _get_session,
+    get_chat_history as _get_chat_history,
 )
 
 
@@ -455,6 +457,25 @@ async def get_arxiv_markdown(hash: str):
 #     except Exception as e:
 #         print(f"Image search failed: {str(e)}")
 #         raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
+
+# Session read endpoints
+@app.get("/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
+async def get_session_with_history(session_id: str, limit: int = 300):
+    try:
+        session = _get_session(session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="session not found")
+        history = _get_chat_history(session_id, limit=min(limit, 300))
+        return {
+            "session": session.to_dict(),
+            "history": [h.to_dict() for h in history],
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 mcp_app.add_api_route(

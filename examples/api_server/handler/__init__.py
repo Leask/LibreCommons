@@ -4,6 +4,7 @@ from ._arxiv import *
 from ._image import *
 from .db import get_pool, clean as clean_db
 from .handler import init_nltk
+from .session import get_session, get_chat_history
 
 
 def init():
@@ -19,4 +20,6 @@ def clean():
 __all__ = [
     "init",
     "clean",
+    "get_session",
+    "get_chat_history",
 ]

@@ -272,6 +272,38 @@ export default observer(function AgentClient() {
     }
   }, [store.sessionId, router])
 
+  // On first load with a valid sessionId, try restoring session + last 100 turns
+  useEffect(() => {
+    const restore = async () => {
+      if (!store.sessionId) return
+      if (!isValidUuid(store.sessionId)) return
+      if (store.messages.length > 0) return
+      try {
+        const resp = await fetch(`/api/session/${store.sessionId}`)
+        if (!resp.ok) return
+        const data = (await resp.json()) as {
+          session?: { session_id?: string }
+          history?: Array<{ user_message?: string; agent_message?: string }>
+        }
+        const history = Array.isArray(data.history) ? data.history : []
+        if (history.length === 0) return
+        const restored: ChatMessage[] = []
+        for (const h of history) {
+          const u = (h.user_message || '').trim()
+          const a = (h.agent_message || '').trim()
+          if (u) restored.push({ id: createId(), role: 'user', content: u })
+          if (a) restored.push({ id: createId(), role: 'assistant', content: a })
+        }
+        if (restored.length > 0) {
+          store.messages = restored
+        }
+      } catch {
+        // ignore restore errors
+      }
+    }
+    restore()
+  }, [store.sessionId, store])
+
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
