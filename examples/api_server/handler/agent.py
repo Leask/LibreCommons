@@ -151,7 +151,7 @@ def estimate_tokens(text: str) -> int:
         Estimated token count
     """
     # Simple estimation: roughly 4 characters per token
-    return len(text) // 4
+    return len(text) / 4 // 0.7
 
 
 def send(
