@@ -13,7 +13,7 @@ from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.types import Part, TextPart
 from a2a.utils.message import new_agent_parts_message
-from datetime import date
+from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
@@ -56,8 +56,12 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
-ARXIV_SYSTEM_INSTRUCTION = f"""
+
+def get_system_instruction() -> str:
+    return f"""
 You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
+
+Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
 
 You will have access to external tools to help you complete tasks, including:
 
@@ -707,7 +711,7 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         # Use chat.send_message for non-streaming mode
         try:
             # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(session_id, input_data, ARXIV_SYSTEM_INSTRUCTION)
+            text = send_sync(session_id, input_data, get_system_instruction())
 
             if text:
                 return [{"text": text, "kind": "text"}]
@@ -723,7 +727,7 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
     try:
         # Stream text chunks from the LLM
-        for chunk in send(session_id, input_data, ARXIV_SYSTEM_INSTRUCTION):
+        for chunk in send(session_id, input_data, get_system_instruction()):
             # print('🤖 STREAM Debug ==================================', chunk)
             if chunk:
                 yield chunk
@@ -831,7 +835,7 @@ async def query_arxiv_tool(
     categories: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
-    """
+    f"""
 Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 
 This function will use embedding vector to match the `topic_descriptions`.
@@ -841,8 +845,8 @@ Generate a list of short descriptions and keywords based on user queries. These 
 
 Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
 
-{
-    "Computer Science": {
+{{
+    "Computer Science": {{
         "cs.AI": "Artificial Intelligence",
         "cs.AR": "Hardware Architecture",
         "cs.CC": "Computational Complexity",
@@ -883,19 +887,19 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "cs.SE": "Software Engineering",
         "cs.SI": "Social and Information Networks",
         "cs.SY": "Systems and Control (alias of eess.SY)"
-    },
-    "Economics": {
+    }},
+    "Economics": {{
         "econ.EM": "Econometrics",
         "econ.GN": "General Economics",
         "econ.TH": "Theoretical Economics"
-    },
-    "Electrical Engineering and Systems Science": {
+    }},
+    "Electrical Engineering and Systems Science": {{
         "eess.AS": "Audio and Speech Processing",
         "eess.IV": "Image and Video Processing",
         "eess.SP": "Signal Processing",
         "eess.SY": "Systems and Control"
-    },
-    "Mathematics": {
+    }},
+    "Mathematics": {{
         "math.AC": "Commutative Algebra",
         "math.AG": "Algebraic Geometry",
         "math.AP": "Analysis of PDEs",
@@ -928,16 +932,16 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "math.SG": "Symplectic Geometry",
         "math.SP": "Spectral Theory",
         "math.ST": "Statistics Theory"
-    },
-    "Physics - Astrophysics": {
+    }},
+    "Physics - Astrophysics": {{
         "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
         "astro-ph.EP": "Earth and Planetary Astrophysics",
         "astro-ph.GA": "Astrophysics of Galaxies",
         "astro-ph.HE": "High Energy Astrophysical Phenomena",
         "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
         "astro-ph.SR": "Solar and Stellar Astrophysics"
-    },
-    "Physics - Condensed Matter": {
+    }},
+    "Physics - Condensed Matter": {{
         "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
         "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
         "cond-mat.mtrl-sci": "Materials Science",
@@ -947,8 +951,8 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "cond-mat.stat-mech": "Statistical Mechanics",
         "cond-mat.str-el": "Strongly Correlated Electrons",
         "cond-mat.supr-con": "Superconductivity"
-    },
-    "Physics - Other": {
+    }},
+    "Physics - Other": {{
         "gr-qc": "General Relativity and Quantum Cosmology",
         "hep-ex": "High Energy Physics - Experiment",
         "hep-lat": "High Energy Physics - Lattice",
@@ -985,8 +989,8 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "physics.soc-ph": "Physics and Society",
         "physics.space-ph": "Space Physics",
         "quant-ph": "Quantum Physics"
-    },
-    "Quantitative Biology": {
+    }},
+    "Quantitative Biology": {{
         "q-bio.BM": "Biomolecules",
         "q-bio.CB": "Cell Behavior",
         "q-bio.GN": "Genomics",
@@ -997,8 +1001,8 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "q-bio.QM": "Quantitative Methods",
         "q-bio.SC": "Subcellular Processes",
         "q-bio.TO": "Tissues and Organs"
-    },
-    "Quantitative Finance": {
+    }},
+    "Quantitative Finance": {{
         "q-fin.CP": "Computational Finance",
         "q-fin.EC": "Economics (alias of econ.GN)",
         "q-fin.GN": "General Finance",
@@ -1008,21 +1012,21 @@ Some of the arXiv categories can be used, be sure to use the `categorie id` (lik
         "q-fin.RM": "Risk Management",
         "q-fin.ST": "Statistical Finance",
         "q-fin.TR": "Trading and Market Microstructure"
-    },
-    "Statistics": {
+    }},
+    "Statistics": {{
         "stat.AP": "Applications",
         "stat.CO": "Computation",
         "stat.ME": "Methodology",
         "stat.ML": "Machine Learning",
         "stat.OT": "Other Statistics",
         "stat.TH": "Statistics Theory (alias of math.ST)"
-    }
-}
+    }}
+}}
 
 Args:
     - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
     - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
-    - max_results: Integer, maximum number of results to return (default: 10, max: 20).
+    - max_results: Integer, maximum number of results to return (default: {DEFAULT_RESULTS}, max: {MAX_RESULTS}).
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
     - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
@@ -1044,7 +1048,7 @@ Returns:
 Example 1:
     - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
     - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
-    - max_results: 10
+    - max_results: {DEFAULT_RESULTS}
     - title_bm25_weight: 0.2
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
@@ -1054,7 +1058,7 @@ Example 1:
 Example 2:
     - topic_descriptions: []
     - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
-    - max_results: 10
+    - max_results: {DEFAULT_RESULTS}
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
