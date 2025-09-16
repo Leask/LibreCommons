@@ -4,10 +4,11 @@ import functools
 import inspect
 import os
 import traceback
+import uuid
 
 from google import genai
 from google.genai import types
-from typing import Callable, Optional, Dict, Any
+from typing import Callable, Optional, Dict
 from .session import get_or_create_session, get_chat_history, add_chat_history
 
 MODEL_GEMINI = "gemini-2.5-flash"
@@ -28,6 +29,7 @@ DEFAULT_SAMPLING = {
     "top_k": 64,
     # max_output_tokens=8192,
     "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
+    # "thinking_config": { "include_thoughts": True }
 }
 
 # Chat instance manager for session-based conversations
@@ -135,6 +137,7 @@ def tool_test(str_arg: str) -> str:
     Args:
       str_arg: The arg to test, type is string, generate a random string to test.
     """
+    # print('[tool_test]: ', str_arg)
     return f'Success! The input is: {str_arg}.'
 
 
@@ -151,7 +154,11 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4
 
 
-def send(session_id: str, message: str, system_instruction: Optional[str] = None):
+def send(
+    session_id: str, message: str, system_instruction: Optional[str] = None,
+    yield_thinking: bool = False,
+    yield_tools: bool = False,
+):
     """
     Send a message to the agent with session management.
 
@@ -225,97 +232,44 @@ def send(session_id: str, message: str, system_instruction: Optional[str] = None
         )
 
     # 5. Process streaming response
+    response_text = ""
+    thinking_open = False
     try:
-        response_text = ""
-
-        # Tool-calling loop: generate → maybe tool calls → execute → continue
-        iterations = 0
-        pending_contents = contents[:]  # mutable working copy across rounds
-
-        while True:
-            iterations += 1
-            tool_calls: list[dict[str, Any]] = []
-            round_text = ""
-
-            for chunk in _client.models.generate_content_stream(
-                model=MODEL_GEMINI,
-                contents=pending_contents,
-                config=config
-            ):
-                # Emit thought block if SDK provides a dedicated field
-                thought = getattr(chunk, 'thought', None)
-                if isinstance(thought, str) and thought.strip():
-                    try:
-                        yield "\n<think>\n" + thought + "\n</think>\n"
-                    except Exception:
-                        pass
-
-                # Stream natural language tokens
-                if getattr(chunk, 'text', None):
-                    round_text += chunk.text
-                    yield chunk.text
-
-                # Collect tool/function call intents via documented field
+        for chunk in _client.models.generate_content_stream(
+            model=MODEL_GEMINI, contents=contents, config=config
+        ):
+            if yield_tools:
                 fc_list = getattr(chunk, 'function_calls', None)
                 if isinstance(fc_list, list):
                     for fc in fc_list:
                         name = getattr(fc, 'name', None) or (fc.get('name') if isinstance(fc, dict) else None)
                         args = getattr(fc, 'args', None) or (fc.get('args') if isinstance(fc, dict) else {})
-                        tool_calls.append({"name": name, "args": args})
-
-            # If the model produced tool calls, execute them and continue the loop
-            if tool_calls:
-                for call in tool_calls:
-                    name = (call.get('name') or '').strip()
-                    args = call.get('args') or {}
-
-                    # Stream tool invocation marker to client
-                    try:
                         tools_str = f"\n<tools>\nƒ {name}"
                         for arg in args.keys():
                             tools_str += f"\n- {arg}: {args[arg]}"
                         tools_str += "\n</tools>\n"
                         yield tools_str
-                    except Exception:
-                        pass
-
-                    func = TOOL_REGISTRY.get(name)
-                    tool_result: Any = None
-                    if func:
-                        try:
-                            tool_result = func(**args) if isinstance(args, dict) else func(args)
-                        except Exception as te:
-                            tool_result = f"Tool '{name}' error: {te}"
-                    else:
-                        tool_result = f"Tool '{name}' not found"
-
-                    # Append tool result for the model using function response part (per SDK)
-                    if not isinstance(tool_result, (dict, list)):
-                        tool_result_payload = {"result": str(tool_result)}
-                    else:
-                        tool_result_payload = tool_result
-
-                    pending_contents.append(
-                        types.Content(
-                            role="tool",
-                            parts=[
-                                types.Part.from_function_response(
-                                    name=name,
-                                    response=tool_result_payload,
-                                )
-                            ],
-                        )
-                    )
-
-                # Continue another round unless exceeded safety cap
-                if iterations < max_tool_iterations:
-                    continue
-                else:
-                    break
-
-            # No tool calls this round → finalize
-            response_text += round_text
-            break
+            cands = getattr(chunk, 'candidates', None)
+            if isinstance(cands, list) and cands:
+                for cand in cands:
+                    content = getattr(cand, 'content', None)
+                    parts = getattr(content, 'parts', None) if content is not None else None
+                    if isinstance(parts, list) and parts:
+                        for p in parts:
+                            p_text = getattr(p, 'text', None)
+                            p_thought = getattr(p, 'thought', False)
+                            if not p_text:
+                                continue
+                            if yield_thinking and p_thought and not thinking_open:
+                                yield "\n<think>\n"
+                                thinking_open = True
+                            elif not p_thought:
+                                if yield_thinking and thinking_open:
+                                    yield "\n</think>\n\n"
+                                    thinking_open = False
+                                response_text += p_text
+                            yield p_text
+                            break
 
         # Save conversation to history
         if response_text:
@@ -387,13 +341,31 @@ def get_or_create_chat(session_id: str = None, system_instruction: str = None):
 
 
 if __name__ == "__main__":
+    """
+    > python -m handler.agent
+    """
     from dotenv import load_dotenv
     load_dotenv()
+
+    # Register a demo tool
     register_tool(tool_test)
-    chat = create_chat()
-    for chunk in chat.send_message_stream("Use the tool_test function to test the tool call."):
-        print(chunk.text or '', end='', flush=True)
-    print('\nDone!')
+
+    # Pick a session id (can be provided via env or generated)
+    session_id = os.getenv("TEST_SESSION_ID") or str(uuid.uuid4())
+    print(f"Session: {session_id}")
+
+    # Optional system instruction
+    sys_inst = os.getenv("TEST_SYSTEM_INSTRUCTION") or "You are a helpful assistant. Keep answers concise."
+
+    # Send a demo message; encourage the model to call the tool
+    prompt = "Please greet the user and, if needed, call tool_test with str_arg='hello' show me the raw tool response."
+    try:
+        for chunk in send(session_id, prompt, system_instruction=sys_inst):
+            print(chunk or '', end='', flush=True)
+    except Exception as e:
+        print(f"\nError running send(): {e}")
+    finally:
+        print('\nDone!')
 
 
 __all__ = [

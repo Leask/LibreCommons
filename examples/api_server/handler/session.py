@@ -184,6 +184,8 @@ def get_session(session_id: str) -> Optional[Session]:
     Returns:
         Session object or None if not found
     """
+    # Ensure tables exist
+    _ensure_session_table()
     sql = """
     SELECT id, session_id, topic, token, created_at, updated_at
     FROM sc_sessions
@@ -269,8 +271,6 @@ def add_chat_history(session_id: str, user_message: str, agent_message: str, tok
     Returns:
         ChatHistory object with the created record
     """
-    # Ensure tables exist
-    _ensure_session_table()
 
     # Insert new chat history record
     sql = """
@@ -397,3 +397,15 @@ def get_or_create_session(session_id: str, topic: str = None) -> Session:
         topic = f"conversation: {session_id.split('-')[-1]}"
 
     return create_session(session_id, topic)
+
+
+__all__ = [
+    "create_session",
+    "update_session",
+    "get_session",
+    "get_or_create_session",
+    "add_chat_history",
+    "get_chat_history",
+    "get_chat_history_count",
+    "get_total_tokens_for_session",
+]
