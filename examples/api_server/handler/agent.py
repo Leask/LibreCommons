@@ -156,8 +156,7 @@ def estimate_tokens(text: str) -> int:
 
 def send(
     session_id: str, message: str, system_instruction: Optional[str] = None,
-    yield_thinking: bool = False,
-    yield_tools: bool = False,
+    yield_thinking: bool = False, yield_tools: bool = False,
 ):
     """
     Send a message to the agent with session management.
@@ -200,7 +199,7 @@ def send(
                 break
             # Insert as a pair at the beginning to keep overall chronological order
             contents.insert(0, types.Content(
-                role="assistant",
+                role="model",
                 parts=[types.Part.from_text(text=record.agent_message)]
             ))
             contents.insert(0, types.Content(
@@ -282,6 +281,19 @@ def send(
 
     except Exception as e:
         yield f"Error: {str(e)}"
+
+
+def send_sync(
+    session_id: str, message: str, system_instruction: Optional[str] = None,
+    yield_thinking: bool = False, yield_tools: bool = False
+):
+    """
+    Send a message to the agent with session management.
+    """
+    response_text = ""
+    for chunk in send(session_id, message, system_instruction, yield_thinking, yield_tools):
+        response_text += chunk
+    return response_text
 
 
 def create_chat(system_instruction: str = None):
@@ -370,8 +382,10 @@ if __name__ == "__main__":
 
 __all__ = [
     "create_chat",
-    "get_or_create_chat",
     "generate_gemma",
     "generate",
+    "get_or_create_chat",
     "register_tool",
+    "send_sync",
+    "send",
 ]

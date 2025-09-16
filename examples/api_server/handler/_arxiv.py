@@ -7,7 +7,7 @@ import re
 import tarfile
 
 from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
-from .agent import register_tool, get_or_create_chat
+from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
@@ -704,10 +704,8 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
     else:
         # Use chat.send_message for non-streaming mode
         try:
-            chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
-            response = chat.send_message(input_data)
             # print('🤖 SYNC Debug =================================', response)
-            text = getattr(response, 'text', '') or ''
+            text = send_sync(session_id, input_data, ARXIV_SYSTEM_INSTRUCTION)
 
             if text:
                 return [{"text": text, "kind": "text"}]
@@ -722,11 +720,11 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
 async def handle_llm_input_stream(input_data: str, session_id: str = None):
     """Handle LLM input with streaming support using chat.send_message_stream"""
     try:
-        chat = get_or_create_chat(session_id, ARXIV_SYSTEM_INSTRUCTION)
         # Stream text chunks from the LLM
-        for chunk in chat.send_message_stream(input_data):
+        for chunk in send(session_id, input_data, ARXIV_SYSTEM_INSTRUCTION):
             # print('🤖 STREAM Debug ==================================', chunk)
-            yield chunk.text or ''
+            if chunk:
+                yield chunk
         # Send empty string to signal completion
         yield ''
     except Exception as e:
