@@ -301,17 +301,21 @@ def get_chat_history(session_id: str, limit: int = 30) -> list[ChatHistory]:
 
     Args:
         session_id: UUID string of the session
-        limit: Limit on number of records to return (default: 30, most recent first)
+        limit: Limit on number of records to return (default: 30, most recent records)
 
     Returns:
-        List of ChatHistory objects for the session
+        List of ChatHistory objects for the session in chronological order
     """
     sql = """
     SELECT id, session_id, user_message, agent_message, token, created_at
-    FROM sc_history
-    WHERE session_id = %s
+    FROM (
+        SELECT id, session_id, user_message, agent_message, token, created_at
+        FROM sc_history
+        WHERE session_id = %s
+        ORDER BY created_at DESC
+        LIMIT %s
+    ) AS recent_records
     ORDER BY created_at ASC
-    LIMIT %s
     """
 
     result = execute_query(sql, (session_id, limit))
