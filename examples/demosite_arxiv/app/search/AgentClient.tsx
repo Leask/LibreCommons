@@ -77,8 +77,8 @@ function extractPaperHash(content: string): string | null {
 
 // Extract topic from "Change topic to:" format
 function extractTopicFromContent(content: string): string | null {
-  // Look for "Change topic to: {{topic}}" pattern
-  const topicMatch = content.match(/Change topic to:\s*\{\{([^}]+)\}\}/i);
+  // Look for "Change topic to: topic" pattern
+  const topicMatch = content.match(/Change topic to:\s*([^\n\r]+)/i);
   if (!topicMatch) return null;
 
   return topicMatch[1].trim();
