@@ -116,14 +116,13 @@ def create_session(session_id: str, topic: str) -> Session:
         raise Exception("Failed to create session")
 
 
-def update_session(session_id: str, topic: Optional[str] = None, token: Optional[int] = None) -> Optional[Session]:
+def update_session(session_id: str, topic: Optional[str] = None) -> Optional[Session]:
     """
     Update an existing session.
 
     Args:
         session_id: UUID string of the session to update
         topic: Optional new topic (max 140 characters)
-        token: Optional new token count
 
     Returns:
         Updated Session object or None if session not found
@@ -140,12 +139,8 @@ def update_session(session_id: str, topic: Optional[str] = None, token: Optional
         update_fields.append("topic = %s")
         values.append(topic)
 
-    if token is not None:
-        update_fields.append("token = %s")
-        values.append(token)
-
     if not update_fields:
-        raise ValueError("At least one field (topic or token) must be provided for update")
+        raise ValueError("At least one field must be provided for update")
 
     # Always update the updated_at timestamp
     update_fields.append("updated_at = CURRENT_TIMESTAMP")
@@ -291,6 +286,29 @@ def update_session_tokens(session_id: str) -> None:
     execute_query(sql, (session_id, session_id))
 
 
+def extract_topic_from_message(message: str) -> str:
+    """
+    Extract topic from agent message containing 'Change topic to:' instruction.
+    Processes the message line by line to find the topic change instruction.
+
+    Args:
+        message: Agent message content
+
+    Returns:
+        Extracted topic string, or None if no topic found
+    """
+    import re
+
+    # Split message into lines and check each line
+    lines = message.split('\n')
+    for line in lines:
+        # Look for "Change topic to: topic" pattern in each line
+        match = re.search(r'Change topic to:\s*(.+)', line.strip(), re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+    return None
+
+
 def add_chat_history(session_id: str, user_message: str, agent_message: str, token: int = 0) -> ChatHistory:
     """
     Add a new chat history record to the database.
@@ -311,7 +329,11 @@ def add_chat_history(session_id: str, user_message: str, agent_message: str, tok
         agent_tokens = estimate_tokens(agent_message)
         token = user_tokens + agent_tokens
 
-
+    # Check for topic change in agent message
+    topic = extract_topic_from_message(agent_message)
+    if topic:
+        # Update session topic using unified updater
+        update_session(session_id, topic=topic)
 
     # Insert new chat history record
     sql = """
