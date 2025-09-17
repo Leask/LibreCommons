@@ -601,6 +601,8 @@ export default observer(function AgentClient() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const midScrollAttemptRef = useRef<number>(0)
   const midScrolledRef = useRef<boolean>(false)
+  const midRetryTimeoutRef = useRef<number | null>(null)
+  const midEarlyAttemptTimeoutRef = useRef<number | null>(null)
 
   // Hard-align to bottom now and after content settles; no smooth to avoid drift
   const scrollToBottom = () => {
@@ -630,7 +632,10 @@ export default observer(function AgentClient() {
       if (midScrollAttemptRef.current < 20) { // retry up to ~1s (20 * 50ms)
         midScrollAttemptRef.current += 1
 
-        setTimeout(() => {
+        if (midRetryTimeoutRef.current) {
+          clearTimeout(midRetryTimeoutRef.current)
+        }
+        midRetryTimeoutRef.current = window.setTimeout(() => {
           attemptScrollToMid()
         }, 50)
       }
@@ -648,6 +653,20 @@ export default observer(function AgentClient() {
     window.addEventListener('mid-scroll-request', handler)
     return () => window.removeEventListener('mid-scroll-request', handler)
   }, [attemptScrollToMid])
+
+  // Cleanup any pending mid-related timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (midRetryTimeoutRef.current) {
+        clearTimeout(midRetryTimeoutRef.current)
+        midRetryTimeoutRef.current = null
+      }
+      if (midEarlyAttemptTimeoutRef.current) {
+        clearTimeout(midEarlyAttemptTimeoutRef.current)
+        midEarlyAttemptTimeoutRef.current = null
+      }
+    }
+  }, [])
 
   // Scroll with delay to ensure DOM is fully updated
   const scrollToBottomWithDelay = useCallback((delay: number = 100) => {
@@ -694,7 +713,10 @@ export default observer(function AgentClient() {
   useEffect(() => {
     const mid = getMidFromUrl()
     if (mid) {
-      setTimeout(() => {
+      if (midEarlyAttemptTimeoutRef.current) {
+        clearTimeout(midEarlyAttemptTimeoutRef.current)
+      }
+      midEarlyAttemptTimeoutRef.current = window.setTimeout(() => {
         if (!midScrolledRef.current) attemptScrollToMid()
       }, 0)
     }
