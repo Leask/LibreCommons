@@ -145,7 +145,10 @@ const SessionList = observer(function SessionList({
                 }` }
             >
               <div onClick={ () => onSessionSelect(session.id) }>
-                <div className="font-medium text-sm truncate pr-8">
+                <div
+                  className="font-medium text-sm truncate pr-8"
+                  title={ session.name || `Session ${session.id.slice(0, 8)}` }
+                >
                   { session.name || `Session ${session.id.slice(0, 8)}` }
                 </div>
                 <div className="text-xs opacity-70 mt-1">
