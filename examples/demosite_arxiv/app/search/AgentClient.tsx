@@ -64,6 +64,23 @@ function createId(): string {
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+// Update or set topic in URL hash as #topic=...
+function setTopicHashInUrl(topic: string | null | undefined) {
+  try {
+    const url = new URL(window.location.href)
+    const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
+    const hashParams = new URLSearchParams(currentHash)
+    if (topic && topic.trim()) {
+      hashParams.set('topic', topic.trim())
+    } else {
+      hashParams.delete('topic')
+    }
+    const newHash = hashParams.toString()
+    const newUrl = url.pathname + url.search + (newHash ? '#' + newHash : '')
+    window.history.replaceState(null, '', newUrl)
+  } catch { }
+}
+
 // Extract paper hash from markdown content
 function extractPaperHash(content: string): string | null {
   // Look for Hash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx pattern in the content
@@ -424,7 +441,7 @@ export default observer(function AgentClient() {
       const resp = await fetch(`/api/session/${sessionId}`)
       if (resp.ok) {
         const data = (await resp.json()) as {
-          session?: { session_id?: string }
+          session?: { session_id?: string, topic?: string }
           history?: Array<{ user_message?: string; agent_message?: string }>
         }
         const history = Array.isArray(data.history) ? data.history : []
@@ -438,6 +455,11 @@ export default observer(function AgentClient() {
           if (a) restored.push({ id: createId(), role: 'assistant', content: a })
         }
         store.messages = restored
+
+        // If server returned a topic, reflect it in hash
+        if (typeof data.session?.topic === 'string' && data.session.topic) {
+          setTopicHashInUrl(data.session.topic)
+        }
       }
     } catch {
       // Ignore restore errors, session will start empty
@@ -456,6 +478,7 @@ export default observer(function AgentClient() {
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
     router.replace(url.pathname + url.search, { scroll: false })
+    // Keep existing topic hash (no change here)
   }
 
   const deleteSession = useCallback((sessionId: string) => {
@@ -496,6 +519,8 @@ export default observer(function AgentClient() {
         const url = new URL(window.location.href)
         url.searchParams.set('sid', newSessionId)
         router.replace(url.pathname + url.search, { scroll: false })
+        // Clear topic hash when creating a brand new session
+        setTopicHashInUrl('')
       }
     }
   }, [store, router, loadSession])
@@ -594,6 +619,8 @@ export default observer(function AgentClient() {
   const handleTopicUpdate = useCallback((topic: string) => {
     if (store.sessionId) {
       addOrUpdateSession(store.sessionId, topic)
+      // Reflect topic in URL hash
+      setTopicHashInUrl(topic)
     }
   }, [store.sessionId, addOrUpdateSession])
 
