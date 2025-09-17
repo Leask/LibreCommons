@@ -90,7 +90,7 @@ const SessionList = observer(function SessionList({
   onDeleteSession: (sessionId: string) => void
 }) {
   return (
-    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col rounded-r-2xl">
+    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col rounded-2xl">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-cyan-100">Sessions</h3>
         <Button
