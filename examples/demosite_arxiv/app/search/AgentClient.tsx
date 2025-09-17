@@ -81,6 +81,23 @@ function setTopicHashInUrl(topic: string | null | undefined) {
   } catch { }
 }
 
+// Update or set targeted message id in URL hash as #mid=...
+function setMidHashInUrl(messageId: string | null | undefined) {
+  try {
+    const url = new URL(window.location.href)
+    const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
+    const hashParams = new URLSearchParams(currentHash)
+    if (messageId && messageId.trim()) {
+      hashParams.set('mid', messageId.trim())
+    } else {
+      hashParams.delete('mid')
+    }
+    const newHash = hashParams.toString()
+    const newUrl = url.pathname + url.search + (newHash ? '#' + newHash : '')
+    window.history.replaceState(null, '', newUrl)
+  } catch { }
+}
+
 // Extract paper hash from markdown content
 function extractPaperHash(content: string): string | null {
   // Look for Hash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx pattern in the content
@@ -192,10 +209,14 @@ const MessageList = observer(function MessageList({
   return (
     <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
       <div className="space-y-4">
-        { messages.map(m => (
-          <div key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
+        { messages.map((m, idx) => (
+          <div id={ `msg-${idx + 1}` } key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
             {/* Avatar */ }
-            <div className="flex-shrink-0">
+            <div
+              className={ `flex-shrink-0 cursor-pointer` }
+              onClick={ () => { setMidHashInUrl(String(idx + 1)) } }
+              title="Copy link to this message"
+            >
               <Avatar
                 variant={ m.role === 'user' ? 'user' : 'agent' }
                 size="md"
@@ -585,6 +606,21 @@ export default observer(function AgentClient() {
   // Auto-scroll when messages change (new message or expanded content)
   useLayoutEffect(() => {
     if (store.messages.length > 0) {
+      // If URL hash targets a specific message id, scroll to it once
+      try {
+        const url = new URL(window.location.href)
+        const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
+        const hashParams = new URLSearchParams(hash)
+        const mid = hashParams.get('mid')
+        if (mid) {
+          const el = document.getElementById(`msg-${mid}`)
+          if (el) {
+            el.scrollIntoView({ block: 'start', behavior: 'auto' })
+            return
+          }
+        }
+      } catch { }
+
       const lastMessage = store.messages[store.messages.length - 1]
       const delay = lastMessage?.role === 'assistant' && lastMessage.content !== 'Processing...'
         ? 200 // longer delay for expanded assistant content
