@@ -258,6 +258,39 @@ def _ensure_session_table():
         execute_query(index_sql)
 
 
+def estimate_tokens(text: str) -> int:
+    """
+    Estimate token count for a given text.
+    This is a simple approximation: roughly 4 characters per token for English text.
+    """
+    if not text:
+        return 0
+    # Simple estimation: ~4 characters per token for English text
+    return max(1, len(text) // 4)
+
+
+def update_session_tokens(session_id: str) -> None:
+    """
+    Update the total token count for a session by summing all chat history tokens.
+
+    Args:
+        session_id: UUID string of the session
+    """
+    # Calculate total tokens for this session
+    sql = """
+    UPDATE sc_sessions
+    SET token = (
+        SELECT COALESCE(SUM(token), 0)
+        FROM sc_history
+        WHERE session_id = %s
+    ),
+    updated_at = CURRENT_TIMESTAMP
+    WHERE session_id = %s
+    """
+
+    execute_query(sql, (session_id, session_id))
+
+
 def add_chat_history(session_id: str, user_message: str, agent_message: str, token: int = 0) -> ChatHistory:
     """
     Add a new chat history record to the database.
@@ -266,11 +299,19 @@ def add_chat_history(session_id: str, user_message: str, agent_message: str, tok
         session_id: UUID string of the session
         user_message: User's message content
         agent_message: Agent's response content
-        token: Token count for this conversation turn (default: 0)
+        token: Token count for this conversation turn (default: 0, will be estimated if 0)
 
     Returns:
         ChatHistory object with the created record
     """
+
+    # Estimate token count if not provided
+    if token == 0:
+        user_tokens = estimate_tokens(user_message)
+        agent_tokens = estimate_tokens(agent_message)
+        token = user_tokens + agent_tokens
+
+
 
     # Insert new chat history record
     sql = """
@@ -283,6 +324,10 @@ def add_chat_history(session_id: str, user_message: str, agent_message: str, tok
 
     if result and len(result) > 0:
         row = result[0]
+
+        # Update session total token count
+        update_session_tokens(session_id)
+
         return ChatHistory(
             id=row['id'],
             session_id=row['session_id'],
