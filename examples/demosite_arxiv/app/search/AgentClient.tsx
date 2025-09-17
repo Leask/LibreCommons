@@ -580,6 +580,8 @@ export default observer(function AgentClient() {
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+  const midScrollAttemptRef = useRef<number>(0)
+  const midScrolledRef = useRef<boolean>(false)
 
   // Hard-align to bottom now and after content settles; no smooth to avoid drift
   const scrollToBottom = () => {
@@ -594,6 +596,30 @@ export default observer(function AgentClient() {
     setTimeout(hardAlign, 200)
   }
 
+  // Try to scroll to #mid target, with retries until element exists
+  const attemptScrollToMid = useCallback((): boolean => {
+    try {
+      const url = new URL(window.location.href)
+      const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
+      const hashParams = new URLSearchParams(hash)
+      const mid = hashParams.get('mid')
+      if (!mid) return false
+      const el = document.getElementById(`msg-${mid}`)
+      if (el) {
+        el.scrollIntoView({ block: 'start', behavior: 'auto' })
+        midScrolledRef.current = true
+        return true
+      }
+      if (midScrollAttemptRef.current < 20) { // retry up to ~1s (20 * 50ms)
+        midScrollAttemptRef.current += 1
+        setTimeout(() => {
+          attemptScrollToMid()
+        }, 50)
+      }
+    } catch { }
+    return false
+  }, [])
+
   // Scroll with delay to ensure DOM is fully updated
   const scrollToBottomWithDelay = useCallback((delay: number = 100) => {
     setTimeout(() => {
@@ -606,18 +632,23 @@ export default observer(function AgentClient() {
   // Auto-scroll when messages change (new message or expanded content)
   useLayoutEffect(() => {
     if (store.messages.length > 0) {
-      // If URL hash targets a specific message id, scroll to it once
+      // Decide behavior based on presence of #mid
       try {
         const url = new URL(window.location.href)
         const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
         const hashParams = new URLSearchParams(hash)
         const mid = hashParams.get('mid')
         if (mid) {
-          const el = document.getElementById(`msg-${mid}`)
-          if (el) {
-            el.scrollIntoView({ block: 'start', behavior: 'auto' })
-            return
+          // If URL hash targets a specific message id, scroll to it (with retries) once
+          if (!midScrolledRef.current) {
+            const didScroll = attemptScrollToMid()
+            if (!didScroll) {
+              // Wait for retries to handle scrolling; skip bottom scroll for now
+              return
+            }
           }
+          // If already scrolled to mid, do nothing further
+          return
         }
       } catch { }
 
@@ -627,7 +658,7 @@ export default observer(function AgentClient() {
         : 100 // standard delay for new messages
       scrollToBottomWithDelay(delay)
     }
-  }, [store.messages.length, store.messages, scrollToBottomWithDelay])
+  }, [store.messages.length, store.messages, scrollToBottomWithDelay, attemptScrollToMid])
 
   // Auto-scroll during streaming updates of assistant message
   const lastMessage = store.messages[store.messages.length - 1]
