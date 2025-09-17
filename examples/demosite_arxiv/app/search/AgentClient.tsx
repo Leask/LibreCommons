@@ -69,10 +69,19 @@ function extractPaperHash(content: string): string | null {
   // Look for Hash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx pattern in the content
   // Allow for spaces around the colon and flexible whitespace
   // Match alphanumeric characters (including lowercase letters)
-  const hashMatch = content.match(/Hash\s*:\s*([a-fA-F0-9]+)/);
+  const hashMatch = content.match(/Hash\s*:\s*([a-fA-F0-9]+)/i);
   if (!hashMatch) return null;
 
   return hashMatch[1];
+}
+
+// Extract topic from "Change topic to:" format
+function extractTopicFromContent(content: string): string | null {
+  // Look for "Change topic to: {{topic}}" pattern
+  const topicMatch = content.match(/Change topic to:\s*\{\{([^}]+)\}\}/i);
+  if (!topicMatch) return null;
+
+  return topicMatch[1].trim();
 }
 
 // SessionList component
@@ -149,7 +158,17 @@ const SessionList = observer(function SessionList({
 })
 
 // MessageList component - using MobX observer instead of React.memo
-const MessageList = observer(function MessageList({ messages, endRef, scrollContainerRef }: { messages: ChatMessage[], endRef: React.RefObject<HTMLDivElement>, scrollContainerRef: React.RefObject<HTMLDivElement> }) {
+const MessageList = observer(function MessageList({
+  messages,
+  endRef,
+  scrollContainerRef,
+  onTopicUpdate
+}: {
+  messages: ChatMessage[],
+  endRef: React.RefObject<HTMLDivElement>,
+  scrollContainerRef: React.RefObject<HTMLDivElement>,
+  onTopicUpdate?: (topic: string) => void
+}) {
   return (
     <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
       <div className="space-y-4">
@@ -196,6 +215,16 @@ const MessageList = observer(function MessageList({ messages, endRef, scrollCont
                             const text = Array.isArray(children)
                               ? (children as unknown[]).join('')
                               : ((children as unknown as string | undefined)?.toString() || '')
+
+                            // Check for topic change
+                            const topic = extractTopicFromContent(text)
+                            if (topic && onTopicUpdate) {
+                              onTopicUpdate(topic)
+                              // Don't render this paragraph if it's a topic change
+                              return null
+                            }
+
+                            // Check for paper hash
                             const hash = extractPaperHash(text)
                             if (text.includes('Hash:') && hash) {
                               return (
@@ -282,7 +311,7 @@ const MessageList = observer(function MessageList({ messages, endRef, scrollCont
 
       {/* Scroll anchor - outside space-y wrapper to avoid margins */ }
       <div ref={ endRef } className="m-0 p-0 h-0" />
-    </div>
+    </div >
   );
 });
 
@@ -561,6 +590,13 @@ export default observer(function AgentClient() {
     router.replace(url.pathname + url.search, { scroll: false })
   }
 
+  // Handle topic update from assistant messages
+  const handleTopicUpdate = useCallback((topic: string) => {
+    if (store.sessionId) {
+      addOrUpdateSession(store.sessionId, topic)
+    }
+  }, [store.sessionId, addOrUpdateSession])
+
   const send = async () => {
     const text = store.input.trim()
     if (!text || store.loading) return
@@ -788,7 +824,12 @@ export default observer(function AgentClient() {
         <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl h-full">
           <div className="flex flex-col gap-6 h-full">
 
-            <MessageList messages={ store.messages } endRef={ endRef } scrollContainerRef={ scrollContainerRef } />
+            <MessageList
+              messages={ store.messages }
+              endRef={ endRef }
+              scrollContainerRef={ scrollContainerRef }
+              onTopicUpdate={ handleTopicUpdate }
+            />
 
             {/* Enhanced input area */ }
             <div className="border-t border-cyan-500/20 pt-4">
