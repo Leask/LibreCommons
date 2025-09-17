@@ -374,9 +374,52 @@ export default observer(function AgentClient() {
     saveSessions(store.sessions)
   }, [store])
 
-  const selectSession = (sessionId: string) => {
+  // Initialize sessions from localStorage
+  useEffect(() => {
+    store.sessions = loadSessions()
+  }, [store])
+
+  // Unified session handling: load session and restore chat history
+  const loadSession = useCallback(async (sessionId: string) => {
+    if (!isValidUuid(sessionId)) return
+
+    // Set session ID and add to session list
     store.sessionId = sessionId
+    addOrUpdateSession(sessionId)
+
+    // Clear current messages
     store.messages = []
+
+    // Try to restore chat history from server
+    try {
+      const resp = await fetch(`/api/session/${sessionId}`)
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          session?: { session_id?: string }
+          history?: Array<{ user_message?: string; agent_message?: string }>
+        }
+        const history = Array.isArray(data.history) ? data.history : []
+
+        // Restore messages from history
+        const restored: ChatMessage[] = []
+        for (const h of history) {
+          const u = (h.user_message || '').trim()
+          const a = (h.agent_message || '').trim()
+          if (u) restored.push({ id: createId(), role: 'user', content: u })
+          if (a) restored.push({ id: createId(), role: 'assistant', content: a })
+        }
+        store.messages = restored
+      }
+    } catch {
+      // Ignore restore errors, session will start empty
+    }
+  }, [store, addOrUpdateSession])
+
+  const selectSession = (sessionId: string) => {
+    // Use unified session loading logic
+    loadSession(sessionId)
+
+    // Clear input and loading state
     store.input = ''
     store.loading = false
 
@@ -384,9 +427,6 @@ export default observer(function AgentClient() {
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
     router.replace(url.pathname + url.search, { scroll: false })
-
-    // Update touched_at for selected session
-    addOrUpdateSession(sessionId)
   }
 
   const deleteSession = useCallback((sessionId: string) => {
@@ -394,47 +434,59 @@ export default observer(function AgentClient() {
     store.sessions = store.sessions.filter(s => s.id !== sessionId)
     saveSessions(store.sessions)
 
-    // If this was the current session, create a new one
+    // If this was the current session, select the most recently used one or create new
     if (store.sessionId === sessionId) {
-      const newSessionId = generateUuid()
-      store.sessionId = newSessionId
-      store.messages = []
-      store.input = ''
-      store.loading = false
+      // Find the most recently used session (excluding the deleted one)
+      const remainingSessions = store.sessions.filter(s => s.id !== sessionId)
+      const mostRecentSession = remainingSessions.length > 0
+        ? remainingSessions[0] // Sessions are already sorted by touched_at descending
+        : null
 
-      // Update URL
-      const url = new URL(window.location.href)
-      url.searchParams.set('sid', newSessionId)
-      router.replace(url.pathname + url.search, { scroll: false })
+      if (mostRecentSession) {
+        // Select the most recently used session
+        loadSession(mostRecentSession.id)
 
-      // Add new session to list
-      addOrUpdateSession(newSessionId)
+        // Clear input and loading state
+        store.input = ''
+        store.loading = false
+
+        // Update URL
+        const url = new URL(window.location.href)
+        url.searchParams.set('sid', mostRecentSession.id)
+        router.replace(url.pathname + url.search, { scroll: false })
+      } else {
+        // No recent sessions, create a new one
+        const newSessionId = generateUuid()
+        loadSession(newSessionId)
+
+        // Clear input and loading state
+        store.input = ''
+        store.loading = false
+
+        // Update URL
+        const url = new URL(window.location.href)
+        url.searchParams.set('sid', newSessionId)
+        router.replace(url.pathname + url.search, { scroll: false })
+      }
     }
-  }, [store, router, addOrUpdateSession])
-
-  // Initialize sessions from localStorage
-  useEffect(() => {
-    store.sessions = loadSessions()
-  }, [store])
+  }, [store, router, loadSession])
 
   // Initialize session ID from URL or generate new one
   useEffect(() => {
     const urlSessionId = searchParams.get('sid')
     if (urlSessionId && isValidUuid(urlSessionId)) {
-      // Use URL session ID only if it's a valid UUID format
-      store.sessionId = urlSessionId
-      addOrUpdateSession(urlSessionId)
+      // Use URL session ID
+      loadSession(urlSessionId)
     } else if (!store.sessionId) {
       // Generate new UUID if no valid session ID from URL
       const newSessionId = generateUuid()
-      store.sessionId = newSessionId
-      addOrUpdateSession(newSessionId)
+      loadSession(newSessionId)
       // Update URL with new session ID
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
       router.replace(url.pathname + url.search, { scroll: false })
     }
-  }, [searchParams, store, router, addOrUpdateSession])
+  }, [searchParams, store, router, loadSession])
 
   // Update URL when session ID changes
   useEffect(() => {
@@ -447,40 +499,6 @@ export default observer(function AgentClient() {
       }
     }
   }, [store.sessionId, router])
-
-  // On first load with a valid sessionId, try restoring session + last 100 turns
-  useEffect(() => {
-    const restore = async () => {
-      if (!store.sessionId) return
-      if (!isValidUuid(store.sessionId)) return
-      if (store.messages.length > 0) return
-      try {
-        const resp = await fetch(`/api/session/${store.sessionId}`)
-        if (!resp.ok) return
-        const data = (await resp.json()) as {
-          session?: { session_id?: string }
-          history?: Array<{ user_message?: string; agent_message?: string }>
-        }
-        const history = Array.isArray(data.history) ? data.history : []
-        if (history.length === 0) return
-        const restored: ChatMessage[] = []
-        for (const h of history) {
-          const u = (h.user_message || '').trim()
-          const a = (h.agent_message || '').trim()
-          if (u) restored.push({ id: createId(), role: 'user', content: u })
-          if (a) restored.push({ id: createId(), role: 'assistant', content: a })
-        }
-        if (restored.length > 0) {
-          store.messages = restored
-          // Add to session list when restoring history
-          addOrUpdateSession(store.sessionId)
-        }
-      } catch {
-        // ignore restore errors
-      }
-    }
-    restore()
-  }, [store.sessionId, store, addOrUpdateSession])
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -529,15 +547,13 @@ export default observer(function AgentClient() {
   }, [lastMessageContent, lastMessage?.role, store.messages.length, scrollToBottomWithDelay])
 
   const startNewConversation = () => {
-    // Generate new session ID
+    // Generate new session ID and use unified loading logic
     const newSessionId = generateUuid()
-    store.sessionId = newSessionId
-    store.messages = []
+    loadSession(newSessionId)
+
+    // Clear input and loading state
     store.input = ''
     store.loading = false
-
-    // Add to session list
-    addOrUpdateSession(newSessionId)
 
     // Update URL with new session ID
     const url = new URL(window.location.href)
