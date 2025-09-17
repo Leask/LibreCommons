@@ -80,21 +80,23 @@ const SessionList = observer(function SessionList({
   sessions,
   currentSessionId,
   onSessionSelect,
-  onNewSession
+  onNewSession,
+  onDeleteSession
 }: {
   sessions: SessionItem[],
   currentSessionId: string | null,
   onSessionSelect: (sessionId: string) => void,
-  onNewSession: () => void
+  onNewSession: () => void,
+  onDeleteSession: (sessionId: string) => void
 }) {
   return (
-    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col">
+    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col rounded-r-2xl">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-cyan-100">Sessions</h3>
         <Button
           onClick={ onNewSession }
           size="sm"
-          className="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/30 rounded-lg px-3"
+          className="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/30 rounded-xl px-3"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 4v16m8-8H4" />
@@ -111,18 +113,33 @@ const SessionList = observer(function SessionList({
           sessions.map((session) => (
             <div
               key={ session.id }
-              onClick={ () => onSessionSelect(session.id) }
-              className={ `p-3 rounded-lg cursor-pointer transition-all duration-200 ${currentSessionId === session.id
+              className={ `group relative p-3 rounded-xl cursor-pointer transition-all duration-200 ${currentSessionId === session.id
                 ? 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-100'
                 : 'bg-card/30 hover:bg-card/50 text-muted-foreground hover:text-foreground border border-transparent hover:border-cyan-400/30'
                 }` }
             >
-              <div className="font-medium text-sm truncate">
-                { session.name || `Session ${session.id.slice(0, 8)}` }
+              <div onClick={ () => onSessionSelect(session.id) }>
+                <div className="font-medium text-sm truncate pr-8">
+                  { session.name || `Session ${session.id.slice(0, 8)}` }
+                </div>
+                <div className="text-xs opacity-70 mt-1">
+                  { new Date(session.touched_at).toLocaleString() }
+                </div>
               </div>
-              <div className="text-xs opacity-70 mt-1">
-                { new Date(session.touched_at).toLocaleString() }
-              </div>
+
+              {/* Delete button - only show on hover */ }
+              <button
+                onClick={ (e) => {
+                  e.stopPropagation()
+                  onDeleteSession(session.id)
+                } }
+                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300"
+                title="Delete session"
+              >
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
             </div>
           ))
         ) }
@@ -371,6 +388,29 @@ export default observer(function AgentClient() {
     // Update touched_at for selected session
     addOrUpdateSession(sessionId)
   }
+
+  const deleteSession = useCallback((sessionId: string) => {
+    // Remove from sessions list
+    store.sessions = store.sessions.filter(s => s.id !== sessionId)
+    saveSessions(store.sessions)
+
+    // If this was the current session, create a new one
+    if (store.sessionId === sessionId) {
+      const newSessionId = generateUuid()
+      store.sessionId = newSessionId
+      store.messages = []
+      store.input = ''
+      store.loading = false
+
+      // Update URL
+      const url = new URL(window.location.href)
+      url.searchParams.set('sid', newSessionId)
+      router.replace(url.pathname + url.search, { scroll: false })
+
+      // Add new session to list
+      addOrUpdateSession(newSessionId)
+    }
+  }, [store, router, addOrUpdateSession])
 
   // Initialize sessions from localStorage
   useEffect(() => {
@@ -703,6 +743,7 @@ export default observer(function AgentClient() {
         currentSessionId={ store.sessionId }
         onSessionSelect={ selectSession }
         onNewSession={ startNewConversation }
+        onDeleteSession={ deleteSession }
       />
 
       {/* Main Chat Area */ }
