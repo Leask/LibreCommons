@@ -95,7 +95,26 @@ function setMidHashInUrl(messageId: string | null | undefined) {
     const newHash = hashParams.toString()
     const newUrl = url.pathname + url.search + (newHash ? '#' + newHash : '')
     window.history.replaceState(null, '', newUrl)
+    console.log('[mid] setMidHashInUrl', { messageId, newUrl })
+    // Nudge scroll logic in case hash changed after render
+    try {
+      window.dispatchEvent(new Event('mid-scroll-request'))
+    } catch { }
   } catch { }
+}
+
+function getMidFromUrl(): string | null {
+  try {
+    const url = new URL(window.location.href)
+    const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
+    const hashParams = new URLSearchParams(hash)
+    const mid = hashParams.get('mid')
+    const val = mid && mid.trim() ? mid.trim() : null
+    console.log('[mid] getMidFromUrl', { hash, mid: val })
+    return val
+  } catch {
+    return null
+  }
 }
 
 // Extract paper hash from markdown content
@@ -599,19 +618,18 @@ export default observer(function AgentClient() {
   // Try to scroll to #mid target, with retries until element exists
   const attemptScrollToMid = useCallback((): boolean => {
     try {
-      const url = new URL(window.location.href)
-      const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
-      const hashParams = new URLSearchParams(hash)
-      const mid = hashParams.get('mid')
+      const mid = getMidFromUrl()
       if (!mid) return false
       const el = document.getElementById(`msg-${mid}`)
       if (el) {
         el.scrollIntoView({ block: 'start', behavior: 'auto' })
         midScrolledRef.current = true
+        console.log('[mid] scrolled to element', { mid, attempt: midScrollAttemptRef.current })
         return true
       }
       if (midScrollAttemptRef.current < 20) { // retry up to ~1s (20 * 50ms)
         midScrollAttemptRef.current += 1
+        console.log('[mid] target not found, retrying...', { mid, attempt: midScrollAttemptRef.current })
         setTimeout(() => {
           attemptScrollToMid()
         }, 50)
@@ -619,6 +637,17 @@ export default observer(function AgentClient() {
     } catch { }
     return false
   }, [])
+
+  // Listen for mid-scroll requests (e.g., when hash changes after initial render)
+  useEffect(() => {
+    const handler = () => {
+      if (!midScrolledRef.current) {
+        attemptScrollToMid()
+      }
+    }
+    window.addEventListener('mid-scroll-request', handler)
+    return () => window.removeEventListener('mid-scroll-request', handler)
+  }, [attemptScrollToMid])
 
   // Scroll with delay to ensure DOM is fully updated
   const scrollToBottomWithDelay = useCallback((delay: number = 100) => {
@@ -634,20 +663,21 @@ export default observer(function AgentClient() {
     if (store.messages.length > 0) {
       // Decide behavior based on presence of #mid
       try {
-        const url = new URL(window.location.href)
-        const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
-        const hashParams = new URLSearchParams(hash)
-        const mid = hashParams.get('mid')
+        const mid = getMidFromUrl()
         if (mid) {
           // If URL hash targets a specific message id, scroll to it (with retries) once
           if (!midScrolledRef.current) {
+            console.debug('[mid] messages updated, attempting mid scroll', { messages: store.messages.length, mid })
+            console.log('[mid] messages updated, attempting mid scroll', { messages: store.messages.length, mid })
             const didScroll = attemptScrollToMid()
             if (!didScroll) {
               // Wait for retries to handle scrolling; skip bottom scroll for now
+              console.log('[mid] first attempt failed, will retry and skip bottom scroll for now')
               return
             }
           }
           // If already scrolled to mid, do nothing further
+          console.log('[mid] already scrolled to mid, skipping bottom scroll')
           return
         }
       } catch { }
@@ -656,15 +686,31 @@ export default observer(function AgentClient() {
       const delay = lastMessage?.role === 'assistant' && lastMessage.content !== 'Processing...'
         ? 200 // longer delay for expanded assistant content
         : 100 // standard delay for new messages
+      console.log('[mid] no mid in url, scrolling to bottom', { messages: store.messages.length, delay })
       scrollToBottomWithDelay(delay)
     }
   }, [store.messages.length, store.messages, scrollToBottomWithDelay, attemptScrollToMid])
+
+  // On mount, if hash already has mid, kick off an early scroll attempt before messages
+  useEffect(() => {
+    const mid = getMidFromUrl()
+    if (mid) {
+      setTimeout(() => {
+        if (!midScrolledRef.current) attemptScrollToMid()
+      }, 0)
+    }
+  }, [attemptScrollToMid])
 
   // Auto-scroll during streaming updates of assistant message
   const lastMessage = store.messages[store.messages.length - 1]
   const lastMessageContent = lastMessage?.content
   useLayoutEffect(() => {
     if (store.messages.length > 0 && lastMessage?.role === 'assistant') {
+      // If a mid anchor is active, do not auto-scroll on streaming
+      try {
+        const mid = getMidFromUrl()
+        if (mid || midScrolledRef.current) return
+      } catch { }
       // Short delay for frequent streaming chunks
       scrollToBottomWithDelay(50)
     }
