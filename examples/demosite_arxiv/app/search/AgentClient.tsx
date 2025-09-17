@@ -350,6 +350,20 @@ export default observer(function AgentClient() {
     }
   }, [lastMessageContent, lastMessage?.role, store.messages.length, scrollToBottomWithDelay])
 
+  const startNewConversation = () => {
+    // Generate new session ID
+    const newSessionId = generateUuid()
+    store.sessionId = newSessionId
+    store.messages = []
+    store.input = ''
+    store.loading = false
+
+    // Update URL with new session ID
+    const url = new URL(window.location.href)
+    url.searchParams.set('sid', newSessionId)
+    router.replace(url.pathname + url.search, { scroll: false })
+  }
+
   const send = async () => {
     const text = store.input.trim()
     if (!text || store.loading) return
@@ -600,17 +614,33 @@ export default observer(function AgentClient() {
                 Press [ENTER] to send, [SHIFT] + [ENTER] for new line.
               </div>
 
-              {/* Right side - Send button */ }
-              <Button
-                onClick={ send }
-                disabled={ store.loading || !store.input.trim() }
-                className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
-              >
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-                Send
-              </Button>
+              {/* Right side - Action buttons */ }
+              <div className="flex gap-2">
+                {/* New Conversation button */ }
+                <Button
+                  onClick={ startNewConversation }
+                  disabled={ store.loading }
+                  variant="outline"
+                  className="border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/10 hover:border-cyan-400/50 rounded-xl px-4"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 4v16m8-8H4" />
+                  </svg>
+                  New Chat
+                </Button>
+
+                {/* Send button */ }
+                <Button
+                  onClick={ send }
+                  disabled={ store.loading || !store.input.trim() }
+                  className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                  </svg>
+                  Send
+                </Button>
+              </div>
             </div>
           </div>
         </div>
