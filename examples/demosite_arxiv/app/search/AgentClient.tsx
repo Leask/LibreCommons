@@ -15,6 +15,12 @@ type ChatMessage = {
   content: string
 }
 
+type SessionItem = {
+  id: string
+  name: string
+  touched_at: number
+}
+
 type A2APart = {
   kind: 'text'
   text: string
@@ -68,6 +74,62 @@ function extractPaperHash(content: string): string | null {
 
   return hashMatch[1];
 }
+
+// SessionList component
+const SessionList = observer(function SessionList({
+  sessions,
+  currentSessionId,
+  onSessionSelect,
+  onNewSession
+}: {
+  sessions: SessionItem[],
+  currentSessionId: string | null,
+  onSessionSelect: (sessionId: string) => void,
+  onNewSession: () => void
+}) {
+  return (
+    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-cyan-100">Sessions</h3>
+        <Button
+          onClick={ onNewSession }
+          size="sm"
+          className="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/30 rounded-lg px-3"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 4v16m8-8H4" />
+          </svg>
+        </Button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto space-y-2">
+        { sessions.length === 0 ? (
+          <div className="text-sm text-muted-foreground text-center py-4">
+            No sessions yet
+          </div>
+        ) : (
+          sessions.map((session) => (
+            <div
+              key={ session.id }
+              onClick={ () => onSessionSelect(session.id) }
+              className={ `p-3 rounded-lg cursor-pointer transition-all duration-200 ${currentSessionId === session.id
+                ? 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-100'
+                : 'bg-card/30 hover:bg-card/50 text-muted-foreground hover:text-foreground border border-transparent hover:border-cyan-400/30'
+                }` }
+            >
+              <div className="font-medium text-sm truncate">
+                { session.name || `Session ${session.id.slice(0, 8)}` }
+              </div>
+              <div className="text-xs opacity-70 mt-1">
+                { new Date(session.touched_at).toLocaleString() }
+              </div>
+            </div>
+          ))
+        ) }
+      </div>
+    </div>
+  )
+})
 
 // MessageList component - using MobX observer instead of React.memo
 const MessageList = observer(function MessageList({ messages, endRef, scrollContainerRef }: { messages: ChatMessage[], endRef: React.RefObject<HTMLDivElement>, scrollContainerRef: React.RefObject<HTMLDivElement> }) {
@@ -216,6 +278,7 @@ export default observer(function AgentClient() {
     input: '',
     loading: false,
     sessionId: null as string | null,
+    sessions: [] as SessionItem[],
   }))
 
   // Validate UUID format
@@ -243,22 +306,95 @@ export default observer(function AgentClient() {
     })
   }
 
+  // Session management functions
+  const loadSessions = (): SessionItem[] => {
+    try {
+      const stored = localStorage.getItem('agent-sessions')
+      if (!stored) return []
+      const sessions = JSON.parse(stored) as SessionItem[]
+      // Sort by touched_at descending (most recent first)
+      return sessions.sort((a, b) => b.touched_at - a.touched_at)
+    } catch {
+      return []
+    }
+  }
+
+  const saveSessions = (sessions: SessionItem[]) => {
+    try {
+      localStorage.setItem('agent-sessions', JSON.stringify(sessions))
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  const addOrUpdateSession = useCallback((sessionId: string, name?: string) => {
+    const now = Date.now()
+    const existingIndex = store.sessions.findIndex(s => s.id === sessionId)
+
+    if (existingIndex >= 0) {
+      // Update existing session
+      store.sessions[existingIndex].touched_at = now
+      if (name) {
+        store.sessions[existingIndex].name = name
+      }
+    } else {
+      // Add new session
+      const newSession: SessionItem = {
+        id: sessionId,
+        name: name || '',
+        touched_at: now
+      }
+      store.sessions.unshift(newSession)
+    }
+
+    // Keep only last 50 sessions
+    if (store.sessions.length > 50) {
+      store.sessions = store.sessions.slice(0, 50)
+    }
+
+    // Sort by touched_at descending
+    store.sessions.sort((a, b) => b.touched_at - a.touched_at)
+    saveSessions(store.sessions)
+  }, [store])
+
+  const selectSession = (sessionId: string) => {
+    store.sessionId = sessionId
+    store.messages = []
+    store.input = ''
+    store.loading = false
+
+    // Update URL
+    const url = new URL(window.location.href)
+    url.searchParams.set('sid', sessionId)
+    router.replace(url.pathname + url.search, { scroll: false })
+
+    // Update touched_at for selected session
+    addOrUpdateSession(sessionId)
+  }
+
+  // Initialize sessions from localStorage
+  useEffect(() => {
+    store.sessions = loadSessions()
+  }, [store])
+
   // Initialize session ID from URL or generate new one
   useEffect(() => {
     const urlSessionId = searchParams.get('sid')
     if (urlSessionId && isValidUuid(urlSessionId)) {
       // Use URL session ID only if it's a valid UUID format
       store.sessionId = urlSessionId
+      addOrUpdateSession(urlSessionId)
     } else if (!store.sessionId) {
       // Generate new UUID if no valid session ID from URL
       const newSessionId = generateUuid()
       store.sessionId = newSessionId
+      addOrUpdateSession(newSessionId)
       // Update URL with new session ID
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
       router.replace(url.pathname + url.search, { scroll: false })
     }
-  }, [searchParams, store, router])
+  }, [searchParams, store, router, addOrUpdateSession])
 
   // Update URL when session ID changes
   useEffect(() => {
@@ -296,13 +432,15 @@ export default observer(function AgentClient() {
         }
         if (restored.length > 0) {
           store.messages = restored
+          // Add to session list when restoring history
+          addOrUpdateSession(store.sessionId)
         }
       } catch {
         // ignore restore errors
       }
     }
     restore()
-  }, [store.sessionId, store])
+  }, [store.sessionId, store, addOrUpdateSession])
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -358,6 +496,9 @@ export default observer(function AgentClient() {
     store.input = ''
     store.loading = false
 
+    // Add to session list
+    addOrUpdateSession(newSessionId)
+
     // Update URL with new session ID
     const url = new URL(window.location.href)
     url.searchParams.set('sid', newSessionId)
@@ -371,6 +512,11 @@ export default observer(function AgentClient() {
     store.messages.push(userMsg)
     store.input = ''
     store.loading = true
+
+    // Update session touched_at when sending message
+    if (store.sessionId) {
+      addOrUpdateSession(store.sessionId)
+    }
 
     // Create assistant message placeholder for streaming
     const assistantMsg: ChatMessage = {
@@ -550,101 +696,99 @@ export default observer(function AgentClient() {
   }
 
   return (
-    <div className="relative">
-      {/* Sci-fi background effects */ }
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 rounded-2xl opacity-20"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-cyan-500/20 via-transparent to-transparent rounded-2xl"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_var(--tw-gradient-stops))] from-purple-500/20 via-transparent to-transparent rounded-2xl"></div>
+    <div className="flex h-[70vh] gap-4">
+      {/* Session List Sidebar */ }
+      <SessionList
+        sessions={ store.sessions }
+        currentSessionId={ store.sessionId }
+        onSessionSelect={ selectSession }
+        onNewSession={ startNewConversation }
+      />
 
-      {/* Animated grid pattern */ }
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(0,212,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(0,212,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-      </div>
+      {/* Main Chat Area */ }
+      <div className="flex-1 relative">
+        {/* Sci-fi background effects */ }
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 rounded-2xl opacity-20"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-cyan-500/20 via-transparent to-transparent rounded-2xl"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_var(--tw-gradient-stops))] from-purple-500/20 via-transparent to-transparent rounded-2xl"></div>
 
-      {/* Custom scrollbar styles */ }
-      <style jsx global>{ `
-        .scrollbar-hide {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
+        {/* Animated grid pattern */ }
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute inset-0 bg-[linear-gradient(rgba(0,212,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(0,212,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
+        </div>
 
-      <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl">
-        <div className="flex flex-col gap-6 h-[70vh]">
+        {/* Custom scrollbar styles */ }
+        <style jsx global>{ `
+          .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+          }
+          .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+          }
+        `}</style>
 
-          <MessageList messages={ store.messages } endRef={ endRef } scrollContainerRef={ scrollContainerRef } />
+        <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl h-full">
+          <div className="flex flex-col gap-6 h-full">
 
-          {/* Enhanced input area */ }
-          <div className="border-t border-cyan-500/20 pt-4">
-            {/* Input area */ }
-            <div className="relative">
-              <textarea
-                value={ store.input }
-                onChange={ (e) => (store.input = e.target.value) }
-                placeholder={ `Ask me anything about arXiv papers...` }
-                className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
-                rows={ 3 }
-                onKeyDown={ (e) => {
-                  // Enter to send
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    send()
-                  }
-                  // Shift+Enter creates new line (default behavior)
-                } }
-                onInput={ (e) => {
-                  // Auto-resize textarea
-                  const target = e.target as HTMLTextAreaElement
-                  target.style.height = 'auto'
-                  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-                } }
-              />
-              <div className="absolute right-3 top-3">
-                <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+            <MessageList messages={ store.messages } endRef={ endRef } scrollContainerRef={ scrollContainerRef } />
+
+            {/* Enhanced input area */ }
+            <div className="border-t border-cyan-500/20 pt-4">
+              {/* Input area */ }
+              <div className="relative">
+                <textarea
+                  value={ store.input }
+                  onChange={ (e) => (store.input = e.target.value) }
+                  placeholder={ `Ask me anything about arXiv papers...` }
+                  className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
+                  rows={ 3 }
+                  onKeyDown={ (e) => {
+                    // Enter to send
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      send()
+                    }
+                    // Shift+Enter creates new line (default behavior)
+                  } }
+                  onInput={ (e) => {
+                    // Auto-resize textarea
+                    const target = e.target as HTMLTextAreaElement
+                    target.style.height = 'auto'
+                    target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                  } }
+                />
+                <div className="absolute right-3 top-3">
+                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+                </div>
               </div>
-            </div>
 
-            {/* Bottom controls */ }
-            <div className="flex justify-between items-center mt-3">
-              {/* Left side - Keyboard shortcut hint */ }
-              <div className="text-xs text-muted-foreground">
-                Press [ENTER] to send, [SHIFT] + [ENTER] for new line.
-              </div>
+              {/* Bottom controls */ }
+              <div className="flex justify-between items-center mt-3">
+                {/* Left side - Keyboard shortcut hint */ }
+                <div className="text-xs text-muted-foreground">
+                  Press [ENTER] to send, [SHIFT] + [ENTER] for new line.
+                </div>
 
-              {/* Right side - Action buttons */ }
-              <div className="flex gap-2">
-                {/* New Conversation button */ }
-                <Button
-                  onClick={ startNewConversation }
-                  disabled={ store.loading }
-                  variant="outline"
-                  className="border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/10 hover:border-cyan-400/50 rounded-xl px-4"
-                >
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 4v16m8-8H4" />
-                  </svg>
-                  New Chat
-                </Button>
-
-                {/* Send button */ }
-                <Button
-                  onClick={ send }
-                  disabled={ store.loading || !store.input.trim() }
-                  className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
-                >
-                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                  </svg>
-                  Send
-                </Button>
+                {/* Right side - Action buttons */ }
+                <div className="flex gap-2">
+                  {/* Send button */ }
+                  <Button
+                    onClick={ send }
+                    disabled={ store.loading || !store.input.trim() }
+                    className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
+                  >
+                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                    Send
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Card >
+        </Card >
+      </div>
     </div >
   )
 })
