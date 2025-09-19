@@ -100,6 +100,7 @@ def download_data(args) -> dict:
                         for x in v:
                             url = f"{meta['url']}{x}"
                             try:
+                                sleep(1)
                                 download(url, filename)
                                 assert get_file_type(filename) == 'PDF', 'Unexpected file type.'
                                 print(f'✅ Success: {url} => {filename}')
