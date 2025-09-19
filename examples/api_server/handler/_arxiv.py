@@ -39,11 +39,6 @@ MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
-# TITLE_BM25_SHARE = 0.2
-# ABSTRACT_BM25_SHARE = 0.1
-# INTRODUCTION_BM25_SHARE = 0.1
-# ABSTRACT_VECTOR_SHARE = 0.3
-# INTRODUCTION_VECTOR_SHARE = 0.3
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.1
 INTRODUCTION_BM25_WEIGHT = 0.1
@@ -285,11 +280,6 @@ async def get_paper_info_by_id(
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    # title_bm25_share: float = TITLE_BM25_SHARE
-    # abstract_bm25_share: float = ABSTRACT_BM25_SHARE
-    # abstract_vector_share: float = ABSTRACT_VECTOR_SHARE
-    # introduction_bm25_share: float = INTRODUCTION_BM25_SHARE
-    # introduction_vector_share: float = INTRODUCTION_VECTOR_SHARE
     title_bm25_weight: float = TITLE_BM25_WEIGHT
     abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
@@ -306,11 +296,6 @@ class QueryConfigurationArxiv(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                # "title_bm25_share": TITLE_BM25_SHARE,
-                # "abstract_bm25_share": ABSTRACT_BM25_SHARE,
-                # "abstract_vector_share": ABSTRACT_VECTOR_SHARE,
-                # "introduction_bm25_share": INTRODUCTION_BM25_SHARE,
-                # "introduction_vector_share": INTRODUCTION_VECTOR_SHARE,
                 "title_bm25_weight": TITLE_BM25_WEIGHT,
                 "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
                 "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
