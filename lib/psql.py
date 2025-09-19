@@ -349,6 +349,8 @@ def init(dataset):
                 # $$);
                 # alter table ts_arxiv add column summary TEXT DEFAULT NULL;
                 # create index ts_arxiv_summary_index on ts_arxiv (summary) WHERE summary IS NULL;
+                # ALTER TABLE ts_arxiv ADD COLUMN organizations TEXT DEFAULT NULL;
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index ON ts_arxiv (organizations) WHERE organizations IS NULL;
             ]
         case 'alpha' | 'pd12m':
             list_sql = [

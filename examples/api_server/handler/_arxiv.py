@@ -288,6 +288,7 @@ class QueryConfigurationArxiv(BaseModel):
     reference_weight: float = REFERENCE_WEIGHT
     date_weight: float = DATE_WEIGHT
     categories: Optional[list[str]] = None
+    organizations: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
     refresh: bool = False
@@ -304,6 +305,7 @@ class QueryConfigurationArxiv(BaseModel):
                 "reference_weight": REFERENCE_WEIGHT,
                 "date_weight": DATE_WEIGHT,
                 "categories": ["cs.AI", "cs.LG"],
+                "organizations": ["NVIDIA", "Google"],
                 "date_range_start": 198905,
                 "date_range_end": 198907,
                 "refresh": False
