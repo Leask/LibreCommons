@@ -177,8 +177,9 @@ def count_unprocessed_vector_sections(ds, ds_target):
 
 
 def get_unprocessed_org(ds):
-    worker_count, worker_order, _ = heartbeat(
-        f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
+    # worker_count, worker_order, _ = heartbeat(
+    #     f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
+    worker_count, worker_order = 1, 0
     begin_time = time.time()
     result = ds.query(
         f"""SELECT id, orgs_ror, orgs_nk FROM {ds.get_table_name()}
