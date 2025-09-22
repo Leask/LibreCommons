@@ -120,7 +120,7 @@ def assert_id(id: str) -> str:
     return id
 
 
-def tempalte_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
+def template_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
     sql = f"""SELECT id, (vector <-> %s::vector) as abstract_vector_distance,
         (1 / (1 + (vector <-> %s::vector))) as abstract_vector_similarity
         FROM {table_name}
@@ -129,7 +129,7 @@ def tempalte_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
     return sql, values
 
 
-def tempalte_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tuple:
+def template_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tuple:
     sql = f"""SELECT id,
         (introduction_vector <-> %s::vector) as introduction_vector_distance,
         (1 / (1 + (introduction_vector <-> %s::vector))) as introduction_vector_similarity
@@ -139,7 +139,7 @@ def tempalte_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tup
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
     b = escape_bm25_query_simple(b)
     sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
         FROM {table_name} WHERE title @@@ %s
@@ -148,7 +148,7 @@ def tempalte_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
     b = escape_bm25_query_simple(b)
     sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
         FROM {table_name} WHERE abstract @@@ %s
@@ -157,7 +157,7 @@ def tempalte_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
     return sql, values
 
 
-def tempalte_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple:
     b = escape_bm25_query_simple(b)
     sql = f"""SELECT id, paradedb.score(id) as introduction_bm25_score
         FROM {table_name} WHERE introduction_text @@@ %s
@@ -447,31 +447,31 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, tempalte_bm25_search_ts_arxiv_title,
+            tp_resp, template_bm25_search_ts_arxiv_title,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, tempalte_bm25_search_ts_arxiv_abstract,
+            tp_resp, template_bm25_search_ts_arxiv_abstract,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, tempalte_bm25_search_ts_arxiv_introduction,
+            tp_resp, template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, tempalte_vector_search_ts_arxiv_abstract,
+            tp_resp, template_vector_search_ts_arxiv_abstract,
             ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, tempalte_vector_search_ts_arxiv_introduction,
+            tp_resp, template_vector_search_ts_arxiv_introduction,
             ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
