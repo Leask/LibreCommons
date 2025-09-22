@@ -6,7 +6,7 @@ import os
 import re
 import tarfile
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
+from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -78,27 +78,39 @@ All special commands, search parameters, search keywords, and search description
 
 You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'organizations', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
 
 ## {{result_index}}. [{{paper_title}}]({{url}})
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+- Organizations: {{organizations}}
 - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
 - Citation count: {{citation_count}}
 - Hash: {{hash}}
 """
 
-def assert_categories(categories: list[str]) -> list[str]:
-    for c in categories:
+
+def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for c in categories or []:
         if not isinstance(c, str):
             raise ValueError(f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
-        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c) is None:
-            raise ValueError(f"Category must be a valid category (https://arxiv.org/category_taxonomy): {c}")
-    return categories
+        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
+            res[c] = True
+    return list(res.keys())
+
+
+def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for o in organizations or []:
+        if not isinstance(o, str):
+            raise ValueError(f"Organization must be a list[str]: {o}")
+        res[unaccent(o).lower()] = True
+    return list(res.keys())
 
 
 def assert_id(id: str) -> str:
@@ -154,17 +166,32 @@ def tempalte_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple
     return sql, values
 
 
-def fetch_arxiv_paper_info(
-    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
+def filter(
+    ids: list,
     categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
+    categories_str, organizations_str = "", ""
+    categories = assert_categories(categories)
+    organizations = assert_organizations(organizations)
     if categories:
-        assert_categories(categories)
-        categories_str = f""" AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
-    else:
-        categories_str = ""
+        categories_str = f""" AND categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
+    if organizations:
+        organizations_str = f""" AND ({" OR ".join([
+            f"organizations ILIKE %s" for _ in organizations
+        ])})"""
+    sql = f"""SELECT id, citation_count, pub_date_year_month FROM ts_arxiv
+        WHERE id IN ('{"','".join([assert_id(id) for id in ids])}')
+        AND pub_date_year_month BETWEEN %s AND %s
+        {categories_str} {organizations_str}"""
+    return sql, (date_range_start, date_range_end, *organizations)
+
+
+def fetch_arxiv_paper_info(
+    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
+) -> tuple:
     sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
@@ -172,12 +199,13 @@ def fetch_arxiv_paper_info(
         ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
         ts_arxiv.pub_date_year_month,
         ts_arxiv_sections.introduction_text as introduction,
+        ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
         ts_arxiv.hash
         FROM ts_arxiv LEFT JOIN ts_arxiv_sections
         ON ts_arxiv.id = ts_arxiv_sections.id
         WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
-        AND ts_arxiv.pub_date_year_month BETWEEN %s AND %s {categories_str}"""
-    return sql, (date_range_start, date_range_end)
+        """
+    return sql, ()
 
 
 # CREATE TABLE IF NOT EXISTS sc_query_cache (
@@ -246,34 +274,49 @@ def fusion_sort_key(
     return fusion_score
 
 
+def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
+    sql = f"""SELECT * FROM ts_arxiv_orgs
+        WHERE rorid IN ('{"','".join(ror_ids)}')
+        OR nkid IN ('{"','".join(nk_ids)}')"""
+    return execute_query(sql, ())
+
+
 async def get_paper_info_by_ids(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    sql, values = fetch_arxiv_paper_info(
-        ids, id_type, categories, date_range_start, date_range_end
-    )
+    sql, values = fetch_arxiv_paper_info(ids, id_type)
     res = execute_query(sql, values)
+    org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
     for r in res:
         r['categories'] = [r['categories']] if isinstance(
             r['categories'], str
         ) else r['categories']
         r['categories'] = [item for s in r['categories'] for item in s.split(' ')]
         r['introduction'] = r['introduction'] or ''
+        for o in r['orgs_ror']:
+            org_ror_ids.add(o)
+        for o in r['orgs_nk']:
+            org_nk_ids.add(o)
+    orgs = query_orgs(list(org_ror_ids), list(org_nk_ids))
+    for o in orgs:
+        org_ror_map[o['rorid']] = o['name']
+        org_nk_map[o['nkid']] = o['name']
+    for r in res:
+        mapped_orgs = []
+        for o in r['orgs_ror']:
+            if o in org_ror_map:
+                mapped_orgs.append(org_ror_map[o])
+        for o in r['orgs_nk']:
+            if o in org_nk_map:
+                mapped_orgs.append(org_nk_map[o])
+        r['organizations'] = mapped_orgs
     return res
 
 
 async def get_paper_info_by_id(
     id: str, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    res = await get_paper_info_by_ids(
-        [id], id_type, categories, date_range_start, date_range_end
-    )
+    res = await get_paper_info_by_ids([id], id_type)
     return res[0] if res else None
 
 
@@ -329,7 +372,7 @@ def pack_resp_for_agent(res):
     for i in range(len(res)):
         row = {}
         for key in res[i]:
-            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count']:
+            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count', 'organizations']:
                 row[key] = res[i][key]
         row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
         row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
@@ -488,26 +531,27 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 ),
             }
 
-    m_res_intermediate = []
     if merged_text_results.values():
-        print("> Enrich results and filter by conditions...")
-        m_res_intermediate = await get_paper_info_by_ids(
+        print("> Apply filters...")
+        sql, values = filter(
             [row['id'] for row in merged_text_results.values()],
             categories=config.categories,
+            organizations=config.organizations,
             date_range_start=config.date_range_start,
             date_range_end=config.date_range_end
         )
+        filtered_res = execute_query(sql, values)
+        filtered_map = {row['id']: row for row in filtered_res}
+        new_merged_text_results = {}
+        for key in merged_text_results:
+            if key in filtered_map:
+                new_merged_text_results[key] = {**merged_text_results[key], **filtered_map[key]}
+        merged_text_results = new_merged_text_results
 
+    m_res_intermediate = merged_text_results.values()
     if m_res_intermediate:
         print("> Fuse Score...")
         for row in m_res_intermediate:
-            row['title_bm25_score'] = merged_text_results[row['id']]['title_bm25_score']
-            row['abstract_bm25_score'] = merged_text_results[row['id']]['abstract_bm25_score']
-            row['introduction_bm25_score'] = merged_text_results[row['id']]['introduction_bm25_score']
-            row['abstract_vector_distance'] = merged_text_results[row['id']]['abstract_vector_distance']
-            row['abstract_vector_similarity'] = merged_text_results[row['id']]['abstract_vector_similarity']
-            row['introduction_vector_distance'] = merged_text_results[row['id']]['introduction_vector_distance']
-            row['introduction_vector_similarity'] = merged_text_results[row['id']]['introduction_vector_similarity']
             row['citation_score'] = min(1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
             row['date_score'] = get_pub_date_score(row['pub_date_year_month'])
             row['fusion_score'] = fusion_sort_key(
@@ -524,6 +568,13 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
         m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
+        print("> Enrich results...")
+        papers_res = await get_paper_info_by_ids([
+            row['id'] for row in m_res_intermediate
+        ])
+        papers_map = {row['id']: row for row in papers_res}
+        for row in m_res_intermediate:
+            row.update(papers_map[row['id']])
 
     # Rerank
     rerank_success = False
@@ -826,6 +877,7 @@ async def query_arxiv_tool(
     reference_weight: float = REFERENCE_WEIGHT,
     date_weight: float = DATE_WEIGHT,
     categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
     f"""
@@ -1028,12 +1080,15 @@ Args:
     - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
     - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
+    - organizations: List, items is string, organizations to filter, e.g. ["NVIDIA", "Google"] (default is `null` means no organization filter).
     - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
 Tip:
     - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
+    - When searching for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
+    - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
 
 Returns:
     List, items is dictionary, paper metadata.
@@ -1055,6 +1110,7 @@ Example 2:
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
+    - organizations: ["OpenAI"]
     """.strip()
 
     # Create config object
@@ -1068,6 +1124,7 @@ Example 2:
         reference_weight=reference_weight,
         date_weight=date_weight,
         categories=categories,
+        organizations=organizations,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
@@ -1094,7 +1151,7 @@ register_tool(get_arxiv_markdown_by_hash)
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_arxiv("cuda"))
+    asyncio.run(query_arxiv_tool("cuda", organizations=["NVIDIA"]))
 
 
 __all__ = [

@@ -1,6 +1,8 @@
+import aiohttp
 import os
 import re
-import aiohttp
+import unicodedata
+
 from fastapi import UploadFile
 from a2a.server.agent_execution import RequestContext
 
@@ -34,6 +36,13 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
             else:
                 print(f"Error encoding image {uploaded_file.filename}: {response.status} {await response.text()}")
                 return []
+
+
+def unaccent(text: str) -> str:
+    # NFD = Canonical Decomposition (把重音符拆出來)
+    nfkd_form = unicodedata.normalize("NFD", text)
+    # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
+    return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
 
 
 def is_valid_uuid(uuid_string: str) -> bool:
@@ -94,4 +103,5 @@ __all__ = [
     "image_encode_sig_from_file",
     "is_valid_uuid",
     "parse_request",
+    "unaccent",
 ]

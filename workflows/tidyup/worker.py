@@ -65,7 +65,7 @@ def generate_summary(title, abstract, introduction):
 def count_unprocessed_summary(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
-        WHERE summary IS NULL"""
+        WHERE summary IS NULL """
     )[0]['count']
 
 def arxiv_get_unprocessed_summary(ds):
@@ -115,7 +115,9 @@ def arxiv_count_unprocessed_publish_date(ds):
 def count_unprocessed_org(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
-        WHERE organizations IS NULL"""
+        WHERE organizations IS NULL
+        AND (jsonb_array_length(orgs_ror) > 0
+        OR jsonb_array_length(orgs_nk) > 0)"""
     )[0]['count']
 
 
@@ -601,9 +603,9 @@ def arxiv_parse_org(ds, limit):
             print(f"Processing job {job['id']}")
             conditions = []
             if len(job['orgs_ror']) > 0:
-                conditions.append(f"rorid in ('{"','".join(job['orgs_ror'])}')")
+                conditions.append(f"""rorid IN ('{"','".join(job['orgs_ror'])}')""")
             if len(job['orgs_nk']) > 0:
-                conditions.append(f"nkid in ('{"','".join(job['orgs_nk'])}')")
+                conditions.append(f"""nkid IN ('{"','".join(job['orgs_nk'])}')""")
             orgs = list(dict.fromkeys([unaccent(org['name']).lower() for org in ds.query(
                 f"""SELECT name FROM ts_arxiv_orgs
                 WHERE {' OR '.join(conditions)}"""

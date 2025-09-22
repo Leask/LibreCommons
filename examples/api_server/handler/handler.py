@@ -1,9 +1,9 @@
-import time
-import functools
-import asyncio
 import aiohttp
-import os
+import asyncio
+import functools
 import nltk
+import os
+import time
 
 from .db import execute_query
 from .shared import (
@@ -15,7 +15,9 @@ from .shared import (
 )
 
 ARXIV_QUERY_DIMENSION = 256
-TEI_API = os.getenv("TEI_API", None)
+# TEI_API = os.getenv("TEI_API", None)
+# TODO: remove this
+TEI_API = "http://127.0.0.1:8084"
 
 nltk_initialized = False
 
