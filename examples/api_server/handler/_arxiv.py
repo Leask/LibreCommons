@@ -46,7 +46,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.0.4'
+CACHE_VERSION = '3.0.6'
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -122,22 +122,69 @@ def assert_id(id: str) -> str:
     return id
 
 
-def template_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id, (vector <-> %s::vector) as abstract_vector_distance,
-        (1 / (1 + (vector <-> %s::vector))) as abstract_vector_similarity
-        FROM {table_name}
-        ORDER BY (vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def build_filter_sql(
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    date_range_str = f""" ts_arxiv.pub_date_year_month BETWEEN %s AND %s"""
+    categories_str, organizations_str = "", ""
+    categories = assert_categories(categories)
+    organizations = assert_organizations(organizations)
+    if categories:
+        categories_str = f""" AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
+    if organizations:
+        organizations_str = f""" AND ({" OR ".join([
+            f"ts_arxiv.organizations ILIKE %s" for _ in organizations
+        ])})"""
+    return f"{date_range_str} {categories_str} {organizations_str}", (
+        date_range_start, date_range_end,
+        *[f'%{o}%' for o in organizations if o]
+    )
+
+
+def template_vector_search_ts_arxiv_abstract(
+    table_name: str, e: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.vector <-> %s::vector) as abstract_vector_distance,
+        (1 / (1 + ({table_name}.vector <-> %s::vector))) as abstract_vector_similarity
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id AND {filter_sql}
+        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id,
-        (introduction_vector <-> %s::vector) as introduction_vector_distance,
-        (1 / (1 + (introduction_vector <-> %s::vector))) as introduction_vector_similarity
-        FROM {table_name}
-        ORDER BY (introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def template_vector_search_ts_arxiv_introduction(
+    table_name: str, e: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance,
+        (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as introduction_vector_similarity
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id AND {filter_sql}
+        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -168,27 +215,11 @@ def template_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple
     return sql, values
 
 
-def filter(
-    ids: list,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
-) -> tuple:
-    categories_str, organizations_str = "", ""
-    categories = assert_categories(categories)
-    organizations = assert_organizations(organizations)
-    if categories:
-        categories_str = f""" AND categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
-    if organizations:
-        organizations_str = f""" AND ({" OR ".join([
-            f"organizations ILIKE %s" for _ in organizations
-        ])})"""
-    sql = f"""SELECT id, citation_count, pub_date_year_month FROM ts_arxiv
-        WHERE id IN ('{"','".join([assert_id(id) for id in ids])}')
-        AND pub_date_year_month BETWEEN %s AND %s
-        {categories_str} {organizations_str}"""
-    return sql, (date_range_start, date_range_end, *organizations)
+def get_sorting_meta(ids: list) -> tuple:
+    ids = [assert_id(id) for id in ids]
+    sql = f"""SELECT id, citation_count, pub_date_year_month
+        FROM ts_arxiv WHERE id IN ('{"','".join(ids)}')"""
+    return sql, ()
 
 
 def fetch_arxiv_paper_info(
@@ -440,6 +471,14 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             except Exception as e:
                 print(f"Error refining query: {e}")
                 print("Failed to refine query, using original topic.")
+
+    enabled_bm25 = not config.categories and not config.organizations \
+        and config.date_range_start == MIN_DATE_RANGE \
+        and config.date_range_end == MAX_DATE_RANGE
+
+    if not enabled_bm25 and tp_resp["keywords"]:
+        tp_resp["sentences"].append(', '.join(tp_resp["keywords"]))
+
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
@@ -447,19 +486,19 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tasks_to_run = []
     current_task_idx = 0
 
-    if config.title_bm25_weight > 0 and tp_resp['keywords']:
+    if enabled_bm25 and config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_title,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
+    if enabled_bm25 and config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
             ARXIV_TABLE_NAME, is_arxiv=True
         )))
         current_task_idx += 1
-    if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
+    if enabled_bm25 and config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, is_arxiv=True
@@ -468,14 +507,22 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
-        )))
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
+            "categories": config.categories,
+            "organizations": config.organizations,
+            "date_range_start": config.date_range_start,
+            "date_range_end": config.date_range_end
+        })))
         current_task_idx += 1
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
-        )))
+            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
+            "categories": config.categories,
+            "organizations": config.organizations,
+            "date_range_start": config.date_range_start,
+            "date_range_end": config.date_range_end
+        })))
         current_task_idx += 1
 
     if tasks_to_run:
@@ -534,13 +581,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             }
 
     if merged_text_results.values():
-        print("> Apply filters...")
-        sql, values = filter(
-            [row['id'] for row in merged_text_results.values()],
-            categories=config.categories,
-            organizations=config.organizations,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end
+        print("> Get sorting meta...")
+        sql, values = get_sorting_meta(
+            [row['id'] for row in merged_text_results.values()]
         )
         filtered_res = execute_query(sql, values)
         filtered_map = {row['id']: row for row in filtered_res}

@@ -1,7 +1,7 @@
 import os
 from psycopg_pool import ConnectionPool
 
-SUB_QUERY_COUNT = 1000
+SUB_QUERY_COUNT = 30
 
 pool = None
 
