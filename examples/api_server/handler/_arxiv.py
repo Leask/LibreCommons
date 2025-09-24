@@ -128,20 +128,20 @@ def build_filter_sql(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    date_range_str = f""" ts_arxiv.pub_date_year_month BETWEEN %s AND %s"""
-    categories_str, organizations_str = "", ""
+    str_sql, values = [], []
     categories = assert_categories(categories)
     organizations = assert_organizations(organizations)
+    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
+        str_sql.append(f"""ts_arxiv.pub_date_year_month BETWEEN %s AND %s""")
+        values.extend([date_range_start, date_range_end])
     if categories:
-        categories_str = f""" AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
+        str_sql.append(f"""ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]""")
     if organizations:
-        organizations_str = f""" AND ({" OR ".join([
+        str_sql.append(f"""({" OR ".join([
             f"ts_arxiv.organizations ILIKE %s" for _ in organizations
-        ])})"""
-    return f"{date_range_str} {categories_str} {organizations_str}", (
-        date_range_start, date_range_end,
-        *[f'%{o}%' for o in organizations if o]
-    )
+        ])})""")
+        values.extend([f'%{o}%' for o in organizations if o])
+    return f"{' AND '.join(str_sql)}", values
 
 
 def template_vector_search_ts_arxiv_abstract(
