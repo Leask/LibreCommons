@@ -46,7 +46,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.0.6'
+CACHE_VERSION = '3.0.9'
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -141,7 +141,7 @@ def build_filter_sql(
             f"ts_arxiv.organizations ILIKE %s" for _ in organizations
         ])})""")
         values.extend([f'%{o}%' for o in organizations if o])
-    return f"{' AND '.join(str_sql)}", values
+    return ' AND '.join(str_sql), values
 
 
 def template_vector_search_ts_arxiv_abstract(
@@ -188,30 +188,93 @@ def template_vector_search_ts_arxiv_introduction(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_title(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
-        FROM {table_name} WHERE title @@@ %s
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM {table_name} WHERE {filter_sql}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) AS title_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
+            FROM {table_name} WHERE title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_abstract(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
-        FROM {table_name} WHERE abstract @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM {table_name} WHERE {filter_sql}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as abstract_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.abstract @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
+            FROM {table_name} WHERE abstract @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_introduction(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as introduction_bm25_score
-        FROM {table_name} WHERE introduction_text @@@ %s
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM ts_arxiv WHERE {filter_sql}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+            FROM {table_name} WHERE introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -472,13 +535,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 print(f"Error refining query: {e}")
                 print("Failed to refine query, using original topic.")
 
-    enabled_bm25 = not config.categories and not config.organizations \
-        and config.date_range_start == MIN_DATE_RANGE \
-        and config.date_range_end == MAX_DATE_RANGE
-
-    if not enabled_bm25 and tp_resp["keywords"]:
-        tp_resp["sentences"].append(', '.join(tp_resp["keywords"]))
-
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
@@ -486,23 +542,36 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tasks_to_run = []
     current_task_idx = 0
 
-    if enabled_bm25 and config.title_bm25_weight > 0 and tp_resp['keywords']:
+    if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, is_arxiv=True
-        )))
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
+            "categories": config.categories,
+            "organizations": config.organizations,
+            "date_range_start": config.date_range_start,
+            "date_range_end": config.date_range_end
+        })))
         current_task_idx += 1
-    if enabled_bm25 and config.abstract_bm25_weight > 0 and tp_resp['keywords']:
+    if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, is_arxiv=True
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
+            "categories": config.categories,
+            "organizations": config.organizations,
+            "date_range_start": config.date_range_start,
+            "date_range_end": config.date_range_end
+        }
         )))
         current_task_idx += 1
-    if enabled_bm25 and config.introduction_bm25_weight > 0 and tp_resp['keywords']:
+    if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, is_arxiv=True
-        )))
+            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args={
+            "categories": config.categories,
+            "organizations": config.organizations,
+            "date_range_start": config.date_range_start,
+            "date_range_end": config.date_range_end
+        })))
         current_task_idx += 1
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
