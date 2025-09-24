@@ -160,7 +160,8 @@ def template_vector_search_ts_arxiv_abstract(
     sql = f"""SELECT {table_name}.id,
         ({table_name}.vector <-> %s::vector) as abstract_vector_distance,
         (1 / (1 + ({table_name}.vector <-> %s::vector))) as abstract_vector_similarity
-        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id AND {filter_sql}
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
+        {f"AND {filter_sql}" if filter_sql else ""}
         ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
     values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -182,7 +183,8 @@ def template_vector_search_ts_arxiv_introduction(
     sql = f"""SELECT {table_name}.id,
         ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance,
         (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as introduction_vector_similarity
-        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id AND {filter_sql}
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
+        {f"AND {filter_sql}" if filter_sql else ""}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
     values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -1000,7 +1002,7 @@ Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 This function will use embedding vector to match the `topic_descriptions`.
 This function will use BM25 to match the `topic_keywords`.
 
-Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
+Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
 
 Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
 
