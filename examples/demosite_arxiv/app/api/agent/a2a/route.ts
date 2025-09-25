@@ -43,24 +43,17 @@ export async function POST(req: NextRequest) {
         resHeaders.set('X-Accel-Buffering', 'no')
 
         const upstream = response.body
-        const debugStream = process.env.A2A_STREAM_DEBUG?.toLowerCase() === 'true'
         const passThrough = new PassThrough()
         const reader = upstream.getReader()
 
         const forward = async () => {
             try {
-                let chunkIndex = 0
                 while (true) {
                     const { done, value } = await reader.read()
                     if (done) break
                     if (value) {
                         const bufferChunk = Buffer.from(value)
                         passThrough.write(bufferChunk)
-                        if (debugStream) {
-                            console.log(
-                                `[A2A proxy] forwarded chunk #${++chunkIndex} (${bufferChunk.length} bytes)`
-                            )
-                        }
                     }
                 }
                 passThrough.end()

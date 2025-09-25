@@ -971,83 +971,6 @@ class ArxivAgentExecutor(AgentExecutor):
         stream_message_id = str(uuid4())
         accumulated_text = ""
 
-        test_mode = os.getenv("A2A_STREAM_TEST", "").lower() == "true"
-        if test_mode:
-            try:
-                delay_seconds = float(os.getenv("A2A_STREAM_TEST_DELAY", "1.5"))
-            except ValueError:
-                delay_seconds = 1.5
-            raw_chunks = os.getenv(
-                "A2A_STREAM_TEST_CHUNKS",
-                "Test chunk 1|Test chunk 2|Test chunk 3",
-            )
-            chunk_candidates = [
-                chunk.strip() for chunk in raw_chunks.split("|") if chunk.strip()
-            ]
-            chunk_values = chunk_candidates or [
-                "Test chunk 1",
-                "Test chunk 2",
-                "Test chunk 3",
-            ]
-
-            if task_id is None:
-                raise ValueError('Streaming execution requires a task_id')
-            if context_id is None:
-                raise ValueError('Streaming execution requires a context_id')
-
-            chunk_counter = 0
-            for chunk_text in chunk_values:
-                await asyncio.sleep(delay_seconds)
-                accumulated_text += chunk_text
-                message = Message(
-                    role=Role.agent,
-                    message_id=stream_message_id,
-                    parts=[TextPart(text=chunk_text)],
-                    task_id=task_id,
-                    context_id=context_id,
-                )
-                status = TaskStatus(
-                    state=TaskState.working,
-                    message=message,
-                )
-                event = TaskStatusUpdateEvent(
-                    task_id=task_id,
-                    context_id=context_id,
-                    status=status,
-                    final=False,
-                )
-                await event_queue.enqueue_event(event)
-                await asyncio.sleep(0)
-                chunk_counter += 1
-                if os.getenv("A2A_STREAM_DEBUG", "").lower() == "true":
-                    print(
-                        f"[ArxivExecutor] emitted test chunk #{chunk_counter}: {repr(chunk_text[:40])}...",
-                        flush=True,
-                    )
-
-            final_message = Message(
-                role=Role.agent,
-                message_id=stream_message_id,
-                parts=[TextPart(text=accumulated_text)],
-                task_id=task_id,
-                context_id=context_id,
-            )
-            final_status = TaskStatus(
-                state=TaskState.completed,
-                message=final_message,
-            )
-            final_event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=final_status,
-                final=True,
-            )
-            await event_queue.enqueue_event(final_event)
-            if os.getenv("A2A_STREAM_DEBUG", "").lower() == "true":
-                print("[ArxivExecutor] emitted final event", flush=True)
-            return
-
-        chunk_counter = 0
         async for chunk in self.agent.invoke(context):
             if isinstance(chunk, list):
                 # Non-streaming payload (data or text packaged in list form)
@@ -1088,12 +1011,6 @@ class ArxivAgentExecutor(AgentExecutor):
             )
             await event_queue.enqueue_event(event)
             await asyncio.sleep(0)
-            chunk_counter += 1
-            if os.getenv("A2A_STREAM_DEBUG", "").lower() == "true":
-                print(
-                    f"[ArxivExecutor] emitted chunk #{chunk_counter}: {repr(chunk_text[:40])}...",
-                    flush=True,
-                )
 
         if streamed:
             final_message = None
@@ -1113,8 +1030,6 @@ class ArxivAgentExecutor(AgentExecutor):
                 final=True,
             )
             await event_queue.enqueue_event(final_event)
-            if os.getenv("A2A_STREAM_DEBUG", "").lower() == "true":
-                print("[ArxivExecutor] emitted final event", flush=True)
             return
 
         if buffered_payload is None:

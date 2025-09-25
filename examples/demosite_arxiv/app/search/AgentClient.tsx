@@ -268,9 +268,6 @@ const MessageList = observer(function MessageList({
     <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
       <div className="space-y-4">
         { messages.map((m, idx) => {
-          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-            console.debug('[A2A stream] render message', idx, m.role, m.content)
-          }
 
           const content =
             m.role === 'assistant'
@@ -818,26 +815,11 @@ export default observer(function AgentClient() {
         let index = store.messages.findIndex(m => m.id === assistantMsgId)
         if (index === -1) index = assistantIndex
         if (index < 0 || index >= store.messages.length) {
-          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-            console.debug('[A2A stream] skip update (invalid index)', {
-              assistantIndex,
-              resolvedIndex: index,
-              messagesLength: store.messages.length,
-            })
-          }
           return
         }
 
         const target = store.messages[index]
         if (!target || target.role !== 'assistant') {
-          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-            console.debug('[A2A stream] skip update (no target)', {
-              assistantIndex,
-              resolvedIndex: index,
-              messagesLength: store.messages.length,
-              target,
-            })
-          }
           return
         }
 
@@ -858,12 +840,6 @@ export default observer(function AgentClient() {
           content: finalContent,
         }
 
-        if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-          console.debug('[A2A stream] updated assistant message', {
-            isFinal,
-            nextContentLength: finalContent.length,
-          })
-        }
       })
 
       if (isFinal) {
@@ -887,9 +863,6 @@ export default observer(function AgentClient() {
         .map((part: A2APart) => part.text)
         .join('')
       if (!textParts) return
-      if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-        console.debug('[A2A stream] parts chunk', { text: textParts, isFinal })
-      }
       updateAssistantContent(textParts, isFinal)
     }
 
@@ -916,24 +889,15 @@ export default observer(function AgentClient() {
           appendFromUnknown(result.message?.parts) ||
           appendFromUnknown(result.status?.message?.parts)
         if (appended) {
-          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-            console.debug('[A2A stream] appended from structured result', { result, isFinal })
-          }
           return
         }
       }
 
       if (typeof payload.text === 'string' && payload.text) {
-        if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-          console.debug('[A2A stream] text chunk', { text: payload.text, isFinal })
-        }
         updateAssistantContent(payload.text, isFinal)
         return
       }
 
-      if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
-        console.debug('[A2A stream] unhandled payload', { payload })
-      }
     }
 
     try {

@@ -229,8 +229,6 @@ def send(
     # 5. Process streaming response
     response_text = ""
     thinking_open = False
-    debug_stream = os.getenv("A2A_STREAM_DEBUG", "").lower() == "true"
-    chunk_counter = 0
     try:
         for chunk in _client.models.generate_content_stream(
             model=MODEL_GEMINI, contents=contents, config=config
@@ -265,12 +263,6 @@ def send(
                                     yield "\n</think>\n\n"
                                     thinking_open = False
                                 response_text += p_text
-                                if debug_stream:
-                                    chunk_counter += 1
-                                    print(
-                                        f"[Gemini stream] chunk #{chunk_counter}: {len(p_text)} chars",
-                                        flush=True,
-                                    )
                             yield p_text
                             break
 
