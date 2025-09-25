@@ -7,7 +7,7 @@ export const fetchCache = 'force-no-store'
 
 export async function POST(req: NextRequest) {
     try {
-        const a2aBaseUrl = process.env.A2A_API_URL || 'http://localhost:8083'
+        const a2aBaseUrl = process.env.A2A_API_URL || 'http://localhost:8082'
         const incomingContentType = req.headers.get('content-type') || 'application/json'
         const acceptHeader = req.headers.get('accept') || 'application/json'
         const rawBody = await req.text()

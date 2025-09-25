@@ -377,7 +377,15 @@ const MessageList = observer(function MessageList({
   )
 })
 
-export default observer(function AgentClient() {
+type AgentClientProps = {
+  a2aEndpoint?: string
+  sessionStorageKey?: string
+}
+
+export default observer(function AgentClient({
+  a2aEndpoint = '/api/agent/a2a',
+  sessionStorageKey = 'agent-sessions',
+}: AgentClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -417,9 +425,9 @@ export default observer(function AgentClient() {
   }
 
   // Session management functions
-  const loadSessions = (): SessionItem[] => {
+  const loadSessions = useCallback((): SessionItem[] => {
     try {
-      const stored = localStorage.getItem('agent-sessions')
+      const stored = localStorage.getItem(sessionStorageKey)
       if (!stored) return []
       const sessions = JSON.parse(stored) as SessionItem[]
       // Sort by touched_at descending (most recent first)
@@ -427,15 +435,15 @@ export default observer(function AgentClient() {
     } catch {
       return []
     }
-  }
+  }, [sessionStorageKey])
 
-  const saveSessions = (sessions: SessionItem[]) => {
+  const saveSessions = useCallback((sessions: SessionItem[]) => {
     try {
-      localStorage.setItem('agent-sessions', JSON.stringify(sessions))
+      localStorage.setItem(sessionStorageKey, JSON.stringify(sessions))
     } catch {
       // Ignore storage errors
     }
-  }
+  }, [sessionStorageKey])
 
   const addOrUpdateSession = useCallback((sessionId: string, name?: string) => {
     const now = Date.now()
@@ -463,14 +471,14 @@ export default observer(function AgentClient() {
       store.sessions.sort((a, b) => b.touched_at - a.touched_at)
     })
     saveSessions(store.sessions)
-  }, [store])
+  }, [store, saveSessions])
 
   // Initialize sessions from localStorage
   useEffect(() => {
     runInAction(() => {
       store.sessions = loadSessions()
     })
-  }, [store])
+  }, [store, loadSessions])
 
   // Unified session handling: load session and restore chat history
   const loadSession = useCallback(async (sessionId: string) => {
@@ -579,7 +587,7 @@ export default observer(function AgentClient() {
         setTopicHashInUrl('')
       }
     }
-  }, [store, router, loadSession])
+  }, [store, router, loadSession, saveSessions])
 
   // Initialize session ID from URL or generate new one
   useEffect(() => {
@@ -922,7 +930,7 @@ export default observer(function AgentClient() {
       }
 
       // Call a2a endpoint via our API route (transparent proxy)
-      const resp = await fetch('/api/agent/a2a', {
+      const resp = await fetch(a2aEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import Image from 'next/image'
+import Link from 'next/link'
 import AgentClient from './search/AgentClient'
 
 export const metadata: Metadata = {
@@ -30,29 +31,43 @@ export default function HomePage() {
 
       <div className="relative container mx-auto px-4 py-10">
         <div className="mb-8">
-          {/* Logo and Title Section */ }
-          <div className="flex items-center gap-6">
-            {/* Custom Logo Image */ }
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <Image
-                  src="/Sky-Logo-icon-only.webp"
-                  alt="Research Assistant Logo"
-                  width={ 64 }
-                  height={ 64 }
-                  className="w-16 h-16 object-contain"
-                />
-              </div>
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  <Image
+                    src="/Sky-Logo-icon-only.webp"
+                    alt="Research Assistant Logo"
+                    width={ 64 }
+                    height={ 64 }
+                    className="w-16 h-16 object-contain"
+                  />
+                </div>
 
-              {/* Title and Description */ }
-              <div className="flex flex-col">
-                <h1 className="text-4xl font-bold bg-gradient-to-r from-cyan-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
-                  Research Assistant
-                </h1>
-                <p className="text-lg text-muted-foreground mt-1">
-                  Advanced AI-powered arXiv paper analysis
-                </p>
+                <div className="flex flex-col">
+                  <h1 className="text-4xl font-bold bg-gradient-to-r from-cyan-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
+                    Research Assistant
+                  </h1>
+                  <p className="text-lg text-muted-foreground mt-1">
+                    Advanced AI-powered arXiv paper analysis
+                  </p>
+                </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <Link
+                href="/"
+                className="px-3 py-1.5 rounded-full border border-cyan-400/60 bg-cyan-500/10 text-cyan-100 shadow-lg shadow-cyan-500/20"
+              >
+                arXiv Agent
+              </Link>
+              <Link
+                href="/pubmed"
+                className="px-3 py-1.5 rounded-full border border-transparent text-muted-foreground hover:border-emerald-400/40 hover:text-emerald-200 transition"
+              >
+                PubMed Agent
+              </Link>
             </div>
           </div>
         </div>
