@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
 import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -54,6 +54,27 @@ const toA2AParts = (value: unknown): A2APart[] | null => {
   if (!Array.isArray(value)) return null
   const filtered = value.filter(isA2APartValue)
   return filtered.length > 0 ? filtered : null
+}
+
+const defaultMarkdownText = (children: ReactNode): string => {
+  if (Array.isArray(children)) {
+    return (children as unknown[]).join('')
+  }
+  return ((children as unknown as string | undefined)?.toString() || '')
+}
+
+const robustMarkdownText = (children: ReactNode): string => {
+  return Children.toArray(children)
+    .map(child => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return robustMarkdownText(child.props.children)
+      }
+      return ''
+    })
+    .join('')
 }
 
 type A2AResponse = {
@@ -244,11 +265,19 @@ const MessageList = observer(function MessageList({
   messages,
   endRef,
   scrollContainerRef,
+  markdownExtractionMode = 'default',
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
   scrollContainerRef: React.RefObject<HTMLDivElement>,
+  markdownExtractionMode?: 'default' | 'robust',
 }) {
+  const extractMarkdownText = useCallback((children: ReactNode): string => {
+    return markdownExtractionMode === 'robust'
+      ? robustMarkdownText(children)
+      : defaultMarkdownText(children)
+  }, [markdownExtractionMode])
+
   const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
     const cleaned = raw.replace(/Change topic to:[^\n\r]*/gi, '').trim()
     const hash = extractPaperHash(cleaned)
@@ -292,15 +321,11 @@ const MessageList = observer(function MessageList({
                             </a>
                           ),
                           p: ({ children, ...props }) => {
-                            const raw = Array.isArray(children)
-                              ? (children as unknown[]).join('')
-                              : ((children as unknown as string | undefined)?.toString() || '')
+                            const raw = extractMarkdownText(children)
                             return renderParagraph(raw, props)
                           },
                           li: ({ children, ...props }) => {
-                            const text = Array.isArray(children)
-                              ? (children as unknown[]).join('')
-                              : ((children as unknown as string | undefined)?.toString() || '')
+                            const text = extractMarkdownText(children)
                             const hash = extractPaperHash(text)
                             if (text.includes('Hash:') && hash) {
                               const ThumbnailWrapper = () => {
@@ -388,6 +413,8 @@ export default observer(function AgentClient({
 }: AgentClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const isPubMed = a2aEndpoint.includes('/pubmed/')
+  const markdownExtractionMode = isPubMed ? 'robust' : 'default'
 
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
@@ -1080,6 +1107,7 @@ export default observer(function AgentClient({
               messages={ store.messages }
               endRef={ endRef }
               scrollContainerRef={ scrollContainerRef }
+              markdownExtractionMode={ markdownExtractionMode }
             />
 
             {/* Enhanced input area */ }
@@ -1089,7 +1117,7 @@ export default observer(function AgentClient({
                 <textarea
                   value={ store.input }
                   onChange={ (e) => (store.input = e.target.value) }
-                  placeholder={ `Ask me anything about arXiv papers...` }
+                  placeholder={ isPubMed ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...' }
                   className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
                   rows={ 3 }
                   onKeyDown={ (e) => {
