@@ -55,7 +55,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = "1.0.0"
+CACHE_VERSION = "1.0.4"
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -333,6 +333,7 @@ def pack_resp_for_agent(res):
         pmcid = item.get("pmcid")
         paper_id = pmid or pmcid or f"pubmed:{item['id']}"
         agent_row = {
+            "title": item.get("title"),
             "paper_id": paper_id,
             "authors": [],
             "url": item.get("url"),
