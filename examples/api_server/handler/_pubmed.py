@@ -3,13 +3,22 @@ import asyncio
 import json
 from datetime import date, datetime
 from typing import Literal, Optional
+from uuid import uuid4
 
 from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
-from a2a.types import Part, TextPart
+from a2a.types import (
+    Message,
+    Part,
+    Role,
+    TaskState,
+    TaskStatus,
+    TaskStatusUpdateEvent,
+    TextPart,
+)
 from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -645,13 +654,95 @@ class PubMedAgentExecutor(AgentExecutor):
         self.agent = PubMedAgent()
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
-        all_chunks = []
+        streamed = False
+        buffered_payload = None
+        task_id = context.task_id
+        context_id = context.context_id
+        stream_message_id = str(uuid4())
+        accumulated_text = ""
+
         async for chunk in self.agent.invoke(context):
-            all_chunks.append(chunk)
-        if all_chunks and isinstance(all_chunks[0], list):
-            combined_text = all_chunks[0][0].get("text", "") if all_chunks[0] else ""
-        else:
-            combined_text = "".join(all_chunks)
+            if isinstance(chunk, list):
+                buffered_payload = chunk
+                continue
+
+            if chunk is None:
+                continue
+
+            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
+            if not chunk_text:
+                continue
+
+            if task_id is None:
+                raise ValueError("Streaming execution requires a task_id")
+            if context_id is None:
+                raise ValueError("Streaming execution requires a context_id")
+
+            streamed = True
+            accumulated_text += chunk_text
+            message = Message(
+                role=Role.agent,
+                message_id=stream_message_id,
+                parts=[TextPart(text=chunk_text)],
+                task_id=task_id,
+                context_id=context_id,
+            )
+            status = TaskStatus(
+                state=TaskState.working,
+                message=message,
+            )
+            event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=status,
+                final=False,
+            )
+            await event_queue.enqueue_event(event)
+            await asyncio.sleep(0)
+
+        if streamed:
+            final_message = None
+            if accumulated_text:
+                final_message = Message(
+                    role=Role.agent,
+                    message_id=stream_message_id,
+                    parts=[TextPart(text=accumulated_text)],
+                    task_id=task_id,
+                    context_id=context_id,
+                )
+            final_status = TaskStatus(state=TaskState.completed, message=final_message)
+            final_event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=final_status,
+                final=True,
+            )
+            await event_queue.enqueue_event(final_event)
+            return
+
+        if buffered_payload is None:
+            return
+
+        text_segments = []
+        for entry in buffered_payload:
+            if isinstance(entry, dict):
+                text_value = entry.get("text")
+                if text_value:
+                    text_segments.append(text_value)
+                    continue
+                data_value = entry.get("data")
+                if data_value is not None:
+                    text_segments.append(json.dumps(data_value))
+                    continue
+            elif isinstance(entry, str):
+                text_segments.append(entry)
+            else:
+                text_segments.append(str(entry))
+
+        combined_text = "".join(text_segments)
+        if not combined_text and buffered_payload:
+            combined_text = ""
+
         part = Part(root=TextPart(kind="text", text=combined_text))
         message = new_agent_parts_message([part])
         await event_queue.enqueue_event(message)

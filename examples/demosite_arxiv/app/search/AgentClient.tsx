@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
+import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -26,14 +27,48 @@ type A2APart = {
   text: string
 }
 
+type PartContainer = {
+  parts?: unknown
+}
+
+interface StreamResultPayload extends PartContainer {
+  final?: boolean
+  message?: PartContainer
+  status?: {
+    message?: PartContainer
+  }
+}
+
+interface StreamPayload {
+  result?: StreamResultPayload
+  text?: unknown
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const isA2APartValue = (value: unknown): value is A2APart =>
+  isRecord(value) && value.kind === 'text' && typeof value.text === 'string'
+
+const toA2AParts = (value: unknown): A2APart[] | null => {
+  if (!Array.isArray(value)) return null
+  const filtered = value.filter(isA2APartValue)
+  return filtered.length > 0 ? filtered : null
+}
+
 type A2AResponse = {
   id: string
   jsonrpc: string
   result: {
-    kind: 'message'
-    messageId: string
-    parts: A2APart[]
-    role: 'agent'
+    parts?: A2APart[]
+    message?: {
+      parts?: A2APart[]
+    }
+    status?: {
+      message?: {
+        parts?: A2APart[]
+      }
+    }
   }
 }
 
@@ -128,15 +163,6 @@ function extractPaperHash(content: string): string | null {
   return hashMatch[1];
 }
 
-// Extract topic from "Change topic to:" format
-function extractTopicFromContent(content: string): string | null {
-  // Look for "Change topic to: topic" pattern
-  const topicMatch = content.match(/Change topic to:\s*([^\n\r]+)/i);
-  if (!topicMatch) return null;
-
-  return topicMatch[1].trim();
-}
-
 // SessionList component
 const SessionList = observer(function SessionList({
   sessions,
@@ -218,86 +244,61 @@ const MessageList = observer(function MessageList({
   messages,
   endRef,
   scrollContainerRef,
-  onTopicUpdate
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
   scrollContainerRef: React.RefObject<HTMLDivElement>,
-  onTopicUpdate?: (topic: string) => void
 }) {
+  const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
+    const cleaned = raw.replace(/Change topic to:[^\n\r]*/gi, '').trim()
+    const hash = extractPaperHash(cleaned)
+    if (cleaned.includes('Hash:') && hash) {
+      return (
+        <div>
+          <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+        </div>
+      )
+    }
+
+    if (!cleaned) return null
+    return <p { ...props }>{ cleaned }</p>
+  }, [])
+
   return (
     <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
       <div className="space-y-4">
-        { messages.map((m, idx) => (
-          <div id={ `msg-${idx + 1}` } key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
-            {/* Avatar */ }
-            <div
-              className={ `flex-shrink-0 cursor-pointer` }
-              onClick={ () => { setMidHashInUrl(String(idx + 1)) } }
-              title="Copy link to this message"
-            >
-              <Avatar
-                variant={ m.role === 'user' ? 'user' : 'agent' }
-                size="md"
-                className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
-              />
-            </div>
+        { messages.map((m, idx) => {
+          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+            console.debug('[A2A stream] render message', idx, m.role, m.content)
+          }
 
-            {/* Message bubble */ }
-            <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
-              <div className={ `
-                px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border
-                ${m.role === 'user'
-                  ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
-                  : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'
-                }
-              ` }>
-                { m.role === 'assistant' ? (
-                  m.content === 'Processing...' ? (
+          const content =
+            m.role === 'assistant'
+              ? m.content === 'Processing...'
+                ? (
                     <div className="flex items-center gap-2">
                       <div className="flex space-x-1">
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce"></div>
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } }></div>
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } }></div>
+                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" />
+                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
+                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                       </div>
                       <span className="text-sm text-cyan-100">Processing...</span>
                     </div>
-                  ) : (
+                  )
+                : (
                     <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
                       <ReactMarkdown
-                        components={ {
+                        components={{
                           a: ({ href, children, ...props }) => (
                             <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
                               { children }
                             </a>
                           ),
                           p: ({ children, ...props }) => {
-                            const text = Array.isArray(children)
+                            const raw = Array.isArray(children)
                               ? (children as unknown[]).join('')
                               : ((children as unknown as string | undefined)?.toString() || '')
-
-                            // Check for topic change
-                            const topic = extractTopicFromContent(text)
-                            if (topic && onTopicUpdate) {
-                              onTopicUpdate(topic)
-                              // Don't render this paragraph if it's a topic change
-                              return null
-                            }
-
-                            // Check for paper hash
-                            const hash = extractPaperHash(text)
-                            if (text.includes('Hash:') && hash) {
-                              return (
-                                <div>
-                                  <ScrollableThumbnails
-                                    hash={ hash }
-                                    paperTitle={ 'Paper Preview' }
-                                    maxThumbnails={ 8 }
-                                  />
-                                </div>
-                              )
-                            }
-                            return <p { ...props }>{ children }</p>
+                            return renderParagraph(raw, props)
                           },
                           li: ({ children, ...props }) => {
                             const text = Array.isArray(children)
@@ -311,10 +312,7 @@ const MessageList = observer(function MessageList({
                                   const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`
                                   const firstThumbnail = new window.Image()
                                   firstThumbnail.onload = () => {
-                                    if (
-                                      firstThumbnail.naturalWidth > 10 &&
-                                      firstThumbnail.naturalHeight > 10
-                                    ) {
+                                    if (firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
                                       setHasThumbnails(true)
                                     } else {
                                       setHasThumbnails(false)
@@ -335,45 +333,52 @@ const MessageList = observer(function MessageList({
                                     </div>
                                   )
                                 }
-                                return (
-                                  <ScrollableThumbnails
-                                    hash={ hash }
-                                    paperTitle={ 'Paper Preview' }
-                                    maxThumbnails={ 8 }
-                                  />
-                                )
+                                return <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
                               }
                               return <ThumbnailWrapper />
                             }
                             return <li { ...props }>{ children }</li>
                           },
-                        } }
+                        }}
                       >
                         { m.content }
                       </ReactMarkdown>
                     </div>
                   )
-                ) : (
-                  <div className="whitespace-pre-wrap text-orange-100">
-                    { m.content }
-                  </div>
-                ) }
+              : <div className="whitespace-pre-wrap text-orange-100">{ m.content }</div>
+
+          return (
+            <div id={ `msg-${idx + 1}` } key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
+              <div
+                className="flex-shrink-0 cursor-pointer"
+                onClick={ () => { setMidHashInUrl(String(idx + 1)) } }
+                title="Copy link to this message"
+              >
+                <Avatar
+                  variant={ m.role === 'user' ? 'user' : 'agent' }
+                  size="md"
+                  className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
+                />
               </div>
 
-              {/* Timestamp */ }
-              <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
-                { new Date().toLocaleTimeString() }
+              <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
+                <div className={ `px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border ${m.role === 'user'
+                  ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
+                  : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'}` }>
+                  { content }
+                </div>
+                <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
+                  { new Date().toLocaleTimeString() }
+                </div>
               </div>
             </div>
-          </div>
-        )) }
+          )
+        }) }
       </div>
-
-      {/* Scroll anchor - outside space-y wrapper to avoid margins */ }
       <div ref={ endRef } className="m-0 p-0 h-0" />
-    </div >
-  );
-});
+    </div>
+  )
+})
 
 export default observer(function AgentClient() {
   const router = useRouter()
@@ -385,8 +390,10 @@ export default observer(function AgentClient() {
     loading: false,
     sessionId: null as string | null,
     sessions: [] as SessionItem[],
+    historyLoading: false,
   }))
 
+  const lastLoadedSessionRef = useRef<string | null>(null)
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -437,49 +444,49 @@ export default observer(function AgentClient() {
     const now = Date.now()
     const existingIndex = store.sessions.findIndex(s => s.id === sessionId)
 
-    if (existingIndex >= 0) {
-      // Update existing session
-      store.sessions[existingIndex].touched_at = now
-      if (name) {
-        store.sessions[existingIndex].name = name
+    runInAction(() => {
+      if (existingIndex >= 0) {
+        store.sessions[existingIndex].touched_at = now
+        if (name) {
+          store.sessions[existingIndex].name = name
+        }
+      } else {
+        const newSession: SessionItem = {
+          id: sessionId,
+          name: name || '',
+          touched_at: now
+        }
+        store.sessions.unshift(newSession)
       }
-    } else {
-      // Add new session
-      const newSession: SessionItem = {
-        id: sessionId,
-        name: name || '',
-        touched_at: now
+
+      if (store.sessions.length > 50) {
+        store.sessions = store.sessions.slice(0, 50)
       }
-      store.sessions.unshift(newSession)
-    }
 
-    // Keep only last 50 sessions
-    if (store.sessions.length > 50) {
-      store.sessions = store.sessions.slice(0, 50)
-    }
-
-    // Sort by touched_at descending
-    store.sessions.sort((a, b) => b.touched_at - a.touched_at)
+      store.sessions.sort((a, b) => b.touched_at - a.touched_at)
+    })
     saveSessions(store.sessions)
   }, [store])
 
   // Initialize sessions from localStorage
   useEffect(() => {
-    store.sessions = loadSessions()
+    runInAction(() => {
+      store.sessions = loadSessions()
+    })
   }, [store])
 
   // Unified session handling: load session and restore chat history
   const loadSession = useCallback(async (sessionId: string) => {
     if (!isValidUuid(sessionId)) return
 
-    // Set session ID and add to session list
-    store.sessionId = sessionId
+    lastLoadedSessionRef.current = sessionId
+    runInAction(() => {
+      store.sessionId = sessionId
+      store.historyLoading = true
+      store.messages = []
+    })
     addOrUpdateSession(sessionId)
 
-    // Clear current messages
-    store.messages = []
-
-    // Try to restore chat history from server
     try {
       const resp = await fetch(`/api/session/${sessionId}`)
       if (resp.ok) {
@@ -489,7 +496,6 @@ export default observer(function AgentClient() {
         }
         const history = Array.isArray(data.history) ? data.history : []
 
-        // Restore messages from history
         const restored: ChatMessage[] = []
         for (const h of history) {
           const u = (h.user_message || '').trim()
@@ -497,36 +503,48 @@ export default observer(function AgentClient() {
           if (u) restored.push({ id: createId(), role: 'user', content: u })
           if (a) restored.push({ id: createId(), role: 'assistant', content: a })
         }
-        store.messages = restored
 
-        // If server returned a topic, reflect it in hash
-        if (typeof data.session?.topic === 'string' && data.session.topic) {
-          setTopicHashInUrl(data.session.topic)
-        }
+        runInAction(() => {
+          if (store.historyLoading) {
+            store.messages = restored
+            if (typeof data.session?.topic === 'string' && data.session.topic) {
+              setTopicHashInUrl(data.session.topic)
+            }
+          }
+        })
       }
     } catch {
-      // Ignore restore errors, session will start empty
+      runInAction(() => {
+        if (store.historyLoading) {
+          store.messages = []
+        }
+      })
+    } finally {
+      runInAction(() => {
+        store.historyLoading = false
+      })
     }
   }, [store, addOrUpdateSession])
 
   const selectSession = (sessionId: string) => {
-    // Use unified session loading logic
     loadSession(sessionId)
 
     // Clear input and loading state
-    store.input = ''
-    store.loading = false
+    runInAction(() => {
+      store.input = ''
+      store.loading = false
+    })
 
-    // Update URL
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
     router.replace(url.pathname + url.search, { scroll: false })
-    // Keep existing topic hash (no change here)
   }
 
   const deleteSession = useCallback((sessionId: string) => {
     // Remove from sessions list
-    store.sessions = store.sessions.filter(s => s.id !== sessionId)
+    runInAction(() => {
+      store.sessions = store.sessions.filter(s => s.id !== sessionId)
+    })
     saveSessions(store.sessions)
 
     // If this was the current session, select the most recently used one or create new
@@ -542,27 +560,25 @@ export default observer(function AgentClient() {
         loadSession(mostRecentSession.id)
 
         // Clear input and loading state
-        store.input = ''
-        store.loading = false
+        runInAction(() => {
+          store.input = ''
+          store.loading = false
+        })
 
         // Update URL
         const url = new URL(window.location.href)
         url.searchParams.set('sid', mostRecentSession.id)
         router.replace(url.pathname + url.search, { scroll: false })
       } else {
-        // No recent sessions, create a new one
         const newSessionId = generateUuid()
         loadSession(newSessionId)
-
-        // Clear input and loading state
-        store.input = ''
-        store.loading = false
-
-        // Update URL
+        runInAction(() => {
+          store.input = ''
+          store.loading = false
+        })
         const url = new URL(window.location.href)
         url.searchParams.set('sid', newSessionId)
         router.replace(url.pathname + url.search, { scroll: false })
-        // Clear topic hash when creating a brand new session
         setTopicHashInUrl('')
       }
     }
@@ -572,18 +588,19 @@ export default observer(function AgentClient() {
   useEffect(() => {
     const urlSessionId = searchParams.get('sid')
     if (urlSessionId && isValidUuid(urlSessionId)) {
-      // Use URL session ID
-      loadSession(urlSessionId)
-    } else if (!store.sessionId) {
-      // Generate new UUID if no valid session ID from URL
+      if (lastLoadedSessionRef.current !== urlSessionId) {
+        lastLoadedSessionRef.current = urlSessionId
+        loadSession(urlSessionId)
+      }
+    } else if (!store.sessionId && !lastLoadedSessionRef.current) {
       const newSessionId = generateUuid()
+      lastLoadedSessionRef.current = newSessionId
       loadSession(newSessionId)
-      // Update URL with new session ID
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
       router.replace(url.pathname + url.search, { scroll: false })
     }
-  }, [searchParams, store, router, loadSession])
+  }, [searchParams, store.sessionId, router, loadSession])
 
   // Update URL when session ID changes
   useEffect(() => {
@@ -743,8 +760,10 @@ export default observer(function AgentClient() {
     loadSession(newSessionId)
 
     // Clear input and loading state
-    store.input = ''
-    store.loading = false
+    runInAction(() => {
+      store.input = ''
+      store.loading = false
+    })
 
     // Update URL with new session ID
     const url = new URL(window.location.href)
@@ -765,9 +784,12 @@ export default observer(function AgentClient() {
     const text = store.input.trim()
     if (!text || store.loading) return
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
-    store.messages.push(userMsg)
-    store.input = ''
-    store.loading = true
+    runInAction(() => {
+      store.historyLoading = false
+      store.messages.push(userMsg)
+      store.input = ''
+      store.loading = true
+    })
 
     // Update session touched_at when sending message
     if (store.sessionId) {
@@ -780,14 +802,145 @@ export default observer(function AgentClient() {
       role: 'assistant',
       content: 'Processing...',
     }
-    store.messages.push(assistantMsg)
-    const assistantIndex = store.messages.length - 1
+    const assistantMsgId = assistantMsg.id
+    let assistantIndex = -1
+    runInAction(() => {
+      store.messages.push(assistantMsg)
+      assistantIndex = store.messages.length - 1
+    })
+
+    const updateAssistantContent = (incoming: string, isFinal: boolean) => {
+      if (!incoming) return
+
+      let finalContent = ''
+
+      runInAction(() => {
+        let index = store.messages.findIndex(m => m.id === assistantMsgId)
+        if (index === -1) index = assistantIndex
+        if (index < 0 || index >= store.messages.length) {
+          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+            console.debug('[A2A stream] skip update (invalid index)', {
+              assistantIndex,
+              resolvedIndex: index,
+              messagesLength: store.messages.length,
+            })
+          }
+          return
+        }
+
+        const target = store.messages[index]
+        if (!target || target.role !== 'assistant') {
+          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+            console.debug('[A2A stream] skip update (no target)', {
+              assistantIndex,
+              resolvedIndex: index,
+              messagesLength: store.messages.length,
+              target,
+            })
+          }
+          return
+        }
+
+        const current = target.content
+        let nextContent: string
+        if (isFinal || current === 'Processing...' || incoming.startsWith(current)) {
+          nextContent = incoming
+        } else {
+          nextContent = current + incoming
+        }
+
+        const sanitized = nextContent.replace(/Change topic to:[^\r\n]*/gi, '').trimStart()
+        finalContent = sanitized.length > 0 ? sanitized : nextContent
+
+        assistantIndex = index
+        store.messages[index] = {
+          ...target,
+          content: finalContent,
+        }
+
+        if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+          console.debug('[A2A stream] updated assistant message', {
+            isFinal,
+            nextContentLength: finalContent.length,
+          })
+        }
+      })
+
+      if (isFinal) {
+        const topicMatch = incoming.match(/Change topic to:\s*([^\r\n]+)/i)
+        if (topicMatch) {
+          const topic = topicMatch[1].trim()
+          if (topic) {
+            handleTopicUpdate(topic)
+          }
+        }
+      }
+    }
+
+
+
+
+    const appendTextFromParts = (parts: A2APart[], isFinal: boolean) => {
+      if (!parts || !parts.length) return
+      const textParts = parts
+        .filter((part: A2APart) => part.kind === 'text')
+        .map((part: A2APart) => part.text)
+        .join('')
+      if (!textParts) return
+      if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+        console.debug('[A2A stream] parts chunk', { text: textParts, isFinal })
+      }
+      updateAssistantContent(textParts, isFinal)
+    }
+
+    const applyParsedStreamingPayload = (parsed: unknown) => {
+      if (!parsed || !isRecord(parsed)) return
+
+      const payload = parsed as StreamPayload
+      const result = payload.result as StreamResultPayload | undefined
+      const isFinal = Boolean(result?.final)
+
+      const appendFromUnknown = (candidate: unknown): boolean => {
+        if (candidate === undefined || candidate === null) {
+          return false
+        }
+        const parts = toA2AParts(candidate)
+        if (!parts) return false
+        appendTextFromParts(parts, isFinal)
+        return true
+      }
+
+      if (result) {
+        const appended =
+          appendFromUnknown(result.parts) ||
+          appendFromUnknown(result.message?.parts) ||
+          appendFromUnknown(result.status?.message?.parts)
+        if (appended) {
+          if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+            console.debug('[A2A stream] appended from structured result', { result, isFinal })
+          }
+          return
+        }
+      }
+
+      if (typeof payload.text === 'string' && payload.text) {
+        if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+          console.debug('[A2A stream] text chunk', { text: payload.text, isFinal })
+        }
+        updateAssistantContent(payload.text, isFinal)
+        return
+      }
+
+      if (process.env.NEXT_PUBLIC_A2A_STREAM_DEBUG === 'true') {
+        console.debug('[A2A stream] unhandled payload', { payload })
+      }
+    }
 
     try {
       // Build full JSON-RPC body per A2A spec
       const jsonrpcRequest = {
         jsonrpc: '2.0',
-        method: 'message/send',
+        method: 'message/stream',
         params: {
           message: {
             kind: 'message',
@@ -807,7 +960,10 @@ export default observer(function AgentClient() {
       // Call a2a endpoint via our API route (transparent proxy)
       const resp = await fetch('/api/agent/a2a', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream, application/json',
+        },
         body: JSON.stringify(jsonrpcRequest),
       })
 
@@ -854,70 +1010,19 @@ export default observer(function AgentClient() {
                 try {
                   const parsed = JSON.parse(data)
 
-                  // Handle A2A JSON-RPC response format
-                  if (parsed.result?.parts) {
-                    const textParts = parsed.result.parts
-                      .filter((part: A2APart) => part.kind === 'text')
-                      .map((part: A2APart) => part.text)
-                      .join('')
-
-                    if (textParts) {
-                      store.messages[assistantIndex].content += textParts
-                    }
-                  }
-                  // Handle direct text response
-                  else if (parsed.text) {
-                    store.messages[assistantIndex].content += parsed.text
-                  }
-                  // Handle A2A streaming format with nested result
-                  else if (parsed.result?.message?.parts) {
-                    const textParts = parsed.result.message.parts
-                      .filter((part: A2APart) => part.kind === 'text')
-                      .map((part: A2APart) => part.text)
-                      .join('')
-
-                    if (textParts) {
-                      store.messages[assistantIndex].content += textParts
-                    }
-                  }
+                  applyParsedStreamingPayload(parsed)
                 } catch (error) {
                   console.warn('Failed to parse SSE data:', data, 'Error:', error)
                   // If it's not valid JSON, treat as plain text
                   if (data && typeof data === 'string') {
-                    store.messages[assistantIndex].content += data
+                    updateAssistantContent(data, false)
                   }
                 }
               } else if (trimmedLine.startsWith('{')) {
                 // JSON Lines format
                 try {
                   const parsed = JSON.parse(trimmedLine)
-
-                  // Handle A2A JSON-RPC response format
-                  if (parsed.result?.parts) {
-                    const textParts = parsed.result.parts
-                      .filter((part: A2APart) => part.kind === 'text')
-                      .map((part: A2APart) => part.text)
-                      .join('')
-
-                    if (textParts) {
-                      store.messages[assistantIndex].content += textParts
-                    }
-                  }
-                  // Handle direct text response
-                  else if (parsed.text) {
-                    store.messages[assistantIndex].content += parsed.text
-                  }
-                  // Handle A2A streaming format with nested result
-                  else if (parsed.result?.message?.parts) {
-                    const textParts = parsed.result.message.parts
-                      .filter((part: A2APart) => part.kind === 'text')
-                      .map((part: A2APart) => part.text)
-                      .join('')
-
-                    if (textParts) {
-                      store.messages[assistantIndex].content += textParts
-                    }
-                  }
+                  applyParsedStreamingPayload(parsed)
                 } catch (error) {
                   console.warn('Failed to parse JSON line:', trimmedLine, 'Error:', error)
                 }
@@ -931,23 +1036,34 @@ export default observer(function AgentClient() {
         // Handle non-streaming JSON response
         const responseData = await resp.json() as A2AResponse
 
-        if (responseData.result && responseData.result.parts) {
-          // Extract text content from A2A response
-          const textParts = responseData.result.parts
+        const result = responseData.result as StreamResultPayload | undefined
+        const extractText = (candidate: unknown): string | null => {
+          const parts = toA2AParts(candidate)
+          if (!parts) return null
+          return parts
             .filter((part: A2APart) => part.kind === 'text')
             .map((part: A2APart) => part.text)
             .join('')
-
-          store.messages[assistantIndex].content = textParts || 'No response received'
-        } else {
-          store.messages[assistantIndex].content = 'No response received'
         }
+
+        const textFromResult =
+          extractText(result?.parts) ??
+          extractText(result?.message?.parts) ??
+          extractText(result?.status?.message?.parts)
+
+        runInAction(() => {
+          store.messages[assistantIndex].content = textFromResult || 'No response received'
+        })
       }
 
     } catch (e) {
-      store.messages[assistantIndex].content = e instanceof Error ? e.message : 'Unknown error'
+      runInAction(() => {
+        store.messages[assistantIndex].content = e instanceof Error ? e.message : 'Unknown error'
+      })
     } finally {
-      store.loading = false
+      runInAction(() => {
+        store.loading = false
+      })
     }
   }
 
@@ -992,7 +1108,6 @@ export default observer(function AgentClient() {
               messages={ store.messages }
               endRef={ endRef }
               scrollContainerRef={ scrollContainerRef }
-              onTopicUpdate={ handleTopicUpdate }
             />
 
             {/* Enhanced input area */ }
