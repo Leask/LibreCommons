@@ -3,6 +3,7 @@ load_dotenv()
 
 import asyncio
 import handler
+from auth import setup_auth, AuthManager
 import os
 import signal
 import uvicorn
@@ -14,7 +15,7 @@ from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.tasks import InMemoryTaskStore
 from a2a.types import AgentCapabilities, AgentCard, AgentSkill
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Response
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastapi.responses import PlainTextResponse, JSONResponse
 from fastmcp import FastMCP
 from handler import ArxivAgentExecutor # type: ignore[import-untyped]
@@ -280,7 +281,7 @@ app = FastAPI(
     root_path="/api/v1"
 )
 
-
+auth_manager: AuthManager = setup_auth(app)
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
@@ -314,7 +315,7 @@ mcp_app = FastAPI(
 
 
 @app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["query", "arxiv", "paper", "search", "topic"], operation_id="query_arxiv_papers")
-async def query_arxiv(request: TextRequestArxiv):
+async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_manager.auth_dependency())):
     """
     Query arXiv papers by topic.
 
