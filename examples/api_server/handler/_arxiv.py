@@ -471,6 +471,13 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
+def fix_date_range(date_range) -> int:
+    date_range = str(date_range)
+    if len(date_range) == 8:
+        date_range = date_range[:6]
+    return int(date_range)
+
+
 def pack_resp_for_agent(res):
     # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
     # print(agent_resp)
@@ -498,7 +505,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print('🤖  Call from agent request.')
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
-
+    # fix date range
+    if config.date_range_start:
+        config.date_range_start = fix_date_range(config.date_range_start)
+    if config.date_range_end:
+        config.date_range_end = fix_date_range(config.date_range_end)
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
