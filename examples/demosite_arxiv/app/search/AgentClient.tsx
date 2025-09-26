@@ -1089,50 +1089,47 @@ export default observer(function AgentClient({
           </div>
 
           {/* Enhanced input area */}
-          <div className="border-t border-cyan-500/20 pt-4 mt-4">
-            <Tabs defaultValue="arxiv" onValueChange={(value) => store.activeAgent = value as 'arxiv' | 'pubmed'}>
-              <div className="relative">
-                <textarea
-                  value={store.input}
-                  onChange={(e) => (store.input = e.target.value)}
-                  placeholder={store.activeAgent === 'pubmed' ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...'}
-                  className="w-full min-h-[60px] max-h-[200px] pl-40 pr-12 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
-                  rows={3}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      send()
-                    }
-                  }}
-                  onInput={(e) => {
-                    const target = e.target as HTMLTextAreaElement
-                    target.style.height = 'auto'
-                    target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-                  }}
-                />
-                <div className="absolute left-3 bottom-3">
-                  <TabsList>
-                    <TabsTrigger value="arxiv">
-                      <FileText className="w-4 h-4 mr-2" />
-                      arXiv
-                    </TabsTrigger>
-                    <TabsTrigger value="pubmed">
-                      <HeartPulse className="w-4 h-4 mr-2" />
-                      PubMed
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-                <Button
-                  onClick={send}
-                  disabled={store.loading || !store.input.trim()}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-full h-10 w-10 flex items-center justify-center"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                  </svg>
-                </Button>
-              </div>
-            </Tabs>
+          <div className="relative w-full p-4 border border-[hsl(var(--custom-border-color))] rounded-xl mb-4">
+            <textarea
+              value={store.input}
+              onChange={(e) => (store.input = e.target.value)}
+              placeholder={store.activeAgent === 'pubmed' ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...'}
+              className="w-full bg-transparent border-none resize-none focus:outline-none focus:ring-0 text-sm placeholder:text-muted-foreground min-h-[80px] max-h-[200px] pb-12"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  send()
+                }
+              }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement
+                target.style.height = 'auto'
+                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+              }}
+            />
+            <div className="absolute bottom-2 left-2">
+              <Tabs defaultValue="arxiv" onValueChange={(value) => store.activeAgent = value as 'arxiv' | 'pubmed'}>
+                <TabsList>
+                  <TabsTrigger value="arxiv">
+                    <FileText className="w-4 h-4 mr-2" />
+                    arXiv
+                  </TabsTrigger>
+                  <TabsTrigger value="pubmed">
+                    <HeartPulse className="w-4 h-4 mr-2" />
+                    PubMed
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            <Button
+              onClick={send}
+              disabled={store.loading || !store.input.trim()}
+              className="absolute bottom-4 right-4 bg-[hsl(var(--custom-border-color))] hover:bg-[hsl(var(--custom-border-color))] text-black rounded-full h-10 w-10 flex items-center justify-center"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+              </svg>
+            </Button>
           </div>
         </div>
       </SidebarInset>

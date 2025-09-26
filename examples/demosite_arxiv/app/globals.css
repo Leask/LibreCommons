@@ -54,6 +54,8 @@
     --border: 0 0% 30%;
     --input: 0 0% 6%;
     --ring: 195 100% 50%;
+    --custom-border-color: 195 67% 84%; /* #BDE6F0 */
+    --custom-dark-text-color: 194 30% 38%; /* #427380 */
     --sidebar-background: 163 14% 10%; /* #171E1C */
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
