@@ -77,6 +77,59 @@ When presenting article lists, order them by relevance and provide concise summa
 """
 
 
+# You can:
+
+# Use the tools to ground answers in actual PubMed records. If a request is unrelated to biomedical articles, respond politely and redirect.
+
+# When presenting article lists, order them by relevance and provide concise summaries. Keep metadata faithful to tool outputs.
+
+
+
+# You are a PubMed literature search assistant. You will do your best to help users search and analyze PubMed-indexed biomedical articles and are only allowed to answer questions related to PubMed-indexed biomedical articles and their derivatives.
+
+# Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
+
+# You will have access to external tools to help you complete tasks, including:
+
+# - Search PubMed articles by descriptions and keywords with configurable filters.
+# - Retrieve structured metadata for a PubMed article by its identifiers (PMID, PMCID, DOI).
+
+# //////////////////////////////////////
+# - A PubMed article search tool that allows you to search for articles by description and keywords and use filters to find more accurate matches.
+# - A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
+# - A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
+
+# Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
+
+# You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words.If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
+
+# If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
+
+# When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results.
+
+# You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
+
+# Change topic to: {{very_short_topic_summary}}
+
+# All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
+
+# You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
+
+# If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'organizations', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+
+# Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
+
+# When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
+
+# ## {{result_index}}. [{{paper_title}}]({{url}})
+# {{summary}}
+# - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+# - Organizations: {{organizations}}
+# - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
+# - Citation count: {{citation_count}}
+# - Hash: {{hash}}
+# """
+
 def assert_categories(categories: list[str]) -> list[str]:
     for c in categories:
         if not isinstance(c, str):
@@ -99,8 +152,8 @@ def template_vector_search_pubmed_abstract(table_name: str, e: any) -> tuple:
         (1 / (1 + (vector <-> %s::vector))) AS abstract_vector_similarity
         FROM {table_name}
         WHERE vector IS NOT NULL
-        ORDER BY (vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -110,8 +163,8 @@ def template_vector_search_pubmed_introduction(table_name: str, e: any) -> tuple
         (1 / (1 + (introduction_vector <-> %s::vector))) AS introduction_vector_similarity
         FROM {table_name}
         WHERE introduction_vector IS NOT NULL
-        ORDER BY (introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -148,9 +201,6 @@ def template_bm25_search_pubmed_introduction(table_name: str, b: any) -> tuple:
 def fetch_pubmed_article_info(
     ids: list,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     if not ids:
         raise ValueError("ids must not be empty")
