@@ -562,7 +562,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
-    current_task_idx = 0
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
@@ -573,7 +572,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
@@ -582,9 +580,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "organizations": config.organizations,
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
-        }
-        )))
-        current_task_idx += 1
+        })))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
@@ -594,7 +590,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
@@ -604,7 +599,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
@@ -614,7 +608,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
