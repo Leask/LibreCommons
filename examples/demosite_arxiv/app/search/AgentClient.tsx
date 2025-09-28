@@ -3,7 +3,7 @@
 import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
 import { FileText, HeartPulse, Edit, Trash2, HelpCircle } from 'lucide-react'
-import { runInAction } from 'mobx'
+import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
@@ -233,10 +233,12 @@ const MessageList = observer(function MessageList({
   messages,
   endRef,
   markdownExtractionMode = 'default',
+  isLoading = false,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
   markdownExtractionMode?: 'default' | 'robust',
+  isLoading?: boolean,
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
@@ -259,9 +261,36 @@ const MessageList = observer(function MessageList({
     return <p { ...props }>{ cleaned }</p>
   }, [])
 
+  const showLoadingSkeleton = isLoading && messages.length === 0
+  const showLoadingBanner = isLoading && messages.length > 0
+
   return (
     <div className="px-4 space-y-4">
-      { messages.map((m, idx) => {
+      {showLoadingBanner && (
+        <div className="flex justify-center pt-2">
+          <div className="flex items-center gap-2 rounded-full bg-cyan-500/10 px-3 py-1 text-xs text-cyan-100">
+            <div className="h-2 w-2 rounded-full bg-cyan-300 animate-ping" />
+            <span>Refreshing conversation…</span>
+          </div>
+        </div>
+      )}
+
+      {showLoadingSkeleton
+        ? (
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={`skeleton-${index}`} className="flex gap-3">
+                <div className="h-8 w-8 rounded-full bg-cyan-500/20 animate-pulse" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-1/3 rounded bg-cyan-500/20 animate-pulse" />
+                  <div className="h-3 w-full rounded bg-cyan-500/10 animate-pulse" />
+                  <div className="h-3 w-2/3 rounded bg-cyan-500/10 animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+        : messages.map((m, idx) => {
 
           const content =
             m.role === 'assistant'
@@ -360,7 +389,8 @@ const MessageList = observer(function MessageList({
               </div>
             </div>
           )
-        }) }
+        })
+      }
       <div ref={ endRef } className="m-0 p-0 h-0" />
     </div>
   )
@@ -388,6 +418,7 @@ export default observer(function AgentClient({
     sessions: [] as SessionItem[],
     historyLoading: false,
     activeAgent: 'arxiv' as 'arxiv' | 'pubmed',
+    sessionCache: new Map<string, ChatMessage[]>(),
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -401,6 +432,23 @@ export default observer(function AgentClient({
   const lastLoadedSessionRef = useRef<string | null>(null)
   const expectedUrlSessionIdRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    const disposer = autorun(() => {
+      const sessionId = store.sessionId
+      if (!sessionId) return
+
+      const snapshot = store.messages.map(message => ({ ...message }))
+
+      runInAction(() => {
+        store.sessionCache.set(sessionId, snapshot)
+      })
+    })
+
+    return () => {
+      disposer()
+    }
+  }, [store])
 
   useEffect(() => {
     try {
@@ -529,7 +577,8 @@ export default observer(function AgentClient({
     runInAction(() => {
       store.sessionId = sessionId
       store.historyLoading = true
-      store.messages = []
+      const cached = store.sessionCache.get(sessionId)
+      store.messages = cached ? cached.map(message => ({ ...message })) : []
     })
     addOrUpdateSession(sessionId)
 
@@ -560,11 +609,6 @@ export default observer(function AgentClient({
         })
       }
     } catch {
-      runInAction(() => {
-        if (store.historyLoading) {
-          store.messages = []
-        }
-      })
     } finally {
       runInAction(() => {
         store.historyLoading = false
@@ -1145,7 +1189,18 @@ export default observer(function AgentClient({
 
   const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
   const activePresetQuestions = PRESET_QUESTIONS[store.activeAgent].slice(0, 3)
-  const showPresetQuestions = showWelcomeScreen && isInputFocused && store.input.trim().length === 0
+  const showPresetQuestions = showWelcomeScreen && store.input.trim().length === 0
+
+  useEffect(() => {
+    if (!showWelcomeScreen) return
+    const textarea = textareaRef.current
+    if (!textarea) return
+    const frame = requestAnimationFrame(() => {
+      textarea.focus()
+      setIsInputFocused(true)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [showWelcomeScreen])
 
   const handlePresetQuestionSelect = (question: string) => {
     if (store.loading) return
@@ -1447,7 +1502,7 @@ export default observer(function AgentClient({
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-6 backdrop-blur">
               <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
             </div>
-            <div className="flex flex-1 flex-col px-6 py-16">
+            <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
               <div className="w-full max-w-3xl space-y-6">
                 <div className="space-y-2 text-left">
                   <h1 className="text-4xl font-semibold text-cyan-100 md:text-5xl">Hello,</h1>
@@ -1536,6 +1591,7 @@ export default observer(function AgentClient({
                     messages={store.messages}
                     endRef={endRef}
                     markdownExtractionMode={markdownExtractionMode}
+                    isLoading={store.historyLoading}
                   />
                 </div>
               </div>
