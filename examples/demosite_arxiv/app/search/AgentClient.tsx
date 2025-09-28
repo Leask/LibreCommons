@@ -1487,14 +1487,14 @@ export default observer(function AgentClient({
                             <SidebarMenuAction
                               asChild
                               showOnHover
-                              className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                              className="text-red-400 hover:text-red-300"
                             >
                               <button
                                 type="button"
                                 onClick={(event) => event.stopPropagation()}
                                 aria-label={`Delete ${sessionLabel}`}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="h-4 w-4 hover:text-red-300" />
                               </button>
                             </SidebarMenuAction>
                           </PopoverTrigger>
