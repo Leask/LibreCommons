@@ -2,7 +2,7 @@
 
 import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { FileText, HeartPulse, Edit, Trash2 } from 'lucide-react'
+import { FileText, HeartPulse, Edit, Trash2, HelpCircle } from 'lucide-react'
 import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -105,6 +105,19 @@ const robustMarkdownText = (children: ReactNode): string => {
       return ''
     })
     .join('')
+}
+
+const PRESET_QUESTIONS: Record<'arxiv' | 'pubmed', string[]> = {
+  arxiv: [
+    'What are the latest arXiv papers on diffusion models?',
+    'Show me arXiv research on large language models for science.',
+    'Find arXiv papers about graph neural networks for chemistry.',
+  ],
+  pubmed: [
+    'Find PubMed studies about Alzheimer\'s disease biomarkers.',
+    'What are the latest PubMed trials on mRNA vaccines?',
+    'Show PubMed reviews on CRISPR gene editing safety.',
+  ],
 }
 
 type A2AResponse = {
@@ -387,6 +400,7 @@ export default observer(function AgentClient({
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
   const expectedUrlSessionIdRef = useRef<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     try {
@@ -829,9 +843,10 @@ export default observer(function AgentClient({
     }
   }, [store.sessionId, addOrUpdateSession])
 
-    const send = async () => {
+  const send = async (overrideText?: string) => {
     const a2aEndpoint = store.activeAgent === 'arxiv' ? '/api/agent/a2a' : '/api/pubmed/a2a'
-    const text = store.input.trim()
+    const rawText = overrideText ?? store.input
+    const text = rawText.trim()
     if (!text || store.loading) return
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     runInAction(() => {
@@ -905,9 +920,6 @@ export default observer(function AgentClient({
         }
       }
     }
-
-
-
 
     const appendTextFromParts = (parts: A2APart[], isFinal: boolean) => {
       if (!parts || !parts.length) return
@@ -1126,28 +1138,134 @@ export default observer(function AgentClient({
     setDraftSessionTitle(activeSessionTitle)
   }, [activeSessionTitle])
 
+  const placeholderText =
+    store.activeAgent === 'pubmed'
+      ? 'Ask me anything about PubMed literature...'
+      : 'Ask me anything about arXiv papers...'
+
+  const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
+  const activePresetQuestions = PRESET_QUESTIONS[store.activeAgent].slice(0, 3)
+  const showPresetQuestions = showWelcomeScreen && isInputFocused && store.input.trim().length === 0
+
+  const handlePresetQuestionSelect = (question: string) => {
+    if (store.loading) return
+    runInAction(() => {
+      store.input = question
+    })
+    textareaRef.current?.focus()
+    void send(question)
+  }
+
+  const renderInputArea = (variant: 'welcome' | 'chat') => {
+    const outerClass =
+      variant === 'chat'
+        ? 'sticky bottom-0 z-20 bg-[#171E1C]/95 p-4 backdrop-blur'
+        : 'w-full mt-8'
+
+    const widthClass =
+      variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
+
+    const borderClass = isInputFocused
+      ? 'border-[hsl(var(--custom-border-color))]'
+      : 'border-white/10'
+
+    const trimmedInput = store.input.trim()
+    const shouldShowPresets = variant === 'welcome' && showPresetQuestions
+
+    return (
+      <div className={outerClass}>
+        <div className={widthClass}>
+          <div
+            className={`relative w-full rounded-xl border ${borderClass} bg-[#101917]/60 shadow-lg shadow-black/10`}
+          >
+            <textarea
+              ref={textareaRef}
+              value={store.input}
+              onChange={(e) => (store.input = e.target.value)}
+              placeholder={placeholderText}
+              className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  void send()
+                }
+              }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement
+                target.style.height = 'auto'
+                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+              }}
+              onFocus={() => setIsInputFocused(true)}
+              onBlur={(event) => {
+                const related = event.relatedTarget as HTMLElement | null
+                if (related && event.currentTarget.contains(related)) {
+                  return
+                }
+                setIsInputFocused(false)
+              }}
+            />
+            <div className="absolute bottom-2 left-2">
+              <Tabs
+                value={store.activeAgent}
+                onValueChange={(value) => {
+                  store.activeAgent = value as 'arxiv' | 'pubmed'
+                  requestAnimationFrame(() => {
+                    textareaRef.current?.focus()
+                  })
+                }}
+              >
+                <TabsList>
+                  <TabsTrigger
+                    value="arxiv"
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    arXiv
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="pubmed"
+                  >
+                    <HeartPulse className="mr-2 h-4 w-4" />
+                    PubMed
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            <Button
+              onClick={() => { void send() }}
+              disabled={store.loading || trimmedInput.length === 0}
+              className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
+              aria-label="Send message"
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+              </svg>
+            </Button>
+          </div>
+          {shouldShowPresets && (
+            <div className="mt-4 space-y-2">
+              {activePresetQuestions.map((question, index) => (
+                <button
+                  key={`${store.activeAgent}-${index}`}
+                  type="button"
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
+                  onClick={() => handlePresetQuestionSelect(question)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-[#101917]/80 px-4 py-3 text-left text-sm text-cyan-100 transition hover:border-white/30 hover:bg-[#132321]"
+                >
+                  <HelpCircle className="h-4 w-4 text-cyan-300" />
+                  <span className="flex-1">{question}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
-      <style jsx>{`
-        .scrollbar-custom::-webkit-scrollbar {
-          width: 8px;
-        }
-        .scrollbar-custom::-webkit-scrollbar-track {
-          background: #101917;
-        }
-        .scrollbar-custom::-webkit-scrollbar-thumb {
-          background: #374151;
-          border-radius: 4px;
-        }
-        .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-          background: #4b5563;
-        }
-        /* Firefox */
-        .scrollbar-custom {
-          scrollbar-width: thin;
-          scrollbar-color: #374151 #101917;
-        }
-      `}</style>
       <Sidebar className="border-r border-white/10 bg-[#101917] text-cyan-50">
         <SidebarHeader className="">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
@@ -1324,146 +1442,107 @@ export default observer(function AgentClient({
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
-          <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
-          <div className="flex min-w-0 flex-col">
-            <div className="flex min-w-0 items-center gap-2">
-              {isEditingTitle ? (
-                <input
-                  ref={titleInputRef}
-                  value={draftSessionTitle}
-                  onChange={(event) => setDraftSessionTitle(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault()
-                      commitSessionTitle()
-                    } else if (event.key === 'Escape') {
-                      event.preventDefault()
-                      cancelSessionTitleEdit()
-                    }
-                  }}
-                  placeholder="Rename conversation"
-                  className="flex-1 min-w-0 border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
-                />
-              ) : (
-                <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
-                  {activeSessionTitle}
-                </span>
-              )}
-              {isEditingTitle ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs text-cyan-200 border border-transparent hover:border-white/30 hover:text-cyan-50 hover:bg-transparent"
-                    onClick={cancelSessionTitleEdit}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-7 px-2 text-xs bg-white/10 text-cyan-100 hover:bg-white/20"
-                    onClick={commitSessionTitle}
-                  >
-                    Save
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Edit conversation title"
-                  className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
-                  onClick={() => {
-                    if (isEditingTitle || !store.sessionId) return
-                    setDraftSessionTitle(activeSessionTitle)
-                    setIsEditingTitle(true)
-                  }}
-                  disabled={!store.sessionId || isEditingTitle}
-                >
-                  <Edit className="h-3.5 w-3.5" />
-                </Button>
-              )}
+        {showWelcomeScreen ? (
+          <div className="flex flex-1 min-h-0 flex-col">
+            <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-6 backdrop-blur">
+              <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
             </div>
-            <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
-          </div>
-        </header>
-        <div className="flex flex-1 min-h-0 flex-col">
-          <div
-            ref={scrollContainerRef}
-            className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
-          >
-            <div className="mx-auto w-full max-w-4xl">
-              <MessageList
-                messages={store.messages}
-                endRef={endRef}
-                markdownExtractionMode={markdownExtractionMode}
-              />
-            </div>
-          </div>
-          {/* input area */}
-          <div className="sticky bottom-0 z-20 bg-[#171E1C]/95 p-4 backdrop-blur">
-            <div className="mx-auto w-full max-w-4xl">
-              <div
-                className={`relative w-full rounded-xl border ${
-                  isInputFocused ? 'border-[hsl(var(--custom-border-color))]' : 'border-white/10'
-                } bg-[#101917]/60 shadow-lg shadow-black/10`}
-              >
-                <textarea
-                  value={store.input}
-                  onChange={(e) => (store.input = e.target.value)}
-                  placeholder={
-                    store.activeAgent === 'pubmed'
-                      ? 'Ask me anything about PubMed literature...'
-                      : 'Ask me anything about arXiv papers...'
-                  }
-                  className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      send()
-                    }
-                  }}
-                  onInput={(e) => {
-                    const target = e.target as HTMLTextAreaElement
-                    target.style.height = 'auto'
-                    target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-                  }}
-                  onFocus={() => setIsInputFocused(true)}
-                  onBlur={() => setIsInputFocused(false)}
-                />
-                <div className="absolute bottom-2 left-2">
-                  <Tabs value={store.activeAgent} onValueChange={(value) => (store.activeAgent = value as 'arxiv' | 'pubmed')}>
-                    <TabsList>
-                      <TabsTrigger value="arxiv">
-                        <FileText className="mr-2 h-4 w-4" />
-                        arXiv
-                      </TabsTrigger>
-                      <TabsTrigger value="pubmed">
-                        <HeartPulse className="mr-2 h-4 w-4" />
-                        PubMed
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
+            <div className="flex flex-1 flex-col px-6 py-16">
+              <div className="w-full max-w-3xl space-y-6">
+                <div className="space-y-2 text-left">
+                  <h1 className="text-4xl font-semibold text-cyan-100 md:text-5xl">Hello,</h1>
+                  <p className="text-xl text-cyan-300/80">What can I do for you today?</p>
                 </div>
-                {/* send button */}
-                <Button
-                  onClick={send}
-                  disabled={store.loading || !store.input.trim()}
-                  className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
-                  aria-label="Send message"
-                >
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
-                  </svg>
-                </Button>
+                {renderInputArea('welcome')}
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
+              <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
+              <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 items-center gap-2">
+                  {isEditingTitle ? (
+                    <input
+                      ref={titleInputRef}
+                      value={draftSessionTitle}
+                      onChange={(event) => setDraftSessionTitle(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          commitSessionTitle()
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault()
+                          cancelSessionTitleEdit()
+                        }
+                      }}
+                      placeholder="Rename conversation"
+                      className="flex-1 min-w-0 border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+                    />
+                  ) : (
+                    <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
+                      {activeSessionTitle}
+                    </span>
+                  )}
+                  {isEditingTitle ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-cyan-200 border border-transparent hover:border-white/30 hover:text-cyan-50 hover:bg-transparent"
+                        onClick={cancelSessionTitleEdit}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-7 px-2 text-xs bg-white/10 text-cyan-100 hover:bg-white/20"
+                        onClick={commitSessionTitle}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Edit conversation title"
+                      className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
+                      onClick={() => {
+                        if (isEditingTitle || !store.sessionId) return
+                        setDraftSessionTitle(activeSessionTitle)
+                        setIsEditingTitle(true)
+                      }}
+                      disabled={!store.sessionId || isEditingTitle}
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+                <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
+              </div>
+            </header>
+            <div className="flex flex-1 min-h-0 flex-col">
+              <div
+                ref={scrollContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
+              >
+                <div className="mx-auto w-full max-w-4xl">
+                  <MessageList
+                    messages={store.messages}
+                    endRef={endRef}
+                    markdownExtractionMode={markdownExtractionMode}
+                  />
+                </div>
+              </div>
+              {renderInputArea('chat')}
+            </div>
+          </>
+        )}
       </SidebarInset>
     </>
   )
