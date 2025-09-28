@@ -243,7 +243,8 @@ def template_bm25_search_pubmed_abstract(
         sql = f"""WITH cand AS (
                 SELECT id as article_id FROM ts_medpub
                 {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT abs.article_id AS id, paradedb.score(abs.article_id) AS abstract_bm25_score
+            ) SELECT abs.article_id AS id,
+            paradedb.score(abs.article_id) AS abstract_bm25_score
             FROM {table_name} AS abs JOIN cand USING (article_id)
             LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
             LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
@@ -251,7 +252,8 @@ def template_bm25_search_pubmed_abstract(
             ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
         values = [*filter_values, b, 0, SUB_QUERY_COUNT]
     else:
-        sql = f"""SELECT abs.article_id AS id, paradedb.score(abs.article_id) AS abstract_bm25_score
+        sql = f"""SELECT abs.article_id AS id,
+        paradedb.score(abs.article_id) AS abstract_bm25_score
             FROM {table_name} AS abs
             LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
             LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
