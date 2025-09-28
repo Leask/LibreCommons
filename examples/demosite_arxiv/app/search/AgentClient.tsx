@@ -200,12 +200,10 @@ function extractPaperHash(content: string): string | null {
 const MessageList = observer(function MessageList({
   messages,
   endRef,
-  scrollContainerRef,
   markdownExtractionMode = 'default',
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
-  scrollContainerRef: React.RefObject<HTMLDivElement>,
   markdownExtractionMode?: 'default' | 'robust',
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
@@ -230,9 +228,8 @@ const MessageList = observer(function MessageList({
   }, [])
 
   return (
-    <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
-      <div className="space-y-4">
-        { messages.map((m, idx) => {
+    <div className="px-4 space-y-4">
+      { messages.map((m, idx) => {
 
           const content =
             m.role === 'assistant'
@@ -332,7 +329,6 @@ const MessageList = observer(function MessageList({
             </div>
           )
         }) }
-      </div>
       <div ref={ endRef } className="m-0 p-0 h-0" />
     </div>
   )
@@ -1021,6 +1017,26 @@ export default observer(function AgentClient({
 
   return (
     <>
+      <style jsx>{`
+        .scrollbar-custom::-webkit-scrollbar {
+          width: 8px;
+        }
+        .scrollbar-custom::-webkit-scrollbar-track {
+          background: #171E1C;
+        }
+        .scrollbar-custom::-webkit-scrollbar-thumb {
+          background: #374151;
+          border-radius: 4px;
+        }
+        .scrollbar-custom::-webkit-scrollbar-thumb:hover {
+          background: #4B5563;
+        }
+        /* Firefox */
+        .scrollbar-custom {
+          scrollbar-width: thin;
+          scrollbar-color: #374151 #171E1C;
+        }
+      `}</style>
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
@@ -1078,58 +1094,60 @@ export default observer(function AgentClient({
         </SidebarContent>
       </Sidebar>
       <SidebarInset>
-        <div className="flex flex-col h-full pt-4 bg-[#171E1C]">
-          <div className="flex-grow overflow-y-auto">
+        <div className="relative h-full bg-[#171E1C]">
+          {/* Message list with padding bottom to avoid overlap with input area */}
+          <div ref={scrollContainerRef} className="absolute inset-0 pt-4 mb-40 scroll-pb-24 overflow-y-auto scrollbar-custom">
             <MessageList
               messages={store.messages}
               endRef={endRef}
-              scrollContainerRef={scrollContainerRef}
               markdownExtractionMode={markdownExtractionMode}
             />
           </div>
 
-          {/* Enhanced input area */}
-          <div className="relative w-full p-4 border border-[hsl(var(--custom-border-color))] rounded-xl mb-4">
-            <textarea
-              value={store.input}
-              onChange={(e) => (store.input = e.target.value)}
-              placeholder={store.activeAgent === 'pubmed' ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...'}
-              className="w-full bg-transparent border-none resize-none focus:outline-none focus:ring-0 text-sm placeholder:text-muted-foreground min-h-[80px] max-h-[200px] pb-12"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  send()
-                }
-              }}
-              onInput={(e) => {
-                const target = e.target as HTMLTextAreaElement
-                target.style.height = 'auto'
-                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-              }}
-            />
-            <div className="absolute bottom-2 left-2">
-              <Tabs defaultValue="arxiv" onValueChange={(value) => store.activeAgent = value as 'arxiv' | 'pubmed'}>
-                <TabsList>
-                  <TabsTrigger value="arxiv">
-                    <FileText className="w-4 h-4 mr-2" />
-                    arXiv
-                  </TabsTrigger>
-                  <TabsTrigger value="pubmed">
-                    <HeartPulse className="w-4 h-4 mr-2" />
-                    PubMed
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+          {/* Fixed input area at bottom */}
+          <div className="absolute bottom-0 left-0 right-0 p-4 bg-[#171E1C] mb-2">
+            <div className="relative w-full border border-[hsl(var(--custom-border-color))] rounded-xl">
+              <textarea
+                value={store.input}
+                onChange={(e) => (store.input = e.target.value)}
+                placeholder={store.activeAgent === 'pubmed' ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...'}
+                className="w-full bg-transparent border-none resize-none focus:outline-none focus:ring-0 text-sm placeholder:text-muted-foreground min-h-[80px] max-h-[200px] p-4 pb-12"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    send()
+                  }
+                }}
+                onInput={(e) => {
+                  const target = e.target as HTMLTextAreaElement
+                  target.style.height = 'auto'
+                  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                }}
+              />
+              <div className="absolute bottom-2 left-2">
+                <Tabs defaultValue="arxiv" onValueChange={(value) => store.activeAgent = value as 'arxiv' | 'pubmed'}>
+                  <TabsList>
+                    <TabsTrigger value="arxiv">
+                      <FileText className="w-4 h-4 mr-2" />
+                      arXiv
+                    </TabsTrigger>
+                    <TabsTrigger value="pubmed">
+                      <HeartPulse className="w-4 h-4 mr-2" />
+                      PubMed
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+              <Button
+                onClick={send}
+                disabled={store.loading || !store.input.trim()}
+                className="absolute bottom-4 right-4 bg-[hsl(var(--custom-border-color))] hover:bg-[hsl(var(--custom-border-color))] text-black rounded-full h-10 w-10 flex items-center justify-center"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+                </svg>
+              </Button>
             </div>
-            <Button
-              onClick={send}
-              disabled={store.loading || !store.input.trim()}
-              className="absolute bottom-4 right-4 bg-[hsl(var(--custom-border-color))] hover:bg-[hsl(var(--custom-border-color))] text-black rounded-full h-10 w-10 flex items-center justify-center"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
-              </svg>
-            </Button>
           </div>
         </div>
       </SidebarInset>
