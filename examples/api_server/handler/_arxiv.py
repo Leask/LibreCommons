@@ -471,6 +471,13 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
+def fix_date_range(date_range) -> int:
+    date_range = str(date_range)
+    if len(date_range) == 8:
+        date_range = date_range[:6]
+    return int(date_range)
+
+
 def pack_resp_for_agent(res):
     # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
     # print(agent_resp)
@@ -498,7 +505,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print('🤖  Call from agent request.')
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
-
+    # fix date range
+    if config.date_range_start:
+        config.date_range_start = fix_date_range(config.date_range_start)
+    if config.date_range_end:
+        config.date_range_end = fix_date_range(config.date_range_end)
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -551,7 +562,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
-    current_task_idx = 0
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
@@ -562,7 +572,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
@@ -571,9 +580,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "organizations": config.organizations,
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
-        }
-        )))
-        current_task_idx += 1
+        })))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
@@ -583,7 +590,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
@@ -593,7 +599,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
@@ -603,7 +608,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             "date_range_start": config.date_range_start,
             "date_range_end": config.date_range_end
         })))
-        current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
