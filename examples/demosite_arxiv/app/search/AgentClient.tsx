@@ -7,6 +7,7 @@ import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import Image from 'next/image'
 import {
   Sidebar,
@@ -15,6 +16,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
+  SidebarFooter,
   SidebarInset,
   SidebarMenu,
   SidebarMenuAction,
@@ -23,6 +25,16 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Avatar } from '@/components/ui/avatar'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
@@ -346,6 +358,8 @@ type AgentClientProps = {
   sessionStorageKey?: string
 }
 
+const GEMINI_KEY_STORAGE_KEY = 'ii-commons-gemini-api-key'
+
 export default observer(function AgentClient({
   sessionStorageKey = 'all-agent-sessions',
 }: AgentClientProps) {
@@ -366,10 +380,23 @@ export default observer(function AgentClient({
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [draftSessionTitle, setDraftSessionTitle] = useState('')
   const [isInputFocused, setIsInputFocused] = useState(false)
+  const [isGeminiDialogOpen, setIsGeminiDialogOpen] = useState(false)
+  const [geminiApiKey, setGeminiApiKey] = useState('')
+  const [geminiApiKeyDraft, setGeminiApiKeyDraft] = useState('')
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
   const expectedUrlSessionIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    try {
+      const storedKey = localStorage.getItem(GEMINI_KEY_STORAGE_KEY)
+      if (storedKey) {
+        setGeminiApiKey(storedKey)
+        setGeminiApiKeyDraft(storedKey)
+      }
+    } catch { }
+  }, [])
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -394,6 +421,20 @@ export default observer(function AgentClient({
       return v.toString(16)
     })
   }
+
+  const handleSaveGeminiApiKey = useCallback(() => {
+    const nextKey = geminiApiKeyDraft.trim()
+    try {
+      if (nextKey) {
+        localStorage.setItem(GEMINI_KEY_STORAGE_KEY, nextKey)
+      } else {
+        localStorage.removeItem(GEMINI_KEY_STORAGE_KEY)
+      }
+    } catch { }
+    setGeminiApiKey(nextKey)
+    setGeminiApiKeyDraft(nextKey)
+    setIsGeminiDialogOpen(false)
+  }, [geminiApiKeyDraft])
 
   // Session management functions
   const loadSessions = useCallback((): SessionItem[] => {
@@ -1218,6 +1259,68 @@ export default observer(function AgentClient({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
+        <SidebarFooter>
+          <Dialog
+            open={ isGeminiDialogOpen }
+            onOpenChange={ (open) => {
+              setIsGeminiDialogOpen(open)
+              if (open) {
+                setGeminiApiKeyDraft(geminiApiKey)
+              }
+            } }
+          >
+            <DialogTrigger asChild>
+              <Button className="w-full justify-center bg-white/10  hover:bg-white/20">
+                Bing your own key
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="border border-white/10 bg-[#101917]">
+              <DialogHeader>
+                <DialogTitle>Bring your own key</DialogTitle>
+                <DialogDescription >
+                  Paste a Gemini API key. We store it locally in this browser.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-wide"
+                  htmlFor="gemini-api-key-input"
+                >
+                  Gemini API key
+                </label>
+                <Input
+                  id="gemini-api-key-input"
+                  type="password"
+                  value={ geminiApiKeyDraft }
+                  onChange={ (event) => setGeminiApiKeyDraft(event.target.value) }
+                  placeholder="Paste your Gemini API key"
+                  className="border-white/30 bg-[#171E1C]  focus-visible:ring-cyan-400"
+                />
+                <p className="text-xs">
+                  { geminiApiKey ? 'Key saved locally in this browser.' : 'Currently only Gemini keys are supported.' }
+                </p>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="border border-transparent text-cyan-100 hover:border-white/30 hover:bg-transparent hover:text-cyan-50"
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  type="button"
+                  onClick={ handleSaveGeminiApiKey }
+                  className="bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
+                >
+                  Save
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </SidebarFooter>
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
