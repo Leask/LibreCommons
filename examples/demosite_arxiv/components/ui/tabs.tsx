@@ -39,13 +39,13 @@ const TabsList = React.forwardRef<
     <TabsPrimitive.List
       ref={listRef}
       className={cn(
-        "relative inline-flex h-9 items-center justify-center rounded-md bg-[hsl(var(--custom-border-color))] p-1",
+        "relative inline-flex h-9 items-center justify-center rounded-md border border-[hsl(var(--custom-border-color)/0.35)] bg-[hsl(var(--custom-border-color)/0.12)] p-1",
         className
       )}
       {...props}
     >
       <div
-        className="absolute h-[calc(100%-0.5rem)] rounded-sm bg-white shadow border border-[hsl(var(--custom-dark-text-color))] transition-all duration-300 ease-in-out"
+        className="absolute h-[calc(100%-0.5rem)] rounded-sm border border-[hsl(var(--custom-border-color)/0.35)] bg-[hsl(var(--custom-border-color))] shadow-sm transition-all duration-300 ease-in-out"
         style={indicatorStyle}
       />
       {React.Children.map(children, (child) => {
