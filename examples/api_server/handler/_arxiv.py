@@ -215,7 +215,8 @@ def template_bm25_search_ts_arxiv_title(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM {table_name} WHERE {filter_sql}
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) AS title_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.title @@@ %s
@@ -245,7 +246,8 @@ def template_bm25_search_ts_arxiv_abstract(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM {table_name} WHERE {filter_sql}
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) as abstract_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.abstract @@@ %s
@@ -275,7 +277,8 @@ def template_bm25_search_ts_arxiv_introduction(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM ts_arxiv WHERE {filter_sql}
+                SELECT id FROM ts_arxiv
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.introduction_text @@@ %s
@@ -562,52 +565,40 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
+    search_filter_args = {
+        "categories": config.categories,
+        "organizations": config.organizations,
+        "date_range_start": config.date_range_start,
+        "date_range_end": config.date_range_end
+    }
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+        )))
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+        )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
+            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+        )))
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
+        )))
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
+            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
+        )))
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)

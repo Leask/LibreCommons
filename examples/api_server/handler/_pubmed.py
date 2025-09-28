@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from uuid import uuid4
 import re
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
+from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -55,7 +55,7 @@ INTRODUCTION_BM25_WEIGHT = 0.1
 ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
-CACHE_VERSION = "1.0.4"
+CACHE_VERSION = "1.0.5"
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -78,7 +78,7 @@ You should attempt to infer the user's intent by considering the context, even i
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specify date range, prioritize using the corresponding filter parameters in your search to refine the results.
+When users specif journal, date range, prioritize using the corresponding filter parameters in your search to refine the results.
 
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
@@ -112,22 +112,42 @@ def normalize_identifier(id_value: str, id_type: str) -> str:
     raise ValueError(f"Unsupported id_type: {id_type}")
 
 
+def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for j in journal or []:
+        if not isinstance(j, str):
+            raise ValueError(f"Journal must be a list[str]: {j}")
+        res[unaccent(j).lower()] = True
+    return list(res.keys())
+
+
 def build_pubmed_filter_sql(
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple[str, list]:
-    filters = ["COALESCE(ts_medpub.pub_date_year, 0) BETWEEN %s AND %s"]
-    values: list = [date_range_start, date_range_end]
-    return " AND ".join(filters), values
+    str_sql, values = [], []
+    journal = assert_journal(journal)
+    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
+        str_sql.append("COALESCE(ts_medpub.pub_date_year, 0) BETWEEN %s AND %s")
+        values.extend([date_range_start, date_range_end])
+    if journal:
+        str_sql.append(f"""({" OR ".join([
+            f"ts_medpub.journal ILIKE %s" for _ in journal
+        ])})""")
+        values.extend([f'%{o}%' for o in journal if o])
+    return " AND ".join(str_sql), values
 
 
 def template_vector_search_pubmed_abstract(
     table_name: str,
     e: any,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
@@ -139,7 +159,7 @@ def template_vector_search_pubmed_abstract(
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
         WHERE emb.vector IS NOT NULL
         AND emb.article_id = ts_medpub.id
-        AND {filter_sql}
+        {f"AND {filter_sql}" if filter_sql else ""}
         ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
     values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
@@ -148,10 +168,12 @@ def template_vector_search_pubmed_abstract(
 def template_vector_search_pubmed_introduction(
     table_name: str,
     e: any,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
@@ -163,7 +185,7 @@ def template_vector_search_pubmed_introduction(
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
         WHERE emb.introduction_vector IS NOT NULL
         AND emb.article_id = ts_medpub.id
-        AND {filter_sql}
+        {f"AND {filter_sql}" if filter_sql else ""}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
     values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
@@ -172,69 +194,106 @@ def template_vector_search_pubmed_introduction(
 def template_bm25_search_pubmed_title(
     table_name: str,
     b: any,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    sql = f"""WITH cand AS (
-            SELECT id as article_id FROM ts_medpub WHERE {filter_sql}
-        ) SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
-        FROM {table_name} AS art JOIN cand USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        WHERE art.title @@@ %s
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+            FROM {table_name} AS art JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE art.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+            FROM {table_name} AS art
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE art.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
 def template_bm25_search_pubmed_abstract(
     table_name: str,
     b: any,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    sql = f"""WITH cand AS (
-            SELECT id as article_id FROM ts_medpub WHERE {filter_sql}
-        ) SELECT abs.article_id AS id, paradedb.score(abs.article_id) AS abstract_bm25_score
-        FROM {table_name} AS abs JOIN cand USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        WHERE abs.abstract_text @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT abs.article_id AS id, paradedb.score(abs.article_id) AS abstract_bm25_score
+            FROM {table_name} AS abs JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE abs.abstract_text @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT abs.article_id AS id, paradedb.score(abs.article_id) AS abstract_bm25_score
+            FROM {table_name} AS abs
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE abs.abstract_text @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
 def template_bm25_search_pubmed_introduction(
     table_name: str,
     b: any,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    sql = f"""WITH cand AS (
-            SELECT id as article_id FROM ts_medpub WHERE {filter_sql}
-        ) SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
-        FROM {table_name} AS intro JOIN cand USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        WHERE intro.introduction_text @@@ %s
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
+            FROM {table_name} AS intro JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE intro.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT intro.article_id AS id,
+            paradedb.score(intro.article_id) AS introduction_bm25_score
+            FROM {table_name} AS intro
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE intro.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
@@ -372,6 +431,7 @@ class QueryConfigurationPubMed(BaseModel):
     introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
     date_weight: float = DATE_WEIGHT
+    journal: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
     refresh: bool = False
@@ -386,6 +446,7 @@ class QueryConfigurationPubMed(BaseModel):
                 "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
                 "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
                 "date_weight": DATE_WEIGHT,
+                "journal": ["The Lancet"],
                 "date_range_start": 201901,
                 "date_range_end": 202412,
                 "refresh": False,
@@ -516,6 +577,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
     search_filter_args = {
+        "journal": config.journal,
         "date_range_start": config.date_range_start,
         "date_range_end": config.date_range_end,
     }
@@ -543,13 +605,15 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             print("[DEBUG] Scheduling abstract embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_pubmed_abstract,
-            PUBMED_ABSTRACT_EMBED_TABLE, is_arxiv=True, ext_args=search_filter_args)))
+            PUBMED_ABSTRACT_EMBED_TABLE, is_arxiv=True,
+            ext_args=search_filter_args)))
     if config.introduction_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
             print("[DEBUG] Scheduling introduction embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_pubmed_introduction,
-            PUBMED_SECTION_EMBED_TABLE, is_arxiv=True, ext_args=search_filter_args)))
+            PUBMED_SECTION_EMBED_TABLE, is_arxiv=True,
+            ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)
         for rs in task_results:
@@ -909,6 +973,7 @@ async def query_pubmed_tool(
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
     date_weight: float = DATE_WEIGHT,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
     f"""
@@ -929,6 +994,7 @@ Args:
     - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
+    - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
     - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
@@ -957,6 +1023,7 @@ Example 2:
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
+    - journal: ["The Lancet"]
     """.strip()
 
     # Create config object
@@ -968,6 +1035,7 @@ Example 2:
         abstract_vector_weight=abstract_vector_weight,
         introduction_vector_weight=introduction_vector_weight,
         date_weight=date_weight,
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
