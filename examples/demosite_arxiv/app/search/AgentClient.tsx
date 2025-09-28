@@ -364,7 +364,11 @@ export default observer(function AgentClient({
     activeAgent: 'arxiv' as 'arxiv' | 'pubmed',
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
+  const [isEditingTitle, setIsEditingTitle] = useState(false)
+  const [draftSessionTitle, setDraftSessionTitle] = useState('')
+  const [isInputFocused, setIsInputFocused] = useState(false)
 
+  const titleInputRef = useRef<HTMLInputElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
@@ -1029,6 +1033,40 @@ export default observer(function AgentClient({
       ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
       : 'Ready when you are'
 
+  useEffect(() => {
+    if (!isEditingTitle) {
+      setDraftSessionTitle(activeSessionTitle)
+    }
+  }, [activeSessionTitle, isEditingTitle])
+
+  useEffect(() => {
+    if (isEditingTitle && titleInputRef.current) {
+      titleInputRef.current.focus()
+      titleInputRef.current.select()
+    }
+  }, [isEditingTitle])
+
+  const commitSessionTitle = useCallback(() => {
+    const trimmed = draftSessionTitle.trim()
+    if (!store.sessionId) {
+      setIsEditingTitle(false)
+      return
+    }
+
+    if (trimmed && trimmed !== activeSession?.name?.trim()) {
+      handleTopicUpdate(trimmed)
+    }
+
+    const nextTitle = trimmed || activeSessionTitle
+    setDraftSessionTitle(nextTitle)
+    setIsEditingTitle(false)
+  }, [activeSession?.name, activeSessionTitle, draftSessionTitle, handleTopicUpdate, store.sessionId])
+
+  const cancelSessionTitleEdit = useCallback(() => {
+    setIsEditingTitle(false)
+    setDraftSessionTitle(activeSessionTitle)
+  }, [activeSessionTitle])
+
   return (
     <>
       <style jsx>{`
@@ -1168,7 +1206,67 @@ export default observer(function AgentClient({
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold text-cyan-100">{activeSessionTitle}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              {isEditingTitle ? (
+                <input
+                  ref={titleInputRef}
+                  value={draftSessionTitle}
+                  onChange={(event) => setDraftSessionTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      commitSessionTitle()
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      cancelSessionTitleEdit()
+                    }
+                  }}
+                  placeholder="Rename conversation"
+                  className="flex-1 min-w-0 border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+                />
+              ) : (
+                <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
+                  {activeSessionTitle}
+                </span>
+              )}
+              {isEditingTitle ? (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs text-cyan-200 border border-transparent hover:border-white/30 hover:text-cyan-50 hover:bg-transparent"
+                    onClick={cancelSessionTitleEdit}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 px-2 text-xs bg-white/10 text-cyan-100 hover:bg-white/20"
+                    onClick={commitSessionTitle}
+                  >
+                    Save
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Edit conversation title"
+                  className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
+                  onClick={() => {
+                    if (isEditingTitle || !store.sessionId) return
+                    setDraftSessionTitle(activeSessionTitle)
+                    setIsEditingTitle(true)
+                  }}
+                  disabled={!store.sessionId || isEditingTitle}
+                >
+                  <Edit className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
             <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
           </div>
         </header>
@@ -1177,60 +1275,70 @@ export default observer(function AgentClient({
             ref={scrollContainerRef}
             className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
           >
-            <MessageList
-              messages={store.messages}
-              endRef={endRef}
-              markdownExtractionMode={markdownExtractionMode}
-            />
+            <div className="mx-auto w-full max-w-4xl">
+              <MessageList
+                messages={store.messages}
+                endRef={endRef}
+                markdownExtractionMode={markdownExtractionMode}
+              />
+            </div>
           </div>
           {/* input area */}
           <div className="sticky bottom-0 z-20 bg-[#171E1C]/95 p-4 backdrop-blur">
-            <div className="relative w-full rounded-xl border border-[hsl(var(--custom-border-color))] bg-[#101917]/60 shadow-lg shadow-black/10">
-              <textarea
-                value={store.input}
-                onChange={(e) => (store.input = e.target.value)}
-                placeholder={
-                  store.activeAgent === 'pubmed'
-                    ? 'Ask me anything about PubMed literature...'
-                    : 'Ask me anything about arXiv papers...'
-                }
-                className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    send()
-                  }
-                }}
-                onInput={(e) => {
-                  const target = e.target as HTMLTextAreaElement
-                  target.style.height = 'auto'
-                  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-                }}
-              />
-              <div className="absolute bottom-2 left-2">
-                <Tabs value={store.activeAgent} onValueChange={(value) => (store.activeAgent = value as 'arxiv' | 'pubmed')}>
-                  <TabsList>
-                    <TabsTrigger value="arxiv">
-                      <FileText className="mr-2 h-4 w-4" />
-                      arXiv
-                    </TabsTrigger>
-                    <TabsTrigger value="pubmed">
-                      <HeartPulse className="mr-2 h-4 w-4" />
-                      PubMed
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
-              <Button
-                onClick={send}
-                disabled={store.loading || !store.input.trim()}
-                className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
-                aria-label="Send message"
+            <div className="mx-auto w-full max-w-4xl">
+              <div
+                className={`relative w-full rounded-xl border ${
+                  isInputFocused ? 'border-[hsl(var(--custom-border-color))]' : 'border-white/10'
+                } bg-[#101917]/60 shadow-lg shadow-black/10`}
               >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
-                </svg>
-              </Button>
+                <textarea
+                  value={store.input}
+                  onChange={(e) => (store.input = e.target.value)}
+                  placeholder={
+                    store.activeAgent === 'pubmed'
+                      ? 'Ask me anything about PubMed literature...'
+                      : 'Ask me anything about arXiv papers...'
+                  }
+                  className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      send()
+                    }
+                  }}
+                  onInput={(e) => {
+                    const target = e.target as HTMLTextAreaElement
+                    target.style.height = 'auto'
+                    target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                  }}
+                  onFocus={() => setIsInputFocused(true)}
+                  onBlur={() => setIsInputFocused(false)}
+                />
+                <div className="absolute bottom-2 left-2">
+                  <Tabs value={store.activeAgent} onValueChange={(value) => (store.activeAgent = value as 'arxiv' | 'pubmed')}>
+                    <TabsList>
+                      <TabsTrigger value="arxiv">
+                        <FileText className="mr-2 h-4 w-4" />
+                        arXiv
+                      </TabsTrigger>
+                      <TabsTrigger value="pubmed">
+                        <HeartPulse className="mr-2 h-4 w-4" />
+                        PubMed
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </div>
+                <Button
+                  onClick={send}
+                  disabled={store.loading || !store.input.trim()}
+                  className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
+                  aria-label="Send message"
+                >
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+                  </svg>
+                </Button>
+              </div>
             </div>
           </div>
         </div>
