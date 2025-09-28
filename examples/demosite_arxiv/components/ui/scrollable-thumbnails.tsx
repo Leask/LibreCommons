@@ -29,7 +29,7 @@ export function ScrollableThumbnails({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const thumbnailUrls = generateThumbnailUrls(hash).slice(0, maxThumbnails);
+    const thumbnailUrls = generateThumbnailUrls(hash, maxThumbnails);
     const initialThumbnails = thumbnailUrls.map(url => ({
       url,
       loaded: false,
