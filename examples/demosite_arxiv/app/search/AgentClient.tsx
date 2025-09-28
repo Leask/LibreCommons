@@ -12,7 +12,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -370,6 +369,7 @@ export default observer(function AgentClient({
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
+  const expectedUrlSessionIdRef = useRef<string | null>(null)
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -528,6 +528,7 @@ export default observer(function AgentClient({
 
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
+    expectedUrlSessionIdRef.current = sessionId
     router.replace(url.pathname + url.search, { scroll: false })
   }
 
@@ -556,6 +557,7 @@ export default observer(function AgentClient({
 
         const url = new URL(window.location.href)
         url.searchParams.set('sid', mostRecentSession.id)
+        expectedUrlSessionIdRef.current = mostRecentSession.id
         router.replace(url.pathname + url.search, { scroll: false })
       } else {
         const newSessionId = generateUuid()
@@ -568,6 +570,7 @@ export default observer(function AgentClient({
 
         const url = new URL(window.location.href)
         url.searchParams.set('sid', newSessionId)
+        expectedUrlSessionIdRef.current = newSessionId
         router.replace(url.pathname + url.search, { scroll: false })
         setTopicHashInUrl('')
       }
@@ -577,17 +580,30 @@ export default observer(function AgentClient({
   // Initialize session ID from URL or generate new one
   useEffect(() => {
     const urlSessionId = searchParams.get('sid')
+
+    if (expectedUrlSessionIdRef.current && urlSessionId !== expectedUrlSessionIdRef.current) {
+      return
+    }
+
+    if (expectedUrlSessionIdRef.current && urlSessionId === expectedUrlSessionIdRef.current) {
+      expectedUrlSessionIdRef.current = null
+    }
+
     if (urlSessionId && isValidUuid(urlSessionId)) {
       if (lastLoadedSessionRef.current !== urlSessionId) {
         lastLoadedSessionRef.current = urlSessionId
         loadSession(urlSessionId)
       }
-    } else if (!store.sessionId && !lastLoadedSessionRef.current) {
+      return
+    }
+
+    if (!store.sessionId && !lastLoadedSessionRef.current) {
       const newSessionId = generateUuid()
       lastLoadedSessionRef.current = newSessionId
       loadSession(newSessionId)
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
+      expectedUrlSessionIdRef.current = newSessionId
       router.replace(url.pathname + url.search, { scroll: false })
     }
   }, [searchParams, store.sessionId, router, loadSession])
@@ -599,6 +615,7 @@ export default observer(function AgentClient({
       const currentSid = url.searchParams.get('sid')
       if (currentSid !== store.sessionId) {
         url.searchParams.set('sid', store.sessionId)
+        expectedUrlSessionIdRef.current = store.sessionId
         router.replace(url.pathname + url.search, { scroll: false })
       }
     }
@@ -758,6 +775,7 @@ export default observer(function AgentClient({
     // Update URL with new session ID
     const url = new URL(window.location.href)
     url.searchParams.set('sid', newSessionId)
+    expectedUrlSessionIdRef.current = newSessionId
     router.replace(url.pathname + url.search, { scroll: false })
   }
 
@@ -1328,6 +1346,7 @@ export default observer(function AgentClient({
                     </TabsList>
                   </Tabs>
                 </div>
+                {/* send button */}
                 <Button
                   onClick={send}
                   disabled={store.loading || !store.input.trim()}
