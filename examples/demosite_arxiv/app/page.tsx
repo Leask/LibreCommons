@@ -9,12 +9,8 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#171E1C]">
-      <div className="relative container mx-auto px-4">
-        <SidebarProvider>
-          <AgentClient />
-        </SidebarProvider>
-      </div>
-    </div>
+    <SidebarProvider className="min-h-screen bg-[#171E1C]">
+      <AgentClient />
+    </SidebarProvider>
   )
 }

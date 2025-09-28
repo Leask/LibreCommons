@@ -11,12 +11,20 @@ import Image from 'next/image'
 import {
   Sidebar,
   SidebarContent,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
-  SidebarMenuItem,
+  SidebarMenuAction,
   SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarTrigger,
 } from '@/components/ui/sidebar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Avatar } from '@/components/ui/avatar'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import ReactMarkdown from 'react-markdown'
@@ -346,8 +354,6 @@ export default observer(function AgentClient({
   const searchParams = useSearchParams()
   const markdownExtractionMode = 'robust' // Use robust for both
 
-  const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null)
-
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
     input: '',
@@ -357,6 +363,7 @@ export default observer(function AgentClient({
     historyLoading: false,
     activeAgent: 'arxiv' as 'arxiv' | 'pubmed',
   }))
+  const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
 
   const lastLoadedSessionRef = useRef<string | null>(null)
   // Validate UUID format
@@ -521,41 +528,40 @@ export default observer(function AgentClient({
   }
 
   const deleteSession = useCallback((sessionId: string) => {
+    let updatedSessions: SessionItem[] = []
+
     // Remove from sessions list
     runInAction(() => {
       store.sessions = store.sessions.filter(s => s.id !== sessionId)
+      updatedSessions = store.sessions.slice()
     })
-    saveSessions(store.sessions)
+    saveSessions(updatedSessions)
 
     // If this was the current session, select the most recently used one or create new
     if (store.sessionId === sessionId) {
-      // Sort remaining sessions to find the most recent one
-      const remainingSessions = store.sessions.filter(s => s.id !== sessionId)
-      remainingSessions.sort((a, b) => b.touched_at - a.touched_at)
-
+      const remainingSessions = [...updatedSessions].sort((a, b) => b.touched_at - a.touched_at)
       const mostRecentSession = remainingSessions.length > 0 ? remainingSessions[0] : null
 
       if (mostRecentSession) {
-        // Select the most recently used session
         loadSession(mostRecentSession.id)
 
-        // Clear input and loading state
         runInAction(() => {
           store.input = ''
           store.loading = false
         })
 
-        // Update URL
         const url = new URL(window.location.href)
         url.searchParams.set('sid', mostRecentSession.id)
         router.replace(url.pathname + url.search, { scroll: false })
       } else {
         const newSessionId = generateUuid()
         loadSession(newSessionId)
+
         runInAction(() => {
           store.input = ''
           store.loading = false
         })
+
         const url = new URL(window.location.href)
         url.searchParams.set('sid', newSessionId)
         router.replace(url.pathname + url.search, { scroll: false })
@@ -1015,6 +1021,14 @@ export default observer(function AgentClient({
     }
   }
 
+  const activeSession = store.sessions.find((session) => session.id === store.sessionId)
+  const activeSessionTitle =
+    activeSession?.name?.trim() || (store.sessionId ? `Chat ${store.sessionId.slice(0, 4)}` : 'New conversation')
+  const messageStatusLabel =
+    store.messages.length > 0
+      ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
+      : 'Ready when you are'
+
   return (
     <>
       <style jsx>{`
@@ -1022,96 +1036,165 @@ export default observer(function AgentClient({
           width: 8px;
         }
         .scrollbar-custom::-webkit-scrollbar-track {
-          background: #171E1C;
+          background: #101917;
         }
         .scrollbar-custom::-webkit-scrollbar-thumb {
           background: #374151;
           border-radius: 4px;
         }
         .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-          background: #4B5563;
+          background: #4b5563;
         }
         /* Firefox */
         .scrollbar-custom {
           scrollbar-width: thin;
-          scrollbar-color: #374151 #171E1C;
+          scrollbar-color: #374151 #101917;
         }
       `}</style>
-      <Sidebar>
-        <SidebarHeader>
-          <div className="flex items-center gap-2 p-2">
+      <Sidebar className="border-r border-white/10 bg-[#101917] text-cyan-50">
+        <SidebarHeader className="">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={32} height={32} />
-            <span className="text-lg font-semibold">II-Agent</span>
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold tracking-tight text-white">II-Agent</span>
+              <span className="text-xs text-white/70">Research assistant</span>
+            </div>
           </div>
+          <Button
+            onClick={startNewConversation}
+            className="w-full justify-center gap-2 bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
+          >
+            <Edit className="h-4 w-4" />
+            New Chat
+          </Button>
         </SidebarHeader>
         <SidebarContent>
-          <div className="p-2">
-            <Button
-              onClick={startNewConversation}
-              className="w-full justify-start text-black"
-              style={{ backgroundColor: '#BDE6F0' }}
-            >
-              <Edit className="w-4 h-4 mr-2" />
-              New Chat
-            </Button>
-          </div>
-          <SidebarMenu>
-            {store.sessions.map((session) => (
-              <SidebarMenuItem
-                key={session.id}
-                onMouseEnter={() => setHoveredSessionId(session.id)}
-                onMouseLeave={() => setHoveredSessionId(null)}
-              >
-                <SidebarMenuButton
-                  onClick={() => selectSession(session.id)}
-                  isActive={store.sessionId === session.id}
-                  className="truncate justify-between"
-                >
-                  <span className="flex-grow">{session.name || `Chat ${session.id.slice(0, 4)}`}</span>
-                  {hoveredSessionId === session.id && (
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteSession(session.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.stopPropagation();
-                          deleteSession(session.id);
-                        }
-                      }}
-                      className="p-1 rounded-md hover:bg-red-500/20 text-red-400 flex-shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </div>
-                  )}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
+          <SidebarGroup>
+            <SidebarGroupLabel>Recent conversations</SidebarGroupLabel>
+            <SidebarGroupContent>
+              {store.sessions.length > 0 ? (
+                <SidebarMenu>
+                  {store.sessions.map((session) => {
+                    const sessionLabel = session.name || `Chat ${session.id.slice(0, 4)}`
+                    return (
+                      <SidebarMenuItem key={session.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={store.sessionId === session.id}
+                          tooltip={sessionLabel}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => selectSession(session.id)}
+                            className="flex w-full items-center gap-2"
+                          >
+                            <span className="flex-1 truncate">{sessionLabel}</span>
+                          </button>
+                        </SidebarMenuButton>
+                        <Popover
+                          open={sessionPendingDelete === session.id}
+                          onOpenChange={(open) => {
+                            setSessionPendingDelete(open ? session.id : null)
+                          }}
+                        >
+                          <PopoverTrigger asChild>
+                            <SidebarMenuAction
+                              asChild
+                              showOnHover
+                              className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => event.stopPropagation()}
+                                aria-label={`Delete ${sessionLabel}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </SidebarMenuAction>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            side="right"
+                            align="center"
+                            sideOffset={12}
+                            className="w-60 space-y-3 border border-white/10 bg-[#171E1C] p-3 text-cyan-100 shadow-xl"
+                          >
+                            <div className="space-y-1">
+                              <p className="text-sm font-semibold text-white">Delete this conversation?</p>
+                              <p className="text-xs text-white">
+                                This will remove {sessionLabel} from your history. This action cannot be undone.
+                              </p>
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="border border-transparent text-cyan-100 hover:border-white/40 hover:bg-transparent"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  setSessionPendingDelete(null)
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  deleteSession(session.id)
+                                  setSessionPendingDelete(null)
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              ) : (
+                <div className="rounded-md bg-sidebar-accent/10 px-3 py-4 text-xs text-sidebar-foreground/70">
+                  Start a conversation to see it listed here.
+                </div>
+              )}
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarContent>
+        <SidebarRail />
       </Sidebar>
-      <SidebarInset>
-        <div className="relative h-full bg-[#171E1C]">
-          {/* Message list with padding bottom to avoid overlap with input area */}
-          <div ref={scrollContainerRef} className="absolute inset-0 pt-4 mb-40 scroll-pb-24 overflow-y-auto scrollbar-custom">
+      <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-semibold text-cyan-100">{activeSessionTitle}</span>
+            <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
+          </div>
+        </header>
+        <div className="flex flex-1 min-h-0 flex-col">
+          <div
+            ref={scrollContainerRef}
+            className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
+          >
             <MessageList
               messages={store.messages}
               endRef={endRef}
               markdownExtractionMode={markdownExtractionMode}
             />
           </div>
-
-          {/* Fixed input area at bottom */}
-          <div className="absolute bottom-0 left-0 right-0 p-4 bg-[#171E1C] mb-2">
-            <div className="relative w-full border border-[hsl(var(--custom-border-color))] rounded-xl">
+          {/* input area */}
+          <div className="sticky bottom-0 z-20 bg-[#171E1C]/95 p-4 backdrop-blur">
+            <div className="relative w-full rounded-xl border border-[hsl(var(--custom-border-color))] bg-[#101917]/60 shadow-lg shadow-black/10">
               <textarea
                 value={store.input}
                 onChange={(e) => (store.input = e.target.value)}
-                placeholder={store.activeAgent === 'pubmed' ? 'Ask me anything about PubMed literature...' : 'Ask me anything about arXiv papers...'}
-                className="w-full bg-transparent border-none resize-none focus:outline-none focus:ring-0 text-sm placeholder:text-muted-foreground min-h-[80px] max-h-[200px] p-4 pb-12"
+                placeholder={
+                  store.activeAgent === 'pubmed'
+                    ? 'Ask me anything about PubMed literature...'
+                    : 'Ask me anything about arXiv papers...'
+                }
+                className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
@@ -1125,14 +1208,14 @@ export default observer(function AgentClient({
                 }}
               />
               <div className="absolute bottom-2 left-2">
-                <Tabs defaultValue="arxiv" onValueChange={(value) => store.activeAgent = value as 'arxiv' | 'pubmed'}>
+                <Tabs value={store.activeAgent} onValueChange={(value) => (store.activeAgent = value as 'arxiv' | 'pubmed')}>
                   <TabsList>
                     <TabsTrigger value="arxiv">
-                      <FileText className="w-4 h-4 mr-2" />
+                      <FileText className="mr-2 h-4 w-4" />
                       arXiv
                     </TabsTrigger>
                     <TabsTrigger value="pubmed">
-                      <HeartPulse className="w-4 h-4 mr-2" />
+                      <HeartPulse className="mr-2 h-4 w-4" />
                       PubMed
                     </TabsTrigger>
                   </TabsList>
@@ -1141,9 +1224,10 @@ export default observer(function AgentClient({
               <Button
                 onClick={send}
                 disabled={store.loading || !store.input.trim()}
-                className="absolute bottom-4 right-4 bg-[hsl(var(--custom-border-color))] hover:bg-[hsl(var(--custom-border-color))] text-black rounded-full h-10 w-10 flex items-center justify-center"
+                className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
+                aria-label="Send message"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
                 </svg>
               </Button>
@@ -1153,5 +1237,4 @@ export default observer(function AgentClient({
       </SidebarInset>
     </>
   )
-}) 
-
+})
