@@ -2,7 +2,7 @@
 
 import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { FileText, HeartPulse, Edit, Trash2, HelpCircle } from 'lucide-react'
+import { FileText, HeartPulse, Edit, Trash2, HelpCircle, type LucideIcon } from 'lucide-react'
 import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -36,20 +36,28 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Avatar } from '@/components/ui/avatar'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import ReactMarkdown from 'react-markdown'
+
+type AgentKind = 'arxiv' | 'pubmed'
+
+const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
+  arxiv: { label: 'arXiv Agent', Icon: FileText },
+  pubmed: { label: 'PubMed Agent', Icon: HeartPulse },
+}
 
 type ChatMessage = {
   id: string
   role: 'user' | 'assistant' | 'system'
   content: string
+  agent?: AgentKind
 }
 
 type SessionItem = {
   id: string
   name: string
   touched_at: number
+  agent?: AgentKind
 }
 
 type A2APart = {
@@ -107,7 +115,7 @@ const robustMarkdownText = (children: ReactNode): string => {
     .join('')
 }
 
-const PRESET_QUESTIONS: Record<'arxiv' | 'pubmed', string[]> = {
+const PRESET_QUESTIONS: Record<AgentKind, string[]> = {
   arxiv: [
     'What are the latest arXiv papers on diffusion models?',
     'Show me arXiv research on large language models for science.',
@@ -227,6 +235,26 @@ function extractPaperHash(content: string): string | null {
   return hashMatch[1];
 }
 
+const inferAgentKindFromString = (value: string): AgentKind | undefined => {
+  const normalized = value.toLowerCase()
+  if (normalized.includes('pubmed')) return 'pubmed'
+  if (normalized.includes('arxiv')) return 'arxiv'
+  return undefined
+}
+
+const extractAgentKindFromSessionPayload = (session: unknown): AgentKind | undefined => {
+  if (!isRecord(session)) return undefined
+  const candidateKeys = ['agent', 'agent_id', 'agent_type', 'agent_slug', 'agentName', 'source', 'provider']
+  for (const key of candidateKeys) {
+    const raw = session[key]
+    if (typeof raw === 'string') {
+      const inferred = inferAgentKindFromString(raw)
+      if (inferred) return inferred
+    }
+  }
+  return undefined
+}
+
 
 // MessageList component - using MobX observer instead of React.memo
 const MessageList = observer(function MessageList({
@@ -234,11 +262,13 @@ const MessageList = observer(function MessageList({
   endRef,
   markdownExtractionMode = 'default',
   isLoading = false,
+  defaultAgent = 'arxiv' as AgentKind,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
   markdownExtractionMode?: 'default' | 'robust',
   isLoading?: boolean,
+  defaultAgent?: AgentKind,
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
@@ -279,18 +309,18 @@ const MessageList = observer(function MessageList({
         ? (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, index) => (
-              <div key={`skeleton-${index}`} className="flex gap-3">
-                <div className="h-8 w-8 rounded-full bg-cyan-500/20 animate-pulse" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-1/3 rounded bg-cyan-500/20 animate-pulse" />
-                  <div className="h-3 w-full rounded bg-cyan-500/10 animate-pulse" />
-                  <div className="h-3 w-2/3 rounded bg-cyan-500/10 animate-pulse" />
-                </div>
+              <div key={`skeleton-${index}`} className="flex flex-col gap-2">
+                <div className="h-3 w-20 rounded bg-cyan-500/20 animate-pulse" />
+                <div className="h-4 w-full max-w-md rounded-lg bg-cyan-500/10 animate-pulse" />
               </div>
             ))}
           </div>
         )
         : messages.map((m, idx) => {
+          const isUser = m.role === 'user'
+          const messageNumber = idx + 1
+          const agentKey = !isUser ? (m.agent ?? defaultAgent) : undefined
+          const agentMeta = !isUser && agentKey ? agentDisplayMeta[agentKey] : null
 
           const content =
             m.role === 'assistant'
@@ -302,15 +332,21 @@ const MessageList = observer(function MessageList({
                         <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
                         <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                       </div>
-                      <span className="text-sm text-cyan-100">Processing...</span>
+                      <span className="text-sm text-white">Processing...</span>
                     </div>
                   )
                 : (
-                    <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
+                    <div className="prose prose-sm max-w-none text-white prose-headings:text-white prose-p:text-white prose-strong:text-white prose-code:text-white prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-white prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-white prose-blockquote:border-l-cyan-400/50 prose-a:text-[#BDE6F0] prose-a:no-underline hover:prose-a:underline prose-ul:text-white prose-ol:text-white prose-li:text-white prose-ul:marker:text-[#BDE6F0] prose-ol:marker:text-[#BDE6F0]">
                       <ReactMarkdown
                         components={{
-                          a: ({ href, children, ...props }) => (
-                            <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                          a: ({ href, children, className, ...props }) => (
+                            <a
+                              href={ href }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`${className ? className + ' ' : ''}text-[#BDE6F0] hover:underline`}
+                              { ...props }
+                            >
                               { children }
                             </a>
                           ),
@@ -361,29 +397,41 @@ const MessageList = observer(function MessageList({
                       </ReactMarkdown>
                     </div>
                   )
-              : <div className="whitespace-pre-wrap text-orange-100">{ m.content }</div>
+              : <div className="whitespace-pre-wrap">{ m.content }</div>
+
+          const alignmentClass = isUser ? 'self-end text-right' : 'self-start text-left'
 
           return (
-            <div id={ `msg-${idx + 1}` } key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
-              <div
-                className="flex-shrink-0 cursor-pointer"
-                onClick={ () => { setMidHashInUrl(String(idx + 1)) } }
-                title="Copy link to this message"
-              >
-                <Avatar
-                  variant={ m.role === 'user' ? 'user' : 'agent' }
-                  size="md"
-                  className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
-                />
-              </div>
-
-              <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
-                <div className={ `px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border ${m.role === 'user'
-                  ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
-                  : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'}` }>
-                  { content }
-                </div>
-                <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
+            <div
+              id={ `msg-${messageNumber}` }
+              key={ m.id }
+              className={ `flex w-full ${isUser ? 'justify-end' : 'justify-start'}` }
+            >
+              <div className={ `flex w-full max-w-3xl flex-col gap-2 ${isUser ? 'items-end text-right' : 'items-start text-left'}` }>
+                {!isUser && agentMeta && (
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white">
+                    <agentMeta.Icon className="h-3.5 w-3.5 text-white" />
+                    <span>{agentMeta.label}</span>
+                  </div>
+                )}
+                {isUser
+                  ? (
+                    <div className="flex w-full justify-end">
+                      <div className="inline-flex w-fit max-w-full text-left sm:max-w-[70%] rounded-2xl bg-[#303030] px-4 py-3 text-sm text-white">
+                        { content }
+                      </div>
+                    </div>
+                  )
+                  : (
+                    <div className="w-full max-w-full text-sm leading-relaxed text-white">
+                      { content }
+                    </div>
+                  )}
+                <div
+                  className={`mt-1 text-xs cursor-pointer transition-colors text-white ${alignmentClass}`}
+                  onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
+                  title="Copy link to this message"
+                >
                   { new Date().toLocaleTimeString() }
                 </div>
               </div>
@@ -417,7 +465,7 @@ export default observer(function AgentClient({
     sessionId: null as string | null,
     sessions: [] as SessionItem[],
     historyLoading: false,
-    activeAgent: 'arxiv' as 'arxiv' | 'pubmed',
+    activeAgent: 'arxiv' as AgentKind,
     sessionCache: new Map<string, ChatMessage[]>(),
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
@@ -432,6 +480,7 @@ export default observer(function AgentClient({
   const lastLoadedSessionRef = useRef<string | null>(null)
   const expectedUrlSessionIdRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const isComposingRef = useRef(false)
 
   useEffect(() => {
     const disposer = autorun(() => {
@@ -522,7 +571,7 @@ export default observer(function AgentClient({
     store.sessions.sort((a, b) => b.touched_at - a.touched_at)
   }, [store])
 
-  const addOrUpdateSession = useCallback((sessionId: string, name?: string) => {
+  const addOrUpdateSession = useCallback((sessionId: string, name?: string, agent?: AgentKind) => {
     const now = Date.now()
     const existingIndex = store.sessions.findIndex(s => s.id === sessionId)
 
@@ -537,12 +586,17 @@ export default observer(function AgentClient({
           session.name = name
           sessionsModified = true
         }
+        if (agent && session.agent !== agent) {
+          session.agent = agent
+          sessionsModified = true
+        }
       } else {
         // Add new session to the top
         const newSession: SessionItem = {
           id: sessionId,
           name: name || '',
-          touched_at: now
+          touched_at: now,
+          agent: agent ?? store.activeAgent,
         }
         store.sessions.unshift(newSession)
         sessionsModified = true
@@ -573,6 +627,15 @@ export default observer(function AgentClient({
   const loadSession = useCallback(async (sessionId: string) => {
     if (!isValidUuid(sessionId)) return
 
+    const existingSession = store.sessions.find(s => s.id === sessionId)
+    let sessionAgent: AgentKind = existingSession?.agent ?? store.activeAgent
+
+    if (existingSession?.agent && existingSession.agent !== store.activeAgent) {
+      runInAction(() => {
+        store.activeAgent = existingSession.agent as AgentKind
+      })
+    }
+
     lastLoadedSessionRef.current = sessionId
     runInAction(() => {
       store.sessionId = sessionId
@@ -580,30 +643,45 @@ export default observer(function AgentClient({
       const cached = store.sessionCache.get(sessionId)
       store.messages = cached ? cached.map(message => ({ ...message })) : []
     })
-    addOrUpdateSession(sessionId)
+    addOrUpdateSession(sessionId, existingSession?.name, sessionAgent)
 
     try {
       const resp = await fetch(`/api/session/${sessionId}`)
       if (resp.ok) {
         const data = (await resp.json()) as {
-          session?: { session_id?: string, topic?: string }
+          session?: (Record<string, unknown> & { session_id?: string; topic?: string })
           history?: Array<{ user_message?: string; agent_message?: string }>
         }
         const history = Array.isArray(data.history) ? data.history : []
+        const resolvedAgent = extractAgentKindFromSessionPayload(data.session) ?? sessionAgent
+
+        if (resolvedAgent !== sessionAgent) {
+          sessionAgent = resolvedAgent
+          runInAction(() => {
+            store.activeAgent = resolvedAgent
+          })
+        }
 
         const restored: ChatMessage[] = []
         for (const h of history) {
           const u = (h.user_message || '').trim()
           const a = (h.agent_message || '').trim()
           if (u) restored.push({ id: createId(), role: 'user', content: u })
-          if (a) restored.push({ id: createId(), role: 'assistant', content: a })
+          if (a) restored.push({ id: createId(), role: 'assistant', content: a, agent: sessionAgent })
+        }
+
+        const topicFromResponse = typeof data.session?.topic === 'string' && data.session.topic
+          ? data.session.topic
+          : undefined
+        if (topicFromResponse || sessionAgent !== existingSession?.agent) {
+          addOrUpdateSession(sessionId, topicFromResponse, sessionAgent)
         }
 
         runInAction(() => {
           if (store.historyLoading) {
             store.messages = restored
-            if (typeof data.session?.topic === 'string' && data.session.topic) {
-              setTopicHashInUrl(data.session.topic)
+            if (topicFromResponse) {
+              setTopicHashInUrl(topicFromResponse)
             }
           }
         })
@@ -617,6 +695,12 @@ export default observer(function AgentClient({
   }, [store, addOrUpdateSession])
 
   const selectSession = (sessionId: string) => {
+    const sessionRecord = store.sessions.find(s => s.id === sessionId)
+    if (sessionRecord?.agent && sessionRecord.agent !== store.activeAgent) {
+      runInAction(() => {
+        store.activeAgent = sessionRecord.agent as AgentKind
+      })
+    }
     loadSession(sessionId)
 
     // Clear input and loading state
@@ -881,11 +965,11 @@ export default observer(function AgentClient({
   // Handle topic update from assistant messages
   const handleTopicUpdate = useCallback((topic: string) => {
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId, topic)
+      addOrUpdateSession(store.sessionId, topic, store.activeAgent)
       // Reflect topic in URL hash
       setTopicHashInUrl(topic)
     }
-  }, [store.sessionId, addOrUpdateSession])
+  }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
   const send = async (overrideText?: string) => {
     const a2aEndpoint = store.activeAgent === 'arxiv' ? '/api/agent/a2a' : '/api/pubmed/a2a'
@@ -900,9 +984,18 @@ export default observer(function AgentClient({
       store.loading = true
     })
 
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        const textarea = textareaRef.current
+        if (textarea) {
+          textarea.style.height = 'auto'
+        }
+      })
+    }
+
     // Update session touched_at when sending message
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId)
+      addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
     // Create assistant message placeholder for streaming
@@ -910,6 +1003,7 @@ export default observer(function AgentClient({
       id: createId(),
       role: 'assistant',
       content: 'Processing...',
+      agent: store.activeAgent,
     }
     const assistantMsgId = assistantMsg.id
     let assistantIndex = -1
@@ -1147,6 +1241,9 @@ export default observer(function AgentClient({
     store.messages.length > 0
       ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
       : 'Ready when you are'
+  const activeSessionAgent: AgentKind = store.sessionId
+    ? (store.sessions.find((session) => session.id === store.sessionId)?.agent ?? store.activeAgent)
+    : store.activeAgent
 
   useEffect(() => {
     if (!isEditingTitle) {
@@ -1214,7 +1311,7 @@ export default observer(function AgentClient({
   const renderInputArea = (variant: 'welcome' | 'chat') => {
     const outerClass =
       variant === 'chat'
-        ? 'sticky bottom-0 z-20 bg-[#171E1C]/95 p-4 backdrop-blur'
+        ? 'sticky bottom-0 z-20 bg-[#171E1C]/95 pb-4 px-4 backdrop-blur'
         : 'w-full mt-8'
 
     const widthClass =
@@ -1236,14 +1333,33 @@ export default observer(function AgentClient({
             <textarea
               ref={textareaRef}
               value={store.input}
-              onChange={(e) => (store.input = e.target.value)}
+              onChange={(e) => {
+                runInAction(() => {
+                  store.input = e.target.value
+                })
+              }}
               placeholder={placeholderText}
               className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
+                  const nativeEvent = e.nativeEvent
+                  if (
+                    nativeEvent.isComposing ||
+                    nativeEvent.keyCode === 229 ||
+                    isComposingRef.current
+                  ) {
+                    return
+                  }
+
                   e.preventDefault()
                   void send()
                 }
+              }}
+              onCompositionStart={() => {
+                isComposingRef.current = true
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false
               }}
               onInput={(e) => {
                 const target = e.target as HTMLTextAreaElement
@@ -1263,7 +1379,7 @@ export default observer(function AgentClient({
               <Tabs
                 value={store.activeAgent}
                 onValueChange={(value) => {
-                  store.activeAgent = value as 'arxiv' | 'pubmed'
+                  store.activeAgent = value as AgentKind
                   requestAnimationFrame(() => {
                     textareaRef.current?.focus()
                   })
@@ -1592,6 +1708,7 @@ export default observer(function AgentClient({
                     endRef={endRef}
                     markdownExtractionMode={markdownExtractionMode}
                     isLoading={store.historyLoading}
+                    defaultAgent={activeSessionAgent}
                   />
                 </div>
               </div>
