@@ -450,6 +450,7 @@ export default observer(function AgentClient({
   const [geminiApiKeyDraft, setGeminiApiKeyDraft] = useState('')
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
+  const titleInputSizerRef = useRef<HTMLSpanElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
   const expectedUrlSessionIdRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -1231,6 +1232,28 @@ export default observer(function AgentClient({
     }
   }, [isEditingTitle])
 
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    const input = titleInputRef.current
+    if (!input) return
+
+    if (!isEditingTitle) {
+      input.style.width = ''
+      return
+    }
+
+    const sizer = titleInputSizerRef.current
+    if (!sizer) return
+
+    const computedStyle = window.getComputedStyle(input)
+    const paddingLeft = Number.parseFloat(computedStyle.paddingLeft) || 0
+    const paddingRight = Number.parseFloat(computedStyle.paddingRight) || 0
+    const minWidthFromStyle = Number.parseFloat(computedStyle.minWidth) || 0
+    const measuredWidth = sizer.offsetWidth + paddingLeft + paddingRight + 4
+    const width = Math.max(120, minWidthFromStyle, Math.ceil(measuredWidth))
+    input.style.width = `${width}px`
+  }, [draftSessionTitle, isEditingTitle])
+
   const commitSessionTitle = useCallback(() => {
     const trimmed = draftSessionTitle.trim()
     if (!store.sessionId) {
@@ -1251,6 +1274,8 @@ export default observer(function AgentClient({
     setIsEditingTitle(false)
     setDraftSessionTitle(activeSessionTitle)
   }, [activeSessionTitle])
+
+  const sessionTitlePlaceholder = 'Rename conversation'
 
   const placeholderText =
     store.activeAgent === 'pubmed'
@@ -1446,8 +1471,9 @@ export default observer(function AgentClient({
                             type="button"
                             onClick={() => selectSession(session.id)}
                             className="flex w-full items-center gap-2"
+                            title={sessionLabel}
                           >
-                            <span className="flex-1 truncate">{sessionLabel}</span>
+                            <span className="flex-1 truncate" title={sessionLabel}>{sessionLabel}</span>
                           </button>
                         </SidebarMenuButton>
                         <Popover
@@ -1608,22 +1634,32 @@ export default observer(function AgentClient({
               <div className="flex min-w-0 flex-col">
                 <div className="flex min-w-0 items-center gap-2">
                   {isEditingTitle ? (
-                    <input
-                      ref={titleInputRef}
-                      value={draftSessionTitle}
-                      onChange={(event) => setDraftSessionTitle(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault()
-                          commitSessionTitle()
-                        } else if (event.key === 'Escape') {
-                          event.preventDefault()
-                          cancelSessionTitleEdit()
-                        }
-                      }}
-                      placeholder="Rename conversation"
-                      className="flex-1 min-w-0 border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
-                    />
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        ref={titleInputRef}
+                        value={draftSessionTitle}
+                        onChange={(event) => setDraftSessionTitle(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            commitSessionTitle()
+                          } else if (event.key === 'Escape') {
+                            event.preventDefault()
+                            cancelSessionTitleEdit()
+                          }
+                        }}
+                        placeholder={sessionTitlePlaceholder}
+                        className="w-full border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+                      />
+                      <span
+                        ref={titleInputSizerRef}
+                        aria-hidden
+                        className="pointer-events-none whitespace-pre text-sm font-semibold"
+                        style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden' }}
+                      >
+                        {draftSessionTitle || sessionTitlePlaceholder}
+                      </span>
+                    </div>
                   ) : (
                     <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
                       {activeSessionTitle}
