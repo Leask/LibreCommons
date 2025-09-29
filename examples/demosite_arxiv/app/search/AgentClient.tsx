@@ -1723,23 +1723,24 @@ export default observer(function AgentClient({
                         Save
                       </Button>
                     </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Edit conversation title"
-                      className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
-                      onClick={() => {
-                        if (isEditingTitle || !store.sessionId) return
-                        setDraftSessionTitle(activeSessionTitle)
-                        setIsEditingTitle(true)
-                      }}
-                      disabled={!store.sessionId || isEditingTitle}
-                    >
-                      <Edit className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
+                  ) : null}
+                  {/* Temporarily disable conversation title editing.
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Edit conversation title"
+                    className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
+                    onClick={() => {
+                      if (isEditingTitle || !store.sessionId) return
+                      setDraftSessionTitle(activeSessionTitle)
+                      setIsEditingTitle(true)
+                    }}
+                    disabled={!store.sessionId || isEditingTitle}
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                  </Button>
+                  */}
                 </div>
                 <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
               </div>
