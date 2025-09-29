@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from . import SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
+from .usage import UsageLimitExceeded, record_a2a_usage
 
 
 class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
@@ -35,14 +36,30 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             if record is None:
                 return self._unauthorized("Invalid or revoked API key")
 
+            user_sub = record.user_sub
+            try:
+                await record_a2a_usage(user_sub, message_count=1)
+            except UsageLimitExceeded as exc:
+                return self._quota_exceeded(str(exc))
+
             request.state.api_key = record
             request.state.auth_via = "api_key"
+            request.state.user_sub = user_sub
             return await call_next(request)
 
         user = self._get_session_user(request)
         if user is not None:
+            user_sub = user.get("sub")
+            if not user_sub:
+                return self._unauthorized("Invalid session payload")
+            try:
+                await record_a2a_usage(user_sub, message_count=1)
+            except UsageLimitExceeded as exc:
+                return self._quota_exceeded(str(exc))
+
             request.state.session_user = user
             request.state.auth_via = "session"
+            request.state.user_sub = user_sub
             return await call_next(request)
 
         return self._unauthorized("Missing Bearer token or session")
@@ -66,6 +83,13 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             {"detail": message},
             status_code=401,
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    @staticmethod
+    def _quota_exceeded(message: str) -> JSONResponse:
+        return JSONResponse(
+            {"detail": message},
+            status_code=402,
         )
 
     def _get_session_user(self, request: Request) -> Optional[Dict[str, Any]]:

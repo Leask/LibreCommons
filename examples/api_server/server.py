@@ -33,6 +33,7 @@ from pydantic import ConfigDict
 from typing import Any, Dict, List, Union
 
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from auth.usage import UsageLimitExceeded, record_search_usage
 from starlette.middleware.sessions import SessionMiddleware
 
 
@@ -236,6 +237,18 @@ class SearchResp(BaseModel):
             }
         }
     )
+
+
+def _estimate_text_tokens(text: str) -> int:
+    """Rough heuristic to approximate token usage from raw text length."""
+    if not text:
+        return 0
+    # Assume roughly four characters per token.
+    return max(1, len(text) // 4)
+
+
+def _raise_quota_exception(exc: UsageLimitExceeded) -> None:
+    raise HTTPException(status_code=402, detail=str(exc))
 
 
 class SearchRespArxiv(BaseModel):
@@ -528,7 +541,21 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
     """
     try:
         # Generate embedding for the input text
+        user_sub = auth_user.get("sub")
+        if not user_sub:
+            raise HTTPException(status_code=401, detail="Missing user identifier")
+
         papers = await _query_arxiv(request.query, request.max_results, request.options)
+
+        try:
+            await record_search_usage(
+                user_sub,
+                request_count=1,
+                token_count=_estimate_text_tokens(request.query),
+            )
+        except UsageLimitExceeded as exc:
+            _raise_quota_exception(exc)
+
         return {"papers": papers}
 
     except Exception as e:
@@ -545,12 +572,26 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
 )
-async def query_pubmed(request: TextRequestPubMed):
+async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(auth_manager.auth_dependency())):
     """Query PubMed articles by topic."""
 
     try:
+        user_sub = auth_user.get("sub")
+        if not user_sub:
+            raise HTTPException(status_code=401, detail="Missing user identifier")
+
         articles = await _query_pubmed(request.query, request.max_results, request.options)
         normalized_articles = [_normalize_pubmed_article(article) for article in articles]
+
+        try:
+            await record_search_usage(
+                user_sub,
+                request_count=1,
+                token_count=_estimate_text_tokens(request.query),
+            )
+        except UsageLimitExceeded as exc:
+            _raise_quota_exception(exc)
+
         return {"articles": normalized_articles}
 
     except Exception as e:
