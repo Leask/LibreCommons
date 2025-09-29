@@ -358,36 +358,9 @@ const MessageList = observer(function MessageList({
                             const text = extractMarkdownText(children)
                             const hash = extractPaperHash(text)
                             if (text.includes('Hash:') && hash) {
-                              const ThumbnailWrapper = () => {
-                                const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null)
-                                useEffect(() => {
-                                  const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`
-                                  const firstThumbnail = new window.Image()
-                                  firstThumbnail.onload = () => {
-                                    if (firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
-                                      setHasThumbnails(true)
-                                    } else {
-                                      setHasThumbnails(false)
-                                    }
-                                  }
-                                  firstThumbnail.onerror = () => setHasThumbnails(false)
-                                  firstThumbnail.src = thumbnailUrl
-                                  return () => {
-                                    firstThumbnail.onload = null
-                                    firstThumbnail.onerror = null
-                                  }
-                                }, [])
-                                if (hasThumbnails === false) return null
-                                if (hasThumbnails === null) {
-                                  return (
-                                    <div className="flex justify-center py-1">
-                                      <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                                    </div>
-                                  )
-                                }
-                                return <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-                              }
-                              return <ThumbnailWrapper />
+                              return (
+                                <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+                              )
                             }
                             return <li { ...props }>{ children }</li>
                           },
@@ -1442,8 +1415,8 @@ export default observer(function AgentClient({
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={32} height={32} />
             <div className="flex flex-col">
-              <span className="text-sm font-semibold tracking-tight text-white">II-Agent</span>
-              <span className="text-xs text-white/70">Research assistant</span>
+              <span className="text-sm font-semibold tracking-tight text-white">II-Research assistant</span>
+              <span className="text-xs text-white/70">AI-driven paper analysis</span>
             </div>
           </div>
           <Button
