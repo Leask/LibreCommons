@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from . import SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
 
 
@@ -29,15 +30,22 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         token = self._extract_bearer_token(request.headers.get("authorization"))
-        if not token:
-            return self._unauthorized("Missing Bearer token")
+        if token:
+            record = await asyncio.to_thread(verify_api_key_token, token)
+            if record is None:
+                return self._unauthorized("Invalid or revoked API key")
 
-        record = await asyncio.to_thread(verify_api_key_token, token)
-        if record is None:
-            return self._unauthorized("Invalid or revoked API key")
+            request.state.api_key = record
+            request.state.auth_via = "api_key"
+            return await call_next(request)
 
-        request.state.api_key = record
-        return await call_next(request)
+        user = self._get_session_user(request)
+        if user is not None:
+            request.state.session_user = user
+            request.state.auth_via = "session"
+            return await call_next(request)
+
+        return self._unauthorized("Missing Bearer token or session")
 
     def _is_protected_path(self, path: str) -> bool:
         normalized = path.rstrip("/") or "/"
@@ -59,6 +67,21 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             status_code=401,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    def _get_session_user(self, request: Request) -> Optional[Dict[str, Any]]:
+        try:
+            session = request.session
+        except (RuntimeError, AssertionError):
+            return None
+
+        payload = session.get(SESSION_DATA_KEY)
+        if not isinstance(payload, dict):
+            return None
+
+        user = payload.get("user")
+        if isinstance(user, dict) and user.get("sub"):
+            return user
+        return None
 
 
 __all__ = ["A2ABearerAuthMiddleware"]

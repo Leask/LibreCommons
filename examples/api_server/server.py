@@ -30,10 +30,10 @@ from handler import ArxivAgentExecutor, PubMedAgentExecutor  # type: ignore[impo
 from multiprocessing import Process
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from typing import List, Union, Dict
-from typing import Any
+from typing import Any, Dict, List, Union
 
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
@@ -853,6 +853,11 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         # 增加超时配置以支持长时间操作
         app = server.build()
         app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
+        )
+        app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
@@ -908,6 +913,11 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             http_handler=request_handler,
         )
         app = server.build()
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
+        )
         app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
