@@ -1,13 +1,20 @@
 'use client'
 
-import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { FileText, HeartPulse, Edit, Trash2, HelpCircle, type LucideIcon } from 'lucide-react'
+import { FileText, HeartPulse, Edit, Trash2, HelpCircle, KeyRound, LogOut, Ellipsis, type LucideIcon } from 'lucide-react'
 import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import Image from 'next/image'
 import {
   Sidebar,
@@ -33,10 +40,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/hooks/useAuth'
 import ReactMarkdown from 'react-markdown'
 
 type AgentKind = 'arxiv' | 'pubmed'
@@ -51,6 +59,7 @@ type ChatMessage = {
   role: 'user' | 'assistant' | 'system'
   content: string
   agent?: AgentKind
+  kind?: 'loginPrompt'
 }
 
 type SessionItem = {
@@ -265,12 +274,14 @@ const MessageList = observer(function MessageList({
   markdownExtractionMode = 'default',
   isLoading = false,
   defaultAgent = 'arxiv' as AgentKind,
+  onLoginClick,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
   markdownExtractionMode?: 'default' | 'robust',
   isLoading?: boolean,
   defaultAgent?: AgentKind,
+  onLoginClick: () => void,
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
@@ -309,13 +320,44 @@ const MessageList = observer(function MessageList({
 
       {showLoadingSkeleton
         ? (
-          <div className="space-y-4">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div key={`skeleton-${index}`} className="flex flex-col gap-2">
-                <div className="h-3 w-20 rounded bg-cyan-500/20 animate-pulse" />
-                <div className="h-4 w-full max-w-md rounded-lg bg-cyan-500/10 animate-pulse" />
-              </div>
-            ))}
+          <div className="space-y-6">
+            {[
+              { role: 'assistant' as const, lineWidths: ['w-28', 'w-64', 'w-52'] },
+              { role: 'user' as const, lineWidths: ['w-40', 'w-56'] },
+              { role: 'assistant' as const, lineWidths: ['w-24', 'w-48', 'w-40'] },
+            ].map((skeleton, index) => {
+              const isUserSkeleton = skeleton.role === 'user'
+              return (
+                <div
+                  key={`skeleton-${index}`}
+                  className={`flex w-full ${isUserSkeleton ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`flex w-full max-w-3xl flex-col gap-2 ${isUserSkeleton ? 'items-end text-right' : 'items-start text-left'}`}
+                  >
+                    {!isUserSkeleton && (
+                      <div className="flex items-center gap-2 text-xs text-white/50">
+                        <div className="h-3.5 w-3.5 rounded-full bg-white/10" />
+                        <div className="h-3 w-24 rounded bg-white/10 animate-pulse" />
+                      </div>
+                    )}
+                    <div
+                      className={`inline-flex w-fit max-w-full rounded-2xl px-4 py-3 ${isUserSkeleton ? 'bg-[#303030]' : 'bg-white/5'} animate-pulse`}
+                    >
+                      <div className="flex flex-col gap-2">
+                        {skeleton.lineWidths.map((width, lineIdx) => (
+                          <div
+                            key={`skeleton-${index}-line-${lineIdx}`}
+                            className={`h-3 rounded ${isUserSkeleton ? 'bg-white/20' : 'bg-white/10'} ${width}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div className={`h-3 w-16 rounded ${isUserSkeleton ? 'bg-white/15' : 'bg-white/8'} animate-pulse`} />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )
         : messages.map((m, idx) => {
@@ -323,6 +365,35 @@ const MessageList = observer(function MessageList({
           const messageNumber = idx + 1
           const agentKey = !isUser ? (m.agent ?? defaultAgent) : undefined
           const agentMeta = !isUser && agentKey ? agentDisplayMeta[agentKey] : null
+          const isLoginPrompt = m.kind === 'loginPrompt'
+
+          if (isLoginPrompt) {
+            return (
+              <div
+                id={ `msg-${messageNumber}` }
+                key={ m.id }
+                className="flex w-full justify-start"
+              >
+                <div className="flex w-full max-w-3xl flex-col items-start gap-3 text-left">
+                  <div className="w-full max-w-md rounded-xl bg-white/5 p-4 text-sm text-white">
+                    <div className="space-y-3">
+                      <p className="text-sm text-white/90">
+                        { m.content || 'Please register/login to continue.' }
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="bg-white/20 text-white hover:bg-white/30"
+                        onClick={ onLoginClick }
+                      >
+                        Register / Login
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )
+          }
 
           const content =
             m.role === 'assistant'
@@ -424,7 +495,7 @@ type AgentClientProps = {
   sessionStorageKey?: string
 }
 
-const GEMINI_KEY_STORAGE_KEY = 'ii-commons-gemini-api-key'
+const API_KEY_STORAGE_KEY = 'ii-commons-a2a-api-key'
 
 export default observer(function AgentClient({
   sessionStorageKey = 'all-agent-sessions',
@@ -448,9 +519,12 @@ export default observer(function AgentClient({
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [draftSessionTitle, setDraftSessionTitle] = useState('')
   const [isInputFocused, setIsInputFocused] = useState(false)
-  const [isGeminiDialogOpen, setIsGeminiDialogOpen] = useState(false)
-  const [geminiApiKey, setGeminiApiKey] = useState('')
-  const [geminiApiKeyDraft, setGeminiApiKeyDraft] = useState('')
+  const [isApiKeyDialogOpen, setIsApiKeyDialogOpen] = useState(false)
+  const [apiKey, setApiKey] = useState('')
+  const [apiKeyDraft, setApiKeyDraft] = useState('')
+  const [apiKeyError, setApiKeyError] = useState<string | null>(null)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleInputSizerRef = useRef<HTMLSpanElement | null>(null)
@@ -458,6 +532,32 @@ export default observer(function AgentClient({
   const expectedUrlSessionIdRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const isComposingRef = useRef(false)
+  const apiKeyProvisionPromiseRef = useRef<Promise<string> | null>(null)
+  const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  const {
+    user,
+    isAuthenticated,
+    isLoading: authLoading,
+    login: startLogin,
+    logout: performLogout,
+  } = useAuth()
+
+  const userDisplayName = useMemo(() => {
+    if (!user) return ''
+    const { name, email, sub } = user
+    if (name && name.trim().length > 0) return name.trim()
+    if (email && email.trim().length > 0) return email.trim()
+    return sub
+  }, [user])
+
+  const userSecondaryText = useMemo(() => {
+    if (!user) return ''
+    if (user.email && user.email !== userDisplayName) {
+      return user.email
+    }
+    return ''
+  }, [user, userDisplayName])
 
   useEffect(() => {
     const disposer = autorun(() => {
@@ -478,13 +578,38 @@ export default observer(function AgentClient({
 
   useEffect(() => {
     try {
-      const storedKey = localStorage.getItem(GEMINI_KEY_STORAGE_KEY)
+      const storedKey = localStorage.getItem(API_KEY_STORAGE_KEY)
       if (storedKey) {
-        setGeminiApiKey(storedKey)
-        setGeminiApiKeyDraft(storedKey)
+        setApiKey(storedKey)
+        setApiKeyDraft(storedKey)
       }
     } catch { }
   }, [])
+
+  useEffect(() => {
+    if (!isAuthenticated && isApiKeyDialogOpen) {
+      setIsApiKeyDialogOpen(false)
+    }
+  }, [isAuthenticated, isApiKeyDialogOpen])
+
+  const handleSignOut = useCallback(async () => {
+    setIsAccountMenuOpen(false)
+    setIsSigningOut(true)
+    try {
+      await performLogout()
+    } finally {
+      setIsSigningOut(false)
+      setIsApiKeyDialogOpen(false)
+      setApiKey('')
+      setApiKeyDraft('')
+      setApiKeyError(null)
+      apiKeyProvisionPromiseRef.current = null
+      try {
+        localStorage.removeItem(API_KEY_STORAGE_KEY)
+      } catch { }
+      accountMenuTriggerRef.current?.focus()
+    }
+  }, [performLogout])
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -510,19 +635,84 @@ export default observer(function AgentClient({
     })
   }
 
-  const handleSaveGeminiApiKey = useCallback(() => {
-    const nextKey = geminiApiKeyDraft.trim()
+  const handleSaveApiKey = useCallback(() => {
+    const nextKey = apiKeyDraft.trim()
     try {
       if (nextKey) {
-        localStorage.setItem(GEMINI_KEY_STORAGE_KEY, nextKey)
+        localStorage.setItem(API_KEY_STORAGE_KEY, nextKey)
       } else {
-        localStorage.removeItem(GEMINI_KEY_STORAGE_KEY)
+        localStorage.removeItem(API_KEY_STORAGE_KEY)
       }
     } catch { }
-    setGeminiApiKey(nextKey)
-    setGeminiApiKeyDraft(nextKey)
-    setIsGeminiDialogOpen(false)
-  }, [geminiApiKeyDraft])
+    setApiKey(nextKey)
+    setApiKeyDraft(nextKey)
+    setApiKeyError(null)
+    setIsApiKeyDialogOpen(false)
+  }, [apiKeyDraft])
+
+  const ensureApiKey = useCallback(async () => {
+    const existing = apiKey.trim()
+    if (existing) {
+      return existing
+    }
+
+    if (!isAuthenticated) {
+      return ''
+    }
+
+    if (apiKeyProvisionPromiseRef.current) {
+      return apiKeyProvisionPromiseRef.current
+    }
+
+    const provisionPromise = (async () => {
+      try {
+        const response = await fetch('/api/auth/api-keys', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            accept: 'application/json',
+          },
+        })
+
+        if (!response.ok) {
+          const bodyText = await response.text().catch(() => '')
+          throw new Error(bodyText || `Failed to provision API key (${response.status})`)
+        }
+
+        const data = await response.json().catch(() => null) as { api_key?: string } | null
+        const issued = data?.api_key?.trim() ?? ''
+
+        if (!issued) {
+          throw new Error('API key missing in response payload')
+        }
+
+        try {
+          localStorage.setItem(API_KEY_STORAGE_KEY, issued)
+        } catch { }
+
+        setApiKey(issued)
+        setApiKeyDraft(issued)
+        setApiKeyError(null)
+        return issued
+      } catch (error) {
+        console.error('Failed to provision API key automatically', error)
+        setApiKeyError('Could not automatically provision API key, please provide one manually.')
+        setIsApiKeyDialogOpen(true)
+        return ''
+      } finally {
+        apiKeyProvisionPromiseRef.current = null
+      }
+    })()
+
+    apiKeyProvisionPromiseRef.current = provisionPromise
+    return provisionPromise
+  }, [apiKey, isAuthenticated])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void ensureApiKey()
+    }
+  }, [isAuthenticated, ensureApiKey])
 
   // Session management functions
   const loadSessions = useCallback((): SessionItem[] => {
@@ -988,12 +1178,12 @@ export default observer(function AgentClient({
     const rawText = overrideText ?? store.input
     const text = rawText.trim()
     if (!text || store.loading) return
+
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     runInAction(() => {
       store.historyLoading = false
       store.messages.push(userMsg)
       store.input = ''
-      store.loading = true
     })
 
     if (typeof window !== 'undefined') {
@@ -1005,10 +1195,38 @@ export default observer(function AgentClient({
       })
     }
 
-    // Update session touched_at when sending message
     if (store.sessionId) {
       addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
+
+    if (!isAuthenticated) {
+      runInAction(() => {
+        store.loading = false
+        const previousMessage = store.messages[store.messages.length - 2]
+        if (previousMessage?.kind !== 'loginPrompt') {
+          store.messages.push({
+            id: createId(),
+            role: 'assistant',
+            content: 'Please register/login to continue.',
+            kind: 'loginPrompt',
+          })
+        }
+      })
+      scrollToBottomWithDelay()
+      return
+    }
+
+    const authToken = await ensureApiKey()
+    if (!authToken) {
+      runInAction(() => {
+        store.loading = false
+      })
+      return
+    }
+
+    runInAction(() => {
+      store.loading = true
+    })
 
     // Create assistant message placeholder for streaming
     const assistantMsg: ChatMessage = {
@@ -1139,9 +1357,11 @@ export default observer(function AgentClient({
       // Call a2a endpoint via our API route (transparent proxy)
       const resp = await fetch(a2aEndpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream, application/json',
+          Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify(jsonrpcRequest),
       })
@@ -1402,7 +1622,9 @@ export default observer(function AgentClient({
                 target.style.height = 'auto'
                 target.style.height = Math.min(target.scrollHeight, 200) + 'px'
               }}
-              onFocus={() => setIsInputFocused(true)}
+              onFocus={() => {
+                setIsInputFocused(true)
+              }}
               onBlur={(event) => {
                 const related = event.relatedTarget as HTMLElement | null
                 if (related && event.currentTarget.contains(related)) {
@@ -1448,8 +1670,11 @@ export default observer(function AgentClient({
               </svg>
             </Button>
           </div>
-          {shouldShowPresets && (
-            <div className="mt-4 space-y-2">
+          {variant === 'welcome' ? (
+            <div
+              className={`mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}`}
+              aria-hidden={!shouldShowPresets}
+            >
               {activePresetQuestions.map((question, index) => (
                 <button
                   key={`${store.activeAgent}-${index}`}
@@ -1465,7 +1690,7 @@ export default observer(function AgentClient({
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     )
@@ -1585,45 +1810,43 @@ export default observer(function AgentClient({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="px-3 pb-4">
           <Dialog
-            open={ isGeminiDialogOpen }
+            open={ isApiKeyDialogOpen }
             onOpenChange={ (open) => {
-              setIsGeminiDialogOpen(open)
+              setIsApiKeyDialogOpen(open)
               if (open) {
-                setGeminiApiKeyDraft(geminiApiKey)
+                setIsAccountMenuOpen(false)
+                setApiKeyDraft(apiKey)
+              } else {
+                accountMenuTriggerRef.current?.focus()
               }
             } }
           >
-            <DialogTrigger asChild>
-              <Button className="w-full justify-center bg-white/10  hover:bg-white/20">
-                Bing your own key
-              </Button>
-            </DialogTrigger>
             <DialogContent className="border border-white/10 bg-[#101917]">
               <DialogHeader>
                 <DialogTitle>Bring your own key</DialogTitle>
-                <DialogDescription >
-                  Paste a Gemini API key. We store it locally in this browser.
+                <DialogDescription>
+                  Paste an API key issued by II Commons. We keep it only in this browser.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2">
                 <label
                   className="text-xs font-semibold uppercase tracking-wide"
-                  htmlFor="gemini-api-key-input"
+                  htmlFor="api-key-input"
                 >
-                  Gemini API key
+                  API key
                 </label>
                 <Input
-                  id="gemini-api-key-input"
+                  id="api-key-input"
                   type="password"
-                  value={ geminiApiKeyDraft }
-                  onChange={ (event) => setGeminiApiKeyDraft(event.target.value) }
-                  placeholder="Paste your Gemini API key"
-                  className="border-white/30 bg-[#171E1C]  focus-visible:ring-cyan-400"
+                  value={ apiKeyDraft }
+                  onChange={ (event) => setApiKeyDraft(event.target.value) }
+                  placeholder="Paste your API key"
+                  className="border-white/30 bg-[#171E1C] focus-visible:ring-cyan-400"
                 />
-                <p className="text-xs">
-                  { geminiApiKey ? 'Key saved locally in this browser.' : 'Currently only Gemini keys are supported.' }
+                <p className="text-xs text-cyan-200/70">
+                  API key is only stored in this browser and will be sent as a Bearer header in requests.
                 </p>
               </div>
               <DialogFooter>
@@ -1638,7 +1861,7 @@ export default observer(function AgentClient({
                 </DialogClose>
                 <Button
                   type="button"
-                  onClick={ handleSaveGeminiApiKey }
+                  onClick={ handleSaveApiKey }
                   className="bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
                 >
                   Save
@@ -1646,6 +1869,70 @@ export default observer(function AgentClient({
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          {apiKeyError ? (
+            <p className="mb-2 text-xs text-red-300">
+              {apiKeyError}
+            </p>
+          ) : null}
+          {authLoading ? (
+            <Skeleton className="h-12 w-full bg-white/10" />
+          ) : isAuthenticated ? (
+            <DropdownMenu open={ isAccountMenuOpen } onOpenChange={ setIsAccountMenuOpen }>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="group flex h-12 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-medium text-cyan-100 transition-colors hover:bg-white/10 hover:text-white"
+                  ref={ accountMenuTriggerRef }
+                >
+                  <span className="flex flex-col text-left">
+                    <span className="text-sm font-semibold text-white">{userDisplayName}</span>
+                    {userSecondaryText ? (
+                      <span className="text-xs text-cyan-200/70">{userSecondaryText}</span>
+                    ) : null}
+                  </span>
+                  <Ellipsis
+                    className="h-4 w-4 text-cyan-200/40 opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:text-white group-focus-visible:opacity-100 group-focus-visible:text-white"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" className="w-56 border border-white/10 bg-[#101917] text-cyan-100">
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    setIsAccountMenuOpen(false)
+                    setIsApiKeyDialogOpen(true)
+                  }}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white"
+                >
+                  <KeyRound className="h-4 w-4 text-white" />
+                  Bring your own key
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-white/10" />
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    setIsAccountMenuOpen(false)
+                    void handleSignOut()
+                  }}
+                  disabled={isSigningOut}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white disabled:cursor-not-allowed disabled:text-white/60"
+                >
+                  <LogOut className="h-4 w-4 text-white" />
+                  {isSigningOut ? 'Signing out…' : 'Sign out'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              className="w-full justify-center bg-white/10 hover:bg-white/20"
+              onClick={() => {
+                startLogin()
+              }}
+            >
+              Register / Log in
+            </Button>
+          )}
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
@@ -1757,6 +2044,7 @@ export default observer(function AgentClient({
                     markdownExtractionMode={markdownExtractionMode}
                     isLoading={store.historyLoading}
                     defaultAgent={activeSessionAgent}
+                    onLoginClick={startLogin}
                   />
                 </div>
               </div>
