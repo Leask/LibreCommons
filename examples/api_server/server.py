@@ -248,7 +248,7 @@ def _estimate_text_tokens(text: str) -> int:
 
 
 def _raise_quota_exception(exc: UsageLimitExceeded) -> None:
-    raise HTTPException(status_code=402, detail=str(exc))
+    raise HTTPException(status_code=429, detail=str(exc))
 
 
 class SearchRespArxiv(BaseModel):
@@ -558,6 +558,8 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
 
         return {"papers": papers}
 
+    except HTTPException:
+        raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
@@ -594,6 +596,8 @@ async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(aut
 
         return {"articles": normalized_articles}
 
+    except HTTPException:
+        raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())

@@ -89,7 +89,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
     def _quota_exceeded(message: str) -> JSONResponse:
         return JSONResponse(
             {"detail": message},
-            status_code=402,
+            status_code=429,
         )
 
     def _get_session_user(self, request: Request) -> Optional[Dict[str, Any]]:
