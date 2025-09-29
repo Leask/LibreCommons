@@ -351,6 +351,8 @@ def init(dataset):
                 # create index ts_arxiv_summary_index on ts_arxiv (summary) WHERE summary IS NULL;
                 # ALTER TABLE ts_arxiv ADD COLUMN organizations TEXT DEFAULT NULL;
                 # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index ON ts_arxiv (organizations) WHERE organizations IS NULL;
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index_text ON ts_arxiv (organizations);
+                # CREATE INDEX IF NOT EXISTS ts_medpub_journal ON ts_medpub (journal);
             ]
         case 'alpha' | 'pd12m':
             list_sql = [
