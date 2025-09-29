@@ -60,6 +60,8 @@ type SessionItem = {
   agent?: AgentKind
 }
 
+type SessionFetchStatus = 'idle' | 'loading' | 'loaded'
+
 type A2APart = {
   kind: 'text'
   text: string
@@ -440,6 +442,7 @@ export default observer(function AgentClient({
     historyLoading: false,
     activeAgent: 'arxiv' as AgentKind,
     sessionCache: new Map<string, ChatMessage[]>(),
+    sessionFetchState: new Map<string, SessionFetchStatus>(),
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -578,7 +581,13 @@ export default observer(function AgentClient({
 
       // Trim sessions if over the limit
       if (store.sessions.length > 50) {
-        store.sessions = store.sessions.slice(0, 50)
+        const keptSessions = store.sessions.slice(0, 50)
+        const removedSessions = store.sessions.slice(50)
+        store.sessions = keptSessions
+        for (const removed of removedSessions) {
+          store.sessionCache.delete(removed.id)
+          store.sessionFetchState.delete(removed.id)
+        }
         sessionsModified = true
       }
     })
@@ -610,18 +619,40 @@ export default observer(function AgentClient({
       })
     }
 
+    const fetchState = store.sessionFetchState.get(sessionId)
+    const isFetchInFlight = fetchState === 'loading'
+    const shouldFetch = fetchState !== 'loaded'
+    const cached = store.sessionCache.get(sessionId)
+
     lastLoadedSessionRef.current = sessionId
     runInAction(() => {
       store.sessionId = sessionId
-      store.historyLoading = true
-      const cached = store.sessionCache.get(sessionId)
+      store.historyLoading = shouldFetch
       store.messages = cached ? cached.map(message => ({ ...message })) : []
     })
     addOrUpdateSession(sessionId, existingSession?.name, sessionAgent)
 
+    const resolvedSession = store.sessions.find(s => s.id === sessionId)
+    const resolvedTopic = resolvedSession?.name?.trim()
+    if (!shouldFetch) {
+      setTopicHashInUrl(resolvedTopic || undefined)
+    }
+
+    if (!shouldFetch || isFetchInFlight) {
+      return
+    }
+
+    runInAction(() => {
+      store.sessionFetchState.set(sessionId, 'loading')
+    })
+
+    let nextFetchState: SessionFetchStatus = 'loaded'
+
     try {
       const resp = await fetch(`/api/session/${sessionId}`)
-      if (resp.ok) {
+      if (!resp.ok) {
+        nextFetchState = 'idle'
+      } else {
         const data = (await resp.json()) as {
           session?: (Record<string, unknown> & { session_id?: string; topic?: string })
           history?: Array<{ user_message?: string; agent_message?: string }>
@@ -661,9 +692,11 @@ export default observer(function AgentClient({
         })
       }
     } catch {
+      nextFetchState = 'idle'
     } finally {
       runInAction(() => {
         store.historyLoading = false
+        store.sessionFetchState.set(sessionId, nextFetchState)
       })
     }
   }, [store, addOrUpdateSession])
@@ -698,6 +731,11 @@ export default observer(function AgentClient({
       updatedSessions = store.sessions.slice()
     })
     saveSessions(updatedSessions)
+
+    runInAction(() => {
+      store.sessionCache.delete(sessionId)
+      store.sessionFetchState.delete(sessionId)
+    })
 
     // If this was the current session, select the most recently used one or create new
     if (store.sessionId === sessionId) {
