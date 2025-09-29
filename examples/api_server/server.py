@@ -466,14 +466,14 @@ app = FastAPI(
 
 auth_manager: AuthManager = setup_auth(app)
 # Auth for MCP endpoints only needs API key enforcement.
-mcp_auth_provider = MCPAPIKeyAuthProvider(
-    base_url=os.getenv("API_MCP_BASE_URL"),
-    guard_disabled=auth_manager.settings.guard_disabled,
-)
-pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
-    base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
-    guard_disabled=auth_manager.settings.guard_disabled,
-)
+# mcp_auth_provider = MCPAPIKeyAuthProvider(
+#     base_url=os.getenv("API_MCP_BASE_URL"),
+#     guard_disabled=auth_manager.settings.guard_disabled,
+# )
+# pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
+#     base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
+#     guard_disabled=auth_manager.settings.guard_disabled,
+# )
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
@@ -756,7 +756,7 @@ mcp_app.add_api_route(
 )
 
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
-mcp_server = FastMCP.from_fastapi(mcp_app, auth=mcp_auth_provider)
+mcp_server = FastMCP.from_fastapi(mcp_app) # , auth=mcp_auth_provider
 
 pubmed_mcp_app.add_api_route(
     "/pubmed/query",
@@ -775,7 +775,7 @@ pubmed_mcp_app.add_api_route(
     name="get_pubmed_article",
 )
 
-pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app, auth=pubmed_mcp_auth_provider)
+pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app) # , auth=pubmed_mcp_auth_provider
 
 
 if __name__ == "__main__":
