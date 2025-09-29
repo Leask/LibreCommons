@@ -3,7 +3,8 @@ load_dotenv()
 
 import asyncio
 import handler
-from auth import setup_auth, AuthManager
+from auth import AuthManager, setup_auth
+from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 import os
 import signal
 import uvicorn
@@ -13,7 +14,14 @@ import traceback
 from a2a.server.apps import A2AStarletteApplication
 from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.tasks import InMemoryTaskStore
-from a2a.types import AgentCapabilities, AgentCard, AgentSkill
+from a2a.types import (
+    AgentCapabilities,
+    AgentCard,
+    AgentSkill,
+    HTTPAuthSecurityScheme,
+    SecurityScheme,
+)
+from a2a.utils.constants import DEFAULT_RPC_URL
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastapi.responses import PlainTextResponse, JSONResponse
@@ -24,6 +32,22 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from typing import List, Union, Dict
 from typing import Any
+
+from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+
+
+A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
+
+
+def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list[str]]]]:
+    scheme = SecurityScheme(
+        HTTPAuthSecurityScheme(
+            scheme="Bearer",
+            bearer_format="II Commons API key",
+            description="Present the issued API key via `Authorization: Bearer <api_key>`.",
+        )
+    )
+    return {A2A_SECURITY_SCHEME_NAME: scheme}, [{A2A_SECURITY_SCHEME_NAME: []}]
 
 from handler import (
     # query_wikipedia as _query_wikipedia,
@@ -441,6 +465,15 @@ app = FastAPI(
 )
 
 auth_manager: AuthManager = setup_auth(app)
+# Auth for MCP endpoints only needs API key enforcement.
+mcp_auth_provider = MCPAPIKeyAuthProvider(
+    base_url=os.getenv("API_MCP_BASE_URL"),
+    guard_disabled=auth_manager.settings.guard_disabled,
+)
+pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
+    base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
+    guard_disabled=auth_manager.settings.guard_disabled,
+)
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
@@ -723,7 +756,7 @@ mcp_app.add_api_route(
 )
 
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
-mcp_server = FastMCP.from_fastapi(mcp_app)
+mcp_server = FastMCP.from_fastapi(mcp_app, auth=mcp_auth_provider)
 
 pubmed_mcp_app.add_api_route(
     "/pubmed/query",
@@ -742,7 +775,7 @@ pubmed_mcp_app.add_api_route(
     name="get_pubmed_article",
 )
 
-pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app)
+pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app, auth=pubmed_mcp_auth_provider)
 
 
 if __name__ == "__main__":
@@ -789,6 +822,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this s
         # --8<-- [end:AgentSkill]
         # --8<-- [start:AgentCard]
         # This will be the public-facing agent card
+        security_schemes, security = build_a2a_security()
         public_agent_card = AgentCard(
             name='Arxiv query agent',
             description="""
@@ -802,6 +836,8 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             default_output_modes=['text/plain', 'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill],
+            securitySchemes=security_schemes,
+            security=security,
             # Only the basic skill for the public card:
             supports_authenticated_extended_card=False,
         )
@@ -815,8 +851,14 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             http_handler=request_handler,
         )
         # 增加超时配置以支持长时间操作
+        app = server.build()
+        app.add_middleware(
+            A2ABearerAuthMiddleware,
+            rpc_path=DEFAULT_RPC_URL,
+            guard_disabled=auth_manager.settings.guard_disabled,
+        )
         uvicorn.run(
-            server.build(),
+            app,
             host='0.0.0.0',
             port=a2a_port,
             timeout_keep_alive=180,  # 保持连接超时3分钟
@@ -839,6 +881,7 @@ Any PubMed, biomedical, or clinical literature questions should be routed to thi
             ],
             input_modes=['text/plain'],
         )
+        security_schemes, security = build_a2a_security()
         public_agent_card = AgentCard(
             name='PubMed query agent',
             description="""
@@ -852,6 +895,8 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             default_output_modes=['text/plain', 'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill],
+            securitySchemes=security_schemes,
+            security=security,
             supports_authenticated_extended_card=False,
         )
         request_handler = DefaultRequestHandler(
@@ -862,8 +907,14 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             agent_card=public_agent_card,
             http_handler=request_handler,
         )
+        app = server.build()
+        app.add_middleware(
+            A2ABearerAuthMiddleware,
+            rpc_path=DEFAULT_RPC_URL,
+            guard_disabled=auth_manager.settings.guard_disabled,
+        )
         uvicorn.run(
-            server.build(),
+            app,
             host='0.0.0.0',
             port=pubmed_a2a_port,
             timeout_keep_alive=180,
