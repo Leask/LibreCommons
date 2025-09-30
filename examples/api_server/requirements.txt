@@ -14,3 +14,7 @@ fastmcp
 nltk
 aiohttp
 a2a-sdk
+httpx
+itsdangerous==2.2.0
+PyJWT==2.9.0
+bcrypt==4.1.3

@@ -1,26 +1,66 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { runInAction } from 'mobx'
+import { FileText, HeartPulse, Edit, Trash2, HelpCircle, type LucideIcon } from 'lucide-react'
+import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Card } from '@/components/ui/card'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { Avatar } from '@/components/ui/avatar'
+import { Input } from '@/components/ui/input'
+import Image from 'next/image'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarFooter,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import ReactMarkdown from 'react-markdown'
+
+type AgentKind = 'arxiv' | 'pubmed'
+
+const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
+  arxiv: { label: 'arXiv Agent', Icon: FileText },
+  pubmed: { label: 'PubMed Agent', Icon: HeartPulse },
+}
 
 type ChatMessage = {
   id: string
   role: 'user' | 'assistant' | 'system'
   content: string
+  agent?: AgentKind
 }
 
 type SessionItem = {
   id: string
   name: string
   touched_at: number
+  agent?: AgentKind
 }
+
+type SessionFetchStatus = 'idle' | 'loading' | 'loaded'
 
 type A2APart = {
   kind: 'text'
@@ -54,6 +94,40 @@ const toA2AParts = (value: unknown): A2APart[] | null => {
   if (!Array.isArray(value)) return null
   const filtered = value.filter(isA2APartValue)
   return filtered.length > 0 ? filtered : null
+}
+
+const defaultMarkdownText = (children: ReactNode): string => {
+  if (Array.isArray(children)) {
+    return (children as unknown[]).join('')
+  }
+  return ((children as unknown as string | undefined)?.toString() || '')
+}
+
+const robustMarkdownText = (children: ReactNode): string => {
+  return Children.toArray(children)
+    .map(child => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return robustMarkdownText(child.props.children)
+      }
+      return ''
+    })
+    .join('')
+}
+
+const PRESET_QUESTIONS: Record<AgentKind, string[]> = {
+  arxiv: [
+    'What are the latest arXiv papers on diffusion models?',
+    'Show me arXiv research on large language models for science.',
+    'Find arXiv papers about graph neural networks for chemistry.',
+  ],
+  pubmed: [
+    'Find PubMed studies about Alzheimer\'s disease biomarkers.',
+    'What are the latest PubMed trials on mRNA vaccines?',
+    'Show PubMed reviews on CRISPR gene editing safety.',
+  ],
 }
 
 type A2AResponse = {
@@ -163,92 +237,47 @@ function extractPaperHash(content: string): string | null {
   return hashMatch[1];
 }
 
-// SessionList component
-const SessionList = observer(function SessionList({
-  sessions,
-  currentSessionId,
-  onSessionSelect,
-  onNewSession,
-  onDeleteSession
-}: {
-  sessions: SessionItem[],
-  currentSessionId: string | null,
-  onSessionSelect: (sessionId: string) => void,
-  onNewSession: () => void,
-  onDeleteSession: (sessionId: string) => void
-}) {
-  return (
-    <div className="w-64 bg-card/50 backdrop-blur-sm border-r border-cyan-500/20 p-4 flex flex-col rounded-2xl">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-cyan-100">Sessions</h3>
-        <Button
-          onClick={ onNewSession }
-          size="sm"
-          className="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/30 rounded-xl px-3"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 4v16m8-8H4" />
-          </svg>
-        </Button>
-      </div>
+const inferAgentKindFromString = (value: string): AgentKind | undefined => {
+  const normalized = value.toLowerCase()
+  if (normalized.includes('pubmed')) return 'pubmed'
+  if (normalized.includes('arxiv')) return 'arxiv'
+  return undefined
+}
 
-      <div className="flex-1 overflow-y-auto space-y-2">
-        { sessions.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-4">
-            No sessions yet
-          </div>
-        ) : (
-          sessions.map((session) => (
-            <div
-              key={ session.id }
-              className={ `group relative p-3 rounded-xl cursor-pointer transition-all duration-200 ${currentSessionId === session.id
-                ? 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-100'
-                : 'bg-card/30 hover:bg-card/50 text-muted-foreground hover:text-foreground border border-transparent hover:border-cyan-400/30'
-                }` }
-            >
-              <div onClick={ () => onSessionSelect(session.id) }>
-                <div
-                  className="font-medium text-sm truncate pr-8"
-                  title={ session.name || `Session ${session.id.slice(0, 8)}` }
-                >
-                  { session.name || `Session ${session.id.slice(0, 8)}` }
-                </div>
-                <div className="text-xs opacity-70 mt-1">
-                  { new Date(session.touched_at).toLocaleString() }
-                </div>
-              </div>
+const extractAgentKindFromSessionPayload = (session: unknown): AgentKind | undefined => {
+  if (!isRecord(session)) return undefined
+  const candidateKeys = ['agent', 'agent_id', 'agent_type', 'agent_slug', 'agentName', 'source', 'provider']
+  for (const key of candidateKeys) {
+    const raw = session[key]
+    if (typeof raw === 'string') {
+      const inferred = inferAgentKindFromString(raw)
+      if (inferred) return inferred
+    }
+  }
+  return undefined
+}
 
-              {/* Delete button - only show on hover */ }
-              <button
-                onClick={ (e) => {
-                  e.stopPropagation()
-                  onDeleteSession(session.id)
-                } }
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300"
-                title="Delete session"
-              >
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
-            </div>
-          ))
-        ) }
-      </div>
-    </div>
-  )
-})
 
 // MessageList component - using MobX observer instead of React.memo
 const MessageList = observer(function MessageList({
   messages,
   endRef,
-  scrollContainerRef,
+  markdownExtractionMode = 'default',
+  isLoading = false,
+  defaultAgent = 'arxiv' as AgentKind,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
-  scrollContainerRef: React.RefObject<HTMLDivElement>,
+  markdownExtractionMode?: 'default' | 'robust',
+  isLoading?: boolean,
+  defaultAgent?: AgentKind,
 }) {
+  const extractMarkdownText = useCallback((children: ReactNode): string => {
+    return markdownExtractionMode === 'robust'
+      ? robustMarkdownText(children)
+      : defaultMarkdownText(children)
+  }, [markdownExtractionMode])
+
   const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
     const cleaned = raw.replace(/Change topic to:[^\n\r]*/gi, '').trim()
     const hash = extractPaperHash(cleaned)
@@ -264,10 +293,36 @@ const MessageList = observer(function MessageList({
     return <p { ...props }>{ cleaned }</p>
   }, [])
 
+  const showLoadingSkeleton = isLoading && messages.length === 0
+  const showLoadingBanner = isLoading && messages.length > 0
+
   return (
-    <div ref={ scrollContainerRef } className="flex-1 overflow-y-auto pr-2">
-      <div className="space-y-4">
-        { messages.map((m, idx) => {
+    <div className="px-4 space-y-4">
+      {showLoadingBanner && (
+        <div className="flex justify-center pt-2">
+          <div className="flex items-center gap-2 rounded-full bg-cyan-500/10 px-3 py-1 text-xs text-cyan-100">
+            <div className="h-2 w-2 rounded-full bg-cyan-300 animate-ping" />
+            <span>Refreshing conversation…</span>
+          </div>
+        </div>
+      )}
+
+      {showLoadingSkeleton
+        ? (
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={`skeleton-${index}`} className="flex flex-col gap-2">
+                <div className="h-3 w-20 rounded bg-cyan-500/20 animate-pulse" />
+                <div className="h-4 w-full max-w-md rounded-lg bg-cyan-500/10 animate-pulse" />
+              </div>
+            ))}
+          </div>
+        )
+        : messages.map((m, idx) => {
+          const isUser = m.role === 'user'
+          const messageNumber = idx + 1
+          const agentKey = !isUser ? (m.agent ?? defaultAgent) : undefined
+          const agentMeta = !isUser && agentKey ? agentDisplayMeta[agentKey] : null
 
           const content =
             m.role === 'assistant'
@@ -279,60 +334,35 @@ const MessageList = observer(function MessageList({
                         <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
                         <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                       </div>
-                      <span className="text-sm text-cyan-100">Processing...</span>
+                      <span className="text-sm text-white">Processing...</span>
                     </div>
                   )
                 : (
-                    <div className="prose prose-sm max-w-none prose-headings:text-cyan-100 prose-p:text-cyan-100 prose-strong:text-cyan-50 prose-code:text-cyan-200 prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-cyan-100 prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-cyan-200 prose-blockquote:border-l-cyan-400/50 prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline prose-ul:text-cyan-100 prose-ol:text-cyan-100 prose-li:text-cyan-100 prose-ul:marker:text-cyan-300 prose-ol:marker:text-cyan-300">
+                    <div className="prose prose-sm max-w-none text-white prose-headings:text-white prose-p:text-white prose-strong:text-white prose-code:text-white prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-white prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-white prose-blockquote:border-l-cyan-400/50 prose-a:text-[#BDE6F0] prose-a:no-underline hover:prose-a:underline prose-ul:text-white prose-ol:text-white prose-li:text-white prose-ul:marker:text-[#BDE6F0] prose-ol:marker:text-[#BDE6F0]">
                       <ReactMarkdown
                         components={{
-                          a: ({ href, children, ...props }) => (
-                            <a href={ href } target="_blank" rel="noopener noreferrer" { ...props }>
+                          a: ({ href, children, className, ...props }) => (
+                            <a
+                              href={ href }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`${className ? className + ' ' : ''}text-[#BDE6F0] hover:underline`}
+                              { ...props }
+                            >
                               { children }
                             </a>
                           ),
                           p: ({ children, ...props }) => {
-                            const raw = Array.isArray(children)
-                              ? (children as unknown[]).join('')
-                              : ((children as unknown as string | undefined)?.toString() || '')
+                            const raw = extractMarkdownText(children)
                             return renderParagraph(raw, props)
                           },
                           li: ({ children, ...props }) => {
-                            const text = Array.isArray(children)
-                              ? (children as unknown[]).join('')
-                              : ((children as unknown as string | undefined)?.toString() || '')
+                            const text = extractMarkdownText(children)
                             const hash = extractPaperHash(text)
                             if (text.includes('Hash:') && hash) {
-                              const ThumbnailWrapper = () => {
-                                const [hasThumbnails, setHasThumbnails] = useState<boolean | null>(null)
-                                useEffect(() => {
-                                  const thumbnailUrl = `https://s3.jhuo.ca/testing-01/arxiv_thumbs/${hash.substring(0, 2)}/${hash}/thumbnail_page_01.jpg`
-                                  const firstThumbnail = new window.Image()
-                                  firstThumbnail.onload = () => {
-                                    if (firstThumbnail.naturalWidth > 10 && firstThumbnail.naturalHeight > 10) {
-                                      setHasThumbnails(true)
-                                    } else {
-                                      setHasThumbnails(false)
-                                    }
-                                  }
-                                  firstThumbnail.onerror = () => setHasThumbnails(false)
-                                  firstThumbnail.src = thumbnailUrl
-                                  return () => {
-                                    firstThumbnail.onload = null
-                                    firstThumbnail.onerror = null
-                                  }
-                                }, [])
-                                if (hasThumbnails === false) return null
-                                if (hasThumbnails === null) {
-                                  return (
-                                    <div className="flex justify-center py-1">
-                                      <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                                    </div>
-                                  )
-                                }
-                                return <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-                              }
-                              return <ThumbnailWrapper />
+                              return (
+                                <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+                              )
                             }
                             return <li { ...props }>{ children }</li>
                           },
@@ -342,44 +372,66 @@ const MessageList = observer(function MessageList({
                       </ReactMarkdown>
                     </div>
                   )
-              : <div className="whitespace-pre-wrap text-orange-100">{ m.content }</div>
+              : <div className="whitespace-pre-wrap">{ m.content }</div>
+
+          const alignmentClass = isUser ? 'self-end text-right' : 'self-start text-left'
 
           return (
-            <div id={ `msg-${idx + 1}` } key={ m.id } className={ `flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}` }>
-              <div
-                className="flex-shrink-0 cursor-pointer"
-                onClick={ () => { setMidHashInUrl(String(idx + 1)) } }
-                title="Copy link to this message"
-              >
-                <Avatar
-                  variant={ m.role === 'user' ? 'user' : 'agent' }
-                  size="md"
-                  className={ m.role === 'user' ? 'shadow-lg shadow-orange-500/20' : 'shadow-lg shadow-cyan-500/20' }
-                />
-              </div>
-
-              <div className={ `flex flex-col max-w-[75%] ${m.role === 'user' ? 'items-end' : 'items-start'}` }>
-                <div className={ `px-4 py-3 rounded-2xl shadow-lg backdrop-blur-sm border ${m.role === 'user'
-                  ? 'bg-gradient-to-br from-orange-500/20 to-pink-500/20 text-orange-100 border-orange-400/30 shadow-orange-500/10'
-                  : 'bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-100 border-cyan-400/30 shadow-cyan-500/10'}` }>
-                  { content }
-                </div>
-                <div className={ `text-xs text-muted-foreground mt-1 ${m.role === 'user' ? 'text-right' : 'text-left'}` }>
+            <div
+              id={ `msg-${messageNumber}` }
+              key={ m.id }
+              className={ `flex w-full ${isUser ? 'justify-end' : 'justify-start'}` }
+            >
+              <div className={ `flex w-full max-w-3xl flex-col gap-2 ${isUser ? 'items-end text-right' : 'items-start text-left'}` }>
+                {!isUser && agentMeta && (
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white">
+                    <agentMeta.Icon className="h-3.5 w-3.5 text-white" />
+                    <span>{agentMeta.label}</span>
+                  </div>
+                )}
+                {isUser
+                  ? (
+                    <div className="flex w-full justify-end">
+                      <div className="inline-flex w-fit max-w-full text-left sm:max-w-[70%] rounded-2xl bg-[#303030] px-4 py-3 text-sm text-white">
+                        { content }
+                      </div>
+                    </div>
+                  )
+                  : (
+                    <div className="w-full max-w-full text-sm leading-relaxed text-white">
+                      { content }
+                    </div>
+                  )}
+                <div
+                  className={`mt-1 text-xs cursor-pointer transition-colors text-white ${alignmentClass}`}
+                  onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
+                  title="Copy link to this message"
+                >
                   { new Date().toLocaleTimeString() }
                 </div>
               </div>
             </div>
           )
-        }) }
-      </div>
+        })
+      }
       <div ref={ endRef } className="m-0 p-0 h-0" />
     </div>
   )
 })
 
-export default observer(function AgentClient() {
+type AgentClientProps = {
+  a2aEndpoint?: string
+  sessionStorageKey?: string
+}
+
+const GEMINI_KEY_STORAGE_KEY = 'ii-commons-gemini-api-key'
+
+export default observer(function AgentClient({
+  sessionStorageKey = 'all-agent-sessions',
+}: AgentClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const markdownExtractionMode = 'robust' // Use robust for both
 
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
@@ -388,9 +440,51 @@ export default observer(function AgentClient() {
     sessionId: null as string | null,
     sessions: [] as SessionItem[],
     historyLoading: false,
+    activeAgent: 'arxiv' as AgentKind,
+    sessionCache: new Map<string, ChatMessage[]>(),
+    sessionFetchState: new Map<string, SessionFetchStatus>(),
   }))
+  const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
+  const [isEditingTitle, setIsEditingTitle] = useState(false)
+  const [draftSessionTitle, setDraftSessionTitle] = useState('')
+  const [isInputFocused, setIsInputFocused] = useState(false)
+  const [isGeminiDialogOpen, setIsGeminiDialogOpen] = useState(false)
+  const [geminiApiKey, setGeminiApiKey] = useState('')
+  const [geminiApiKeyDraft, setGeminiApiKeyDraft] = useState('')
 
+  const titleInputRef = useRef<HTMLInputElement | null>(null)
+  const titleInputSizerRef = useRef<HTMLSpanElement | null>(null)
   const lastLoadedSessionRef = useRef<string | null>(null)
+  const expectedUrlSessionIdRef = useRef<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const isComposingRef = useRef(false)
+
+  useEffect(() => {
+    const disposer = autorun(() => {
+      const sessionId = store.sessionId
+      if (!sessionId) return
+
+      const snapshot = store.messages.map(message => ({ ...message }))
+
+      runInAction(() => {
+        store.sessionCache.set(sessionId, snapshot)
+      })
+    })
+
+    return () => {
+      disposer()
+    }
+  }, [store])
+
+  useEffect(() => {
+    try {
+      const storedKey = localStorage.getItem(GEMINI_KEY_STORAGE_KEY)
+      if (storedKey) {
+        setGeminiApiKey(storedKey)
+        setGeminiApiKeyDraft(storedKey)
+      }
+    } catch { }
+  }, [])
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -416,114 +510,204 @@ export default observer(function AgentClient() {
     })
   }
 
-  // Session management functions
-  const loadSessions = (): SessionItem[] => {
+  const handleSaveGeminiApiKey = useCallback(() => {
+    const nextKey = geminiApiKeyDraft.trim()
     try {
-      const stored = localStorage.getItem('agent-sessions')
+      if (nextKey) {
+        localStorage.setItem(GEMINI_KEY_STORAGE_KEY, nextKey)
+      } else {
+        localStorage.removeItem(GEMINI_KEY_STORAGE_KEY)
+      }
+    } catch { }
+    setGeminiApiKey(nextKey)
+    setGeminiApiKeyDraft(nextKey)
+    setIsGeminiDialogOpen(false)
+  }, [geminiApiKeyDraft])
+
+  // Session management functions
+  const loadSessions = useCallback((): SessionItem[] => {
+    try {
+      const stored = localStorage.getItem(sessionStorageKey)
       if (!stored) return []
       const sessions = JSON.parse(stored) as SessionItem[]
-      // Sort by touched_at descending (most recent first)
-      return sessions.sort((a, b) => b.touched_at - a.touched_at)
+      return sessions
     } catch {
       return []
     }
-  }
+  }, [sessionStorageKey])
 
-  const saveSessions = (sessions: SessionItem[]) => {
+  const saveSessions = useCallback((sessions: SessionItem[]) => {
     try {
-      localStorage.setItem('agent-sessions', JSON.stringify(sessions))
+      localStorage.setItem(sessionStorageKey, JSON.stringify(sessions))
     } catch {
       // Ignore storage errors
     }
-  }
+  }, [sessionStorageKey])
 
-  const addOrUpdateSession = useCallback((sessionId: string, name?: string) => {
+  const sortSessions = useCallback(() => {
+    store.sessions.sort((a, b) => b.touched_at - a.touched_at)
+  }, [store])
+
+  const addOrUpdateSession = useCallback((sessionId: string, name?: string, agent?: AgentKind) => {
     const now = Date.now()
     const existingIndex = store.sessions.findIndex(s => s.id === sessionId)
 
+    let sessionsModified = false
+
     runInAction(() => {
       if (existingIndex >= 0) {
-        store.sessions[existingIndex].touched_at = now
-        if (name) {
-          store.sessions[existingIndex].name = name
+        // Update existing session's timestamp and name if provided
+        const session = store.sessions[existingIndex]
+        session.touched_at = now
+        if (name && session.name !== name) {
+          session.name = name
+          sessionsModified = true
+        }
+        if (agent && session.agent !== agent) {
+          session.agent = agent
+          sessionsModified = true
         }
       } else {
+        // Add new session to the top
         const newSession: SessionItem = {
           id: sessionId,
           name: name || '',
-          touched_at: now
+          touched_at: now,
+          agent: agent ?? store.activeAgent,
         }
         store.sessions.unshift(newSession)
+        sessionsModified = true
       }
 
+      // Trim sessions if over the limit
       if (store.sessions.length > 50) {
-        store.sessions = store.sessions.slice(0, 50)
+        const keptSessions = store.sessions.slice(0, 50)
+        const removedSessions = store.sessions.slice(50)
+        store.sessions = keptSessions
+        for (const removed of removedSessions) {
+          store.sessionCache.delete(removed.id)
+          store.sessionFetchState.delete(removed.id)
+        }
+        sessionsModified = true
       }
-
-      store.sessions.sort((a, b) => b.touched_at - a.touched_at)
     })
-    saveSessions(store.sessions)
-  }, [store])
+
+    // Save sessions to localStorage if they were modified
+    if (sessionsModified) {
+      saveSessions(store.sessions)
+    }
+  }, [store, saveSessions])
 
   // Initialize sessions from localStorage
   useEffect(() => {
     runInAction(() => {
       store.sessions = loadSessions()
+      sortSessions()
     })
-  }, [store])
+  }, [store, loadSessions, sortSessions])
 
   // Unified session handling: load session and restore chat history
   const loadSession = useCallback(async (sessionId: string) => {
     if (!isValidUuid(sessionId)) return
 
+    const existingSession = store.sessions.find(s => s.id === sessionId)
+    let sessionAgent: AgentKind = existingSession?.agent ?? store.activeAgent
+
+    if (existingSession?.agent && existingSession.agent !== store.activeAgent) {
+      runInAction(() => {
+        store.activeAgent = existingSession.agent as AgentKind
+      })
+    }
+
+    const fetchState = store.sessionFetchState.get(sessionId)
+    const isFetchInFlight = fetchState === 'loading'
+    const shouldFetch = fetchState !== 'loaded'
+    const cached = store.sessionCache.get(sessionId)
+
     lastLoadedSessionRef.current = sessionId
     runInAction(() => {
       store.sessionId = sessionId
-      store.historyLoading = true
-      store.messages = []
+      store.historyLoading = shouldFetch
+      store.messages = cached ? cached.map(message => ({ ...message })) : []
     })
-    addOrUpdateSession(sessionId)
+    addOrUpdateSession(sessionId, existingSession?.name, sessionAgent)
+
+    const resolvedSession = store.sessions.find(s => s.id === sessionId)
+    const resolvedTopic = resolvedSession?.name?.trim()
+    if (!shouldFetch) {
+      setTopicHashInUrl(resolvedTopic || undefined)
+    }
+
+    if (!shouldFetch || isFetchInFlight) {
+      return
+    }
+
+    runInAction(() => {
+      store.sessionFetchState.set(sessionId, 'loading')
+    })
+
+    let nextFetchState: SessionFetchStatus = 'loaded'
 
     try {
       const resp = await fetch(`/api/session/${sessionId}`)
-      if (resp.ok) {
+      if (!resp.ok) {
+        nextFetchState = 'idle'
+      } else {
         const data = (await resp.json()) as {
-          session?: { session_id?: string, topic?: string }
+          session?: (Record<string, unknown> & { session_id?: string; topic?: string })
           history?: Array<{ user_message?: string; agent_message?: string }>
         }
         const history = Array.isArray(data.history) ? data.history : []
+        const resolvedAgent = extractAgentKindFromSessionPayload(data.session) ?? sessionAgent
+
+        if (resolvedAgent !== sessionAgent) {
+          sessionAgent = resolvedAgent
+          runInAction(() => {
+            store.activeAgent = resolvedAgent
+          })
+        }
 
         const restored: ChatMessage[] = []
         for (const h of history) {
           const u = (h.user_message || '').trim()
           const a = (h.agent_message || '').trim()
           if (u) restored.push({ id: createId(), role: 'user', content: u })
-          if (a) restored.push({ id: createId(), role: 'assistant', content: a })
+          if (a) restored.push({ id: createId(), role: 'assistant', content: a, agent: sessionAgent })
+        }
+
+        const topicFromResponse = typeof data.session?.topic === 'string' && data.session.topic
+          ? data.session.topic
+          : undefined
+        if (topicFromResponse || sessionAgent !== existingSession?.agent) {
+          addOrUpdateSession(sessionId, topicFromResponse, sessionAgent)
         }
 
         runInAction(() => {
           if (store.historyLoading) {
             store.messages = restored
-            if (typeof data.session?.topic === 'string' && data.session.topic) {
-              setTopicHashInUrl(data.session.topic)
+            if (topicFromResponse) {
+              setTopicHashInUrl(topicFromResponse)
             }
           }
         })
       }
     } catch {
-      runInAction(() => {
-        if (store.historyLoading) {
-          store.messages = []
-        }
-      })
+      nextFetchState = 'idle'
     } finally {
       runInAction(() => {
         store.historyLoading = false
+        store.sessionFetchState.set(sessionId, nextFetchState)
       })
     }
   }, [store, addOrUpdateSession])
 
   const selectSession = (sessionId: string) => {
+    const sessionRecord = store.sessions.find(s => s.id === sessionId)
+    if (sessionRecord?.agent && sessionRecord.agent !== store.activeAgent) {
+      runInAction(() => {
+        store.activeAgent = sessionRecord.agent as AgentKind
+      })
+    }
     loadSession(sessionId)
 
     // Clear input and loading state
@@ -534,67 +718,87 @@ export default observer(function AgentClient() {
 
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
+    expectedUrlSessionIdRef.current = sessionId
     router.replace(url.pathname + url.search, { scroll: false })
   }
 
   const deleteSession = useCallback((sessionId: string) => {
+    let updatedSessions: SessionItem[] = []
+
     // Remove from sessions list
     runInAction(() => {
       store.sessions = store.sessions.filter(s => s.id !== sessionId)
+      updatedSessions = store.sessions.slice()
     })
-    saveSessions(store.sessions)
+    saveSessions(updatedSessions)
+
+    runInAction(() => {
+      store.sessionCache.delete(sessionId)
+      store.sessionFetchState.delete(sessionId)
+    })
 
     // If this was the current session, select the most recently used one or create new
     if (store.sessionId === sessionId) {
-      // Find the most recently used session (excluding the deleted one)
-      const remainingSessions = store.sessions.filter(s => s.id !== sessionId)
-      const mostRecentSession = remainingSessions.length > 0
-        ? remainingSessions[0] // Sessions are already sorted by touched_at descending
-        : null
+      const remainingSessions = [...updatedSessions].sort((a, b) => b.touched_at - a.touched_at)
+      const mostRecentSession = remainingSessions.length > 0 ? remainingSessions[0] : null
 
       if (mostRecentSession) {
-        // Select the most recently used session
         loadSession(mostRecentSession.id)
 
-        // Clear input and loading state
         runInAction(() => {
           store.input = ''
           store.loading = false
         })
 
-        // Update URL
         const url = new URL(window.location.href)
         url.searchParams.set('sid', mostRecentSession.id)
+        expectedUrlSessionIdRef.current = mostRecentSession.id
         router.replace(url.pathname + url.search, { scroll: false })
       } else {
         const newSessionId = generateUuid()
         loadSession(newSessionId)
+
         runInAction(() => {
           store.input = ''
           store.loading = false
         })
+
         const url = new URL(window.location.href)
         url.searchParams.set('sid', newSessionId)
+        expectedUrlSessionIdRef.current = newSessionId
         router.replace(url.pathname + url.search, { scroll: false })
         setTopicHashInUrl('')
       }
     }
-  }, [store, router, loadSession])
+  }, [store, router, loadSession, saveSessions])
 
   // Initialize session ID from URL or generate new one
   useEffect(() => {
     const urlSessionId = searchParams.get('sid')
+
+    if (expectedUrlSessionIdRef.current && urlSessionId !== expectedUrlSessionIdRef.current) {
+      return
+    }
+
+    if (expectedUrlSessionIdRef.current && urlSessionId === expectedUrlSessionIdRef.current) {
+      expectedUrlSessionIdRef.current = null
+    }
+
     if (urlSessionId && isValidUuid(urlSessionId)) {
       if (lastLoadedSessionRef.current !== urlSessionId) {
         lastLoadedSessionRef.current = urlSessionId
         loadSession(urlSessionId)
       }
-    } else if (!store.sessionId && !lastLoadedSessionRef.current) {
+      return
+    }
+
+    if (!store.sessionId && !lastLoadedSessionRef.current) {
       const newSessionId = generateUuid()
       lastLoadedSessionRef.current = newSessionId
       loadSession(newSessionId)
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
+      expectedUrlSessionIdRef.current = newSessionId
       router.replace(url.pathname + url.search, { scroll: false })
     }
   }, [searchParams, store.sessionId, router, loadSession])
@@ -606,6 +810,7 @@ export default observer(function AgentClient() {
       const currentSid = url.searchParams.get('sid')
       if (currentSid !== store.sessionId) {
         url.searchParams.set('sid', store.sessionId)
+        expectedUrlSessionIdRef.current = store.sessionId
         router.replace(url.pathname + url.search, { scroll: false })
       }
     }
@@ -765,20 +970,23 @@ export default observer(function AgentClient() {
     // Update URL with new session ID
     const url = new URL(window.location.href)
     url.searchParams.set('sid', newSessionId)
+    expectedUrlSessionIdRef.current = newSessionId
     router.replace(url.pathname + url.search, { scroll: false })
   }
 
   // Handle topic update from assistant messages
   const handleTopicUpdate = useCallback((topic: string) => {
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId, topic)
+      addOrUpdateSession(store.sessionId, topic, store.activeAgent)
       // Reflect topic in URL hash
       setTopicHashInUrl(topic)
     }
-  }, [store.sessionId, addOrUpdateSession])
+  }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
-  const send = async () => {
-    const text = store.input.trim()
+  const send = async (overrideText?: string) => {
+    const a2aEndpoint = store.activeAgent === 'arxiv' ? '/api/agent/a2a' : '/api/pubmed/a2a'
+    const rawText = overrideText ?? store.input
+    const text = rawText.trim()
     if (!text || store.loading) return
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     runInAction(() => {
@@ -788,9 +996,18 @@ export default observer(function AgentClient() {
       store.loading = true
     })
 
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        const textarea = textareaRef.current
+        if (textarea) {
+          textarea.style.height = 'auto'
+        }
+      })
+    }
+
     // Update session touched_at when sending message
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId)
+      addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
     // Create assistant message placeholder for streaming
@@ -798,6 +1015,7 @@ export default observer(function AgentClient() {
       id: createId(),
       role: 'assistant',
       content: 'Processing...',
+      agent: store.activeAgent,
     }
     const assistantMsgId = assistantMsg.id
     let assistantIndex = -1
@@ -852,9 +1070,6 @@ export default observer(function AgentClient() {
         }
       }
     }
-
-
-
 
     const appendTextFromParts = (parts: A2APart[], isFinal: boolean) => {
       if (!parts || !parts.length) return
@@ -922,7 +1137,7 @@ export default observer(function AgentClient() {
       }
 
       // Call a2a endpoint via our API route (transparent proxy)
-      const resp = await fetch('/api/agent/a2a', {
+      const resp = await fetch(a2aEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1031,105 +1246,524 @@ export default observer(function AgentClient() {
     }
   }
 
-  return (
-    <div className="flex h-[70vh] gap-4">
-      {/* Session List Sidebar */ }
-      <SessionList
-        sessions={ store.sessions }
-        currentSessionId={ store.sessionId }
-        onSessionSelect={ selectSession }
-        onNewSession={ startNewConversation }
-        onDeleteSession={ deleteSession }
-      />
+  const activeSession = store.sessions.find((session) => session.id === store.sessionId)
+  const activeSessionTitle =
+    activeSession?.name?.trim() || (store.sessionId ? `Chat ${store.sessionId.slice(0, 4)}` : 'New conversation')
+  const messageStatusLabel =
+    store.messages.length > 0
+      ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
+      : 'Ready when you are'
+  const activeSessionAgent: AgentKind = store.sessionId
+    ? (store.sessions.find((session) => session.id === store.sessionId)?.agent ?? store.activeAgent)
+    : store.activeAgent
 
-      {/* Main Chat Area */ }
-      <div className="flex-1 relative">
-        {/* Sci-fi background effects */ }
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 rounded-2xl opacity-20"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-cyan-500/20 via-transparent to-transparent rounded-2xl"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_var(--tw-gradient-stops))] from-purple-500/20 via-transparent to-transparent rounded-2xl"></div>
+  useEffect(() => {
+    if (!isEditingTitle) {
+      setDraftSessionTitle(activeSessionTitle)
+    }
+  }, [activeSessionTitle, isEditingTitle])
 
-        {/* Animated grid pattern */ }
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(0,212,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(0,212,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-        </div>
+  useEffect(() => {
+    if (isEditingTitle && titleInputRef.current) {
+      titleInputRef.current.focus()
+      titleInputRef.current.select()
+    }
+  }, [isEditingTitle])
 
-        {/* Custom scrollbar styles */ }
-        <style jsx global>{ `
-          .scrollbar-hide {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-          }
-          .scrollbar-hide::-webkit-scrollbar {
-            display: none;
-          }
-        `}</style>
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    const input = titleInputRef.current
+    if (!input) return
 
-        <Card className="relative bg-card/90 backdrop-blur-xl border-2 border-cyan-500/20 shadow-2xl shadow-cyan-500/10 p-6 md:p-8 rounded-2xl h-full">
-          <div className="flex flex-col gap-6 h-full">
+    if (!isEditingTitle) {
+      input.style.width = ''
+      return
+    }
 
-            <MessageList
-              messages={ store.messages }
-              endRef={ endRef }
-              scrollContainerRef={ scrollContainerRef }
+    const sizer = titleInputSizerRef.current
+    if (!sizer) return
+
+    const computedStyle = window.getComputedStyle(input)
+    const paddingLeft = Number.parseFloat(computedStyle.paddingLeft) || 0
+    const paddingRight = Number.parseFloat(computedStyle.paddingRight) || 0
+    const minWidthFromStyle = Number.parseFloat(computedStyle.minWidth) || 0
+    const measuredWidth = sizer.offsetWidth + paddingLeft + paddingRight + 4
+    const width = Math.max(120, minWidthFromStyle, Math.ceil(measuredWidth))
+    input.style.width = `${width}px`
+  }, [draftSessionTitle, isEditingTitle])
+
+  const commitSessionTitle = useCallback(() => {
+    const trimmed = draftSessionTitle.trim()
+    if (!store.sessionId) {
+      setIsEditingTitle(false)
+      return
+    }
+
+    if (trimmed && trimmed !== activeSession?.name?.trim()) {
+      handleTopicUpdate(trimmed)
+    }
+
+    const nextTitle = trimmed || activeSessionTitle
+    setDraftSessionTitle(nextTitle)
+    setIsEditingTitle(false)
+  }, [activeSession?.name, activeSessionTitle, draftSessionTitle, handleTopicUpdate, store.sessionId])
+
+  const cancelSessionTitleEdit = useCallback(() => {
+    setIsEditingTitle(false)
+    setDraftSessionTitle(activeSessionTitle)
+  }, [activeSessionTitle])
+
+  const sessionTitlePlaceholder = 'Rename conversation'
+
+  const placeholderText =
+    store.activeAgent === 'pubmed'
+      ? 'Ask me anything about PubMed literature...'
+      : 'Ask me anything about arXiv papers...'
+
+  const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
+  const activePresetQuestions = PRESET_QUESTIONS[store.activeAgent].slice(0, 3)
+  const showPresetQuestions = showWelcomeScreen && store.input.trim().length === 0
+
+  useEffect(() => {
+    if (!showWelcomeScreen) return
+    const textarea = textareaRef.current
+    if (!textarea) return
+    const frame = requestAnimationFrame(() => {
+      textarea.focus()
+      setIsInputFocused(true)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [showWelcomeScreen])
+
+  const handlePresetQuestionSelect = (question: string) => {
+    if (store.loading) return
+    runInAction(() => {
+      store.input = question
+    })
+    textareaRef.current?.focus()
+    void send(question)
+  }
+
+  const renderInputArea = (variant: 'welcome' | 'chat') => {
+    const outerClass =
+      variant === 'chat'
+        ? 'sticky bottom-0 z-20 bg-[#171E1C]/95 pb-4 px-4 backdrop-blur'
+        : 'w-full mt-8'
+
+    const widthClass =
+      variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
+
+    const borderClass = isInputFocused
+      ? 'border-[hsl(var(--custom-border-color))]'
+      : 'border-white/10'
+
+    const trimmedInput = store.input.trim()
+    const shouldShowPresets = variant === 'welcome' && showPresetQuestions
+
+    return (
+      <div className={outerClass}>
+        <div className={widthClass}>
+          <div
+            className={`relative w-full rounded-xl border ${borderClass} bg-[#101917]/60 shadow-lg shadow-black/10`}
+          >
+            <textarea
+              ref={textareaRef}
+              value={store.input}
+              onChange={(e) => {
+                runInAction(() => {
+                  store.input = e.target.value
+                })
+              }}
+              placeholder={placeholderText}
+              className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  const nativeEvent = e.nativeEvent
+                  if (
+                    nativeEvent.isComposing ||
+                    nativeEvent.keyCode === 229 ||
+                    isComposingRef.current
+                  ) {
+                    return
+                  }
+
+                  e.preventDefault()
+                  void send()
+                }
+              }}
+              onCompositionStart={() => {
+                isComposingRef.current = true
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false
+              }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement
+                target.style.height = 'auto'
+                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+              }}
+              onFocus={() => setIsInputFocused(true)}
+              onBlur={(event) => {
+                const related = event.relatedTarget as HTMLElement | null
+                if (related && event.currentTarget.contains(related)) {
+                  return
+                }
+                setIsInputFocused(false)
+              }}
             />
-
-            {/* Enhanced input area */ }
-            <div className="border-t border-cyan-500/20 pt-4">
-              {/* Input area */ }
-              <div className="relative">
-                <textarea
-                  value={ store.input }
-                  onChange={ (e) => (store.input = e.target.value) }
-                  placeholder={ `Ask me anything about arXiv papers...` }
-                  className="w-full min-h-[60px] max-h-[200px] px-4 py-3 bg-card/50 border border-cyan-400/30 focus:border-cyan-400 focus:ring-cyan-400/20 rounded-xl pr-12 resize-none text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-400/20"
-                  rows={ 3 }
-                  onKeyDown={ (e) => {
-                    // Enter to send
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      send()
-                    }
-                    // Shift+Enter creates new line (default behavior)
-                  } }
-                  onInput={ (e) => {
-                    // Auto-resize textarea
-                    const target = e.target as HTMLTextAreaElement
-                    target.style.height = 'auto'
-                    target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-                  } }
-                />
-                <div className="absolute right-3 top-3">
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
-                </div>
-              </div>
-
-              {/* Bottom controls */ }
-              <div className="flex justify-between items-center mt-3">
-                {/* Left side - Keyboard shortcut hint */ }
-                <div className="text-xs text-muted-foreground">
-                  Press [ENTER] to send, [SHIFT] + [ENTER] for new line.
-                </div>
-
-                {/* Right side - Action buttons */ }
-                <div className="flex gap-2">
-                  {/* Send button */ }
-                  <Button
-                    onClick={ send }
-                    disabled={ store.loading || !store.input.trim() }
-                    className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border-0 shadow-lg shadow-cyan-500/25 rounded-xl px-6"
+            <div className="absolute bottom-2 left-2">
+              <Tabs
+                value={store.activeAgent}
+                onValueChange={(value) => {
+                  store.activeAgent = value as AgentKind
+                  requestAnimationFrame(() => {
+                    textareaRef.current?.focus()
+                  })
+                }}
+              >
+                <TabsList>
+                  <TabsTrigger
+                    value="arxiv"
                   >
-                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                    </svg>
-                    Send
-                  </Button>
+                    <FileText className="mr-2 h-4 w-4" />
+                    arXiv
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="pubmed"
+                  >
+                    <HeartPulse className="mr-2 h-4 w-4" />
+                    PubMed
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            <Button
+              onClick={() => { void send() }}
+              disabled={store.loading || trimmedInput.length === 0}
+              className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
+              aria-label="Send message"
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+              </svg>
+            </Button>
+          </div>
+          {shouldShowPresets && (
+            <div className="mt-4 space-y-2">
+              {activePresetQuestions.map((question, index) => (
+                <button
+                  key={`${store.activeAgent}-${index}`}
+                  type="button"
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
+                  onClick={() => handlePresetQuestionSelect(question)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-[#101917]/80 px-4 py-3 text-left text-sm text-cyan-100 transition hover:border-white/30 hover:bg-[#132321]"
+                >
+                  <HelpCircle className="h-4 w-4 text-cyan-300" />
+                  <span className="flex-1">{question}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Sidebar className="border-r border-white/10 bg-[#101917] text-cyan-50">
+        <SidebarHeader className="">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={32} height={32} />
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold tracking-tight text-white">II-Research assistant</span>
+              <span className="text-xs text-white/70">AI-driven paper analysis</span>
+            </div>
+          </div>
+          <Button
+            onClick={startNewConversation}
+            className="w-full justify-center gap-2 bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
+          >
+            <Edit className="h-4 w-4" />
+            New Chat
+          </Button>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Recent conversations</SidebarGroupLabel>
+            <SidebarGroupContent>
+              {store.sessions.length > 0 ? (
+                <SidebarMenu>
+                  {store.sessions.map((session) => {
+                    const sessionLabel = session.name || `Chat ${session.id.slice(0, 4)}`
+                    return (
+                      <SidebarMenuItem key={session.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={store.sessionId === session.id}
+                          tooltip={sessionLabel}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => selectSession(session.id)}
+                            className="flex w-full items-center gap-2"
+                            title={sessionLabel}
+                          >
+                            <span className="flex-1 truncate" title={sessionLabel}>{sessionLabel}</span>
+                          </button>
+                        </SidebarMenuButton>
+                        <Popover
+                          open={sessionPendingDelete === session.id}
+                          onOpenChange={(open) => {
+                            setSessionPendingDelete(open ? session.id : null)
+                          }}
+                        >
+                          <PopoverTrigger asChild>
+                            <SidebarMenuAction
+                              asChild
+                              showOnHover
+                              className="text-red-400 hover:text-red-300"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => event.stopPropagation()}
+                                aria-label={`Delete ${sessionLabel}`}
+                              >
+                                <Trash2 className="h-4 w-4 hover:text-red-300" />
+                              </button>
+                            </SidebarMenuAction>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            side="right"
+                            align="center"
+                            sideOffset={12}
+                            className="w-60 space-y-3 border border-white/10 bg-[#171E1C] p-3 text-cyan-100 shadow-xl"
+                          >
+                            <div className="space-y-1">
+                              <p className="text-sm font-semibold text-white">Delete this conversation?</p>
+                              <p className="text-xs text-white">
+                                This will remove {sessionLabel} from your history. This action cannot be undone.
+                              </p>
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="border border-transparent text-cyan-100 hover:border-white/40 hover:bg-transparent"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  setSessionPendingDelete(null)
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  deleteSession(session.id)
+                                  setSessionPendingDelete(null)
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              ) : (
+                <div className="rounded-md bg-sidebar-accent/10 px-3 py-4 text-xs text-sidebar-foreground/70">
+                  Start a conversation to see it listed here.
                 </div>
+              )}
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+          <Dialog
+            open={ isGeminiDialogOpen }
+            onOpenChange={ (open) => {
+              setIsGeminiDialogOpen(open)
+              if (open) {
+                setGeminiApiKeyDraft(geminiApiKey)
+              }
+            } }
+          >
+            <DialogTrigger asChild>
+              <Button className="w-full justify-center bg-white/10  hover:bg-white/20">
+                Bing your own key
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="border border-white/10 bg-[#101917]">
+              <DialogHeader>
+                <DialogTitle>Bring your own key</DialogTitle>
+                <DialogDescription >
+                  Paste a Gemini API key. We store it locally in this browser.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-wide"
+                  htmlFor="gemini-api-key-input"
+                >
+                  Gemini API key
+                </label>
+                <Input
+                  id="gemini-api-key-input"
+                  type="password"
+                  value={ geminiApiKeyDraft }
+                  onChange={ (event) => setGeminiApiKeyDraft(event.target.value) }
+                  placeholder="Paste your Gemini API key"
+                  className="border-white/30 bg-[#171E1C]  focus-visible:ring-cyan-400"
+                />
+                <p className="text-xs">
+                  { geminiApiKey ? 'Key saved locally in this browser.' : 'Currently only Gemini keys are supported.' }
+                </p>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="border border-transparent text-cyan-100 hover:border-white/30 hover:bg-transparent hover:text-cyan-50"
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  type="button"
+                  onClick={ handleSaveGeminiApiKey }
+                  className="bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
+                >
+                  Save
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+      <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
+        {showWelcomeScreen ? (
+          <div className="flex flex-1 min-h-0 flex-col">
+            <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-6 backdrop-blur">
+              <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
+            </div>
+            <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
+              <div className="w-full max-w-3xl space-y-6">
+                <div className="space-y-2 text-left">
+                  <h1 className="text-4xl font-semibold text-cyan-100 md:text-5xl">Hello,</h1>
+                  <p className="text-xl text-cyan-300/80">What can I do for you today?</p>
+                </div>
+                {renderInputArea('welcome')}
               </div>
             </div>
           </div>
-        </Card >
-      </div>
-    </div >
+        ) : (
+          <>
+            <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
+              <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
+              <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 items-center gap-2">
+                  {isEditingTitle ? (
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        ref={titleInputRef}
+                        value={draftSessionTitle}
+                        onChange={(event) => setDraftSessionTitle(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            commitSessionTitle()
+                          } else if (event.key === 'Escape') {
+                            event.preventDefault()
+                            cancelSessionTitleEdit()
+                          }
+                        }}
+                        placeholder={sessionTitlePlaceholder}
+                        className="w-full border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+                      />
+                      <span
+                        ref={titleInputSizerRef}
+                        aria-hidden
+                        className="pointer-events-none whitespace-pre text-sm font-semibold"
+                        style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden' }}
+                      >
+                        {draftSessionTitle || sessionTitlePlaceholder}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
+                      {activeSessionTitle}
+                    </span>
+                  )}
+                  {isEditingTitle ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-cyan-200 border border-transparent hover:border-white/30 hover:text-cyan-50 hover:bg-transparent"
+                        onClick={cancelSessionTitleEdit}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-7 px-2 text-xs bg-white/10 text-cyan-100 hover:bg-white/20"
+                        onClick={commitSessionTitle}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Edit conversation title"
+                      className="h-6 w-6 shrink-0 p-0 text-cyan-200 hover:text-cyan-50 hover:bg-white/10 disabled:opacity-60"
+                      onClick={() => {
+                        if (isEditingTitle || !store.sessionId) return
+                        setDraftSessionTitle(activeSessionTitle)
+                        setIsEditingTitle(true)
+                      }}
+                      disabled={!store.sessionId || isEditingTitle}
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+                <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
+              </div>
+            </header>
+            <div className="flex flex-1 min-h-0 flex-col">
+              <div
+                ref={scrollContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
+              >
+                <div className="mx-auto w-full max-w-4xl">
+                  <MessageList
+                    messages={store.messages}
+                    endRef={endRef}
+                    markdownExtractionMode={markdownExtractionMode}
+                    isLoading={store.historyLoading}
+                    defaultAgent={activeSessionAgent}
+                  />
+                </div>
+              </div>
+              {renderInputArea('chat')}
+            </div>
+          </>
+        )}
+      </SidebarInset>
+    </>
   )
 })

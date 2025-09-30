@@ -87,15 +87,15 @@ Change topic to: {{very_short_topic_summary}}
 
 All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
 
-You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
+You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. DO NOT fabricate paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'organizations', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
 
-## {{result_index}}. [{{paper_title}}]({{url}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
 - Organizations: {{organizations}}
@@ -215,7 +215,8 @@ def template_bm25_search_ts_arxiv_title(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM {table_name} WHERE {filter_sql}
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) AS title_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.title @@@ %s
@@ -245,7 +246,8 @@ def template_bm25_search_ts_arxiv_abstract(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM {table_name} WHERE {filter_sql}
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) as abstract_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.abstract @@@ %s
@@ -275,7 +277,8 @@ def template_bm25_search_ts_arxiv_introduction(
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
-                SELECT id FROM ts_arxiv WHERE {filter_sql}
+                SELECT id FROM ts_arxiv
+                {f"WHERE {filter_sql}" if filter_sql else ""}
             ) SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
             FROM {table_name} JOIN cand USING (id)
             WHERE {table_name}.introduction_text @@@ %s
@@ -471,6 +474,13 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
+def fix_date_range(date_range) -> int:
+    date_range = str(date_range)
+    if len(date_range) == 8:
+        date_range = date_range[:6]
+    return int(date_range)
+
+
 def pack_resp_for_agent(res):
     # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
     # print(agent_resp)
@@ -498,7 +508,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print('🤖  Call from agent request.')
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
-
+    # fix date range
+    if config.date_range_start:
+        config.date_range_start = fix_date_range(config.date_range_start)
+    if config.date_range_end:
+        config.date_range_end = fix_date_range(config.date_range_end)
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -551,59 +565,40 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
-    current_task_idx = 0
+    search_filter_args = {
+        "categories": config.categories,
+        "organizations": config.organizations,
+        "date_range_start": config.date_range_start,
+        "date_range_end": config.date_range_end
+    }
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
-        current_task_idx += 1
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+        )))
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        }
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
         )))
-        current_task_idx += 1
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
-        current_task_idx += 1
+            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+        )))
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
-        current_task_idx += 1
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
+        )))
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True, ext_args={
-            "categories": config.categories,
-            "organizations": config.organizations,
-            "date_range_start": config.date_range_start,
-            "date_range_end": config.date_range_end
-        })))
-        current_task_idx += 1
+            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
+        )))
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
