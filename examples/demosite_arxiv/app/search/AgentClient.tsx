@@ -678,7 +678,7 @@ export default observer(function AgentClient({
 
     const provisionPromise = (async () => {
       try {
-        const response = await fetch('/api/v1/api-keys', {
+        const response = await fetch('/api/auth/api-keys', {
           method: 'POST',
           credentials: 'include',
           headers: {

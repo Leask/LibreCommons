@@ -47,7 +47,7 @@
                         "rl_api": {
                         "key": "{http.request.header.x-real-client-ip}",
                         "window": "1s",
-                        "max_events": 10
+                        "max_events": 100
                         }
                     },
                     "log_key": true,
@@ -63,7 +63,7 @@
                         "try_interval": "250ms"
                     },
                     "upstreams": [
-                        { "dial": "api_server:8081" }
+                        { "dial": "demosite_arxiv:3000" }
                     ]
                 }
             ],
