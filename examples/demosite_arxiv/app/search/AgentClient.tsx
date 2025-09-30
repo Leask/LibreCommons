@@ -1030,10 +1030,23 @@ export default observer(function AgentClient({
   // Hard-align to bottom now and after content settles; no smooth to avoid drift
   const scrollToBottom = () => {
     const container = scrollContainerRef.current
-    if (!container) return
+    const endAnchor = endRef.current
+    if (!container && !endAnchor) return
+
     const hardAlign = () => {
-      container.scrollTop = container.scrollHeight
+      if (container) {
+        container.scrollTop = container.scrollHeight
+      }
+      if (endAnchor) {
+        try {
+          endAnchor.scrollIntoView({ block: 'end', behavior: 'auto' })
+        } catch {
+          // Fallback in environments that do not support options
+          endAnchor.scrollIntoView()
+        }
+      }
     }
+
     // Align on next frame
     requestAnimationFrame(hardAlign)
     // Align again after late layout (images/fonts)
@@ -1098,6 +1111,16 @@ export default observer(function AgentClient({
         scrollToBottom()
       })
     }, delay)
+  }, [])
+
+  const clearMidAnchor = useCallback(() => {
+    midScrolledRef.current = false
+    try {
+      const currentMid = getMidFromUrl()
+      if (currentMid) {
+        setMidHashInUrl(null)
+      }
+    } catch { }
   }, [])
 
   // Auto-scroll when messages change (new message or expanded content)
@@ -1199,6 +1222,8 @@ export default observer(function AgentClient({
       store.messages.push(userMsg)
       store.input = ''
     })
+    clearMidAnchor()
+    scrollToBottomWithDelay(50)
 
     if (typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
@@ -1228,6 +1253,7 @@ export default observer(function AgentClient({
           })
         }
       })
+      clearMidAnchor()
       scrollToBottomWithDelay()
       return
     }
@@ -1257,6 +1283,8 @@ export default observer(function AgentClient({
       store.messages.push(assistantMsg)
       assistantIndex = store.messages.length - 1
     })
+    clearMidAnchor()
+    scrollToBottomWithDelay(100)
 
     const updateAssistantContent = (incoming: string, isFinal: boolean) => {
       if (!incoming) return
@@ -1720,7 +1748,7 @@ export default observer(function AgentClient({
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={32} height={32} />
             <div className="flex flex-col">
-              <span className="text-sm font-semibold tracking-tight text-white">II-Research assistant</span>
+              <span className="text-sm font-semibold tracking-tight text-white">II-Commons</span>
               <span className="text-xs text-white/70">AI-driven paper analysis</span>
             </div>
           </div>
@@ -1846,8 +1874,8 @@ export default observer(function AgentClient({
                       className="flex w-full items-center gap-2"
                       onClick={ openApiKeyDialog }
                     >
-                      <KeyRound className="h-4 w-4 text-cyan-100" />
-                      <span className="flex-1 truncate">Bring your own key</span>
+                      <KeyRound className="h-4 w-4 text-white" />
+                      <span className="flex-1 truncate text-white">Bring your own key</span>
                     </button>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
