@@ -17,38 +17,65 @@ interface ThumbnailState {
   error: boolean;
 }
 
+const thumbnailLoadedCache = new Map<string, boolean>();
+const validThumbnailHashes = new Set<string>();
+
 export function ScrollableThumbnails({
   hash,
   paperTitle,
   maxThumbnails = 8
 }: ScrollableThumbnailsProps) {
   const [thumbnails, setThumbnails] = useState<ThumbnailState[]>([]);
-  const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(null);
+  const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(() => (
+    validThumbnailHashes.has(hash) ? true : null
+  ));
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const thumbnailUrls = generateThumbnailUrls(hash, maxThumbnails);
+    if (thumbnailUrls.length === 0) {
+      setThumbnails([]);
+      setHasValidThumbnails(false);
+      return;
+    }
+
     const initialThumbnails = thumbnailUrls.map(url => ({
       url,
-      loaded: false,
+      loaded: thumbnailLoadedCache.get(url) ?? false,
       error: false,
     }));
 
     setThumbnails(initialThumbnails);
 
+    if (validThumbnailHashes.has(hash)) {
+      setHasValidThumbnails(true);
+      return;
+    }
+
+    setHasValidThumbnails(null);
+
+    let cancelled = false;
     // Check if the first thumbnail exists by attempting to load it
     const firstThumbnail = new window.Image();
     firstThumbnail.onload = () => {
+      if (cancelled) {
+        return;
+      }
+      validThumbnailHashes.add(hash);
       setHasValidThumbnails(true);
     };
     firstThumbnail.onerror = () => {
+      if (cancelled) {
+        return;
+      }
       setHasValidThumbnails(false);
     };
     firstThumbnail.src = thumbnailUrls[0];
 
     return () => {
+      cancelled = true;
       firstThumbnail.onload = null;
       firstThumbnail.onerror = null;
     };
@@ -86,37 +113,31 @@ export function ScrollableThumbnails({
     }
   };
 
-  const handleImageLoad = (index: number) => {
-    setThumbnails(prev => prev.map((thumb, i) =>
-      i === index ? { ...thumb, loaded: true } : thumb
+  const handleImageLoad = (url: string) => {
+    thumbnailLoadedCache.set(url, true);
+    setThumbnails(prev => prev.map(thumb =>
+      thumb.url === url ? { ...thumb, loaded: true, error: false } : thumb
     ));
   };
 
-  const handleImageError = (index: number) => {
-    setThumbnails(prev => prev.map((thumb, i) =>
-      i === index ? { ...thumb, error: true } : thumb
+  const handleImageError = (url: string) => {
+    thumbnailLoadedCache.delete(url);
+    setThumbnails(prev => prev.map(thumb =>
+      thumb.url === url ? { ...thumb, error: true } : thumb
     ));
   };
 
-  // Don't render anything if we've determined there are no valid thumbnails
+  // Skip rendering until we've confirmed whether thumbnails exist
+  if (hasValidThumbnails === null) {
+    return null;
+  }
+
   if (hasValidThumbnails === false) {
     return null;
   }
 
-  // Show loading state while we're checking for thumbnails
-  if (hasValidThumbnails === null) {
-    return (
-      <div className="flex justify-center py-2">
-        <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  // Filter out only the thumbnails that have errors (failed to load)
-  const validThumbnails = thumbnails.filter(thumb => !thumb.error);
-
-  // If all thumbnails have errors, don't render anything
-  if (validThumbnails.length === 0) {
+  const hasRenderableThumbnails = thumbnails.some(thumb => !thumb.error);
+  if (!hasRenderableThumbnails) {
     return null;
   }
 
@@ -151,7 +172,6 @@ export function ScrollableThumbnails({
           style={ { scrollbarWidth: 'none', msOverflowStyle: 'none' } }
         >
           { thumbnails.map((thumbnail, index) => {
-            // Skip thumbnails that have errors
             if (thumbnail.error) {
               return null;
             }
@@ -166,11 +186,10 @@ export function ScrollableThumbnails({
                   alt={ `${paperTitle} - Page ${index + 1}` }
                   fill
                   sizes="80px"
-                  className={ `object-cover transition-opacity duration-200 !m-0 !mt-0 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
-                    }` }
+                  className={ `object-cover transition-opacity duration-200 !m-0 !mt-0 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'}` }
                   style={ { margin: 0, marginTop: 0 } }
-                  onLoad={ () => handleImageLoad(index) }
-                  onError={ () => handleImageError(index) }
+                  onLoad={ () => handleImageLoad(thumbnail.url) }
+                  onError={ () => handleImageError(thumbnail.url) }
                   loading="lazy"
                   unoptimized
                 />
