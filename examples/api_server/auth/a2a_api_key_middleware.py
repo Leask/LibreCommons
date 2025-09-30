@@ -10,6 +10,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .api_keys import verify_api_key_token
+from .gemini import extract_gemini_bypass_token
 
 
 class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
@@ -31,6 +32,12 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         token = self._extract_bearer_token(request.headers.get("authorization"))
         if not token:
             return self._unauthorized("Missing Bearer token")
+
+        bypass_token = extract_gemini_bypass_token(token)
+        if bypass_token:
+            request.state.gemini_token = bypass_token
+            request.state.auth_via = "gemini_token"
+            return await call_next(request)
 
         record = await asyncio.to_thread(verify_api_key_token, token)
         if record is None:

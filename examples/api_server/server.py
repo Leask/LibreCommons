@@ -5,6 +5,7 @@ import asyncio
 import handler
 from auth import AuthManager, setup_auth
 from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
+from auth.gemini import GeminiTokenBypassMiddleware
 import os
 import signal
 import uvicorn
@@ -465,6 +466,12 @@ app = FastAPI(
 )
 
 auth_manager: AuthManager = setup_auth(app)
+app.add_middleware(
+    GeminiTokenBypassMiddleware,
+    allowed_path_prefixes=["/api/v1/messages", "/messages", "/v1/messages"],
+    allowed_methods={"POST"},
+    env_override="GEMINI_BYPASS_FASTAPI_PATHS",
+)
 # Auth for MCP endpoints only needs API key enforcement.
 # mcp_auth_provider = MCPAPIKeyAuthProvider(
 #     base_url=os.getenv("API_MCP_BASE_URL"),
@@ -796,11 +803,39 @@ if __name__ == "__main__":
     # a2a_card_url = f'http://localhost:{a2a_port}/'
     def run_arxiv_mcp_server():
         print(f"Starting arXiv MCP server on port {mcp_port}...")
-        asyncio.run(mcp_server.run_http_async(host="0.0.0.0", port=mcp_port))
+        app = mcp_server.http_app()
+        mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+        app.add_middleware(
+            GeminiTokenBypassMiddleware,
+            allowed_path_prefixes=[mcp_path],
+            allowed_methods={"POST"},
+            env_override="GEMINI_BYPASS_MCP_PATHS",
+        )
+        uvicorn.run(
+            app,
+            host='0.0.0.0',
+            port=mcp_port,
+            timeout_keep_alive=180,
+            timeout_graceful_shutdown=180,
+        )
 
     def run_pubmed_mcp_server():
         print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
-        asyncio.run(pubmed_mcp_server.run_http_async(host="0.0.0.0", port=pubmed_mcp_port))
+        app = pubmed_mcp_server.http_app()
+        pubmed_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+        app.add_middleware(
+            GeminiTokenBypassMiddleware,
+            allowed_path_prefixes=[pubmed_path],
+            allowed_methods={"POST"},
+            env_override="GEMINI_BYPASS_PUBMED_MCP_PATHS",
+        )
+        uvicorn.run(
+            app,
+            host='0.0.0.0',
+            port=pubmed_mcp_port,
+            timeout_keep_alive=180,
+            timeout_graceful_shutdown=180,
+        )
 
     def run_arxiv_a2a_server():
         print(f"Starting arXiv A2A server on port {a2a_port}...")
@@ -857,6 +892,12 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
         )
+        app.add_middleware(
+            GeminiTokenBypassMiddleware,
+            allowed_path_prefixes=[DEFAULT_RPC_URL],
+            allowed_methods={"POST"},
+            env_override="GEMINI_BYPASS_A2A_PATHS",
+        )
         uvicorn.run(
             app,
             host='0.0.0.0',
@@ -912,6 +953,12 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+        )
+        app.add_middleware(
+            GeminiTokenBypassMiddleware,
+            allowed_path_prefixes=[DEFAULT_RPC_URL],
+            allowed_methods={"POST"},
+            env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
         )
         uvicorn.run(
             app,
