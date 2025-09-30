@@ -314,15 +314,6 @@ def send(
                             yield p_text
                             break
 
-        # Save conversation to history
-        if response_text:
-            add_chat_history(
-                session_id=session_id,
-                user_message=message,
-                agent_message=response_text,
-                token=estimate_tokens(message) + estimate_tokens(response_text)
-            )
-
     except Exception as e:
         yield f"Error: {str(e)}"
     finally:
@@ -334,6 +325,14 @@ def send(
                 f"response_tokens={usage_metadata.candidates_token_count}",
                 f"total_tokens={usage_metadata.total_token_count}",
             )
+            # Save conversation to history
+            if response_text:
+                add_chat_history(
+                    session_id=session_id,
+                    user_message=message,
+                    agent_message=response_text,
+                    token=usage_metadata.total_token_count
+                )
 
 
 def send_sync(
