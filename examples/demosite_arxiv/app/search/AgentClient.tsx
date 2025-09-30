@@ -270,6 +270,7 @@ const extractAgentKindFromSessionPayload = (session: unknown): AgentKind | undef
 const MessageList = observer(function MessageList({
   messages,
   endRef,
+  bottomSpacerHeight = 0,
   markdownExtractionMode = 'default',
   isLoading = false,
   defaultAgent = 'arxiv' as AgentKind,
@@ -278,6 +279,7 @@ const MessageList = observer(function MessageList({
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
+  bottomSpacerHeight?: number,
   markdownExtractionMode?: 'default' | 'robust',
   isLoading?: boolean,
   defaultAgent?: AgentKind,
@@ -496,7 +498,11 @@ const MessageList = observer(function MessageList({
           )
         })
       }
-      <div ref={ endRef } className="m-0 p-0 h-0" />
+      <div
+        ref={ endRef }
+        className="m-0 p-0"
+        style={{ height: bottomSpacerHeight }}
+      />
     </div>
   )
 })
@@ -1022,36 +1028,79 @@ export default observer(function AgentClient({
 
   const endRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+  const inputContainerRef = useRef<HTMLDivElement | null>(null)
+  const DEFAULT_BOTTOM_GAP = 160
+  const bottomGapRef = useRef<number>(DEFAULT_BOTTOM_GAP)
+  const [bottomSpacerHeight, setBottomSpacerHeight] = useState<number>(DEFAULT_BOTTOM_GAP)
   const midScrollAttemptRef = useRef<number>(0)
   const midScrolledRef = useRef<boolean>(false)
   const midRetryTimeoutRef = useRef<number | null>(null)
   const midEarlyAttemptTimeoutRef = useRef<number | null>(null)
+  const pendingAssistantAutoScrollRef = useRef<boolean>(false)
+  const stickToBottomRef = useRef<boolean>(true)
 
-  // Hard-align to bottom now and after content settles; no smooth to avoid drift
-  const scrollToBottom = () => {
+  // Hard-align to bottom across a few frames so streaming updates stay visible
+  const scrollToBottom = useCallback(() => {
     const container = scrollContainerRef.current
     const endAnchor = endRef.current
     if (!container && !endAnchor) return
 
     const hardAlign = () => {
       if (container) {
-        container.scrollTop = container.scrollHeight
+        const maxScrollTop = Math.max(container.scrollHeight - container.clientHeight, 0)
+        const target = maxScrollTop
+        container.scrollTop = target
+        container.scrollTo?.({ top: target, behavior: 'auto' })
       }
       if (endAnchor) {
         try {
-          endAnchor.scrollIntoView({ block: 'end', behavior: 'auto' })
+          endAnchor.scrollIntoView({ block: 'nearest', behavior: 'auto' })
         } catch {
-          // Fallback in environments that do not support options
           endAnchor.scrollIntoView()
         }
       }
     }
 
-    // Align on next frame
-    requestAnimationFrame(hardAlign)
-    // Align again after late layout (images/fonts)
-    setTimeout(hardAlign, 200)
-  }
+    const scheduleAlign = (delay: number) => {
+      if (delay === 0) {
+        requestAnimationFrame(hardAlign)
+      } else {
+        window.setTimeout(() => {
+          requestAnimationFrame(hardAlign)
+        }, delay)
+      }
+    }
+
+    scheduleAlign(0)
+    scheduleAlign(120)
+    scheduleAlign(320)
+    stickToBottomRef.current = true
+  }, [])
+
+  const refreshBottomGap = useCallback(() => {
+    const container = scrollContainerRef.current
+    const input = inputContainerRef.current
+    if (typeof window === 'undefined') {
+      bottomGapRef.current = DEFAULT_BOTTOM_GAP
+      setBottomSpacerHeight(DEFAULT_BOTTOM_GAP)
+      return
+    }
+
+    let paddingBottom = 0
+    if (container) {
+      try {
+        const styles = window.getComputedStyle(container)
+        paddingBottom = Number.parseFloat(styles.paddingBottom) || 0
+      } catch { }
+    }
+
+    const inputHeight = input?.offsetHeight ?? 0
+    const calculatedGap = inputHeight + paddingBottom + 24
+    const nextGap = Math.max(calculatedGap, DEFAULT_BOTTOM_GAP)
+
+    bottomGapRef.current = nextGap
+    setBottomSpacerHeight(prev => (Math.abs(prev - nextGap) > 1 ? nextGap : prev))
+  }, [DEFAULT_BOTTOM_GAP])
 
   // Try to scroll to #mid target, with retries until element exists
   const attemptScrollToMid = useCallback((): boolean => {
@@ -1104,13 +1153,69 @@ export default observer(function AgentClient({
     }
   }, [])
 
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+
+    refreshBottomGap()
+
+    const handleResize = () => {
+      refreshBottomGap()
+    }
+
+    window.addEventListener('resize', handleResize)
+
+    let observer: ResizeObserver | null = null
+    try {
+      if (typeof ResizeObserver !== 'undefined') {
+        const input = inputContainerRef.current
+        if (input) {
+          observer = new ResizeObserver(() => {
+            refreshBottomGap()
+          })
+          observer.observe(input)
+        }
+      }
+    } catch { }
+
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      observer?.disconnect()
+    }
+  }, [refreshBottomGap, store.messages.length])
+
   // Scroll with delay to ensure DOM is fully updated
   const scrollToBottomWithDelay = useCallback((delay: number = 100) => {
-    setTimeout(() => {
-      requestAnimationFrame(() => {
-        scrollToBottom()
-      })
+    window.setTimeout(() => {
+      requestAnimationFrame(scrollToBottom)
     }, delay)
+  }, [scrollToBottom])
+
+  useEffect(() => {
+    if (stickToBottomRef.current) {
+      scrollToBottomWithDelay(40)
+    }
+  }, [bottomSpacerHeight, scrollToBottomWithDelay])
+
+  useEffect(() => {
+    const container = scrollContainerRef.current
+    if (!container) return
+
+    const handleScroll = () => {
+      const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
+      const gap = bottomGapRef.current || DEFAULT_BOTTOM_GAP
+      const threshold = Math.max(gap + 48, 200)
+      const nearBottom = distanceFromBottom <= threshold
+      stickToBottomRef.current = nearBottom
+      if (!nearBottom && pendingAssistantAutoScrollRef.current) {
+        pendingAssistantAutoScrollRef.current = false
+      }
+    }
+
+    handleScroll()
+    container.addEventListener('scroll', handleScroll)
+    return () => {
+      container.removeEventListener('scroll', handleScroll)
+    }
   }, [])
 
   const clearMidAnchor = useCallback(() => {
@@ -1125,35 +1230,49 @@ export default observer(function AgentClient({
 
   // Auto-scroll when messages change (new message or expanded content)
   useLayoutEffect(() => {
-    if (store.messages.length > 0) {
-      // Decide behavior based on presence of #mid
-      try {
-        const mid = getMidFromUrl()
-        if (mid) {
-          // If URL hash targets a specific message id, scroll to it (with retries) once
-          if (!midScrolledRef.current) {
+    if (store.messages.length === 0) return
 
-            const didScroll = attemptScrollToMid()
-            if (!didScroll) {
-              // Wait for retries to handle scrolling; skip bottom scroll for now
-
-              return
-            }
+    // Decide behavior based on presence of #mid
+    try {
+      const mid = getMidFromUrl()
+      if (mid) {
+        // If URL hash targets a specific message id, scroll to it (with retries) once
+        if (!midScrolledRef.current) {
+          const didScroll = attemptScrollToMid()
+          if (!didScroll) {
+            // Wait for retries to handle scrolling; skip bottom scroll for now
+            return
           }
-          // If already scrolled to mid, do nothing further
-
-          return
         }
-      } catch { }
+        // If already scrolled to mid, do nothing further
+        return
+      }
+    } catch { }
 
-      const lastMessage = store.messages[store.messages.length - 1]
-      const delay = lastMessage?.role === 'assistant' && lastMessage.content !== 'Processing...'
-        ? 200 // longer delay for expanded assistant content
-        : 100 // standard delay for new messages
+    const totalMessages = store.messages.length
+    const lastMessage = store.messages[totalMessages - 1]
+    const lastMessageContent = lastMessage?.content
 
-      scrollToBottomWithDelay(delay)
+    if (
+      lastMessage?.role === 'assistant' &&
+      lastMessageContent === 'Processing...' &&
+      pendingAssistantAutoScrollRef.current
+    ) {
+      scrollToBottom()
+      return
     }
-  }, [store.messages.length, store.messages, scrollToBottomWithDelay, attemptScrollToMid])
+
+    if (lastMessage?.role === 'user') {
+      scrollToBottom()
+      return
+    }
+
+    const delay = lastMessage?.role === 'assistant' && lastMessageContent !== 'Processing...'
+      ? 200 // longer delay for expanded assistant content
+      : 100 // standard delay for new messages
+
+    scrollToBottomWithDelay(delay)
+  }, [store.messages.length, store.messages, scrollToBottomWithDelay, attemptScrollToMid, scrollToBottom])
 
   // On mount, if hash already has mid, kick off an early scroll attempt before messages
   useEffect(() => {
@@ -1173,15 +1292,24 @@ export default observer(function AgentClient({
   const lastMessageContent = lastMessage?.content
   useLayoutEffect(() => {
     if (store.messages.length > 0 && lastMessage?.role === 'assistant') {
+      const isProcessingPlaceholder = lastMessageContent === 'Processing...'
+      const shouldStick = pendingAssistantAutoScrollRef.current || stickToBottomRef.current
+      if (!shouldStick) return
+
       // If a mid anchor is active, do not auto-scroll on streaming
       try {
         const mid = getMidFromUrl()
         if (mid || midScrolledRef.current) return
       } catch { }
-      // Short delay for frequent streaming chunks
-      scrollToBottomWithDelay(50)
+
+      if (isProcessingPlaceholder) {
+        scrollToBottom()
+      } else {
+        scrollToBottom()
+        scrollToBottomWithDelay(80)
+      }
     }
-  }, [lastMessageContent, lastMessage?.role, store.messages.length, scrollToBottomWithDelay])
+  }, [lastMessageContent, lastMessage?.role, store.messages.length, scrollToBottom, scrollToBottomWithDelay])
 
   const startNewConversation = () => {
     // Generate new session ID and use unified loading logic
@@ -1223,7 +1351,8 @@ export default observer(function AgentClient({
       store.input = ''
     })
     clearMidAnchor()
-    scrollToBottomWithDelay(50)
+    scrollToBottom()
+    stickToBottomRef.current = true
 
     if (typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
@@ -1231,6 +1360,7 @@ export default observer(function AgentClient({
         if (textarea) {
           textarea.style.height = 'auto'
         }
+        refreshBottomGap()
       })
     }
 
@@ -1283,8 +1413,10 @@ export default observer(function AgentClient({
       store.messages.push(assistantMsg)
       assistantIndex = store.messages.length - 1
     })
+    pendingAssistantAutoScrollRef.current = true
     clearMidAnchor()
-    scrollToBottomWithDelay(100)
+    scrollToBottom()
+    stickToBottomRef.current = true
 
     const updateAssistantContent = (incoming: string, isFinal: boolean) => {
       if (!incoming) return
@@ -1321,6 +1453,14 @@ export default observer(function AgentClient({
         }
 
       })
+
+      const shouldAutoScroll = pendingAssistantAutoScrollRef.current || stickToBottomRef.current
+      if (shouldAutoScroll) {
+        scrollToBottom()
+        scrollToBottomWithDelay(80)
+      }
+
+      pendingAssistantAutoScrollRef.current = shouldAutoScroll && !isFinal
 
       if (isFinal) {
         const topicMatch = incoming.match(/Change topic to:\s*([^\r\n]+)/i)
@@ -1504,6 +1644,7 @@ export default observer(function AgentClient({
         store.messages[assistantIndex].content = e instanceof Error ? e.message : 'Unknown error'
       })
     } finally {
+      pendingAssistantAutoScrollRef.current = false
       runInAction(() => {
         store.loading = false
       })
@@ -1626,7 +1767,10 @@ export default observer(function AgentClient({
     const shouldShowPresets = variant === 'welcome' && showPresetQuestions
 
     return (
-      <div className={outerClass}>
+      <div
+        className={outerClass}
+        ref={variant === 'chat' ? inputContainerRef : undefined}
+      >
         <div className={widthClass}>
           <div
             className={`relative w-full rounded-xl border ${borderClass} bg-[#101917]/60 shadow-lg shadow-black/10`}
@@ -1666,6 +1810,7 @@ export default observer(function AgentClient({
                 const target = e.target as HTMLTextAreaElement
                 target.style.height = 'auto'
                 target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+                refreshBottomGap()
               }}
               onFocus={() => {
                 setIsInputFocused(true)
@@ -2158,12 +2303,13 @@ export default observer(function AgentClient({
             <div className="flex flex-1 min-h-0 flex-col">
               <div
                 ref={scrollContainerRef}
-                className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-32 scrollbar-custom"
+                className="flex-1 min-h-0 overflow-y-auto px-4 py-6 scrollbar-custom"
               >
                 <div className="mx-auto w-full max-w-4xl">
                   <MessageList
                     messages={store.messages}
                     endRef={endRef}
+                    bottomSpacerHeight={bottomSpacerHeight}
                     markdownExtractionMode={markdownExtractionMode}
                     isLoading={store.historyLoading}
                     defaultAgent={activeSessionAgent}
