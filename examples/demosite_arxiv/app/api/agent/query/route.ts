@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
 
     const resp = await fetch(`${base}/api/v1/arxiv/query`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', accept: 'application/json', 'x-real-client-ip': req.headers.get('x-forwarded-for') || req.ip },
       body: JSON.stringify(body),
     })
     if (!resp.ok) {
