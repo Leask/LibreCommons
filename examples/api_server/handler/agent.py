@@ -55,6 +55,7 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
         response_mime_type="application/json" if json else "text/plain",
     )
     res = ''
+    usage_metadata = None
     for chunk in _client.models.generate_content_stream(
         model=model,
         contents=contents,
@@ -62,6 +63,16 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
     ):
         # print(chunk.text, end="")
         res += chunk.text or ''
+        usage = getattr(chunk, "usage_metadata", None)
+        if usage is not None:
+            usage_metadata = usage
+    if usage_metadata is not None:
+        print(
+            "[Gemini usage] generate",
+            f"prompt_tokens={usage_metadata.prompt_token_count}",
+            f"response_tokens={usage_metadata.candidates_token_count}",
+            f"total_tokens={usage_metadata.total_token_count}",
+        )
     return res
 
 
@@ -229,10 +240,14 @@ def send(
     # 5. Process streaming response
     response_text = ""
     thinking_open = False
+    usage_metadata = None
     try:
         for chunk in _client.models.generate_content_stream(
             model=MODEL_GEMINI, contents=contents, config=config
         ):
+            usage = getattr(chunk, "usage_metadata", None)
+            if usage is not None:
+                usage_metadata = usage
             if yield_tools:
                 fc_list = getattr(chunk, 'function_calls', None)
                 if isinstance(fc_list, list):
@@ -277,6 +292,15 @@ def send(
 
     except Exception as e:
         yield f"Error: {str(e)}"
+    finally:
+        if usage_metadata is not None:
+            print(
+                "[Gemini usage] send",
+                f"session_id={session_id}",
+                f"prompt_tokens={usage_metadata.prompt_token_count}",
+                f"response_tokens={usage_metadata.candidates_token_count}",
+                f"total_tokens={usage_metadata.total_token_count}",
+            )
 
 
 def send_sync(
