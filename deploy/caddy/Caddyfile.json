@@ -45,9 +45,9 @@
                     "handler": "rate_limit",
                     "rate_limits": {
                         "rl_api": {
-                        "key": "{http.request.header.x-real-client-ip}",
+                        "key": "{http.request.remote.host}",
                         "window": "1s",
-                        "max_events": 100
+                        "max_events": 50
                         }
                     },
                     "log_key": true,
