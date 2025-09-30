@@ -12,11 +12,16 @@ export async function POST(req: NextRequest) {
     const acceptHeader = req.headers.get('accept') || 'application/json'
     const rawBody = await req.text()
 
+    const cookieHeader = req.headers.get('cookie') ?? undefined
+    const authHeader = req.headers.get('authorization') ?? undefined
+
     const response = await fetch(`${a2aBaseUrl}/`, {
       method: 'POST',
       headers: {
         'Content-Type': incomingContentType,
         Accept: acceptHeader,
+        ...(cookieHeader ? { cookie: cookieHeader } : {}),
+        ...(authHeader ? { Authorization: authHeader } : {}),
       },
       cache: 'no-store',
       body: rawBody,
