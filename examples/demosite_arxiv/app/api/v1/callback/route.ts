@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 const API_BASE_URL = process.env.SEARCH_API_URL ?? 'http://localhost:8081'
+const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? API_BASE_URL
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const incomingUrl = new URL(request.url)
@@ -16,7 +17,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       redirect: 'manual',
     })
 
-    const redirectTarget = new URL('/', incomingUrl.origin)
+    const origin = NEXT_PUBLIC_BASE_URL || new URL(request.url).origin
+    const redirectTarget = new URL('/', origin)
     if (!backendResponse.ok) {
       const errorBody = await backendResponse.text()
       console.error('OAuth callback error:', backendResponse.status, errorBody)
