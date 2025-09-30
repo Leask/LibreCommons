@@ -808,11 +808,22 @@ async def handle_data_input(input_data: dict):
         return [{"data": {"error": f"Execution failed: {str(exc)}"}, "kind": "data"}]
 
 
-async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     if streaming:
-        return handle_llm_input_stream(input_data, session_id)
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
     try:
-        text = send_sync(session_id, input_data, get_system_instruction())
+        text = send_sync(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        )
         if text:
             return [{"text": text, "kind": "text"}]
         return [{"text": "Something went wrong. Please try again.", "kind": "text"}]
@@ -821,9 +832,19 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         return [{"text": f"Error: {str(exc)}", "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str, session_id: str = None):
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     try:
-        for chunk in send(session_id, input_data, get_system_instruction()):
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        ):
             if chunk:
                 yield chunk
         yield ""
@@ -832,31 +853,60 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f"Error: {str(exc)}"
 
 
-async def process_text_sync(input_text: str, session_id: str = None) -> list:
-    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
 
 
 async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str, session_id: str = None):
-    return handle_llm_input_stream(input_text, session_id)
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 class PubMedAgent:
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming, session_id = parse_request(context)
+        (
+            input_text,
+            input_data,
+            is_streaming,
+            session_id,
+            gemini_token,
+        ) = parse_request(context)
         if input_data is not None:
             result = await process_data_sync(input_data)
             yield result
             return
         if input_text is not None:
             if is_streaming:
-                async for chunk in iter_text_stream(input_text, session_id):
+                async for chunk in iter_text_stream(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                ):
                     yield chunk
             else:
-                result = await process_text_sync(input_text, session_id)
+                result = await process_text_sync(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                )
                 yield result
             return
         error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]

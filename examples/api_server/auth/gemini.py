@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
 from typing import Iterable, Sequence, Set
 from urllib.parse import parse_qs
 
@@ -18,6 +19,12 @@ DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
     "/v1/messages",
     "/api/v1/messages",
 }
+
+
+current_gemini_token: ContextVar[str | None] = ContextVar(
+    "current_gemini_token",
+    default=None,
+)
 
 
 def _normalize_path(path: str | None) -> str:
@@ -85,48 +92,48 @@ class GeminiTokenBypassMiddleware:
             return
 
         method = scope.get("method", "").upper()
-        if self.allowed_methods and method not in self.allowed_methods:
-            await self.app(scope, receive, send)
-            return
-
-        raw_qs = scope.get("query_string", b"")
-        if not raw_qs:
-            await self.app(scope, receive, send)
-            return
-
-        try:
-            query_params = parse_qs(raw_qs.decode("utf-8", errors="ignore"), keep_blank_values=True)
-        except Exception:
-            query_params = {}
-
-        token_candidates = query_params.get(self.query_param)
-        if not token_candidates:
-            await self.app(scope, receive, send)
-            return
-
-        token = next((value for value in reversed(token_candidates) if value), None)
-        if not token:
-            await self.app(scope, receive, send)
-            return
-
         path = _normalize_path(scope.get("path"))
-        if not any(
-            path == prefix or path.startswith(prefix + "/")
-            for prefix in self.allowed_path_prefixes
-        ):
-            await self.app(scope, receive, send)
-            return
+        token = None
+
+        if not self.allowed_methods or method in self.allowed_methods:
+            if any(
+                path == prefix or path.startswith(prefix + "/")
+                for prefix in self.allowed_path_prefixes
+            ):
+                raw_qs = scope.get("query_string", b"")
+                if raw_qs:
+                    try:
+                        query_params = parse_qs(
+                            raw_qs.decode("utf-8", errors="ignore"),
+                            keep_blank_values=True,
+                        )
+                    except Exception:
+                        query_params = {}
+
+                    token_candidates = query_params.get(self.query_param)
+                    if token_candidates:
+                        token = next(
+                            (value for value in reversed(token_candidates) if value),
+                            None,
+                        )
 
         scope_state = scope.setdefault("state", {})
-        scope_state["gemini_token_bypass"] = token
+        token_context = None
 
-        header_value = f"Bearer {self.header_prefix}{token}".encode("latin-1")
-        headers = list(scope.get("headers", []))
-        if not any(key.lower() == b"authorization" for key, _ in headers):
-            headers.append((b"authorization", header_value))
-            scope["headers"] = headers
+        if token:
+            scope_state["gemini_token_bypass"] = token
+            header_value = f"Bearer {self.header_prefix}{token}".encode("latin-1")
+            headers = list(scope.get("headers", []))
+            if not any(key.lower() == b"authorization" for key, _ in headers):
+                headers.append((b"authorization", header_value))
+                scope["headers"] = headers
+            token_context = current_gemini_token.set(token)
 
-        await self.app(scope, receive, send)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            if token_context is not None:
+                current_gemini_token.reset(token_context)
 
 
 __all__ = [
@@ -134,4 +141,5 @@ __all__ = [
     "BYPASS_QUERY_PARAM",
     "GeminiTokenBypassMiddleware",
     "extract_gemini_bypass_token",
+    "current_gemini_token",
 ]

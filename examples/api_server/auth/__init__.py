@@ -22,7 +22,7 @@ from .api_keys import (
     revoke_api_key_for_user,
     verify_api_key_token,
 )
-from .gemini import extract_gemini_bypass_token
+from .gemini import current_gemini_token, extract_gemini_bypass_token
 
 SESSION_DATA_KEY = "auth"
 SESSION_STATE_KEY = "oauth_state"
@@ -337,6 +337,8 @@ class AuthManager:
                 state = request.scope.get("state")
                 if isinstance(state, dict):
                     bypass_token = state.get("gemini_token_bypass")
+            if not bypass_token:
+                bypass_token = current_gemini_token.get()
             if bypass_token:
                 return {
                     "sub": "__gemini__",
@@ -369,6 +371,14 @@ class AuthManager:
 
             token = self._extract_bearer_token(authorization)
             bypass_token = extract_gemini_bypass_token(token)
+            if bypass_token:
+                return {
+                    "sub": "__gemini__",
+                    "email": None,
+                    "via": "gemini_token",
+                    "gemini_token": bypass_token,
+                }
+            bypass_token = current_gemini_token.get()
             if bypass_token:
                 return {
                     "sub": "__gemini__",
