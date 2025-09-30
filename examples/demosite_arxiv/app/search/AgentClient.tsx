@@ -12,7 +12,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import Image from 'next/image'
@@ -275,6 +274,7 @@ const MessageList = observer(function MessageList({
   isLoading = false,
   defaultAgent = 'arxiv' as AgentKind,
   onLoginClick,
+  onBringYourOwnKeyClick,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
@@ -282,6 +282,7 @@ const MessageList = observer(function MessageList({
   isLoading?: boolean,
   defaultAgent?: AgentKind,
   onLoginClick: () => void,
+  onBringYourOwnKeyClick: () => void,
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
@@ -378,16 +379,26 @@ const MessageList = observer(function MessageList({
                   <div className="w-full max-w-md rounded-xl bg-white/5 p-4 text-sm text-white">
                     <div className="space-y-3">
                       <p className="text-sm text-white/90">
-                        { m.content || 'Please register/login to continue.' }
+                        { m.content || 'Please register/login or bring your own key to continue.' }
                       </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="bg-white/20 text-white hover:bg-white/30"
-                        onClick={ onLoginClick }
-                      >
-                        Register / Login
-                      </Button>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="bg-white/20 text-white hover:bg-white/30"
+                          onClick={ onLoginClick }
+                        >
+                          Register / Login
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="border border-white/30 bg-transparent text-white hover:border-white/50 hover:bg-white/10"
+                          onClick={ onBringYourOwnKeyClick }
+                        >
+                          Bring your own key
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -510,7 +521,8 @@ export default observer(function AgentClient({
     loading: false,
     sessionId: null as string | null,
     sessions: [] as SessionItem[],
-    historyLoading: false,
+    historyLoading: true,
+    sessionsLoading: true,
     activeAgent: 'arxiv' as AgentKind,
     sessionCache: new Map<string, ChatMessage[]>(),
     sessionFetchState: new Map<string, SessionFetchStatus>(),
@@ -586,12 +598,6 @@ export default observer(function AgentClient({
     } catch { }
   }, [])
 
-  useEffect(() => {
-    if (!isAuthenticated && isApiKeyDialogOpen) {
-      setIsApiKeyDialogOpen(false)
-    }
-  }, [isAuthenticated, isApiKeyDialogOpen])
-
   const handleSignOut = useCallback(async () => {
     setIsAccountMenuOpen(false)
     setIsSigningOut(true)
@@ -649,6 +655,12 @@ export default observer(function AgentClient({
     setApiKeyError(null)
     setIsApiKeyDialogOpen(false)
   }, [apiKeyDraft])
+
+  const openApiKeyDialog = useCallback(() => {
+    setApiKeyDraft(apiKey)
+    setIsAccountMenuOpen(false)
+    setIsApiKeyDialogOpen(true)
+  }, [apiKey])
 
   const ensureApiKey = useCallback(async () => {
     const existing = apiKey.trim()
@@ -790,9 +802,11 @@ export default observer(function AgentClient({
 
   // Initialize sessions from localStorage
   useEffect(() => {
+    const storedSessions = loadSessions()
     runInAction(() => {
-      store.sessions = loadSessions()
+      store.sessions = storedSessions
       sortSessions()
+      store.sessionsLoading = false
     })
   }, [store, loadSessions, sortSessions])
 
@@ -1199,7 +1213,9 @@ export default observer(function AgentClient({
       addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
-    if (!isAuthenticated) {
+    const userProvidedKey = apiKey.trim()
+
+    if (!isAuthenticated && !userProvidedKey) {
       runInAction(() => {
         store.loading = false
         const previousMessage = store.messages[store.messages.length - 2]
@@ -1207,7 +1223,7 @@ export default observer(function AgentClient({
           store.messages.push({
             id: createId(),
             role: 'assistant',
-            content: 'Please register/login to continue.',
+            content: 'Please register/login or bring your own key to continue.',
             kind: 'loginPrompt',
           })
         }
@@ -1216,7 +1232,7 @@ export default observer(function AgentClient({
       return
     }
 
-    const authToken = await ensureApiKey()
+    const authToken = userProvidedKey || await ensureApiKey()
     if (!authToken) {
       runInAction(() => {
         store.loading = false
@@ -1540,6 +1556,7 @@ export default observer(function AgentClient({
       ? 'Ask me anything about PubMed literature...'
       : 'Ask me anything about arXiv papers...'
 
+  const isInitialLoading = store.historyLoading && store.messages.length === 0
   const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
   const activePresetQuestions = PRESET_QUESTIONS[store.activeAgent].slice(0, 3)
   const showPresetQuestions = showWelcomeScreen && store.input.trim().length === 0
@@ -1715,11 +1732,20 @@ export default observer(function AgentClient({
             New Chat
           </Button>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="scrollbar-custom">
           <SidebarGroup>
             <SidebarGroupLabel>Recent conversations</SidebarGroupLabel>
             <SidebarGroupContent>
-              {store.sessions.length > 0 ? (
+              {store.sessionsLoading ? (
+                <div className="space-y-2.5">
+                  {[0, 1, 2].map(index => (
+                    <Skeleton
+                      key={`session-skeleton-${index}`}
+                      className="h-9 w-full rounded-lg bg-white/10"
+                    />
+                  ))}
+                </div>
+              ) : store.sessions.length > 0 ? (
                 <SidebarMenu>
                   {store.sessions.map((session) => {
                     const sessionLabel = session.name || `Chat ${session.id.slice(0, 4)}`
@@ -1809,6 +1835,25 @@ export default observer(function AgentClient({
               )}
             </SidebarGroupContent>
           </SidebarGroup>
+          <SidebarGroup className="mt-auto">
+            <SidebarGroupLabel>Access</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2"
+                      onClick={ openApiKeyDialog }
+                    >
+                      <KeyRound className="h-4 w-4 text-cyan-100" />
+                      <span className="flex-1 truncate">Bring your own key</span>
+                    </button>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarContent>
         <SidebarFooter className="px-3 pb-4">
           <Dialog
@@ -1827,7 +1872,7 @@ export default observer(function AgentClient({
               <DialogHeader>
                 <DialogTitle>Bring your own key</DialogTitle>
                 <DialogDescription>
-                  Paste an API key issued by II Commons. We keep it only in this browser.
+                  Please paste your Gemini API key here. We will store it only in this browser and ensure it is not shared with anyone.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2">
@@ -1835,7 +1880,7 @@ export default observer(function AgentClient({
                   className="text-xs font-semibold uppercase tracking-wide"
                   htmlFor="api-key-input"
                 >
-                  API key
+                  Gemini API key
                 </label>
                 <Input
                   id="api-key-input"
@@ -1845,9 +1890,6 @@ export default observer(function AgentClient({
                   placeholder="Paste your API key"
                   className="border-white/30 bg-[#171E1C] focus-visible:ring-cyan-400"
                 />
-                <p className="text-xs text-cyan-200/70">
-                  API key is only stored in this browser and will be sent as a Bearer header in requests.
-                </p>
               </div>
               <DialogFooter>
                 <DialogClose asChild>
@@ -1901,18 +1943,6 @@ export default observer(function AgentClient({
                   onSelect={(event) => {
                     event.preventDefault()
                     setIsAccountMenuOpen(false)
-                    setIsApiKeyDialogOpen(true)
-                  }}
-                  className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white"
-                >
-                  <KeyRound className="h-4 w-4 text-white" />
-                  Bring your own key
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-white/10" />
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    setIsAccountMenuOpen(false)
                     void handleSignOut()
                   }}
                   disabled={isSigningOut}
@@ -1925,7 +1955,7 @@ export default observer(function AgentClient({
             </DropdownMenu>
           ) : (
             <Button
-              className="w-full justify-center bg-white/10 hover:bg-white/20"
+              className="h-12 w-full justify-center bg-white/10 hover:bg-white/20"
               onClick={() => {
                 startLogin()
               }}
@@ -1937,7 +1967,71 @@ export default observer(function AgentClient({
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
-        {showWelcomeScreen ? (
+        {isInitialLoading ? (
+          <div className="flex flex-1 min-h-0 flex-col">
+            <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
+              <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-4 w-32 bg-white/10" />
+                  <Skeleton className="h-3 w-20 bg-white/10" />
+                </div>
+                <Skeleton className="h-8 w-24 bg-white/10" />
+              </div>
+            </div>
+            <div className="flex flex-1 min-h-0 flex-col">
+              <div className="flex-1 overflow-hidden px-4 py-6">
+                <div className="mx-auto w-full max-w-4xl space-y-6">
+                  {[0, 1, 2].map((index) => {
+                    const isUserPlaceholder = index % 2 === 1
+                    const bubbleWidths = isUserPlaceholder ? ['w-40', 'w-52'] : ['w-32', 'w-60', 'w-48']
+                    return (
+                      <div
+                        key={`loading-msg-${index}`}
+                        className={`flex w-full ${isUserPlaceholder ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`flex w-full max-w-3xl flex-col gap-2 ${isUserPlaceholder ? 'items-end text-right' : 'items-start text-left'}`}
+                        >
+                          {!isUserPlaceholder && (
+                            <div className="flex items-center gap-2 text-xs text-white/50">
+                              <Skeleton className="h-4 w-4 rounded-full bg-white/10" />
+                              <Skeleton className="h-3 w-24 bg-white/10" />
+                            </div>
+                          )}
+                          <div
+                            className={`inline-flex w-fit max-w-full ${isUserPlaceholder ? 'bg-[#303030]' : 'bg-white/5'} rounded-2xl px-4 py-3`}
+                          >
+                            <div className="flex flex-col gap-2">
+                              {bubbleWidths.map((width, lineIdx) => (
+                                <Skeleton
+                                  key={`loading-msg-${index}-line-${lineIdx}`}
+                                  className={`h-3 ${isUserPlaceholder ? 'bg-white/20' : 'bg-white/10'} ${width}`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <Skeleton className="h-3 w-16 bg-white/10" />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+              <div className="border-t border-white/10 bg-[#171E1C]/95 px-4 pb-4 pt-3">
+                <div className="mx-auto w-full max-w-4xl">
+                  <div className="rounded-xl border border-white/10 bg-[#101917]/60 p-4">
+                    <Skeleton className="h-20 w-full bg-white/10" />
+                    <div className="mt-3 flex items-center justify-between">
+                      <Skeleton className="h-9 w-24 bg-white/10" />
+                      <Skeleton className="h-9 w-16 bg-white/10" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : showWelcomeScreen ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-6 backdrop-blur">
               <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
@@ -2045,6 +2139,7 @@ export default observer(function AgentClient({
                     isLoading={store.historyLoading}
                     defaultAgent={activeSessionAgent}
                     onLoginClick={startLogin}
+                    onBringYourOwnKeyClick={openApiKeyDialog}
                   />
                 </div>
               </div>
