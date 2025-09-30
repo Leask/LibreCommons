@@ -1783,6 +1783,7 @@ export default observer(function AgentClient({
                           asChild
                           isActive={store.sessionId === session.id}
                           tooltip={sessionLabel}
+                          className="text-white hover:text-white data-[active=true]:text-cyan-100 data-[active=true]:hover:text-cyan-100"
                         >
                           <button
                             type="button"
@@ -1883,7 +1884,7 @@ export default observer(function AgentClient({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="px-3 pb-4">
+        <SidebarFooter className={`px-3 pb-4 ${isAuthenticated ? 'border-t border-white/10 p-2' : ''}`}>
           <Dialog
             open={ isApiKeyDialogOpen }
             onOpenChange={ (open) => {
