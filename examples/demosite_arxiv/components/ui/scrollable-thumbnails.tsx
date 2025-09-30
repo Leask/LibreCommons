@@ -127,25 +127,17 @@ export function ScrollableThumbnails({
     ));
   };
 
-  // Don't render anything if we've determined there are no valid thumbnails
+  // Skip rendering until we've confirmed whether thumbnails exist
+  if (hasValidThumbnails === null) {
+    return null;
+  }
+
   if (hasValidThumbnails === false) {
     return null;
   }
 
-  // Show loading state while we're checking for thumbnails
-  if (hasValidThumbnails === null) {
-    return (
-      <div className="flex justify-center py-2">
-        <div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  // Filter out only the thumbnails that have errors (failed to load)
-  const validThumbnails = thumbnails.filter(thumb => !thumb.error);
-
-  // If all thumbnails have errors, don't render anything
-  if (validThumbnails.length === 0) {
+  const hasRenderableThumbnails = thumbnails.some(thumb => !thumb.error);
+  if (!hasRenderableThumbnails) {
     return null;
   }
 
@@ -180,7 +172,6 @@ export function ScrollableThumbnails({
           style={ { scrollbarWidth: 'none', msOverflowStyle: 'none' } }
         >
           { thumbnails.map((thumbnail, index) => {
-            // Skip thumbnails that have errors
             if (thumbnail.error) {
               return null;
             }
@@ -195,8 +186,7 @@ export function ScrollableThumbnails({
                   alt={ `${paperTitle} - Page ${index + 1}` }
                   fill
                   sizes="80px"
-                  className={ `object-cover transition-opacity duration-200 !m-0 !mt-0 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'
-                    }` }
+                  className={ `object-cover transition-opacity duration-200 !m-0 !mt-0 ${thumbnail.loaded ? 'opacity-100' : 'opacity-0'}` }
                   style={ { margin: 0, marginTop: 0 } }
                   onLoad={ () => handleImageLoad(thumbnail.url) }
                   onError={ () => handleImageError(thumbnail.url) }
