@@ -17,10 +17,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     })
 
     const redirectTarget = new URL('/', incomingUrl.origin)
-    if (backendResponse.ok) {
-      redirectTarget.searchParams.set('auth', 'success')
-    } else {
-      redirectTarget.searchParams.set('auth_error', '1')
+    if (!backendResponse.ok) {
       const errorBody = await backendResponse.text()
       console.error('OAuth callback error:', backendResponse.status, errorBody)
     }
@@ -36,7 +33,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     console.error('OAuth callback proxy error:', error)
     const failureRedirect = new URL('/', incomingUrl.origin)
-    failureRedirect.searchParams.set('auth_error', '1')
     return NextResponse.redirect(failureRedirect.toString(), 303)
   }
 }
