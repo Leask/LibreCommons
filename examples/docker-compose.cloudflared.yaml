@@ -1,0 +1,87 @@
+services:
+
+  text_embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    container_name: text_embeddings
+    ports:
+      - "8084:80"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - /data/tei:/data
+    restart: unless-stopped
+    command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
+
+  model_server:
+    build:
+      context: model_server
+      dockerfile: Dockerfile
+    container_name: model_server
+    depends_on:
+      - text_embeddings
+    ports:
+      - "8003:8003"
+    environment:
+      - CPU_ONLY=true
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./model_server/hf_cache:/cache/huggingface # Mount host cache directory to container
+
+  api_server:
+    build:
+      context: api_server
+      dockerfile: Dockerfile
+    container_name: api_server
+    ports:
+      - "8081:8081"
+      - "8082:8082"
+      - "8083:8083"
+    env_file:
+      - .env
+    depends_on:
+      - model_server
+    restart: unless-stopped
+    network_mode: host
+
+  demosite_arxiv:
+    build:
+      context: demosite_arxiv
+      dockerfile: Dockerfile
+    container_name: demosite_arxiv
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    depends_on:
+      - api_server
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    network_mode: host
+
+  # demosite-wiki:
+  #   build:
+  #     context: demosite
+  #     dockerfile: Dockerfile
+  #   container_name: demosite
+  #   ports:
+  #     - "5001:5001"
+  #   env_file:
+  #     - .env
+  #   depends_on:
+  #     - api_server
+  #   restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run ${TUNNEL_NAME_OR_ID}
+    env_file:
+      - .env
+    restart: unless-stopped
+    network_mode: host

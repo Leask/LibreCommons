@@ -1,0 +1,58 @@
+{
+  "logging": {
+    "logs": { "default": { "level": "INFO" } }
+  },
+  "storage": {
+    "module": "redis",
+    "address": ["redis:6379"],
+    "db": 0,
+    "key_prefix": "caddy_ratelimit_storage"
+  },
+  "apps": {
+    "tls": {
+      "automation": {
+        "policies": [
+          {
+            "subjects": ["commons.ii.inc"],
+            "issuers": [
+              {
+                "module": "acme",
+                "email": "admin@ii.inc",
+                "challenges": { "http": {}, "tls-alpn": {} }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "http": {
+      "servers": {
+        "multi_proxy": {
+          "listen": [":80", ":443"],
+          "automatic_https": {},
+          "routes": [
+            {
+              "handle": [
+                { "handler": "static_response", "status_code": 200, "body": "OK" }
+              ],
+              "match": [{ "path": ["/healthz"] }],
+              "terminal": true
+            },
+            {
+              "match": [{ "host": ["commons.ii.inc"] }],
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
+                  "upstreams": [
+                    { "dial": "demosite_arxiv:3000" }
+                  ]
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}
