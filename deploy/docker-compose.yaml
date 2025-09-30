@@ -30,7 +30,7 @@ services:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
     container_name: text_embeddings
     expose:
-      - "80"                   # 仅内部访问
+      - "80"
     environment:
       - HF_TOKEN=${HF_TOKEN}
     volumes:
@@ -39,24 +39,22 @@ services:
     restart: unless-stopped
 
   model_server:
-    build:
-      context: model_server
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-model-server:${GIT_HASH}
     container_name: model_server
     depends_on:
       - text_embeddings
     expose:
       - "8003"
     environment:
-      - CPU_ONLY=true
+      - CPU_ONLY=${CPU_ONLY}
     env_file:
       - .env
     volumes:
-      - ./model_server/hf_cache:/cache/huggingface
+      - ./data/hf_cache:/cache/huggingface
     restart: unless-stopped
 
   api_server:
-    build:
-      context: api_server
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${GIT_HASH}
     container_name: api_server
     depends_on:
       - model_server
@@ -71,8 +69,7 @@ services:
     restart: unless-stopped
 
   demosite_arxiv:
-    build:
-      context: demosite_arxiv
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${GIT_HASH}
     container_name: demosite_arxiv
     depends_on:
       - api_server

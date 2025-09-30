@@ -41,7 +41,7 @@ export function useAuth(): UseAuthResult {
 
     isFetchingRef.current = true
     try {
-      const response = await fetch('/api/auth/me', {
+      const response = await fetch('/api/v1/me', {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -87,12 +87,12 @@ export function useAuth(): UseAuthResult {
   }, [fetchAuthState])
 
   const login = useCallback(() => {
-    window.location.href = '/api/auth/login'
+    window.location.href = '/api/v1/login'
   }, [])
 
   const logout = useCallback(async () => {
     try {
-      const response = await fetch('/api/auth/logout', {
+      const response = await fetch('/api/v1/logout', {
         method: 'POST',
         credentials: 'include',
       })

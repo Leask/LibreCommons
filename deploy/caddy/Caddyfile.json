@@ -39,6 +39,37 @@
               "terminal": true
             },
             {
+            "match": [{ "path": ["/api/*"] }],
+            "handle": [
+                {
+                    "handler": "rate_limit",
+                    "rate_limits": {
+                        "rl_api": {
+                        "key": "{http.request.header.x-real-client-ip}",
+                        "window": "1s",
+                        "max_events": 10
+                        }
+                    },
+                    "log_key": true,
+                    "distributed": {
+                        "write_interval": "5s",
+                        "read_interval": "5s"
+                    }
+                    },
+                    {
+                    "handler": "reverse_proxy",
+                    "load_balancing": {
+                        "try_duration": "15s",
+                        "try_interval": "250ms"
+                    },
+                    "upstreams": [
+                        { "dial": "api_server:8081" }
+                    ]
+                }
+            ],
+            "terminal": true
+            },
+            {
               "match": [{ "host": ["commons.ii.inc"] }],
               "handle": [
                 {
