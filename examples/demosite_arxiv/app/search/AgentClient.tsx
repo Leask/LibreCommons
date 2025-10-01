@@ -293,7 +293,10 @@ const MessageList = observer(function MessageList({
   }, [markdownExtractionMode])
 
   const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
-    const cleaned = raw.replace(/Change topic to:[^\n\r]*/gi, '').trim()
+    const cleaned = raw
+      .replace(/Change topic to:[^\n\r]*/gi, '')
+      .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
+      .trim()
     const hash = extractPaperHash(cleaned)
     if (cleaned.includes('Hash:') && hash) {
       return (
@@ -1443,7 +1446,10 @@ export default observer(function AgentClient({
           nextContent = current + incoming
         }
 
-        const sanitized = nextContent.replace(/Change topic to:[^\r\n]*/gi, '').trimStart()
+        const sanitized = nextContent
+          .replace(/Change topic to:[^\r\n]*/gi, '')
+          .replace(/^\s*-\s*Article ID:[^\r\n]*$/gim, '')
+          .trimStart()
         finalContent = sanitized.length > 0 ? sanitized : nextContent
 
         assistantIndex = index
