@@ -58,7 +58,7 @@ from handler import (
     get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
     query_pubmed as _query_pubmed,
     get_article_info_by_id as _get_pubmed_article_by_id,
-    get_pubmed_markdown_by_article_id as _get_pubmed_markdown_by_article_id,
+    get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
     get_session as _get_session,
     get_chat_history as _get_chat_history,
 )

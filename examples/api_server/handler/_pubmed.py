@@ -531,7 +531,7 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
     return "\n\n".join(block for block in assembled if block)
 
 
-async def get_pubmed_markdown_by_article_id(article_id: str) -> Optional[str]:
+async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
     article = await get_article_info_by_id(article_id, id_type="article_id")
     if not article:
         return None
@@ -924,7 +924,7 @@ async def handle_data_input(input_data: dict):
             article_id = params.get("article_id", "").strip()
             if not article_id:
                 return [{"data": {"error": "Missing required field in params: article_id"}, "kind": "data"}]
-            result = await get_pubmed_markdown_by_article_id(article_id)
+            result = await get_article_markdown_by_id(article_id)
             return [{"data": {"paper_markdown": result} if result else {"error": f"Article not found: {article_id}"}, "kind": "data"}]
         return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as exc:
@@ -1234,7 +1234,7 @@ Example 2:
 
 register_tool(query_pubmed_tool)
 register_tool(get_article_info_by_id)
-register_tool(get_pubmed_markdown_by_article_id)
+register_tool(get_article_markdown_by_id)
 
 
 if __name__ == "__main__":
@@ -1268,6 +1268,6 @@ __all__ = [
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",
-    "get_pubmed_markdown_by_article_id",
+    "get_article_markdown_by_id",
     "PubMedAgentExecutor",
 ]
