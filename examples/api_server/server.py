@@ -58,6 +58,7 @@ from handler import (
     get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
     query_pubmed as _query_pubmed,
     get_article_info_by_id as _get_pubmed_article_by_id,
+    get_pubmed_markdown_by_article_id as _get_pubmed_markdown_by_article_id,
     get_session as _get_session,
     get_chat_history as _get_chat_history,
 )
@@ -687,6 +688,79 @@ async def get_arxiv_markdown(hash: str):
         return JSONResponse(status_code=500, content={"error": "server_error", "message": str(e)})
 
 
+async def _load_pubmed_markdown(article_id: str) -> str:
+    markdown = await _get_pubmed_markdown_by_article_id(article_id)
+    if not markdown:
+        raise HTTPException(status_code=404, detail=f"Article {article_id} not found")
+    return markdown
+
+
+@app.get(
+    "/pubmed/md/{article_id}",
+    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
+    operation_id="get_pubmed_md",
+    response_class=PlainTextResponse,
+)
+async def get_pubmed_md(article_id: str):
+    try:
+        markdown = await _load_pubmed_markdown(article_id)
+        return render_markdown(markdown)
+    except HTTPException as exc:
+        return PlainTextResponse(
+            content=str(exc.detail) if hasattr(exc, "detail") else "Error",
+            status_code=exc.status_code,
+        )
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
+
+
+@app.get(
+    "/pubmed/markdown/{article_id}",
+    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
+    operation_id="get_pubmed_markdown",
+    response_class=PlainTextResponse,
+)
+async def get_pubmed_markdown(article_id: str):
+    try:
+        markdown = await _load_pubmed_markdown(article_id)
+        return render_markdown(markdown)
+    except HTTPException as exc:
+        return PlainTextResponse(
+            content=str(exc.detail) if hasattr(exc, "detail") else "Error",
+            status_code=exc.status_code,
+        )
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
+
+
+async def get_pubmed_markdown_json(article_id: str):
+    try:
+        markdown = await _load_pubmed_markdown(article_id)
+        return {"markdown": markdown}
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        if isinstance(e, HTTPException):
+            return JSONResponse(
+                status_code=e.status_code,
+                content={
+                    "error": "server_error",
+                    "message": str(e.detail) if hasattr(e, "detail") else "Error",
+                },
+            )
+        return JSONResponse(status_code=500, content={"error": "server_error", "message": str(e)})
+
+
 # Disable image search for now
 # @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="search_image")
 # async def query_image(
@@ -780,6 +854,14 @@ pubmed_mcp_app.add_api_route(
     response_model=GetRespPubMed,
     tags=["get", "pubmed", "article", "metadata", "id"],
     name="get_pubmed_article",
+)
+pubmed_mcp_app.add_api_route(
+    "/pubmed/markdown/{article_id}",
+    get_pubmed_markdown_json,
+    methods=["GET"],
+    response_model=GetMarkdown,
+    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
+    name="get_pubmed_markdown",
 )
 
 pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app) # , auth=pubmed_mcp_auth_provider
@@ -912,7 +994,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             id='pubmed_query_skill',
             name='PubMed query skill',
             description="""
-This skill helps you search PubMed articles, retrieve PubMed metadata, and answer research questions related to biomedical literature.
+This skill helps you search PubMed articles, retrieve PubMed metadata, fetch article markdown summaries, and answer research questions related to biomedical literature.
 
 Any PubMed, biomedical, or clinical literature questions should be routed to this skill.
             """.strip(),
@@ -926,7 +1008,7 @@ Any PubMed, biomedical, or clinical literature questions should be routed to thi
         public_agent_card = AgentCard(
             name='PubMed query agent',
             description="""
-This agent helps you query PubMed, retrieve article metadata, and summarize biomedical research topics.
+This agent helps you query PubMed, retrieve article metadata, access PubMed article markdown, and summarize biomedical research topics.
 
 Any PubMed or biomedical literature requests should be routed to this agent.
             """.strip(),
