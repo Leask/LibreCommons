@@ -898,14 +898,14 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         # 增加超时配置以支持长时间操作
         app = server.build()
         app.add_middleware(
-            SessionMiddleware,
-            secret_key=auth_manager.settings.session_secret,
-            same_site="lax",
-        )
-        app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+        )
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
         )
         uvicorn.run(
             app,

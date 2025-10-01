@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any, Dict, Optional
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -12,6 +13,9 @@ from starlette.responses import JSONResponse
 from . import SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
 from .usage import UsageLimitExceeded, record_a2a_usage
+
+
+logger = logging.getLogger(__name__)
 
 
 class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
@@ -96,6 +100,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         try:
             session = request.session
         except (RuntimeError, AssertionError):
+            logger.exception("Failed to read session data for path %s", request.url.path)
             return None
 
         payload = session.get(SESSION_DATA_KEY)
