@@ -1,0 +1,85 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: caddy-redis
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+    volumes:
+      - ./data/redis:/data
+    restart: unless-stopped
+
+  caddy:
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    container_name: caddy-gateway
+    depends_on:
+      - redis
+      - api_server
+      - demosite_arxiv
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.json"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile.json:/etc/caddy/Caddyfile.json:ro
+    restart: unless-stopped
+
+  text_embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    container_name: text_embeddings
+    expose:
+      - "80"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - /data/tei:/data
+    command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
+    restart: unless-stopped
+
+  model_server:
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-model-server:${GIT_HASH}
+    container_name: model_server
+    depends_on:
+      - text_embeddings
+    expose:
+      - "8003"
+    environment:
+      - CPU_ONLY=${CPU_ONLY}
+    env_file:
+      - .env
+    volumes:
+      - ./data/hf_cache:/cache/huggingface
+    restart: unless-stopped
+
+  api_server:
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${GIT_HASH}
+    container_name: api_server
+    depends_on:
+      - model_server
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "8081"
+      - "8082"
+      - "8083"
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  demosite_arxiv:
+    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${GIT_HASH}
+    container_name: demosite_arxiv
+    depends_on:
+      - api_server
+    expose:
+      - "3000"
+    env_file:
+      - .env
+    restart: unless-stopped
+
+networks:
+  default:
+    name: caddy_net
+    driver: bridge

@@ -857,7 +857,13 @@ async def handle_data_input(input_data: dict):
             return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
-async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Handle LLM input with optional streaming support
 
     Args:
@@ -870,12 +876,17 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         If streaming=True: AsyncGenerator yielding streaming chunks
     """
     if streaming:
-        return handle_llm_input_stream(input_data, session_id)
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
     else:
         # Use chat.send_message for non-streaming mode
         try:
             # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(session_id, input_data, get_system_instruction())
+            text = send_sync(
+                session_id,
+                input_data,
+                get_system_instruction(),
+                gemini_token=gemini_token,
+            )
 
             if text:
                 return [{"text": text, "kind": "text"}]
@@ -887,11 +898,21 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
             return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str, session_id: str = None):
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Handle LLM input with streaming support using chat.send_message_stream"""
     try:
         # Stream text chunks from the LLM
-        for chunk in send(session_id, input_data, get_system_instruction()):
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        ):
             # print('🤖 STREAM Debug ==================================', chunk)
             if chunk:
                 yield chunk
@@ -902,9 +923,19 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f'Error: {str(e)}'
 
 
-async def process_text_sync(input_text: str, session_id: str = None) -> list:
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
     """Process text input in non-streaming mode and return list payload."""
-    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
 
 
 async def process_data_sync(input_data) -> list:
@@ -912,16 +943,27 @@ async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str, session_id: str = None):
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Return async iterator over streaming chunks for text input."""
-    return handle_llm_input_stream(input_text, session_id)
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """arXiv Agent."""
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming, session_id = parse_request(context)
+        (
+            input_text,
+            input_data,
+            is_streaming,
+            session_id,
+            gemini_token,
+        ) = parse_request(context)
 
         if input_data is not None:
             # Data requests are always non-streaming
@@ -932,11 +974,19 @@ class ArxivAgent:
         if input_text is not None:
             if is_streaming:
                 # Use streaming mode for text requests when client requests it
-                async for chunk in iter_text_stream(input_text, session_id):
+                async for chunk in iter_text_stream(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                ):
                     yield chunk
             else:
                 # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(input_text, session_id)
+                result = await process_text_sync(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                )
                 yield result
             return
 

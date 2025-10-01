@@ -22,6 +22,7 @@ from .api_keys import (
     revoke_api_key_for_user,
     verify_api_key_token,
 )
+from .gemini import current_gemini_token, extract_gemini_bypass_token
 
 SESSION_DATA_KEY = "auth"
 SESSION_STATE_KEY = "oauth_state"
@@ -331,6 +332,19 @@ class AuthManager:
                 return {"sub": "dev-user", "via": "disabled"}
 
             token = self._extract_bearer_token(authorization)
+            bypass_token = extract_gemini_bypass_token(token)
+            if not bypass_token:
+                state = request.scope.get("state")
+                if isinstance(state, dict):
+                    bypass_token = state.get("gemini_token_bypass")
+            if not bypass_token:
+                bypass_token = current_gemini_token.get()
+            if bypass_token:
+                return {
+                    "sub": "__gemini__",
+                    "via": "gemini_token",
+                    "gemini_token": bypass_token,
+                }
             record = None
             if token:
                 record = await asyncio.to_thread(verify_api_key_token, token)
@@ -356,6 +370,22 @@ class AuthManager:
                 return {"sub": "dev-user", "email": None}
 
             token = self._extract_bearer_token(authorization)
+            bypass_token = extract_gemini_bypass_token(token)
+            if bypass_token:
+                return {
+                    "sub": "__gemini__",
+                    "email": None,
+                    "via": "gemini_token",
+                    "gemini_token": bypass_token,
+                }
+            bypass_token = current_gemini_token.get()
+            if bypass_token:
+                return {
+                    "sub": "__gemini__",
+                    "email": None,
+                    "via": "gemini_token",
+                    "gemini_token": bypass_token,
+                }
             if not token:
                 raise HTTPException(status_code=401, detail="Missing Bearer token")
 

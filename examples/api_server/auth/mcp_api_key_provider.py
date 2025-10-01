@@ -6,6 +6,7 @@ from typing import Optional
 from fastmcp.server.auth.auth import AccessToken, TokenVerifier
 
 from .api_keys import verify_api_key_token
+from .gemini import extract_gemini_bypass_token
 
 
 class MCPAPIKeyAuthProvider(TokenVerifier):
@@ -33,6 +34,15 @@ class MCPAPIKeyAuthProvider(TokenVerifier):
 
         if not token:
             return None
+
+        bypass_token = extract_gemini_bypass_token(token)
+        if bypass_token:
+            return AccessToken(
+                token=token,
+                client_id="gemini-token",
+                scopes=[],
+                claims={"sub": "__gemini__", "via": "gemini_token", "gemini_token": bypass_token},
+            )
 
         record = await asyncio.to_thread(verify_api_key_token, token)
         if record is None:

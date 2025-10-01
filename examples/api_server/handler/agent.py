@@ -8,7 +8,9 @@ import uuid
 
 from google import genai
 from google.genai import types
-from typing import Callable, Optional, Dict # Dict is in use
+from typing import Callable, Optional, Dict  # Dict is in use
+
+from auth.gemini import current_gemini_token
 from .session import get_or_create_session, get_chat_history, add_chat_history
 
 MODEL_GEMINI = "gemini-2.5-flash"
@@ -18,7 +20,7 @@ GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 
 tools = []
-client = None
+_default_client: Optional[genai.Client] = None
 
 # Shared default sampling config used across requests
 DEFAULT_SAMPLING = {
@@ -35,15 +37,41 @@ DEFAULT_SAMPLING = {
 _chat_instances = {}
 
 
-def get_client():
-    global client
-    if not client:
-        client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-    return client
+def _resolve_api_key(explicit_token: Optional[str]) -> str:
+    if explicit_token:
+        return explicit_token
+
+    env_token = os.environ.get("GEMINI_API_KEY")
+    if not env_token:
+        raise RuntimeError(
+            "GEMINI_API_KEY environment variable is not set and no gemini_token was provided."
+        )
+    return env_token
 
 
-def generate(prompt, json=False, model=MODEL_GEMINI):
-    _client = get_client()
+def get_client(gemini_token: Optional[str] = None) -> genai.Client:
+    """Return a Gemini client for the provided token (or default API key)."""
+
+    global _default_client
+
+    normalized_token = gemini_token.strip() if gemini_token else None
+    if normalized_token:
+        # Do not cache caller-provided tokens to avoid retaining user credentials.
+        return genai.Client(api_key=normalized_token)
+
+    active_token = current_gemini_token.get()
+    if active_token:
+        return genai.Client(api_key=active_token)
+
+    if _default_client is None:
+        api_key = _resolve_api_key(None)
+        _default_client = genai.Client(api_key=api_key)
+
+    return _default_client
+
+
+def generate(prompt, json=False, model=MODEL_GEMINI, gemini_token: Optional[str] = None):
+    _client = get_client(gemini_token)
     contents = [
         types.Content(
             role="user",
@@ -76,8 +104,8 @@ def generate(prompt, json=False, model=MODEL_GEMINI):
     return res
 
 
-def generate_gemma(prompt, json=False):
-    return generate(prompt, json=json, model=GEMMA_MODEL)
+def generate_gemma(prompt, json=False, gemini_token: Optional[str] = None):
+    return generate(prompt, json=json, model=GEMMA_MODEL, gemini_token=gemini_token)
 
 
 def _run_async_in_sync(coro):
@@ -162,8 +190,13 @@ def estimate_tokens(text: str) -> int:
 
 
 def send(
-    session_id: str, message: str, system_instruction: Optional[str] = None,
-    yield_thinking: bool = False, yield_tools: bool = False,
+    session_id: str,
+    message: str,
+    system_instruction: Optional[str] = None,
+    yield_thinking: bool = False,
+    yield_tools: bool = False,
+    *,
+    gemini_token: Optional[str] = None,
 ):
     """
     Send a message to the agent with session management.
@@ -222,7 +255,7 @@ def send(
     ))
 
     # 4. Send message with tools
-    _client = get_client()
+    _client = get_client(gemini_token)
     if system_instruction:
         config = types.GenerateContentConfig(
             **DEFAULT_SAMPLING,
@@ -281,15 +314,6 @@ def send(
                             yield p_text
                             break
 
-        # Save conversation to history
-        if response_text:
-            add_chat_history(
-                session_id=session_id,
-                user_message=message,
-                agent_message=response_text,
-                token=estimate_tokens(message) + estimate_tokens(response_text)
-            )
-
     except Exception as e:
         yield f"Error: {str(e)}"
     finally:
@@ -301,17 +325,37 @@ def send(
                 f"response_tokens={usage_metadata.candidates_token_count}",
                 f"total_tokens={usage_metadata.total_token_count}",
             )
+            # Save conversation to history
+            if response_text:
+                add_chat_history(
+                    session_id=session_id,
+                    user_message=message,
+                    agent_message=response_text,
+                    token=usage_metadata.total_token_count
+                )
 
 
 def send_sync(
-    session_id: str, message: str, system_instruction: Optional[str] = None,
-    yield_thinking: bool = False, yield_tools: bool = False
+    session_id: str,
+    message: str,
+    system_instruction: Optional[str] = None,
+    yield_thinking: bool = False,
+    yield_tools: bool = False,
+    *,
+    gemini_token: Optional[str] = None,
 ):
     """
     Send a message to the agent with session management.
     """
     response_text = ""
-    for chunk in send(session_id, message, system_instruction, yield_thinking, yield_tools):
+    for chunk in send(
+        session_id,
+        message,
+        system_instruction,
+        yield_thinking,
+        yield_tools,
+        gemini_token=gemini_token,
+    ):
         response_text += chunk
     return response_text
 

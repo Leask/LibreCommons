@@ -15,9 +15,7 @@ from .shared import (
 )
 
 ARXIV_QUERY_DIMENSION = 256
-# TEI_API = os.getenv("TEI_API", None)
-# TODO: remove this
-TEI_API = "http://127.0.0.1:8084"
+TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
 
 nltk_initialized = False
 

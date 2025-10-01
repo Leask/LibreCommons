@@ -6,6 +6,8 @@ import unicodedata
 from fastapi import UploadFile
 from a2a.server.agent_execution import RequestContext
 
+from auth.gemini import current_gemini_token, extract_gemini_bypass_token
+
 # Shared constants
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
 MAX_DISTANCE = 2
@@ -54,10 +56,11 @@ def is_valid_uuid(uuid_string: str) -> bool:
 
 
 def parse_request(context: RequestContext):
-    """Parse RequestContext into (input_text, input_data, is_streaming, session_id)."""
+    """Parse RequestContext into (input_text, input_data, is_streaming, session_id, gemini_token)."""
     input_text, input_data = None, None
     is_streaming = False
     session_id = None
+    gemini_token = None
 
     # Get session ID from context_id (conversation context) or task_id
     session_id = context.context_id or context.task_id
@@ -83,6 +86,19 @@ def parse_request(context: RequestContext):
     if metadata and 'streaming' in metadata:
         is_streaming = metadata.get('streaming', False)
 
+    call_context = context.call_context
+    if call_context and isinstance(getattr(call_context, "state", None), dict):
+        state = call_context.state
+        gemini_token = state.get("gemini_token")
+        if not gemini_token:
+            headers = state.get("headers") or {}
+            if isinstance(headers, dict):
+                auth_header = headers.get("authorization") or headers.get("Authorization")
+                gemini_token = extract_gemini_bypass_token(auth_header)
+
+    if not gemini_token:
+        gemini_token = current_gemini_token.get()
+
     # Print user parts for debugging consistency with previous behavior
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
     for part in context.message.parts:
@@ -92,7 +108,7 @@ def parse_request(context: RequestContext):
         elif part.root.kind == "text":
             input_text = part.root.text
             break
-    return input_text, input_data, is_streaming, session_id
+    return input_text, input_data, is_streaming, session_id, gemini_token
 
 
 __all__ = [

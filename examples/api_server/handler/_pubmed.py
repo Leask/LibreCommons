@@ -60,7 +60,6 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
-
 def get_system_instruction() -> str:
     return f"""
 You are a PubMed literature search assistant. Stay focused on information derived from PubMed-indexed biomedical articles.
@@ -71,6 +70,7 @@ You will have access to external tools to help you complete tasks, including:
 
 - Search PubMed articles by descriptions and keywords with configurable filters.
 - Retrieve structured metadata for a PubMed article by its identifiers (PMID, PMCID, DOI).
+- Retrieve markdown summaries for a PubMed article when provided its article identifier.
 
 Please use the available tools when appropriate to obtain the latest PubMed biomedical articles. If the user's question is not related to PubMed biomedical articles, politely inform them and offer relevant suggestions.
 
@@ -96,6 +96,7 @@ When returning article result, please organize it using the following structure 
 
 ## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
+- Article ID: {{article_id}}
 - Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
 - Journal: {{journal}}
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
@@ -424,6 +425,124 @@ async def get_article_info_by_id(
     return res[0] if res else None
 
 
+def _format_author_list(authors: Optional[object]) -> Optional[str]:
+    if not authors:
+        return None
+    if isinstance(authors, str):
+        return authors
+    if isinstance(authors, (list, tuple, set)):
+        formatted = ", ".join(str(author) for author in authors if author)
+        return formatted or None
+    return str(authors)
+
+
+def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
+    sql = (
+        "SELECT title AS section_title, text AS section_text "
+        "FROM pubmed.ts_pubmed_article_body_sections "
+        "WHERE article_id = %s ORDER BY order_no ASC"
+    )
+    try:
+        rows = execute_query(sql, (article_id,))
+    except Exception as exc:
+        print(f"⚠️ Failed to fetch PubMed sections for {article_id}: {exc}")
+        return []
+    return rows or []
+
+
+def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
+    assembled: list[str] = []
+
+    title = (article.get("title") or "").strip()
+    if title:
+        assembled.append(f"# {title}")
+
+    metadata_lines: list[str] = []
+    authors = _format_author_list(article.get("authors"))
+    if authors:
+        metadata_lines.append(f"**Authors:** {authors}")
+
+    journal = article.get("journal")
+    if journal:
+        metadata_lines.append(f"**Journal:** {journal}")
+
+    pub_year = article.get("pub_date_year")
+    if pub_year:
+        metadata_lines.append(f"**Publication Year:** {pub_year}")
+
+    doi = article.get("doi")
+    if doi:
+        metadata_lines.append(f"**DOI:** {doi}")
+
+    pmid = article.get("pmid")
+    if pmid:
+        metadata_lines.append(f"**PMID:** {pmid}")
+
+    pmcid = article.get("pmcid")
+    if pmcid:
+        metadata_lines.append(f"**PMCID:** {pmcid}")
+
+    url = article.get("url")
+    if url:
+        metadata_lines.append(f"[View on PubMed]({url})")
+
+    if metadata_lines:
+        assembled.append("\n".join(metadata_lines))
+
+    abstract = (article.get("abstract") or "").strip()
+    if abstract:
+        assembled.append(f"## Abstract\n{abstract}")
+
+    introduction = (article.get("introduction") or "").strip()
+    if introduction:
+        assembled.append(f"## Introduction\n{introduction}")
+
+    categories = article.get("categories") or []
+    if categories:
+        formatted_categories = ", ".join(str(cat) for cat in categories if cat)
+        if formatted_categories:
+            assembled.append(f"**Categories:** {formatted_categories}")
+
+    has_abstract_section = bool((article.get("abstract") or "").strip())
+    has_introduction_section = bool((article.get("introduction") or "").strip())
+
+    body_sections: list[str] = []
+    for section in sections:
+        section_title = (section.get("section_title") or section.get("title") or "").strip()
+        section_text = (section.get("section_text") or section.get("text") or "").strip()
+        if not section_text:
+            continue
+        normalized_title = section_title.lower()
+        if "abstract" in normalized_title and has_abstract_section:
+            continue
+        if "introduction" in normalized_title and has_introduction_section:
+            continue
+        if section_title:
+            body_sections.append(f"## {section_title}\n{section_text}")
+        else:
+            body_sections.append(section_text)
+
+    if body_sections:
+        assembled.extend(body_sections)
+
+    if not assembled:
+        return "# PubMed Article\n\nNo content available."
+
+    return "\n\n".join(block for block in assembled if block)
+
+
+async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
+    """
+    Get an PubMed paper markdown by its article ID.
+    """
+    article = await get_article_info_by_id(article_id, id_type="article_id")
+    if not article:
+        return None
+
+    sections = fetch_pubmed_body_sections(article.get("id"))
+    return build_pubmed_markdown(article, sections)
+
+
 class QueryConfigurationPubMed(BaseModel):
     refine_query: bool = True
     rerank: bool = True
@@ -471,6 +590,7 @@ def pack_resp_for_agent(res):
         pmcid = item.get("pmcid")
         paper_id = pmid or pmcid or f"pubmed:{item['id']}"
         agent_row = {
+            "article_id": item.get("id"),
             "title": item.get("title"),
             "paper_id": paper_id,
             "authors": item.get("authors"),
@@ -803,16 +923,33 @@ async def handle_data_input(input_data: dict):
             id_type = params.get("identifier_type", "pmid")
             result = await get_article_info_by_id(identifier, id_type=id_type)
             return [{"data": {"article_metadata": result} if result else {"error": f"Article not found: {identifier}"}, "kind": "data"}]
+        if method == "get_pubmed_article_markdown":
+            article_id = params.get("article_id", "").strip()
+            if not article_id:
+                return [{"data": {"error": "Missing required field in params: article_id"}, "kind": "data"}]
+            result = await get_article_markdown_by_id(article_id)
+            return [{"data": {"paper_markdown": result} if result else {"error": f"Article not found: {article_id}"}, "kind": "data"}]
         return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as exc:
         return [{"data": {"error": f"Execution failed: {str(exc)}"}, "kind": "data"}]
 
 
-async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     if streaming:
-        return handle_llm_input_stream(input_data, session_id)
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
     try:
-        text = send_sync(session_id, input_data, get_system_instruction())
+        text = send_sync(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        )
         if text:
             return [{"text": text, "kind": "text"}]
         return [{"text": "Something went wrong. Please try again.", "kind": "text"}]
@@ -821,9 +958,19 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         return [{"text": f"Error: {str(exc)}", "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str, session_id: str = None):
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     try:
-        for chunk in send(session_id, input_data, get_system_instruction()):
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        ):
             if chunk:
                 yield chunk
         yield ""
@@ -832,31 +979,60 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f"Error: {str(exc)}"
 
 
-async def process_text_sync(input_text: str, session_id: str = None) -> list:
-    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
 
 
 async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str, session_id: str = None):
-    return handle_llm_input_stream(input_text, session_id)
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 class PubMedAgent:
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming, session_id = parse_request(context)
+        (
+            input_text,
+            input_data,
+            is_streaming,
+            session_id,
+            gemini_token,
+        ) = parse_request(context)
         if input_data is not None:
             result = await process_data_sync(input_data)
             yield result
             return
         if input_text is not None:
             if is_streaming:
-                async for chunk in iter_text_stream(input_text, session_id):
+                async for chunk in iter_text_stream(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                ):
                     yield chunk
             else:
-                result = await process_text_sync(input_text, session_id)
+                result = await process_text_sync(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                )
                 yield result
             return
         error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
@@ -1061,6 +1237,7 @@ Example 2:
 
 register_tool(query_pubmed_tool)
 register_tool(get_article_info_by_id)
+register_tool(get_article_markdown_by_id)
 
 
 if __name__ == "__main__":
@@ -1094,5 +1271,6 @@ __all__ = [
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",
+    "get_article_markdown_by_id",
     "PubMedAgentExecutor",
 ]
