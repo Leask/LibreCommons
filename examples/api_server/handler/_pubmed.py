@@ -532,6 +532,9 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
 
 
 async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
+    """
+    Get an PubMed paper markdown by its article ID.
+    """
     article = await get_article_info_by_id(article_id, id_type="article_id")
     if not article:
         return None
