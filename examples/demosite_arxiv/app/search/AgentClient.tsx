@@ -2,7 +2,7 @@
 
 import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { FileText, HeartPulse, Edit, Trash2, HelpCircle, KeyRound, LogOut, Ellipsis, type LucideIcon } from 'lucide-react'
+import { FileText, HeartPulse, Edit, Trash2, HelpCircle, KeyRound, LogOut, Ellipsis, LayoutDashboard, type LucideIcon } from 'lucide-react'
 import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -2162,6 +2162,17 @@ export default observer(function AgentClient({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="right" align="end" className="w-56 border border-white/10 bg-[#101917] text-cyan-100">
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    setIsAccountMenuOpen(false)
+                    router.push('/web/dashboard')
+                  }}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-white" />
+                  Dashboard
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={(event) => {
                     event.preventDefault()
