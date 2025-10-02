@@ -1,12 +1,12 @@
-import aiohttp
 import os
 import re
 import unicodedata
+from collections.abc import Mapping
+
+import aiohttp
 
 from fastapi import UploadFile
 from a2a.server.agent_execution import RequestContext
-
-from auth.gemini import current_gemini_token, extract_gemini_bypass_token
 
 # Shared constants
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
@@ -89,15 +89,36 @@ def parse_request(context: RequestContext):
     call_context = context.call_context
     if call_context and isinstance(getattr(call_context, "state", None), dict):
         state = call_context.state
-        gemini_token = state.get("gemini_token")
-        if not gemini_token:
-            headers = state.get("headers") or {}
-            if isinstance(headers, dict):
-                auth_header = headers.get("authorization") or headers.get("Authorization")
-                gemini_token = extract_gemini_bypass_token(auth_header)
+        headers = state.get("headers") or {}
+
+        header_token = None
+        header_getter = headers.get if hasattr(headers, "get") else None
+
+        if isinstance(headers, Mapping):
+            header_token = headers.get("GEMINI_API_KEY") or headers.get("gemini_api_key")
+            if header_token is None:
+                for key, value in headers.items():
+                    if isinstance(key, str) and key.lower().replace('-', '_') == "gemini_api_key":
+                        header_token = value
+                        break
+        elif callable(header_getter):
+            header_token = header_getter("GEMINI_API_KEY") or header_getter("gemini_api_key")
+
+        if isinstance(header_token, (list, tuple)):
+            header_token = header_token[0] if header_token else None
+
+        if isinstance(header_token, str):
+            header_token = header_token.strip() or None
+
+        if header_token:
+            gemini_token = header_token
 
     if not gemini_token:
-        gemini_token = current_gemini_token.get()
+        env_token = os.getenv("GEMINI_API_KEY")
+        if isinstance(env_token, str):
+            env_token = env_token.strip() or None
+        gemini_token = env_token
+
 
     # Print user parts for debugging consistency with previous behavior
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')

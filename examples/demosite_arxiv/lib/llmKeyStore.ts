@@ -15,6 +15,20 @@ export type LlmKeyStore = Record<LlmProviderId, StoredLlmKey>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
+export const normalizeLlmKeyStore = (store: LlmKeyStore): LlmKeyStore => {
+  const entries: Array<[LlmProviderId, StoredLlmKey]> = Object.entries(store).flatMap(([provider, value]) => {
+    if (!value || typeof value !== 'object') return []
+    const key = typeof value.key === 'string' ? value.key.trim() : ''
+    if (!key) return []
+    const source = value.source
+    if (source !== 'byok' && source !== 'provisioned') return []
+    const updatedAt = typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
+    return [[provider, { key, source, updatedAt }]]
+  })
+
+  return Object.fromEntries(entries)
+}
+
 export const readLlmKeyStore = (): LlmKeyStore => {
   if (typeof window === 'undefined') {
     return {}
@@ -25,18 +39,7 @@ export const readLlmKeyStore = (): LlmKeyStore => {
     const parsed = JSON.parse(raw) as unknown
     if (!isObject(parsed)) return {}
 
-    const entries: Array<[LlmProviderId, StoredLlmKey]> = Object.entries(parsed).flatMap(([provider, value]) => {
-      if (!isObject(value)) return []
-      const maybeKey = value.key
-      if (typeof maybeKey !== 'string' || !maybeKey.trim()) return []
-      const source = value.source
-      const updatedAt = value.updatedAt
-      if (source !== 'byok' && source !== 'provisioned') return []
-      if (typeof updatedAt !== 'number') return []
-      return [[provider, { key: maybeKey, source, updatedAt }]]
-    })
-
-    return Object.fromEntries(entries)
+    return normalizeLlmKeyStore(parsed as LlmKeyStore)
   } catch {
     return {}
   }
@@ -47,7 +50,12 @@ export const writeLlmKeyStore = (store: LlmKeyStore): void => {
     return
   }
   try {
-    window.localStorage.setItem(LLM_KEYS_STORAGE_KEY, JSON.stringify(store))
+    const normalized = normalizeLlmKeyStore(store)
+    if (Object.keys(normalized).length === 0) {
+      window.localStorage.removeItem(LLM_KEYS_STORAGE_KEY)
+      return
+    }
+    window.localStorage.setItem(LLM_KEYS_STORAGE_KEY, JSON.stringify(normalized))
   } catch {
     // ignore storage failures (quota, private mode, etc.)
   }

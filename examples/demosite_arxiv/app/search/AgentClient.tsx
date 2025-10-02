@@ -46,6 +46,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { clientEndpoints } from '@/lib/clientEndpoints'
 import {
+  LLM_KEYS_STORAGE_KEY,
+  normalizeLlmKeyStore,
   readLlmKeyStore,
   writeLlmKeyStore,
   type LlmProviderId,
@@ -586,9 +588,10 @@ export default observer(function AgentClient({
 
   const persistKeyStore = useCallback((updater: (prev: LlmKeyStore) => LlmKeyStore) => {
     setKeyStore(prev => {
-      const next = updater(prev)
-      writeLlmKeyStore(next)
-      return next
+      const candidate = updater(prev)
+      const normalized = normalizeLlmKeyStore(candidate)
+      writeLlmKeyStore(normalized)
+      return normalized
     })
   }, [])
 
@@ -694,6 +697,18 @@ export default observer(function AgentClient({
       accountMenuTriggerRef.current?.focus()
     }
   }, [performLogout, persistKeyStore])
+  const clearAllKeys = useCallback(() => {
+    apiKeyProvisionPromiseRef.current = null
+    apiKeyProvisionProviderRef.current = null
+    setApiKeyDraft('')
+    setApiKeyError(null)
+    persistKeyStore(() => ({}))
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(LLM_KEYS_STORAGE_KEY)
+      } catch { }
+    }
+  }, [persistKeyStore])
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -746,81 +761,15 @@ export default observer(function AgentClient({
     setIsApiKeyDialogOpen(true)
   }, [activeKey])
 
-  const ensureApiKey = useCallback(async () => {
-    if (!activeProvider) {
-      return ''
-    }
-
-    const existing = activeKey
-    if (existing) {
-      return existing
-    }
-
-    if (!isAuthenticated) {
-      return ''
-    }
-
-    if (
-      apiKeyProvisionPromiseRef.current &&
-      apiKeyProvisionProviderRef.current === activeProvider
-    ) {
-      return apiKeyProvisionPromiseRef.current
-    }
-
-    const provisionPromise = (async () => {
-      try {
-        const response = await fetch(clientEndpoints.auth.apiKeys, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            accept: 'application/json',
-          },
-        })
-
-        if (!response.ok) {
-          const bodyText = await response.text().catch(() => '')
-          throw new Error(bodyText || `Failed to provision API key (${response.status})`)
-        }
-
-        const data = await response.json().catch(() => null) as { api_key?: string } | null
-        const issued = data?.api_key?.trim() ?? ''
-
-        if (!issued) {
-          throw new Error('API key missing in response payload')
-        }
-
-        const entry: StoredLlmKey = {
-          key: issued,
-          source: 'provisioned',
-          updatedAt: Date.now(),
-        }
-        setKeyForProvider(activeProvider, entry)
-        setApiKeyDraft(issued)
-        setApiKeyError(null)
-        return issued
-      } catch (error) {
-        console.error('Failed to provision API key automatically', error)
-        setApiKeyError('Could not automatically provision API key, please provide one manually.')
-        setIsApiKeyDialogOpen(true)
-        return ''
-      } finally {
-        if (apiKeyProvisionProviderRef.current === activeProvider) {
-          apiKeyProvisionPromiseRef.current = null
-          apiKeyProvisionProviderRef.current = null
-        }
+  const handleClearStoredKeys = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      const confirmed = window.confirm('Remove all stored LLM API keys from this browser?')
+      if (!confirmed) {
+        return
       }
-    })()
-
-    apiKeyProvisionPromiseRef.current = provisionPromise
-    apiKeyProvisionProviderRef.current = activeProvider
-    return provisionPromise
-  }, [activeKey, activeProvider, isAuthenticated, setKeyForProvider])
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      void ensureApiKey()
     }
-  }, [isAuthenticated, ensureApiKey])
+    clearAllKeys()
+  }, [clearAllKeys])
 
   // Session management functions
   const loadSessions = useCallback((): SessionItem[] => {
@@ -1460,9 +1409,7 @@ export default observer(function AgentClient({
       addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
-    const userProvidedKey = activeKey
-
-    if (!isAuthenticated && !userProvidedKey) {
+    if (!isAuthenticated && !activeKey) {
       runInAction(() => {
         store.loading = false
         const previousMessage = store.messages[store.messages.length - 2]
@@ -1480,13 +1427,7 @@ export default observer(function AgentClient({
       return
     }
 
-    const authToken = userProvidedKey || await ensureApiKey()
-    if (!authToken) {
-      runInAction(() => {
-        store.loading = false
-      })
-      return
-    }
+    const authToken = activeKey
 
     runInAction(() => {
       store.loading = true
@@ -1637,7 +1578,7 @@ export default observer(function AgentClient({
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream, application/json',
-        ...buildProviderAuthHeaders(activeProvider, authToken),
+        ...buildProviderAuthHeaders(activeProvider, authToken ?? ''),
       }
       const resp = await fetch(a2aEndpoint, {
         method: 'POST',
@@ -2118,6 +2059,18 @@ export default observer(function AgentClient({
                     >
                       <KeyRound className="h-4 w-4 text-white" />
                       <span className="flex-1 truncate text-white">Bring your own key</span>
+                    </button>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2"
+                      onClick={ handleClearStoredKeys }
+                    >
+                      <Trash2 className="h-4 w-4 text-red-300" />
+                      <span className="flex-1 truncate text-white">Clear stored keys</span>
                     </button>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
