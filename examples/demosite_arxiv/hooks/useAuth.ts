@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { clientEndpoints } from '@/lib/clientEndpoints'
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 
@@ -41,7 +42,7 @@ export function useAuth(): UseAuthResult {
 
     isFetchingRef.current = true
     try {
-      const response = await fetch('/api/auth/me', {
+      const response = await fetch(clientEndpoints.auth.me, {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -87,12 +88,12 @@ export function useAuth(): UseAuthResult {
   }, [fetchAuthState])
 
   const login = useCallback(() => {
-    window.location.href = '/api/auth/login'
+    window.location.href = clientEndpoints.auth.login
   }, [])
 
   const logout = useCallback(async () => {
     try {
-      const response = await fetch('/api/auth/logout', {
+      const response = await fetch(clientEndpoints.auth.logout, {
         method: 'POST',
         credentials: 'include',
       })

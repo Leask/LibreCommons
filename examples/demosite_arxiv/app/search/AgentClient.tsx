@@ -44,6 +44,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
+import { clientEndpoints } from '@/lib/clientEndpoints'
 import ReactMarkdown from 'react-markdown'
 
 type AgentKind = 'arxiv' | 'pubmed'
@@ -687,7 +688,7 @@ export default observer(function AgentClient({
 
     const provisionPromise = (async () => {
       try {
-        const response = await fetch('/api/auth/api-keys', {
+        const response = await fetch(clientEndpoints.auth.apiKeys, {
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -1342,7 +1343,9 @@ export default observer(function AgentClient({
   }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
   const send = async (overrideText?: string) => {
-    const a2aEndpoint = store.activeAgent === 'arxiv' ? '/api/agent/a2a' : '/api/pubmed/a2a'
+    const a2aEndpoint = store.activeAgent === 'arxiv'
+      ? clientEndpoints.a2a.root
+      : clientEndpoints.api.pubmedA2A
     const rawText = overrideText ?? store.input
     const text = rawText.trim()
     if (!text || store.loading) return
