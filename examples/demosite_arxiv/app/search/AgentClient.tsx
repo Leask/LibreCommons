@@ -45,6 +45,13 @@ import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { clientEndpoints } from '@/lib/clientEndpoints'
+import {
+  readLlmKeyStore,
+  writeLlmKeyStore,
+  type LlmProviderId,
+  type LlmKeyStore,
+  type StoredLlmKey,
+} from '@/lib/llmKeyStore'
 import ReactMarkdown from 'react-markdown'
 
 type AgentKind = 'arxiv' | 'pubmed'
@@ -516,7 +523,26 @@ type AgentClientProps = {
   sessionStorageKey?: string
 }
 
-const API_KEY_STORAGE_KEY = 'ii-commons-a2a-api-key'
+const providerByAgent: Record<AgentKind, LlmProviderId> = {
+  arxiv: 'gemini',
+  pubmed: 'gemini',
+}
+
+const providerAuthHeaderBuilders: Record<string, (token: string) => Record<string, string>> = {
+  gemini: token => ({ GEMINI_API_KEY: token }),
+  openai: token => ({ Authorization: `Bearer ${token}` }),
+}
+
+const buildProviderAuthHeaders = (provider: LlmProviderId | undefined, token: string): Record<string, string> => {
+  if (!provider || !token) {
+    return {}
+  }
+  const builder = providerAuthHeaderBuilders[provider]
+  if (builder) {
+    return builder(token)
+  }
+  return { Authorization: `Bearer ${token}` }
+}
 
 export default observer(function AgentClient({
   sessionStorageKey = 'all-agent-sessions',
@@ -541,8 +567,8 @@ export default observer(function AgentClient({
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [draftSessionTitle, setDraftSessionTitle] = useState('')
   const [isInputFocused, setIsInputFocused] = useState(false)
+  const [keyStore, setKeyStore] = useState<LlmKeyStore>({})
   const [isApiKeyDialogOpen, setIsApiKeyDialogOpen] = useState(false)
-  const [apiKey, setApiKey] = useState('')
   const [apiKeyDraft, setApiKeyDraft] = useState('')
   const [apiKeyError, setApiKeyError] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -555,7 +581,32 @@ export default observer(function AgentClient({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const isComposingRef = useRef(false)
   const apiKeyProvisionPromiseRef = useRef<Promise<string> | null>(null)
+  const apiKeyProvisionProviderRef = useRef<LlmProviderId | null>(null)
   const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  const persistKeyStore = useCallback((updater: (prev: LlmKeyStore) => LlmKeyStore) => {
+    setKeyStore(prev => {
+      const next = updater(prev)
+      writeLlmKeyStore(next)
+      return next
+    })
+  }, [])
+
+  const setKeyForProvider = useCallback((provider: LlmProviderId, entry: StoredLlmKey | null) => {
+    persistKeyStore(prev => {
+      const next = { ...prev }
+      if (entry) {
+        next[provider] = entry
+      } else {
+        delete next[provider]
+      }
+      return next
+    })
+  }, [persistKeyStore])
+
+  const activeProvider = providerByAgent[store.activeAgent]
+  const activeKeyEntry = activeProvider ? keyStore[activeProvider] : undefined
+  const activeKey = activeKeyEntry?.key?.trim() ?? ''
 
   const {
     user,
@@ -599,14 +650,33 @@ export default observer(function AgentClient({
   }, [store])
 
   useEffect(() => {
+    if (typeof window === 'undefined') return
+    const stored = readLlmKeyStore()
+    const nextStore: LlmKeyStore = { ...stored }
     try {
-      const storedKey = localStorage.getItem(API_KEY_STORAGE_KEY)
-      if (storedKey) {
-        setApiKey(storedKey)
-        setApiKeyDraft(storedKey)
+      const legacyKey = window.localStorage.getItem('ii-commons-a2a-api-key')
+      if (legacyKey && legacyKey.trim()) {
+        nextStore.gemini = {
+          key: legacyKey.trim(),
+          source: 'byok',
+          updatedAt: Date.now(),
+        }
+        window.localStorage.removeItem('ii-commons-a2a-api-key')
+        writeLlmKeyStore(nextStore)
       }
     } catch { }
+
+    if (Object.keys(nextStore).length > 0) {
+      setKeyStore(nextStore)
+    }
   }, [])
+
+  useEffect(() => {
+    if (isApiKeyDialogOpen) {
+      return
+    }
+    setApiKeyDraft(activeKey)
+  }, [activeKey, isApiKeyDialogOpen])
 
   const handleSignOut = useCallback(async () => {
     setIsAccountMenuOpen(false)
@@ -616,16 +686,14 @@ export default observer(function AgentClient({
     } finally {
       setIsSigningOut(false)
       setIsApiKeyDialogOpen(false)
-      setApiKey('')
       setApiKeyDraft('')
       setApiKeyError(null)
       apiKeyProvisionPromiseRef.current = null
-      try {
-        localStorage.removeItem(API_KEY_STORAGE_KEY)
-      } catch { }
+      apiKeyProvisionProviderRef.current = null
+      persistKeyStore(() => ({}))
       accountMenuTriggerRef.current?.focus()
     }
-  }, [performLogout])
+  }, [performLogout, persistKeyStore])
   // Validate UUID format
   const isValidUuid = (uuid: string): boolean => {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -652,28 +720,38 @@ export default observer(function AgentClient({
   }
 
   const handleSaveApiKey = useCallback(() => {
+    if (!activeProvider) {
+      setIsApiKeyDialogOpen(false)
+      return
+    }
     const nextKey = apiKeyDraft.trim()
-    try {
-      if (nextKey) {
-        localStorage.setItem(API_KEY_STORAGE_KEY, nextKey)
-      } else {
-        localStorage.removeItem(API_KEY_STORAGE_KEY)
+    if (nextKey) {
+      const entry: StoredLlmKey = {
+        key: nextKey,
+        source: 'byok',
+        updatedAt: Date.now(),
       }
-    } catch { }
-    setApiKey(nextKey)
+      setKeyForProvider(activeProvider, entry)
+    } else {
+      setKeyForProvider(activeProvider, null)
+    }
     setApiKeyDraft(nextKey)
     setApiKeyError(null)
     setIsApiKeyDialogOpen(false)
-  }, [apiKeyDraft])
+  }, [activeProvider, apiKeyDraft, setKeyForProvider])
 
   const openApiKeyDialog = useCallback(() => {
-    setApiKeyDraft(apiKey)
+    setApiKeyDraft(activeKey)
     setIsAccountMenuOpen(false)
     setIsApiKeyDialogOpen(true)
-  }, [apiKey])
+  }, [activeKey])
 
   const ensureApiKey = useCallback(async () => {
-    const existing = apiKey.trim()
+    if (!activeProvider) {
+      return ''
+    }
+
+    const existing = activeKey
     if (existing) {
       return existing
     }
@@ -682,7 +760,10 @@ export default observer(function AgentClient({
       return ''
     }
 
-    if (apiKeyProvisionPromiseRef.current) {
+    if (
+      apiKeyProvisionPromiseRef.current &&
+      apiKeyProvisionProviderRef.current === activeProvider
+    ) {
       return apiKeyProvisionPromiseRef.current
     }
 
@@ -708,11 +789,12 @@ export default observer(function AgentClient({
           throw new Error('API key missing in response payload')
         }
 
-        try {
-          localStorage.setItem(API_KEY_STORAGE_KEY, issued)
-        } catch { }
-
-        setApiKey(issued)
+        const entry: StoredLlmKey = {
+          key: issued,
+          source: 'provisioned',
+          updatedAt: Date.now(),
+        }
+        setKeyForProvider(activeProvider, entry)
         setApiKeyDraft(issued)
         setApiKeyError(null)
         return issued
@@ -722,13 +804,17 @@ export default observer(function AgentClient({
         setIsApiKeyDialogOpen(true)
         return ''
       } finally {
-        apiKeyProvisionPromiseRef.current = null
+        if (apiKeyProvisionProviderRef.current === activeProvider) {
+          apiKeyProvisionPromiseRef.current = null
+          apiKeyProvisionProviderRef.current = null
+        }
       }
     })()
 
     apiKeyProvisionPromiseRef.current = provisionPromise
+    apiKeyProvisionProviderRef.current = activeProvider
     return provisionPromise
-  }, [apiKey, isAuthenticated])
+  }, [activeKey, activeProvider, isAuthenticated, setKeyForProvider])
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -1374,7 +1460,7 @@ export default observer(function AgentClient({
       addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
-    const userProvidedKey = apiKey.trim()
+    const userProvidedKey = activeKey
 
     if (!isAuthenticated && !userProvidedKey) {
       runInAction(() => {
@@ -1548,14 +1634,15 @@ export default observer(function AgentClient({
       }
 
       // Call a2a endpoint via our API route (transparent proxy)
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream, application/json',
+        ...buildProviderAuthHeaders(activeProvider, authToken),
+      }
       const resp = await fetch(a2aEndpoint, {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream, application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        headers,
         body: JSON.stringify(jsonrpcRequest),
       })
 
@@ -2045,7 +2132,7 @@ export default observer(function AgentClient({
               setIsApiKeyDialogOpen(open)
               if (open) {
                 setIsAccountMenuOpen(false)
-                setApiKeyDraft(apiKey)
+                setApiKeyDraft(activeKey)
               } else {
                 accountMenuTriggerRef.current?.focus()
               }
