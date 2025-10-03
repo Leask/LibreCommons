@@ -1378,9 +1378,19 @@ export default observer(function AgentClient({
   }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
   const send = async (overrideText?: string) => {
-    const a2aEndpoint = store.activeAgent === 'arxiv'
-      ? clientEndpoints.a2a.root
-      : clientEndpoints.api.pubmedA2A
+    let a2aEndpoint: string
+    switch (store.activeAgent) {
+      case 'arxiv':
+        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'arxiv/')
+        break
+      case 'pubmed':
+        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'pubmed/')
+        break
+      default:
+        a2aEndpoint = clientEndpoints.a2a.root
+        break
+    }
+
     const rawText = overrideText ?? store.input
     const text = rawText.trim()
     if (!text || store.loading) return

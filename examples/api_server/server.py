@@ -1098,6 +1098,11 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             allowed_methods={"POST"},
             env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
         )
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
+        )
         uvicorn.run(
             app,
             host='0.0.0.0',
