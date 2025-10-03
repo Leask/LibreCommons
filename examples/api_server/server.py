@@ -304,7 +304,7 @@ class SearchPubMedResultItem(BaseModel):
     abstract: str
     introduction: str
     categories: List[str]
-    pub_date_year_month: int
+    pub_date_year: int
     citation_count: Union[int, None]
     url: Union[str, None] = None
     cite_as_url: Union[str, None] = None
@@ -337,7 +337,7 @@ class SearchRespPubMed(BaseModel):
                         "abstract": "Example abstract text...",
                         "introduction": "Example introduction text...",
                         "categories": ["Diabetes", "Metabolism"],
-                        "pub_date_year_month": 202403,
+                        "pub_date_year": 202403,
                         "citation_count": 12,
                         "url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
                         "cite_as_url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
