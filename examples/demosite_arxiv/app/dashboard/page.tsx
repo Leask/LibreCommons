@@ -4,6 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { clientEndpoints } from '@/lib/clientEndpoints'
@@ -36,7 +44,10 @@ const parseApiKeys = (payload: unknown): ApiKeyRecord[] => {
       return null
     }
 
-    const maybeId = (item as { id?: unknown; api_key?: unknown }).id ?? (item as { api_key?: unknown }).api_key
+    const maybeId =
+      (item as { id?: unknown; api_key?: unknown; key_id?: unknown }).id ??
+      (item as { api_key?: unknown }).api_key ??
+      (item as { key_id?: unknown }).key_id
     const id = typeof maybeId === 'string' ? maybeId : undefined
     if (!id) {
       return null
@@ -80,6 +91,9 @@ export default function DashboardPage(): JSX.Element {
   const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([])
   const [apiKeyError, setApiKeyError] = useState<string | null>(null)
   const [isFetchingKeys, setIsFetchingKeys] = useState(false)
+  const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null)
+  const [isCreatingKey, setIsCreatingKey] = useState(false)
+  const [createdKeySecret, setCreatedKeySecret] = useState<string | null>(null)
 
   const fetchApiKeys = useCallback(async () => {
     if (!isAuthenticated) {
@@ -122,6 +136,44 @@ export default function DashboardPage(): JSX.Element {
     }
   }, [isAuthenticated, fetchApiKeys])
 
+  const handleCreateApiKey = useCallback(async () => {
+    if (!isAuthenticated || isCreatingKey) return
+    setIsCreatingKey(true)
+    setApiKeyError(null)
+    try {
+      const response = await fetch(clientEndpoints.auth.apiKeys, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          accept: 'application/json',
+        },
+      })
+
+      if (!response.ok) {
+        const bodyText = await response.text().catch(() => '')
+        throw new Error(bodyText || `Failed to create API key (${response.status})`)
+      }
+
+      const payload = await response.json().catch(() => null)
+      const secret = typeof (payload as { api_key?: unknown })?.api_key === 'string'
+        ? (payload as { api_key: string }).api_key
+        : null
+
+      if (secret) {
+        setCreatedKeySecret(secret)
+      } else {
+        setApiKeyError('API key created, but the secret was not returned. Please copy it from the response logs.')
+      }
+
+      await fetchApiKeys()
+    } catch (error) {
+      console.error('Dashboard: failed to create API key', error)
+      setApiKeyError('Unable to create a new API key. Please try again.')
+    } finally {
+      setIsCreatingKey(false)
+    }
+  }, [fetchApiKeys, isAuthenticated, isCreatingKey])
+
   const hasApiKeys = apiKeys.length > 0
 
   const apiKeyList = useMemo(() => (
@@ -147,18 +199,48 @@ export default function DashboardPage(): JSX.Element {
               variant="destructive"
               size="sm"
               className="self-start sm:self-center"
+              disabled={deletingKeyId === key.id}
               onClick={() => {
-                // TODO: hook up delete mutation
-                console.log('Delete key', key.id)
+                void (async () => {
+                  if (!isAuthenticated || deletingKeyId) return
+                  setDeletingKeyId(key.id)
+                  setApiKeyError(null)
+                  try {
+                    const deleteUrl = clientEndpoints.build(
+                      clientEndpoints.prefix.auth,
+                      'api-keys',
+                      encodeURIComponent(key.id),
+                    )
+                    const response = await fetch(deleteUrl, {
+                      method: 'DELETE',
+                      credentials: 'include',
+                      headers: {
+                        accept: 'application/json',
+                      },
+                    })
+
+                    if (!response.ok) {
+                      const bodyText = await response.text().catch(() => '')
+                      throw new Error(bodyText || `Failed to delete API key (${response.status})`)
+                    }
+
+                    setApiKeys(prev => prev.filter(candidate => candidate.id !== key.id))
+                  } catch (error) {
+                    console.error('Dashboard: failed to delete API key', error)
+                    setApiKeyError('Unable to delete the API key. Please try again.')
+                  } finally {
+                    setDeletingKeyId(null)
+                  }
+                })()
               }}
             >
-              Delete
+              {deletingKeyId === key.id ? 'Deleting…' : 'Delete'}
             </Button>
           </div>
         </div>
       ))}
     </div>
-  ), [apiKeys])
+  ), [apiKeys, deletingKeyId, isAuthenticated])
 
   return (
     <main className="min-h-screen bg-[#101917] text-cyan-100">
@@ -177,16 +259,34 @@ export default function DashboardPage(): JSX.Element {
 
         <section className="grid gap-6 md:grid-cols-2">
           <Card className="border border-white/10 bg-[#101917] text-cyan-100">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-white">
-                API Keys
-                <Button variant="secondary" size="sm" onClick={() => fetchApiKeys()} disabled={!isAuthenticated || isFetchingKeys}>
-                  {isFetchingKeys ? 'Refreshing…' : 'Refresh'}
-                </Button>
-              </CardTitle>
-              <CardDescription className="text-cyan-100/70">
-                Keys issued by the II-Commons backend. Keep them secret and rotate regularly.
-              </CardDescription>
+            <CardHeader className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="text-white">API Keys</CardTitle>
+                  <CardDescription className="text-cyan-100/70">
+                    Keys issued by the II-Commons backend. Keep them secret and rotate regularly.
+                  </CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="bg-cyan-500 text-black hover:bg-cyan-400"
+                    onClick={() => handleCreateApiKey()}
+                    disabled={!isAuthenticated || isCreatingKey}
+                  >
+                    {isCreatingKey ? 'Creating…' : 'Create API Key'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fetchApiKeys()}
+                    disabled={!isAuthenticated || isFetchingKeys}
+                  >
+                    {isFetchingKeys ? 'Refreshing…' : 'Refresh'}
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               {authLoading ? (
@@ -222,21 +322,53 @@ export default function DashboardPage(): JSX.Element {
             </CardContent>
           </Card>
 
-          <Card className="border border-white/10 bg-[#101917] text-cyan-100">
-            <CardHeader>
-              <CardTitle className="text-white">Local LLM Keys</CardTitle>
-              <CardDescription className="text-cyan-100/70">
-                Manage Bring-Your-Own-Key credentials stored in this browser. Feature coming soon.
+      <Card className="border border-white/10 bg-[#101917] text-cyan-100">
+        <CardHeader>
+          <CardTitle className="text-white">Local LLM Keys</CardTitle>
+          <CardDescription className="text-cyan-100/70">
+            Manage Bring-Your-Own-Key credentials stored in this browser. Feature coming soon.
               </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-lg border border-dashed border-white/20 p-6 text-sm text-cyan-100/60">
-                We’re preparing tooling for viewing, rotating, and deleting local LLM keys. Stay tuned!
-              </div>
-            </CardContent>
-          </Card>
-        </section>
-      </div>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-lg border border-dashed border-white/20 p-6 text-sm text-cyan-100/60">
+            We’re preparing tooling for viewing, rotating, and deleting local LLM keys. Stay tuned!
+          </div>
+        </CardContent>
+      </Card>
+    </section>
+  </div>
+      <Dialog
+        open={Boolean(createdKeySecret)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreatedKeySecret(null)
+          }
+        }}
+      >
+        <DialogContent className="border border-white/10 bg-[#101917] text-cyan-100">
+          <DialogHeader>
+            <DialogTitle className="text-white">New API Key</DialogTitle>
+            <DialogDescription className="text-cyan-100/70">
+              Copy this secret key now. You will not be able to retrieve it again after closing.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border border-white/20 bg-[#0b1412] p-4">
+            <code className="block select-all break-all font-mono text-sm text-white">
+              {createdKeySecret ?? ''}
+            </code>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              className="bg-white/10 text-white hover:bg-white/20"
+              onClick={() => setCreatedKeySecret(null)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   )
 }

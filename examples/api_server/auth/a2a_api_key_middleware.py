@@ -42,7 +42,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             request.state.gemini_token = gemini_header_token.strip() or None
             return await call_next(request)
 
-        token = self._extract_bearer_token(request.headers.get("authorization-ii"))
+        token = self._extract_bearer_token(request.headers.get("authorization"))
         if token:
             record = await asyncio.to_thread(verify_api_key_token, token)
             if record is None:
