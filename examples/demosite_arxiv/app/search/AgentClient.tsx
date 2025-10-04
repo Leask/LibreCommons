@@ -2176,7 +2176,7 @@ export default observer(function AgentClient({
                   onSelect={(event) => {
                     event.preventDefault()
                     setIsAccountMenuOpen(false)
-                    router.push('/web/dashboard')
+                    router.push('/dashboard')
                   }}
                   className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white"
                 >
