@@ -1,20 +1,28 @@
-from dotenv import load_dotenv
-load_dotenv()
-
-import asyncio
-import handler
-from auth import AuthManager, setup_auth
-from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from auth.gemini import GeminiTokenBypassMiddleware
-import os
-import signal
-import uvicorn
-import warnings
-import traceback
-
-from a2a.server.apps import A2AStarletteApplication
-from a2a.server.request_handlers import DefaultRequestHandler
-from a2a.server.tasks import InMemoryTaskStore
+from handler import (
+    # query_wikipedia as _query_wikipedia,
+    # query_image as _query_image,
+    query_arxiv as _query_arxiv,
+    get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
+    get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
+    query_pubmed as _query_pubmed,
+    get_article_info_by_id as _get_pubmed_article_by_id,
+    get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
+    get_session as _get_session,
+    get_chat_history as _get_chat_history,
+)
+from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from typing import Any
+from typing import List, Union, Dict
+from pydantic import ConfigDict
+from pydantic import BaseModel
+from multiprocessing import Process
+# type: ignore[import-untyped]
+from handler import ArxivAgentExecutor, PubMedAgentExecutor
+from fastmcp import FastMCP
+from fastapi.responses import PlainTextResponse, JSONResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
+from contextlib import asynccontextmanager
+from a2a.utils.constants import DEFAULT_RPC_URL
 from a2a.types import (
     AgentCapabilities,
     AgentCard,
@@ -22,19 +30,21 @@ from a2a.types import (
     HTTPAuthSecurityScheme,
     SecurityScheme,
 )
-from a2a.utils.constants import DEFAULT_RPC_URL
-from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
-from fastapi.responses import PlainTextResponse, JSONResponse
-from fastmcp import FastMCP
-from handler import ArxivAgentExecutor, PubMedAgentExecutor  # type: ignore[import-untyped]
-from multiprocessing import Process
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from typing import List, Union, Dict
-from typing import Any
-
-from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from a2a.server.tasks import InMemoryTaskStore
+from a2a.server.request_handlers import DefaultRequestHandler
+from a2a.server.apps import A2AStarletteApplication
+import traceback
+import warnings
+import uvicorn
+import signal
+import os
+from auth.gemini import GeminiTokenBypassMiddleware
+from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
+from auth import AuthManager, setup_auth
+import handler
+import asyncio
+from dotenv import load_dotenv
+load_dotenv()
 
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
@@ -49,19 +59,6 @@ def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list
         )
     )
     return {A2A_SECURITY_SCHEME_NAME: scheme}, [{A2A_SECURITY_SCHEME_NAME: []}]
-
-from handler import (
-    # query_wikipedia as _query_wikipedia,
-    # query_image as _query_image,
-    query_arxiv as _query_arxiv,
-    get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
-    get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
-    query_pubmed as _query_pubmed,
-    get_article_info_by_id as _get_pubmed_article_by_id,
-    get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
-    get_session as _get_session,
-    get_chat_history as _get_chat_history,
-)
 
 
 class TextRequestWiki(BaseModel):
@@ -324,7 +321,7 @@ class SearchRespPubMed(BaseModel):
                         "abstract": "Example abstract text...",
                         "introduction": "Example introduction text...",
                         "categories": ["Diabetes", "Metabolism"],
-                        "pub_date_year": 202403,
+                        "pub_date_year": 2024,
                         "citation_count": 12,
                         "url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
                         "cite_as_url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
@@ -558,7 +555,8 @@ async def query_pubmed(request: TextRequestPubMed):
 
     try:
         articles = await _query_pubmed(request.query, request.max_results, request.options)
-        normalized_articles = [_normalize_pubmed_article(article) for article in articles]
+        normalized_articles = [_normalize_pubmed_article(
+            article) for article in articles]
         return {"articles": normalized_articles}
 
     except Exception as e:
@@ -577,7 +575,8 @@ async def get_arxiv_meta(paper_id: str):
     try:
         res = await _get_arxiv_meta_by_paper_id(paper_id)
         if res is None:
-            raise HTTPException(status_code=404, detail=f"Paper {paper_id} not found")
+            raise HTTPException(
+                status_code=404, detail=f"Paper {paper_id} not found")
         return {"paper": res}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -587,7 +586,8 @@ async def get_arxiv_meta(paper_id: str):
         if isinstance(e, HTTPException):
             raise e
         else:
-            raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Get failed: {str(e)}")
 
 
 @app.get(
@@ -609,7 +609,8 @@ async def get_pubmed_article(identifier: str, identifier_type: str = "pmid"):
             )
         res = await _get_pubmed_article_by_id(identifier, normalized_type)
         if res is None:
-            raise HTTPException(status_code=404, detail=f"Article {identifier} not found")
+            raise HTTPException(
+                status_code=404, detail=f"Article {identifier} not found")
         return {"article": _normalize_pubmed_article(res)}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -670,7 +671,8 @@ async def get_arxiv_markdown(hash: str):
     try:
         markdown = await _get_arxiv_markdown_by_hash(hash)
         if not markdown:
-            raise HTTPException(status_code=404, detail=f"Paper {hash} not found")
+            raise HTTPException(
+                status_code=404, detail=f"Paper {hash} not found")
         return {"markdown": markdown}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -691,7 +693,8 @@ async def get_arxiv_markdown(hash: str):
 async def _load_pubmed_markdown(article_id: str) -> str:
     markdown = await _get_pubmed_markdown_by_article_id(article_id)
     if not markdown:
-        raise HTTPException(status_code=404, detail=f"Article {article_id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Article {article_id} not found")
     return markdown
 
 
@@ -837,7 +840,7 @@ mcp_app.add_api_route(
 )
 
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
-mcp_server = FastMCP.from_fastapi(mcp_app) # , auth=mcp_auth_provider
+mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
 
 pubmed_mcp_app.add_api_route(
     "/pubmed/query",
@@ -864,29 +867,37 @@ pubmed_mcp_app.add_api_route(
     name="get_pubmed_markdown",
 )
 
-pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app) # , auth=pubmed_mcp_auth_provider
+pubmed_mcp_server = FastMCP.from_fastapi(
+    pubmed_mcp_app)  # , auth=pubmed_mcp_auth_provider
 
 
 if __name__ == "__main__":
     # Suppress deprecation warnings
-    warnings.filterwarnings("ignore", message=".*fork.*", category=DeprecationWarning)
-    warnings.filterwarnings("ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
-    warnings.filterwarnings("ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
+    warnings.filterwarnings("ignore", message=".*fork.*",
+                            category=DeprecationWarning)
+    warnings.filterwarnings(
+        "ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
+    warnings.filterwarnings(
+        "ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
 
     port = int(os.getenv("API_SERVER_PORT", 8080))
     mcp_port = int(os.getenv("API_MCP_SERVER_PORT", port + 1))
     a2a_port = int(os.getenv("API_A2A_SERVER_PORT", port + 2))
-    a2a_card_url = os.getenv("API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
+    a2a_card_url = os.getenv(
+        "API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
 
     pubmed_mcp_port = int(os.getenv("API_PUBMED_MCP_SERVER_PORT", port + 3))
     pubmed_a2a_port = int(os.getenv("API_PUBMED_A2A_SERVER_PORT", port + 4))
-    pubmed_a2a_card_url = os.getenv("API_PUBMED_A2A_CARD_URL") or f'http://localhost:{pubmed_a2a_port}/'
+    pubmed_a2a_card_url = os.getenv(
+        "API_PUBMED_A2A_CARD_URL") or f'http://localhost:{pubmed_a2a_port}/'
     # for local testing
     # a2a_card_url = f'http://localhost:{a2a_port}/'
+
     def run_arxiv_mcp_server():
         print(f"Starting arXiv MCP server on port {mcp_port}...")
         app = mcp_server.http_app()
-        mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+        mcp_path = getattr(app.state, "path",
+                           DEFAULT_RPC_URL) or DEFAULT_RPC_URL
         app.add_middleware(
             GeminiTokenBypassMiddleware,
             allowed_path_prefixes=[mcp_path],
@@ -904,7 +915,8 @@ if __name__ == "__main__":
     def run_pubmed_mcp_server():
         print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
         app = pubmed_mcp_server.http_app()
-        pubmed_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+        pubmed_path = getattr(
+            app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
         app.add_middleware(
             GeminiTokenBypassMiddleware,
             allowed_path_prefixes=[pubmed_path],
@@ -950,7 +962,8 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             url=a2a_card_url,
             version='1.0.0',
             default_input_modes=['text/plain', 'application/json'],
-            default_output_modes=['text/plain', 'application/json', 'text/markdown'],
+            default_output_modes=['text/plain',
+                                  'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill],
             securitySchemes=security_schemes,
@@ -1015,7 +1028,8 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             url=pubmed_a2a_card_url,
             version='1.0.0',
             default_input_modes=['text/plain', 'application/json'],
-            default_output_modes=['text/plain', 'application/json', 'text/markdown'],
+            default_output_modes=['text/plain',
+                                  'application/json', 'text/markdown'],
             capabilities=AgentCapabilities(streaming=True),
             skills=[skill],
             securitySchemes=security_schemes,
