@@ -15,6 +15,8 @@
 # 方式1：使用 host.docker.internal（推薦）
 POSTGRES_HOST=host.docker.internal
 POSTGRES_PORT=5432
+# 可選：逗號分隔的節點列表（host[:port]），第一個節點為主庫
+# POSTGRES_NODES=10.0.0.10:5432,10.0.0.11:5432
 
 # 方式2：使用 host 的實際 IP 地址
 # POSTGRES_HOST=192.168.1.100
@@ -56,6 +58,7 @@ HF_TOKEN=your_huggingface_token
 ### 2. 環境變量
 - `POSTGRES_HOST`: 數據庫主機（固定為 host.docker.internal）
 - `POSTGRES_PORT`: PostgreSQL 端口（默認 5432）
+- `POSTGRES_NODES`: （可選）配置多個節點以支持讀寫分離，第一個節點用於所有寫入
 - `POSTGRES_DB`: 數據庫名稱
 - `POSTGRES_USER`: 數據庫用戶名
 - `POSTGRES_PASSWORD`: 數據庫密碼

@@ -47,6 +47,9 @@ The server is configured using environment variables. A template file `.env.exam
     # PostgreSQL Connection Details
     POSTGRES_HOST="your_postgres_host"
     POSTGRES_PORT="5432" # Or your postgres port
+    # Optional: comma-separated host[:port] entries when using a PostgreSQL cluster.
+    # When provided, the first node is treated as the primary and is used for all writes.
+    # POSTGRES_NODES="10.0.0.10:5432,10.0.0.11:5432,10.0.0.12:5432"
     POSTGRES_USER="your_postgres_user"
     POSTGRES_PASSWORD="your_postgres_password"
     POSTGRES_DB="your_database_name"
@@ -72,6 +75,10 @@ The server is configured using environment variables. A template file `.env.exam
     # Optional public URL override for the PubMed agent card
     API_PUBMED_A2A_CARD_URL=
     ```
+
+### PostgreSQL Cluster Usage
+
+When `POSTGRES_NODES` is defined, the server creates a connection pool per node. The first node in the list is always treated as the primary and is used for every write operation as well as for authentication-related requests. Read-only queries are transparently distributed across the remaining nodes to balance load. If `POSTGRES_NODES` is omitted, the server falls back to the single host specified by `POSTGRES_HOST` and `POSTGRES_PORT`.
 
 ## Running the Server
 
