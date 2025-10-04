@@ -9,14 +9,12 @@ const normalizePrefix = (raw: string | undefined, fallback: string): string => {
   return ensureTrailingSlash(ensureLeadingSlash(source))
 }
 
-const authPrefix = normalizePrefix(process.env.NEXT_PUBLIC_AUTH_PREFIX, '/auth/')
-const apiPrefix = normalizePrefix(process.env.NEXT_PUBLIC_API_PREFIX, '/api/')
-const a2aPrefix = normalizePrefix(process.env.NEXT_PUBLIC_A2A_PREFIX, '/a2a/')
+const authPrefix = normalizePrefix(process.env.NEXT_PUBLIC_AUTH_PREFIX, '/api/auth/')
+const a2aPrefix = normalizePrefix(process.env.NEXT_PUBLIC_A2A_PREFIX, '/api/')
 
 export const clientEndpoints = {
   prefix: {
     auth: authPrefix,
-    api: apiPrefix,
     a2a: a2aPrefix,
   },
   auth: {
@@ -24,10 +22,6 @@ export const clientEndpoints = {
     login: `${authPrefix}login`,
     logout: `${authPrefix}logout`,
     apiKeys: `${authPrefix}api-keys`,
-  },
-  api: {
-    arxivSearch: `${apiPrefix}arxiv/search`,
-    pubmedA2A: `${apiPrefix}pubmed/a2a`,
   },
   a2a: {
     root: a2aPrefix,

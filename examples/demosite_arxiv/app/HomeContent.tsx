@@ -42,7 +42,6 @@ import { format } from 'date-fns';
 import { MultiSelect } from "@/components/ui/multi-select";
 import { categoryOptions } from '@/lib/arxivCategories';
 import { PaperThumbnails } from '@/components/ui/paper-thumbnails';
-import { clientEndpoints } from '@/lib/clientEndpoints';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -214,7 +213,7 @@ export const HomeContent = observer(() => {
           body.options.date_range_end = format(this.date_range_end, 'yyyyMM');
         }
 
-        const response = await fetch(clientEndpoints.api.arxivSearch, {
+        const response = await fetch('/api/arxiv/search', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'

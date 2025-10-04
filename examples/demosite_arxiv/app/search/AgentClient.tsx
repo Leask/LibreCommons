@@ -1381,10 +1381,10 @@ export default observer(function AgentClient({
     let a2aEndpoint: string
     switch (store.activeAgent) {
       case 'arxiv':
-        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'arxiv/')
+        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'agent/a2a')
         break
       case 'pubmed':
-        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'pubmed/')
+        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'pubmed/a2a')
         break
       default:
         a2aEndpoint = clientEndpoints.a2a.root
