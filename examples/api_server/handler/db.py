@@ -1,7 +1,7 @@
 import os
 import random
 import re
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from psycopg_pool import ConnectionPool
 
@@ -9,6 +9,7 @@ SUB_QUERY_COUNT = 30
 
 _primary_pool: Optional[ConnectionPool] = None
 _read_pools: List[ConnectionPool] = []
+_pool_labels: Dict[int, str] = {}
 
 
 def escape_bm25_query_simple(q: str) -> str:
@@ -67,6 +68,7 @@ def _ensure_pools() -> None:
             open=True,
         )
         pools.append(pool)
+        _pool_labels[id(pool)] = f"{index} ({host}:{port})"
 
     _primary_pool = pools[0]
     _read_pools = pools if len(pools) > 1 else pools[:1]
@@ -89,6 +91,7 @@ def clean_db():
             read_pool.close()
     _primary_pool = None
     _read_pools = []
+    _pool_labels.clear()
 
 
 def clean():
@@ -140,6 +143,9 @@ def _should_use_read_pool(sql: Optional[str], access_mode: str) -> bool:
 
 def execute_query(sql, values=None, *, access_mode: str = "auto"):
     pool = _get_random_read_pool() if _should_use_read_pool(sql, access_mode) else get_pool()
+    role = "primary" if pool is _primary_pool else "read"
+    node_label = _pool_labels.get(id(pool), "unknown")
+    print(f"> execute_query using {role} PostgreSQL node {node_label}")
     with pool.connection() as conn:
         with conn.cursor() as cur:
             return query_db(cur, sql, values)
