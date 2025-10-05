@@ -112,7 +112,7 @@ def get_table_name(dataset):
             'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub' | \
             'medpub_mesh_headings' | 'arxiv_sections' | \
             'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv' | \
-            'arxiv_embed_section_text_srv':
+                'arxiv_embed_section_text_srv':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -280,7 +280,7 @@ def init(dataset):
         case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' \
             | 'arxiv_embed_image' | 'arxiv_sections' \
             | 'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv' \
-            | 'arxiv_embed_section_text_srv':
+                | 'arxiv_embed_section_text_srv':
             list_sql = [
                 # todo: disabled temporary by @Leask
                 # we need to tidy up the table structure
