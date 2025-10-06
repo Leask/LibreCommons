@@ -112,7 +112,7 @@ def get_table_name(dataset):
             'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed' | 'medpub' | \
             'medpub_mesh_headings' | 'arxiv_sections' | \
             'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv' | \
-            'arxiv_embed_section_text_srv':
+                'arxiv_embed_section_text_srv':
             head = 'ts'
         case 'workers':
             head = 'sc'
@@ -280,7 +280,7 @@ def init(dataset):
         case 'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract' \
             | 'arxiv_embed_image' | 'arxiv_sections' \
             | 'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv' \
-            | 'arxiv_embed_section_text_srv':
+                | 'arxiv_embed_section_text_srv':
             list_sql = [
                 # todo: disabled temporary by @Leask
                 # we need to tidy up the table structure
@@ -349,6 +349,10 @@ def init(dataset):
                 # $$);
                 # alter table ts_arxiv add column summary TEXT DEFAULT NULL;
                 # create index ts_arxiv_summary_index on ts_arxiv (summary) WHERE summary IS NULL;
+                # ALTER TABLE ts_arxiv ADD COLUMN organizations TEXT DEFAULT NULL;
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index ON ts_arxiv (organizations) WHERE organizations IS NULL;
+                # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index_text ON ts_arxiv (organizations);
+                # CREATE INDEX IF NOT EXISTS ts_medpub_journal ON ts_medpub (journal);
             ]
         case 'alpha' | 'pd12m':
             list_sql = [

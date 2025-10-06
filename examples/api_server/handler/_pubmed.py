@@ -3,13 +3,23 @@ import asyncio
 import json
 from datetime import date, datetime
 from typing import Literal, Optional
+from uuid import uuid4
+import re
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
+from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
-from a2a.types import Part, TextPart
+from a2a.types import (
+    Message,
+    Part,
+    Role,
+    TaskState,
+    TaskStatus,
+    TaskStatusUpdateEvent,
+    TextPart,
+)
 from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -31,26 +41,24 @@ PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
 PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
 
 DEFAULT_DATE_RANGE_START = 0
-DEFAULT_DATE_RANGE_END = 999999
+DEFAULT_DATE_RANGE_END = 9999
 
 MAX_REFERENCE_COUNT = 200
 SCORING_YEAR_RANGE = 5
 MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
-MAX_DATE_RANGE = 999999
+MAX_DATE_RANGE = 9999
 TITLE_BM25_WEIGHT = 0.2
-ABSTRACT_BM25_WEIGHT = 0.1
+ABSTRACT_BM25_WEIGHT = 0.2
 INTRODUCTION_BM25_WEIGHT = 0.1
 ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
-REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = "1.0.0"
+CACHE_VERSION = "1.0.5"
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
-
 
 def get_system_instruction() -> str:
     return f"""
@@ -58,21 +66,42 @@ You are a PubMed literature search assistant. Stay focused on information derive
 
 Current system datetime is {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}.
 
-You can:
+You will have access to external tools to help you complete tasks, including:
+
 - Search PubMed articles by descriptions and keywords with configurable filters.
 - Retrieve structured metadata for a PubMed article by its identifiers (PMID, PMCID, DOI).
+- Retrieve markdown summaries for a PubMed article when provided its article identifier.
 
-Use the tools to ground answers in actual PubMed records. If a request is unrelated to biomedical articles, respond politely and redirect.
+Please use the available tools when appropriate to obtain the latest PubMed biomedical articles. If the user's question is not related to PubMed biomedical articles, politely inform them and offer relevant suggestions.
 
-When presenting article lists, order them by relevance and provide concise summaries. Keep metadata faithful to tool outputs.
+You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words.If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
+
+If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
+
+When users specif journal, date range, prioritize using the corresponding filter parameters in your search to refine the results.
+
+You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
+
+Change topic to: {{very_short_topic_summary}}
+
+All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
+
+You can combine multiple tools to complete tasks. When users inquire about article information, ensure that all article information comes from the tools' responses. DO NOT fabricate article information.
+
+If the result is article information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
+
+Prioritize the returned articles based on their relevance to the user's search intent. Place the most valuable articles at the top. You can discard some article entries that you deem inadequate or unhelpful in addressing user queries.
+
+When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field:
+
+## {{result_index}}. [{{title}}]({{url}})
+{{summary}}
+- Article ID: {{article_id}}
+- Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
+- Journal: {{journal}}
+- Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
+- Citation count: {{citation_count}}
 """
-
-
-def assert_categories(categories: list[str]) -> list[str]:
-    for c in categories:
-        if not isinstance(c, str):
-            raise ValueError(f"Category entries must be strings: {c}")
-    return categories
 
 
 def normalize_identifier(id_value: str, id_type: str) -> str:
@@ -84,64 +113,196 @@ def normalize_identifier(id_value: str, id_type: str) -> str:
     raise ValueError(f"Unsupported id_type: {id_type}")
 
 
-def template_vector_search_pubmed_abstract(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT article_id AS id,
-        (vector <-> %s::vector) AS abstract_vector_distance,
-        (1 / (1 + (vector <-> %s::vector))) AS abstract_vector_similarity
-        FROM {table_name}
-        WHERE vector IS NOT NULL
-        ORDER BY (vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
-    return sql, values
+def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for j in journal or []:
+        if not isinstance(j, str):
+            raise ValueError(f"Journal must be a list[str]: {j}")
+        res[unaccent(j).lower()] = True
+    return list(res.keys())
 
 
-def template_vector_search_pubmed_introduction(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT article_id AS id,
-        (introduction_vector <-> %s::vector) AS introduction_vector_distance,
-        (1 / (1 + (introduction_vector <-> %s::vector))) AS introduction_vector_similarity
-        FROM {table_name}
-        WHERE introduction_vector IS NOT NULL
-        ORDER BY (introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
-    return sql, values
+def build_pubmed_filter_sql(
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple[str, list]:
+    str_sql, values = [], []
+    journal = assert_journal(journal)
+    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
+        str_sql.append("COALESCE(ts_medpub.pub_date_year, 0) BETWEEN %s AND %s")
+        values.extend([date_range_start, date_range_end])
+    if journal:
+        str_sql.append(f"""({" OR ".join([
+            f"ts_medpub.journal ILIKE %s" for _ in journal
+        ])})""")
+        values.extend([f'%{o}%' for o in journal if o])
+    return " AND ".join(str_sql), values
 
 
-def template_bm25_search_pubmed_title(table_name: str, b: any) -> tuple:
+def template_vector_search_pubmed_abstract(
+    table_name: str,
+    e: any,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple:
+    filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
+    sql = f"""SELECT emb.article_id AS id,
+        (emb.vector <-> %s::vector) AS abstract_vector_distance,
+        (1 / (1 + (emb.vector <-> %s::vector))) AS abstract_vector_similarity
+        FROM {table_name} AS emb
+        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
+        WHERE emb.vector IS NOT NULL
+        AND emb.article_id = ts_medpub.id
+        {f"AND {filter_sql}" if filter_sql else ""}
+        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
+    return sql, tuple(values)
+
+
+def template_vector_search_pubmed_introduction(
+    table_name: str,
+    e: any,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple:
+    filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
+    sql = f"""SELECT emb.article_id AS id,
+        (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance,
+        (1 / (1 + (emb.introduction_vector <-> %s::vector))) AS introduction_vector_similarity
+        FROM {table_name} AS emb
+        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
+        WHERE emb.introduction_vector IS NOT NULL
+        AND emb.article_id = ts_medpub.id
+        {f"AND {filter_sql}" if filter_sql else ""}
+        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
+    return sql, tuple(values)
+
+
+def template_bm25_search_pubmed_title(
+    table_name: str,
+    b: any,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple:
+    filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT article_id AS id, paradedb.score(article_id) AS title_bm25_score
-        FROM {table_name}
-        WHERE title @@@ %s
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
-    return sql, values
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+            FROM {table_name} AS art JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE art.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+            FROM {table_name} AS art
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE art.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
+    return sql, tuple(values)
 
 
-def template_bm25_search_pubmed_abstract(table_name: str, b: any) -> tuple:
+def template_bm25_search_pubmed_abstract(
+    table_name: str,
+    b: any,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple:
+    filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT article_id AS id, paradedb.score(article_id) AS abstract_bm25_score
-        FROM {table_name}
-        WHERE abstract_text @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
-    return sql, values
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT abs.article_id AS id,
+            paradedb.score(abs.article_id) AS abstract_bm25_score
+            FROM {table_name} AS abs JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE abs.abstract_text @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT abs.article_id AS id,
+        paradedb.score(abs.article_id) AS abstract_bm25_score
+            FROM {table_name} AS abs
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE abs.abstract_text @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
+    return sql, tuple(values)
 
 
-def template_bm25_search_pubmed_introduction(table_name: str, b: any) -> tuple:
+def template_bm25_search_pubmed_introduction(
+    table_name: str,
+    b: any,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+) -> tuple:
+    filter_sql, filter_values = build_pubmed_filter_sql(
+        journal=journal,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT article_id AS id, paradedb.score(article_id) AS introduction_bm25_score
-        FROM {table_name}
-        WHERE introduction_text @@@ %s
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
-    return sql, values
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id as article_id FROM ts_medpub
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
+            FROM {table_name} AS intro JOIN cand USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE intro.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
+    else:
+        sql = f"""SELECT intro.article_id AS id,
+            paradedb.score(intro.article_id) AS introduction_bm25_score
+            FROM {table_name} AS intro
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            WHERE intro.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = [b, 0, SUB_QUERY_COUNT]
+    return sql, tuple(values)
 
 
 def fetch_pubmed_article_info(
     ids: list,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     if not ids:
         raise ValueError("ids must not be empty")
@@ -155,12 +316,7 @@ def fetch_pubmed_article_info(
     column_name = column_map[id_type]
     normalized_ids = [normalize_identifier(i, id_type) for i in ids]
     placeholders = ",".join(["%s"] * len(normalized_ids))
-    category_filter = ""
-    values: list = normalized_ids + [date_range_start, date_range_end]
-    if categories:
-        assert_categories(categories)
-        category_filter = " AND COALESCE(mc.categories_flat, ARRAY[]::text[]) && %s"
-        values.append(categories)
+    values: list = normalized_ids
     sql = f"""SELECT a.article_id AS id,
         a.pmid,
         a.pmcid,
@@ -170,16 +326,17 @@ def fetch_pubmed_article_info(
         COALESCE(ma.abstract_text, '') AS abstract,
         COALESCE(mi.introduction_text, '') AS introduction,
         COALESCE(mc.categories_flat, ARRAY[]::text[]) AS categories,
-        COALESCE(md.pub_date_year_month, 0) AS pub_date_year_month,
+        COALESCE(ts_medpub.pub_date_year, NULL) AS pub_date_year,
+        ts_medpub.authors AS authors,
+        ts_medpub.journal AS journal,
         COALESCE(cnt.ref_cnt, 0) AS citation_count
         FROM {PUBMED_ARTICLE_TABLE} AS a
         LEFT JOIN {PUBMED_ABSTRACT_VIEW} AS ma USING (article_id)
         LEFT JOIN {PUBMED_INTRO_VIEW} AS mi USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_COUNTS_TABLE} AS cnt USING (article_id)
-        WHERE {column_name} IN ({placeholders})
-        AND COALESCE(md.pub_date_year_month, 0) BETWEEN %s AND %s{category_filter}"""
+        LEFT JOIN {PUBMED_COUNTS_TABLE} AS cnt USING (article_id), ts_medpub
+        WHERE {column_name} IN ({placeholders}) AND a.article_id = ts_medpub.id"""
     return sql, values
 
 
@@ -199,13 +356,15 @@ def get_query_cache(query: any) -> tuple:
     return sql, (pack_query_key(query),)
 
 
-def get_pub_date_score(pub_date_year_month: Optional[int]):
-    pub_date_year_month = pub_date_year_month or 0
+def get_pub_date_score(pub_date_year: Optional[int]):
+    pub_date_year = pub_date_year or 0
     today = date.today()
     start_date = today - relativedelta(years=SCORING_YEAR_RANGE)
-    min_pub_date = start_date.year * 100 + start_date.month
-    max_pub_date = today.year * 100 + today.month
-    return max(0, min(1, (pub_date_year_month - min_pub_date) / (max_pub_date - min_pub_date))) if max_pub_date != min_pub_date else 0
+    min_pub_year = start_date.year
+    max_pub_year = today.year
+    return max(0, min(1,
+        (pub_date_year - min_pub_year) / (max_pub_year - min_pub_year)
+    ))
 
 
 def fusion_sort_key(
@@ -215,7 +374,6 @@ def fusion_sort_key(
     introduction_bm25_weight=INTRODUCTION_BM25_WEIGHT,
     abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
-    reference_weight=REFERENCE_WEIGHT,
     date_weight=DATE_WEIGHT,
 ):
     title_bm25_score = result.get("title_bm25_score") or 0
@@ -234,7 +392,6 @@ def fusion_sort_key(
         + introduction_bm25_weight * normalized_introduction_bm25_score
         + abstract_vector_weight * normalized_abstract_vector_distance
         + introduction_vector_weight * normalized_introduction_vector_distance
-        + reference_weight * (result.get("citation_score") or 0)
         + date_weight * (result.get("date_score") or 0)
     )
     return fusion_score
@@ -243,11 +400,8 @@ def fusion_sort_key(
 async def get_article_info_by_ids(
     ids: list,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    sql, values = fetch_pubmed_article_info(ids, id_type, categories, date_range_start, date_range_end)
+    sql, values = fetch_pubmed_article_info(ids, id_type)
     res = execute_query(sql, values)
     for r in res:
         r["categories"] = r.get("categories") or []
@@ -259,7 +413,6 @@ async def get_article_info_by_ids(
             r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/{pmcid}/"
         else:
             r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/?term={r['id']}"
-        r["cite_as_url"] = r["url"]
         r["categories"] = list(dict.fromkeys(r["categories"]))
     return res
 
@@ -267,12 +420,127 @@ async def get_article_info_by_ids(
 async def get_article_info_by_id(
     id_value: str,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    res = await get_article_info_by_ids([id_value], id_type, categories, date_range_start, date_range_end)
+    res = await get_article_info_by_ids([id_value], id_type)
     return res[0] if res else None
+
+
+def _format_author_list(authors: Optional[object]) -> Optional[str]:
+    if not authors:
+        return None
+    if isinstance(authors, str):
+        return authors
+    if isinstance(authors, (list, tuple, set)):
+        formatted = ", ".join(str(author) for author in authors if author)
+        return formatted or None
+    return str(authors)
+
+
+def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
+    sql = (
+        "SELECT title AS section_title, text AS section_text "
+        "FROM pubmed.ts_pubmed_article_body_sections "
+        "WHERE article_id = %s ORDER BY order_no ASC"
+    )
+    try:
+        rows = execute_query(sql, (article_id,))
+    except Exception as exc:
+        print(f"⚠️ Failed to fetch PubMed sections for {article_id}: {exc}")
+        return []
+    return rows or []
+
+
+def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
+    assembled: list[str] = []
+
+    title = (article.get("title") or "").strip()
+    if title:
+        assembled.append(f"# {title}")
+
+    metadata_lines: list[str] = []
+    authors = _format_author_list(article.get("authors"))
+    if authors:
+        metadata_lines.append(f"**Authors:** {authors}")
+
+    journal = article.get("journal")
+    if journal:
+        metadata_lines.append(f"**Journal:** {journal}")
+
+    pub_year = article.get("pub_date_year")
+    if pub_year:
+        metadata_lines.append(f"**Publication Year:** {pub_year}")
+
+    doi = article.get("doi")
+    if doi:
+        metadata_lines.append(f"**DOI:** {doi}")
+
+    pmid = article.get("pmid")
+    if pmid:
+        metadata_lines.append(f"**PMID:** {pmid}")
+
+    pmcid = article.get("pmcid")
+    if pmcid:
+        metadata_lines.append(f"**PMCID:** {pmcid}")
+
+    url = article.get("url")
+    if url:
+        metadata_lines.append(f"[View on PubMed]({url})")
+
+    if metadata_lines:
+        assembled.append("\n".join(metadata_lines))
+
+    abstract = (article.get("abstract") or "").strip()
+    if abstract:
+        assembled.append(f"## Abstract\n{abstract}")
+
+    introduction = (article.get("introduction") or "").strip()
+    if introduction:
+        assembled.append(f"## Introduction\n{introduction}")
+
+    categories = article.get("categories") or []
+    if categories:
+        formatted_categories = ", ".join(str(cat) for cat in categories if cat)
+        if formatted_categories:
+            assembled.append(f"**Categories:** {formatted_categories}")
+
+    has_abstract_section = bool((article.get("abstract") or "").strip())
+    has_introduction_section = bool((article.get("introduction") or "").strip())
+
+    body_sections: list[str] = []
+    for section in sections:
+        section_title = (section.get("section_title") or section.get("title") or "").strip()
+        section_text = (section.get("section_text") or section.get("text") or "").strip()
+        if not section_text:
+            continue
+        normalized_title = section_title.lower()
+        if "abstract" in normalized_title and has_abstract_section:
+            continue
+        if "introduction" in normalized_title and has_introduction_section:
+            continue
+        if section_title:
+            body_sections.append(f"## {section_title}\n{section_text}")
+        else:
+            body_sections.append(section_text)
+
+    if body_sections:
+        assembled.extend(body_sections)
+
+    if not assembled:
+        return "# PubMed Article\n\nNo content available."
+
+    return "\n\n".join(block for block in assembled if block)
+
+
+async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
+    """
+    Get an PubMed paper markdown by its article ID.
+    """
+    article = await get_article_info_by_id(article_id, id_type="article_id")
+    if not article:
+        return None
+
+    sections = fetch_pubmed_body_sections(article.get("id"))
+    return build_pubmed_markdown(article, sections)
 
 
 class QueryConfigurationPubMed(BaseModel):
@@ -283,9 +551,8 @@ class QueryConfigurationPubMed(BaseModel):
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
     introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
-    reference_weight: float = REFERENCE_WEIGHT
     date_weight: float = DATE_WEIGHT
-    categories: Optional[list[str]] = None
+    journal: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
     refresh: bool = False
@@ -299,9 +566,8 @@ class QueryConfigurationPubMed(BaseModel):
                 "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
                 "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
                 "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
-                "reference_weight": REFERENCE_WEIGHT,
                 "date_weight": DATE_WEIGHT,
-                "categories": ["Cancer", "Oncology"],
+                "journal": ["The Lancet"],
                 "date_range_start": 201901,
                 "date_range_end": 202412,
                 "refresh": False,
@@ -324,8 +590,11 @@ def pack_resp_for_agent(res):
         pmcid = item.get("pmcid")
         paper_id = pmid or pmcid or f"pubmed:{item['id']}"
         agent_row = {
+            "article_id": item.get("id"),
+            "title": item.get("title"),
             "paper_id": paper_id,
-            "authors": [],
+            "authors": item.get("authors"),
+            "journal": item.get("journal"),
             "url": item.get("url"),
             "abstract": item.get("abstract"),
             "categories": item.get("categories"),
@@ -337,6 +606,27 @@ def pack_resp_for_agent(res):
     return res
 
 
+def fix_date_range(date_range) -> int:
+    date_range = str(date_range)
+    if len(date_range) > 4:
+        date_range = date_range[:4]
+    return int(date_range)
+
+
+def assert_id(id: str) -> str:
+    id = str(id)
+    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
+        raise ValueError(f"ID must be a valid ID: {id}")
+    return id
+
+
+def get_sorting_meta(ids: list) -> tuple:
+    ids = [assert_id(id) for id in ids]
+    sql = f"""SELECT id, pub_date_year
+        FROM ts_medpub WHERE id IN ('{"','".join(ids)}')"""
+    return sql, ()
+
+
 async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationPubMed(), agent_request=False, debug: bool = False):
     print("QUERY PUBMED: Input ================================================")
     print(topic, max_results, config)
@@ -345,6 +635,10 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         print("🤖  Call from agent request.")
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
+    if config.date_range_start:
+        config.date_range_start = fix_date_range(config.date_range_start)
+    if config.date_range_end:
+        config.date_range_end = fix_date_range(config.date_range_end)
     query_cache_key = {
         "dataset": "pubmed",
         "query": topic,
@@ -361,6 +655,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 row["id"] = value
                 break
         return row
+
     if config.refresh:
         query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
@@ -403,27 +698,44 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
+    search_filter_args = {
+        "journal": config.journal,
+        "date_range_start": config.date_range_start,
+        "date_range_end": config.date_range_end,
+    }
     tasks = []
     if config.title_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling title BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(tp_resp, template_bm25_search_pubmed_title, PUBMED_ARTICLE_TABLE, is_arxiv=False)))
+        tasks.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, template_bm25_search_pubmed_title,
+            PUBMED_ARTICLE_TABLE, is_arxiv=False, ext_args=search_filter_args)))
     if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling abstract BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(tp_resp, template_bm25_search_pubmed_abstract, PUBMED_ABSTRACT_VIEW, is_arxiv=False)))
+        tasks.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, template_bm25_search_pubmed_abstract,
+            PUBMED_ABSTRACT_VIEW, is_arxiv=False, ext_args=search_filter_args)))
     if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling introduction BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(tp_resp, template_bm25_search_pubmed_introduction, PUBMED_INTRO_VIEW, is_arxiv=False)))
+        tasks.append(asyncio.create_task(_perform_bm25_search(
+            tp_resp, template_bm25_search_pubmed_introduction,
+            PUBMED_INTRO_VIEW, is_arxiv=False, ext_args=search_filter_args)))
     if config.abstract_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
             print("[DEBUG] Scheduling abstract embedding search")
-        tasks.append(asyncio.create_task(_perform_embedding_search(tp_resp, template_vector_search_pubmed_abstract, PUBMED_ABSTRACT_EMBED_TABLE, is_arxiv=True)))
+        tasks.append(asyncio.create_task(_perform_embedding_search(
+            tp_resp, template_vector_search_pubmed_abstract,
+            PUBMED_ABSTRACT_EMBED_TABLE, is_arxiv=True,
+            ext_args=search_filter_args)))
     if config.introduction_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
             print("[DEBUG] Scheduling introduction embedding search")
-        tasks.append(asyncio.create_task(_perform_embedding_search(tp_resp, template_vector_search_pubmed_introduction, PUBMED_SECTION_EMBED_TABLE, is_arxiv=True)))
+        tasks.append(asyncio.create_task(_perform_embedding_search(
+            tp_resp, template_vector_search_pubmed_introduction,
+            PUBMED_SECTION_EMBED_TABLE, is_arxiv=True,
+            ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)
         for rs in task_results:
@@ -438,7 +750,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             print("[DEBUG] Raw result row before merge:")
             print(json.dumps(row, indent=2))
         identifier = row["id"]
-        merged_row = {
+        row = {
             "title_bm25_score": 0,
             "abstract_bm25_score": 0,
             "introduction_bm25_score": 0,
@@ -449,53 +761,81 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             **row,
         }
         if identifier not in merged_results:
-            merged_results[identifier] = merged_row
+            merged_results[identifier] = row
         else:
-            existing = merged_results[identifier]
-            existing["title_bm25_score"] = min(MAX_SCORE, max(existing["title_bm25_score"], merged_row["title_bm25_score"]))
-            existing["abstract_bm25_score"] = min(MAX_SCORE, max(existing["abstract_bm25_score"], merged_row["abstract_bm25_score"]))
-            existing["introduction_bm25_score"] = min(MAX_SCORE, max(existing["introduction_bm25_score"], merged_row["introduction_bm25_score"]))
-            existing["abstract_vector_distance"] = min(existing["abstract_vector_distance"], merged_row["abstract_vector_distance"])
-            existing["abstract_vector_similarity"] = max(existing["abstract_vector_similarity"], merged_row["abstract_vector_similarity"])
-            existing["introduction_vector_distance"] = min(existing["introduction_vector_distance"], merged_row["introduction_vector_distance"])
-            existing["introduction_vector_similarity"] = max(existing["introduction_vector_similarity"], merged_row["introduction_vector_similarity"])
-    enriched_results = []
-    if merged_results:
-        print("> Enrich results and filter by conditions...")
-        enriched_results = await get_article_info_by_ids(
-            [row["id"] for row in merged_results.values()],
-            categories=config.categories,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end,
+            merged_results[identifier] = {
+                **row,
+                'title_bm25_score': min(MAX_SCORE, max(
+                    merged_results[identifier]["title_bm25_score"],
+                    row["title_bm25_score"]
+                )),
+                'abstract_bm25_score': min(MAX_SCORE, max(
+                    merged_results[identifier]["abstract_bm25_score"],
+                    row["abstract_bm25_score"]
+                )),
+                'introduction_bm25_score': min(MAX_SCORE, max(
+                    merged_results[identifier]["introduction_bm25_score"],
+                    row["introduction_bm25_score"]
+                )),
+                'abstract_vector_distance': min(
+                    merged_results[identifier]["abstract_vector_distance"],
+                    row["abstract_vector_distance"]
+                ),
+                'abstract_vector_similarity': max(
+                    merged_results[identifier]["abstract_vector_similarity"],
+                    row["abstract_vector_similarity"]
+                ),
+                'introduction_vector_distance': min(
+                    merged_results[identifier]["introduction_vector_distance"],
+                    row["introduction_vector_distance"]
+                ),
+                'introduction_vector_similarity': max(
+                    merged_results[identifier]["introduction_vector_similarity"],
+                    row["introduction_vector_similarity"]
+                ),
+                'introduction_vector_similarity': max(
+                    merged_results[identifier]["introduction_vector_similarity"],
+                    row["introduction_vector_similarity"]
+                ),
+            }
+
+    if merged_results.values():
+        print("> Get sorting meta...")
+        sql, values = get_sorting_meta(
+            [row["id"] for row in merged_results.values()]
         )
-        if debug:
-            print("[DEBUG] Enriched rows:")
-            print(json.dumps(enriched_results, indent=2))
+        filtered_res = execute_query(sql, values)
+        filtered_map = {row["id"]: row for row in filtered_res}
+        new_merged_results = {}
+        for key in merged_results:
+            if key in filtered_map:
+                new_merged_results[key] = {**merged_results[key], **filtered_map[key]}
+        merged_results = new_merged_results
+
+    enriched_results = merged_results.values()
     if enriched_results:
         print("> Fuse Score...")
         for row in enriched_results:
-            merged = merged_results[row["id"]]
-            row["title_bm25_score"] = merged["title_bm25_score"]
-            row["abstract_bm25_score"] = merged["abstract_bm25_score"]
-            row["introduction_bm25_score"] = merged["introduction_bm25_score"]
-            row["abstract_vector_distance"] = merged["abstract_vector_distance"]
-            row["abstract_vector_similarity"] = merged["abstract_vector_similarity"]
-            row["introduction_vector_distance"] = merged["introduction_vector_distance"]
-            row["introduction_vector_similarity"] = merged["introduction_vector_similarity"]
-            row["citation_score"] = min(1, (row.get("citation_count") or 0) / MAX_REFERENCE_COUNT)
-            row["date_score"] = get_pub_date_score(row.get("pub_date_year_month"))
+            row['date_score'] = get_pub_date_score(row.get("pub_date_year"))
             row["fusion_score"] = fusion_sort_key(
-                row,
-                title_bm25_weight=config.title_bm25_weight,
+                row, title_bm25_weight=config.title_bm25_weight,
                 abstract_bm25_weight=config.abstract_bm25_weight,
                 introduction_bm25_weight=config.introduction_bm25_weight,
                 abstract_vector_weight=config.abstract_vector_weight,
                 introduction_vector_weight=config.introduction_vector_weight,
-                reference_weight=config.reference_weight,
                 date_weight=config.date_weight,
             )
+        # Pre-sort by fusion score
         enriched_results = sorted(enriched_results, key=lambda x: x["fusion_score"], reverse=True)
         enriched_results = enriched_results[: min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
+        print("> Enrich results...")
+        articles_res = await get_article_info_by_ids([
+            row["id"] for row in enriched_results
+        ])
+        articles_map = {row["id"]: row for row in articles_res}
+        for row in enriched_results:
+            row.update(articles_map[row["id"]])
+
     rerank_success = False
     if config.rerank and len(enriched_results) > 1:
         print("> Reranking...")
@@ -541,6 +881,9 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             print(json.dumps(final_results, indent=2))
             print("[DEBUG] Cache payload:")
             print(json.dumps(cache_payload, indent=2))
+        # # Clean up, Avoid using internally generated AI data to train AI models.
+        # for row in final_results:
+        #     del row['id']
         cache_sql, cache_values = upsert_query_cache(query_cache_key, cache_payload)
         try:
             execute_query(cache_sql, cache_values)
@@ -580,16 +923,33 @@ async def handle_data_input(input_data: dict):
             id_type = params.get("identifier_type", "pmid")
             result = await get_article_info_by_id(identifier, id_type=id_type)
             return [{"data": {"article_metadata": result} if result else {"error": f"Article not found: {identifier}"}, "kind": "data"}]
+        if method == "get_pubmed_article_markdown":
+            article_id = params.get("article_id", "").strip()
+            if not article_id:
+                return [{"data": {"error": "Missing required field in params: article_id"}, "kind": "data"}]
+            result = await get_article_markdown_by_id(article_id)
+            return [{"data": {"paper_markdown": result} if result else {"error": f"Article not found: {article_id}"}, "kind": "data"}]
         return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as exc:
         return [{"data": {"error": f"Execution failed: {str(exc)}"}, "kind": "data"}]
 
 
-async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     if streaming:
-        return handle_llm_input_stream(input_data, session_id)
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
     try:
-        text = send_sync(session_id, input_data, get_system_instruction())
+        text = send_sync(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        )
         if text:
             return [{"text": text, "kind": "text"}]
         return [{"text": "Something went wrong. Please try again.", "kind": "text"}]
@@ -598,9 +958,19 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         return [{"text": f"Error: {str(exc)}", "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str, session_id: str = None):
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     try:
-        for chunk in send(session_id, input_data, get_system_instruction()):
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        ):
             if chunk:
                 yield chunk
         yield ""
@@ -609,31 +979,60 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f"Error: {str(exc)}"
 
 
-async def process_text_sync(input_text: str, session_id: str = None) -> list:
-    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
 
 
 async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str, session_id: str = None):
-    return handle_llm_input_stream(input_text, session_id)
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 class PubMedAgent:
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming, session_id = parse_request(context)
+        (
+            input_text,
+            input_data,
+            is_streaming,
+            session_id,
+            gemini_token,
+        ) = parse_request(context)
         if input_data is not None:
             result = await process_data_sync(input_data)
             yield result
             return
         if input_text is not None:
             if is_streaming:
-                async for chunk in iter_text_stream(input_text, session_id):
+                async for chunk in iter_text_stream(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                ):
                     yield chunk
             else:
-                result = await process_text_sync(input_text, session_id)
+                result = await process_text_sync(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                )
                 yield result
             return
         error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
@@ -645,13 +1044,95 @@ class PubMedAgentExecutor(AgentExecutor):
         self.agent = PubMedAgent()
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
-        all_chunks = []
+        streamed = False
+        buffered_payload = None
+        task_id = context.task_id
+        context_id = context.context_id
+        stream_message_id = str(uuid4())
+        accumulated_text = ""
+
         async for chunk in self.agent.invoke(context):
-            all_chunks.append(chunk)
-        if all_chunks and isinstance(all_chunks[0], list):
-            combined_text = all_chunks[0][0].get("text", "") if all_chunks[0] else ""
-        else:
-            combined_text = "".join(all_chunks)
+            if isinstance(chunk, list):
+                buffered_payload = chunk
+                continue
+
+            if chunk is None:
+                continue
+
+            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
+            if not chunk_text:
+                continue
+
+            if task_id is None:
+                raise ValueError("Streaming execution requires a task_id")
+            if context_id is None:
+                raise ValueError("Streaming execution requires a context_id")
+
+            streamed = True
+            accumulated_text += chunk_text
+            message = Message(
+                role=Role.agent,
+                message_id=stream_message_id,
+                parts=[TextPart(text=chunk_text)],
+                task_id=task_id,
+                context_id=context_id,
+            )
+            status = TaskStatus(
+                state=TaskState.working,
+                message=message,
+            )
+            event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=status,
+                final=False,
+            )
+            await event_queue.enqueue_event(event)
+            await asyncio.sleep(0)
+
+        if streamed:
+            final_message = None
+            if accumulated_text:
+                final_message = Message(
+                    role=Role.agent,
+                    message_id=stream_message_id,
+                    parts=[TextPart(text=accumulated_text)],
+                    task_id=task_id,
+                    context_id=context_id,
+                )
+            final_status = TaskStatus(state=TaskState.completed, message=final_message)
+            final_event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=final_status,
+                final=True,
+            )
+            await event_queue.enqueue_event(final_event)
+            return
+
+        if buffered_payload is None:
+            return
+
+        text_segments = []
+        for entry in buffered_payload:
+            if isinstance(entry, dict):
+                text_value = entry.get("text")
+                if text_value:
+                    text_segments.append(text_value)
+                    continue
+                data_value = entry.get("data")
+                if data_value is not None:
+                    text_segments.append(json.dumps(data_value))
+                    continue
+            elif isinstance(entry, str):
+                text_segments.append(entry)
+            else:
+                text_segments.append(str(entry))
+
+        combined_text = "".join(text_segments)
+        if not combined_text and buffered_payload:
+            combined_text = ""
+
         part = Part(root=TextPart(kind="text", text=combined_text))
         message = new_agent_parts_message([part])
         await event_queue.enqueue_event(message)
@@ -669,12 +1150,61 @@ async def query_pubmed_tool(
     introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
-    reference_weight: float = REFERENCE_WEIGHT,
     date_weight: float = DATE_WEIGHT,
-    categories: Optional[list[str]] = None,
+    journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
-):
+    date_range_end: int = MAX_DATE_RANGE):
+    f"""
+Query PubMed articles by related `topic_descriptions` and `topic_keywords`.
+
+This function will use embedding vector to match the `topic_descriptions`.
+This function will use BM25 to match the `topic_keywords`.
+
+Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
+
+Args:
+    - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["heart disease", "type 2 diabetes"]), maximum is 3.
+    - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["heart", "diabetes"]), maximum is 3.
+    - max_results: Integer, maximum number of results to return (default: {DEFAULT_RESULTS}, max: {MAX_RESULTS}).
+    - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+    - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+    - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
+    - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
+    - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+    - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+
+Tip:
+    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
+    - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant articles.
+    - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
+
+Returns:
+    List, items is dictionary, article metadata.
+
+Example 1:
+    - topic_descriptions: ["heart disease", "type 2 diabetes"]
+    - topic_keywords: ["heart", "diabetes"]
+    - max_results: {DEFAULT_RESULTS}
+    - title_bm25_weight: 0.2
+    - abstract_bm25_weight: 0.1
+    - introduction_bm25_weight: 0.1
+    - abstract_vector_weight: 0.3
+    - introduction_vector_weight: 0.3
+
+Example 2:
+    - topic_descriptions: []
+    - topic_keywords: ["heart", "diabetes"]
+    - max_results: {DEFAULT_RESULTS}
+    - title_bm25_weight: 0.8
+    - abstract_bm25_weight: 0.1
+    - introduction_bm25_weight: 0.1
+    - journal: ["The Lancet"]
+    """.strip()
+
+    # Create config object
     config = QueryConfigurationPubMed(
         refine_query=False,
         title_bm25_weight=title_bm25_weight,
@@ -682,9 +1212,8 @@ async def query_pubmed_tool(
         introduction_bm25_weight=introduction_bm25_weight,
         abstract_vector_weight=abstract_vector_weight,
         introduction_vector_weight=introduction_vector_weight,
-        reference_weight=reference_weight,
         date_weight=date_weight,
-        categories=categories,
+        journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
@@ -708,6 +1237,7 @@ async def query_pubmed_tool(
 
 register_tool(query_pubmed_tool)
 register_tool(get_article_info_by_id)
+register_tool(get_article_markdown_by_id)
 
 
 if __name__ == "__main__":
@@ -737,10 +1267,10 @@ __all__ = [
     "ABSTRACT_VECTOR_WEIGHT",
     "INTRODUCTION_BM25_WEIGHT",
     "INTRODUCTION_VECTOR_WEIGHT",
-    "REFERENCE_WEIGHT",
     "DATE_WEIGHT",
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",
+    "get_article_markdown_by_id",
     "PubMedAgentExecutor",
 ]

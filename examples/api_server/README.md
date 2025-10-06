@@ -47,6 +47,9 @@ The server is configured using environment variables. A template file `.env.exam
     # PostgreSQL Connection Details
     POSTGRES_HOST="your_postgres_host"
     POSTGRES_PORT="5432" # Or your postgres port
+    # Optional: comma-separated host[:port] entries when using a PostgreSQL cluster.
+    # When provided, the first node is treated as the primary and is used for all writes.
+    # POSTGRES_NODES="10.0.0.10:5432,10.0.0.11:5432,10.0.0.12:5432"
     POSTGRES_USER="your_postgres_user"
     POSTGRES_PASSWORD="your_postgres_password"
     POSTGRES_DB="your_database_name"
@@ -61,7 +64,21 @@ The server is configured using environment variables. A template file `.env.exam
     API_SERVER_PORT=8080
     # Port for the SSE MCP Server
     API_MCP_SERVER_PORT=8081
+    # Port for the arXiv A2A server (streaming agent)
+    API_A2A_SERVER_PORT=8082
+    # Optional public URL override for the arXiv agent card
+    API_A2A_CARD_URL=
+    # Port for the PubMed MCP server
+    API_PUBMED_MCP_SERVER_PORT=8083
+    # Port for the PubMed A2A server
+    API_PUBMED_A2A_SERVER_PORT=8084
+    # Optional public URL override for the PubMed agent card
+    API_PUBMED_A2A_CARD_URL=
     ```
+
+### PostgreSQL Cluster Usage
+
+When `POSTGRES_NODES` is defined, the server creates a connection pool per node. The first node in the list is always treated as the primary and is used for every write operation as well as for authentication-related requests. Read-only queries are transparently distributed across the remaining nodes to balance load. If `POSTGRES_NODES` is omitted, the server falls back to the single host specified by `POSTGRES_HOST` and `POSTGRES_PORT`.
 
 ## Running the Server
 
@@ -73,14 +90,20 @@ You can run the server directly using Python or via Docker.
 python server.py
 ```
 
-This command starts two processes:
-1.  The FastAPI/Uvicorn server on the port specified by `PORT` in your `.env` file (default: 18889).
-2.  The MCP server on the next consecutive port (default: `PORT + 1`, e.g., 18890).
+This command starts multiple processes:
+1.  The FastAPI/Uvicorn REST server on `API_SERVER_PORT` (default: 8080).
+2.  The arXiv MCP server on `API_MCP_SERVER_PORT` (default: `API_SERVER_PORT + 1`).
+3.  The arXiv A2A server on `API_A2A_SERVER_PORT` (default: `API_SERVER_PORT + 2`).
+4.  The PubMed MCP server on `API_PUBMED_MCP_SERVER_PORT` (default: `API_SERVER_PORT + 3`).
+5.  The PubMed A2A server on `API_PUBMED_A2A_SERVER_PORT` (default: `API_SERVER_PORT + 4`).
 
-*   API Base URL: `http://localhost:{PORT}/api/v1`
-*   Interactive API Docs (Swagger): `http://localhost:{PORT}/docs`
-*   Alternative API Docs (ReDoc): `http://localhost:{PORT}/redoc`
-*   MCP Server SSE Endpoint: `http://localhost:{PORT+1}/sse`
+Key endpoints:
+
+*   REST API base: `http://localhost:{API_SERVER_PORT}/api/v1`
+*   Interactive API Docs (Swagger): `http://localhost:{API_SERVER_PORT}/docs`
+*   ReDoc: `http://localhost:{API_SERVER_PORT}/redoc`
+*   arXiv MCP SSE Endpoint: `http://localhost:{API_MCP_SERVER_PORT}/sse`
+*   PubMed MCP SSE Endpoint: `http://localhost:{API_PUBMED_MCP_SERVER_PORT}/sse`
 
 ### Using Docker
 

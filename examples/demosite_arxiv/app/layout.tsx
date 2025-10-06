@@ -103,12 +103,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${montserrat.variable} ${nunito_sans.variable}`}>
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body className={`${montserrat.variable} ${nunito_sans.variable} bg-[#171E1C] text-cyan-100`}>
         <ThemeProvider>
           <Suspense
             fallback={
-              <div className="min-h-screen flex items-center justify-center bg-background">
+              <div className="min-h-screen flex items-center justify-center bg-[#171E1C]">
                 <LoadingSpinner />
               </div>
             }
