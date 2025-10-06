@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import time
 import os
+import unicodedata
 
 BUCKET = 'medpub'
 BUCKET_PARSED = 'medpub-processed'
@@ -33,6 +34,12 @@ unprocessed_article_ids_condition = f"""
     OR jsonb_array_length(mesh_headings) > 0)
     AND article_ids_flat IS NULL
 """
+
+def unaccent(text: str) -> str:
+    # NFD = Canonical Decomposition (把重音符拆出來)
+    nfkd_form = unicodedata.normalize("NFD", text)
+    # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
+    return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
 
 def generate_summary(title, abstract, introduction):
     return generate_by_ollama(f"""
@@ -58,7 +65,7 @@ def generate_summary(title, abstract, introduction):
 def count_unprocessed_summary(ds):
     return ds.query(
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
-        WHERE summary IS NULL"""
+        WHERE summary IS NULL """
     )[0]['count']
 
 def arxiv_get_unprocessed_summary(ds):
@@ -103,6 +110,16 @@ def arxiv_count_unprocessed_publish_date(ds):
         f"""SELECT COUNT(*) FROM {ds.get_table_name()}
         WHERE pub_date_year_month IS NULL"""
     )[0]['count']
+
+
+def count_unprocessed_org(ds):
+    return ds.query(
+        f"""SELECT COUNT(*) FROM {ds.get_table_name()}
+        WHERE organizations IS NULL
+        AND (jsonb_array_length(orgs_ror) > 0
+        OR jsonb_array_length(orgs_nk) > 0)"""
+    )[0]['count']
+
 
 # update view:
 # CREATE OR REPLACE VIEW ts_medpub_ready AS
@@ -159,6 +176,26 @@ def count_unprocessed_vector_sections(ds, ds_target):
         WHERE t2.id IS NULL
         """
     )[0]['count']
+
+
+def get_unprocessed_org(ds):
+    # worker_count, worker_order, _ = heartbeat(
+    #     f'{JOB_NAME}-{ds.get_table_name()}', live_time=LIVE_TIME)
+    worker_count, worker_order = 1, 0
+    begin_time = time.time()
+    result = ds.query(
+        f"""SELECT id, orgs_ror, orgs_nk FROM {ds.get_table_name()}
+        WHERE organizations IS NULL
+        AND (jsonb_array_length(orgs_ror) > 0
+        OR jsonb_array_length(orgs_nk) > 0)
+        AND id %% %s = %s ORDER BY id ASC LIMIT %s""",
+        (worker_count, worker_order, BATCH_SIZE)
+    )
+    end_time = time.time()
+    if debug:
+        print(
+            f'🔍 Time taken to get unprocessed org: {end_time - begin_time} seconds')
+    return result
 
 
 def get_unprocessed_article_ids(ds):
@@ -554,6 +591,32 @@ def parse_jats(ds, limit):
     print('🎉 JATS processing completed!')
 
 
+def arxiv_parse_org(ds, limit):
+    print('⚙️  Parsing org...')
+    total_unprocessed_article = count_unprocessed_org(ds)
+    print(f"🔍 Total unprocessed article: {total_unprocessed_article}")
+    jobs = get_unprocessed_org(ds)
+    pbar = tqdm(total=total_unprocessed_article,
+                desc='Processing', mininterval=0.1)
+    while len(jobs) > 0:
+        for job in jobs:
+            print(f"Processing job {job['id']}")
+            conditions = []
+            if len(job['orgs_ror']) > 0:
+                conditions.append(f"""rorid IN ('{"','".join(job['orgs_ror'])}')""")
+            if len(job['orgs_nk']) > 0:
+                conditions.append(f"""nkid IN ('{"','".join(job['orgs_nk'])}')""")
+            orgs = list(dict.fromkeys([unaccent(org['name']).lower() for org in ds.query(
+                f"""SELECT name FROM ts_arxiv_orgs
+                WHERE {' OR '.join(conditions)}"""
+            )]))
+            print('Organizations: ', orgs)
+            ds.update_by_id(job['id'], {'organizations': ' '.join(orgs)})
+        pbar.update(len(jobs))
+        jobs = get_unprocessed_org(ds)
+    print('🎉 All Done!')
+
+
 def run(name, source=None, limit=0):
     global buffer, dataset_name, ds
     dataset_name = name
@@ -578,6 +641,8 @@ def run(name, source=None, limit=0):
                 case 'summary':
                     print('⚠️ Remember to pull the model `ollama pull gemma3:27b` on your own Ollama server.')
                     return arxiv_parse_summary(ds, limit)
+                case 'org':
+                    return arxiv_parse_org(ds, limit)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
         case 'medpub':

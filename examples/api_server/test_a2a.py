@@ -4,7 +4,13 @@ import time
 
 from a2a.client import A2ACardResolver, ClientFactory
 from a2a.client.client import ClientConfig
-from a2a.types import AgentCard, Message, MessageSendParams, MessageSendConfiguration
+from a2a.types import (
+    AgentCard,
+    Message,
+    MessageSendConfiguration,
+    MessageSendParams,
+    TaskStatusUpdateEvent,
+)
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
 from uuid import uuid4
 
@@ -34,7 +40,7 @@ async def main() -> None:
 
     # --8<-- [start:A2ACardResolver]
 
-    base_url = 'http://localhost:8083'
+    base_url = 'http://localhost:8086'
     # base_url = 'https://arxiv-a2a.kalos.art/'
 
     # timeout for 5 minutes
@@ -102,13 +108,13 @@ async def main() -> None:
         logger.info(f'Server capabilities: streaming={server_supports_streaming}')
 
         # Use a stable session id for this test run (persist in real apps)
-        stable_session_id = "test-session-12345"
+        stable_session_id = str(uuid4())
         print(f"Using context_id for session: {stable_session_id}")
 
         message = Message(
             role='user',
-            parts=[{'kind': 'text', 'text': 'What is the latest paper on CUDA?'}],
-            message_id=uuid4().hex,
+            parts=[{'kind': 'text', 'text': 'papers related to healthcare'}],
+            message_id=str(uuid4()),
             context_id=stable_session_id,
         )
 
@@ -136,11 +142,18 @@ async def main() -> None:
                     async for chunk in stream_generator:
                         chunk_count += 1
 
-                        # 处理 Message 事件
+                        # 处理 Message 或任务状态事件
                         if isinstance(chunk, Message):
                             text_content = extract_text_from_message(chunk)
                             if text_content:
                                 message_parts.append(text_content)
+                        elif isinstance(chunk, TaskStatusUpdateEvent):
+                            if chunk.status and chunk.status.message:
+                                text_content = extract_text_from_message(
+                                    chunk.status.message
+                                )
+                                if text_content:
+                                    message_parts.append(text_content)
 
                 except Exception as e:
                     logger.error(f"❌ Request failed: {e}")
@@ -151,11 +164,18 @@ async def main() -> None:
                 async for chunk in client.send_message(message):
                     chunk_count += 1
 
-                    # 处理 Message 事件
+                    # 处理 Message 或任务状态事件
                     if isinstance(chunk, Message):
                         text_content = extract_text_from_message(chunk)
                         if text_content:
                             message_parts.append(text_content)
+                    elif isinstance(chunk, TaskStatusUpdateEvent):
+                        if chunk.status and chunk.status.message:
+                            text_content = extract_text_from_message(
+                                chunk.status.message
+                            )
+                            if text_content:
+                                message_parts.append(text_content)
 
             end_time = time.time()
             duration = end_time - start_time

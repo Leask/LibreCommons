@@ -1,0 +1,28 @@
+Legal stuff for public release (although I think these things are fine within our org):
+Currently it's possible to expand the "introduction" text per paper. We're allowed to distribute the abstract, but maybe we can't display/distribute the introduction for the paper (except in cases where the license is most permissive, and allows distribution by more than just arXiv), even though it's a good resource for search.
+Similarly, I think we're usually not allowed to display/distribute the markdown due to its inclusion of more than just the title+abstract (markdown is currently the title, abstract, and introduction extracted from the first 3 pages of each paper)
+
+Per paper result:
+The markdown view displays the raw markdown text. It may be good to instead render it (if we prefer this, it isn't difficult to add. Asking Claude/etc. tends to accomplish this)
+
+Interesting:
+My first search took about 40 seconds. My second search took about 6 seconds. My third search took about 4 seconds. Maybe something was spinning up?
+
+Minor:
+Some paper titles contain markup. E.g. "ART$\boldsymbol{\cdot}$V: Auto-Regressive Text-to-Video Generation with Diffusion Models". It may be better to strip or render the markup. Sometimes occurs in author list like "{\L}ukasz Struski, Tomasz Urba\'nczyk, Krzysztof Bucki, Bart{\l}omiej Cupia{\l}, Aneta Kaczy\'nska, Przemys{\l}aw Spurek, Jacek Tabor" (for "MeVGAN: GAN-based Plugin Model for Video Generation with Applications in Colonoscopy") too
+
+Ideas:
+Could consider Zotero button (or other things?) per paper
+Categories list would be more intuitive if it provided a way to type
+It may be good to allow to sort results by date. (and options for our default 'relevance' or such.. and maybe citations)
+For people keeping up with latest papers, finer control of Publish Date (finer granularity than month) could be important
+
+
+=================================================
+Done
+
+Per paper result:
+Middle-click of "Open Origin", "Open Markdown", and "Open PDF" (to attempt to open in new tab) don't do anything. Left-click will open in a new tab anyway, but it'd be best if middle-click also accomplishes this.
+Implement a simple landing page for each arXiv paper
+Abstract for each paper is truncated without a way to expand it to full
+

@@ -1,0 +1,61 @@
+                                              Table "public.ts_arxiv"
+        Column         |            Type             | Collation | Nullable |               Default                
+-----------------------+-----------------------------+-----------+----------+--------------------------------------
+ id                    | bigint                      |           | not null | nextval('ts_arxiv_id_seq'::regclass)
+ paper_id              | character varying           |           | not null | 
+ submitter             | jsonb                       |           | not null | '[]'::jsonb
+ authors               | jsonb                       |           | not null | '[]'::jsonb
+ title                 | character varying           |           | not null | 
+ comments              | character varying           |           | not null | ''::character varying
+ journal_ref           | character varying           |           | not null | ''::character varying
+ doi                   | character varying           |           | not null | ''::character varying
+ report_no             | character varying           |           | not null | ''::character varying
+ categories            | jsonb                       |           | not null | '[]'::jsonb
+ versions              | jsonb                       |           | not null | '[]'::jsonb
+ hash                  | character varying           |           | not null | 
+ url                   | character varying           |           | not null | 
+ origin_storage_id     | character varying(1024)     |           |          | ''::character varying
+ created_at            | timestamp without time zone |           | not null | CURRENT_TIMESTAMP
+ updated_at            | timestamp without time zone |           | not null | CURRENT_TIMESTAMP
+ license               | character varying           |           | not null | ''::character varying
+ abstract              | character varying           |           | not null | ''::character varying
+ processing_status     | character varying(20)       |           |          | 'pending'::character varying
+ processing_started_at | timestamp without time zone |           |          | 
+ processing_node_id    | bigint                      |           |          | 
+ categories_flat       | text[]                      |           |          | 
+ priority              | integer                     |           | not null | 1000
+ validated             | boolean                     |           | not null | false
+ citation_count        | integer                     |           |          | 
+ pub_date_year_month   | integer                     |           |          | 
+ summary               | text                        |           |          | 
+ orgs_ror              | jsonb                       |           | not null | '[]'::jsonb
+ orgs_nk               | jsonb                       |           | not null | '[]'::jsonb
+
+ii_dev=# \d ts_arxiv_embed_abstract_srv
+       Table "public.ts_arxiv_embed_abstract_srv"
+ Column |     Type     | Collation | Nullable | Default 
+--------+--------------+-----------+----------+---------
+ id     | bigint       |           | not null | 
+ vector | halfvec(256) |           | not null | 
+Indexes:
+    "ts_arxiv_embed_abstract_srv_pkey" PRIMARY KEY, btree (id)
+    "ts_arxiv_embed_abstract_srv_vector_index" vchordrq (vector halfvec_l2_ops) WITH (options='
+    residual_quantization = true
+    [build.internal]
+    lists = [6500]
+    build_threads = 4
+    spherical_centroids = false
+')
+
+
+ARXIV_TABLE_NAME = "ts_arxiv"
+ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
+ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
+ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
+
+
+PUBMED_TABLE_NAME = "pubmed.ts_pubmed_articles"
+PUBMED_ABSTRACT_EMBED_TABLE_NAME = "pubmed.ts_pubmed_embed_abstract"   # halfvec(768) --- NOT halfvec(256)
+PUBMED_SECTION_TABLE_NAME = "pubmed.ts_pubmed_sections"
+PUBMED_SECTION_EMBED_TABLE_NAME = "pubmed.ts_pubmed_embed_body_sections"   # halfvec(768) --- NOT halfvec(256)
+

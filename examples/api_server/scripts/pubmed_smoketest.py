@@ -51,6 +51,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--journal",
+        action="append",
+        dest="journals",
+        help=(
+            "repeat to require journal filters (partial match, default: 'Diabetes'). "
+            "Use --skip-assert-journal to disable the journal assertion."
+        ),
+    )
+    parser.add_argument(
         "--date-start",
         type=int,
         default=2024,
@@ -87,6 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip verifying that all results contain every required category",
     )
+    parser.add_argument(
+        "--skip-assert-journal",
+        action="store_true",
+        help="skip verifying that all results match the requested journal filter",
+    )
     return parser
 
 
@@ -98,8 +112,11 @@ def summarize_row(row: dict, index: int, verbose: int) -> str:
         parts.append(f"   URL: {url}")
     pub_year = row.get("pub_date_year")
     categories = row.get("categories") or []
+    journal = row.get("journal")
     if pub_year is not None:
         parts.append(f"   Year: {pub_year}")
+    if journal:
+        parts.append(f"   Journal: {journal}")
     if categories:
         parts.append(f"   Categories: {', '.join(categories)}")
     if verbose:
@@ -121,19 +138,23 @@ async def smoketest(
     topic: str,
     max_results: int,
     categories: Optional[Iterable[str]],
+    journals: Optional[Iterable[str]],
     date_start: Optional[int],
     date_end: Optional[int],
     refresh: bool,
     verbosity: int,
     assert_year: bool,
     assert_category: bool,
+    assert_journal: bool,
 ) -> None:
     category_list = list(categories) if categories else None
+    journal_list = [entry for entry in (journals or []) if entry]
     cfg = QueryConfigurationPubMed(
         refine_query=False,          # avoid the local refine service
         abstract_vector_weight=0.0,  # skip vector searches if embeddings not available
         introduction_vector_weight=0.0,
         categories=category_list,
+        journal=journal_list or None,
         date_range_start=resolve_year(
             QueryConfigurationPubMed.model_fields["date_range_start"].default,
             date_start,
@@ -147,7 +168,8 @@ async def smoketest(
 
     query_summary = (
         f"topic={topic!r}, max_results={max_results}, "
-        f"categories={cfg.categories}, date_range=({cfg.date_range_start}, {cfg.date_range_end}), "
+        f"categories={cfg.categories}, journal={cfg.journal}, "
+        f"date_range=({cfg.date_range_start}, {cfg.date_range_end}), "
         f"refresh={cfg.refresh}"
     )
 
@@ -207,6 +229,10 @@ async def smoketest(
                 f"✅ Year range assertion passed for {topic!r}: all {len(results)} result(s) within "
                 f"{expected_start}-{expected_end}."
             )
+            sample = results[0]
+            print(
+                f"   e.g. id={sample.get('id')} pub_date_year={sample.get('pub_date_year')}"
+            )
 
     if assert_category:
         if category_list:
@@ -231,8 +257,39 @@ async def smoketest(
                 print(
                     f"✅ Category assertion passed for {topic!r}: all result(s) include {sorted(required)}."
                 )
+                sample = results[0]
+                print(
+                    f"   e.g. id={sample.get('id')} categories={sample.get('categories')}"
+                )
         else:
             print("⚠️  Category assertion skipped: no --category values were supplied.")
+
+    if assert_journal:
+        if journal_list:
+            missing = []
+            normalized_targets = [target.lower() for target in journal_list]
+            for row in results:
+                journal_value = (row.get("journal") or "").lower()
+                if not journal_value or not any(target in journal_value for target in normalized_targets):
+                    missing.append((row.get("id"), row.get("journal")))
+            if missing:
+                failures = True
+                print(
+                    f"❌ Journal assertion failed for {topic!r}: "
+                    f"{len(missing)} result(s) missing required journal substring."
+                )
+                for identifier, journal_value in missing:
+                    print(f"   - id={identifier} journal={journal_value}")
+            else:
+                print(
+                    f"✅ Journal assertion passed for {topic!r}: all result(s) include {normalized_targets}."
+                )
+                sample = results[0]
+                print(
+                    f"   e.g. id={sample.get('id')} journal={sample.get('journal')}"
+                )
+        else:
+            print("⚠️  Journal assertion skipped: no --journal values were supplied.")
 
     if failures:
         raise SystemExit(1)
@@ -250,7 +307,21 @@ async def smoketest(
         raise SystemExit(1)
 
     detail_title = article_detail.get("title") or "<missing title>"
-    print(f"✅ Metadata lookup assertion passed for {topic!r}: id={sample_id} title='{detail_title[:80]}'")
+    detail_journal = article_detail.get("journal") or "<missing journal>"
+    detail_authors = article_detail.get("authors") or []
+    if assert_journal and journal_list:
+        normalized_targets = [target.lower() for target in journal_list]
+        journal_lower = detail_journal.lower()
+        if not any(target in journal_lower for target in normalized_targets):
+            print(
+                f"❌ Metadata journal mismatch for id={sample_id}: journal='{detail_journal}'"
+            )
+            raise SystemExit(1)
+    print(
+        f"✅ Metadata lookup assertion passed for {topic!r}: id={sample_id} "
+        f"title='{detail_title[:80]}', journal='{detail_journal}', "
+        f"authors={len(detail_authors)}"
+    )
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -258,20 +329,24 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
     # Default test configuration when no categories were supplied
     categories = args.categories if args.categories else ["Insulin resistance"]
+    journals = args.journals if args.journals else ["Diabetes"]
     assert_year = not args.skip_assert_year
     assert_category = not args.skip_assert_category
+    assert_journal = not args.skip_assert_journal
     try:
         asyncio.run(
             smoketest(
                 topic=args.topic,
                 max_results=args.max_results,
                 categories=categories,
+                journals=journals,
                 date_start=args.date_start,
                 date_end=args.date_end,
                 refresh=not args.keep_cache,
                 verbosity=args.verbose,
                 assert_year=assert_year,
                 assert_category=assert_category,
+                assert_journal=assert_journal,
             )
         )
     except KeyboardInterrupt:

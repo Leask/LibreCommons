@@ -5,13 +5,22 @@ import json
 import os
 import re
 import tarfile
+from uuid import uuid4
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request
+from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
-from a2a.types import Part, TextPart
+from a2a.types import (
+    Message,
+    Part,
+    Role,
+    TaskState,
+    TaskStatus,
+    TaskStatusUpdateEvent,
+    TextPart,
+)
 from a2a.utils.message import new_agent_parts_message
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
@@ -39,11 +48,6 @@ MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
-# TITLE_BM25_SHARE = 0.2
-# ABSTRACT_BM25_SHARE = 0.1
-# INTRODUCTION_BM25_SHARE = 0.1
-# ABSTRACT_VECTOR_SHARE = 0.3
-# INTRODUCTION_VECTOR_SHARE = 0.3
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.1
 INTRODUCTION_BM25_WEIGHT = 0.1
@@ -51,7 +55,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.0.4'
+CACHE_VERSION = '3.0.9'
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -75,35 +79,49 @@ You should attempt to infer the user's intent by considering the context, even i
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
+When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results.
+
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
 Change topic to: {{very_short_topic_summary}}
 
 All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
 
-You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. Avoid fabricating paper information.
+You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. DO NOT fabricate paper information.
 
-If the result is paper information in JSON format, please preserve all the information as much as possible, but organize it into a readable markdown format for return. Note that 'paper_title', 'authors', 'abstract', 'categories', 'url', 'cite_as_url', 'citation_count' and 'hash' are generally key pieces of information that should be preserved whenever appropriate. Be sure to process the output from the tools, instead of directly returning it.
+If the result is paper information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the abstract into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
 
-## {{result_index}}. [{{paper_title}}]({{url}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+- Organizations: {{organizations}}
 - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
 - Citation count: {{citation_count}}
 - Hash: {{hash}}
 """
 
-def assert_categories(categories: list[str]) -> list[str]:
-    for c in categories:
+
+def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for c in categories or []:
         if not isinstance(c, str):
             raise ValueError(f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
-        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c) is None:
-            raise ValueError(f"Category must be a valid category (https://arxiv.org/category_taxonomy): {c}")
-    return categories
+        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
+            res[c] = True
+    return list(res.keys())
+
+
+def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for o in organizations or []:
+        if not isinstance(o, str):
+            raise ValueError(f"Organization must be a list[str]: {o}")
+        res[unaccent(o).lower()] = True
+    return list(res.keys())
 
 
 def assert_id(id: str) -> str:
@@ -113,63 +131,177 @@ def assert_id(id: str) -> str:
     return id
 
 
-def template_vector_search_ts_arxiv_abstract(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id, (vector <-> %s::vector) as abstract_vector_distance,
-        (1 / (1 + (vector <-> %s::vector))) as abstract_vector_similarity
-        FROM {table_name}
-        ORDER BY (vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def build_filter_sql(
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    str_sql, values = [], []
+    categories = assert_categories(categories)
+    organizations = assert_organizations(organizations)
+    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
+        str_sql.append(f"""ts_arxiv.pub_date_year_month BETWEEN %s AND %s""")
+        values.extend([date_range_start, date_range_end])
+    if categories:
+        str_sql.append(f"""ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]""")
+    if organizations:
+        str_sql.append(f"""({" OR ".join([
+            f"ts_arxiv.organizations ILIKE %s" for _ in organizations
+        ])})""")
+        values.extend([f'%{o}%' for o in organizations if o])
+    return ' AND '.join(str_sql), values
+
+
+def template_vector_search_ts_arxiv_abstract(
+    table_name: str, e: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.vector <-> %s::vector) as abstract_vector_distance,
+        (1 / (1 + ({table_name}.vector <-> %s::vector))) as abstract_vector_similarity
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
+        {f"AND {filter_sql}" if filter_sql else ""}
+        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_vector_search_ts_arxiv_introduction(table_name: str, e: any) -> tuple:
-    sql = f"""SELECT id,
-        (introduction_vector <-> %s::vector) as introduction_vector_distance,
-        (1 / (1 + (introduction_vector <-> %s::vector))) as introduction_vector_similarity
-        FROM {table_name}
-        ORDER BY (introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, e, e, 0, SUB_QUERY_COUNT)
+def template_vector_search_ts_arxiv_introduction(
+    table_name: str, e: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
+    sql = f"""SELECT {table_name}.id,
+        ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance,
+        (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as introduction_vector_similarity
+        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
+        {f"AND {filter_sql}" if filter_sql else ""}
+        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
+    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_title(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_title(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
-        FROM {table_name} WHERE title @@@ %s
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) AS title_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
+            FROM {table_name} WHERE title @@@ %s
+            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_abstract(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_abstract(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
-        FROM {table_name} WHERE abstract @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM {table_name}
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as abstract_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.abstract @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
+            FROM {table_name} WHERE abstract @@@ %s
+            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_introduction(table_name: str, b: any) -> tuple:
+def template_bm25_search_ts_arxiv_introduction(
+    table_name: str, b: any,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE
+) -> tuple:
+    filter_sql, filter_values = build_filter_sql(
+        categories=categories,
+        organizations=organizations,
+        date_range_start=date_range_start,
+        date_range_end=date_range_end
+    )
     b = escape_bm25_query_simple(b)
-    sql = f"""SELECT id, paradedb.score(id) as introduction_bm25_score
-        FROM {table_name} WHERE introduction_text @@@ %s
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (b, 0, SUB_QUERY_COUNT)
+    if filter_sql:
+        sql = f"""WITH cand AS (
+                SELECT id FROM ts_arxiv
+                {f"WHERE {filter_sql}" if filter_sql else ""}
+            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+            FROM {table_name} JOIN cand USING (id)
+            WHERE {table_name}.introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    else:
+        sql = f"""SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+            FROM {table_name} WHERE introduction_text @@@ %s
+            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        values = (b, 0, SUB_QUERY_COUNT)
     return sql, values
+
+
+def get_sorting_meta(ids: list) -> tuple:
+    ids = [assert_id(id) for id in ids]
+    sql = f"""SELECT id, citation_count, pub_date_year_month
+        FROM ts_arxiv WHERE id IN ('{"','".join(ids)}')"""
+    return sql, ()
 
 
 def fetch_arxiv_paper_info(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
-    if categories:
-        assert_categories(categories)
-        categories_str = f""" AND ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]"""
-    else:
-        categories_str = ""
     sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
         ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
@@ -177,12 +309,13 @@ def fetch_arxiv_paper_info(
         ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
         ts_arxiv.pub_date_year_month,
         ts_arxiv_sections.introduction_text as introduction,
+        ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
         ts_arxiv.hash
         FROM ts_arxiv LEFT JOIN ts_arxiv_sections
         ON ts_arxiv.id = ts_arxiv_sections.id
         WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
-        AND ts_arxiv.pub_date_year_month BETWEEN %s AND %s {categories_str}"""
-    return sql, (date_range_start, date_range_end)
+        """
+    return sql, ()
 
 
 # CREATE TABLE IF NOT EXISTS sc_query_cache (
@@ -251,45 +384,55 @@ def fusion_sort_key(
     return fusion_score
 
 
+def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
+    sql = f"""SELECT * FROM ts_arxiv_orgs
+        WHERE rorid IN ('{"','".join(ror_ids)}')
+        OR nkid IN ('{"','".join(nk_ids)}')"""
+    return execute_query(sql, ())
+
+
 async def get_paper_info_by_ids(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    sql, values = fetch_arxiv_paper_info(
-        ids, id_type, categories, date_range_start, date_range_end
-    )
+    sql, values = fetch_arxiv_paper_info(ids, id_type)
     res = execute_query(sql, values)
+    org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
     for r in res:
         r['categories'] = [r['categories']] if isinstance(
             r['categories'], str
         ) else r['categories']
         r['categories'] = [item for s in r['categories'] for item in s.split(' ')]
         r['introduction'] = r['introduction'] or ''
+        for o in r['orgs_ror']:
+            org_ror_ids.add(o)
+        for o in r['orgs_nk']:
+            org_nk_ids.add(o)
+    orgs = query_orgs(list(org_ror_ids), list(org_nk_ids))
+    for o in orgs:
+        org_ror_map[o['rorid']] = o['name']
+        org_nk_map[o['nkid']] = o['name']
+    for r in res:
+        mapped_orgs = []
+        for o in r['orgs_ror']:
+            if o in org_ror_map:
+                mapped_orgs.append(org_ror_map[o])
+        for o in r['orgs_nk']:
+            if o in org_nk_map:
+                mapped_orgs.append(org_nk_map[o])
+        r['organizations'] = mapped_orgs
     return res
 
 
 async def get_paper_info_by_id(
     id: str, id_type: Literal["paper_id", "id", "hash"] = "id",
-    categories: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
 ):
-    res = await get_paper_info_by_ids(
-        [id], id_type, categories, date_range_start, date_range_end
-    )
+    res = await get_paper_info_by_ids([id], id_type)
     return res[0] if res else None
 
 
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    # title_bm25_share: float = TITLE_BM25_SHARE
-    # abstract_bm25_share: float = ABSTRACT_BM25_SHARE
-    # abstract_vector_share: float = ABSTRACT_VECTOR_SHARE
-    # introduction_bm25_share: float = INTRODUCTION_BM25_SHARE
-    # introduction_vector_share: float = INTRODUCTION_VECTOR_SHARE
     title_bm25_weight: float = TITLE_BM25_WEIGHT
     abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
@@ -298,6 +441,7 @@ class QueryConfigurationArxiv(BaseModel):
     reference_weight: float = REFERENCE_WEIGHT
     date_weight: float = DATE_WEIGHT
     categories: Optional[list[str]] = None
+    organizations: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
     refresh: bool = False
@@ -306,11 +450,6 @@ class QueryConfigurationArxiv(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                # "title_bm25_share": TITLE_BM25_SHARE,
-                # "abstract_bm25_share": ABSTRACT_BM25_SHARE,
-                # "abstract_vector_share": ABSTRACT_VECTOR_SHARE,
-                # "introduction_bm25_share": INTRODUCTION_BM25_SHARE,
-                # "introduction_vector_share": INTRODUCTION_VECTOR_SHARE,
                 "title_bm25_weight": TITLE_BM25_WEIGHT,
                 "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
                 "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
@@ -319,6 +458,7 @@ class QueryConfigurationArxiv(BaseModel):
                 "reference_weight": REFERENCE_WEIGHT,
                 "date_weight": DATE_WEIGHT,
                 "categories": ["cs.AI", "cs.LG"],
+                "organizations": ["NVIDIA", "Google"],
                 "date_range_start": 198905,
                 "date_range_end": 198907,
                 "refresh": False
@@ -334,6 +474,13 @@ def pack_max_score(values):
     return f"{max(values):.4f}"
 
 
+def fix_date_range(date_range) -> int:
+    date_range = str(date_range)
+    if len(date_range) == 8:
+        date_range = date_range[:6]
+    return int(date_range)
+
+
 def pack_resp_for_agent(res):
     # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
     # print(agent_resp)
@@ -342,7 +489,7 @@ def pack_resp_for_agent(res):
     for i in range(len(res)):
         row = {}
         for key in res[i]:
-            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count']:
+            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count', 'organizations']:
                 row[key] = res[i][key]
         row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
         row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
@@ -361,7 +508,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print('🤖  Call from agent request.')
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
-
+    # fix date range
+    if config.date_range_start:
+        config.date_range_start = fix_date_range(config.date_range_start)
+    if config.date_range_end:
+        config.date_range_end = fix_date_range(config.date_range_end)
     # Check query cache
     query_cache_key = {
         "dataset": "arxiv",
@@ -408,43 +559,46 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             except Exception as e:
                 print(f"Error refining query: {e}")
                 print("Failed to refine query, using original topic.")
+
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
 
     tasks_to_run = []
-    current_task_idx = 0
+    search_filter_args = {
+        "categories": config.categories,
+        "organizations": config.organizations,
+        "date_range_start": config.date_range_start,
+        "date_range_end": config.date_range_end
+    }
 
     if config.title_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, is_arxiv=True
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
         )))
-        current_task_idx += 1
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, is_arxiv=True
+            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
         )))
-        current_task_idx += 1
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, is_arxiv=True
+            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
         )))
-        current_task_idx += 1
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
         )))
-        current_task_idx += 1
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True
+            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True,
+            ext_args=search_filter_args
         )))
-        current_task_idx += 1
 
     if tasks_to_run:
         all_task_results = await asyncio.gather(*tasks_to_run)
@@ -501,26 +655,23 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 ),
             }
 
-    m_res_intermediate = []
     if merged_text_results.values():
-        print("> Enrich results and filter by conditions...")
-        m_res_intermediate = await get_paper_info_by_ids(
-            [row['id'] for row in merged_text_results.values()],
-            categories=config.categories,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end
+        print("> Get sorting meta...")
+        sql, values = get_sorting_meta(
+            [row['id'] for row in merged_text_results.values()]
         )
+        filtered_res = execute_query(sql, values)
+        filtered_map = {row['id']: row for row in filtered_res}
+        new_merged_text_results = {}
+        for key in merged_text_results:
+            if key in filtered_map:
+                new_merged_text_results[key] = {**merged_text_results[key], **filtered_map[key]}
+        merged_text_results = new_merged_text_results
 
+    m_res_intermediate = merged_text_results.values()
     if m_res_intermediate:
         print("> Fuse Score...")
         for row in m_res_intermediate:
-            row['title_bm25_score'] = merged_text_results[row['id']]['title_bm25_score']
-            row['abstract_bm25_score'] = merged_text_results[row['id']]['abstract_bm25_score']
-            row['introduction_bm25_score'] = merged_text_results[row['id']]['introduction_bm25_score']
-            row['abstract_vector_distance'] = merged_text_results[row['id']]['abstract_vector_distance']
-            row['abstract_vector_similarity'] = merged_text_results[row['id']]['abstract_vector_similarity']
-            row['introduction_vector_distance'] = merged_text_results[row['id']]['introduction_vector_distance']
-            row['introduction_vector_similarity'] = merged_text_results[row['id']]['introduction_vector_similarity']
             row['citation_score'] = min(1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
             row['date_score'] = get_pub_date_score(row['pub_date_year_month'])
             row['fusion_score'] = fusion_sort_key(
@@ -537,6 +688,13 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
         m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
+        print("> Enrich results...")
+        papers_res = await get_paper_info_by_ids([
+            row['id'] for row in m_res_intermediate
+        ])
+        papers_map = {row['id']: row for row in papers_res}
+        for row in m_res_intermediate:
+            row.update(papers_map[row['id']])
 
     # Rerank
     rerank_success = False
@@ -699,7 +857,13 @@ async def handle_data_input(input_data: dict):
             return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
-async def handle_llm_input(input_data: str, streaming=False, session_id: str = None):
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Handle LLM input with optional streaming support
 
     Args:
@@ -712,12 +876,17 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
         If streaming=True: AsyncGenerator yielding streaming chunks
     """
     if streaming:
-        return handle_llm_input_stream(input_data, session_id)
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
     else:
         # Use chat.send_message for non-streaming mode
         try:
             # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(session_id, input_data, get_system_instruction())
+            text = send_sync(
+                session_id,
+                input_data,
+                get_system_instruction(),
+                gemini_token=gemini_token,
+            )
 
             if text:
                 return [{"text": text, "kind": "text"}]
@@ -729,11 +898,21 @@ async def handle_llm_input(input_data: str, streaming=False, session_id: str = N
             return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
-async def handle_llm_input_stream(input_data: str, session_id: str = None):
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Handle LLM input with streaming support using chat.send_message_stream"""
     try:
         # Stream text chunks from the LLM
-        for chunk in send(session_id, input_data, get_system_instruction()):
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+        ):
             # print('🤖 STREAM Debug ==================================', chunk)
             if chunk:
                 yield chunk
@@ -744,9 +923,19 @@ async def handle_llm_input_stream(input_data: str, session_id: str = None):
         yield f'Error: {str(e)}'
 
 
-async def process_text_sync(input_text: str, session_id: str = None) -> list:
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
     """Process text input in non-streaming mode and return list payload."""
-    return await handle_llm_input(input_text, streaming=False, session_id=session_id)
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
 
 
 async def process_data_sync(input_data) -> list:
@@ -754,16 +943,27 @@ async def process_data_sync(input_data) -> list:
     return await handle_data_input(input_data)
 
 
-def iter_text_stream(input_text: str, session_id: str = None):
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
     """Return async iterator over streaming chunks for text input."""
-    return handle_llm_input_stream(input_text, session_id)
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """arXiv Agent."""
     async def invoke(self, context: RequestContext):
-        input_text, input_data, is_streaming, session_id = parse_request(context)
+        (
+            input_text,
+            input_data,
+            is_streaming,
+            session_id,
+            gemini_token,
+        ) = parse_request(context)
 
         if input_data is not None:
             # Data requests are always non-streaming
@@ -774,11 +974,19 @@ class ArxivAgent:
         if input_text is not None:
             if is_streaming:
                 # Use streaming mode for text requests when client requests it
-                async for chunk in iter_text_stream(input_text, session_id):
+                async for chunk in iter_text_stream(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                ):
                     yield chunk
             else:
                 # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(input_text, session_id)
+                result = await process_text_sync(
+                    input_text,
+                    session_id,
+                    gemini_token=gemini_token,
+                )
                 yield result
             return
 
@@ -801,18 +1009,97 @@ class ArxivAgentExecutor(AgentExecutor):
         context: RequestContext,
         event_queue: EventQueue,
     ) -> None:
-        # Collect all streaming chunks and create a single message
-        all_chunks = []
-        async for chunk in self.agent.invoke(context):
-            all_chunks.append(chunk)
+        streamed = False
+        buffered_payload = None
+        task_id = context.task_id
+        context_id = context.context_id
+        stream_message_id = str(uuid4())
+        accumulated_text = ""
 
-        # Handle both streaming (strings) and non-streaming (lists) cases
-        if all_chunks and isinstance(all_chunks[0], list):
-            # Non-streaming case: chunks are lists of dictionaries, extract text
-            combined_text = all_chunks[0][0].get('text', '') if all_chunks[0] else ''
-        else:
-            # Streaming case: chunks are strings, join them
-            combined_text = ''.join(all_chunks)
+        async for chunk in self.agent.invoke(context):
+            if isinstance(chunk, list):
+                # Non-streaming payload (data or text packaged in list form)
+                buffered_payload = chunk
+                continue
+
+            if chunk is None:
+                continue
+
+            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
+            if not chunk_text:
+                continue
+
+            if task_id is None:
+                raise ValueError('Streaming execution requires a task_id')
+            if context_id is None:
+                raise ValueError('Streaming execution requires a context_id')
+
+            streamed = True
+
+            accumulated_text += chunk_text
+            message = Message(
+                role=Role.agent,
+                message_id=stream_message_id,
+                parts=[TextPart(text=chunk_text)],
+                task_id=task_id,
+                context_id=context_id,
+            )
+            status = TaskStatus(
+                state=TaskState.working,
+                message=message,
+            )
+            event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=status,
+                final=False,
+            )
+            await event_queue.enqueue_event(event)
+            await asyncio.sleep(0)
+
+        if streamed:
+            final_message = None
+            if accumulated_text:
+                final_message = Message(
+                    role=Role.agent,
+                    message_id=stream_message_id,
+                    parts=[TextPart(text=accumulated_text)],
+                    task_id=task_id,
+                    context_id=context_id,
+                )
+            final_status = TaskStatus(state=TaskState.completed, message=final_message)
+            final_event = TaskStatusUpdateEvent(
+                task_id=task_id,
+                context_id=context_id,
+                status=final_status,
+                final=True,
+            )
+            await event_queue.enqueue_event(final_event)
+            return
+
+        if buffered_payload is None:
+            return
+
+        text_segments = []
+        for entry in buffered_payload:
+            if isinstance(entry, dict):
+                text_value = entry.get('text')
+                if text_value:
+                    text_segments.append(text_value)
+                    continue
+                data_value = entry.get('data')
+                if data_value is not None:
+                    text_segments.append(json.dumps(data_value))
+                    continue
+            elif isinstance(entry, str):
+                text_segments.append(entry)
+            else:
+                text_segments.append(str(entry))
+
+        combined_text = ''.join(text_segments)
+        if not combined_text and buffered_payload:
+            # Preserve previous behaviour of returning at least an empty message
+            combined_text = ''
 
         part = Part(root=TextPart(kind='text', text=combined_text))
         message = new_agent_parts_message([part])
@@ -839,6 +1126,7 @@ async def query_arxiv_tool(
     reference_weight: float = REFERENCE_WEIGHT,
     date_weight: float = DATE_WEIGHT,
     categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
     f"""
@@ -847,7 +1135,7 @@ Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 This function will use embedding vector to match the `topic_descriptions`.
 This function will use BM25 to match the `topic_keywords`.
 
-Generate a list of short descriptions and keywords based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
+Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
 
 Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
 
@@ -1041,12 +1329,15 @@ Args:
     - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
     - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
+    - organizations: List, items is string, organizations to filter, e.g. ["NVIDIA", "Google"] (default is `null` means no organization filter).
     - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
 Tip:
     - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
+    - When filtering for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
+    - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
 
 Returns:
     List, items is dictionary, paper metadata.
@@ -1068,6 +1359,7 @@ Example 2:
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
+    - organizations: ["OpenAI"]
     """.strip()
 
     # Create config object
@@ -1081,6 +1373,7 @@ Example 2:
         reference_weight=reference_weight,
         date_weight=date_weight,
         categories=categories,
+        organizations=organizations,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
@@ -1107,7 +1400,7 @@ register_tool(get_arxiv_markdown_by_hash)
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_arxiv("cuda"))
+    asyncio.run(query_arxiv_tool("cuda", organizations=["NVIDIA"]))
 
 
 __all__ = [
