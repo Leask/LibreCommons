@@ -1,0 +1,38 @@
+http://localhost
+
+
+route {
+    handle_path /api/auth/* {
+        uri strip_prefix /api/auth
+        reverse_proxy localhost:8081
+    }
+
+    #handle_path /api/* {
+    #    uri strip_prefix /api
+    #    reverse_proxy localhost:8081
+    #}
+
+    #arxiv
+    handle_path /api/agent/a2a {
+        #uri strip_prefix /api/agent/a2a
+        reverse_proxy localhost:8083
+    }
+
+    handle_path /api/pubmed/a2a {
+        #uri strip_prefix /api/pubmed/a2a
+        reverse_proxy localhost:8085
+    }
+
+    handle_path /* {
+        #uri strip_prefix /web
+        reverse_proxy localhost:3000
+    }
+
+}
+
+#header {
+#    # for local debug
+#    Access-Control-Allow-Origin *
+#    Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
+#    Access-Control-Allow-Headers *
+#}
