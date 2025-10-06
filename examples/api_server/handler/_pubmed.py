@@ -40,6 +40,8 @@ PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
 PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
 PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
 PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
+PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
+PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
 
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 9999
@@ -127,6 +129,21 @@ def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
     return list(seen.keys())
 
 
+def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
+    if categories is None:
+        return []
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for value in categories:
+        if not isinstance(value, str):
+            raise ValueError(f"Category entries must be strings: {value}")
+        trimmed = value.strip()
+        if trimmed and trimmed not in seen:
+            seen.add(trimmed)
+            normalized.append(trimmed)
+    return normalized
+
+
 def build_pubmed_filter_sql(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
@@ -139,10 +156,10 @@ def build_pubmed_filter_sql(
     filters.append("COALESCE((md.pub_date_year_month / 100)::int, 0) BETWEEN %s AND %s")
     values.extend([date_range_start, date_range_end])
 
-    if categories:
-        assert_categories(categories)
+    normalized_categories = normalize_categories(categories)
+    if normalized_categories:
         filters.append("COALESCE(mc.categories_flat, ARRAY[]::text[]) && %s")
-        values.append(categories)
+        values.append(normalized_categories)
 
     journals = assert_journal(journal)
     if journals:
@@ -336,7 +353,7 @@ def fetch_pubmed_article_info(
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON a.journal_id = journ.journal_id
         LEFT JOIN LATERAL (
             SELECT array_remove(array_agg(NULLIF(trim(concat_ws(' ', NULLIF(author.given_raw, ''), NULLIF(author.surname_raw, ''))), '')), NULL) AS authors
-            FROM pubmed.ts_pubmed_article_authors_raw AS author
+            FROM {PUBMED_AUTHORS_TABLE} AS author
             WHERE author.article_id = a.article_id
         ) AS auth ON TRUE
         WHERE {column_name} IN ({placeholders})"""
@@ -449,7 +466,7 @@ def _format_author_list(authors: Optional[object]) -> Optional[str]:
 def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
     sql = (
         "SELECT title AS section_title, text AS section_text "
-        "FROM pubmed.ts_pubmed_article_body_sections "
+        f"FROM {PUBMED_BODY_SECTION_TABLE} "
         "WHERE article_id = %s ORDER BY order_no ASC"
     )
     try:
@@ -812,10 +829,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 'introduction_vector_distance': min(
                     merged_results[identifier]["introduction_vector_distance"],
                     row["introduction_vector_distance"]
-                ),
-                'introduction_vector_similarity': max(
-                    merged_results[identifier]["introduction_vector_similarity"],
-                    row["introduction_vector_similarity"]
                 ),
                 'introduction_vector_similarity': max(
                     merged_results[identifier]["introduction_vector_similarity"],
@@ -1281,6 +1294,8 @@ __all__ = [
     "PUBMED_PUBDATE_VIEW",
     "PUBMED_ABSTRACT_EMBED_TABLE",
     "PUBMED_SECTION_EMBED_TABLE",
+    "PUBMED_BODY_SECTION_TABLE",
+    "PUBMED_AUTHORS_TABLE",
     "DEFAULT_DATE_RANGE_START",
     "DEFAULT_DATE_RANGE_END",
     "MAX_REFERENCE_COUNT",
@@ -1301,9 +1316,3 @@ __all__ = [
     "get_article_markdown_by_id",
     "PubMedAgentExecutor",
 ]
-def assert_categories(categories: Optional[list[str]]) -> None:
-    if categories is None:
-        return
-    for category in categories:
-        if not isinstance(category, str):
-            raise ValueError(f"Category entries must be strings: {category}")

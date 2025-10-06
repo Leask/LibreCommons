@@ -17,6 +17,8 @@ try:
         query_pubmed,
         QueryConfigurationPubMed,
         get_article_info_by_id,
+        get_article_markdown_by_id,
+        MAX_DISTANCE,
     )
 except ModuleNotFoundError:
     print(
@@ -101,6 +103,26 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip verifying that all results match the requested journal filter",
     )
+    parser.add_argument(
+        "--enable-embeddings",
+        action="store_true",
+        help="re-enable embedding searches (off by default for lightweight runs)",
+    )
+    parser.add_argument(
+        "--require-vector-results",
+        action="store_true",
+        help="fail if no result includes embedding scores (implies --enable-embeddings)",
+    )
+    parser.add_argument(
+        "--require-reranker",
+        action="store_true",
+        help="fail if reranker scores do not differ from fusion scores",
+    )
+    parser.add_argument(
+        "--skip-assert-markdown",
+        action="store_true",
+        help="skip verifying that markdown export works for the first result",
+    )
     return parser
 
 
@@ -146,13 +168,23 @@ async def smoketest(
     assert_year: bool,
     assert_category: bool,
     assert_journal: bool,
+    assert_markdown: bool,
+    enable_embeddings: bool,
+    require_vector_results: bool,
+    require_reranker: bool,
 ) -> None:
     category_list = list(categories) if categories else None
     journal_list = [entry for entry in (journals or []) if entry]
     cfg = QueryConfigurationPubMed(
         refine_query=False,          # avoid the local refine service
-        abstract_vector_weight=0.0,  # skip vector searches if embeddings not available
-        introduction_vector_weight=0.0,
+        abstract_vector_weight=(
+            QueryConfigurationPubMed.model_fields["abstract_vector_weight"].default
+            if enable_embeddings else 0.0
+        ),
+        introduction_vector_weight=(
+            QueryConfigurationPubMed.model_fields["introduction_vector_weight"].default
+            if enable_embeddings else 0.0
+        ),
         categories=category_list,
         journal=journal_list or None,
         date_range_start=resolve_year(
@@ -170,7 +202,8 @@ async def smoketest(
         f"topic={topic!r}, max_results={max_results}, "
         f"categories={cfg.categories}, journal={cfg.journal}, "
         f"date_range=({cfg.date_range_start}, {cfg.date_range_end}), "
-        f"refresh={cfg.refresh}"
+        f"refresh={cfg.refresh}, embeddings_enabled={enable_embeddings}, "
+        f"require_reranker={require_reranker}"
     )
 
     if verbosity:
@@ -306,7 +339,8 @@ async def smoketest(
         print(f"❌ Article detail lookup returned no data for id={sample_id}")
         raise SystemExit(1)
 
-    detail_title = article_detail.get("title") or "<missing title>"
+    raw_title = article_detail.get("title")
+    detail_title = raw_title or "<missing title>"
     detail_journal = article_detail.get("journal") or "<missing journal>"
     detail_authors = article_detail.get("authors") or []
     if assert_journal and journal_list:
@@ -323,6 +357,68 @@ async def smoketest(
         f"authors={len(detail_authors)}"
     )
 
+    if assert_markdown:
+        try:
+            markdown_blob = await get_article_markdown_by_id(sample_id)
+        except Exception as exc:
+            print(f"❌ Markdown lookup failed for id={sample_id}: {exc}")
+            raise SystemExit(1) from exc
+
+        if not markdown_blob or not markdown_blob.strip():
+            print(f"❌ Markdown lookup returned empty output for id={sample_id}")
+            raise SystemExit(1)
+
+        title_snippet = (raw_title or "").strip()[:40]
+        if title_snippet and title_snippet not in markdown_blob:
+            print(
+                f"❌ Markdown output missing expected title snippet for id={sample_id}"
+            )
+            raise SystemExit(1)
+
+        print(
+            f"✅ Markdown lookup assertion passed for {topic!r}: id={sample_id} "
+            f"output={len(markdown_blob)} characters"
+        )
+    else:
+        print("⚠️  Markdown assertion skipped by flag.")
+
+    if require_vector_results:
+        vector_hits = [
+            row for row in results
+            if (
+                row.get("abstract_vector_distance") not in (None, MAX_DISTANCE)
+                or row.get("introduction_vector_distance") not in (None, MAX_DISTANCE)
+                or (row.get("abstract_vector_similarity") or 0) > 0
+                or (row.get("introduction_vector_similarity") or 0) > 0
+            )
+        ]
+        if not vector_hits:
+            print(
+                "❌ Vector assertion failed: no results populated embedding metrics. "
+                "Confirm the embedding backend is available and --enable-embeddings is set."
+            )
+            raise SystemExit(1)
+        print(
+            f"✅ Vector assertion passed: {len(vector_hits)} result(s) include embedding scores."
+        )
+
+    if require_reranker:
+        rerank_span = [
+            row for row in results
+            if row.get("rank_score") is not None
+            and row.get("fusion_score") is not None
+            and abs((row["rank_score"] or 0) - (row["fusion_score"] or 0)) > 1e-6
+        ]
+        if not rerank_span:
+            print(
+                "❌ Reranker assertion failed: no results show rank scores differing from fusion scores. "
+                "Ensure the reranker service is reachable or omit --require-reranker."
+            )
+            raise SystemExit(1)
+        print(
+            f"✅ Reranker assertion passed: {len(rerank_span)} result(s) updated by reranker."
+        )
+
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
@@ -333,6 +429,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     assert_year = not args.skip_assert_year
     assert_category = not args.skip_assert_category
     assert_journal = not args.skip_assert_journal
+    assert_markdown = not args.skip_assert_markdown
+    enable_embeddings = args.enable_embeddings or args.require_vector_results
+    require_vector_results = args.require_vector_results
+    require_reranker = args.require_reranker
     try:
         asyncio.run(
             smoketest(
@@ -347,6 +447,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 assert_year=assert_year,
                 assert_category=assert_category,
                 assert_journal=assert_journal,
+                assert_markdown=assert_markdown,
+                enable_embeddings=enable_embeddings,
+                require_vector_results=require_vector_results,
+                require_reranker=require_reranker,
             )
         )
     except KeyboardInterrupt:
