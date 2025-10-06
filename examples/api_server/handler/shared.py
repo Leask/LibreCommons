@@ -41,7 +41,7 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
 
 def unaccent(text: str) -> str:
     # NFD = Canonical Decomposition (把重音符拆出來)
-    nfkd_form = nfkd_form = unicodedata.normalize("NFD", text or "")
+    nfkd_form = unicodedata.normalize("NFD", text or "")
     # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
     return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
 
