@@ -1,5 +1,6 @@
 import aiohttp
 import asyncio
+import calendar
 import json
 from datetime import date, datetime
 from typing import Literal, Optional
@@ -35,7 +36,7 @@ PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
 PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
 PUBMED_CATEGORY_VIEW = "pubmed.mv_pubmed_article_categories"
-PUBMED_PUBDATE_VIEW = "pubmed.mv_pubmed_article_pub_month"
+PUBMED_PUBDATE_VIEW = "pubmed.mv_pubmed_article_pub_date"
 PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
 PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
 PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
@@ -44,21 +45,21 @@ PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
 PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
 
 DEFAULT_DATE_RANGE_START = 0
-DEFAULT_DATE_RANGE_END = 999912
+DEFAULT_DATE_RANGE_END = 0
 
 MAX_REFERENCE_COUNT = 200
 SCORING_YEAR_RANGE = 5
 MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
-MAX_DATE_RANGE = 999912
+MAX_DATE_RANGE = 99991231
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.2
 INTRODUCTION_BM25_WEIGHT = 0.1
 ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
-CACHE_VERSION = "1.0.5"
+CACHE_VERSION = "1.0.7"
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -147,14 +148,29 @@ def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
 def build_pubmed_filter_sql(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_start: int = DEFAULT_DATE_RANGE_START,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple[str, list]:
     filters: list[str] = []
     values: list = []
 
-    filters.append("COALESCE(md.pub_date_year_month, 0) BETWEEN %s AND %s")
-    values.extend([date_range_start, date_range_end])
+    start_date = range_value_to_date(date_range_start)
+    end_date = range_value_to_date(date_range_end)
+    if start_date or end_date:
+        if start_date and end_date and start_date > end_date:
+            raise ValueError("date_range_start must be less than or equal to date_range_end")
+        filters.append(
+            "COALESCE(md.pub_date_last_day, DATE '9999-12-31') >= %s "
+            "AND COALESCE(md.pub_date_first_day, DATE '0001-01-01') <= %s"
+        )
+        values.extend([start_date or date.min, end_date or date.max])
+        requires_day_precision = any(
+            precision == "day" for precision in (date_range_start_precision, date_range_end_precision)
+        )
+        if requires_day_precision:
+            filters.append("COALESCE(md.date_day, 0) <> 0")
 
     normalized_categories = normalize_categories(categories)
     if normalized_categories:
@@ -176,13 +192,17 @@ def template_vector_search_pubmed_abstract(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
     )
     sql = f"""SELECT emb.article_id AS id,
         (emb.vector <-> %s::vector) AS abstract_vector_distance,
@@ -205,13 +225,17 @@ def template_vector_search_pubmed_introduction(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
     )
     sql = f"""SELECT emb.article_id AS id,
         (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance,
@@ -234,13 +258,17 @@ def template_bm25_search_pubmed_title(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
     )
     b = escape_bm25_query_simple(b)
     where_clauses = ["art.title @@@ %s", filter_sql]
@@ -262,13 +290,17 @@ def template_bm25_search_pubmed_abstract(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
     )
     b = escape_bm25_query_simple(b)
     where_clauses = ["abs.abstract_text @@@ %s", filter_sql]
@@ -291,13 +323,17 @@ def template_bm25_search_pubmed_introduction(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    date_range_end: int = DEFAULT_DATE_RANGE_END,
+    date_range_start_precision: Optional[str] = None,
+    date_range_end_precision: Optional[str] = None,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
     )
     b = escape_bm25_query_simple(b)
     where_clauses = ["intro.introduction_text @@@ %s", filter_sql]
@@ -339,8 +375,14 @@ def fetch_pubmed_article_info(
         COALESCE(ma.abstract_text, '') AS abstract,
         COALESCE(mi.introduction_text, '') AS introduction,
         COALESCE(mc.categories_flat, ARRAY[]::text[]) AS categories,
-        COALESCE((md.pub_date_year_month / 100)::int, 0) AS pub_date_year,
+        COALESCE(md.pub_date_year, 0) AS pub_date_year,
         COALESCE(md.pub_date_year_month, 0) AS pub_date_year_month,
+        COALESCE(md.pub_date_yyyymmdd, 0) AS pub_date_yyyymmdd,
+        md.pub_date_first_day,
+        md.pub_date_last_day,
+        md.pub_date_source,
+        md.date_month AS pub_date_month,
+        md.date_day AS pub_date_day,
         COALESCE(cnt.ref_cnt, 0) AS citation_count,
         COALESCE(journ.title, '') AS journal,
         COALESCE(auth.authors, ARRAY[]::text[]) AS authors
@@ -441,6 +483,10 @@ async def get_article_info_by_ids(
         else:
             r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/?term={r['id']}"
         r["categories"] = list(dict.fromkeys(r["categories"]))
+        for field in ("pub_date_first_day", "pub_date_last_day"):
+            value = r.get(field)
+            if isinstance(value, date):
+                r[field] = value.isoformat()
     return res
 
 
@@ -581,8 +627,8 @@ class QueryConfigurationPubMed(BaseModel):
     date_weight: float = DATE_WEIGHT
     categories: Optional[list[str]] = None
     journal: Optional[list[str]] = None
-    date_range_start: int = MIN_DATE_RANGE
-    date_range_end: int = MAX_DATE_RANGE
+    date_range_start: int = DEFAULT_DATE_RANGE_START
+    date_range_end: int = DEFAULT_DATE_RANGE_END
     refresh: bool = False
     model_config = ConfigDict(
         json_schema_extra={
@@ -597,8 +643,8 @@ class QueryConfigurationPubMed(BaseModel):
                 "date_weight": DATE_WEIGHT,
                 "categories": ["Diabetes", "Metabolism"],
                 "journal": ["The Lancet"],
-                "date_range_start": 201901,
-                "date_range_end": 202412,
+                "date_range_start": 20190101,
+                "date_range_end": 20241231,
                 "refresh": False,
             }
         }
@@ -637,32 +683,77 @@ def pack_resp_for_agent(res):
 
 def normalize_date_range(date_range, *, is_start: bool) -> int:
     """
-    Coerce a user-supplied date filter into a YYYYMM integer.
+    Coerce a user-supplied date filter into a YYYYMMDD integer.
 
     Accepts YYYY, YYYYMM, or YYYYMMDD strings/ints. Missing or placeholder
-    months (e.g. "00") collapse to the first month for range starts and the
-    last month for range ends. Day information is ignored for now because the
-    PubMed materialized view stores month-level granularity.
+    month/day values (e.g. "00") collapse to the earliest day for range starts
+    and the latest day for range ends so the resulting value can be treated as
+    a concrete date.
     """
     if date_range in (None, "", 0):
-        return MIN_DATE_RANGE if is_start else MAX_DATE_RANGE
+        return 0
     digits = re.sub(r"\D", "", str(date_range).strip())
     if len(digits) < 4:
         raise ValueError(f"Invalid date range value: {date_range}")
     if len(digits) > 8:
         digits = digits[:8]
-    year = digits[:4]
-    month_fragment = digits[4:]
+    year = int(digits[:4])
+    if year < 1 or year > 9999:
+        raise ValueError(f"Year out of range in date filter: {date_range}")
+    month_fragment = digits[4:6] if len(digits) >= 6 else ""
+    day_fragment = digits[6:8] if len(digits) == 8 else ""
+
     if not month_fragment:
-        month_str = "01" if is_start else "12"
+        month_val = 1 if is_start else 12
     else:
-        month_str = month_fragment[:2].rjust(2, "0")
-        if month_str == "00":
-            month_str = "01" if is_start else "12"
-    month_val = int(month_str)
+        raw_month = int(month_fragment)
+        if raw_month == 0:
+            month_val = 1 if is_start else 12
+        else:
+            month_val = raw_month
     if month_val < 1 or month_val > 12:
         raise ValueError(f"Month out of range in date filter: {date_range}")
-    return int(f"{year}{month_val:02d}")
+
+    last_day = calendar.monthrange(year, month_val)[1]
+    if not day_fragment:
+        day_val = 1 if is_start else last_day
+    else:
+        raw_day = int(day_fragment)
+        if raw_day == 0:
+            day_val = 1 if is_start else last_day
+        else:
+            day_val = min(raw_day, last_day)
+    if day_val < 1 or day_val > last_day:
+        raise ValueError(f"Day out of range in date filter: {date_range}")
+
+    return year * 10000 + month_val * 100 + day_val
+
+
+def range_value_to_date(range_value: int) -> Optional[date]:
+    if not range_value:
+        return None
+    digits = f"{int(range_value):08d}"
+    year = int(digits[:4])
+    month = int(digits[4:6])
+    day = int(digits[6:8])
+    return date(year, month, day)
+
+
+def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optional[str]:
+    if not range_value:
+        return None
+    digits = re.sub(r"\D", "", str(range_value).strip())
+    if len(digits) >= 8:
+        day_fragment = digits[6:8]
+        if day_fragment and day_fragment != "00":
+            return "day"
+    if len(digits) >= 6:
+        month_fragment = digits[4:6]
+        if month_fragment and month_fragment != "00":
+            return "month"
+    if len(digits) >= 4:
+        return "year"
+    return None
 
 
 def assert_id(id: str) -> str:
@@ -683,8 +774,9 @@ def get_sorting_meta(ids: list) -> tuple:
         return "", ()
     placeholders = ",".join(["%s"] * len(normalized_ids))
     sql = f"""SELECT article_id AS id,
-        COALESCE((pub_date_year_month / 100)::int, 0) AS pub_date_year,
-        COALESCE(pub_date_year_month, 0) AS pub_date_year_month
+        COALESCE(pub_date_year, 0) AS pub_date_year,
+        COALESCE(pub_date_year_month, 0) AS pub_date_year_month,
+        COALESCE(pub_date_yyyymmdd, 0) AS pub_date_yyyymmdd
         FROM {PUBMED_PUBDATE_VIEW}
         WHERE article_id IN ({placeholders})"""
     return sql, tuple(normalized_ids)
@@ -698,10 +790,14 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         print("🤖  Call from agent request.")
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
+    raw_date_range_start = config.date_range_start
+    raw_date_range_end = config.date_range_end
     if config.date_range_start:
         config.date_range_start = normalize_date_range(config.date_range_start, is_start=True)
     if config.date_range_end:
         config.date_range_end = normalize_date_range(config.date_range_end, is_start=False)
+    start_precision = get_date_range_precision(raw_date_range_start, is_start=True) if raw_date_range_start else None
+    end_precision = get_date_range_precision(raw_date_range_end, is_start=False) if raw_date_range_end else None
     query_cache_key = {
         "dataset": "pubmed",
         "query": topic,
@@ -766,6 +862,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         "journal": config.journal,
         "date_range_start": config.date_range_start,
         "date_range_end": config.date_range_end,
+        "date_range_start_precision": start_precision,
+        "date_range_end_precision": end_precision,
     }
     tasks = []
     if config.title_bm25_weight > 0 and tp_resp["keywords"]:
@@ -1235,8 +1333,8 @@ Args:
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
     - categories: List, items is string, categories to filter, e.g. ["Diabetes"].
     - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
-    - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
-    - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
+    - date_range_start: The start date (YYYY, YYYYMM, or YYYYMMDD) to filter the results. Missing components collapse to earliest possible day.
+    - date_range_end: The end date (YYYY, YYYYMM, or YYYYMMDD) to filter the results. Missing components collapse to latest possible day.
 
 Tip:
     - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.

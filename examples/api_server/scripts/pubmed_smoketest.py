@@ -10,7 +10,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from datetime import date
 from typing import Iterable, Optional
+
+DEFAULT_DAY_RANGE_TOPIC = "diabetes"
+DEFAULT_DAY_RANGE_START = 20220101
+DEFAULT_DAY_RANGE_END = 20220110
+DEFAULT_DAY_RANGE_MAX_RESULTS = 5
+DEFAULT_MONTH_RANGE_TOPIC = "type 2 diabetes"
+DEFAULT_MONTH_RANGE_START = 202201
+DEFAULT_MONTH_RANGE_END = 202201
+DEFAULT_MONTH_RANGE_MAX_RESULTS = 5
 
 try:
     from handler._pubmed import (
@@ -19,6 +29,7 @@ try:
         get_article_info_by_id,
         get_article_markdown_by_id,
         MAX_DISTANCE,
+        range_value_to_date,
     )
 except ModuleNotFoundError:
     print(
@@ -65,13 +76,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--date-start",
         type=int,
         default=2024,
-        help="restrict to publications on/after this year (inclusive) (default: %(default)s)",
+        help=(
+            "restrict to publications on/after this date (YYYY, YYYYMM, or YYYYMMDD; "
+            "use 0 to leave open, default: %(default)s)"
+        ),
     )
     parser.add_argument(
         "--date-end",
         type=int,
         default=2024,
-        help="restrict to publications on/before this year (inclusive) (default: %(default)s)",
+        help=(
+            "restrict to publications on/before this date (YYYY, YYYYMM, or YYYYMMDD; "
+            "use 0 to leave open, default: %(default)s)"
+        ),
     )
     parser.add_argument(
         "--keep-cache",
@@ -91,7 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-assert-year",
         action="store_true",
-        help="skip verifying that all results fall within the requested year range",
+        help="skip verifying that all results fall within the requested date range",
     )
     parser.add_argument(
         "--skip-assert-category",
@@ -123,6 +140,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip verifying that markdown export works for the first result",
     )
+    parser.add_argument(
+        "--skip-day-range-smoke",
+        action="store_true",
+        help="skip running the built-in day-level date range regression test",
+    )
+    parser.add_argument(
+        "--skip-month-range-smoke",
+        action="store_true",
+        help="skip running the built-in month-level date range regression test",
+    )
     return parser
 
 
@@ -152,8 +179,66 @@ def summarize_row(row: dict, index: int, verbose: int) -> str:
     return "\n".join(parts)
 
 
-def resolve_year(default_value: int, override: Optional[int]) -> int:
+def resolve_range_value(default_value: int, override: Optional[int]) -> int:
     return override if override is not None else default_value
+
+
+def determine_precision(raw_value: Optional[int]) -> Optional[str]:
+    if not raw_value:
+        return None
+    digits = "".join(ch for ch in str(raw_value) if ch.isdigit())
+    if len(digits) >= 8:
+        day_fragment = digits[6:8]
+        if day_fragment and day_fragment != "00":
+            return "day"
+    if len(digits) >= 6:
+        month_fragment = digits[4:6]
+        if month_fragment and month_fragment != "00":
+            return "month"
+    if len(digits) >= 4:
+        return "year"
+    return None
+
+
+def get_bound_info(
+    raw_value: Optional[int],
+    normalized_value: Optional[int],
+) -> tuple[Optional[int], Optional[date], Optional[str]]:
+    if not raw_value and not normalized_value:
+        return None, None, None
+    precision = determine_precision(raw_value)
+    normalized = normalized_value if normalized_value else None
+    bound_date: Optional[date] = None
+    if normalized:
+        try:
+            bound_date = range_value_to_date(normalized)
+        except Exception:
+            bound_date = None
+    return normalized, bound_date, precision
+
+
+def coerce_result_date(row: dict, key: str) -> Optional[date]:
+    value = row.get(key)
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def ensure_date(value: Optional[date], fallback: Optional[date]) -> Optional[date]:
+    return value if value is not None else fallback
+
+
+def format_date(value: Optional[date]) -> str:
+    if value is None:
+        return "<unknown>"
+    return value.isoformat()
 
 
 async def smoketest(
@@ -163,6 +248,8 @@ async def smoketest(
     journals: Optional[Iterable[str]],
     date_start: Optional[int],
     date_end: Optional[int],
+    raw_date_start: Optional[int],
+    raw_date_end: Optional[int],
     refresh: bool,
     verbosity: int,
     assert_year: bool,
@@ -172,7 +259,8 @@ async def smoketest(
     enable_embeddings: bool,
     require_vector_results: bool,
     require_reranker: bool,
-) -> None:
+    label: str,
+) -> dict:
     category_list = list(categories) if categories else None
     journal_list = [entry for entry in (journals or []) if entry]
     cfg = QueryConfigurationPubMed(
@@ -187,19 +275,22 @@ async def smoketest(
         ),
         categories=category_list,
         journal=journal_list or None,
-        date_range_start=resolve_year(
+        date_range_start=resolve_range_value(
             QueryConfigurationPubMed.model_fields["date_range_start"].default,
             date_start,
         ),
-        date_range_end=resolve_year(
+        date_range_end=resolve_range_value(
             QueryConfigurationPubMed.model_fields["date_range_end"].default,
             date_end,
         ),
         refresh=refresh,
     )
 
+    raw_start_value = raw_date_start if raw_date_start is not None else date_start
+    raw_end_value = raw_date_end if raw_date_end is not None else date_end
+
     query_summary = (
-        f"topic={topic!r}, max_results={max_results}, "
+        f"label={label!r}, topic={topic!r}, max_results={max_results}, "
         f"categories={cfg.categories}, journal={cfg.journal}, "
         f"date_range=({cfg.date_range_start}, {cfg.date_range_end}), "
         f"refresh={cfg.refresh}, embeddings_enabled={enable_embeddings}, "
@@ -224,7 +315,7 @@ async def smoketest(
 
     if not results:
         print("⚠️  No results returned by the handler.")
-        return
+        return {"label": label, "status": "skipped", "reason": "no results"}
 
     print("=== Search Results (Query Pipeline) ===")
     print(f"Query topic: {topic!r}")
@@ -234,38 +325,105 @@ async def smoketest(
         print()
 
     failures = False
-
-    expected_start = cfg.date_range_start
-    expected_end = cfg.date_range_end
+    normalized_start, start_date_obj, start_precision = get_bound_info(
+        raw_start_value, cfg.date_range_start
+    )
+    normalized_end, end_date_obj, end_precision = get_bound_info(
+        raw_end_value, cfg.date_range_end
+    )
 
     print("=== Assertions ===")
     if assert_year:
-        outside = [
-            row for row in results
-            if row.get("pub_date_year") is None
-            or row["pub_date_year"] < expected_start
-            or row["pub_date_year"] > expected_end
-        ]
-        if outside:
-            failures = True
-            print(
-                f"❌ Year range assertion failed for {topic!r}: {len(outside)} result(s) outside "
-                f"{expected_start}-{expected_end}."
-            )
-            for row in outside:
-                print(
-                    f"   - id={row.get('id')} year={row.get('pub_date_year')} "
-                    f"title={row.get('title', '<untitled>')}"
-                )
+        if not normalized_start and not normalized_end:
+            print("⚠️  Date-range assertion skipped: no date filters were supplied.")
         else:
-            print(
-                f"✅ Year range assertion passed for {topic!r}: all {len(results)} result(s) within "
-                f"{expected_start}-{expected_end}."
-            )
-            sample = results[0]
-            print(
-                f"   e.g. id={sample.get('id')} pub_date_year={sample.get('pub_date_year')}"
-            )
+            range_failures = []
+            missing_bounds = []
+            missing_day_precision = []
+            day_precision_required = any(precision == "day" for precision in (start_precision, end_precision))
+            for row in results:
+                first_day = coerce_result_date(row, "pub_date_first_day")
+                last_day = coerce_result_date(row, "pub_date_last_day")
+                row_year = row.get("pub_date_year")
+                if row_year and (first_day is None or last_day is None):
+                    try:
+                        fallback_first = date(row_year, 1, 1)
+                        fallback_last = date(row_year, 12, 31)
+                    except ValueError:
+                        fallback_first = fallback_last = None
+                    first_day = ensure_date(first_day, fallback_first)
+                    last_day = ensure_date(last_day, fallback_last)
+                if first_day is None or last_day is None:
+                    missing_bounds.append(row)
+                    continue
+
+                if start_date_obj and last_day < start_date_obj:
+                    range_failures.append((row, first_day, last_day))
+                    continue
+                if end_date_obj and first_day > end_date_obj:
+                    range_failures.append((row, first_day, last_day))
+                    continue
+
+                if start_precision == "day" and start_date_obj and first_day < start_date_obj:
+                    range_failures.append((row, first_day, last_day))
+                    continue
+                if end_precision == "day" and end_date_obj and last_day > end_date_obj:
+                    range_failures.append((row, first_day, last_day))
+                    continue
+
+                raw_day_value = row.get("pub_date_day")
+                try:
+                    normalized_day_value = int(raw_day_value)
+                except (TypeError, ValueError):
+                    normalized_day_value = 0
+                if day_precision_required and normalized_day_value == 0:
+                    missing_day_precision.append(row)
+
+            if range_failures or missing_bounds or missing_day_precision:
+                failures = True
+                if range_failures:
+                    print(
+                        f"❌ Date range assertion failed: {len(range_failures)} result(s) fall outside the requested interval."
+                    )
+                    for row, first_day, last_day in range_failures[:5]:
+                        print(
+                            f"   - id={row.get('id')} span=({format_date(first_day)}..{format_date(last_day)}) "
+                            f"title={row.get('title', '<untitled>')[:60]}"
+                        )
+                if missing_bounds:
+                    print(
+                        f"❌ Date range assertion failed: {len(missing_bounds)} result(s) missing normalized date bounds."
+                    )
+                    for row in missing_bounds[:5]:
+                        print(
+                            f"   - id={row.get('id')} pub_date_year={row.get('pub_date_year')} "
+                            f"raw_first={row.get('pub_date_first_day')} raw_last={row.get('pub_date_last_day')}"
+                        )
+                if missing_day_precision:
+                    print(
+                        f"❌ Date range assertion failed: {len(missing_day_precision)} result(s) lack day precision "
+                        "despite day-level filters."
+                    )
+                    for row in missing_day_precision[:5]:
+                        print(
+                            f"   - id={row.get('id')} date_day={row.get('pub_date_day')} "
+                            f"span=({row.get('pub_date_first_day')}, {row.get('pub_date_last_day')})"
+                        )
+            else:
+                print(
+                    "✅ Date range assertion passed: all results respect the requested interval "
+                    f"({format_date(start_date_obj)} .. {format_date(end_date_obj)})"
+                )
+                sample = results[0]
+                first_day = coerce_result_date(sample, "pub_date_first_day")
+                print(
+                    f"   e.g. id={sample.get('id')} span=({format_date(first_day)}.."
+                    f"{format_date(coerce_result_date(sample, 'pub_date_last_day'))})"
+                )
+        # Legacy compatibility: also surface the set of years returned.
+        years = {row.get("pub_date_year") for row in results if row.get("pub_date_year") is not None}
+        if years:
+            print(f"   Result years observed: {sorted(years)}")
 
     if assert_category:
         if category_list:
@@ -419,6 +577,79 @@ async def smoketest(
             f"✅ Reranker assertion passed: {len(rerank_span)} result(s) updated by reranker."
         )
 
+    return {
+        "label": label,
+        "status": "passed",
+        "result_count": len(results),
+        "topic": topic,
+        "date_range": (cfg.date_range_start, cfg.date_range_end),
+    }
+
+async def run_day_range_regression(
+    refresh: bool,
+    verbosity: int,
+    assert_year: bool,
+    assert_markdown: bool,
+    enable_embeddings: bool,
+) -> dict:
+    print(
+        "\n\n=== Running default day-range regression ==="
+        f"\n  topic={DEFAULT_DAY_RANGE_TOPIC!r}, date_range=({DEFAULT_DAY_RANGE_START}, {DEFAULT_DAY_RANGE_END})\n"
+    )
+    return await smoketest(
+        topic=DEFAULT_DAY_RANGE_TOPIC,
+        max_results=DEFAULT_DAY_RANGE_MAX_RESULTS,
+        categories=None,
+        journals=None,
+        date_start=DEFAULT_DAY_RANGE_START,
+        date_end=DEFAULT_DAY_RANGE_END,
+        raw_date_start=DEFAULT_DAY_RANGE_START,
+        raw_date_end=DEFAULT_DAY_RANGE_END,
+        refresh=refresh,
+        verbosity=verbosity,
+        assert_year=assert_year,
+        assert_category=False,
+        assert_journal=False,
+        assert_markdown=assert_markdown,
+        enable_embeddings=enable_embeddings,
+        require_vector_results=False,
+        require_reranker=False,
+        label="day-range regression",
+    )
+
+
+async def run_month_range_regression(
+    refresh: bool,
+    verbosity: int,
+    assert_year: bool,
+    assert_markdown: bool,
+    enable_embeddings: bool,
+) -> dict:
+    print(
+        "\n\n=== Running default month-range regression ==="
+        f"\n  topic={DEFAULT_MONTH_RANGE_TOPIC!r}, month_range=({DEFAULT_MONTH_RANGE_START}, {DEFAULT_MONTH_RANGE_END})\n"
+    )
+    return await smoketest(
+        topic=DEFAULT_MONTH_RANGE_TOPIC,
+        max_results=DEFAULT_MONTH_RANGE_MAX_RESULTS,
+        categories=None,
+        journals=None,
+        date_start=DEFAULT_MONTH_RANGE_START,
+        date_end=DEFAULT_MONTH_RANGE_END,
+        raw_date_start=DEFAULT_MONTH_RANGE_START,
+        raw_date_end=DEFAULT_MONTH_RANGE_END,
+        refresh=refresh,
+        verbosity=verbosity,
+        assert_year=assert_year,
+        assert_category=False,
+        assert_journal=False,
+        assert_markdown=assert_markdown,
+        enable_embeddings=enable_embeddings,
+        require_vector_results=False,
+        require_reranker=False,
+        label="month-range regression",
+    )
+
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
@@ -433,15 +664,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     enable_embeddings = args.enable_embeddings or args.require_vector_results
     require_vector_results = args.require_vector_results
     require_reranker = args.require_reranker
-    try:
-        asyncio.run(
-            smoketest(
+
+    async def runner() -> list[dict]:
+        summaries: list[dict] = []
+        summaries.append(
+            await smoketest(
                 topic=args.topic,
                 max_results=args.max_results,
                 categories=categories,
                 journals=journals,
                 date_start=args.date_start,
                 date_end=args.date_end,
+                raw_date_start=args.date_start,
+                raw_date_end=args.date_end,
                 refresh=not args.keep_cache,
                 verbosity=args.verbose,
                 assert_year=assert_year,
@@ -451,10 +686,50 @@ def main(argv: Optional[list[str]] = None) -> int:
                 enable_embeddings=enable_embeddings,
                 require_vector_results=require_vector_results,
                 require_reranker=require_reranker,
+                label="primary query",
             )
         )
+
+        if assert_year and not args.skip_day_range_smoke:
+            summaries.append(
+                await run_day_range_regression(
+                    refresh=not args.keep_cache,
+                    verbosity=args.verbose,
+                    assert_year=assert_year,
+                    assert_markdown=assert_markdown,
+                    enable_embeddings=enable_embeddings,
+                )
+            )
+        if assert_year and not args.skip_month_range_smoke:
+            summaries.append(
+                await run_month_range_regression(
+                    refresh=not args.keep_cache,
+                    verbosity=args.verbose,
+                    assert_year=assert_year,
+                    assert_markdown=assert_markdown,
+                    enable_embeddings=enable_embeddings,
+                )
+            )
+
+        return summaries
+
+    try:
+        summaries = asyncio.run(runner())
     except KeyboardInterrupt:
         return 130
+    if summaries:
+        print("\n=== Smoketest Summary ===")
+        for entry in summaries:
+            status = entry.get("status", "unknown").upper()
+            label = entry.get("label", "<unnamed>")
+            note = ""
+            if status == "PASSED":
+                note = f"(results={entry.get('result_count')})"
+            elif status == "SKIPPED":
+                reason = entry.get("reason", "")
+                note = f"(reason={reason})" if reason else ""
+            print(f"[{status}] {label} {note}")
+        print()
     return 0
 
 
