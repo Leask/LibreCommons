@@ -63,6 +63,7 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
+
 def get_system_instruction() -> str:
     return f"""
 You are a PubMed literature search assistant. Stay focused on information derived from PubMed-indexed biomedical articles.
@@ -153,7 +154,8 @@ def build_pubmed_filter_sql(
     filters: list[str] = []
     values: list = []
 
-    filters.append("COALESCE((md.pub_date_year_month / 100)::int, 0) BETWEEN %s AND %s")
+    filters.append(
+        "COALESCE((md.pub_date_year_month / 100)::int, 0) BETWEEN %s AND %s")
     values.extend([date_range_start, date_range_end])
 
     normalized_categories = normalize_categories(categories)
@@ -163,7 +165,8 @@ def build_pubmed_filter_sql(
 
     journals = assert_journal(journal)
     if journals:
-        filters.append("(" + " OR ".join(["COALESCE(journ.title, '') ILIKE %s" for _ in journals]) + ")")
+        filters.append(
+            "(" + " OR ".join(["COALESCE(journ.title, '') ILIKE %s" for _ in journals]) + ")")
         values.extend([f"%{name}%" for name in journals])
 
     filter_sql = " AND ".join(filters) if filters else "TRUE"
@@ -253,6 +256,8 @@ def template_bm25_search_pubmed_title(
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
         WHERE {' AND '.join(where_clauses)}
         ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+    # print('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>')
+    # print(sql, tuple(values))
     return sql, tuple(values)
 
 
@@ -315,7 +320,8 @@ def template_bm25_search_pubmed_introduction(
 
 def fetch_pubmed_article_info(
     ids: list,
-    id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["article_id", "pmid",
+                     "pmcid", "doi", "uuid"] = "article_id",
 ) -> tuple:
     if not ids:
         raise ValueError("ids must not be empty")
@@ -383,8 +389,9 @@ def get_pub_date_score(pub_date_year: Optional[int]):
     min_pub_year = start_date.year
     max_pub_year = today.year
     return max(0, min(1,
-        (pub_date_year - min_pub_year) / (max_pub_year - min_pub_year)
-    ))
+                      (pub_date_year - min_pub_year) /
+                      (max_pub_year - min_pub_year)
+                      ))
 
 
 def fusion_sort_key(
@@ -399,13 +406,17 @@ def fusion_sort_key(
     title_bm25_score = result.get("title_bm25_score") or 0
     abstract_bm25_score = result.get("abstract_bm25_score") or 0
     introduction_bm25_score = result.get("introduction_bm25_score") or 0
-    abstract_vector_distance = result.get("abstract_vector_distance") if result.get("abstract_vector_distance") is not None else MAX_DISTANCE
-    introduction_vector_distance = result.get("introduction_vector_distance") if result.get("introduction_vector_distance") is not None else MAX_DISTANCE
+    abstract_vector_distance = result.get("abstract_vector_distance") if result.get(
+        "abstract_vector_distance") is not None else MAX_DISTANCE
+    introduction_vector_distance = result.get("introduction_vector_distance") if result.get(
+        "introduction_vector_distance") is not None else MAX_DISTANCE
     normalized_title_bm25_score = title_bm25_score / MAX_SCORE
     normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
     normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_abstract_vector_distance = 1 - (abstract_vector_distance / MAX_DISTANCE)
-    normalized_introduction_vector_distance = 1 - (introduction_vector_distance / MAX_DISTANCE)
+    normalized_abstract_vector_distance = 1 - \
+        (abstract_vector_distance / MAX_DISTANCE)
+    normalized_introduction_vector_distance = 1 - \
+        (introduction_vector_distance / MAX_DISTANCE)
     fusion_score = (
         title_bm25_weight * normalized_title_bm25_score
         + abstract_bm25_weight * normalized_abstract_bm25_score
@@ -419,7 +430,8 @@ def fusion_sort_key(
 
 async def get_article_info_by_ids(
     ids: list,
-    id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["article_id", "pmid",
+                     "pmcid", "doi", "uuid"] = "article_id",
 ):
     sql, values = fetch_pubmed_article_info(ids, id_type)
     res = execute_query(sql, values)
@@ -446,7 +458,8 @@ async def get_article_info_by_ids(
 
 async def get_article_info_by_id(
     id_value: str,
-    id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["article_id", "pmid",
+                     "pmcid", "doi", "uuid"] = "article_id",
 ):
     res = await get_article_info_by_ids([id_value], id_type)
     return res[0] if res else None
@@ -531,12 +544,15 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
             assembled.append(f"**Categories:** {formatted_categories}")
 
     has_abstract_section = bool((article.get("abstract") or "").strip())
-    has_introduction_section = bool((article.get("introduction") or "").strip())
+    has_introduction_section = bool(
+        (article.get("introduction") or "").strip())
 
     body_sections: list[str] = []
     for section in sections:
-        section_title = (section.get("section_title") or section.get("title") or "").strip()
-        section_text = (section.get("section_text") or section.get("text") or "").strip()
+        section_title = (section.get("section_title")
+                         or section.get("title") or "").strip()
+        section_text = (section.get("section_text")
+                        or section.get("text") or "").strip()
         if not section_text:
             continue
         normalized_title = section_title.lower()
@@ -606,7 +622,8 @@ class QueryConfigurationPubMed(BaseModel):
 
 
 def pack_max_score(values):
-    numeric_values = [value for value in values if isinstance(value, (int, float))]
+    numeric_values = [
+        value for value in values if isinstance(value, (int, float))]
     if not numeric_values:
         return "N/A"
     return f"{max(numeric_values):.4f}"
@@ -704,7 +721,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         query_cache = execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
-            cache_payload = [ensure_identifier(dict(row)) for row in (query_cache[0]["result"] or [])]
+            cache_payload = [ensure_identifier(dict(row)) for row in (
+                query_cache[0]["result"] or [])]
             if debug:
                 print("[DEBUG] Cached payload:")
                 print(json.dumps(cache_payload, indent=2))
@@ -720,14 +738,16 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             "keywords": topic.get("keywords", []),
         }
     if not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', ' ').replace('{', ' ').replace('}', ' ').strip()
+        topic = json.dumps(topic).replace('"', ' ').replace(
+            '{', ' ').replace('}', ' ').strip()
     if not tp_resp:
         tp_resp = {"sentences": [topic], "keywords": [topic]}
         if config.refine_query:
             print("> Refining query...")
             try:
                 refined_resp = await refine_query(topic)
-                assert isinstance(refined_resp, dict) and "sentences" in refined_resp and "keywords" in refined_resp
+                assert isinstance(
+                    refined_resp, dict) and "sentences" in refined_resp and "keywords" in refined_resp
                 tp_resp = refined_resp
             except Exception as exc:
                 print(f"Error refining query: {exc}")
@@ -846,7 +866,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         new_merged_results = {}
         for key in merged_results:
             if key in filtered_map:
-                new_merged_results[key] = {**merged_results[key], **filtered_map[key]}
+                new_merged_results[key] = {
+                    **merged_results[key], **filtered_map[key]}
         merged_results = new_merged_results
 
     enriched_results = merged_results.values()
@@ -863,8 +884,10 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 date_weight=config.date_weight,
             )
         # Pre-sort by fusion score
-        enriched_results = sorted(enriched_results, key=lambda x: x["fusion_score"], reverse=True)
-        enriched_results = enriched_results[: min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
+        enriched_results = sorted(
+            enriched_results, key=lambda x: x["fusion_score"], reverse=True)
+        enriched_results = enriched_results[: min(
+            MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
         articles_res = await get_article_info_by_ids([
             row["id"] for row in enriched_results
@@ -895,24 +918,30 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     if not rerank_success:
         for row in enriched_results:
             row["rank_score"] = row["fusion_score"]
-    final_results = sorted(enriched_results, key=lambda x: x["rank_score"], reverse=True)
+    final_results = sorted(
+        enriched_results, key=lambda x: x["rank_score"], reverse=True)
     final_results = final_results[: max_results]
     if final_results:
         print("Final Results:")
         print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'REF':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<40}   {'URL':<45}")
         print("-" * 200)
         for row in final_results:
-            distance = pack_max_score((row.get("abstract_vector_distance"), row.get("introduction_vector_distance")))
-            bm25_score = pack_max_score((row.get("title_bm25_score"), row.get("abstract_bm25_score"), row.get("introduction_bm25_score")))
+            distance = pack_max_score(
+                (row.get("abstract_vector_distance"), row.get("introduction_vector_distance")))
+            bm25_score = pack_max_score((row.get("title_bm25_score"), row.get(
+                "abstract_bm25_score"), row.get("introduction_bm25_score")))
             reference_score = pack_max_score((row.get("citation_score"),))
             date_score = pack_max_score((row.get("date_score"),))
             fusion_score = pack_max_score((row.get("fusion_score"),))
             rank_score = pack_max_score((row.get("rank_score"),))
-            title = f"{row['title'][:37]}..." if len(row["title"]) >= 40 else row["title"]
-            url = f"{row['url'][:42]}..." if len(row["url"]) >= 45 else row["url"]
+            title = f"{row['title'][:37]}..." if len(
+                row["title"]) >= 40 else row["title"]
+            url = f"{row['url'][:42]}..." if len(
+                row["url"]) >= 45 else row["url"]
             print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
         print("🔍 Update query cache for: ", query_cache_key)
-        cache_payload = [ensure_identifier(row.copy()) for row in final_results]
+        cache_payload = [ensure_identifier(row.copy())
+                         for row in final_results]
         if debug:
             print("[DEBUG] Final results payload:")
             print(json.dumps(final_results, indent=2))
@@ -921,7 +950,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         # # Clean up, Avoid using internally generated AI data to train AI models.
         # for row in final_results:
         #     del row['id']
-        cache_sql, cache_values = upsert_query_cache(query_cache_key, cache_payload)
+        cache_sql, cache_values = upsert_query_cache(
+            query_cache_key, cache_payload)
         try:
             execute_query(cache_sql, cache_values)
         except Exception as exc:
@@ -929,9 +959,11 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     else:
         final_results = []
     if agent_request:
-        final_results = pack_resp_for_agent([ensure_identifier(row.copy()) for row in final_results])
+        final_results = pack_resp_for_agent(
+            [ensure_identifier(row.copy()) for row in final_results])
     else:
-        final_results = [ensure_identifier(row.copy()) for row in final_results]
+        final_results = [ensure_identifier(row.copy())
+                         for row in final_results]
     return final_results
 
 
@@ -1072,7 +1104,8 @@ class PubMedAgent:
                 )
                 yield result
             return
-        error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+        error_result = [
+            {"data": {"error": "No valid input data found"}, "kind": "data"}]
         yield error_result
 
 
@@ -1137,7 +1170,8 @@ class PubMedAgentExecutor(AgentExecutor):
                     task_id=task_id,
                     context_id=context_id,
                 )
-            final_status = TaskStatus(state=TaskState.completed, message=final_message)
+            final_status = TaskStatus(
+                state=TaskState.completed, message=final_message)
             final_event = TaskStatusUpdateEvent(
                 task_id=task_id,
                 context_id=context_id,
@@ -1179,19 +1213,19 @@ class PubMedAgentExecutor(AgentExecutor):
 
 
 async def query_pubmed_tool(
-    topic_descriptions: Optional[list[str]] = None,
-    topic_keywords: Optional[list[str]] = None,
-    max_results: int = MAX_RESULTS,
-    title_bm25_weight: float = TITLE_BM25_WEIGHT,
-    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
-    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
-    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
-    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
-    date_weight: float = DATE_WEIGHT,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE):
+        topic_descriptions: Optional[list[str]] = None,
+        topic_keywords: Optional[list[str]] = None,
+        max_results: int = MAX_RESULTS,
+        title_bm25_weight: float = TITLE_BM25_WEIGHT,
+        abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
+        introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
+        abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
+        introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
+        date_weight: float = DATE_WEIGHT,
+        categories: Optional[list[str]] = None,
+        journal: Optional[list[str]] = None,
+        date_range_start: int = MIN_DATE_RANGE,
+        date_range_end: int = MAX_DATE_RANGE):
     f"""
 Query PubMed articles by related `topic_descriptions` and `topic_keywords`.
 
