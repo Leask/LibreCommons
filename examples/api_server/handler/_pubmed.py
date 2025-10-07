@@ -44,14 +44,14 @@ PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
 PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
 
 DEFAULT_DATE_RANGE_START = 0
-DEFAULT_DATE_RANGE_END = 9999
+DEFAULT_DATE_RANGE_END = 999912
 
 MAX_REFERENCE_COUNT = 200
 SCORING_YEAR_RANGE = 5
 MAX_RERANK_INPUT_LEN = 50
 MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
-MAX_DATE_RANGE = 9999
+MAX_DATE_RANGE = 999912
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.2
 INTRODUCTION_BM25_WEIGHT = 0.1
@@ -153,7 +153,7 @@ def build_pubmed_filter_sql(
     filters: list[str] = []
     values: list = []
 
-    filters.append("COALESCE((md.pub_date_year_month / 100)::int, 0) BETWEEN %s AND %s")
+    filters.append("COALESCE(md.pub_date_year_month, 0) BETWEEN %s AND %s")
     values.extend([date_range_start, date_range_end])
 
     normalized_categories = normalize_categories(categories)
@@ -635,11 +635,34 @@ def pack_resp_for_agent(res):
     return res
 
 
-def fix_date_range(date_range) -> int:
-    date_range = str(date_range)
-    if len(date_range) > 4:
-        date_range = date_range[:4]
-    return int(date_range)
+def normalize_date_range(date_range, *, is_start: bool) -> int:
+    """
+    Coerce a user-supplied date filter into a YYYYMM integer.
+
+    Accepts YYYY, YYYYMM, or YYYYMMDD strings/ints. Missing or placeholder
+    months (e.g. "00") collapse to the first month for range starts and the
+    last month for range ends. Day information is ignored for now because the
+    PubMed materialized view stores month-level granularity.
+    """
+    if date_range in (None, "", 0):
+        return MIN_DATE_RANGE if is_start else MAX_DATE_RANGE
+    digits = re.sub(r"\D", "", str(date_range).strip())
+    if len(digits) < 4:
+        raise ValueError(f"Invalid date range value: {date_range}")
+    if len(digits) > 8:
+        digits = digits[:8]
+    year = digits[:4]
+    month_fragment = digits[4:]
+    if not month_fragment:
+        month_str = "01" if is_start else "12"
+    else:
+        month_str = month_fragment[:2].rjust(2, "0")
+        if month_str == "00":
+            month_str = "01" if is_start else "12"
+    month_val = int(month_str)
+    if month_val < 1 or month_val > 12:
+        raise ValueError(f"Month out of range in date filter: {date_range}")
+    return int(f"{year}{month_val:02d}")
 
 
 def assert_id(id: str) -> str:
@@ -676,9 +699,9 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
     if config.date_range_start:
-        config.date_range_start = fix_date_range(config.date_range_start)
+        config.date_range_start = normalize_date_range(config.date_range_start, is_start=True)
     if config.date_range_end:
-        config.date_range_end = fix_date_range(config.date_range_end)
+        config.date_range_end = normalize_date_range(config.date_range_end, is_start=False)
     query_cache_key = {
         "dataset": "pubmed",
         "query": topic,
