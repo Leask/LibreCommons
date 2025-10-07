@@ -21,7 +21,7 @@ echo '{
     "date_range_end": 202505
   },
   "query": "cuda"
-}' | http POST http://127.0.0.1:8081/api/v1/arxiv/query
+}' | http POST http://127.0.0.1:8080/api/v1/arxiv/query
 
 echo '{
   "max_results": 10,
@@ -40,9 +40,9 @@ echo '{
     "date_range_end": 202412
   },
   "query": "latest GLP-1 receptor agonist studies"
-}' | http POST http://127.0.0.1:8081/api/v1/pubmed/query
+}' | http POST http://127.0.0.1:8080/api/v1/pubmed/query
 
-
+# Example: query against remote deployment
 # echo '{
 #   "max_results": 20,
 #   "options": {
@@ -51,9 +51,7 @@ echo '{
 #     "rerank": true,
 #     "search_type": "all",
 #     "vector_weight": 0.9,
-#     "categories": [
-#       "cs.LG"
-#     ],
+#     "categories": ["cs.LG"],
 #     "date_range_start": 202405,
 #     "date_range_end": 202505
 #   },

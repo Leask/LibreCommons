@@ -316,6 +316,9 @@ class SearchPubMedResultItem(BaseModel):
     categories: List[str]
     pub_date_year: int
     citation_count: Union[int, None]
+    journal: Union[str, None] = None
+    authors: List[str] = []
+    article_id: Union[str, None] = None
     url: Union[str, None] = None
     cite_as_url: Union[str, None] = None
     title_bm25_score: Union[float, None] = None

@@ -62,7 +62,7 @@ The server is configured using environment variables. A template file `.env.exam
 
     # Port for the API Server
     API_SERVER_PORT=8080
-    # Port for the SSE MCP Server
+    # Port for the arXiv MCP Server (SSE)
     API_MCP_SERVER_PORT=8081
     # Port for the arXiv A2A server (streaming agent)
     API_A2A_SERVER_PORT=8082

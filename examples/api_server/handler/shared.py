@@ -35,14 +35,13 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
         async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/siglip2/encode_image", data=form_data) as response:
             if response.status == 200:
                 return await response.json()
-            else:
-                print(f"Error encoding image {uploaded_file.filename}: {response.status} {await response.text()}")
-                return []
+            print(f"Error encoding image {uploaded_file.filename}: {response.status} {await response.text()}")
+    return []
 
 
 def unaccent(text: str) -> str:
     # NFD = Canonical Decomposition (把重音符拆出來)
-    nfkd_form = unicodedata.normalize("NFD", text)
+    nfkd_form = unicodedata.normalize("NFD", text or "")
     # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
     return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
 
@@ -71,17 +70,13 @@ def parse_request(context: RequestContext):
 
     # Check if this is a streaming request by examining configuration
     config = context.configuration
-    streaming_modes = ['text/stream', 'application/stream', 'text/plain+stream']
-
+    streaming_modes = ["text/stream", "application/stream", "text/plain+stream"]
     is_streaming = (
-        config and config.accepted_output_modes and any(
-            mode in config.accepted_output_modes for mode in streaming_modes
-        )
-    ) or (not config.blocking if (
-        config and config.blocking is not None
-    ) else False)
+        config
+        and config.accepted_output_modes
+        and any(mode in config.accepted_output_modes for mode in streaming_modes)
+    ) or (not config.blocking if (config and config.blocking is not None) else False)
 
-    # Also check metadata for streaming hints
     metadata = context.metadata
     if metadata and 'streaming' in metadata:
         is_streaming = metadata.get('streaming', False)
@@ -120,13 +115,12 @@ def parse_request(context: RequestContext):
         gemini_token = env_token
 
 
-    # Print user parts for debugging consistency with previous behavior
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
     for part in context.message.parts:
         if part.root.kind == "data":
             input_data = part.root.data
             break
-        elif part.root.kind == "text":
+        if part.root.kind == "text":
             input_text = part.root.text
             break
     return input_text, input_data, is_streaming, session_id, gemini_token

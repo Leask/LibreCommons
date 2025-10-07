@@ -39,6 +39,9 @@ PUBMED_PUBDATE_VIEW = "pubmed.mv_pubmed_article_pub_month"
 PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
 PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
 PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
+PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
+PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
+PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
 
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 9999
@@ -114,40 +117,69 @@ def normalize_identifier(id_value: str, id_type: str) -> str:
 
 
 def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
-    res = {}
-    for j in journal or []:
-        if not isinstance(j, str):
-            raise ValueError(f"Journal must be a list[str]: {j}")
-        res[unaccent(j).lower()] = True
-    return list(res.keys())
+    if not journal:
+        return []
+    seen: dict[str, bool] = {}
+    for value in journal:
+        if not isinstance(value, str):
+            raise ValueError(f"Journal must be a list[str]: {value}")
+        normalized = unaccent(value).lower().strip()
+        if normalized:
+            seen[normalized] = True
+    return list(seen.keys())
+
+
+def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
+    if categories is None:
+        return []
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for value in categories:
+        if not isinstance(value, str):
+            raise ValueError(f"Category entries must be strings: {value}")
+        trimmed = value.strip()
+        if trimmed and trimmed not in seen:
+            seen.add(trimmed)
+            normalized.append(trimmed)
+    return normalized
 
 
 def build_pubmed_filter_sql(
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple[str, list]:
-    str_sql, values = [], []
-    journal = assert_journal(journal)
-    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
-        str_sql.append("COALESCE(ts_medpub.pub_date_year, 0) BETWEEN %s AND %s")
-        values.extend([date_range_start, date_range_end])
-    if journal:
-        str_sql.append(f"""({" OR ".join([
-            f"ts_medpub.journal ILIKE %s" for _ in journal
-        ])})""")
-        values.extend([f'%{o}%' for o in journal if o])
-    return " AND ".join(str_sql), values
+    filters: list[str] = []
+    values: list = []
+
+    filters.append("COALESCE((md.pub_date_year_month / 100)::int, 0) BETWEEN %s AND %s")
+    values.extend([date_range_start, date_range_end])
+
+    normalized_categories = normalize_categories(categories)
+    if normalized_categories:
+        filters.append("COALESCE(mc.categories_flat, ARRAY[]::text[]) && %s")
+        values.append(normalized_categories)
+
+    journals = assert_journal(journal)
+    if journals:
+        filters.append("(" + " OR ".join(["COALESCE(journ.title, '') ILIKE %s" for _ in journals]) + ")")
+        values.extend([f"%{name}%" for name in journals])
+
+    filter_sql = " AND ".join(filters) if filters else "TRUE"
+    return filter_sql, values
 
 
 def template_vector_search_pubmed_abstract(
     table_name: str,
     e: any,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
@@ -156,11 +188,12 @@ def template_vector_search_pubmed_abstract(
         (emb.vector <-> %s::vector) AS abstract_vector_distance,
         (1 / (1 + (emb.vector <-> %s::vector))) AS abstract_vector_similarity
         FROM {table_name} AS emb
+        JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
         WHERE emb.vector IS NOT NULL
-        AND emb.article_id = ts_medpub.id
-        {f"AND {filter_sql}" if filter_sql else ""}
+        AND {filter_sql}
         ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
     values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
@@ -169,11 +202,13 @@ def template_vector_search_pubmed_abstract(
 def template_vector_search_pubmed_introduction(
     table_name: str,
     e: any,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
@@ -182,11 +217,12 @@ def template_vector_search_pubmed_introduction(
         (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance,
         (1 / (1 + (emb.introduction_vector <-> %s::vector))) AS introduction_vector_similarity
         FROM {table_name} AS emb
+        JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id), ts_medpub
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
         WHERE emb.introduction_vector IS NOT NULL
-        AND emb.article_id = ts_medpub.id
-        {f"AND {filter_sql}" if filter_sql else ""}
+        AND {filter_sql}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
     values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
@@ -195,108 +231,85 @@ def template_vector_search_pubmed_introduction(
 def template_bm25_search_pubmed_title(
     table_name: str,
     b: any,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id as article_id FROM ts_medpub
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
-            FROM {table_name} AS art JOIN cand USING (article_id)
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE art.title @@@ %s
-            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
-    else:
-        sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
-            FROM {table_name} AS art
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE art.title @@@ %s
-            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [b, 0, SUB_QUERY_COUNT]
+    where_clauses = ["art.title @@@ %s", filter_sql]
+    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+        FROM {table_name} AS art
+        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
+        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
 def template_bm25_search_pubmed_abstract(
     table_name: str,
     b: any,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id as article_id FROM ts_medpub
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT abs.article_id AS id,
-            paradedb.score(abs.article_id) AS abstract_bm25_score
-            FROM {table_name} AS abs JOIN cand USING (article_id)
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE abs.abstract_text @@@ %s
-            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
-    else:
-        sql = f"""SELECT abs.article_id AS id,
+    where_clauses = ["abs.abstract_text @@@ %s", filter_sql]
+    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""SELECT abs.article_id AS id,
         paradedb.score(abs.article_id) AS abstract_bm25_score
-            FROM {table_name} AS abs
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE abs.abstract_text @@@ %s
-            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [b, 0, SUB_QUERY_COUNT]
+        FROM {table_name} AS abs
+        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
+        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
 def template_bm25_search_pubmed_introduction(
     table_name: str,
     b: any,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
 ) -> tuple:
     filter_sql, filter_values = build_pubmed_filter_sql(
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
     )
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id as article_id FROM ts_medpub
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
-            FROM {table_name} AS intro JOIN cand USING (article_id)
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE intro.introduction_text @@@ %s
-            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [*filter_values, b, 0, SUB_QUERY_COUNT]
-    else:
-        sql = f"""SELECT intro.article_id AS id,
-            paradedb.score(intro.article_id) AS introduction_bm25_score
-            FROM {table_name} AS intro
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            WHERE intro.introduction_text @@@ %s
-            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = [b, 0, SUB_QUERY_COUNT]
+    where_clauses = ["intro.introduction_text @@@ %s", filter_sql]
+    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
+        FROM {table_name} AS intro
+        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
+        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
+        WHERE {' AND '.join(where_clauses)}
+        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -326,17 +339,24 @@ def fetch_pubmed_article_info(
         COALESCE(ma.abstract_text, '') AS abstract,
         COALESCE(mi.introduction_text, '') AS introduction,
         COALESCE(mc.categories_flat, ARRAY[]::text[]) AS categories,
-        COALESCE(ts_medpub.pub_date_year, NULL) AS pub_date_year,
-        ts_medpub.authors AS authors,
-        ts_medpub.journal AS journal,
-        COALESCE(cnt.ref_cnt, 0) AS citation_count
+        COALESCE((md.pub_date_year_month / 100)::int, 0) AS pub_date_year,
+        COALESCE(md.pub_date_year_month, 0) AS pub_date_year_month,
+        COALESCE(cnt.ref_cnt, 0) AS citation_count,
+        COALESCE(journ.title, '') AS journal,
+        COALESCE(auth.authors, ARRAY[]::text[]) AS authors
         FROM {PUBMED_ARTICLE_TABLE} AS a
         LEFT JOIN {PUBMED_ABSTRACT_VIEW} AS ma USING (article_id)
         LEFT JOIN {PUBMED_INTRO_VIEW} AS mi USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_COUNTS_TABLE} AS cnt USING (article_id), ts_medpub
-        WHERE {column_name} IN ({placeholders}) AND a.article_id = ts_medpub.id"""
+        LEFT JOIN {PUBMED_COUNTS_TABLE} AS cnt USING (article_id)
+        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON a.journal_id = journ.journal_id
+        LEFT JOIN LATERAL (
+            SELECT array_remove(array_agg(NULLIF(trim(concat_ws(' ', NULLIF(author.given_raw, ''), NULLIF(author.surname_raw, ''))), '')), NULL) AS authors
+            FROM {PUBMED_AUTHORS_TABLE} AS author
+            WHERE author.article_id = a.article_id
+        ) AS auth ON TRUE
+        WHERE {column_name} IN ({placeholders})"""
     return sql, values
 
 
@@ -405,6 +425,13 @@ async def get_article_info_by_ids(
     res = execute_query(sql, values)
     for r in res:
         r["categories"] = r.get("categories") or []
+        authors = r.get("authors") or []
+        if isinstance(authors, (list, tuple, set)):
+            r["authors"] = [str(author) for author in authors if author]
+        elif authors:
+            r["authors"] = [str(authors)]
+        else:
+            r["authors"] = []
         pmid = r.get("pmid")
         pmcid = r.get("pmcid")
         if pmid:
@@ -439,7 +466,7 @@ def _format_author_list(authors: Optional[object]) -> Optional[str]:
 def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
     sql = (
         "SELECT title AS section_title, text AS section_text "
-        "FROM pubmed.ts_pubmed_article_body_sections "
+        f"FROM {PUBMED_BODY_SECTION_TABLE} "
         "WHERE article_id = %s ORDER BY order_no ASC"
     )
     try:
@@ -552,6 +579,7 @@ class QueryConfigurationPubMed(BaseModel):
     introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
     date_weight: float = DATE_WEIGHT
+    categories: Optional[list[str]] = None
     journal: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
@@ -567,6 +595,7 @@ class QueryConfigurationPubMed(BaseModel):
                 "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
                 "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
                 "date_weight": DATE_WEIGHT,
+                "categories": ["Diabetes", "Metabolism"],
                 "journal": ["The Lancet"],
                 "date_range_start": 201901,
                 "date_range_end": 202412,
@@ -621,10 +650,21 @@ def assert_id(id: str) -> str:
 
 
 def get_sorting_meta(ids: list) -> tuple:
-    ids = [assert_id(id) for id in ids]
-    sql = f"""SELECT id, pub_date_year
-        FROM ts_medpub WHERE id IN ('{"','".join(ids)}')"""
-    return sql, ()
+    normalized_ids: list[int] = []
+    for raw in ids:
+        try:
+            normalized_ids.append(int(str(raw)))
+        except (TypeError, ValueError):
+            continue
+    if not normalized_ids:
+        return "", ()
+    placeholders = ",".join(["%s"] * len(normalized_ids))
+    sql = f"""SELECT article_id AS id,
+        COALESCE((pub_date_year_month / 100)::int, 0) AS pub_date_year,
+        COALESCE(pub_date_year_month, 0) AS pub_date_year_month
+        FROM {PUBMED_PUBDATE_VIEW}
+        WHERE article_id IN ({placeholders})"""
+    return sql, tuple(normalized_ids)
 
 
 async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationPubMed(), agent_request=False, debug: bool = False):
@@ -699,6 +739,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
     search_filter_args = {
+        "categories": config.categories,
         "journal": config.journal,
         "date_range_start": config.date_range_start,
         "date_range_end": config.date_range_end,
@@ -788,10 +829,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 'introduction_vector_distance': min(
                     merged_results[identifier]["introduction_vector_distance"],
                     row["introduction_vector_distance"]
-                ),
-                'introduction_vector_similarity': max(
-                    merged_results[identifier]["introduction_vector_similarity"],
-                    row["introduction_vector_similarity"]
                 ),
                 'introduction_vector_similarity': max(
                     merged_results[identifier]["introduction_vector_similarity"],
@@ -1151,6 +1188,7 @@ async def query_pubmed_tool(
     abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
     date_weight: float = DATE_WEIGHT,
+    categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE):
@@ -1172,6 +1210,7 @@ Args:
     - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
+    - categories: List, items is string, categories to filter, e.g. ["Diabetes"].
     - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
     - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
@@ -1213,6 +1252,7 @@ Example 2:
         abstract_vector_weight=abstract_vector_weight,
         introduction_vector_weight=introduction_vector_weight,
         date_weight=date_weight,
+        categories=categories,
         journal=journal,
         date_range_start=date_range_start,
         date_range_end=date_range_end,
@@ -1254,6 +1294,8 @@ __all__ = [
     "PUBMED_PUBDATE_VIEW",
     "PUBMED_ABSTRACT_EMBED_TABLE",
     "PUBMED_SECTION_EMBED_TABLE",
+    "PUBMED_BODY_SECTION_TABLE",
+    "PUBMED_AUTHORS_TABLE",
     "DEFAULT_DATE_RANGE_START",
     "DEFAULT_DATE_RANGE_END",
     "MAX_REFERENCE_COUNT",
