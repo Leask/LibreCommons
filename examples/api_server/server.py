@@ -17,7 +17,7 @@ from pydantic import ConfigDict
 from pydantic import BaseModel
 from multiprocessing import Process
 # type: ignore[import-untyped]
-from handler import ArxivAgentExecutor, PubMedAgentExecutor
+from handler import ArxivAgentExecutor, PubMedAgentExecutor, RootAgentExecutor
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, JSONResponse
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
@@ -890,6 +890,11 @@ if __name__ == "__main__":
     pubmed_a2a_port = int(os.getenv("API_PUBMED_A2A_SERVER_PORT", port + 4))
     pubmed_a2a_card_url = os.getenv(
         "API_PUBMED_A2A_CARD_URL") or f'http://localhost:{pubmed_a2a_port}/'
+    root_a2a_port = int(os.getenv("API_ROOT_A2A_SERVER_PORT", port + 5))
+    root_a2a_card_url = os.getenv(
+        "API_ROOT_A2A_CARD_URL") or f'http://localhost:{root_a2a_port}/'
+    os.environ.setdefault("ROOT_AGENT_ARXIV_CARD_URL", a2a_card_url)
+    os.environ.setdefault("ROOT_AGENT_PUBMED_CARD_URL", pubmed_a2a_card_url)
     # for local testing
     # a2a_card_url = f'http://localhost:{a2a_port}/'
 
@@ -1001,6 +1006,64 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             timeout_graceful_shutdown=180,  # 优雅关闭超时3分钟
         )
 
+    def run_root_a2a_server():
+        print(f"Starting Root A2A server on port {root_a2a_port}...")
+        skill = AgentSkill(
+            id='root_routing_skill',
+            name='Research routing skill',
+            description="""
+This skill routes research questions to the most relevant scholarly data source. It can search arXiv for technical papers, PubMed for biomedical literature, or both when needed, and then consolidate the findings.
+            """.strip(),
+            tags=['root', 'router', 'papers'],
+            examples=[
+                "Find recent transformer-based medical imaging papers"
+            ],
+            input_modes=['text/plain'],
+        )
+        security_schemes, security = build_a2a_security()
+        public_agent_card = AgentCard(
+            name='Research routing agent',
+            description="""
+This agent inspects a user's research question and decides whether to query arXiv, PubMed, or both backends. It merges the paper results and responds with a unified report.
+            """.strip(),
+            url=root_a2a_card_url,
+            version='1.0.0',
+            default_input_modes=['text/plain', 'application/json'],
+            default_output_modes=['text/plain', 'application/json'],
+            capabilities=AgentCapabilities(streaming=True),
+            skills=[skill],
+            securitySchemes=security_schemes,
+            security=security,
+            supports_authenticated_extended_card=False,
+        )
+        request_handler = DefaultRequestHandler(
+            agent_executor=RootAgentExecutor(),
+            task_store=InMemoryTaskStore(),
+        )
+        server = A2AStarletteApplication(
+            agent_card=public_agent_card,
+            http_handler=request_handler,
+        )
+        app = server.build()
+        app.add_middleware(
+            A2ABearerAuthMiddleware,
+            rpc_path=DEFAULT_RPC_URL,
+            guard_disabled=auth_manager.settings.guard_disabled,
+        )
+        app.add_middleware(
+            GeminiTokenBypassMiddleware,
+            allowed_path_prefixes=[DEFAULT_RPC_URL],
+            allowed_methods={"POST"},
+            env_override="GEMINI_BYPASS_ROOT_A2A_PATHS",
+        )
+        uvicorn.run(
+            app,
+            host='0.0.0.0',
+            port=root_a2a_port,
+            timeout_keep_alive=180,
+            timeout_graceful_shutdown=180,
+        )
+
     def run_pubmed_a2a_server():
         print(f"Starting PubMed A2A server on port {pubmed_a2a_port}...")
         skill = AgentSkill(
@@ -1074,6 +1137,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
     uvicorn_process = Process(target=run_uvicorn_server)
     arxiv_a2a_process = Process(target=run_arxiv_a2a_server)
     pubmed_a2a_process = Process(target=run_pubmed_a2a_server)
+    root_a2a_process = Process(target=run_root_a2a_server)
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
@@ -1088,6 +1152,8 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             arxiv_a2a_process.terminate()
         if pubmed_a2a_process and pubmed_a2a_process.is_alive():
             pubmed_a2a_process.terminate()
+        if root_a2a_process and root_a2a_process.is_alive():
+            root_a2a_process.terminate()
         if uvicorn_process and uvicorn_process.is_alive():
             uvicorn_process.terminate()
 
@@ -1100,6 +1166,8 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             arxiv_a2a_process.join()
         if pubmed_a2a_process:
             pubmed_a2a_process.join()
+        if root_a2a_process:
+            root_a2a_process.join()
         if uvicorn_process:
             uvicorn_process.join()
 
@@ -1114,6 +1182,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
     pubmed_mcp_process.start()
     arxiv_a2a_process.start()
     pubmed_a2a_process.start()
+    root_a2a_process.start()
     uvicorn_process.start()
 
     # Wait for both processes to complete
@@ -1121,4 +1190,5 @@ Any PubMed or biomedical literature requests should be routed to this agent.
     pubmed_mcp_process.join()
     arxiv_a2a_process.join()
     pubmed_a2a_process.join()
+    root_a2a_process.join()
     uvicorn_process.join()

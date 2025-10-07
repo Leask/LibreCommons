@@ -2,6 +2,7 @@ from .handler import *
 from ._wiki import *
 from ._arxiv import *
 from ._pubmed import *
+from ._root import *
 from ._image import *
 from .db import get_pool, clean as clean_db
 from .handler import init_nltk
@@ -27,4 +28,5 @@ __all__ = [
     "QueryConfigurationPubMed",
     "get_article_info_by_id",
     "PubMedAgentExecutor",
+    "RootAgentExecutor",
 ]
