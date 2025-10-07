@@ -1,3 +1,10 @@
+import traceback
+import warnings
+import uvicorn
+import signal
+import os
+import asyncio
+import handler
 from handler import (
     # query_wikipedia as _query_wikipedia,
     # query_image as _query_image,
@@ -9,6 +16,8 @@ from handler import (
     get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
     get_session as _get_session,
     get_chat_history as _get_chat_history,
+    ArxivAgentExecutor, 
+    PubMedAgentExecutor,
 )
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from typing import Any
@@ -17,7 +26,6 @@ from pydantic import ConfigDict
 from pydantic import BaseModel
 from multiprocessing import Process
 # type: ignore[import-untyped]
-from handler import ArxivAgentExecutor, PubMedAgentExecutor
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, JSONResponse
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
@@ -30,22 +38,28 @@ from a2a.types import (
     HTTPAuthSecurityScheme,
     SecurityScheme,
 )
+from a2a.utils.constants import DEFAULT_RPC_URL
 from a2a.server.tasks import InMemoryTaskStore
 from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.apps import A2AStarletteApplication
-import traceback
-import warnings
-import uvicorn
-import signal
-import os
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
+from fastapi.responses import PlainTextResponse, JSONResponse
+from fastmcp import FastMCP
+from handler import ArxivAgentExecutor, PubMedAgentExecutor  # type: ignore[import-untyped]
+from multiprocessing import Process
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from typing import Any, Dict, List, Union
+
+from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from auth.usage import UsageLimitExceeded, record_search_usage
 from auth.gemini import GeminiTokenBypassMiddleware
 from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from auth import AuthManager, setup_auth
-import handler
-import asyncio
+from starlette.middleware.sessions import SessionMiddleware
 from dotenv import load_dotenv
 load_dotenv()
-
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
 
@@ -235,6 +249,18 @@ class SearchResp(BaseModel):
             }
         }
     )
+
+
+def _estimate_text_tokens(text: str) -> int:
+    """Rough heuristic to approximate token usage from raw text length."""
+    if not text:
+        return 0
+    # Assume roughly four characters per token.
+    return max(1, len(text) // 4)
+
+
+def _raise_quota_exception(exc: UsageLimitExceeded) -> None:
+    raise HTTPException(status_code=429, detail=str(exc))
 
 
 class SearchRespArxiv(BaseModel):
@@ -533,9 +559,25 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
     """
     try:
         # Generate embedding for the input text
+        user_sub = auth_user.get("sub")
+        if not user_sub:
+            raise HTTPException(status_code=401, detail="Missing user identifier")
+
         papers = await _query_arxiv(request.query, request.max_results, request.options)
+
+        try:
+            await record_search_usage(
+                user_sub,
+                request_count=1,
+                token_count=_estimate_text_tokens(request.query),
+            )
+        except UsageLimitExceeded as exc:
+            _raise_quota_exception(exc)
+
         return {"papers": papers}
 
+    except HTTPException:
+        raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
@@ -550,15 +592,30 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
 )
-async def query_pubmed(request: TextRequestPubMed):
+async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(auth_manager.auth_dependency())):
     """Query PubMed articles by topic."""
 
     try:
+        user_sub = auth_user.get("sub")
+        if not user_sub:
+            raise HTTPException(status_code=401, detail="Missing user identifier")
+
         articles = await _query_pubmed(request.query, request.max_results, request.options)
-        normalized_articles = [_normalize_pubmed_article(
-            article) for article in articles]
+        normalized_articles = [_normalize_pubmed_article(article) for article in articles]
+
+        try:
+            await record_search_usage(
+                user_sub,
+                request_count=1,
+                token_count=_estimate_text_tokens(request.query),
+            )
+        except UsageLimitExceeded as exc:
+            _raise_quota_exception(exc)
+
         return {"articles": normalized_articles}
 
+    except HTTPException:
+        raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
@@ -993,6 +1050,12 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             allowed_methods={"POST"},
             env_override="GEMINI_BYPASS_A2A_PATHS",
         )
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
+        )
+
         uvicorn.run(
             app,
             host='0.0.0.0',
@@ -1046,6 +1109,11 @@ Any PubMed or biomedical literature requests should be routed to this agent.
         )
         app = server.build()
         app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
+        )
+        app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
@@ -1055,6 +1123,11 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             allowed_path_prefixes=[DEFAULT_RPC_URL],
             allowed_methods={"POST"},
             env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
+        )
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_manager.settings.session_secret,
+            same_site="lax",
         )
         uvicorn.run(
             app,

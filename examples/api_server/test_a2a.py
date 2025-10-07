@@ -1,6 +1,8 @@
 import logging
-import httpx
+import os
 import time
+
+import httpx
 
 from a2a.client import A2ACardResolver, ClientFactory
 from a2a.client.client import ClientConfig
@@ -40,13 +42,23 @@ async def main() -> None:
 
     # --8<-- [start:A2ACardResolver]
 
-    base_url = 'http://localhost:8086'
-    # base_url = 'https://arxiv-a2a.kalos.art/'
+    base_url = os.getenv('A2A_TEST_BASE_URL', 'http://localhost/a2a/')
+    token = os.getenv('A2A_TEST_BEARER_TOKEN')
+    gemini_api_key = os.getenv('GEMINI_API_KEY')
 
     # timeout for 5 minutes
     timeout = httpx.Timeout(300.0)
 
-    async with httpx.AsyncClient(timeout=timeout) as httpx_client:
+    default_headers = None
+    if token:
+        default_headers = {'Authorization': f'Bearer {token}'}
+    if gemini_api_key:
+        if default_headers is None:
+            default_headers = {}
+        default_headers['GEMINI_API_KEY']=f'{gemini_api_key}'
+
+    print(default_headers)
+    async with httpx.AsyncClient(timeout=timeout, headers=default_headers) as httpx_client:
         # Initialize A2ACardResolver
         resolver = A2ACardResolver(
             httpx_client=httpx_client,
