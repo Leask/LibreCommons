@@ -169,7 +169,11 @@ async def create_api_key_for_user(user_sub: str, *, prefix_len: int = 8) -> Dict
 
 async def list_api_keys_for_user(user_sub: str) -> Dict[str, Any]:
     def _list() -> Dict[str, Any]:
-        records = [record.to_safe_dict() for record in _list_api_keys(user_sub)]
+        records = [
+            record.to_safe_dict()
+            for record in _list_api_keys(user_sub)
+            if record.revoked_at is None
+        ]
         return {"keys": records}
 
     return await asyncio.to_thread(_list)
