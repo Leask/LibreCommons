@@ -99,7 +99,7 @@ Prioritize the returned articles based on their relevance to the user's search i
 
 When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field:
 
-## {{result_index}}. [{{title}}]({{url}})
+## {{result_index}}. [{{title}}]({{url}}) [📄](https://commons.ii.inc/pubmed/md/{{hash}})
 {{summary}}
 - Article ID: {{article_id}}
 - Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
@@ -161,7 +161,8 @@ def build_pubmed_filter_sql(
     end_date = range_value_to_date(date_range_end)
     if start_date or end_date:
         if start_date and end_date and start_date > end_date:
-            raise ValueError("date_range_start must be less than or equal to date_range_end")
+            raise ValueError(
+                "date_range_start must be less than or equal to date_range_end")
         filters.append(
             "COALESCE(md.pub_date_last_day, DATE '9999-12-31') >= %s "
             "AND COALESCE(md.pub_date_first_day, DATE '0001-01-01') <= %s"
@@ -623,7 +624,7 @@ async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
     """
     Get an PubMed paper markdown by its article ID.
     """
-    article = await get_article_info_by_id(article_id, id_type="article_id")
+    article = await get_article_info_by_id(article_id, id_type="uuid")
     if not article:
         return None
 
@@ -809,11 +810,15 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     raw_date_range_start = config.date_range_start
     raw_date_range_end = config.date_range_end
     if config.date_range_start:
-        config.date_range_start = normalize_date_range(config.date_range_start, is_start=True)
+        config.date_range_start = normalize_date_range(
+            config.date_range_start, is_start=True)
     if config.date_range_end:
-        config.date_range_end = normalize_date_range(config.date_range_end, is_start=False)
-    start_precision = get_date_range_precision(raw_date_range_start, is_start=True) if raw_date_range_start else None
-    end_precision = get_date_range_precision(raw_date_range_end, is_start=False) if raw_date_range_end else None
+        config.date_range_end = normalize_date_range(
+            config.date_range_end, is_start=False)
+    start_precision = get_date_range_precision(
+        raw_date_range_start, is_start=True) if raw_date_range_start else None
+    end_precision = get_date_range_precision(
+        raw_date_range_end, is_start=False) if raw_date_range_end else None
     query_cache_key = {
         "dataset": "pubmed",
         "query": topic,

@@ -109,7 +109,8 @@ def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
     res = {}
     for c in categories or []:
         if not isinstance(c, str):
-            raise ValueError(f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
+            raise ValueError(
+                f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
         if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
             res[c] = True
     return list(res.keys())
@@ -127,7 +128,8 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
 def assert_id(id: str) -> str:
     id = str(id)
     if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
-        raise ValueError(f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
+        raise ValueError(
+            f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
     return id
 
 
@@ -144,7 +146,8 @@ def build_filter_sql(
         str_sql.append(f"""ts_arxiv.pub_date_year_month BETWEEN %s AND %s""")
         values.extend([date_range_start, date_range_end])
     if categories:
-        str_sql.append(f"""ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]""")
+        str_sql.append(
+            f"""ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]""")
     if organizations:
         str_sql.append(f"""({" OR ".join([
             f"ts_arxiv.organizations ILIKE %s" for _ in organizations
@@ -351,8 +354,9 @@ def get_pub_date_score(pub_date_year_month):
     min_pub_date = start_date.year * 100 + start_date.month
     max_pub_date = today.year * 100 + today.month
     return max(0, min(1,
-        (pub_date_year_month - min_pub_date) / (max_pub_date - min_pub_date)
-    ))
+                      (pub_date_year_month - min_pub_date) /
+                      (max_pub_date - min_pub_date)
+                      ))
 
 
 def fusion_sort_key(
@@ -364,16 +368,23 @@ def fusion_sort_key(
     reference_weight=REFERENCE_WEIGHT,
     date_weight=DATE_WEIGHT
 ):
-    title_bm25_score = result['title_bm25_score'] if result.get('title_bm25_score') is not None else 0
-    abstract_bm25_score = result['abstract_bm25_score'] if result.get('abstract_bm25_score') is not None else 0
-    introduction_bm25_score = result['introduction_bm25_score'] if result.get('introduction_bm25_score') is not None else 0
-    abstract_vector_distance = result['abstract_vector_distance'] if result.get('abstract_vector_distance') is not None else MAX_DISTANCE
-    introduction_vector_distance = result['introduction_vector_distance'] if result.get('introduction_vector_distance') is not None else MAX_DISTANCE
+    title_bm25_score = result['title_bm25_score'] if result.get(
+        'title_bm25_score') is not None else 0
+    abstract_bm25_score = result['abstract_bm25_score'] if result.get(
+        'abstract_bm25_score') is not None else 0
+    introduction_bm25_score = result['introduction_bm25_score'] if result.get(
+        'introduction_bm25_score') is not None else 0
+    abstract_vector_distance = result['abstract_vector_distance'] if result.get(
+        'abstract_vector_distance') is not None else MAX_DISTANCE
+    introduction_vector_distance = result['introduction_vector_distance'] if result.get(
+        'introduction_vector_distance') is not None else MAX_DISTANCE
     normalized_title_bm25_score = title_bm25_score / MAX_SCORE
     normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
     normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_abstract_vector_distance = 1 - (abstract_vector_distance / MAX_DISTANCE)
-    normalized_introduction_vector_distance = 1 - (introduction_vector_distance / MAX_DISTANCE)
+    normalized_abstract_vector_distance = 1 - \
+        (abstract_vector_distance / MAX_DISTANCE)
+    normalized_introduction_vector_distance = 1 - \
+        (introduction_vector_distance / MAX_DISTANCE)
     fusion_score = title_bm25_weight * normalized_title_bm25_score \
         + abstract_bm25_weight * normalized_abstract_bm25_score \
         + introduction_bm25_weight * normalized_introduction_bm25_score \
@@ -401,7 +412,8 @@ async def get_paper_info_by_ids(
         r['categories'] = [r['categories']] if isinstance(
             r['categories'], str
         ) else r['categories']
-        r['categories'] = [item for s in r['categories'] for item in s.split(' ')]
+        r['categories'] = [item for s in r['categories']
+                           for item in s.split(' ')]
         r['introduction'] = r['introduction'] or ''
         for o in r['orgs_ror']:
             org_ror_ids.add(o)
@@ -491,7 +503,7 @@ def pack_resp_for_agent(res):
         for key in res[i]:
             if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count', 'organizations']:
                 row[key] = res[i][key]
-        row['url'] = f"https://arxiv.kalos.art/paper/{res[i]['paper_id']}"
+        row['url'] = f"https://commons.ii.inc/paper/{res[i]['paper_id']}"
         row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
         res[i] = row
     return res
@@ -534,8 +546,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
 
-    m_res_final = [] # Initialize final results lists
-    raw_res_final = [] # Intermediate data storage for search results
+    m_res_final = []  # Initialize final results lists
+    raw_res_final = []  # Intermediate data storage for search results
 
     tp_resp = None
     # if topic is parsed and ready
@@ -546,7 +558,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         }
     # if topic is a wrong format
     if not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', ' ').replace('{', ' ').replace('}', ' ').strip()
+        topic = json.dumps(topic).replace('"', ' ').replace(
+            '{', ' ').replace('}', ' ').strip()
     # if topic is not ready
     if not tp_resp:
         tp_resp = {"sentences": [topic], "keywords": [topic]}
@@ -554,7 +567,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             print("> Refining query...")
             try:
                 refined_resp = await refine_query(topic)
-                assert isinstance(refined_resp, dict) and 'sentences' in refined_resp and 'keywords' in refined_resp
+                assert isinstance(
+                    refined_resp, dict) and 'sentences' in refined_resp and 'keywords' in refined_resp
                 tp_resp = refined_resp
             except Exception as e:
                 print(f"Error refining query: {e}")
@@ -665,14 +679,16 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         new_merged_text_results = {}
         for key in merged_text_results:
             if key in filtered_map:
-                new_merged_text_results[key] = {**merged_text_results[key], **filtered_map[key]}
+                new_merged_text_results[key] = {
+                    **merged_text_results[key], **filtered_map[key]}
         merged_text_results = new_merged_text_results
 
     m_res_intermediate = merged_text_results.values()
     if m_res_intermediate:
         print("> Fuse Score...")
         for row in m_res_intermediate:
-            row['citation_score'] = min(1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
+            row['citation_score'] = min(
+                1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
             row['date_score'] = get_pub_date_score(row['pub_date_year_month'])
             row['fusion_score'] = fusion_sort_key(
                 row, title_bm25_weight=config.title_bm25_weight,
@@ -687,7 +703,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         m_res_intermediate = sorted(
             m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
         )
-        m_res_intermediate = m_res_intermediate[:min(MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
+        m_res_intermediate = m_res_intermediate[:min(
+            MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
         papers_res = await get_paper_info_by_ids([
             row['id'] for row in m_res_intermediate
@@ -715,7 +732,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     if not rerank_success:
         for i in range(len(m_res_intermediate)):
             m_res_intermediate[i]['rank_score'] = m_res_intermediate[i]['fusion_score']
-    m_res_final = sorted(m_res_intermediate, key=lambda x: x['rank_score'], reverse=True)
+    m_res_final = sorted(m_res_intermediate,
+                         key=lambda x: x['rank_score'], reverse=True)
     m_res_final = m_res_final[:max_results]
 
     if m_res_final:
@@ -736,11 +754,15 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             date_score = pack_max_score((row['date_score'],))
             fusion_score = pack_max_score((row['fusion_score'],))
             rank_score = pack_max_score((row['rank_score'],))
-            title = f"{row['title'][:27]}..." if len(row['title']) >= 30 else row['title']
-            url = f"{row['url'][:37]}..." if len(row['url']) >= 40 else row['url']
-            text = '\n'.join([row['abstract'], row['introduction']]).replace('\n', ' ')
+            title = f"{row['title'][:27]}..." if len(
+                row['title']) >= 30 else row['title']
+            url = f"{row['url'][:37]}..." if len(
+                row['url']) >= 40 else row['url']
+            text = '\n'.join(
+                [row['abstract'], row['introduction']]).replace('\n', ' ')
             start = max(0, (len(text) - 47) // 2)
-            text_display = f"...{text[start:start + 47 - 6]}..." if len(text) > 47 else text
+            text_display = f"...{text[start:start + 47 - 6]}..." if len(
+                text) > 47 else text
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
         # Clean up
@@ -749,12 +771,13 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
 
         # Update query cache
         print("🔍 Update query cache for: ", query_cache_key)
-        cache_sql, cache_values = upsert_query_cache(query_cache_key, m_res_final)
+        cache_sql, cache_values = upsert_query_cache(
+            query_cache_key, m_res_final)
         try:
             execute_query(cache_sql, cache_values)
         except Exception as e:
             print(f"Error: {e}")
-    else: # No text results from fusion
+    else:  # No text results from fusion
         m_res_final = []
 
     if agent_request:
@@ -831,7 +854,8 @@ async def handle_data_input(input_data: dict):
                 max_results = int(params.get('max_results', MAX_RESULTS))
             except (ValueError, TypeError):
                 return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-            result = await query_arxiv(topic, max_results=max_results) # Make sure your function accepts this
+            # Make sure your function accepts this
+            result = await query_arxiv(topic, max_results=max_results)
             return [{"data": {"papers": result}, "kind": "data"}]
         elif method == 'get_arxiv_paper_meta':
             paper_id = params.get('paper_id', '').strip()
@@ -854,7 +878,7 @@ async def handle_data_input(input_data: dict):
         else:
             return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as e:
-            return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
+        return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
 async def handle_llm_input(
@@ -956,6 +980,7 @@ def iter_text_stream(
 # --8<-- [start:ArxivAgent]
 class ArxivAgent:
     """arXiv Agent."""
+
     async def invoke(self, context: RequestContext):
         (
             input_text,
@@ -990,7 +1015,8 @@ class ArxivAgent:
                 yield result
             return
 
-        error_result = [{"data": {"error": "No valid input data found"}, "kind": "data"}]
+        error_result = [
+            {"data": {"error": "No valid input data found"}, "kind": "data"}]
         yield error_result
 # --8<-- [end:ArxivAgent]
 
@@ -1067,7 +1093,8 @@ class ArxivAgentExecutor(AgentExecutor):
                     task_id=task_id,
                     context_id=context_id,
                 )
-            final_status = TaskStatus(state=TaskState.completed, message=final_message)
+            final_status = TaskStatus(
+                state=TaskState.completed, message=final_message)
             final_event = TaskStatusUpdateEvent(
                 task_id=task_id,
                 context_id=context_id,
@@ -1115,20 +1142,20 @@ class ArxivAgentExecutor(AgentExecutor):
 
 
 async def query_arxiv_tool(
-    topic_descriptions: Optional[list[str]] = None,
-    topic_keywords: Optional[list[str]] = None,
-    max_results: int = MAX_RESULTS,
-    title_bm25_weight: float = TITLE_BM25_WEIGHT,
-    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
-    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
-    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
-    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
-    reference_weight: float = REFERENCE_WEIGHT,
-    date_weight: float = DATE_WEIGHT,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE):
+        topic_descriptions: Optional[list[str]] = None,
+        topic_keywords: Optional[list[str]] = None,
+        max_results: int = MAX_RESULTS,
+        title_bm25_weight: float = TITLE_BM25_WEIGHT,
+        abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
+        introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
+        abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
+        introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
+        reference_weight: float = REFERENCE_WEIGHT,
+        date_weight: float = DATE_WEIGHT,
+        categories: Optional[list[str]] = None,
+        organizations: Optional[list[str]] = None,
+        date_range_start: int = MIN_DATE_RANGE,
+        date_range_end: int = MAX_DATE_RANGE):
     f"""
 Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
 
