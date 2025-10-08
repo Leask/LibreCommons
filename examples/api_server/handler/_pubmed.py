@@ -99,13 +99,15 @@ Prioritize the returned articles based on their relevance to the user's search i
 
 When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field:
 
-## {{result_index}}. [{{title}}]({{url}}) [📄](https://commons.ii.inc/pubmed/md/{{hash}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
 - Article ID: {{article_id}}
 - Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
 - Journal: {{journal}}
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
+- Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
+- Preview: [Markdown](https://commons.ii.inc/pubmed/md/{{hash}})
 """
 
 
@@ -691,6 +693,7 @@ def pack_resp_for_agent(res):
             "abstract": item.get("abstract"),
             "categories": item.get("categories"),
             "hash": item.get("hash"),
+            "pub_date": item.get("pub_date_first_day"),
             "citation_count": item.get("citation_count"),
         }
         agent_row["cite_as_url"] = item.get("cite_as_url")
