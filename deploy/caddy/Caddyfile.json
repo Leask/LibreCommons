@@ -66,9 +66,7 @@
               "match": [
                 {
                   "path": [
-                    "/api/*",
-                    "/arxiv/*",
-                    "/pubmed/*"
+                    "/api/*"
                   ]
                 }
               ],

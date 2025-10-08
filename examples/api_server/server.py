@@ -16,7 +16,7 @@ from handler import (
     get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
     get_session as _get_session,
     get_chat_history as _get_chat_history,
-    ArxivAgentExecutor, 
+    ArxivAgentExecutor,
     PubMedAgentExecutor,
 )
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
