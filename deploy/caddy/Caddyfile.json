@@ -1,10 +1,16 @@
 {
   "logging": {
-    "logs": { "default": { "level": "INFO" } }
+    "logs": {
+      "default": {
+        "level": "INFO"
+      }
+    }
   },
   "storage": {
     "module": "redis",
-    "address": ["redis:6379"],
+    "address": [
+      "redis:6379"
+    ],
     "db": 0,
     "key_prefix": "caddy_ratelimit_storage"
   },
@@ -13,12 +19,17 @@
       "automation": {
         "policies": [
           {
-            "subjects": ["commons.ii.inc"],
+            "subjects": [
+              "commons.ii.inc"
+            ],
             "issuers": [
               {
                 "module": "acme",
                 "email": "admin@ii.inc",
-                "challenges": { "http": {}, "tls-alpn": {} }
+                "challenges": {
+                  "http": {},
+                  "tls-alpn": {}
+                }
               }
             ]
           }
@@ -28,54 +39,85 @@
     "http": {
       "servers": {
         "multi_proxy": {
-          "listen": [":80", ":443"],
+          "listen": [
+            ":80",
+            ":443"
+          ],
           "automatic_https": {},
           "routes": [
             {
               "handle": [
-                { "handler": "static_response", "status_code": 200, "body": "OK" }
+                {
+                  "handler": "static_response",
+                  "status_code": 200,
+                  "body": "OK"
+                }
               ],
-              "match": [{ "path": ["/healthz"] }],
+              "match": [
+                {
+                  "path": [
+                    "/healthz"
+                  ]
+                }
+              ],
               "terminal": true
             },
             {
-            "match": [{ "path": ["/api/*"] }],
-            "handle": [
+              "match": [
                 {
-                    "handler": "rate_limit",
-                    "rate_limits": {
-                        "rl_api": {
-                        "key": "{http.request.remote.host}",
-                        "window": "1s",
-                        "max_events": 50
-                        }
-                    },
-                    "log_key": true,
-                    "distributed": {
-                        "write_interval": "5s",
-                        "read_interval": "5s"
-                    }
-                    },
-                    {
-                    "handler": "reverse_proxy",
-                    "load_balancing": {
-                        "try_duration": "15s",
-                        "try_interval": "250ms"
-                    },
-                    "upstreams": [
-                        { "dial": "demosite_arxiv:3000" }
-                    ]
+                  "path": [
+                    "/api/*",
+                    "/arxiv/*",
+                    "/pubmed/*"
+                  ]
                 }
-            ],
-            "terminal": true
+              ],
+              "handle": [
+                {
+                  "handler": "rate_limit",
+                  "rate_limits": {
+                    "rl_api": {
+                      "key": "{http.request.remote.host}",
+                      "window": "1s",
+                      "max_events": 50
+                    }
+                  },
+                  "log_key": true,
+                  "distributed": {
+                    "write_interval": "5s",
+                    "read_interval": "5s"
+                  }
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "15s",
+                    "try_interval": "250ms"
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "demosite_arxiv:3000"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
             },
             {
-              "match": [{ "host": ["commons.ii.inc"] }],
+              "match": [
+                {
+                  "host": [
+                    "commons.ii.inc"
+                  ]
+                }
+              ],
               "handle": [
                 {
                   "handler": "reverse_proxy",
                   "upstreams": [
-                    { "dial": "demosite_arxiv:3000" }
+                    {
+                      "dial": "demosite_arxiv:3000"
+                    }
                   ]
                 }
               ],
