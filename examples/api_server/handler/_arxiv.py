@@ -1,10 +1,7 @@
-import aiohttp
 import asyncio
-import io
 import json
 import os
 import re
-import tarfile
 from uuid import uuid4
 
 from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
@@ -26,6 +23,8 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
+from google.cloud import storage
+from google.api_core.exceptions import NotFound
 
 from .handler import (
     refine_query,
@@ -59,6 +58,19 @@ CACHE_VERSION = '3.0.9'
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
+ARXIV_MD_BUCKET = os.getenv("ARXIV_MD_BUCKET", "commons-storage.ii.inc")
+ARXIV_MD_PREFIX = "arxiv-md"
+_gcs_client = None
+_arxiv_md_bucket = None
+
+
+def _ensure_md_bucket():
+    global _gcs_client, _arxiv_md_bucket
+    if _gcs_client is None:
+        _gcs_client = storage.Client()
+    if _arxiv_md_bucket is None:
+        _arxiv_md_bucket = _gcs_client.bucket(ARXIV_MD_BUCKET)
+    return _arxiv_md_bucket
 
 
 def get_system_instruction() -> str:
@@ -786,20 +798,35 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     return m_res_final
 
 
-async def download_paper_tar(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
-    print(f"⏬ Downloading: {paper_tar_url}")
-    async with aiohttp.ClientSession() as session:
-        async with session.get(paper_tar_url) as response:
-            tar_data = await response.read()
-            with tarfile.open(fileobj=io.BytesIO(tar_data), mode='r:*') as tar:
-                for member in tar.getmembers():
-                    if member.name.endswith('.md'):
-                        f = tar.extractfile(member)
-                        if f:
-                            content = f.read().decode('utf-8')
-                            return content
-    return None
+def _build_md_blob_path(hash_value: str) -> str:
+    hash_value = hash_value.strip()
+    if len(hash_value) < 4:
+        return f"{ARXIV_MD_PREFIX}/{hash_value}.md"
+    return f"{ARXIV_MD_PREFIX}/{hash_value[:2]}/{hash_value[2:4]}/{hash_value}.md"
+
+
+def _download_md_blob(blob_path: str) -> bytes:
+    bucket = _ensure_md_bucket()
+    blob = bucket.blob(blob_path)
+    return blob.download_as_bytes()
+
+
+async def download_paper_tar(hash: str) -> Optional[str]:
+    blob_path = _build_md_blob_path(hash)
+    print(f"⏬ Downloading Markdown from gs://{ARXIV_MD_BUCKET}/{blob_path}")
+    try:
+        md_bytes = await asyncio.to_thread(_download_md_blob, blob_path)
+    except NotFound:
+        print(f"⚠️ Markdown not found for hash {hash}")
+        return None
+    except Exception as exc:  # pylint: disable=broad-except
+        print(f"⚠️ Error downloading Markdown for hash {hash}: {exc}")
+        return None
+    try:
+        return md_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        print(f"⚠️ Unable to decode Markdown content for hash {hash}")
+        return None
 
 
 async def get_arxiv_meta_by_paper_id(paper_id: str):
