@@ -145,7 +145,7 @@
                 {
                   "path": [
                     "/api/session*",
-                    "/api/auth/me*"
+                    "/api/auth*"
                   ]
                 }
               ],
