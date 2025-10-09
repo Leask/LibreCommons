@@ -107,7 +107,7 @@ When returning article result, please organize it using the following structure 
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
-- Preview: [Markdown](https://commons.ii.inc/pubmed/md/{{hash}})
+- Preview: [Markdown](https://commons.ii.inc/api/pubmed/md/{{hash}})
 """
 
 
