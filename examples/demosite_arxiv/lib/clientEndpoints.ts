@@ -10,7 +10,7 @@ const normalizePrefix = (raw: string | undefined, fallback: string): string => {
 }
 
 const authPrefix = normalizePrefix(process.env.NEXT_PUBLIC_AUTH_PREFIX, '/api/auth/')
-const a2aPrefix = normalizePrefix(process.env.NEXT_PUBLIC_A2A_PREFIX, '/api/v1/')
+const a2aPrefix = normalizePrefix(process.env.NEXT_PUBLIC_A2A_PREFIX, '/api/')
 
 export const clientEndpoints = {
   prefix: {

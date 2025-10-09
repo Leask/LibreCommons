@@ -46,7 +46,8 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
 from fastapi.responses import PlainTextResponse, JSONResponse
 from fastmcp import FastMCP
-from handler import ArxivAgentExecutor, PubMedAgentExecutor  # type: ignore[import-untyped]
+# type: ignore[import-untyped]
+from handler import ArxivAgentExecutor, PubMedAgentExecutor
 from multiprocessing import Process
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -489,13 +490,13 @@ app = FastAPI(
     version="1.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
-    root_path="/api/v1"
+    root_path="/api"
 )
 
 auth_manager: AuthManager = setup_auth(app)
 app.add_middleware(
     GeminiTokenBypassMiddleware,
-    allowed_path_prefixes=["/api/v1/messages", "/messages", "/v1/messages"],
+    allowed_path_prefixes=["/api/messages", "/messages"],
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
 )
@@ -564,7 +565,8 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
         # Generate embedding for the input text
         user_sub = auth_user.get("sub")
         if not user_sub:
-            raise HTTPException(status_code=401, detail="Missing user identifier")
+            raise HTTPException(
+                status_code=401, detail="Missing user identifier")
 
         papers = await _query_arxiv(request.query, request.max_results, request.options)
 
@@ -601,10 +603,12 @@ async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(aut
     try:
         user_sub = auth_user.get("sub")
         if not user_sub:
-            raise HTTPException(status_code=401, detail="Missing user identifier")
+            raise HTTPException(
+                status_code=401, detail="Missing user identifier")
 
         articles = await _query_pubmed(request.query, request.max_results, request.options)
-        normalized_articles = [_normalize_pubmed_article(article) for article in articles]
+        normalized_articles = [_normalize_pubmed_article(
+            article) for article in articles]
 
         try:
             await record_search_usage(
