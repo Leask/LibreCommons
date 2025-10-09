@@ -66,6 +66,84 @@
               "match": [
                 {
                   "path": [
+                    "/api/agent/a2a*"
+                  ]
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "rate_limit",
+                  "rate_limits": {
+                    "rl_api": {
+                      "key": "{http.request.remote.host}",
+                      "window": "1s",
+                      "max_events": 50
+                    }
+                  },
+                  "log_key": true,
+                  "distributed": {
+                    "write_interval": "5s",
+                    "read_interval": "5s"
+                  }
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "15s",
+                    "try_interval": "250ms"
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "api_server:8083"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [
+                {
+                  "path": [
+                    "/api/pubmed/a2a*"
+                  ]
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "rate_limit",
+                  "rate_limits": {
+                    "rl_api": {
+                      "key": "{http.request.remote.host}",
+                      "window": "1s",
+                      "max_events": 50
+                    }
+                  },
+                  "log_key": true,
+                  "distributed": {
+                    "write_interval": "5s",
+                    "read_interval": "5s"
+                  }
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "15s",
+                    "try_interval": "250ms"
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "api_server:8085"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [
+                {
+                  "path": [
                     "/api/*"
                   ]
                 }
@@ -94,7 +172,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "demosite_arxiv:3000"
+                      "dial": "api_server:8081"
                     }
                   ]
                 }
