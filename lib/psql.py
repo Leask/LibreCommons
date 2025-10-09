@@ -353,6 +353,8 @@ def init(dataset):
                 # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index ON ts_arxiv (organizations) WHERE organizations IS NULL;
                 # CREATE INDEX IF NOT EXISTS ts_arxiv_organizations_index_text ON ts_arxiv (organizations);
                 # CREATE INDEX IF NOT EXISTS ts_medpub_journal ON ts_medpub (journal);
+                # f'CREATE INDEX IF NOT EXISTS ts_pubmed_article_body_sections_article_id ON pubmed.ts_pubmed_article_body_sections (article_id)',
+                # f'CREATE INDEX IF NOT EXISTS ts_pubmed_article_body_sections_sec_class_index_null ON pubmed.ts_pubmed_article_body_sections (sec_class) WHERE sec_class IS NULL',
             ]
         case 'alpha' | 'pd12m':
             list_sql = [
