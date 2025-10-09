@@ -87,6 +87,10 @@
                   }
                 },
                 {
+                  "handler": "rewrite",
+                  "strip_path_prefix": "/api/agent/a2a"
+                },
+                {
                   "handler": "reverse_proxy",
                   "load_balancing": {
                     "try_duration": "15s",
@@ -124,6 +128,10 @@
                     "write_interval": "5s",
                     "read_interval": "5s"
                   }
+                },
+                {
+                  "handler": "rewrite",
+                  "strip_path_prefix": "/api/pubmed/a2a"
                 },
                 {
                   "handler": "reverse_proxy",
