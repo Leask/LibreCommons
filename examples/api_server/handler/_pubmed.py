@@ -3,8 +3,8 @@ import asyncio
 import calendar
 import json
 from datetime import date, datetime
-from typing import Literal, Optional
-from uuid import uuid4
+from typing import Literal, Optional, Union
+from uuid import UUID, uuid4
 import re
 
 from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
@@ -111,11 +111,12 @@ When returning article result, please organize it using the following structure 
 """
 
 
-def normalize_identifier(id_value: str, id_type: str) -> str:
+def normalize_identifier(id_value: str, id_type: str) -> Union[str, int, UUID]:
     if id_type == "article_id":
-        int(id_value)
-        return str(id_value)
-    if id_type in {"pmid", "pmcid", "doi", "uuid"}:
+        return int(id_value)
+    if id_type == "uuid":
+        return UUID(str(id_value))
+    if id_type in {"pmid", "pmcid", "doi"}:
         return str(id_value).strip()
     raise ValueError(f"Unsupported id_type: {id_type}")
 
@@ -364,17 +365,18 @@ def fetch_pubmed_article_info(
     if not ids:
         raise ValueError("ids must not be empty")
     column_map = {
-        "article_id": "a.article_id",
-        "pmid": "a.pmid",
-        "pmcid": "a.pmcid",
-        "doi": "a.doi",
-        "uuid": "a.article_uuid::text",
+        "article_id": ("a.article_id", "bigint"),
+        "pmid": ("a.pmid", "text"),
+        "pmcid": ("a.pmcid", "text"),
+        "doi": ("a.doi", "text"),
+        "uuid": ("a.article_uuid", "uuid"),
     }
-    column_name = column_map[id_type]
+    column_name, data_type = column_map[id_type]
     normalized_ids = [normalize_identifier(i, id_type) for i in ids]
-    placeholders = ",".join(["%s"] * len(normalized_ids))
-    values: list = normalized_ids
-    sql = f"""SELECT a.article_id AS id,
+    sql = f"""WITH input_ids AS (
+        SELECT UNNEST(%s::{data_type}[]) AS match_value
+    )
+    SELECT a.article_id AS id,
         a.pmid,
         a.pmcid,
         a.doi,
@@ -395,6 +397,7 @@ def fetch_pubmed_article_info(
         COALESCE(journ.title, '') AS journal,
         COALESCE(auth.authors, ARRAY[]::text[]) AS authors
         FROM {PUBMED_ARTICLE_TABLE} AS a
+        JOIN input_ids AS ids ON {column_name} = ids.match_value
         LEFT JOIN {PUBMED_ABSTRACT_VIEW} AS ma USING (article_id)
         LEFT JOIN {PUBMED_INTRO_VIEW} AS mi USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
@@ -405,9 +408,8 @@ def fetch_pubmed_article_info(
             SELECT array_remove(array_agg(NULLIF(trim(concat_ws(' ', NULLIF(author.given_raw, ''), NULLIF(author.surname_raw, ''))), '')), NULL) AS authors
             FROM {PUBMED_AUTHORS_TABLE} AS author
             WHERE author.article_id = a.article_id
-        ) AS auth ON TRUE
-        WHERE {column_name} IN ({placeholders})"""
-    return sql, values
+        ) AS auth ON TRUE"""
+    return sql, (normalized_ids,)
 
 
 def pack_query_key(query: any) -> str:
