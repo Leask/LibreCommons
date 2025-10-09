@@ -16,8 +16,7 @@ DEFAULT_ALLOWED_METHODS: Set[str] = {"POST"}
 DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
     "/",
     "/messages",
-    "/v1/messages",
-    "/api/v1/messages",
+    "/api/messages",
 }
 
 
@@ -51,7 +50,7 @@ def extract_gemini_bypass_token(token: str | None, *, prefix: str = BYPASS_HEADE
         return None
     if not token.startswith(prefix):
         return None
-    payload = token[len(prefix) :]
+    payload = token[len(prefix):]
     return payload or None
 
 
@@ -69,7 +68,8 @@ class GeminiTokenBypassMiddleware:
         self.app = app
         self.query_param = query_param
         self.header_prefix = header_prefix
-        env_paths = _split_env_list(os.getenv(env_override, "") if env_override else None)
+        env_paths = _split_env_list(
+            os.getenv(env_override, "") if env_override else None)
         combined_paths: list[str] | None
         if allowed_path_prefixes:
             combined_paths = list(allowed_path_prefixes)
@@ -113,7 +113,8 @@ class GeminiTokenBypassMiddleware:
                     token_candidates = query_params.get(self.query_param)
                     if token_candidates:
                         token = next(
-                            (value for value in reversed(token_candidates) if value),
+                            (value for value in reversed(
+                                token_candidates) if value),
                             None,
                         )
 
@@ -122,7 +123,8 @@ class GeminiTokenBypassMiddleware:
 
         if token:
             scope_state["gemini_token_bypass"] = token
-            header_value = f"Bearer {self.header_prefix}{token}".encode("latin-1")
+            header_value = f"Bearer {self.header_prefix}{token}".encode(
+                "latin-1")
             headers = list(scope.get("headers", []))
             if not any(key.lower() == b"authorization" for key, _ in headers):
                 headers.append((b"authorization", header_value))

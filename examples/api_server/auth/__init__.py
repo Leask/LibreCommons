@@ -47,19 +47,25 @@ class AuthSettings:
 
     @classmethod
     def from_env(cls) -> "AuthSettings":
-        guard_disabled = os.getenv("AUTH_GUARD_DISABLED", "false").lower() == "true"
+        guard_disabled = os.getenv(
+            "AUTH_GUARD_DISABLED", "false").lower() == "true"
 
         client_id = os.getenv("CLIENT_ID", "").strip()
         if not client_id:
             if not guard_disabled:
-                raise RuntimeError("CLIENT_ID environment variable is required for OAuth setup.")
+                raise RuntimeError(
+                    "CLIENT_ID environment variable is required for OAuth setup.")
             client_id = "auth-disabled"
 
-        redirect_uri = os.getenv("REDIRECT_URI", "http://localhost:8080/api/v1/callback").strip()
+        redirect_uri = os.getenv(
+            "REDIRECT_URI", "http://localhost:8080/api/v1/callback").strip()
 
-        auth_base = os.getenv("AUTH_BASE", "https://auth-alpha.ii.inc/hydra").rstrip("/")
-        auth_url = os.getenv("AUTH_URL", f"{auth_base}/oauth2/auth").strip() or f"{auth_base}/oauth2/auth"
-        token_url = os.getenv("TOKEN_URL", f"{auth_base}/oauth2/token").strip() or f"{auth_base}/oauth2/token"
+        auth_base = os.getenv(
+            "AUTH_BASE", "https://auth-alpha.ii.inc/hydra").rstrip("/")
+        auth_url = os.getenv(
+            "AUTH_URL", f"{auth_base}/oauth2/auth").strip() or f"{auth_base}/oauth2/auth"
+        token_url = os.getenv(
+            "TOKEN_URL", f"{auth_base}/oauth2/token").strip() or f"{auth_base}/oauth2/token"
 
         issuer = os.getenv("ISSUER", auth_base).rstrip("/")
         userinfo_url = os.getenv("USERINFO_URL")
@@ -133,13 +139,15 @@ class AuthManager:
 
         if not refresh_token:
             self._clear_auth_payload(request)
-            raise HTTPException(status_code=401, detail="Session expired; refresh token missing")
+            raise HTTPException(
+                status_code=401, detail="Session expired; refresh token missing")
 
         try:
             refreshed = await self.oauth_client.refresh_token(refresh_token)
         except HTTPStatusError as exc:
             self._clear_auth_payload(request)
-            raise HTTPException(status_code=401, detail="Failed to refresh access token") from exc
+            raise HTTPException(
+                status_code=401, detail="Failed to refresh access token") from exc
 
         tokens.update(
             {
@@ -161,7 +169,7 @@ class AuthManager:
     def _register_routes(self) -> None:
         router = self.router
 
-        @router.get("/login")
+        @router.get("/auth/login")
         async def login(request: Request) -> RedirectResponse:
             state = self.oauth_client.make_state()
             code_verifier, code_challenge = self.oauth_client.make_pkce_pair()
@@ -182,7 +190,7 @@ class AuthManager:
             )
             return RedirectResponse(url=f"{self.settings.auth_url}?{params}", status_code=302)
 
-        @router.get("/me")
+        @router.get("/auth/me")
         async def me(request: Request) -> JSONResponse:
             user = self._require_user(request)
             return JSONResponse(
@@ -195,18 +203,19 @@ class AuthManager:
                 }
             )
 
-        @router.post("/logout")
+        @router.post("/auth/logout")
         async def logout(request: Request) -> JSONResponse:
             self._clear_auth_payload(request)
             return JSONResponse({"status": "ok"})
 
-
-        @router.get("/callback")
+        @router.get("/auth/callback")
         async def callback(request: Request, code: Optional[str] = None, state: Optional[str] = None, error: Optional[str] = None) -> JSONResponse:
             if error:
-                raise HTTPException(status_code=400, detail=f"OAuth error: {error}")
+                raise HTTPException(
+                    status_code=400, detail=f"OAuth error: {error}")
             if not code or not state:
-                raise HTTPException(status_code=400, detail="Missing code or state")
+                raise HTTPException(
+                    status_code=400, detail="Missing code or state")
 
             expected_state = request.session.get(SESSION_STATE_KEY)
             if not expected_state or state != expected_state or not self.oauth_client.verify_state(state):
@@ -218,7 +227,8 @@ class AuthManager:
                 try:
                     token_set = await self.oauth_client.exchange_code_for_token(code, code_verifier=code_verifier)
                 except HTTPStatusError as exc:
-                    raise HTTPException(status_code=exc.response.status_code, detail="Token exchange failed") from exc
+                    raise HTTPException(
+                        status_code=exc.response.status_code, detail="Token exchange failed") from exc
 
                 access_token = token_set.get("access_token")
                 id_token = token_set.get("id_token")
@@ -226,7 +236,8 @@ class AuthManager:
                 expires_in = int(token_set.get("expires_in", 0))
 
                 if not access_token or not id_token:
-                    raise HTTPException(status_code=502, detail="Token response missing required fields")
+                    raise HTTPException(
+                        status_code=502, detail="Token response missing required fields")
 
                 try:
                     claims = verify_id_token_pyjwt(
@@ -236,19 +247,23 @@ class AuthManager:
                         expected_nonce=None,
                         leeway=60,
                     )
-                    verify_at_hash_if_present(claims, access_token, alg="RS256")
+                    verify_at_hash_if_present(
+                        claims, access_token, alg="RS256")
                 except Exception as exc:  # noqa: BLE001
-                    raise HTTPException(status_code=401, detail=f"ID token verification failed: {exc}")
+                    raise HTTPException(
+                        status_code=401, detail=f"ID token verification failed: {exc}")
 
                 try:
                     userinfo = await self.oauth_client.fetch_userinfo(access_token)
                 except HTTPStatusError as exc:
-                    raise HTTPException(status_code=exc.response.status_code, detail="userinfo request failed") from exc
+                    raise HTTPException(
+                        status_code=exc.response.status_code, detail="userinfo request failed") from exc
 
                 user_sub = userinfo.get("sub") or claims.get("sub")
                 user_email = userinfo.get("email") or claims.get("email")
                 if not user_sub:
-                    raise HTTPException(status_code=502, detail="userinfo payload missing 'sub'")
+                    raise HTTPException(
+                        status_code=502, detail="userinfo payload missing 'sub'")
 
                 expires_at = int(time.time()) + expires_in
                 session_payload = {
@@ -295,7 +310,7 @@ class AuthManager:
                 "record": result["record"],
             })
 
-        @router.get("/api-keys")
+        @router.get("/auth/api-keys")
         async def list_api_keys(request: Request) -> JSONResponse:
             user = self._require_user(request)
             data = await list_api_keys_for_user(user["sub"])
@@ -304,18 +319,19 @@ class AuthManager:
                 **data,
             })
 
-        @router.delete("/api-keys/{key_id}")
+        @router.delete("/auth/api-keys/{key_id}")
         async def delete_api_key(key_id: str, request: Request) -> JSONResponse:
             user = self._require_user(request)
             record = await revoke_api_key_for_user(user["sub"], key_id)
             if not record:
-                raise HTTPException(status_code=404, detail="API key not found")
+                raise HTTPException(
+                    status_code=404, detail="API key not found")
             return JSONResponse({
                 "status": "ok",
                 "record": record,
             })
 
-        @router.post("/refresh")
+        @router.post("/auth/refresh")
         async def refresh(request: Request) -> JSONResponse:
             tokens = await self.refresh_tokens_if_needed(request, force=True)
             return JSONResponse(
@@ -359,7 +375,8 @@ class AuthManager:
                     return {"sub": sub, "email": user.get("email"), "via": "session"}
 
             if token:
-                raise HTTPException(status_code=401, detail="Invalid or revoked API key")
+                raise HTTPException(
+                    status_code=401, detail="Invalid or revoked API key")
             raise HTTPException(status_code=401, detail="Not logged in")
 
         return dependency
@@ -387,11 +404,13 @@ class AuthManager:
                     "gemini_token": bypass_token,
                 }
             if not token:
-                raise HTTPException(status_code=401, detail="Missing Bearer token")
+                raise HTTPException(
+                    status_code=401, detail="Missing Bearer token")
 
             record = await asyncio.to_thread(verify_api_key_token, token)
             if not record:
-                raise HTTPException(status_code=401, detail="Invalid or revoked API key")
+                raise HTTPException(
+                    status_code=401, detail="Invalid or revoked API key")
 
             return {"sub": record.user_sub, "api_key_id": record.id, "key_prefix": record.key_prefix}
 
@@ -424,7 +443,8 @@ class AuthManager:
         for middleware in app.user_middleware:
             if middleware.cls is SessionMiddleware:
                 return
-        app.add_middleware(SessionMiddleware, secret_key=self.settings.session_secret, same_site="lax")
+        app.add_middleware(
+            SessionMiddleware, secret_key=self.settings.session_secret, same_site="lax")
 
     def _get_auth_payload(self, request: Request) -> Optional[Dict[str, Any]]:
         payload = request.session.get(SESSION_DATA_KEY)
