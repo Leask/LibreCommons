@@ -461,6 +461,7 @@ def init(dataset):
             #     f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
             #     f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index ON {table_name} (updated_at)',
             #     f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index ON {table_name} (vector) WHERE vector IS NULL',
+            #     f'CREATE INDEX IF NOT EXISTS pubmed_ts_pubmed_articles ON pubmed.ts_pubmed_articles (article_uuid)',
             # ]
     for sql in list_sql:
         res = execute(sql)
