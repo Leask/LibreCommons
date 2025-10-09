@@ -58,7 +58,7 @@ class AuthSettings:
             client_id = "auth-disabled"
 
         redirect_uri = os.getenv(
-            "REDIRECT_URI", "http://localhost:8080/api/v1/callback").strip()
+            "REDIRECT_URI", "http://localhost:8080/api/auth/callback").strip()
 
         auth_base = os.getenv(
             "AUTH_BASE", "https://auth-alpha.ii.inc/hydra").rstrip("/")
