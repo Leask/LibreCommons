@@ -144,7 +144,8 @@
               "match": [
                 {
                   "path": [
-                    "/api/session*"
+                    "/api/session*",
+                    "/api/me*"
                   ]
                 }
               ],
