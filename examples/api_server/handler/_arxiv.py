@@ -811,7 +811,7 @@ def _download_md_blob(blob_path: str) -> bytes:
     return blob.download_as_bytes()
 
 
-async def download_paper_tar(hash: str) -> Optional[str]:
+async def download_paper_markdown(hash: str) -> Optional[str]:
     blob_path = _build_md_blob_path(hash)
     print(f"⏬ Downloading Markdown from gs://{ARXIV_MD_BUCKET}/{blob_path}")
     try:
@@ -853,7 +853,7 @@ async def get_arxiv_markdown_by_hash(hash: str):
     if not res:
         return None
     try:
-        markdown = await download_paper_tar(res['hash'])
+        markdown = await download_paper_markdown(res['hash'])
         if not markdown:
             return None
     except Exception as e:
