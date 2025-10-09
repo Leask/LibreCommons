@@ -94,7 +94,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8082"
+                      "dial": "api_server:8083"
                     }
                   ]
                 }
@@ -133,7 +133,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8083"
+                      "dial": "api_server:8086"
                     }
                   ]
                 }
