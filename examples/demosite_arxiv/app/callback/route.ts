@@ -1,1 +1,1 @@
-export { GET } from '../api/auth/callback/route'
+export { GET } from '../api/v1/callback/route'
