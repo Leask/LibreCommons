@@ -144,7 +144,7 @@
               "match": [
                 {
                   "path": [
-                    "/api/*"
+                    "/api/session*"
                   ]
                 }
               ],
@@ -183,7 +183,8 @@
               "match": [
                 {
                   "host": [
-                    "commons.ii.inc"
+                    "commons.ii.inc",
+                    "/api/*"
                   ]
                 }
               ],
