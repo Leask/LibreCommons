@@ -5,7 +5,7 @@ const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? API_BASE_URL
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const incomingUrl = new URL(request.url)
-  const targetUrl = new URL(`${API_BASE_URL}/api/v1/callback`)
+  const targetUrl = new URL(`${API_BASE_URL}/api/auth/callback`)
   targetUrl.search = incomingUrl.search
 
   try {

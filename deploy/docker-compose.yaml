@@ -72,7 +72,10 @@ services:
     restart: unless-stopped
 
   demosite_arxiv:
-    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
+    # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
+    build:
+      context: ../examples/demosite_arxiv
+      dockerfile: Dockerfile
     container_name: demosite_arxiv
     depends_on:
       - api_server

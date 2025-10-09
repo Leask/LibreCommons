@@ -105,7 +105,9 @@ When returning article result, please organize it using the following structure 
 - Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
 - Journal: {{journal}}
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
+- Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
+- Preview: [Markdown](https://commons.ii.inc/api/pubmed/md/{{hash}})
 """
 
 
@@ -162,7 +164,8 @@ def build_pubmed_filter_sql(
     end_date = range_value_to_date(date_range_end)
     if start_date or end_date:
         if start_date and end_date and start_date > end_date:
-            raise ValueError("date_range_start must be less than or equal to date_range_end")
+            raise ValueError(
+                "date_range_start must be less than or equal to date_range_end")
         filters.append(
             "COALESCE(md.pub_date_last_day, DATE '9999-12-31') >= %s "
             "AND COALESCE(md.pub_date_first_day, DATE '0001-01-01') <= %s"
@@ -625,7 +628,7 @@ async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
     """
     Get an PubMed paper markdown by its article ID.
     """
-    article = await get_article_info_by_id(article_id, id_type="article_id")
+    article = await get_article_info_by_id(article_id, id_type="uuid")
     if not article:
         return None
 
@@ -692,6 +695,7 @@ def pack_resp_for_agent(res):
             "abstract": item.get("abstract"),
             "categories": item.get("categories"),
             "hash": item.get("hash"),
+            "pub_date": item.get("pub_date_first_day"),
             "citation_count": item.get("citation_count"),
         }
         agent_row["cite_as_url"] = item.get("cite_as_url")
@@ -811,11 +815,15 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     raw_date_range_start = config.date_range_start
     raw_date_range_end = config.date_range_end
     if config.date_range_start:
-        config.date_range_start = normalize_date_range(config.date_range_start, is_start=True)
+        config.date_range_start = normalize_date_range(
+            config.date_range_start, is_start=True)
     if config.date_range_end:
-        config.date_range_end = normalize_date_range(config.date_range_end, is_start=False)
-    start_precision = get_date_range_precision(raw_date_range_start, is_start=True) if raw_date_range_start else None
-    end_precision = get_date_range_precision(raw_date_range_end, is_start=False) if raw_date_range_end else None
+        config.date_range_end = normalize_date_range(
+            config.date_range_end, is_start=False)
+    start_precision = get_date_range_precision(
+        raw_date_range_start, is_start=True) if raw_date_range_start else None
+    end_precision = get_date_range_precision(
+        raw_date_range_end, is_start=False) if raw_date_range_end else None
     query_cache_key = {
         "dataset": "pubmed",
         "query": topic,
