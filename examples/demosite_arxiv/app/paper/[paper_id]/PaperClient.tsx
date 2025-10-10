@@ -16,12 +16,10 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
         setError(null)
         setMarkdown(null)
 
-        const res = await fetch(`/api/arxiv/md/${paper_id}`, {
-          redirect: 'follow',
-        })
+        const res = await fetch(`/api/arxiv/markdown/${paper_id}`)
         if (!res.ok) throw new Error('Markdown not available')
-        const text = await res.text()
-        setMarkdown(text || '')
+        const data: { markdown?: string } = await res.json()
+        setMarkdown(typeof data.markdown === 'string' ? data.markdown : '')
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load markdown')
       } finally {
