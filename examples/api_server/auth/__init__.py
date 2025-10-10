@@ -298,7 +298,7 @@ class AuthManager:
                 request.session.pop(SESSION_STATE_KEY, None)
                 request.session.pop(SESSION_CODE_VERIFIER_KEY, None)
 
-        @router.post("/api-keys")
+        @router.post("/auth/api-keys")
         async def create_api_key(request: Request) -> JSONResponse:
             user = self._require_user(request)
             result = await create_api_key_for_user(
