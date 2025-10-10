@@ -7,7 +7,11 @@ import re
 import tarfile
 from uuid import uuid4
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
+from .shared import (
+    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
+    url_exists, download
+)
+
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -93,7 +97,7 @@ If the result is paper information in JSON format, please preserve ALL the infor
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
 
 ## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
@@ -786,52 +790,45 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     return m_res_final
 
 
-async def download_paper_tar(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/artifacts_{hash}.tar"
-    print(f"⏬ Downloading: {paper_tar_url}")
-    async with aiohttp.ClientSession() as session:
-        async with session.get(paper_tar_url) as response:
-            tar_data = await response.read()
-            with tarfile.open(fileobj=io.BytesIO(tar_data), mode='r:*') as tar:
-                for member in tar.getmembers():
-                    if member.name.endswith('.md'):
-                        f = tar.extractfile(member)
-                        if f:
-                            content = f.read().decode('utf-8')
-                            return content
-    return None
+async def check_paper_cache(hash: str) -> str:
+    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
+    print(f"🔍 Checking: {paper_tar_url}")
+    return paper_tar_url if await url_exists(paper_tar_url) else None
 
 
-async def get_arxiv_meta_by_paper_id(paper_id: str):
+async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
     """
-    Get an arXiv paper metadata by its ID.
+    Get an arXiv paper metadata by its ID or hash.
     """
-    res = await get_paper_info_by_id(paper_id, id_type="paper_id")
+    res = await get_paper_info_by_id(paper_id_or_hash, id_type="hash" if len(
+        paper_id_or_hash
+    ) >= 16 else "paper_id")
     return res
 
 
-async def get_arxiv_meta_by_hash(hash: str):
+async def get_arxiv_markdown_by_paper_id_or_hash(
+    paper_id_or_hash: str, force_fetch=False
+):
     """
-    Get an arXiv paper metadata by its hash.
+    Get an arXiv paper markdown by its ID or hash.
     """
-    res = await get_paper_info_by_id(hash, id_type="hash")
-    return res
-
-
-async def get_arxiv_markdown_by_hash(hash: str):
-    """
-    Get an arXiv paper markdown by its hash.
-    """
-    res = await get_arxiv_meta_by_hash(hash)
+    res = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
     if not res:
-        return None
+        return None, None
     try:
-        markdown = await download_paper_tar(res['hash'])
-        if not markdown:
-            return None
+        url = await check_paper_cache(res['hash'])
+        if url:
+            if force_fetch:
+                file = await download(url)
+                if file:
+                    print('arXiv MD => Downloaded from cache:', url)
+                    return None, file
+            print('arXiv MD => Use url redirect:', url)
+            return url, None
     except Exception as e:
         print('⚠️', e)
-    return '\n\n'.join([
+    print('arXiv MD => Generating on the fly...')
+    return None, '\n\n'.join([
         f"# {res['title']}",
         f"## Abstract\n{res['abstract']}",
         f"## Introduction\n{res['introduction']}",
@@ -861,18 +858,20 @@ async def handle_data_input(input_data: dict):
             paper_id = params.get('paper_id', '').strip()
             if not paper_id:
                 return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
-            result = await get_arxiv_meta_by_paper_id(paper_id)
+            result = await get_arxiv_meta_by_paper_id_or_hash(paper_id)
             return [{
                 "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
                 "kind": "data"
             }]
         elif method == 'get_arxiv_paper_markdown':
+            paper_id = params.get('paper_id', '').strip()
             paper_hash = params.get('paper_hash', '').strip()
-            if not paper_hash:
-                return [{"data": {"error": "Missing required field in params: paper_hash"}, "kind": "data"}]
-            result = await get_arxiv_markdown_by_hash(paper_hash)
+            id = paper_id or paper_hash
+            if not id:
+                return [{"data": {"error": "Missing required field in params: paper_id or paper_hash"}, "kind": "data"}]
+            _, result = await get_arxiv_markdown_by_paper_id_or_hash(id, force_fetch=True)
             return [{
-                "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {paper_hash}"},
+                "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {id}"},
                 "kind": "data"
             }]
         else:
@@ -1420,8 +1419,7 @@ Example 2:
 
 
 register_tool(query_arxiv_tool)
-register_tool(get_arxiv_meta_by_paper_id)
-register_tool(get_arxiv_markdown_by_hash)
+register_tool(get_arxiv_meta_by_paper_id_or_hash)
 
 
 if __name__ == "__main__":
@@ -1452,8 +1450,7 @@ __all__ = [
     "DATE_WEIGHT",
     "query_arxiv",
     "QueryConfigurationArxiv",
-    "get_arxiv_meta_by_paper_id",
-    "get_arxiv_meta_by_hash",
-    "get_arxiv_markdown_by_hash",
+    "get_arxiv_meta_by_paper_id_or_hash",
+    "get_arxiv_markdown_by_paper_id_or_hash",
     "ArxivAgentExecutor",
 ]

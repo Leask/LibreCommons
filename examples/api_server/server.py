@@ -9,8 +9,8 @@ from handler import (
     # query_wikipedia as _query_wikipedia,
     # query_image as _query_image,
     query_arxiv as _query_arxiv,
-    get_arxiv_meta_by_paper_id as _get_arxiv_meta_by_paper_id,
-    get_arxiv_markdown_by_hash as _get_arxiv_markdown_by_hash,
+    get_arxiv_meta_by_paper_id_or_hash,
+    get_arxiv_markdown_by_paper_id_or_hash,
     query_pubmed as _query_pubmed,
     get_article_info_by_id as _get_pubmed_article_by_id,
     get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
@@ -637,7 +637,7 @@ async def get_arxiv_meta(paper_id: str):
     Get an arXiv paper metadata by its ID.
     """
     try:
-        res = await _get_arxiv_meta_by_paper_id(paper_id)
+        res = await get_arxiv_meta_by_paper_id_or_hash(paper_id)
         if res is None:
             raise HTTPException(
                 status_code=404, detail=f"Paper {paper_id} not found")
@@ -691,22 +691,24 @@ def render_markdown(content: str):
 
 
 @app.get(
-    "/arxiv/md/{hash}",
+    "/arxiv/md/{id_or_hash}",
     tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
     operation_id="get_arxiv_md",
     response_class=PlainTextResponse,
 )
-async def get_arxiv_md(hash: str):
+async def get_arxiv_md(id_or_hash: str):
     """
-    Get an arXiv paper markdown by its hash.
+    Get an arXiv paper markdown by its ID or hash.
 
     Returns:
         The markdown content of the paper as plain text with media type text/markdown
     """
     try:
-        markdown = await _get_arxiv_markdown_by_hash(hash)
+        url, markdown = await get_arxiv_markdown_by_paper_id_or_hash(id_or_hash)
+        if url:
+            return PlainTextResponse(content=f"Paper URL: {url}", status_code=302, headers={"Location": url})
         if not markdown:
-            return PlainTextResponse(content=f"Paper {hash} not found", status_code=404)
+            return PlainTextResponse(content=f"Paper {id_or_hash} not found", status_code=404)
         return render_markdown(markdown)
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -720,23 +722,25 @@ async def get_arxiv_md(hash: str):
 
 
 @app.get(
-    "/arxiv/markdown/{hash}",
+    "/arxiv/markdown/{id_or_hash}",
     tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
     operation_id="get_arxiv_markdown",
     response_model=GetMarkdown,
 )
-async def get_arxiv_markdown(hash: str):
+async def get_arxiv_markdown(id_or_hash: str):
     """
-    Get an arXiv paper markdown by its hash.
+    Get an arXiv paper markdown by its ID or hash.
 
     Returns:
         JSON {"markdown": str}
     """
     try:
-        markdown = await _get_arxiv_markdown_by_hash(hash)
+        _, markdown = await get_arxiv_markdown_by_paper_id_or_hash(
+            id_or_hash, force_fetch=True
+        )
         if not markdown:
             raise HTTPException(
-                status_code=404, detail=f"Paper {hash} not found")
+                status_code=404, detail=f"Paper {id_or_hash} not found")
         return {"markdown": markdown}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -751,7 +755,10 @@ async def get_arxiv_markdown(hash: str):
                     "message": str(e.detail) if hasattr(e, "detail") else "Error"
                 }
             )
-        return JSONResponse(status_code=500, content={"error": "server_error", "message": str(e)})
+        return JSONResponse(
+            status_code=500,
+            content={"error": "server_error", "message": str(e)}
+        )
 
 
 async def _load_pubmed_markdown(article_id: str) -> str:

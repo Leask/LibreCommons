@@ -7,7 +7,10 @@ from typing import Literal, Optional, Union
 from uuid import UUID, uuid4
 import re
 
-from .shared import MAX_DISTANCE, MAX_SCORE, parse_request, unaccent
+from .shared import (
+    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent
+)
+
 from .agent import register_tool, send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -97,7 +100,7 @@ If the result is article information in JSON format, please preserve ALL the inf
 
 Prioritize the returned articles based on their relevance to the user's search intent. Place the most valuable articles at the top. You can discard some article entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field:
+When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top {MAX_AUTHORS_AND_ORGS} entries for authors. However, users can request the complete information if needed. If entires count is more than 10, please indicate it with `...`:
 
 ## {{result_index}}. [{{title}}]({{url}})
 {{summary}}

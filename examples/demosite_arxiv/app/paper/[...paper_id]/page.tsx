@@ -23,20 +23,20 @@ export default async function PaperPage({ params }: PageProps) {
       <div className="container mx-auto px-4 py-10">
         <Card className="bg-card/80 backdrop-blur-xl border-border/50">
           <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-foreground">arXiv: {id}</CardTitle>
+            <CardTitle className="text-2xl text-foreground">arXiv: { id }</CardTitle>
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                <a href={`https://arxiv.org/abs/${id}`} target="_blank" rel="noopener noreferrer">Open Origin</a>
+                <a href={ `https://arxiv.org/abs/${id}` } target="_blank" rel="noopener noreferrer">Open Origin</a>
               </Button>
               <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                <a href={`https://arxiv.org/pdf/${id}`} target="_blank" rel="noopener noreferrer">Open PDF</a>
+                <a href={ `https://arxiv.org/pdf/${id}` } target="_blank" rel="noopener noreferrer">Open PDF</a>
               </Button>
               <Button asChild variant="ghost" size="sm" className="text-xs px-3 py-1 h-auto">
                 <Link href="/">← Back to search</Link>
               </Button>
             </div>
           </CardHeader>
-          <PaperClient paper_id={id} />
+          <PaperClient paper_id={ id } />
         </Card>
       </div>
     </div>

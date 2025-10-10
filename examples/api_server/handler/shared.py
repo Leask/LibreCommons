@@ -4,14 +4,17 @@ import unicodedata
 from collections.abc import Mapping
 
 import aiohttp
+import httpx
 
 from fastapi import UploadFile
 from a2a.server.agent_execution import RequestContext
 
 # Shared constants
-SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv("MODEL_SERVER_URL_BASE", "http://localhost:8001")
+SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv(
+    "MODEL_SERVER_URL_BASE", "http://localhost:8001")
 MAX_DISTANCE = 2
 MAX_SCORE = 10
+MAX_AUTHORS_AND_ORGS = 10
 
 # Image table name used across handlers
 IMAGE_TABLE_NAME = "is_pd12m"
@@ -66,11 +69,13 @@ def parse_request(context: RequestContext):
 
     # Validate session_id format if present
     if session_id and not is_valid_uuid(session_id):
-        raise ValueError(f"Invalid session_id format: {session_id}. Expected UUID format.")
+        raise ValueError(
+            f"Invalid session_id format: {session_id}. Expected UUID format.")
 
     # Check if this is a streaming request by examining configuration
     config = context.configuration
-    streaming_modes = ["text/stream", "application/stream", "text/plain+stream"]
+    streaming_modes = ["text/stream",
+                       "application/stream", "text/plain+stream"]
     is_streaming = (
         config
         and config.accepted_output_modes
@@ -90,14 +95,16 @@ def parse_request(context: RequestContext):
         header_getter = headers.get if hasattr(headers, "get") else None
 
         if isinstance(headers, Mapping):
-            header_token = headers.get("GEMINI_API_KEY") or headers.get("gemini_api_key")
+            header_token = headers.get(
+                "GEMINI_API_KEY") or headers.get("gemini_api_key")
             if header_token is None:
                 for key, value in headers.items():
                     if isinstance(key, str) and key.lower().replace('-', '_') == "gemini_api_key":
                         header_token = value
                         break
         elif callable(header_getter):
-            header_token = header_getter("GEMINI_API_KEY") or header_getter("gemini_api_key")
+            header_token = header_getter(
+                "GEMINI_API_KEY") or header_getter("gemini_api_key")
 
         if isinstance(header_token, (list, tuple)):
             header_token = header_token[0] if header_token else None
@@ -114,7 +121,6 @@ def parse_request(context: RequestContext):
             env_token = env_token.strip() or None
         gemini_token = env_token
 
-
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
     for part in context.message.parts:
         if part.root.kind == "data":
@@ -126,13 +132,32 @@ def parse_request(context: RequestContext):
     return input_text, input_data, is_streaming, session_id, gemini_token
 
 
+async def url_exists(url: str) -> bool:
+    async with httpx.AsyncClient(follow_redirects=True, timeout=5.0) as client:
+        try:
+            resp = await client.head(url)
+            return resp.status_code == 200
+        except httpx.RequestError:
+            return False
+
+
+async def download(url: str, timeout: float = 30.0) -> str:
+    async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
+        resp = await client.get(url)
+        resp.raise_for_status()
+        return resp.text
+
+
 __all__ = [
     "SELF_HOST_MODEL_SERVER_URL_BASE",
     "MAX_DISTANCE",
+    "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
     "IMAGE_TABLE_NAME",
     "image_encode_sig_from_file",
     "is_valid_uuid",
     "parse_request",
+    "url_exists",
+    "download",
     "unaccent",
 ]
