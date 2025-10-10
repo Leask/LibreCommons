@@ -16,7 +16,9 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
         setError(null)
         setMarkdown(null)
 
-        const res = await fetch(`/api/arxiv/md/${paper_id}`)
+        const res = await fetch(`/api/arxiv/md/${paper_id}`, {
+          redirect: 'follow',
+        })
         if (!res.ok) throw new Error('Markdown not available')
         const text = await res.text()
         setMarkdown(text || '')
