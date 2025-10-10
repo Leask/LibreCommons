@@ -325,19 +325,19 @@ const MessageList = observer(function MessageList({
 
   return (
     <div className="px-4 space-y-4">
-      {showLoadingBanner && (
+      { showLoadingBanner && (
         <div className="flex justify-center pt-2">
           <div className="flex items-center gap-2 rounded-full bg-cyan-500/10 px-3 py-1 text-xs text-cyan-100">
             <div className="h-2 w-2 rounded-full bg-cyan-300 animate-ping" />
             <span>Refreshing conversation…</span>
           </div>
         </div>
-      )}
+      ) }
 
-      {showLoadingSkeleton
+      { showLoadingSkeleton
         ? (
           <div className="space-y-6">
-            {[
+            { [
               { role: 'assistant' as const, lineWidths: ['w-28', 'w-64', 'w-52'] },
               { role: 'user' as const, lineWidths: ['w-40', 'w-56'] },
               { role: 'assistant' as const, lineWidths: ['w-24', 'w-48', 'w-40'] },
@@ -345,35 +345,35 @@ const MessageList = observer(function MessageList({
               const isUserSkeleton = skeleton.role === 'user'
               return (
                 <div
-                  key={`skeleton-${index}`}
-                  className={`flex w-full ${isUserSkeleton ? 'justify-end' : 'justify-start'}`}
+                  key={ `skeleton-${index}` }
+                  className={ `flex w-full ${isUserSkeleton ? 'justify-end' : 'justify-start'}` }
                 >
                   <div
-                    className={`flex w-full max-w-3xl flex-col gap-2 ${isUserSkeleton ? 'items-end text-right' : 'items-start text-left'}`}
+                    className={ `flex w-full max-w-3xl flex-col gap-2 ${isUserSkeleton ? 'items-end text-right' : 'items-start text-left'}` }
                   >
-                    {!isUserSkeleton && (
+                    { !isUserSkeleton && (
                       <div className="flex items-center gap-2 text-xs text-white/50">
                         <div className="h-3.5 w-3.5 rounded-full bg-white/10" />
                         <div className="h-3 w-24 rounded bg-white/10 animate-pulse" />
                       </div>
-                    )}
+                    ) }
                     <div
-                      className={`inline-flex w-fit max-w-full rounded-2xl px-4 py-3 ${isUserSkeleton ? 'bg-[#303030]' : 'bg-white/5'} animate-pulse`}
+                      className={ `inline-flex w-fit max-w-full rounded-2xl px-4 py-3 ${isUserSkeleton ? 'bg-[#303030]' : 'bg-white/5'} animate-pulse` }
                     >
                       <div className="flex flex-col gap-2">
-                        {skeleton.lineWidths.map((width, lineIdx) => (
+                        { skeleton.lineWidths.map((width, lineIdx) => (
                           <div
-                            key={`skeleton-${index}-line-${lineIdx}`}
-                            className={`h-3 rounded ${isUserSkeleton ? 'bg-white/20' : 'bg-white/10'} ${width}`}
+                            key={ `skeleton-${index}-line-${lineIdx}` }
+                            className={ `h-3 rounded ${isUserSkeleton ? 'bg-white/20' : 'bg-white/10'} ${width}` }
                           />
-                        ))}
+                        )) }
                       </div>
                     </div>
-                    <div className={`h-3 w-16 rounded ${isUserSkeleton ? 'bg-white/15' : 'bg-white/8'} animate-pulse`} />
+                    <div className={ `h-3 w-16 rounded ${isUserSkeleton ? 'bg-white/15' : 'bg-white/8'} animate-pulse` } />
                   </div>
                 </div>
               )
-            })}
+            }) }
           </div>
         )
         : messages.map((m, idx) => {
@@ -425,50 +425,50 @@ const MessageList = observer(function MessageList({
             m.role === 'assistant'
               ? m.content === 'Processing...'
                 ? (
-                    <div className="flex items-center gap-2">
-                      <div className="flex space-x-1">
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" />
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
-                        <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
-                      </div>
-                      <span className="text-sm text-white">Processing...</span>
+                  <div className="flex items-center gap-2">
+                    <div className="flex space-x-1">
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" />
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                     </div>
-                  )
+                    <span className="text-sm text-white">Processing...</span>
+                  </div>
+                )
                 : (
-                    <div className="prose prose-sm max-w-none text-white prose-headings:text-white prose-p:text-white prose-strong:text-white prose-code:text-white prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-white prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-white prose-blockquote:border-l-cyan-400/50 prose-a:text-[#BDE6F0] prose-a:no-underline hover:prose-a:underline prose-ul:text-white prose-ol:text-white prose-li:text-white prose-ul:marker:text-[#BDE6F0] prose-ol:marker:text-[#BDE6F0]">
-                      <ReactMarkdown
-                        components={{
-                          a: ({ href, children, className, ...props }) => (
-                            <a
-                              href={ href }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`${className ? className + ' ' : ''}text-[#BDE6F0] hover:underline`}
-                              { ...props }
-                            >
-                              { children }
-                            </a>
-                          ),
-                          p: ({ children, ...props }) => {
-                            const raw = extractMarkdownText(children)
-                            return renderParagraph(raw, props)
-                          },
-                          li: ({ children, ...props }) => {
-                            const text = extractMarkdownText(children)
-                            const hash = extractPaperHash(text)
-                            if (text.includes('Hash:') && hash) {
-                              return (
-                                <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-                              )
-                            }
-                            return <li { ...props }>{ children }</li>
-                          },
-                        }}
-                      >
-                        { m.content }
-                      </ReactMarkdown>
-                    </div>
-                  )
+                  <div className="prose prose-sm max-w-none text-white prose-headings:text-white prose-p:text-white prose-strong:text-white prose-code:text-white prose-code:bg-cyan-900/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-cyan-900/30 prose-pre:text-white prose-pre:border prose-pre:border-cyan-400/20 prose-blockquote:text-white prose-blockquote:border-l-cyan-400/50 prose-a:text-[#BDE6F0] prose-a:no-underline hover:prose-a:underline prose-ul:text-white prose-ol:text-white prose-li:text-white prose-ul:marker:text-[#BDE6F0] prose-ol:marker:text-[#BDE6F0]">
+                    <ReactMarkdown
+                      components={ {
+                        a: ({ href, children, className, ...props }) => (
+                          <a
+                            href={ href }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={ `${className ? className + ' ' : ''}text-[#BDE6F0] hover:underline` }
+                            { ...props }
+                          >
+                            { children }
+                          </a>
+                        ),
+                        p: ({ children, ...props }) => {
+                          const raw = extractMarkdownText(children)
+                          return renderParagraph(raw, props)
+                        },
+                        li: ({ children, ...props }) => {
+                          const text = extractMarkdownText(children)
+                          const hash = extractPaperHash(text)
+                          if (text.includes('Hash:') && hash) {
+                            return (
+                              <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+                            )
+                          }
+                          return <li { ...props }>{ children }</li>
+                        },
+                      } }
+                    >
+                      { m.content }
+                    </ReactMarkdown>
+                  </div>
+                )
               : <div className="whitespace-pre-wrap">{ m.content }</div>
 
           const alignmentClass = isUser ? 'self-end text-right' : 'self-start text-left'
@@ -480,13 +480,13 @@ const MessageList = observer(function MessageList({
               className={ `flex w-full ${isUser ? 'justify-end' : 'justify-start'}` }
             >
               <div className={ `flex w-full max-w-3xl flex-col gap-2 ${isUser ? 'items-end text-right' : 'items-start text-left'}` }>
-                {!isUser && agentMeta && (
+                { !isUser && agentMeta && (
                   <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white">
                     <agentMeta.Icon className="h-3.5 w-3.5 text-white" />
-                    <span>{agentMeta.label}</span>
+                    <span>{ agentMeta.label }</span>
                   </div>
-                )}
-                {isUser
+                ) }
+                { isUser
                   ? (
                     <div className="flex w-full justify-end">
                       <div className="inline-flex w-fit max-w-full text-left sm:max-w-[70%] rounded-2xl bg-[#303030] px-4 py-3 text-sm text-white">
@@ -498,9 +498,9 @@ const MessageList = observer(function MessageList({
                     <div className="w-full max-w-full text-sm leading-relaxed text-white">
                       { content }
                     </div>
-                  )}
+                  ) }
                 <div
-                  className={`mt-1 text-xs cursor-pointer transition-colors text-white ${alignmentClass}`}
+                  className={ `mt-1 text-xs cursor-pointer transition-colors text-white ${alignmentClass}` }
                   onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
                   title="Copy link to this message"
                 >
@@ -514,7 +514,7 @@ const MessageList = observer(function MessageList({
       <div
         ref={ endRef }
         className="m-0 p-0"
-        style={{ height: bottomSpacerHeight }}
+        style={ { height: bottomSpacerHeight } }
       />
     </div>
   )
@@ -1815,24 +1815,24 @@ export default observer(function AgentClient({
 
     return (
       <div
-        className={outerClass}
-        ref={variant === 'chat' ? inputContainerRef : undefined}
+        className={ outerClass }
+        ref={ variant === 'chat' ? inputContainerRef : undefined }
       >
-        <div className={widthClass}>
+        <div className={ widthClass }>
           <div
-            className={`relative w-full rounded-xl border ${borderClass} bg-[#101917]/60 shadow-lg shadow-black/10`}
+            className={ `relative w-full rounded-xl border ${borderClass} bg-[#101917]/60 shadow-lg shadow-black/10` }
           >
             <textarea
-              ref={textareaRef}
-              value={store.input}
-              onChange={(e) => {
+              ref={ textareaRef }
+              value={ store.input }
+              onChange={ (e) => {
                 runInAction(() => {
                   store.input = e.target.value
                 })
-              }}
-              placeholder={placeholderText}
+              } }
+              placeholder={ placeholderText }
               className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
-              onKeyDown={(e) => {
+              onKeyDown={ (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   const nativeEvent = e.nativeEvent
                   if (
@@ -1846,39 +1846,39 @@ export default observer(function AgentClient({
                   e.preventDefault()
                   void send()
                 }
-              }}
-              onCompositionStart={() => {
+              } }
+              onCompositionStart={ () => {
                 isComposingRef.current = true
-              }}
-              onCompositionEnd={() => {
+              } }
+              onCompositionEnd={ () => {
                 isComposingRef.current = false
-              }}
-              onInput={(e) => {
+              } }
+              onInput={ (e) => {
                 const target = e.target as HTMLTextAreaElement
                 target.style.height = 'auto'
                 target.style.height = Math.min(target.scrollHeight, 200) + 'px'
                 refreshBottomGap()
-              }}
-              onFocus={() => {
+              } }
+              onFocus={ () => {
                 setIsInputFocused(true)
-              }}
-              onBlur={(event) => {
+              } }
+              onBlur={ (event) => {
                 const related = event.relatedTarget as HTMLElement | null
                 if (related && event.currentTarget.contains(related)) {
                   return
                 }
                 setIsInputFocused(false)
-              }}
+              } }
             />
             <div className="absolute bottom-2 left-2">
               <Tabs
-                value={store.activeAgent}
-                onValueChange={(value) => {
+                value={ store.activeAgent }
+                onValueChange={ (value) => {
                   store.activeAgent = value as AgentKind
                   requestAnimationFrame(() => {
                     textareaRef.current?.focus()
                   })
-                }}
+                } }
               >
                 <TabsList>
                   <TabsTrigger
@@ -1897,37 +1897,37 @@ export default observer(function AgentClient({
               </Tabs>
             </div>
             <Button
-              onClick={() => { void send() }}
-              disabled={store.loading || trimmedInput.length === 0}
+              onClick={ () => { void send() } }
+              disabled={ store.loading || trimmedInput.length === 0 }
               className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-black hover:bg-[hsl(var(--custom-border-color))]"
               aria-label="Send message"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M5 12l7-7m0 0l7 7m-7-7v14" />
               </svg>
             </Button>
           </div>
-          {variant === 'welcome' ? (
+          { variant === 'welcome' ? (
             <div
-              className={`mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}`}
-              aria-hidden={!shouldShowPresets}
+              className={ `mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}` }
+              aria-hidden={ !shouldShowPresets }
             >
-              {activePresetQuestions.map((question, index) => (
+              { activePresetQuestions.map((question, index) => (
                 <button
-                  key={`${store.activeAgent}-${index}`}
+                  key={ `${store.activeAgent}-${index}` }
                   type="button"
-                  onMouseDown={(event) => {
+                  onMouseDown={ (event) => {
                     event.preventDefault()
-                  }}
-                  onClick={() => handlePresetQuestionSelect(question)}
+                  } }
+                  onClick={ () => handlePresetQuestionSelect(question) }
                   className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-[#101917]/80 px-4 py-3 text-left text-sm text-cyan-100 transition hover:border-white/30 hover:bg-[#132321]"
                 >
                   <HelpCircle className="h-4 w-4 text-cyan-300" />
-                  <span className="flex-1">{question}</span>
+                  <span className="flex-1">{ question }</span>
                 </button>
-              ))}
+              )) }
             </div>
-          ) : null}
+          ) : null }
         </div>
       </div>
     )
@@ -1938,14 +1938,14 @@ export default observer(function AgentClient({
       <Sidebar className="border-r border-white/10 bg-[#101917] text-cyan-50">
         <SidebarHeader className="">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-            <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={32} height={32} />
+            <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
             <div className="flex flex-col">
               <span className="text-sm font-semibold tracking-tight text-white">II-Commons</span>
               <span className="text-xs text-white/70">AI-driven paper analysis</span>
             </div>
           </div>
           <Button
-            onClick={startNewConversation}
+            onClick={ startNewConversation }
             className="w-full justify-center gap-2 bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
           >
             <Edit className="h-4 w-4" />
@@ -1956,41 +1956,41 @@ export default observer(function AgentClient({
           <SidebarGroup>
             <SidebarGroupLabel>Recent conversations</SidebarGroupLabel>
             <SidebarGroupContent>
-              {store.sessionsLoading ? (
+              { store.sessionsLoading ? (
                 <div className="space-y-2.5">
-                  {[0, 1, 2].map(index => (
+                  { [0, 1, 2].map(index => (
                     <Skeleton
-                      key={`session-skeleton-${index}`}
+                      key={ `session-skeleton-${index}` }
                       className="h-9 w-full rounded-lg bg-white/10"
                     />
-                  ))}
+                  )) }
                 </div>
               ) : store.sessions.length > 0 ? (
                 <SidebarMenu>
-                  {store.sessions.map((session) => {
+                  { store.sessions.map((session) => {
                     const sessionLabel = session.name || `Chat ${session.id.slice(0, 4)}`
                     return (
-                      <SidebarMenuItem key={session.id}>
+                      <SidebarMenuItem key={ session.id }>
                         <SidebarMenuButton
                           asChild
-                          isActive={store.sessionId === session.id}
-                          tooltip={sessionLabel}
+                          isActive={ store.sessionId === session.id }
+                          tooltip={ sessionLabel }
                           className="text-white hover:text-white data-[active=true]:text-cyan-100 data-[active=true]:hover:text-cyan-100"
                         >
                           <button
                             type="button"
-                            onClick={() => selectSession(session.id)}
+                            onClick={ () => selectSession(session.id) }
                             className="flex w-full items-center gap-2"
-                            title={sessionLabel}
+                            title={ sessionLabel }
                           >
-                            <span className="flex-1 truncate" title={sessionLabel}>{sessionLabel}</span>
+                            <span className="flex-1 truncate" title={ sessionLabel }>{ sessionLabel }</span>
                           </button>
                         </SidebarMenuButton>
                         <Popover
-                          open={sessionPendingDelete === session.id}
-                          onOpenChange={(open) => {
+                          open={ sessionPendingDelete === session.id }
+                          onOpenChange={ (open) => {
                             setSessionPendingDelete(open ? session.id : null)
-                          }}
+                          } }
                         >
                           <PopoverTrigger asChild>
                             <SidebarMenuAction
@@ -2000,8 +2000,8 @@ export default observer(function AgentClient({
                             >
                               <button
                                 type="button"
-                                onClick={(event) => event.stopPropagation()}
-                                aria-label={`Delete ${sessionLabel}`}
+                                onClick={ (event) => event.stopPropagation() }
+                                aria-label={ `Delete ${sessionLabel}` }
                               >
                                 <Trash2 className="h-4 w-4 hover:text-red-300" />
                               </button>
@@ -2010,13 +2010,13 @@ export default observer(function AgentClient({
                           <PopoverContent
                             side="right"
                             align="center"
-                            sideOffset={12}
+                            sideOffset={ 12 }
                             className="w-60 space-y-3 border border-white/10 bg-[#171E1C] p-3 text-cyan-100 shadow-xl"
                           >
                             <div className="space-y-1">
                               <p className="text-sm font-semibold text-white">Delete this conversation?</p>
                               <p className="text-xs text-white">
-                                This will remove {sessionLabel} from your history. This action cannot be undone.
+                                This will remove { sessionLabel } from your history. This action cannot be undone.
                               </p>
                             </div>
                             <div className="flex justify-end gap-2">
@@ -2024,21 +2024,21 @@ export default observer(function AgentClient({
                                 variant="ghost"
                                 size="sm"
                                 className="border border-transparent text-cyan-100 hover:border-white/40 hover:bg-transparent"
-                                onClick={(event) => {
+                                onClick={ (event) => {
                                   event.stopPropagation()
                                   setSessionPendingDelete(null)
-                                }}
+                                } }
                               >
                                 Cancel
                               </Button>
                               <Button
                                 variant="destructive"
                                 size="sm"
-                                onClick={(event) => {
+                                onClick={ (event) => {
                                   event.stopPropagation()
                                   deleteSession(session.id)
                                   setSessionPendingDelete(null)
-                                }}
+                                } }
                               >
                                 Delete
                               </Button>
@@ -2047,13 +2047,13 @@ export default observer(function AgentClient({
                         </Popover>
                       </SidebarMenuItem>
                     )
-                  })}
+                  }) }
                 </SidebarMenu>
               ) : (
                 <div className="rounded-md bg-sidebar-accent/10 px-3 py-4 text-xs text-sidebar-foreground/70">
                   Start a conversation to see it listed here.
                 </div>
-              )}
+              ) }
             </SidebarGroupContent>
           </SidebarGroup>
           <SidebarGroup className="mt-auto">
@@ -2088,7 +2088,7 @@ export default observer(function AgentClient({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className={`px-3 pb-4 ${isAuthenticated ? 'border-t border-white/10 p-2' : ''}`}>
+        <SidebarFooter className={ `px-3 pb-4 ${isAuthenticated ? 'border-t border-white/10 p-2' : ''}` }>
           <Dialog
             open={ isApiKeyDialogOpen }
             onOpenChange={ (open) => {
@@ -2144,12 +2144,12 @@ export default observer(function AgentClient({
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          {apiKeyError ? (
+          { apiKeyError ? (
             <p className="mb-2 text-xs text-red-300">
-              {apiKeyError}
+              { apiKeyError }
             </p>
-          ) : null}
-          {authLoading ? (
+          ) : null }
+          { authLoading ? (
             <Skeleton className="h-12 w-full bg-white/10" />
           ) : isAuthenticated ? (
             <DropdownMenu open={ isAccountMenuOpen } onOpenChange={ setIsAccountMenuOpen }>
@@ -2160,10 +2160,10 @@ export default observer(function AgentClient({
                   ref={ accountMenuTriggerRef }
                 >
                   <span className="flex flex-col text-left">
-                    <span className="text-sm font-semibold text-white">{userDisplayName}</span>
-                    {userSecondaryText ? (
-                      <span className="text-xs text-cyan-200/70">{userSecondaryText}</span>
-                    ) : null}
+                    <span className="text-sm font-semibold text-white">{ userDisplayName }</span>
+                    { userSecondaryText ? (
+                      <span className="text-xs text-cyan-200/70">{ userSecondaryText }</span>
+                    ) : null }
                   </span>
                   <Ellipsis
                     className="h-4 w-4 text-cyan-200/40 opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:text-white group-focus-visible:opacity-100 group-focus-visible:text-white"
@@ -2173,45 +2173,45 @@ export default observer(function AgentClient({
               </DropdownMenuTrigger>
               <DropdownMenuContent side="right" align="end" className="w-56 border border-white/10 bg-[#101917] text-cyan-100">
                 <DropdownMenuItem
-                  onSelect={(event) => {
+                  onSelect={ (event) => {
                     event.preventDefault()
                     setIsAccountMenuOpen(false)
                     router.push('/dashboard')
-                  }}
+                  } }
                   className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white"
                 >
                   <LayoutDashboard className="h-4 w-4 text-white" />
                   Dashboard
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onSelect={(event) => {
+                  onSelect={ (event) => {
                     event.preventDefault()
                     setIsAccountMenuOpen(false)
                     void handleSignOut()
-                  }}
-                  disabled={isSigningOut}
+                  } }
+                  disabled={ isSigningOut }
                   className="flex cursor-pointer items-center gap-2 text-sm text-white hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white disabled:cursor-not-allowed disabled:text-white/60"
                 >
                   <LogOut className="h-4 w-4 text-white" />
-                  {isSigningOut ? 'Signing out…' : 'Sign out'}
+                  { isSigningOut ? 'Signing out…' : 'Sign out' }
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
             <Button
               className="h-12 w-full justify-center bg-white/10 hover:bg-white/20"
-              onClick={() => {
+              onClick={ () => {
                 startLogin()
-              }}
+              } }
             >
               Register / Log in
             </Button>
-          )}
+          ) }
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="bg-[#171E1C] text-cyan-100 min-h-screen">
-        {isInitialLoading ? (
+        { isInitialLoading ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#171E1C]/95 px-4 backdrop-blur">
               <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
@@ -2226,40 +2226,40 @@ export default observer(function AgentClient({
             <div className="flex flex-1 min-h-0 flex-col">
               <div className="flex-1 overflow-hidden px-4 py-6">
                 <div className="mx-auto w-full max-w-4xl space-y-6">
-                  {[0, 1, 2].map((index) => {
+                  { [0, 1, 2].map((index) => {
                     const isUserPlaceholder = index % 2 === 1
                     const bubbleWidths = isUserPlaceholder ? ['w-40', 'w-52'] : ['w-32', 'w-60', 'w-48']
                     return (
                       <div
-                        key={`loading-msg-${index}`}
-                        className={`flex w-full ${isUserPlaceholder ? 'justify-end' : 'justify-start'}`}
+                        key={ `loading-msg-${index}` }
+                        className={ `flex w-full ${isUserPlaceholder ? 'justify-end' : 'justify-start'}` }
                       >
                         <div
-                          className={`flex w-full max-w-3xl flex-col gap-2 ${isUserPlaceholder ? 'items-end text-right' : 'items-start text-left'}`}
+                          className={ `flex w-full max-w-3xl flex-col gap-2 ${isUserPlaceholder ? 'items-end text-right' : 'items-start text-left'}` }
                         >
-                          {!isUserPlaceholder && (
+                          { !isUserPlaceholder && (
                             <div className="flex items-center gap-2 text-xs text-white/50">
                               <Skeleton className="h-4 w-4 rounded-full bg-white/10" />
                               <Skeleton className="h-3 w-24 bg-white/10" />
                             </div>
-                          )}
+                          ) }
                           <div
-                            className={`inline-flex w-fit max-w-full ${isUserPlaceholder ? 'bg-[#303030]' : 'bg-white/5'} rounded-2xl px-4 py-3`}
+                            className={ `inline-flex w-fit max-w-full ${isUserPlaceholder ? 'bg-[#303030]' : 'bg-white/5'} rounded-2xl px-4 py-3` }
                           >
                             <div className="flex flex-col gap-2">
-                              {bubbleWidths.map((width, lineIdx) => (
+                              { bubbleWidths.map((width, lineIdx) => (
                                 <Skeleton
-                                  key={`loading-msg-${index}-line-${lineIdx}`}
-                                  className={`h-3 ${isUserPlaceholder ? 'bg-white/20' : 'bg-white/10'} ${width}`}
+                                  key={ `loading-msg-${index}-line-${lineIdx}` }
+                                  className={ `h-3 ${isUserPlaceholder ? 'bg-white/20' : 'bg-white/10'} ${width}` }
                                 />
-                              ))}
+                              )) }
                             </div>
                           </div>
                           <Skeleton className="h-3 w-16 bg-white/10" />
                         </div>
                       </div>
                     )
-                  })}
+                  }) }
                 </div>
               </div>
               <div className="border-t border-white/10 bg-[#171E1C]/95 px-4 pb-4 pt-3">
@@ -2286,7 +2286,7 @@ export default observer(function AgentClient({
                   <h1 className="text-4xl font-semibold text-cyan-100 md:text-5xl">Hello,</h1>
                   <p className="text-xl text-cyan-300/80">What can I do for you today?</p>
                 </div>
-                {renderInputArea('welcome')}
+                { renderInputArea('welcome') }
               </div>
             </div>
           </div>
@@ -2296,13 +2296,13 @@ export default observer(function AgentClient({
               <SidebarTrigger className="-ml-1 rounded-lg border border-white/10 text-cyan-100 hover:bg-white/10" />
               <div className="flex min-w-0 flex-col">
                 <div className="flex min-w-0 items-center gap-2">
-                  {isEditingTitle ? (
+                  { isEditingTitle ? (
                     <div className="relative flex-1 min-w-0">
                       <input
-                        ref={titleInputRef}
-                        value={draftSessionTitle}
-                        onChange={(event) => setDraftSessionTitle(event.target.value)}
-                        onKeyDown={(event) => {
+                        ref={ titleInputRef }
+                        value={ draftSessionTitle }
+                        onChange={ (event) => setDraftSessionTitle(event.target.value) }
+                        onKeyDown={ (event) => {
                           if (event.key === 'Enter') {
                             event.preventDefault()
                             commitSessionTitle()
@@ -2310,32 +2310,32 @@ export default observer(function AgentClient({
                             event.preventDefault()
                             cancelSessionTitleEdit()
                           }
-                        }}
-                        placeholder={sessionTitlePlaceholder}
+                        } }
+                        placeholder={ sessionTitlePlaceholder }
                         className="w-full border-b border-white/20 bg-transparent text-sm font-semibold text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
                       />
                       <span
-                        ref={titleInputSizerRef}
+                        ref={ titleInputSizerRef }
                         aria-hidden
                         className="pointer-events-none whitespace-pre text-sm font-semibold"
-                        style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden' }}
+                        style={ { position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden' } }
                       >
-                        {draftSessionTitle || sessionTitlePlaceholder}
+                        { draftSessionTitle || sessionTitlePlaceholder }
                       </span>
                     </div>
                   ) : (
                     <span className="flex-1 truncate text-sm font-semibold text-cyan-100">
-                      {activeSessionTitle}
+                      { activeSessionTitle }
                     </span>
-                  )}
-                  {isEditingTitle ? (
+                  ) }
+                  { isEditingTitle ? (
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         className="h-7 px-2 text-xs text-cyan-200 border border-transparent hover:border-white/30 hover:text-cyan-50 hover:bg-transparent"
-                        onClick={cancelSessionTitleEdit}
+                        onClick={ cancelSessionTitleEdit }
                       >
                         Cancel
                       </Button>
@@ -2343,12 +2343,12 @@ export default observer(function AgentClient({
                         type="button"
                         size="sm"
                         className="h-7 px-2 text-xs bg-white/10 text-cyan-100 hover:bg-white/20"
-                        onClick={commitSessionTitle}
+                        onClick={ commitSessionTitle }
                       >
                         Save
                       </Button>
                     </div>
-                  ) : null}
+                  ) : null }
                   {/* Temporarily disable conversation title editing.
                   <Button
                     type="button"
@@ -2367,31 +2367,31 @@ export default observer(function AgentClient({
                   </Button>
                   */}
                 </div>
-                <span className="text-xs text-cyan-300/70">{messageStatusLabel}</span>
+                <span className="text-xs text-cyan-300/70">{ messageStatusLabel }</span>
               </div>
             </header>
             <div className="flex flex-1 min-h-0 flex-col">
               <div
-                ref={scrollContainerRef}
+                ref={ scrollContainerRef }
                 className="flex-1 min-h-0 overflow-y-auto px-4 py-6 scrollbar-custom"
               >
                 <div className="mx-auto w-full max-w-4xl">
                   <MessageList
-                    messages={store.messages}
-                    endRef={endRef}
-                    bottomSpacerHeight={bottomSpacerHeight}
-                    markdownExtractionMode={markdownExtractionMode}
-                    isLoading={store.historyLoading}
-                    defaultAgent={activeSessionAgent}
-                    onLoginClick={startLogin}
-                    onBringYourOwnKeyClick={openApiKeyDialog}
+                    messages={ store.messages }
+                    endRef={ endRef }
+                    bottomSpacerHeight={ bottomSpacerHeight }
+                    markdownExtractionMode={ markdownExtractionMode }
+                    isLoading={ store.historyLoading }
+                    defaultAgent={ activeSessionAgent }
+                    onLoginClick={ startLogin }
+                    onBringYourOwnKeyClick={ openApiKeyDialog }
                   />
                 </div>
               </div>
-              {renderInputArea('chat')}
+              { renderInputArea('chat') }
             </div>
           </>
-        )}
+        ) }
       </SidebarInset>
     </>
   )
