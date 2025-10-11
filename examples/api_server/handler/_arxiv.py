@@ -306,6 +306,23 @@ def get_sorting_meta(ids: list) -> tuple:
     return sql, ()
 
 
+def get_knowledge_cutoff_date() -> Optional[str]:
+    """Return the latest publication month available in ts_arxiv as a YYYY-MM string."""
+    sql = "SELECT MAX(pub_date_year_month) AS cutoff FROM ts_arxiv"
+    result = execute_query(sql, ())
+    cutoff_value = result[0]['cutoff'] if result else None
+    if not cutoff_value:
+        return None
+    try:
+        cutoff_int = int(cutoff_value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid pub_date_year_month value: {cutoff_value}") from exc
+    year, month = divmod(cutoff_int, 100)
+    if not 1 <= month <= 12:
+        raise ValueError(f"Invalid month extracted from pub_date_year_month: {cutoff_int}")
+    return f"{year:04d}-{month:02d}"
+
+
 def fetch_arxiv_paper_info(
     ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
 ) -> tuple:
@@ -1453,4 +1470,5 @@ __all__ = [
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
     "ArxivAgentExecutor",
+    "get_knowledge_cutoff_date",
 ]

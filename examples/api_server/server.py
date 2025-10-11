@@ -11,6 +11,7 @@ from handler import (
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id_or_hash,
     get_arxiv_markdown_by_paper_id_or_hash,
+    get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     query_pubmed as _query_pubmed,
     get_article_info_by_id as _get_pubmed_article_by_id,
     get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
@@ -401,6 +402,15 @@ class GetRespArxiv(BaseModel):
     )
 
 
+class KnowledgeCutoffResponse(BaseModel):
+    cutoff_date: str
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"cutoff_date": "2024-01"}
+        }
+    )
+
+
 class GetMarkdown(BaseModel):
     markdown: str
 
@@ -655,6 +665,33 @@ async def get_arxiv_meta(paper_id: str):
 
 
 @app.get(
+    "/arxiv/knowledge_cutoff",
+    response_model=KnowledgeCutoffResponse,
+    tags=["get", "arxiv", "knowledge", "metadata"],
+    operation_id="get_arxiv_knowledge_cutoff",
+)
+async def get_arxiv_knowledge_cutoff():
+    """Get the latest knowledge cutoff date for arXiv content."""
+    try:
+        cutoff = _get_arxiv_knowledge_cutoff()
+        if not cutoff:
+            raise HTTPException(
+                status_code=404, detail="Knowledge cutoff date not available"
+            )
+        return {"cutoff_date": cutoff}
+    except HTTPException:
+        raise
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"Get failed: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Get failed: {str(e)}"
+        )
+
+
+@app.get(
     "/pubmed/article/{identifier}",
     response_model=GetRespPubMed,
     tags=["get", "pubmed", "article", "metadata", "id"],
@@ -900,6 +937,14 @@ mcp_app.add_api_route(
     response_model=GetRespArxiv,
     tags=["get", "arxiv", "paper", "metadata", "meta", "id"],
     name="get_arxiv_meta",
+)
+mcp_app.add_api_route(
+    "/arxiv/knowledge_cutoff",
+    get_arxiv_knowledge_cutoff,
+    methods=["GET"],
+    response_model=KnowledgeCutoffResponse,
+    tags=["get", "arxiv", "knowledge", "metadata"],
+    name="get_arxiv_knowledge_cutoff",
 )
 mcp_app.add_api_route(
     "/arxiv/markdown/{hash}",
