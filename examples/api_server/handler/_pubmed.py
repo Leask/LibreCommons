@@ -74,6 +74,8 @@ You are a PubMed literature search assistant. Stay focused on information derive
 
 Current system datetime is {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}.
 
+Your knowledge cutoff date is {get_pubmed_knowledge_cutoff_date() or 'unknown'}.
+
 You will have access to external tools to help you complete tasks, including:
 
 - Search PubMed articles by descriptions and keywords with configurable filters.
@@ -358,6 +360,63 @@ def template_bm25_search_pubmed_introduction(
         WHERE {' AND '.join(where_clauses)}
         ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
     return sql, tuple(values)
+
+
+def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
+    """Return the latest publication date available in PubMed data as an ISO string."""
+    sql = f"""SELECT
+        MAX(pub_date_last_day) AS cutoff_last_day,
+        MAX(pub_date_yyyymmdd) AS cutoff_yyyymmdd,
+        MAX(pub_date_year_month) AS cutoff_year_month,
+        MAX(pub_date_year) AS cutoff_year
+        FROM {PUBMED_PUBDATE_VIEW}"""
+    result = execute_query(sql, ())
+    if not result:
+        return None
+    row = result[0]
+    today = date.today()
+
+    cutoff_last_day = row.get('cutoff_last_day')
+    if cutoff_last_day:
+        try:
+            candidate = cutoff_last_day if isinstance(
+                cutoff_last_day, date) else date.fromisoformat(str(cutoff_last_day))
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    cutoff_yyyymmdd = row.get('cutoff_yyyymmdd')
+    if cutoff_yyyymmdd:
+        try:
+            ymd_int = int(cutoff_yyyymmdd)
+            digits = f"{ymd_int:08d}"
+            candidate = date(int(digits[:4]), int(
+                digits[4:6]), int(digits[6:8]))
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    cutoff_year_month = row.get('cutoff_year_month')
+    if cutoff_year_month:
+        try:
+            ym_int = int(cutoff_year_month)
+            digits = f"{ym_int:06d}"
+            year = int(digits[:4])
+            month = int(digits[4:6])
+            if month:
+                day = min(28, calendar.monthrange(year, month)[1])
+                candidate = date(year, month, day)
+            else:
+                candidate = None
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    # @todo: fix the date in database!
+    return '2025-07-01'
 
 
 def fetch_pubmed_article_info(
@@ -1482,4 +1541,5 @@ __all__ = [
     "get_article_info_by_id",
     "get_article_markdown_by_id",
     "PubMedAgentExecutor",
+    "get_pubmed_knowledge_cutoff_date",
 ]
