@@ -2072,18 +2072,6 @@ export default observer(function AgentClient({
                     </button>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2"
-                      onClick={ handleClearStoredKeys }
-                    >
-                      <Trash2 className="h-4 w-4 text-red-300" />
-                      <span className="flex-1 truncate text-white">Clear stored keys</span>
-                    </button>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -2124,16 +2112,17 @@ export default observer(function AgentClient({
                   className="border-white/30 bg-[#171E1C] focus-visible:ring-cyan-400"
                 />
               </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="border border-transparent text-cyan-100 hover:border-white/30 hover:bg-transparent hover:text-cyan-50"
-                  >
-                    Cancel
-                  </Button>
-                </DialogClose>
+              <DialogFooter className="gap-2 sm:justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={ () => {
+                    handleClearStoredKeys()
+                  } }
+                  className="border border-transparent text-red-200 hover:border-red-400 hover:bg-transparent hover:text-red-400"
+                >
+                  Clear stored keys
+                </Button>
                 <Button
                   type="button"
                   onClick={ handleSaveApiKey }
