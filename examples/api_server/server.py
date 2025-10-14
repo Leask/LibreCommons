@@ -1165,6 +1165,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+            auth_manager=auth_manager,
         )
         app.add_middleware(
             GeminiTokenBypassMiddleware,
@@ -1231,6 +1232,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+            auth_manager=auth_manager,
         )
         app.add_middleware(
             GeminiTokenBypassMiddleware,
