@@ -74,9 +74,12 @@ You are a PubMed literature search assistant. Stay focused on information derive
 
 Current system datetime is {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}.
 
+Your knowledge cutoff date is {get_pubmed_knowledge_cutoff_date() or 'unknown'}.
+
 You will have access to external tools to help you complete tasks, including:
 
 - Search PubMed articles by descriptions and keywords with configurable filters.
+- Search PubMed articles by other metadata fields even without a description or keywords.
 - Retrieve structured metadata for a PubMed article by its identifiers (PMID, PMCID, DOI).
 - Retrieve markdown summaries for a PubMed article when provided its article identifier.
 
@@ -86,7 +89,7 @@ You should attempt to infer the user's intent by considering the context, even i
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specif journal, date range, prioritize using the corresponding filter parameters in your search to refine the results.
+When users specif journal, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
 
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
@@ -279,6 +282,17 @@ def template_bm25_search_pubmed_title(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
+    if not b and filter_sql:
+        sql = f"""SELECT art.article_id AS id, 0 AS title_bm25_score
+            FROM {table_name} AS art
+            JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
+            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
+            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
+            LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
+            WHERE {filter_sql}
+            ORDER BY id DESC OFFSET %s LIMIT %s"""
+        values = [*filter_values, 0, SUB_QUERY_COUNT]
+        return sql, tuple(values)
     b = escape_bm25_query_simple(b)
     where_clauses = ["art.title @@@ %s", filter_sql]
     values = [b, *filter_values, 0, SUB_QUERY_COUNT]
@@ -358,6 +372,63 @@ def template_bm25_search_pubmed_introduction(
         WHERE {' AND '.join(where_clauses)}
         ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
     return sql, tuple(values)
+
+
+def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
+    """Return the latest publication date available in PubMed data as an ISO string."""
+    sql = f"""SELECT
+        MAX(pub_date_last_day) AS cutoff_last_day,
+        MAX(pub_date_yyyymmdd) AS cutoff_yyyymmdd,
+        MAX(pub_date_year_month) AS cutoff_year_month,
+        MAX(pub_date_year) AS cutoff_year
+        FROM {PUBMED_PUBDATE_VIEW}"""
+    result = execute_query(sql, ())
+    if not result:
+        return None
+    row = result[0]
+    today = date.today()
+
+    cutoff_last_day = row.get('cutoff_last_day')
+    if cutoff_last_day:
+        try:
+            candidate = cutoff_last_day if isinstance(
+                cutoff_last_day, date) else date.fromisoformat(str(cutoff_last_day))
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    cutoff_yyyymmdd = row.get('cutoff_yyyymmdd')
+    if cutoff_yyyymmdd:
+        try:
+            ymd_int = int(cutoff_yyyymmdd)
+            digits = f"{ymd_int:08d}"
+            candidate = date(int(digits[:4]), int(
+                digits[4:6]), int(digits[6:8]))
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    cutoff_year_month = row.get('cutoff_year_month')
+    if cutoff_year_month:
+        try:
+            ym_int = int(cutoff_year_month)
+            digits = f"{ym_int:06d}"
+            year = int(digits[:4])
+            month = int(digits[4:6])
+            if month:
+                day = min(28, calendar.monthrange(year, month)[1])
+                candidate = date(year, month, day)
+            else:
+                candidate = None
+        except Exception:
+            candidate = None
+        if candidate and candidate <= today:
+            return candidate.isoformat()
+
+    # @todo: fix the date in database!
+    return '2025-07-01'
 
 
 def fetch_pubmed_article_info(
@@ -898,11 +969,14 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         "date_range_end_precision": end_precision,
     }
     tasks = []
-    if config.title_bm25_weight > 0 and tp_resp["keywords"]:
+    if config.title_bm25_weight > 0 and tp_resp["keywords"] or \
+            (not tp_resp['keywords'] and not tp_resp['sentences']):
+        # fixed topic for empty topic query
+        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         if debug:
             print("[DEBUG] Scheduling title BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_pubmed_title,
+            search_topic, template_bm25_search_pubmed_title,
             PUBMED_ARTICLE_TABLE, is_arxiv=False, ext_args=search_filter_args)))
     if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
@@ -1360,12 +1434,12 @@ async def query_pubmed_tool(
         date_range_start: int = MIN_DATE_RANGE,
         date_range_end: int = MAX_DATE_RANGE):
     f"""
-Query PubMed articles by related `topic_descriptions` and `topic_keywords`.
+Query PubMed articles by related `topic_descriptions` and `topic_keywords` or just filter by other conditions.
 
 This function will use embedding vector to match the `topic_descriptions`.
 This function will use BM25 to match the `topic_keywords`.
 
-Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
+Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation. When users do not have a specific search topic but possess other search conditions such as dates or journal etc., you can set both lists to empty arrays. This allows filtering articles based only on these alternative conditions.
 
 Args:
     - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["heart disease", "type 2 diabetes"]), maximum is 3.
@@ -1450,36 +1524,37 @@ register_tool(get_article_markdown_by_id)
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_pubmed("type 2 diabetes"))
+    asyncio.run(query_pubmed_tool(
+        "type 2 diabetes", date_range_start=20150101))
 
-
-__all__ = [
-    "PUBMED_ARTICLE_TABLE",
-    "PUBMED_ABSTRACT_VIEW",
-    "PUBMED_INTRO_VIEW",
-    "PUBMED_CATEGORY_VIEW",
-    "PUBMED_PUBDATE_VIEW",
-    "PUBMED_ABSTRACT_EMBED_TABLE",
-    "PUBMED_SECTION_EMBED_TABLE",
-    "PUBMED_BODY_SECTION_TABLE",
-    "PUBMED_AUTHORS_TABLE",
-    "DEFAULT_DATE_RANGE_START",
-    "DEFAULT_DATE_RANGE_END",
-    "MAX_REFERENCE_COUNT",
-    "SCORING_YEAR_RANGE",
-    "MAX_RERANK_INPUT_LEN",
-    "MAX_SUBQUERY_COUNT",
-    "MIN_DATE_RANGE",
-    "MAX_DATE_RANGE",
-    "TITLE_BM25_WEIGHT",
-    "ABSTRACT_BM25_WEIGHT",
-    "ABSTRACT_VECTOR_WEIGHT",
-    "INTRODUCTION_BM25_WEIGHT",
-    "INTRODUCTION_VECTOR_WEIGHT",
-    "DATE_WEIGHT",
-    "query_pubmed",
-    "QueryConfigurationPubMed",
-    "get_article_info_by_id",
-    "get_article_markdown_by_id",
-    "PubMedAgentExecutor",
-]
+    __all__ = [
+        "PUBMED_ARTICLE_TABLE",
+        "PUBMED_ABSTRACT_VIEW",
+        "PUBMED_INTRO_VIEW",
+        "PUBMED_CATEGORY_VIEW",
+        "PUBMED_PUBDATE_VIEW",
+        "PUBMED_ABSTRACT_EMBED_TABLE",
+        "PUBMED_SECTION_EMBED_TABLE",
+        "PUBMED_BODY_SECTION_TABLE",
+        "PUBMED_AUTHORS_TABLE",
+        "DEFAULT_DATE_RANGE_START",
+        "DEFAULT_DATE_RANGE_END",
+        "MAX_REFERENCE_COUNT",
+        "SCORING_YEAR_RANGE",
+        "MAX_RERANK_INPUT_LEN",
+        "MAX_SUBQUERY_COUNT",
+        "MIN_DATE_RANGE",
+        "MAX_DATE_RANGE",
+        "TITLE_BM25_WEIGHT",
+        "ABSTRACT_BM25_WEIGHT",
+        "ABSTRACT_VECTOR_WEIGHT",
+        "INTRODUCTION_BM25_WEIGHT",
+        "INTRODUCTION_VECTOR_WEIGHT",
+        "DATE_WEIGHT",
+        "query_pubmed",
+        "QueryConfigurationPubMed",
+        "get_article_info_by_id",
+        "get_article_markdown_by_id",
+        "PubMedAgentExecutor",
+        "get_pubmed_knowledge_cutoff_date",
+    ]

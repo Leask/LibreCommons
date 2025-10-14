@@ -59,7 +59,7 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.0.9'
+CACHE_VERSION = '3.1.0'
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
@@ -74,16 +74,17 @@ Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
 You will have access to external tools to help you complete tasks, including:
 
 - A paper search tool that allows you to search for papers by description and keywords and use filters to find more accurate matches.
+- A paper search tool that allows you to search for papers by other metadata fields even without a description or keywords.
 - A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
 - A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
 
 Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
 
-You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words.If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
+You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results.
+When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
 
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
@@ -219,6 +220,13 @@ def template_bm25_search_ts_arxiv_title(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
+    if not b and filter_sql:
+        # special case for empty topic with filter
+        sql = f"""SELECT id, 0 as title_bm25_score FROM {table_name}
+            {f"WHERE {filter_sql}" if filter_sql else ""}
+            ORDER BY id DESC OFFSET %s LIMIT %s"""
+        values = (*filter_values, 0, SUB_QUERY_COUNT)
+        return sql, values
     b = escape_bm25_query_simple(b)
     if filter_sql:
         sql = f"""WITH cand AS (
@@ -304,6 +312,25 @@ def get_sorting_meta(ids: list) -> tuple:
     sql = f"""SELECT id, citation_count, pub_date_year_month
         FROM ts_arxiv WHERE id IN ('{"','".join(ids)}')"""
     return sql, ()
+
+
+def get_knowledge_cutoff_date() -> Optional[str]:
+    """Return the latest publication month available in ts_arxiv as a YYYY-MM string."""
+    sql = "SELECT MAX(pub_date_year_month) AS cutoff FROM ts_arxiv"
+    result = execute_query(sql, ())
+    cutoff_value = result[0]['cutoff'] if result else None
+    if not cutoff_value:
+        return None
+    try:
+        cutoff_int = int(cutoff_value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"Invalid pub_date_year_month value: {cutoff_value}") from exc
+    year, month = divmod(cutoff_int, 100)
+    if not 1 <= month <= 12:
+        raise ValueError(
+            f"Invalid month extracted from pub_date_year_month: {cutoff_int}")
+    return f"{year:04d}-{month:02d}"
 
 
 def fetch_arxiv_paper_info(
@@ -590,9 +617,12 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         "date_range_end": config.date_range_end
     }
 
-    if config.title_bm25_weight > 0 and tp_resp['keywords']:
+    if config.title_bm25_weight > 0 and tp_resp['keywords'] or \
+            (not tp_resp['keywords'] and not tp_resp['sentences']):
+        # fixed topic for empty topic query
+        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_ts_arxiv_title,
+            search_topic, template_bm25_search_ts_arxiv_title,
             ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
         )))
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
@@ -1156,12 +1186,12 @@ async def query_arxiv_tool(
         date_range_start: int = MIN_DATE_RANGE,
         date_range_end: int = MAX_DATE_RANGE):
     f"""
-Query arXiv papers by related `topic_descriptions` and `topic_keywords`.
+Query arXiv papers by related `topic_descriptions` and `topic_keywords` or just filter by other conditions.
 
 This function will use embedding vector to match the `topic_descriptions`.
 This function will use BM25 to match the `topic_keywords`.
 
-Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation.
+Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation. When users do not have a specific search topic but possess other search conditions such as dates, categories, or organizations etc., you can set both lists to empty arrays. This allows filtering papers based only on these alternative conditions.
 
 Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
 
@@ -1425,7 +1455,7 @@ register_tool(get_arxiv_meta_by_paper_id_or_hash)
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_arxiv_tool("cuda", organizations=["NVIDIA"]))
+    asyncio.run(query_arxiv_tool("CUDA", organizations=["NVIDIA"]))
 
 
 __all__ = [
@@ -1453,4 +1483,5 @@ __all__ = [
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
     "ArxivAgentExecutor",
+    "get_knowledge_cutoff_date",
 ]
