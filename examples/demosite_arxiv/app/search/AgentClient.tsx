@@ -853,15 +853,27 @@ export default observer(function AgentClient({
     })
 
     let nextFetchState: SessionFetchStatus = 'loaded'
+    let nextHistoryLoading = false
 
     try {
       const resp = await fetch(`/api/session/${sessionId}`)
+      if (lastLoadedSessionRef.current !== sessionId) {
+        nextFetchState = 'idle'
+        nextHistoryLoading = store.historyLoading
+        return
+      }
+
       if (!resp.ok) {
         nextFetchState = 'idle'
       } else {
         const data = (await resp.json()) as {
           session?: (Record<string, unknown> & { session_id?: string; topic?: string })
           history?: Array<{ user_message?: string; agent_message?: string }>
+        }
+        if (lastLoadedSessionRef.current !== sessionId) {
+          nextFetchState = 'idle'
+          nextHistoryLoading = store.historyLoading
+          return
         }
         const history = Array.isArray(data.history) ? data.history : []
         const resolvedAgent = extractAgentKindFromSessionPayload(data.session) ?? sessionAgent
@@ -901,18 +913,15 @@ export default observer(function AgentClient({
       nextFetchState = 'idle'
     } finally {
       runInAction(() => {
-        store.historyLoading = false
+        store.historyLoading = nextHistoryLoading;
         store.sessionFetchState.set(sessionId, nextFetchState)
       })
     }
   }, [store, addOrUpdateSession])
 
   const selectSession = (sessionId: string) => {
-    const sessionRecord = store.sessions.find(s => s.id === sessionId)
-    if (sessionRecord?.agent && sessionRecord.agent !== store.activeAgent) {
-      runInAction(() => {
-        store.activeAgent = sessionRecord.agent as AgentKind
-      })
+    if (lastLoadedSessionRef.current === sessionId) {
+      return
     }
     loadSession(sessionId)
 
