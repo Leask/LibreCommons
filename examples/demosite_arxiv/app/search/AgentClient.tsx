@@ -284,8 +284,6 @@ const MessageList = observer(function MessageList({
   markdownExtractionMode = 'default',
   isLoading = false,
   defaultAgent = 'arxiv' as AgentKind,
-  onLoginClick,
-  onBringYourOwnKeyClick,
 }: {
   messages: ChatMessage[],
   endRef: React.RefObject<HTMLDivElement>,
@@ -293,8 +291,6 @@ const MessageList = observer(function MessageList({
   markdownExtractionMode?: 'default' | 'robust',
   isLoading?: boolean,
   defaultAgent?: AgentKind,
-  onLoginClick: () => void,
-  onBringYourOwnKeyClick: () => void,
 }) {
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
@@ -381,45 +377,6 @@ const MessageList = observer(function MessageList({
           const messageNumber = idx + 1
           const agentKey = !isUser ? (m.agent ?? defaultAgent) : undefined
           const agentMeta = !isUser && agentKey ? agentDisplayMeta[agentKey] : null
-          const isLoginPrompt = m.kind === 'loginPrompt'
-
-          if (isLoginPrompt) {
-            return (
-              <div
-                id={ `msg-${messageNumber}` }
-                key={ m.id }
-                className="flex w-full justify-start"
-              >
-                <div className="flex w-full max-w-3xl flex-col items-start gap-3 text-left">
-                  <div className="w-full max-w-md rounded-xl bg-white/5 p-4 text-sm text-white">
-                    <div className="space-y-3">
-                      <p className="text-sm text-white/90">
-                        { m.content || 'Please register/login or bring your own key to continue.' }
-                      </p>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="bg-white/20 text-white hover:bg-white/30"
-                          onClick={ onLoginClick }
-                        >
-                          Register / Login
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="border border-white/30 bg-transparent text-white hover:border-white/50 hover:bg-white/10"
-                          onClick={ onBringYourOwnKeyClick }
-                        >
-                          Bring your own key
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )
-          }
 
           const content =
             m.role === 'assistant'
@@ -1419,24 +1376,6 @@ export default observer(function AgentClient({
       addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
     }
 
-    if (!isAuthenticated && !activeKey) {
-      runInAction(() => {
-        store.loading = false
-        const previousMessage = store.messages[store.messages.length - 2]
-        if (previousMessage?.kind !== 'loginPrompt') {
-          store.messages.push({
-            id: createId(),
-            role: 'assistant',
-            content: 'Please register/login or bring your own key to continue.',
-            kind: 'loginPrompt',
-          })
-        }
-      })
-      clearMidAnchor()
-      scrollToBottomWithDelay()
-      return
-    }
-
     const authToken = activeKey
 
     runInAction(() => {
@@ -2383,8 +2322,6 @@ export default observer(function AgentClient({
                     markdownExtractionMode={ markdownExtractionMode }
                     isLoading={ store.historyLoading }
                     defaultAgent={ activeSessionAgent }
-                    onLoginClick={ startLogin }
-                    onBringYourOwnKeyClick={ openApiKeyDialog }
                   />
                 </div>
               </div>
