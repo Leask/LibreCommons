@@ -105,6 +105,45 @@ Key endpoints:
 *   arXiv MCP SSE Endpoint: `http://localhost:{API_MCP_SERVER_PORT}/sse`
 *   PubMed MCP SSE Endpoint: `http://localhost:{API_PUBMED_MCP_SERVER_PORT}/sse`
 
+### Using Anonymous Guest Sessions
+
+Anonymous visitors can call the protected query endpoints without logging in by relying on the signed session cookie that the API issues automatically. A typical workflow with `curl`:
+
+1. **Obtain a guest session cookie** (saves the cookie to `guest.cookies`):
+    ```bash
+    curl -i \
+      -c guest.cookies \
+      -H 'Content-Type: application/json' \
+      -d '{"query":"quantum computing","max_results":1,"options":{}}' \
+      http://localhost:8080/api/arxiv/query
+    ```
+    The `Set-Cookie` header in the response contains the anonymous session. Adjust the host/port if you changed `API_SERVER_PORT`.
+
+2. **Reuse the session for subsequent requests**:
+    ```bash
+    curl \
+      -b guest.cookies \
+      -H 'Content-Type: application/json' \
+      -d '{"query":"graph neural networks","max_results":5,"options":{"rerank":true}}' \
+      http://localhost:8080/api/arxiv/query
+    ```
+    The same cookie can be used for PubMed queries:
+    ```bash
+    curl \
+      -b guest.cookies \
+      -H 'Content-Type: application/json' \
+      -d '{"query":"type 2 diabetes","max_results":3,"options":{}}' \
+      http://localhost:8080/api/pubmed/query
+    ```
+
+3. **Reset the guest identity** by deleting `guest.cookies` (or omitting `-b/-c`), forcing the server to mint a new anonymous session on the next request.
+
+Anonymous session lifetime is controlled via environment variables:
+
+* `ANON_SESSION_TTL_SECONDS` — absolute lifetime before the cookie expires (default 24h).
+* `ANON_SESSION_IDLE_TIMEOUT_SECONDS` — idle timeout; inactivity beyond this window triggers a new session (default 1h).
+* `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_SECURE`, and `SESSION_COOKIE_MAX_AGE_SECONDS` adjust the cookie’s name and attributes if you need to align with a proxy or different security posture.
+
 ### Using Docker
 
 1.  **Build the Docker image:**

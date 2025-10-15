@@ -1,6 +1,9 @@
+from __future__ import annotations
 import logging
 import os
 import time
+from http.cookiejar import MozillaCookieJar
+from pathlib import Path
 
 import httpx
 
@@ -55,10 +58,29 @@ async def main() -> None:
     if gemini_api_key:
         if default_headers is None:
             default_headers = {}
-        default_headers['GEMINI_API_KEY']=f'{gemini_api_key}'
+        default_headers['GEMINI_API_KEY'] = f'{gemini_api_key}'
+
+    guest_cookie_path: Path | None = None
+    guest_cookie_jar: MozillaCookieJar | None = None
+    if not token and not gemini_api_key:
+        env_path = os.getenv('A2A_TEST_GUEST_COOKIE_JAR')
+        guest_cookie_path = Path(env_path) if env_path else Path.cwd() / 'a2a_guest.cookies'
+        guest_cookie_jar = MozillaCookieJar(str(guest_cookie_path))
+        if guest_cookie_path.exists():
+            try:
+                guest_cookie_jar.load(ignore_discard=True, ignore_expires=True)
+                logger.info(f'Loaded guest session cookies from {guest_cookie_path}')
+            except (OSError, ValueError) as exc:
+                logger.warning(f'Failed to load guest cookie jar {guest_cookie_path}: {exc}')
+                guest_cookie_jar.clear()
+        else:
+            logger.info(f'Guest session mode enabled; new cookie jar will be created at {guest_cookie_path}')
+        logger.info('Running A2A test client with guest session cookies')
+    else:
+        logger.info('Using header-based authentication for A2A test client')
 
     print(default_headers)
-    async with httpx.AsyncClient(timeout=timeout, headers=default_headers) as httpx_client:
+    async with httpx.AsyncClient(timeout=timeout, headers=default_headers, cookies=guest_cookie_jar) as httpx_client:
         # Initialize A2ACardResolver
         resolver = A2ACardResolver(
             httpx_client=httpx_client,
@@ -210,6 +232,16 @@ async def main() -> None:
         except Exception as e:
             logger.error(f"❌ Request failed: {e}")
             logger.error(f"Error type: {type(e).__name__}")
+        finally:
+            if guest_cookie_jar is not None and guest_cookie_path is not None:
+                guest_cookie_jar.clear()
+                for cookie in httpx_client.cookies.jar:
+                    guest_cookie_jar.set_cookie(cookie)
+                try:
+                    guest_cookie_jar.save(ignore_discard=True, ignore_expires=True)
+                    logger.info(f'Saved guest session cookies to {guest_cookie_path}')
+                except OSError as exc:
+                    logger.warning(f'Failed to persist guest cookie jar {guest_cookie_path}: {exc}')
         # --8<-- [end:send_message]
 
 
