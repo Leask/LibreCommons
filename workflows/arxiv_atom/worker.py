@@ -44,7 +44,8 @@ CATEGORY_TERMS = [
     'stat',
 ]
 
-ARXIV_SEARCH_QUERY = '(' + ' OR '.join(f'cat:{term}' for term in CATEGORY_TERMS) + ')'
+ARXIV_SEARCH_QUERY = '(' + \
+    ' OR '.join(f'cat:{term}' for term in CATEGORY_TERMS) + ')'
 DEFAULT_PAGE_SIZE = 100
 SLEEP_SECONDS = 10
 REQUEST_TIMEOUT = (5, 30)
@@ -73,7 +74,7 @@ class ArxivEntry:
     report_no: str
     categories: List[str]
     license: str
-    versions: List[dict]
+    versions: List[str]
 
 
 def ensure_progress_storage(page_size: int, operations: Optional[List[dict]] = None) -> None:
@@ -172,7 +173,8 @@ def fetch_feed(start: int, page_size: int) -> str:
     encoded_search_query = quote(ARXIV_SEARCH_QUERY, safe=':+()')
     query_string = urlencode(non_search_params, doseq=True)
     request_url = f"{ARXIV_FEED_URL}?search_query={encoded_search_query}&{query_string}"
-    logger.info('Fetching ArXiv feed url=%s params=%s', request_url, non_search_params)
+    logger.info('Fetching ArXiv feed url=%s params=%s',
+                request_url, non_search_params)
     if GlobalConfig.DRYRUN or GlobalConfig.DEBUG:
         print(f"[ArXivAtom] GET {request_url}")
     response = requests.get(
@@ -260,14 +262,13 @@ def parse_entry(entry: ET.Element) -> ArxivEntry:
         ),
         '',
     )
-    versions = []
+    versions: List[str] = []
     for version_node in entry.findall('arxiv:version', namespaces=ATOM_NS):
         name = version_node.get('name')
-        created = clean_text(version_node.text)
         if name:
-            versions.append({'version': name, 'created': created})
+            versions.append(name)
     if not versions and version:
-        versions.append({'version': version})
+        versions.append(version)
     return ArxivEntry(
         paper_id=paper_id,
         version=version,
@@ -324,6 +325,7 @@ def build_record(entry: ArxivEntry) -> dict:
         'summary': abstract,
         'categories_flat': entry.categories,
     }
+    print(record)
     if entry.published:
         record['pub_date_year_month'] = entry.published.year * \
             100 + entry.published.month
