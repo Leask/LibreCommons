@@ -104,7 +104,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
-      <body className={`${montserrat.variable} ${nunito_sans.variable} bg-[#171E1C] text-cyan-100`}>
+      <body
+        className={`${montserrat.variable} ${nunito_sans.variable} bg-[#171E1C] text-cyan-100`}
+        suppressHydrationWarning={true}
+      >
         <ThemeProvider>
           <Suspense
             fallback={
