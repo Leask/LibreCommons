@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-API_DOMAIN="https://commons.ii.inc/api/auth/me"
-WEB_DOMAIN="https://commons.ii.inc"
+API_DOMAIN="https://commons-dev.ii.inc/api/auth/me"
+WEB_DOMAIN="https://commons-dev.ii.inc"
 
 DURATION="10s"
 CONCURRENCY=60
