@@ -1,4 +1,4 @@
-"""Starlette middleware enforcing Bearer API key auth for A2A RPC endpoints."""
+"""Starlette middleware enforcing Bearer/API session auth for A2A RPC endpoints."""
 
 from __future__ import annotations
 
@@ -6,26 +6,35 @@ import asyncio
 import logging
 from typing import Any, Dict, Optional
 
+from fastapi import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import SESSION_DATA_KEY
+from . import AuthLevel, AuthManager, SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
 from .usage import UsageLimitExceeded, record_a2a_usage
 
 logger = logging.getLogger(__name__)
-from .gemini import extract_gemini_bypass_token
 
 
 class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
-    """Require `Authorization: Bearer <api_key>` on the configured RPC route."""
+    """Require valid identity (API key, session, or anonymous) on the configured RPC route."""
 
-    def __init__(self, app, *, rpc_path: str = "/", guard_disabled: bool = False) -> None:
+    def __init__(
+        self,
+        app,
+        *,
+        rpc_path: str = "/",
+        guard_disabled: bool = False,
+        auth_manager: Optional[AuthManager] = None,
+    ) -> None:
         super().__init__(app)
         normalized = rpc_path.rstrip("/") or "/"
         self._rpc_path = normalized
         self._guard_disabled = guard_disabled
+        self._auth_manager = auth_manager
+        self._auth_dependency = auth_manager.auth_dependency() if auth_manager else None
 
     async def dispatch(self, request: Request, call_next):
         if self._guard_disabled or request.method != "POST":
@@ -34,15 +43,14 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         if not self._is_protected_path(request.url.path):
             return await call_next(request)
 
-
-
         gemini_header_token = request.headers.get("GEMINI_API_KEY")
         if gemini_header_token:
             request.state.auth_via = "gemini_api_key"
             request.state.gemini_token = gemini_header_token.strip() or None
             return await call_next(request)
 
-        token = self._extract_bearer_token(request.headers.get("authorization"))
+        authorization = request.headers.get("authorization")
+        token = self._extract_bearer_token(authorization)
         if token:
             record = await asyncio.to_thread(verify_api_key_token, token)
             if record is None:
@@ -54,20 +62,53 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             except UsageLimitExceeded as exc:
                 return self._quota_exceeded(str(exc))
 
-            record = await asyncio.to_thread(verify_api_key_token, token)
-            if record is None:
-                return self._unauthorized("Invalid or revoked API key")
-
             request.state.api_key = record
             request.state.auth_via = "api_key"
             request.state.user_sub = user_sub
+            request.state.auth_identity = {
+                "sub": record.user_sub,
+                "email": None,
+                "api_key_id": record.id,
+                "key_prefix": record.key_prefix,
+                "via": "api_key",
+                "auth_level": AuthLevel.AUTHENTICATED.value,
+                "session_id": None,
+            }
             return await call_next(request)
 
-        #bypass_token = extract_gemini_bypass_token(token)
-        #if bypass_token:
-        #    request.state.gemini_token = bypass_token
-        #    request.state.auth_via = "gemini_token"
-        #    return await call_next(request)
+        if self._auth_dependency is not None:
+            try:
+                identity = await self._auth_dependency(request, authorization)
+            except HTTPException as exc:
+                detail = exc.detail or "Not authorized"
+                if exc.status_code == 401:
+                    return self._unauthorized(detail)
+                if exc.status_code == 429:
+                    return self._quota_exceeded(detail)
+                return JSONResponse({"detail": detail}, status_code=exc.status_code)
+
+            if (
+                identity.get("auth_level") == AuthLevel.AUTHENTICATED.value
+                and identity.get("sub")
+            ):
+                try:
+                    await record_a2a_usage(identity["sub"], message_count=1)
+                except UsageLimitExceeded as exc:
+                    return self._quota_exceeded(str(exc))
+
+            request.state.auth_identity = identity
+            request.state.auth_via = identity.get("via")
+            if identity.get("via") == "session" and identity.get("sub"):
+                request.state.session_user = {
+                    "sub": identity.get("sub"),
+                    "email": identity.get("email"),
+                }
+            if identity.get("sub"):
+                request.state.user_sub = identity["sub"]
+            session_id = identity.get("session_id")
+            if session_id:
+                request.state.session_id = session_id
+            return await call_next(request)
 
         user = self._get_session_user(request)
         if user is not None:

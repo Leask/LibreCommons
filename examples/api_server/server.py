@@ -59,7 +59,7 @@ from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from auth.usage import UsageLimitExceeded, record_search_usage
 from auth.gemini import GeminiTokenBypassMiddleware
 from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from auth import AuthManager, setup_auth
+from auth import AuthLevel, AuthManager, setup_auth
 from starlette.middleware.sessions import SessionMiddleware
 from dotenv import load_dotenv
 load_dotenv()
@@ -480,6 +480,14 @@ def _normalize_pubmed_article(article: dict) -> dict:
     return normalized
 
 
+def _resolve_auth_level(payload: dict) -> AuthLevel:
+    value = payload.get("auth_level")
+    try:
+        return AuthLevel(value)
+    except (ValueError, TypeError):
+        return AuthLevel.AUTHENTICATED
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -505,6 +513,14 @@ app = FastAPI(
 )
 
 auth_manager: AuthManager = setup_auth(app)
+session_middleware_kwargs = {
+    "secret_key": auth_manager.settings.session_secret,
+    "same_site": auth_manager.settings.session_cookie_same_site,
+    "session_cookie": auth_manager.settings.session_cookie_name,
+    "https_only": auth_manager.settings.session_cookie_secure,
+}
+if auth_manager.settings.session_cookie_max_age_seconds is not None:
+    session_middleware_kwargs["max_age"] = auth_manager.settings.session_cookie_max_age_seconds
 app.add_middleware(
     GeminiTokenBypassMiddleware,
     allowed_path_prefixes=["/api/messages", "/messages"],
@@ -573,22 +589,27 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
         HTTPException: If services are not initialized or search fails
     """
     try:
-        # Generate embedding for the input text
+        auth_level = _resolve_auth_level(auth_user)
+
         user_sub = auth_user.get("sub")
-        if not user_sub:
-            raise HTTPException(
-                status_code=401, detail="Missing user identifier")
+        if auth_level is AuthLevel.AUTHENTICATED:
+            if not user_sub:
+                raise HTTPException(
+                    status_code=401, detail="Missing user identifier")
+        else:
+            user_sub = None
 
         papers = await _query_arxiv(request.query, request.max_results, request.options)
 
-        try:
-            await record_search_usage(
-                user_sub,
-                request_count=1,
-                token_count=_estimate_text_tokens(request.query),
-            )
-        except UsageLimitExceeded as exc:
-            _raise_quota_exception(exc)
+        if auth_level is AuthLevel.AUTHENTICATED and user_sub:
+            try:
+                await record_search_usage(
+                    user_sub,
+                    request_count=1,
+                    token_count=_estimate_text_tokens(request.query),
+                )
+            except UsageLimitExceeded as exc:
+                _raise_quota_exception(exc)
 
         return {"papers": papers}
 
@@ -612,23 +633,29 @@ async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(aut
     """Query PubMed articles by topic."""
 
     try:
+        auth_level = _resolve_auth_level(auth_user)
+
         user_sub = auth_user.get("sub")
-        if not user_sub:
-            raise HTTPException(
-                status_code=401, detail="Missing user identifier")
+        if auth_level is AuthLevel.AUTHENTICATED:
+            if not user_sub:
+                raise HTTPException(
+                    status_code=401, detail="Missing user identifier")
+        else:
+            user_sub = None
 
         articles = await _query_pubmed(request.query, request.max_results, request.options)
         normalized_articles = [_normalize_pubmed_article(
             article) for article in articles]
 
-        try:
-            await record_search_usage(
-                user_sub,
-                request_count=1,
-                token_count=_estimate_text_tokens(request.query),
-            )
-        except UsageLimitExceeded as exc:
-            _raise_quota_exception(exc)
+        if auth_level is AuthLevel.AUTHENTICATED and user_sub:
+            try:
+                await record_search_usage(
+                    user_sub,
+                    request_count=1,
+                    token_count=_estimate_text_tokens(request.query),
+                )
+            except UsageLimitExceeded as exc:
+                _raise_quota_exception(exc)
 
         return {"articles": normalized_articles}
 
@@ -1138,6 +1165,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+            auth_manager=auth_manager,
         )
         app.add_middleware(
             GeminiTokenBypassMiddleware,
@@ -1145,11 +1173,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
             allowed_methods={"POST"},
             env_override="GEMINI_BYPASS_A2A_PATHS",
         )
-        app.add_middleware(
-            SessionMiddleware,
-            secret_key=auth_manager.settings.session_secret,
-            same_site="lax",
-        )
+        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
 
         uvicorn.run(
             app,
@@ -1203,15 +1227,12 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             http_handler=request_handler,
         )
         app = server.build()
-        app.add_middleware(
-            SessionMiddleware,
-            secret_key=auth_manager.settings.session_secret,
-            same_site="lax",
-        )
+        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
         app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
             guard_disabled=auth_manager.settings.guard_disabled,
+            auth_manager=auth_manager,
         )
         app.add_middleware(
             GeminiTokenBypassMiddleware,
@@ -1219,11 +1240,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             allowed_methods={"POST"},
             env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
         )
-        app.add_middleware(
-            SessionMiddleware,
-            secret_key=auth_manager.settings.session_secret,
-            same_site="lax",
-        )
+        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
         uvicorn.run(
             app,
             host='0.0.0.0',

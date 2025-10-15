@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import asyncio
+import os
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Callable
+from enum import Enum
+from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Header
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -27,6 +28,11 @@ from .gemini import current_gemini_token, extract_gemini_bypass_token
 SESSION_DATA_KEY = "auth"
 SESSION_STATE_KEY = "oauth_state"
 SESSION_CODE_VERIFIER_KEY = "code_verifier"
+SESSION_AUTH_LEVEL_KEY = "auth_level"
+SESSION_SESSION_ID_KEY = "session_id"
+SESSION_CREATED_AT_KEY = "created_at"
+SESSION_LAST_SEEN_AT_KEY = "last_seen_at"
+SESSION_VERSION_KEY = "session_version"
 
 
 @dataclass
@@ -44,6 +50,13 @@ class AuthSettings:
     refresh_leeway_seconds: int
     api_key_prefix_len: int
     guard_disabled: bool
+    session_cookie_name: str
+    session_cookie_same_site: str
+    session_cookie_secure: bool
+    session_cookie_max_age_seconds: Optional[int]
+    session_version: str
+    anonymous_session_ttl_seconds: int
+    anonymous_session_idle_timeout_seconds: int
 
     @classmethod
     def from_env(cls) -> "AuthSettings":
@@ -80,6 +93,20 @@ class AuthSettings:
 
         refresh_leeway = int(os.getenv("AUTH_TOKEN_REFRESH_LEEWAY", "60"))
         api_key_prefix_len = int(os.getenv("API_KEY_PREFIX_LEN", "8"))
+        session_cookie_name = os.getenv("SESSION_COOKIE_NAME", "session").strip() or "session"
+        session_cookie_same_site = os.getenv("SESSION_COOKIE_SAMESITE", "lax").strip().lower()
+        if session_cookie_same_site not in {"lax", "strict", "none"}:
+            session_cookie_same_site = "lax"
+        session_cookie_secure = os.getenv("SESSION_COOKIE_SECURE", "false").strip().lower() == "true"
+        max_age_raw = os.getenv("SESSION_COOKIE_MAX_AGE_SECONDS", "").strip()
+        session_cookie_max_age_seconds = int(max_age_raw) if max_age_raw else None
+        session_version = os.getenv("SESSION_VERSION", "1").strip() or "1"
+        anonymous_session_ttl_seconds = int(os.getenv("ANON_SESSION_TTL_SECONDS", str(24 * 60 * 60)))
+        anonymous_session_idle_timeout_seconds = int(os.getenv("ANON_SESSION_IDLE_TIMEOUT_SECONDS", str(60 * 60)))
+        if anonymous_session_ttl_seconds < 0:
+            anonymous_session_ttl_seconds = 0
+        if anonymous_session_idle_timeout_seconds < 0:
+            anonymous_session_idle_timeout_seconds = 0
 
         return cls(
             client_id=client_id,
@@ -93,7 +120,21 @@ class AuthSettings:
             refresh_leeway_seconds=refresh_leeway,
             api_key_prefix_len=api_key_prefix_len,
             guard_disabled=guard_disabled,
+            session_cookie_name=session_cookie_name,
+            session_cookie_same_site=session_cookie_same_site,
+            session_cookie_secure=session_cookie_secure,
+            session_cookie_max_age_seconds=session_cookie_max_age_seconds,
+            session_version=session_version,
+            anonymous_session_ttl_seconds=anonymous_session_ttl_seconds,
+            anonymous_session_idle_timeout_seconds=anonymous_session_idle_timeout_seconds,
         )
+
+
+class AuthLevel(str, Enum):
+    """Enumerates the recognized authentication levels for session payloads."""
+
+    ANONYMOUS = "anonymous"
+    AUTHENTICATED = "authenticated"
 
 
 class AuthManager:
@@ -116,6 +157,120 @@ class AuthManager:
         )
         self.router = APIRouter()
         self._register_routes()
+
+    def _generate_session_id(self) -> str:
+        """Create a random, URL-safe session identifier."""
+        return secrets.token_urlsafe(18)
+
+    def _prepare_authenticated_payload(self, request: Request, payload: Dict[str, Any]) -> str:
+        """Ensure authenticated sessions include metadata and persist the payload."""
+        session_id = payload.get(SESSION_SESSION_ID_KEY)
+        if not isinstance(session_id, str) or not session_id:
+            session_id = self._generate_session_id()
+        payload[SESSION_SESSION_ID_KEY] = session_id
+        payload[SESSION_AUTH_LEVEL_KEY] = AuthLevel.AUTHENTICATED.value
+        payload[SESSION_VERSION_KEY] = self.settings.session_version
+        payload.pop(SESSION_CREATED_AT_KEY, None)
+        payload.pop(SESSION_LAST_SEEN_AT_KEY, None)
+        request.session[SESSION_DATA_KEY] = payload
+        return session_id
+
+    def _issue_anonymous_session(self, request: Request) -> Dict[str, Any]:
+        """Create and persist a fresh anonymous session payload."""
+        session_id = self._generate_session_id()
+        now = int(time.time())
+        payload = {
+            SESSION_SESSION_ID_KEY: session_id,
+            SESSION_AUTH_LEVEL_KEY: AuthLevel.ANONYMOUS.value,
+            SESSION_CREATED_AT_KEY: now,
+            SESSION_LAST_SEEN_AT_KEY: now,
+            SESSION_VERSION_KEY: self.settings.session_version,
+        }
+        request.session[SESSION_DATA_KEY] = payload
+        return {
+            "auth_level": AuthLevel.ANONYMOUS.value,
+            "session_id": session_id,
+            "via": "anonymous_session",
+        }
+
+    def _touch_anonymous_session(self, request: Request, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Refresh the anonymous session metadata if still valid."""
+        now = int(time.time())
+        version = payload.get(SESSION_VERSION_KEY)
+        if isinstance(version, str) and version and version != self.settings.session_version:
+            return None
+
+        session_id = payload.get(SESSION_SESSION_ID_KEY)
+        if not isinstance(session_id, str) or not session_id:
+            session_id = self._generate_session_id()
+
+        created_at_raw = payload.get(SESSION_CREATED_AT_KEY)
+        last_seen_raw = payload.get(SESSION_LAST_SEEN_AT_KEY)
+        try:
+            created_at = int(created_at_raw)
+        except (TypeError, ValueError):
+            created_at = now
+        try:
+            last_seen_at = int(last_seen_raw)
+        except (TypeError, ValueError):
+            last_seen_at = created_at
+
+        ttl = self.settings.anonymous_session_ttl_seconds
+        if ttl and ttl > 0 and now - created_at >= ttl:
+            return None
+        idle = self.settings.anonymous_session_idle_timeout_seconds
+        if idle and idle > 0 and now - last_seen_at >= idle:
+            return None
+
+        payload[SESSION_SESSION_ID_KEY] = session_id
+        payload[SESSION_AUTH_LEVEL_KEY] = AuthLevel.ANONYMOUS.value
+        payload[SESSION_CREATED_AT_KEY] = created_at
+        payload[SESSION_LAST_SEEN_AT_KEY] = now
+        payload[SESSION_VERSION_KEY] = self.settings.session_version
+        request.session[SESSION_DATA_KEY] = payload
+        return {
+            "auth_level": AuthLevel.ANONYMOUS.value,
+            "session_id": session_id,
+            "via": "anonymous_session",
+        }
+
+    @staticmethod
+    def _normalize_auth_level(payload: Dict[str, Any]) -> Optional[AuthLevel]:
+        """Infer the auth level for the given session payload."""
+        value = payload.get(SESSION_AUTH_LEVEL_KEY)
+        if isinstance(value, str):
+            try:
+                return AuthLevel(value)
+            except ValueError:
+                pass
+
+        user_block = payload.get("user")
+        if isinstance(user_block, dict) and user_block.get("sub"):
+            return AuthLevel.AUTHENTICATED
+
+        if payload:
+            return AuthLevel.ANONYMOUS
+        return None
+
+    def _resolve_session_identity(self, request: Request, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Return the caller identity from the current session, if any."""
+        level = self._normalize_auth_level(payload)
+        if level is AuthLevel.AUTHENTICATED:
+            user = payload.get("user") or {}
+            sub = user.get("sub")
+            if not sub:
+                return None
+            session_id = self._prepare_authenticated_payload(request, payload)
+            return {
+                "sub": sub,
+                "email": user.get("email"),
+                "via": "session",
+                "auth_level": AuthLevel.AUTHENTICATED.value,
+                "session_id": session_id,
+            }
+        if level is AuthLevel.ANONYMOUS:
+            return self._touch_anonymous_session(request, payload)
+        return None
 
     # ------------------------------------------------------------------
     # Public API
@@ -160,7 +315,7 @@ class AuthManager:
             }
         )
         data["tokens"] = tokens
-        request.session[SESSION_DATA_KEY] = data
+        self._prepare_authenticated_payload(request, data)
         return tokens
 
     # ------------------------------------------------------------------
@@ -282,7 +437,13 @@ class AuthManager:
                         "userinfo": userinfo,
                     },
                 }
-                request.session[SESSION_DATA_KEY] = session_payload
+                previous_payload = self._get_auth_payload(request) or {}
+                if isinstance(previous_payload, dict):
+                    existing_session_id = previous_payload.get(
+                        SESSION_SESSION_ID_KEY)
+                    if isinstance(existing_session_id, str) and existing_session_id:
+                        session_payload[SESSION_SESSION_ID_KEY] = existing_session_id
+                self._prepare_authenticated_payload(request, session_payload)
 
                 response_payload = {
                     "status": "ok",
@@ -345,7 +506,13 @@ class AuthManager:
     def auth_dependency(self) -> Callable[..., Any]:
         async def dependency(request: Request, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
             if self.settings.guard_disabled:
-                return {"sub": "dev-user", "via": "disabled"}
+                return {
+                    "sub": "dev-user",
+                    "email": None,
+                    "via": "disabled",
+                    "auth_level": AuthLevel.AUTHENTICATED.value,
+                    "session_id": None,
+                }
 
             token = self._extract_bearer_token(authorization)
             bypass_token = extract_gemini_bypass_token(token)
@@ -358,33 +525,46 @@ class AuthManager:
             if bypass_token:
                 return {
                     "sub": "__gemini__",
+                    "email": None,
                     "via": "gemini_token",
                     "gemini_token": bypass_token,
+                    "auth_level": AuthLevel.AUTHENTICATED.value,
+                    "session_id": None,
                 }
+
             record = None
             if token:
                 record = await asyncio.to_thread(verify_api_key_token, token)
                 if record:
-                    return {"sub": record.user_sub, "api_key_id": record.id, "key_prefix": record.key_prefix, "via": "api_key"}
+                    return {
+                        "sub": record.user_sub,
+                        "email": None,
+                        "api_key_id": record.id,
+                        "key_prefix": record.key_prefix,
+                        "via": "api_key",
+                        "auth_level": AuthLevel.AUTHENTICATED.value,
+                        "session_id": None,
+                    }
 
             data = self._get_auth_payload(request)
             if data:
-                user = data.get("user") or {}
-                sub = user.get("sub")
-                if sub:
-                    return {"sub": sub, "email": user.get("email"), "via": "session"}
+                identity = self._resolve_session_identity(request, data)
+                if identity:
+                    return identity
+                self._clear_auth_payload(request)
 
             if token:
                 raise HTTPException(
                     status_code=401, detail="Invalid or revoked API key")
-            raise HTTPException(status_code=401, detail="Not logged in")
+
+            return self._issue_anonymous_session(request)
 
         return dependency
 
     def api_key_dependency(self) -> Callable[..., Any]:
         async def dependency(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
             if self.settings.guard_disabled:
-                return {"sub": "dev-user", "email": None}
+                return {"sub": "dev-user", "email": None, "auth_level": AuthLevel.AUTHENTICATED.value}
 
             token = self._extract_bearer_token(authorization)
             bypass_token = extract_gemini_bypass_token(token)
@@ -394,6 +574,7 @@ class AuthManager:
                     "email": None,
                     "via": "gemini_token",
                     "gemini_token": bypass_token,
+                    "auth_level": AuthLevel.AUTHENTICATED.value,
                 }
             bypass_token = current_gemini_token.get()
             if bypass_token:
@@ -402,6 +583,7 @@ class AuthManager:
                     "email": None,
                     "via": "gemini_token",
                     "gemini_token": bypass_token,
+                    "auth_level": AuthLevel.AUTHENTICATED.value,
                 }
             if not token:
                 raise HTTPException(
@@ -412,7 +594,13 @@ class AuthManager:
                 raise HTTPException(
                     status_code=401, detail="Invalid or revoked API key")
 
-            return {"sub": record.user_sub, "api_key_id": record.id, "key_prefix": record.key_prefix}
+            return {
+                "sub": record.user_sub,
+                "email": None,
+                "api_key_id": record.id,
+                "key_prefix": record.key_prefix,
+                "auth_level": AuthLevel.AUTHENTICATED.value,
+            }
 
         return dependency
 
@@ -432,6 +620,7 @@ class AuthManager:
             user = data.get("user") or {}
             sub = user.get("sub")
             if sub:
+                self._prepare_authenticated_payload(request, data)
                 return user
         if self.settings.guard_disabled:
             return {"sub": "dev-user", "email": None}
@@ -443,8 +632,15 @@ class AuthManager:
         for middleware in app.user_middleware:
             if middleware.cls is SessionMiddleware:
                 return
-        app.add_middleware(
-            SessionMiddleware, secret_key=self.settings.session_secret, same_site="lax")
+        kwargs: Dict[str, Any] = {
+            "secret_key": self.settings.session_secret,
+            "same_site": self.settings.session_cookie_same_site,
+            "session_cookie": self.settings.session_cookie_name,
+            "https_only": self.settings.session_cookie_secure,
+        }
+        if self.settings.session_cookie_max_age_seconds is not None:
+            kwargs["max_age"] = self.settings.session_cookie_max_age_seconds
+        app.add_middleware(SessionMiddleware, **kwargs)
 
     def _get_auth_payload(self, request: Request) -> Optional[Dict[str, Any]]:
         payload = request.session.get(SESSION_DATA_KEY)
@@ -465,4 +661,4 @@ def setup_auth(app: FastAPI) -> AuthManager:
     return manager
 
 
-__all__ = ["AuthManager", "AuthSettings", "SESSION_DATA_KEY", "setup_auth"]
+__all__ = ["AuthManager", "AuthSettings", "AuthLevel", "SESSION_DATA_KEY", "setup_auth"]
