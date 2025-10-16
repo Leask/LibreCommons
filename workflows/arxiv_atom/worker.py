@@ -487,6 +487,13 @@ def parse_oai_response(xml_text: str) -> tuple[List[ArxivRecord], Optional[str]]
     if resumption_node is not None:
         token_text = (resumption_node.text or '').strip()
         if token_text:
+            logger.info('Received resumption token for %s: %s', records[0].paper_id if records else 'n/a', token_text)
+            if GlobalConfig.DRYRUN:
+                print('[Dryrun] Received resumption token', json.dumps({
+                    'token': token_text,
+                    'harvest_date': records[0].paper_id if records else None,
+                }))
+            raise RuntimeError(f"Resumption token encountered: {token_text}")
             return records, token_text
     return records, None
 
