@@ -32,10 +32,6 @@ Configure environment variables:
 cp .env.example .env.local
 ```
 
-Required environment variables:
-
-- `SEARCH_API_URL`: Search service API endpoint
-
 ## Development
 
 ```bash
@@ -73,12 +69,6 @@ Start the service:
 ```bash
 npm run start
 ```
-
-## Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| SEARCH_API_URL | Search service API endpoint | Yes |
 
 ## Project Structure
 

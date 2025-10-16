@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
-import { clientEndpoints } from '@/lib/clientEndpoints'
+import { api } from '@/lib/api'
 
 interface ApiKeyRecord {
   id: string
@@ -105,13 +105,7 @@ export default function DashboardPage(): JSX.Element {
     setApiKeyError(null)
     
     try {
-      const response = await fetch(clientEndpoints.auth.apiKeys, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          accept: 'application/json',
-        },
-      })
+      const response = await api.auth.fetchApiKeys()
 
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '')
@@ -141,13 +135,7 @@ export default function DashboardPage(): JSX.Element {
     setIsCreatingKey(true)
     setApiKeyError(null)
     try {
-      const response = await fetch(clientEndpoints.auth.apiKeys, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          accept: 'application/json',
-        },
-      })
+      const response = await api.auth.createApiKey()
 
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '')
@@ -206,18 +194,7 @@ export default function DashboardPage(): JSX.Element {
                   setDeletingKeyId(key.id)
                   setApiKeyError(null)
                   try {
-                    const deleteUrl = clientEndpoints.build(
-                      clientEndpoints.prefix.auth,
-                      'api-keys',
-                      encodeURIComponent(key.id),
-                    )
-                    const response = await fetch(deleteUrl, {
-                      method: 'DELETE',
-                      credentials: 'include',
-                      headers: {
-                        accept: 'application/json',
-                      },
-                    })
+                    const response = await api.auth.deleteApiKey(key.id)
 
                     if (!response.ok) {
                       const bodyText = await response.text().catch(() => '')
