@@ -69,6 +69,8 @@ services:
       - "8083"
     env_file:
       - .env
+    dns:
+      - 100.100.100.100
     restart: unless-stopped
 
   demosite_arxiv:

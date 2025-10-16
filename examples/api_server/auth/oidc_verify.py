@@ -29,7 +29,10 @@ def fetch_discovery(issuer: str) -> Dict[str, Any]:
 
 @lru_cache(maxsize=8)
 def _jwks_client(jwks_uri: str) -> PyJWKClient:
-    return PyJWKClient(jwks_uri)
+    return PyJWKClient(jwks_uri, headers={
+        "User-Agent": "ii-commons-oauth2/1.0",
+        "Accept": "application/json",
+    })
 
 
 def verify_id_token_pyjwt(
