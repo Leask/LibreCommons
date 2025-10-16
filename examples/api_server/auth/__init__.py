@@ -527,25 +527,29 @@ class AuthManager:
                 })
 
             token = self._extract_bearer_token(authorization)
-            bypass_token = extract_gemini_bypass_token(token)
-            if not bypass_token:
-                state = request.scope.get("state")
-                if isinstance(state, dict):
-                    bypass_token = state.get("gemini_token_bypass")
-            if not bypass_token:
-                bypass_token = current_gemini_token.get()
-            if bypass_token:
-                return _ensure_allowed({
-                    "sub": "__gemini__",
-                    "email": None,
-                    "via": "gemini_token",
-                    "gemini_token": bypass_token,
-                    "auth_level": AuthLevel.AUTHENTICATED.value,
-                    "session_id": None,
-                })
 
-            record = None
-            if token:
+            # Gemini token bypass is only considered when explicitly allowed
+            bypass_token: Optional[str] = None
+            if allowed_normalized is None or "gemini_token" in allowed_normalized:
+                bypass_token = extract_gemini_bypass_token(token)
+                if not bypass_token:
+                    state = request.scope.get("state")
+                    if isinstance(state, dict):
+                        bypass_token = state.get("gemini_token_bypass")
+                if not bypass_token:
+                    bypass_token = current_gemini_token.get()
+                if bypass_token:
+                    return _ensure_allowed({
+                        "sub": "__gemini__",
+                        "email": None,
+                        "via": "gemini_token",
+                        "gemini_token": bypass_token,
+                        "auth_level": AuthLevel.AUTHENTICATED.value,
+                        "session_id": None,
+                    })
+
+            # API key authentication
+            if token and (allowed_normalized is None or "api_key" in allowed_normalized):
                 record = await asyncio.to_thread(verify_api_key_token, token)
                 if record:
                     return _ensure_allowed({
@@ -557,25 +561,37 @@ class AuthManager:
                         "auth_level": AuthLevel.AUTHENTICATED.value,
                         "session_id": None,
                     })
-
-            data = self._get_auth_payload(request)
-            if data:
-                identity = self._resolve_session_identity(request, data)
-                if identity:
-                    return _ensure_allowed(identity)
-                self._clear_auth_payload(request)
-
-            if token:
                 raise HTTPException(
-                    status_code=401, detail="Invalid or revoked API key")
-
-            if allowed_normalized is not None and "anonymous_session" not in allowed_normalized:
-                raise HTTPException(
-                    status_code=401,
-                    detail="Anonymous access is not permitted for this endpoint",
+                    status_code=401, detail="Invalid or revoked API key"
                 )
 
-            return _ensure_allowed(self._issue_anonymous_session(request))
+            # If a bearer token was presented but this endpoint does not allow API keys
+            if token and allowed_normalized is not None and "api_key" not in allowed_normalized:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Authentication method is not permitted for this endpoint",
+                )
+
+            # Session or anonymous auth only when permitted
+            if allowed_normalized is None or {"session", "anonymous_session"} & allowed_normalized:
+                data = self._get_auth_payload(request)
+                if data:
+                    identity = self._resolve_session_identity(request, data)
+                    if identity:
+                        return _ensure_allowed(identity)
+                    self._clear_auth_payload(request)
+
+            if allowed_normalized is None:
+                # Anonymous fallback (public endpoints)
+                return _ensure_allowed(self._issue_anonymous_session(request))
+
+            if "anonymous_session" in allowed_normalized:
+                return _ensure_allowed(self._issue_anonymous_session(request))
+
+            raise HTTPException(
+                status_code=401,
+                detail="Authentication method is not permitted for this endpoint",
+            )
 
         return dependency
 
