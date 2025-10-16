@@ -574,8 +574,16 @@ pubmed_mcp_app = FastAPI(
 #         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
-@app.post("/arxiv/query", response_model=SearchRespArxiv, tags=["query", "arxiv", "paper", "search", "topic"], operation_id="query_arxiv_papers")
-async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_manager.auth_dependency())):
+@app.post(
+    "/arxiv/query",
+    response_model=SearchRespArxiv,
+    tags=["query", "arxiv", "paper", "search", "topic"],
+    operation_id="query_arxiv_papers",
+)
+async def query_arxiv(
+    request: TextRequestArxiv,
+    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key"})),
+):
     """
     Query arXiv papers by topic.
 
@@ -629,7 +637,10 @@ async def query_arxiv(request: TextRequestArxiv, auth_user: dict = Depends(auth_
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
 )
-async def query_pubmed(request: TextRequestPubMed, auth_user: dict = Depends(auth_manager.auth_dependency())):
+async def query_pubmed(
+    request: TextRequestPubMed,
+    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key"})),
+):
     """Query PubMed articles by topic."""
 
     try:
