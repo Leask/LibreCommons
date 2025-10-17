@@ -8,7 +8,7 @@ from lib.config import GlobalConfig
 from typing import Optional
 # from workflows.caption import run_host as run_caption_host, run_worker as run_caption_worker
 from workflows.analyse import run_worker as run_analyse_worker
-from workflows.arxiv_atom import run_worker as run_arxiv_atom_worker
+from workflows.arxiv_oai import run_worker as run_arxiv_oai_worker
 from workflows.dump import run_worker as run_dump_worker
 from workflows.embed_image import run_worker as run_embed_image_worker
 from workflows.embed_text import run_worker as run_embed_text_worker
@@ -70,8 +70,8 @@ def run_workflow(
                 dataset_name, path, category, source,
                 dimension, quantize, limit, force,
             )
-        case 'arxiv_atom':
-            run_arxiv_atom_worker(dataset_name, limit)
+        case 'arxiv_oai':
+            run_arxiv_oai_worker(dataset_name, limit)
         case 'pack':
             run_pack_worker(input, output, force)
         case 'tidyup':
