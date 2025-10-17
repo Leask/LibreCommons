@@ -44,7 +44,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
-import { clientEndpoints } from '@/lib/clientEndpoints'
+import { api } from '@/lib/api';
 import {
   LLM_KEYS_STORAGE_KEY,
   normalizeLlmKeyStore,
@@ -856,7 +856,7 @@ export default observer(function AgentClient({
     let nextHistoryLoading = false
 
     try {
-      const resp = await fetch(`/api/session/${sessionId}`)
+      const resp = await api.session.fetchSessionById(sessionId);
       if (lastLoadedSessionRef.current !== sessionId) {
         nextFetchState = 'idle'
         nextHistoryLoading = store.historyLoading
@@ -1347,13 +1347,13 @@ export default observer(function AgentClient({
     let a2aEndpoint: string
     switch (store.activeAgent) {
       case 'arxiv':
-        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'agent/a2a')
+        a2aEndpoint = api.a2a.agent()
         break
       case 'pubmed':
-        a2aEndpoint = clientEndpoints.build(clientEndpoints.a2a.root, 'pubmed/a2a')
+        a2aEndpoint = api.a2a.pubmed()
         break
       default:
-        a2aEndpoint = clientEndpoints.a2a.root
+        a2aEndpoint = api.a2a.agent()
         break
     }
 

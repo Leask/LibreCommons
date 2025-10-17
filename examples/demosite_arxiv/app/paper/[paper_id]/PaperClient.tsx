@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { CardContent } from '@/components/ui/card'
+import { api } from '@/lib/api'
 
 export default function PaperClient({ paper_id }: { paper_id: string }) {
   const [markdown, setMarkdown] = useState<string | null>(null)
@@ -16,7 +17,7 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
         setError(null)
         setMarkdown(null)
 
-        const res = await fetch(`/api/arxiv/markdown/${paper_id}`)
+        const res = await api.arxiv.fetchMarkdownById(paper_id)
         if (!res.ok) throw new Error('Markdown not available')
         const data: { markdown?: string } = await res.json()
         setMarkdown(typeof data.markdown === 'string' ? data.markdown : '')

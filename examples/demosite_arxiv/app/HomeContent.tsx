@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ReactMarkdown from 'react-markdown';
+import { api } from '@/lib/api';
 
 
 interface SearchResult {
@@ -213,13 +214,7 @@ export const HomeContent = observer(() => {
           body.options.date_range_end = format(this.date_range_end, 'yyyyMM');
         }
 
-        const response = await fetch('/api/arxiv/search', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(body),
-        });
+        const response = await api.arxiv.search(body);
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
@@ -506,7 +501,7 @@ export const HomeContent = observer(() => {
                             className="text-xs px-3 py-1 h-auto"
                           >
                             <a
-                              href={ `/api/arxiv/md/${result.hash}` }
+                              href={api.arxiv.fetchMdUrlByHash(result.hash)}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
