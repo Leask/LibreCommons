@@ -1347,13 +1347,13 @@ export default observer(function AgentClient({
     let a2aEndpoint: string
     switch (store.activeAgent) {
       case 'arxiv':
-        a2aEndpoint = api.a2a.agent
+        a2aEndpoint = api.a2a.agent()
         break
       case 'pubmed':
-        a2aEndpoint = api.a2a.pubmed
+        a2aEndpoint = api.a2a.pubmed()
         break
       default:
-        a2aEndpoint = api.a2a.agent
+        a2aEndpoint = api.a2a.agent()
         break
     }
 

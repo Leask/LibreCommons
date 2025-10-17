@@ -1,4 +1,9 @@
 /**
+ * The base URL for API requests.
+ */
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+
+/**
  * A generic fetch wrapper that handles common API request logic.
  * @param url The URL to fetch.
  * @param options The request options.
@@ -6,7 +11,7 @@
  * @throws An error if the fetch request fails or the response is not ok.
  */
 async function fetcher(url: string, options?: RequestInit): Promise<Response> {
-  const response = await fetch(url, options);
+  const response = await fetch(`${API_BASE_URL}${url}`, options);
   return response;
 }
 
@@ -28,8 +33,9 @@ export const api = {
     }),
     /**
      * Url for logging in.
+     * @returns The login URL.
      */
-    login: '/api/auth/login',
+    login: () => `${API_BASE_URL}/api/auth/login`,
     /**
      * Logs the user out.
      * @returns The fetch response.
@@ -40,8 +46,9 @@ export const api = {
     }),
     /**
      * The callback URL for authentication.
+     * @returns The callback URL.
      */
-    callback: '/api/auth/callback',
+    callback: () => `${API_BASE_URL}/api/auth/callback`,
     /**
      * Fetches the list of API keys.
      * @returns The fetch response.
@@ -109,16 +116,18 @@ export const api = {
      * @param hash The hash of the paper to fetch.
      * @returns The markdown URL. 
      */
-    fetchMdUrlByHash: (hash: string) => `/api/arxiv/md/${encodeURIComponent(hash)}`,
+    fetchMdUrlByHash: (hash: string) => `${API_BASE_URL}/api/arxiv/md/${encodeURIComponent(hash)}`,
   },
   a2a: {
     /**
      * The A2A agent endpoint.
+     * @returns The A2A agent URL.
      */
-    agent: '/api/a2a/agent',
+    agent: () => `${API_BASE_URL}/api/a2a/agent`,
     /**
      * The PubMed agent endpoint.
+     * @returns The PubMed agent URL.
      */
-    pubmed: '/api/a2a/pubmed',
+    pubmed: () => `${API_BASE_URL}/api/a2a/pubmed`,
   },
 };
