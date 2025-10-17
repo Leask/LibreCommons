@@ -123,11 +123,11 @@ export const api = {
      * The A2A agent endpoint.
      * @returns The A2A agent URL.
      */
-    agent: () => `${API_BASE_URL}/api/a2a/agent`,
+    agent: () => `${API_BASE_URL}/api/agent/a2a`,
     /**
      * The PubMed agent endpoint.
      * @returns The PubMed agent URL.
      */
-    pubmed: () => `${API_BASE_URL}/api/a2a/pubmed`,
+    pubmed: () => `${API_BASE_URL}/api/pubmed/a2a`,
   },
 };
