@@ -1779,7 +1779,7 @@ export default observer(function AgentClient({
                 })
               } }
               placeholder={ placeholderText }
-              className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-cyan-300/50 focus:outline-none focus:ring-0"
+              className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-cyan-100 placeholder:text-[#56696d] focus:outline-none focus:ring-0"
               onKeyDown={ (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   const nativeEvent = e.nativeEvent
@@ -1831,14 +1831,16 @@ export default observer(function AgentClient({
                 <TabsList>
                   <TabsTrigger
                     value="arxiv"
+                    className="text-[#56696d]"
                   >
-                    <FileText className="mr-2 h-4 w-4" />
+                    <FileText className="mr-2 h-4 w-4 text-[#56696d]" />
                     arXiv
                   </TabsTrigger>
                   <TabsTrigger
                     value="pubmed"
+                    className="text-[#56696d]"
                   >
-                    <HeartPulse className="mr-2 h-4 w-4" />
+                    <HeartPulse className="mr-2 h-4 w-4 text-[#56696d]" />
                     PubMed
                   </TabsTrigger>
                 </TabsList>
@@ -1868,9 +1870,9 @@ export default observer(function AgentClient({
                     event.preventDefault()
                   } }
                   onClick={ () => handlePresetQuestionSelect(question) }
-                  className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-[#101917]/80 px-4 py-3 text-left text-sm text-cyan-100 transition hover:border-white/30 hover:bg-[#132321]"
+                  className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-[#101917]/80 px-4 py-3 text-left text-sm text-[#bae9f4] transition hover:border-white/30 hover:bg-[#132321]"
                 >
-                  <HelpCircle className="h-4 w-4 text-cyan-300" />
+                  <HelpCircle className="h-4 w-4 text-[#bae9f4]" />
                   <span className="flex-1">{ question }</span>
                 </button>
               )) }
@@ -1888,13 +1890,18 @@ export default observer(function AgentClient({
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
             <div className="flex flex-col">
-              <span className="text-sm font-semibold tracking-tight text-white">II-Commons</span>
+              <span className="text-sm font-semibold tracking-tight text-white">
+                <span className='relative'>
+                  II-Commons
+                  <span className="text-[8px] absolute -right-6 -top-1">BETA</span>
+                </span>
+              </span>
               <span className="text-xs text-white/70">AI-driven paper analysis</span>
             </div>
           </div>
           <Button
             onClick={ startNewConversation }
-            className="w-full justify-center gap-2 bg-[#BDE6F0] text-black hover:bg-[#a6dcea]"
+            className="w-full justify-center gap-2 bg-[#bae9f4] text-black hover:bg-[#b0e2ef]"
           >
             <Edit className="h-4 w-4" />
             New Chat
@@ -1923,7 +1930,7 @@ export default observer(function AgentClient({
                           asChild
                           isActive={ store.sessionId === session.id }
                           tooltip={ sessionLabel }
-                          className="text-white hover:text-white data-[active=true]:text-cyan-100 data-[active=true]:hover:text-cyan-100"
+                          className="text-white hover:text-white data-[active=true]:text-[#bae9f4] data-[active=true]:hover:text-[#b0e2ef]"
                         >
                           <button
                             type="button"
@@ -2027,7 +2034,7 @@ export default observer(function AgentClient({
                       className="flex w-full items-center gap-2"
                       onClick={ handleClearStoredKeys }
                     >
-                      <Trash2 className="h-4 w-4 text-red-300" />
+                      <Trash2 className="h-4 w-4 text-white" />
                       <span className="flex-1 truncate text-white">Clear stored keys</span>
                     </button>
                   </SidebarMenuButton>
@@ -2147,7 +2154,7 @@ export default observer(function AgentClient({
             </DropdownMenu>
           ) : (
             <Button
-              className="h-12 w-full justify-center bg-white/10 hover:bg-white/20"
+              className="h-12 w-full justify-center bg-[#171E1C] border border-[#bae9f4] hover:bg-[#171E1C] hover:border-[#b0e2ef]"
               onClick={ () => {
                 startLogin()
               } }
@@ -2231,8 +2238,8 @@ export default observer(function AgentClient({
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
               <div className="w-full max-w-3xl space-y-6">
                 <div className="space-y-2 text-left">
-                  <h1 className="text-4xl font-semibold text-cyan-100 md:text-5xl">Hello,</h1>
-                  <p className="text-xl text-cyan-300/80">What can I do for you today?</p>
+                  <h1 className="text-4xl font-semibold text-[#bae9f4] md:text-5xl">Hello,</h1>
+                  <p className="text-xl text-[#bae9f4]">What can I do for you today?</p>
                 </div>
                 { renderInputArea('welcome') }
               </div>
