@@ -144,7 +144,7 @@ def build_filter_sql(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    str_sql, values = [], []
+    str_sql, values = ["ts_arxiv.ready = TRUE"], []
     categories = assert_categories(categories)
     organizations = assert_organizations(organizations)
     if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
@@ -178,7 +178,7 @@ def template_vector_search_ts_arxiv_abstract(
         ({table_name}.vector <-> %s::vector) as abstract_vector_distance,
         (1 / (1 + ({table_name}.vector <-> %s::vector))) as abstract_vector_similarity
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
-        {f"AND {filter_sql}" if filter_sql else ""}
+        AND {filter_sql}
         ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
     values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -201,7 +201,7 @@ def template_vector_search_ts_arxiv_introduction(
         ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance,
         (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as introduction_vector_similarity
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
-        {f"AND {filter_sql}" if filter_sql else ""}
+        AND {filter_sql}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
     values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -220,28 +220,20 @@ def template_bm25_search_ts_arxiv_title(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
-    if not b and filter_sql:
+    if not b:
         # special case for empty topic with filter
         sql = f"""SELECT id, 0 as title_bm25_score FROM {table_name}
-            {f"WHERE {filter_sql}" if filter_sql else ""}
-            ORDER BY id DESC OFFSET %s LIMIT %s"""
+            WHERE {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id FROM {table_name}
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT {table_name}.id, paradedb.score({table_name}.id) AS title_bm25_score
-            FROM {table_name} JOIN cand USING (id)
-            WHERE {table_name}.title @@@ %s
-            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
-    else:
-        sql = f"""SELECT id, paradedb.score(id) as title_bm25_score
-            FROM {table_name} WHERE title @@@ %s
-            ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (b, 0, SUB_QUERY_COUNT)
+    sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
+        SELECT {table_name}.id,
+        paradedb.score({table_name}.id) AS title_bm25_score
+        FROM {table_name} JOIN cand USING (id)
+        WHERE {table_name}.title @@@ %s
+        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -259,20 +251,13 @@ def template_bm25_search_ts_arxiv_abstract(
         date_range_end=date_range_end
     )
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id FROM {table_name}
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as abstract_bm25_score
-            FROM {table_name} JOIN cand USING (id)
-            WHERE {table_name}.abstract @@@ %s
-            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
-    else:
-        sql = f"""SELECT id, paradedb.score(id) as abstract_bm25_score
-            FROM {table_name} WHERE abstract @@@ %s
-            ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (b, 0, SUB_QUERY_COUNT)
+    sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
+        SELECT {table_name}.id,
+        paradedb.score({table_name}.id) as abstract_bm25_score
+        FROM {table_name} JOIN cand USING (id)
+        WHERE {table_name}.abstract @@@ %s
+        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -290,20 +275,12 @@ def template_bm25_search_ts_arxiv_introduction(
         date_range_end=date_range_end
     )
     b = escape_bm25_query_simple(b)
-    if filter_sql:
-        sql = f"""WITH cand AS (
-                SELECT id FROM ts_arxiv
-                {f"WHERE {filter_sql}" if filter_sql else ""}
-            ) SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
-            FROM {table_name} JOIN cand USING (id)
-            WHERE {table_name}.introduction_text @@@ %s
-            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (*filter_values, b, 0, SUB_QUERY_COUNT)
-    else:
-        sql = f"""SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
-            FROM {table_name} WHERE introduction_text @@@ %s
-            ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-        values = (b, 0, SUB_QUERY_COUNT)
+    sql = f"""WITH cand AS (SELECT id FROM ts_arxiv WHERE {filter_sql})
+        SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+        FROM {table_name} JOIN cand USING (id)
+        WHERE {table_name}.introduction_text @@@ %s
+        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
