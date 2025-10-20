@@ -150,6 +150,8 @@ def _log_replay(
     response_body: Optional[bytes],
     status_code: Optional[int],
     request_id: str,
+    *,
+    channel: str,
     error: Optional[Exception] = None,
 ) -> None:
     """Emit replay-friendly logs for incoming/outgoing API traffic."""
@@ -169,28 +171,28 @@ def _log_replay(
     )
 
     print(
-        f"\n[REPLAY {request_id}] Incoming {request.method} {request.url.path}",
+        f"\n[REPLAY {channel} {request_id}] Incoming {request.method} {request.url.path}",
         flush=True,
     )
     print(curl_command, flush=True)
     if auth_note:
-        print(f"[REPLAY {request_id}] {auth_note}", flush=True)
+        print(f"[REPLAY {channel} {request_id}] {auth_note}", flush=True)
     if body_truncated:
         print(
-            f"[REPLAY {request_id}] Request body truncated to "
+            f"[REPLAY {channel} {request_id}] Request body truncated to "
             f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
             flush=True,
         )
 
     if error is not None:
         print(
-            f"[REPLAY {request_id}] Handler raised {error.__class__.__name__}: {error}",
+            f"[REPLAY {channel} {request_id}] Handler raised {error.__class__.__name__}: {error}",
             flush=True,
         )
         return
 
     print(
-        f"[REPLAY {request_id}] Response status {status_code}",
+        f"[REPLAY {channel} {request_id}] Response status {status_code}",
         flush=True,
     )
 
@@ -199,7 +201,7 @@ def _log_replay(
 
     if not response_body:
         print(
-            f"[REPLAY {request_id}] Response body empty.",
+            f"[REPLAY {channel} {request_id}] Response body empty.",
             flush=True,
         )
         return
@@ -208,9 +210,55 @@ def _log_replay(
     print(response_text, flush=True)
     if response_truncated:
         print(
-            f"[REPLAY {request_id}] Response body truncated to "
+            f"[REPLAY {channel} {request_id}] Response body truncated to "
             f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
             flush=True,
+        )
+
+
+def _install_replay_logging(app, channel: str) -> None:
+    @app.middleware("http")
+    async def replay_logging_middleware(request: Request, call_next):
+        request_body = await request.body()
+
+        async def receive() -> dict:
+            return {"type": "http.request", "body": request_body, "more_body": False}
+
+        request_with_body = Request(request.scope, receive=receive)
+        request_id = uuid4().hex[:8]
+        try:
+            response = await call_next(request_with_body)
+        except Exception as exc:
+            _log_replay(
+                request_with_body,
+                request_body,
+                None,
+                None,
+                request_id,
+                channel=channel,
+                error=exc,
+            )
+            raise
+
+        response_body = b""
+        async for chunk in response.body_iterator:
+            response_body += chunk
+
+        _log_replay(
+            request_with_body,
+            request_body,
+            response_body,
+            response.status_code,
+            request_id,
+            channel=channel,
+        )
+
+        return Response(
+            content=response_body,
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            media_type=response.media_type,
+            background=response.background,
         )
 
 
@@ -674,49 +722,7 @@ app.add_middleware(
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
 )
-
-
-@app.middleware("http")
-async def replay_logging_middleware(request: Request, call_next):
-    request_body = await request.body()
-
-    async def receive() -> dict:
-        return {"type": "http.request", "body": request_body, "more_body": False}
-
-    request_with_body = Request(request.scope, receive=receive)
-    request_id = uuid4().hex[:8]
-    try:
-        response = await call_next(request_with_body)
-    except Exception as exc:
-        _log_replay(
-            request_with_body,
-            request_body,
-            None,
-            None,
-            request_id,
-            error=exc,
-        )
-        raise
-
-    response_body = b""
-    async for chunk in response.body_iterator:
-        response_body += chunk
-
-    _log_replay(
-        request_with_body,
-        request_body,
-        response_body,
-        response.status_code,
-        request_id,
-    )
-
-    return Response(
-        content=response_body,
-        status_code=response.status_code,
-        headers=dict(response.headers),
-        media_type=response.media_type,
-        background=response.background,
-    )
+_install_replay_logging(app, "REST")
 # Auth for MCP endpoints only needs API key enforcement.
 # mcp_auth_provider = MCPAPIKeyAuthProvider(
 #     base_url=os.getenv("API_MCP_BASE_URL"),
@@ -1362,6 +1368,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         )
         # 增加超时配置以支持长时间操作
         app = server.build()
+        _install_replay_logging(app, "A2A-ARXIV")
         app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
@@ -1428,6 +1435,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             http_handler=request_handler,
         )
         app = server.build()
+        _install_replay_logging(app, "A2A-PUBMED")
         app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
         app.add_middleware(
             A2ABearerAuthMiddleware,
