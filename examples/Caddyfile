@@ -3,7 +3,7 @@ http://localhost
 
 route {
     #arxiv
-    handle_path /api/agent/a2a* {
+    handle_path /api/arxiv/a2a* {
         reverse_proxy 100.74.109.118:8083
         # reverse_proxy localhost:8083
     }
