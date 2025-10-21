@@ -5,6 +5,7 @@ import "./globals.css";
 import { Suspense } from 'react';
 import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
+import { AuthProvider } from '@/components/providers/AuthProvider';
 
 const montserrat = localFont({
   src: [
@@ -109,15 +110,17 @@ export default function RootLayout({
         suppressHydrationWarning={true}
       >
         <ThemeProvider>
-          <Suspense
-            fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#171E1C]">
-                <LoadingSpinner />
-              </div>
-            }
-          >
-            {children}
-          </Suspense>
+          <AuthProvider>
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center bg-[#171E1C]">
+                  <LoadingSpinner />
+                </div>
+              }
+            >
+              {children}
+            </Suspense>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
