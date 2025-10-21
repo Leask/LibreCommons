@@ -1,24 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '@/lib/api'
+'use client'
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
-
-type RawAuthResponse = {
-  status?: string
-  user?: {
-    sub?: string
-    email?: string
-    name?: string
-    picture?: string
-  }
-}
-
-export interface AuthUser {
-  sub: string
-  email?: string
-  name?: string
-  picture?: string
-}
+import { useContext, useEffect } from 'react'
+import { useObserver } from 'mobx-react-lite'
+import { AuthStoreContext } from '@/components/providers/AuthProvider'
+import type { AuthStatus, AuthUser } from '@/lib/stores/authStore'
 
 export interface UseAuthResult {
   status: AuthStatus
@@ -32,83 +17,26 @@ export interface UseAuthResult {
 }
 
 export function useAuth(): UseAuthResult {
-  const [status, setStatus] = useState<AuthStatus>('loading')
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const isFetchingRef = useRef(false)
+  const store = useContext(AuthStoreContext)
 
-  const fetchAuthState = useCallback(async () => {
-    if (isFetchingRef.current) return
-
-    isFetchingRef.current = true
-    try {
-      const response = await api.auth.fetchUserInfo()
-
-      if (!response.ok) {
-        setUser(null)
-        setStatus('unauthenticated')
-        setError(null)
-        return
-      }
-
-      const data: RawAuthResponse = await response.json().catch(() => ({}))
-      const rawUser = data.user
-
-      if (rawUser?.sub) {
-        setUser({
-          sub: rawUser.sub,
-          email: rawUser.email,
-          name: rawUser.name,
-          picture: rawUser.picture,
-        })
-        setStatus('authenticated')
-        setError(null)
-      } else {
-        setUser(null)
-        setStatus('unauthenticated')
-      }
-    } catch (err) {
-      console.error('useAuth: failed to fetch auth state', err)
-      setUser(null)
-      setStatus('unauthenticated')
-      setError('Unable to determine authentication state.')
-    } finally {
-      isFetchingRef.current = false
-    }
-  }, [])
+  if (!store) {
+    throw new Error('useAuth must be used within an <AuthProvider>')
+  }
 
   useEffect(() => {
-    void fetchAuthState()
-  }, [fetchAuthState])
+    void store.initialize().catch(error => {
+      console.error('useAuth: failed to initialize auth store', error)
+    })
+  }, [store])
 
-  const login = useCallback(() => {
-    window.location.href = api.auth.login()
-  }, [])
-
-  const logout = useCallback(async () => {
-    try {
-      const response = await api.auth.logout()
-
-      if (!response.ok) {
-        const bodyText = await response.text().catch(() => '')
-        console.error('useAuth: logout failed', response.status, bodyText)
-      }
-    } catch (err) {
-      console.error('useAuth: logout request failed', err)
-    } finally {
-      setUser(null)
-      setStatus('unauthenticated')
-    }
-  }, [])
-
-  return {
-    status,
-    user,
-    isAuthenticated: status === 'authenticated',
-    isLoading: status === 'loading',
-    login,
-    logout,
-    refresh: fetchAuthState,
-    error,
-  }
+  return useObserver(() => ({
+    status: store.status,
+    user: store.user,
+    isAuthenticated: store.isAuthenticated,
+    isLoading: store.isLoading,
+    login: store.login,
+    logout: store.logout,
+    refresh: store.refresh,
+    error: store.error,
+  }))
 }
