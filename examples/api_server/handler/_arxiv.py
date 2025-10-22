@@ -1450,6 +1450,7 @@ Example 2:
 
 register_tool(query_arxiv_tool)
 register_tool(get_arxiv_meta_by_paper_id_or_hash)
+register_tool(get_arxiv_markdown_by_paper_id_or_hash)
 
 
 if __name__ == "__main__":
