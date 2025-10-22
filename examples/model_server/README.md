@@ -21,13 +21,21 @@ Then, fill in the required values in the `.env` file.
 
 ### Environment Variables
 
--   `JINA_API_KEY`: Your API key for Jina AI services. Required if `USE_RERANK` is `jina_api`.
--   `USE_RERANK`: Set to `"jina_api"` to use the Jina Rerank API for reranking tasks, `"local"` for local inference and `none` to disable the reranker.
+-   `USE_RERANK`: Optional selector for the reranking backend. Accepted values are `"google_api"` (default), `"jina_api"`, `"local"`, or `"none"`.
+-   `GOOGLE_RERANK_PROJECT_ID`: Google Cloud project that hosts your Generative AI App Builder ranking config. Required for the Google reranker.
+-   `GOOGLE_RERANK_LOCATION`: Location of the ranking config (for example `global` or `us`). Defaults to `global`.
+-   `GOOGLE_RERANK_CONFIG_ID`: Ranking config identifier (for example `default_ranking_config`). Defaults to `default_ranking_config`.
+-   `GOOGLE_RERANK_MODEL`: Optional ranking model version (defaults to `semantic-ranker-default@latest`). Set to `none` to leave unset.
+-   `JINA_API_KEY`: Your API key for Jina AI services. Required when using `jina_api`.
 -   `GEMINI_API_KEY`: Your API key for Google Gemini services. Required for functionalities utilizing Gemini models(for query rewriting).
 -   `MODEL_API_PORT`: The port on which this model server will run. Defaults to `8001`.
 -   `HF_ENDPOINT`: (Optional) The endpoint URL for accessing Hugging Face models, potentially a mirror. Like `https://hf-mirror.com`.
 -   `GEMINI_PROXY`: (Optional) A proxy URL to use for accessing Google Gemini services. Like `http://localhost:2080`.
 -   `NLTK_PROXY`: (Optional) A proxy URL to use for accessing NLTK data. Like `http://localhost:2080`.
+
+Authenticate the Google reranker by setting Application Default Credentials (for example, point the `GOOGLE_APPLICATION_CREDENTIALS` environment variable to a service account JSON key with access to Generative AI App Builder).
+
+The `/rerank` endpoint also accepts an optional `reranker` field so callers can choose `"google_api"`, `"jina_api"`, `"local"`, or `"none"` per request. If omitted, the server uses the default configured via `USE_RERANK`.
 
 ## Running the Server
 

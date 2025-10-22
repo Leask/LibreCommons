@@ -178,4 +178,5 @@ cython_debug/
 !/examples/nltk_data/.gitkeep
 /examples/TEI_Data/*
 !/examples/TEI_Data/.gitkeep
+google_credentials.json
 # }

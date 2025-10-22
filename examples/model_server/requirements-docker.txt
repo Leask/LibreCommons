@@ -6,5 +6,6 @@ uvicorn
 pydantic
 opencv-python
 fastapi
+google-cloud-discoveryengine
 google-genai
 python-multipart

@@ -32,7 +32,6 @@ services:
     security_opt:
       - seccomp=unconfined
       - apparmor=unconfined
-
   # api_server:
   #   build:
   #     context: api_server
