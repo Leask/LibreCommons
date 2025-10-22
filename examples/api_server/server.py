@@ -74,6 +74,7 @@ MAX_REPLAY_BODY_BYTES = int(os.getenv("REPLAY_MAX_BODY_BYTES", "1048576"))
 REPLAY_LOG_RESPONSE_BODY = os.getenv(
     "REPLAY_LOG_RESPONSE_BODY", "false"
 ).lower() == "true"
+ENABLE_REPLAY_LOGGING = os.getenv("ENABLE_REPLAY_LOGGING", "false").lower() == "true"
 
 if REPLAY_AUTH_MODE not in {"placeholder", "omit"}:
     warnings.warn(
@@ -217,6 +218,9 @@ def _log_replay(
 
 
 def _install_replay_logging(app, channel: str) -> None:
+    if not ENABLE_REPLAY_LOGGING:
+        return
+
     @app.middleware("http")
     async def replay_logging_middleware(request: Request, call_next):
         request_body = await request.body()
