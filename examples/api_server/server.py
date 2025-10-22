@@ -4,7 +4,9 @@ import uvicorn
 import signal
 import os
 import asyncio
+import json
 import handler
+from uuid import uuid4
 from handler import (
     # query_wikipedia as _query_wikipedia,
     # query_image as _query_image,
@@ -30,7 +32,7 @@ from multiprocessing import Process
 # type: ignore[import-untyped]
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, JSONResponse
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response, Request
 from contextlib import asynccontextmanager
 from a2a.utils.constants import DEFAULT_RPC_URL
 from a2a.types import (
@@ -53,7 +55,7 @@ from handler import ArxivAgentExecutor, PubMedAgentExecutor
 from multiprocessing import Process
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Union, Optional
 
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from auth.usage import UsageLimitExceeded, record_search_usage
@@ -65,6 +67,203 @@ from dotenv import load_dotenv
 load_dotenv()
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
+
+REPLAY_AUTH_MODE = os.getenv("REPLAY_AUTH_MODE", "placeholder").lower()
+REPLAY_AUTH_PLACEHOLDER = os.getenv("REPLAY_AUTH_PLACEHOLDER", "<REDACTED>")
+MAX_REPLAY_BODY_BYTES = int(os.getenv("REPLAY_MAX_BODY_BYTES", "1048576"))
+REPLAY_LOG_RESPONSE_BODY = os.getenv(
+    "REPLAY_LOG_RESPONSE_BODY", "false"
+).lower() == "true"
+ENABLE_REPLAY_LOGGING = os.getenv("ENABLE_REPLAY_LOGGING", "false").lower() == "true"
+
+if REPLAY_AUTH_MODE not in {"placeholder", "omit"}:
+    warnings.warn(
+        f"Unsupported REPLAY_AUTH_MODE '{REPLAY_AUTH_MODE}', defaulting to 'placeholder'."
+    )
+    REPLAY_AUTH_MODE = "placeholder"
+
+
+def _shell_escape(value: str) -> str:
+    """Escape single quotes for safe shell embedding."""
+    if value is None:
+        return ""
+    return value.replace("'", "'\"'\"'")
+
+
+def _decode_body_for_logging(body: bytes) -> tuple[str, bool]:
+    """Decode request/response body for logging; indicates truncation."""
+    if not body:
+        return "", False
+    truncated = False
+    display_bytes = body
+    if len(display_bytes) > MAX_REPLAY_BODY_BYTES:
+        truncated = True
+        display_bytes = display_bytes[:MAX_REPLAY_BODY_BYTES]
+    try:
+        parsed = json.loads(display_bytes)
+        return json.dumps(parsed, indent=2, ensure_ascii=False), truncated
+    except Exception:
+        try:
+            return display_bytes.decode("utf-8"), truncated
+        except UnicodeDecodeError:
+            return f"<<non-text body ({len(body)} bytes)>>", truncated
+
+
+def _build_curl_command(
+    request: Request,
+    body_text: str,
+    has_body: bool,
+    auth_mode: str,
+) -> tuple[str, Optional[str]]:
+    header_lines: list[str] = []
+    auth_note: Optional[str] = None
+    for name, value in request.headers.items():
+        lower = name.lower()
+        if lower in {"content-length", "accept-encoding"}:
+            continue
+        if lower == "authorization":
+            if auth_mode == "omit":
+                auth_note = (
+                    "Authorization header omitted; add "
+                    "'Authorization: Bearer <token>' if replay requires auth."
+                )
+                continue
+            header_lines.append(
+                f"  -H '{name}: {_shell_escape(REPLAY_AUTH_PLACEHOLDER)}'"
+            )
+            auth_note = (
+                f"Replace '{REPLAY_AUTH_PLACEHOLDER}' with a valid bearer token "
+                "before replaying."
+            )
+            continue
+        header_lines.append(f"  -H '{name}: {_shell_escape(value)}'")
+
+    lines = [f"curl -X {request.method.upper()} '{str(request.url)}'"]
+    lines.extend(header_lines)
+    if has_body and body_text:
+        lines.append(f"  --data-raw '{_shell_escape(body_text)}'")
+    return " \\\n".join(lines), auth_note
+
+
+def _log_replay(
+    request: Request,
+    request_body: bytes,
+    response_body: Optional[bytes],
+    status_code: Optional[int],
+    request_id: str,
+    *,
+    channel: str,
+    error: Optional[Exception] = None,
+) -> None:
+    """Emit replay-friendly logs for incoming/outgoing API traffic."""
+    if (
+        request.url.path.startswith("/docs")
+        or request.url.path.startswith("/redoc")
+        or request.url.path.endswith("/openapi.json")
+    ):
+        return
+
+    body_text, body_truncated = _decode_body_for_logging(request_body)
+    curl_command, auth_note = _build_curl_command(
+        request,
+        body_text,
+        bool(request_body),
+        REPLAY_AUTH_MODE,
+    )
+
+    print(
+        f"\n[REPLAY {channel} {request_id}] Incoming {request.method} {request.url.path}",
+        flush=True,
+    )
+    print(curl_command, flush=True)
+    if auth_note:
+        print(f"[REPLAY {channel} {request_id}] {auth_note}", flush=True)
+    if body_truncated:
+        print(
+            f"[REPLAY {channel} {request_id}] Request body truncated to "
+            f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
+            flush=True,
+        )
+
+    if error is not None:
+        print(
+            f"[REPLAY {channel} {request_id}] Handler raised {error.__class__.__name__}: {error}",
+            flush=True,
+        )
+        return
+
+    print(
+        f"[REPLAY {channel} {request_id}] Response status {status_code}",
+        flush=True,
+    )
+
+    if not REPLAY_LOG_RESPONSE_BODY:
+        return
+
+    if not response_body:
+        print(
+            f"[REPLAY {channel} {request_id}] Response body empty.",
+            flush=True,
+        )
+        return
+
+    response_text, response_truncated = _decode_body_for_logging(response_body)
+    print(response_text, flush=True)
+    if response_truncated:
+        print(
+            f"[REPLAY {channel} {request_id}] Response body truncated to "
+            f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
+            flush=True,
+        )
+
+
+def _install_replay_logging(app, channel: str) -> None:
+    if not ENABLE_REPLAY_LOGGING:
+        return
+
+    @app.middleware("http")
+    async def replay_logging_middleware(request: Request, call_next):
+        request_body = await request.body()
+
+        async def receive() -> dict:
+            return {"type": "http.request", "body": request_body, "more_body": False}
+
+        request_with_body = Request(request.scope, receive=receive)
+        request_id = uuid4().hex[:8]
+        try:
+            response = await call_next(request_with_body)
+        except Exception as exc:
+            _log_replay(
+                request_with_body,
+                request_body,
+                None,
+                None,
+                request_id,
+                channel=channel,
+                error=exc,
+            )
+            raise
+
+        response_body = b""
+        async for chunk in response.body_iterator:
+            response_body += chunk
+
+        _log_replay(
+            request_with_body,
+            request_body,
+            response_body,
+            response.status_code,
+            request_id,
+            channel=channel,
+        )
+
+        return Response(
+            content=response_body,
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            media_type=response.media_type,
+            background=response.background,
+        )
 
 
 def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list[str]]]]:
@@ -527,6 +726,7 @@ app.add_middleware(
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
 )
+_install_replay_logging(app, "REST")
 # Auth for MCP endpoints only needs API key enforcement.
 # mcp_auth_provider = MCPAPIKeyAuthProvider(
 #     base_url=os.getenv("API_MCP_BASE_URL"),
@@ -1172,6 +1372,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         )
         # 增加超时配置以支持长时间操作
         app = server.build()
+        _install_replay_logging(app, "A2A-ARXIV")
         app.add_middleware(
             A2ABearerAuthMiddleware,
             rpc_path=DEFAULT_RPC_URL,
@@ -1238,6 +1439,7 @@ Any PubMed or biomedical literature requests should be routed to this agent.
             http_handler=request_handler,
         )
         app = server.build()
+        _install_replay_logging(app, "A2A-PUBMED")
         app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
         app.add_middleware(
             A2ABearerAuthMiddleware,

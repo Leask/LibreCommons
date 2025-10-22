@@ -221,7 +221,7 @@ export default function DashboardPage(): JSX.Element {
 
   return (
     <main className="min-h-screen bg-[#101917] text-cyan-100">
-      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-16">
+      <div className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-16">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-3xl font-semibold text-white">Dashboard</h1>
@@ -234,7 +234,7 @@ export default function DashboardPage(): JSX.Element {
           </Button>
         </div>
 
-        <section className="grid gap-6 md:grid-cols-2">
+        <section className="grid gap-6 md:grid-cols-1">
           <Card className="border border-white/10 bg-[#101917] text-cyan-100">
             <CardHeader className="space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -298,20 +298,6 @@ export default function DashboardPage(): JSX.Element {
               )}
             </CardContent>
           </Card>
-
-      <Card className="border border-white/10 bg-[#101917] text-cyan-100">
-        <CardHeader>
-          <CardTitle className="text-white">Local LLM Keys</CardTitle>
-          <CardDescription className="text-cyan-100/70">
-            Manage Bring-Your-Own-Key credentials stored in this browser. Feature coming soon.
-              </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-lg border border-dashed border-white/20 p-6 text-sm text-cyan-100/60">
-            We’re preparing tooling for viewing, rotating, and deleting local LLM keys. Stay tuned!
-          </div>
-        </CardContent>
-      </Card>
     </section>
   </div>
       <Dialog

@@ -5,6 +5,7 @@ import "./globals.css";
 import { Suspense } from 'react';
 import LoadingSpinner from '@/components/layout/LoadingSpinner';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
+import { AuthProvider } from '@/components/providers/AuthProvider';
 
 const montserrat = localFont({
   src: [
@@ -70,23 +71,25 @@ const nunito_sans = Nunito_Sans({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | arXiv Search UI',
-    default: 'arXiv Search UI',
+    template: '%s | II-Commons',
+    default: 'II-Commons',
   },
-  description: "arXiv Search UI",
-  keywords: ["arxiv", "search", "AI", "machine learning"],
+  description: '',
+  keywords: ['II-Commons', 'arxiv', 'research', 'AI', 'paper analysis', 'search'],
   openGraph: {
-    title: 'arXiv Search UI',
-    description: 'arXiv Search UI',
+    title: 'II-Commons',
+    description: '',
     url: '/',
-    siteName: 'arXiv Search',
+    siteName: 'II-Commons',
     locale: 'en_US',
     type: 'website',
+    images: ['https://webstatics.ii.inc/oct-commons.png'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'arXiv Search UI',
-    description: 'arXiv Search UI',
+    title: 'II-Commons',
+    description: '',
+    images: ['https://webstatics.ii.inc/oct-commons.png'],
   },
   robots: {
     index: true,
@@ -109,15 +112,17 @@ export default function RootLayout({
         suppressHydrationWarning={true}
       >
         <ThemeProvider>
-          <Suspense
-            fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#171E1C]">
-                <LoadingSpinner />
-              </div>
-            }
-          >
-            {children}
-          </Suspense>
+          <AuthProvider>
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center bg-[#171E1C]">
+                  <LoadingSpinner />
+                </div>
+              }
+            >
+              {children}
+            </Suspense>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

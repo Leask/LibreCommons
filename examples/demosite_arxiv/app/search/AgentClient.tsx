@@ -1653,6 +1653,9 @@ export default observer(function AgentClient({
               </svg>
             </Button>
           </div>
+          <div className="mt-2 text-center text-xs text-white/50">
+            AI can make mistakes, so double-check it
+          </div>
           { variant === 'welcome' ? (
             <div
               className={ `mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}` }
