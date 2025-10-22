@@ -71,23 +71,25 @@ const nunito_sans = Nunito_Sans({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | arXiv Search UI',
-    default: 'arXiv Search UI',
+    template: '%s | II-Commons',
+    default: 'II-Commons',
   },
-  description: "arXiv Search UI",
-  keywords: ["arxiv", "search", "AI", "machine learning"],
+  description: 'II-Commons — AI-powered arXiv research search and analysis',
+  keywords: ['II-Commons', 'arxiv', 'research', 'AI', 'paper analysis', 'search'],
   openGraph: {
-    title: 'arXiv Search UI',
-    description: 'arXiv Search UI',
+    title: 'II-Commons',
+    description: 'AI-powered arXiv research search and analysis',
     url: '/',
-    siteName: 'arXiv Search',
+    siteName: 'II-Commons',
     locale: 'en_US',
     type: 'website',
+    images: ['https://webstatics.ii.inc/II-Commons_OGImage.png'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'arXiv Search UI',
-    description: 'arXiv Search UI',
+    title: 'II-Commons',
+    description: 'AI-powered arXiv research search and analysis',
+    images: ['https://webstatics.ii.inc/II-Commons_OGImage.png'],
   },
   robots: {
     index: true,

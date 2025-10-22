@@ -1654,7 +1654,7 @@ export default observer(function AgentClient({
             </Button>
           </div>
           <div className="mt-2 text-center text-xs text-white/50">
-            Gemini can make mistakes, so double-check it
+            AI can make mistakes, so double-check it
           </div>
           { variant === 'welcome' ? (
             <div
