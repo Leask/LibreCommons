@@ -1345,9 +1345,22 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this s
         public_agent_card = AgentCard(
             name='Arxiv query agent',
             description="""
-This agent will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
+This agent provides domain-specialized access to arXiv content. It can execute semantic + BM25 hybrid searches, return structured metadata, and serve cached markdown generated from full papers.
 
-Any questions about arXiv, papers, research, etc. Please directly pass to this agent.
+Input expectations:
+- Plain text queries are interpreted as search instructions.
+- JSON payloads should follow the examples listed in the public agent card, using fields like `method`, `params.topic_descriptions`, and `params.topic_keywords`.
+
+Dataset freshness & scope:
+- Knowledge cutoff mirrors the latest ingested arXiv snapshot exposed via `/arxiv/knowledge_cutoff`.
+- Vector and BM25 indices are refreshed regularly; expect coverage through the date listed above.
+
+Output formats:
+- Text responses summarise findings.
+- JSON data responses preserve metadata fields (id, title, authors, categories, hash).
+- Markdown responses either stream cached objects or on-demand renderings.
+
+Route arXiv-related literature requests here to leverage the tuned retrieval stack and pre/post-processing pipelines.
             """.strip(),
             url=a2a_card_url,
             version='1.0.0',
@@ -1415,9 +1428,22 @@ Any PubMed, biomedical, or clinical literature questions should be routed to thi
         public_agent_card = AgentCard(
             name='PubMed query agent',
             description="""
-This agent helps you query PubMed, retrieve article metadata, access PubMed article markdown, and summarize biomedical research topics.
+This agent delivers biomedical literature support on top of curated PubMed mirrors. It performs hybrid semantic/BM25 searches, returns structured article metadata, and can surface markdown summaries for downstream consumption.
 
-Any PubMed or biomedical literature requests should be routed to this agent.
+Input expectations:
+- Plain text prompts trigger intent inference and automated parameter selection.
+- JSON requests should follow the documented schema (for example `method: query_pubmed_articles` with `params.topic_descriptions` and `params.journal` filters).
+
+Dataset freshness & scope:
+- Coverage aligns with the knowledge date advertised via `/pubmed/knowledge_cutoff`.
+- Embedding and BM25 indices track the same ingest window and are updated during scheduled syncs.
+
+Output formats:
+- Text responses highlight key findings and recommended articles.
+- JSON responses include identifiers (PMID/PMCID/DOI), journal metadata, categories, and citation statistics.
+- Markdown responses provide cached or generated article digests when available.
+
+Send PubMed, biomedical, or clinical research questions here to leverage the tuned retrieval and summarisation pipelines for life sciences content.
             """.strip(),
             url=pubmed_a2a_card_url,
             version='1.0.0',
