@@ -7,7 +7,15 @@ from typing import Dict, List, Optional, Tuple
 from psycopg_pool import ConnectionPool
 from uuid import uuid4
 
-ENABLE_DB_REPLAY_LOGGING = os.getenv("REPLAY_DB_LOGGING", "true").lower() == "true"
+def _env_flag(*names: str, default: str = "false") -> bool:
+    for name in names:
+        value = os.getenv(name)
+        if value is not None:
+            return value.lower() == "true"
+    return default.lower() == "true"
+
+
+ENABLE_DB_REPLAY_LOGGING = _env_flag("REPLAY_DB_LOGGING", "ENABLE_DB_REPLAY_LOGGING")
 
 SUB_QUERY_COUNT = 30
 
