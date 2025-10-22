@@ -2,6 +2,7 @@ import aiohttp
 import asyncio
 import io
 import json
+import logging
 import os
 import re
 import tarfile
@@ -30,6 +31,8 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
+
+logger = logging.getLogger(__name__)
 
 from .handler import (
     refine_query,
@@ -1396,7 +1399,11 @@ Tip:
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
 
 Returns:
-    List, items is dictionary, paper metadata.
+    Dict with keys:
+        - status: "ok" or "error"
+        - results: list of paper metadata when status == "ok"
+        - meta: supplementary info (e.g., result_count)
+        - error: standardized error payload when status == "error"
 
 Example 1:
     - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
@@ -1436,16 +1443,29 @@ Example 2:
 
     # Run the async function
     try:
-        return await query_arxiv({
+        results = await query_arxiv({
             "sentences": topic_descriptions if topic_descriptions else [],
             "keywords": topic_keywords if topic_keywords else []
         }, max_results=max_results, config=config, agent_request=True)
+        return {
+            "status": "ok",
+            "results": results,
+            "meta": {
+                "result_count": len(results),
+                "max_results": max_results,
+            },
+        }
     except Exception as e:
-        import traceback
-        print(f"⚠️  Error querying arXiv: {e}")
-        print(f"Error type: {type(e).__name__}")
-        print(f"Traceback: {traceback.format_exc()}")
-        return []
+        logger.exception("Error querying arXiv A2A tool")
+        return {
+            "status": "error",
+            "error": {
+                "code": "ARXIV_QUERY_FAILED",
+                "message": "Failed to query arXiv content. Please retry later.",
+                "detail": str(e),
+                "retryable": True,
+            },
+        }
 
 
 register_tool(query_arxiv_tool)

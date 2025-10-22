@@ -2,6 +2,7 @@ import aiohttp
 import asyncio
 import calendar
 import json
+import logging
 from datetime import date, datetime
 from typing import Literal, Optional, Union
 from uuid import UUID, uuid4
@@ -27,6 +28,8 @@ from a2a.types import (
 from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
+
+logger = logging.getLogger(__name__)
 
 from .handler import (
     refine_query,
@@ -1462,7 +1465,11 @@ Tip:
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
 
 Returns:
-    List, items is dictionary, article metadata.
+    Dict with keys:
+        - status: "ok" or "error"
+        - results: list of article metadata when status == "ok"
+        - meta: supplementary info (e.g., result_count)
+        - error: standardized error payload when status == "error"
 
 Example 1:
     - topic_descriptions: ["heart disease", "type 2 diabetes"]
@@ -1499,7 +1506,7 @@ Example 2:
         date_range_end=date_range_end,
     )
     try:
-        return await query_pubmed(
+        results = await query_pubmed(
             {
                 "sentences": topic_descriptions if topic_descriptions else [],
                 "keywords": topic_keywords if topic_keywords else [],
@@ -1508,12 +1515,25 @@ Example 2:
             config=config,
             agent_request=True,
         )
+        return {
+            "status": "ok",
+            "results": results,
+            "meta": {
+                "result_count": len(results),
+                "max_results": max_results,
+            },
+        }
     except Exception as exc:
-        import traceback
-        print(f"⚠️  Error querying PubMed: {exc}")
-        print(f"Error type: {type(exc).__name__}")
-        print(f"Traceback: {traceback.format_exc()}")
-        return []
+        logger.exception("Error querying PubMed A2A tool")
+        return {
+            "status": "error",
+            "error": {
+                "code": "PUBMED_QUERY_FAILED",
+                "message": "Failed to query PubMed content. Please retry later.",
+                "detail": str(exc),
+                "retryable": True,
+            },
+        }
 
 
 register_tool(query_pubmed_tool)
