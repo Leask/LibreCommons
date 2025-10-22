@@ -74,11 +74,11 @@ export const metadata: Metadata = {
     template: '%s | II-Commons',
     default: 'II-Commons',
   },
-  description: 'II-Commons — AI-powered arXiv research search and analysis',
+  description: '',
   keywords: ['II-Commons', 'arxiv', 'research', 'AI', 'paper analysis', 'search'],
   openGraph: {
     title: 'II-Commons',
-    description: 'AI-powered arXiv research search and analysis',
+    description: '',
     url: '/',
     siteName: 'II-Commons',
     locale: 'en_US',
@@ -88,7 +88,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'II-Commons',
-    description: 'AI-powered arXiv research search and analysis',
+    description: '',
     images: ['https://webstatics.ii.inc/II-Commons_OGImage.png'],
   },
   robots: {

@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: PageProps) {
   const { paper_id } = await params
   const id = Array.isArray(paper_id) ? paper_id.join('/') : String(paper_id)
-  return { title: `Paper ${id} | II-Commons` }
+  return { title: `Paper ${id}` }
 }
 
 export default async function PaperPage({ params }: PageProps) {
