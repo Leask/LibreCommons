@@ -318,7 +318,7 @@ def fetch_arxiv_paper_info(
         ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
         ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
-        ts_arxiv.pub_date_year_month,
+        COALESCE(ts_arxiv.pub_date_year_month, 0) AS pub_date_year_month,
         ts_arxiv_sections.introduction_text as introduction,
         ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
         ts_arxiv.hash
