@@ -83,13 +83,13 @@ export const metadata: Metadata = {
     siteName: 'II-Commons',
     locale: 'en_US',
     type: 'website',
-    images: ['https://webstatics.ii.inc/II-Commons_OGImage.png'],
+    images: ['https://webstatics.ii.inc/oct-commons.png'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'II-Commons',
     description: '',
-    images: ['https://webstatics.ii.inc/II-Commons_OGImage.png'],
+    images: ['https://webstatics.ii.inc/oct-commons.png'],
   },
   robots: {
     index: true,
