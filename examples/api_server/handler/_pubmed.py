@@ -71,6 +71,27 @@ MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
 
+def _normalize_list_param(value):
+    if value is None:
+        return None
+    if isinstance(value, str):
+        stripped = value.strip()
+        return [stripped] if stripped else []
+    if isinstance(value, (list, tuple, set)):
+        normalized = []
+        for item in value:
+            if item is None:
+                continue
+            if isinstance(item, str):
+                stripped = item.strip()
+                if stripped:
+                    normalized.append(stripped)
+            else:
+                normalized.append(str(item))
+        return normalized
+    return [str(value)]
+
+
 def get_system_instruction() -> str:
     return f"""
 You are a PubMed literature search assistant. Stay focused on information derived from PubMed-indexed biomedical articles.
@@ -1193,8 +1214,37 @@ async def handle_data_input(input_data: dict):
                 max_results = int(params.get("max_results", MAX_RESULTS))
             except (ValueError, TypeError):
                 return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-            result = await query_pubmed(topic, max_results=max_results)
-            return [{"data": {"articles": result}, "kind": "data"}]
+            payload = await query_pubmed_tool(
+                topic_descriptions=_normalize_list_param(params.get("topic_descriptions")) or [topic],
+                topic_keywords=_normalize_list_param(params.get("keywords")),
+                max_results=max_results,
+                title_bm25_weight=params.get("title_bm25_weight", TITLE_BM25_WEIGHT),
+                abstract_bm25_weight=params.get("abstract_bm25_weight", ABSTRACT_BM25_WEIGHT),
+                introduction_bm25_weight=params.get("introduction_bm25_weight", INTRODUCTION_BM25_WEIGHT),
+                abstract_vector_weight=params.get("abstract_vector_weight", ABSTRACT_VECTOR_WEIGHT),
+                introduction_vector_weight=params.get("introduction_vector_weight", INTRODUCTION_VECTOR_WEIGHT),
+                date_weight=params.get("date_weight", DATE_WEIGHT),
+                categories=_normalize_list_param(params.get("categories")),
+                journal=_normalize_list_param(params.get("journal")),
+                date_range_start=params.get("date_range_start", MIN_DATE_RANGE),
+                date_range_end=params.get("date_range_end", MAX_DATE_RANGE),
+            )
+            if payload.get("status") == "ok":
+                return [{
+                    "data": {
+                        "status": "ok",
+                        "articles": payload.get("results", []),
+                        "meta": payload.get("meta", {}),
+                    },
+                    "kind": "data",
+                }]
+            return [{
+                "data": {
+                    "status": "error",
+                    "error": payload.get("error", {"code": "UNKNOWN", "message": "Unknown error"}),
+                },
+                "kind": "data",
+            }]
         if method == "get_pubmed_article_meta":
             identifier = params.get("identifier", "").strip()
             if not identifier:
