@@ -511,11 +511,11 @@ export default observer(function AgentClient({
   const [showTermsHint, setShowTermsHint] = useState(false)
   const handleTermsClick = () => {
     setShowTermsHint(true)
-    if (typeof window !== 'undefined') {
-      window.open('/terms-and-conditions', '_blank', 'noopener,noreferrer')
-    } else {
-      router.push('/terms-and-conditions')
-    }
+    // if (typeof window !== 'undefined') {
+    //   window.open('/terms-and-conditions', '_blank', 'noopener,noreferrer')
+    // } else {
+    //   router.push('/terms-and-conditions')
+    // }
   }
 
   const store = useLocalObservable(() => ({
