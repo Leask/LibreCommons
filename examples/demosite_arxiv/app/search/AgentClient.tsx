@@ -508,6 +508,16 @@ export default observer(function AgentClient({
   const searchParams = useSearchParams()
   const markdownExtractionMode = 'robust' // Use robust for both
 
+  const [showTermsHint, setShowTermsHint] = useState(false)
+  const handleTermsClick = () => {
+    setShowTermsHint(true)
+    // if (typeof window !== 'undefined') {
+    //   window.open('/terms-and-conditions', '_blank', 'noopener,noreferrer')
+    // } else {
+    //   router.push('/terms-and-conditions')
+    // }
+  }
+
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
     input: '',
@@ -1654,8 +1664,19 @@ export default observer(function AgentClient({
             </Button>
           </div>
           <div className="mt-2 text-center text-xs text-white/50">
-            AI can make mistakes, so double-check it
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); handleTermsClick() }}
+              className="underline hover:text-white"
+            >
+              AI may make mistakes, so double-check outputs
+            </a>
           </div>
+          { showTermsHint && (
+            <div className="mt-1 text-center text-xs text-white/50">
+              by clicking on <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline">these Terms</a> you accept them
+            </div>
+          ) }
           { variant === 'welcome' ? (
             <div
               className={ `mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}` }
@@ -1695,7 +1716,6 @@ export default observer(function AgentClient({
                   <span className="text-[8px] absolute -right-6 -top-1">BETA</span>
                 </span>
               </span>
-              <span className="text-xs text-white/70">AI-driven paper analysis</span>
             </div>
           </div>
           <Button
