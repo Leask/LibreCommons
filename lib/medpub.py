@@ -1,0 +1,751 @@
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+from dataclasses import asdict, dataclass
+from datetime import date
+from typing import Dict, List, Optional, Tuple
+from xml.etree import ElementTree as ET
+
+from lib.config import GlobalConfig
+from lib.coordination import heartbeat
+from lib.oai import BaseOAIHarvester
+from lib.psql import batch_insert
+from lib.s3 import (
+    get_address_by_key as _get_address_by_key,
+    get_url_by_key as _get_url_by_key,
+)
+from lib.utilitas import run
+
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# MedPub S3/FTP fetch helpers
+
+
+S3_ENDPOINT = os.getenv('S3_ENDPOINT') or None
+S3_BUCKET = 'medpub'
+SUB_DIR_PDF = 'oa_pdf'
+SUB_DIR_TXT = 'oa_txt'
+SUB_DIR_TAR = 'oa_package'
+BATCH_SIZE = 100
+FETCH_PASS = 2
+LIVE_TIME = 60 * 60 * 24  # 24 hours
+
+buffer: List[List[str]] = []
+
+
+def get_address_by_key(sub_dir, rel_path):
+    return _get_address_by_key(os.path.join(sub_dir, rel_path), S3_BUCKET)
+
+
+def get_url_by_key(key):
+    return _get_url_by_key(key, S3_BUCKET)
+
+
+def get_address_by_key_pdf(rel_path):
+    return get_address_by_key(SUB_DIR_PDF, rel_path)
+
+
+def get_url_by_key_pdf(key):
+    return get_url_by_key(key)
+
+
+def get_address_by_key_txt(rel_path):
+    return get_address_by_key(SUB_DIR_TXT, rel_path)
+
+
+def get_url_by_key_txt(key):
+    return get_url_by_key(key)
+
+
+def check_buffer_txt(force=False, source=None, file_path=None):
+    global buffer
+    if len(buffer) >= BATCH_SIZE or force:
+        sql_ins = """
+        UPDATE ts_medpub SET origin_storage_id_txt = %s
+        WHERE article_ids @> %s AND origin_storage_id_txt = ''
+        """
+        sql_tag = f"""
+        UPDATE ts_medpub
+        SET tags = tags || '{{"oa": true, "{source}": true}}'::jsonb
+        WHERE article_ids @> %s
+        AND NOT tags @> '{{"oa": true, "{source}": true}}'::jsonb
+        """
+        try:
+            batch_insert(sql_ins, buffer)
+            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            print(f'✅ Update {len(buffer)} records')
+            if file_path:
+                for record in buffer:
+                    try:
+                        local_path = os.path.join(file_path, record[0].split('/')[-1])
+                        if os.path.exists(local_path):
+                            os.remove(local_path)
+                            print(f'🗑️ Deleted {local_path}')
+                    except Exception as exc:
+                        print(f'⚠️ Failed to delete {local_path}: {exc}')
+        except Exception as exc:
+            print(f'❌ Update failed: {exc}')
+        buffer = []
+
+
+def fetch_txt(ds, file_path, source):
+    global buffer
+    with os.scandir(file_path) as entries:
+        for entry in entries:
+            if entry.name.lower().endswith('.txt'):
+                match = re.search(r'PMC(\d+)\.txt$', entry.name)
+                if match:
+                    pmc_id = match.group(1)
+                    rel_path = entry.name
+                    s3_key = get_address_by_key_txt(os.path.join(source, rel_path))
+                    s3_url = get_url_by_key_txt(s3_key)
+                    print(f'🌟 Found {pmc_id} => {s3_url}')
+                    buffer.append([
+                        s3_key,
+                        f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
+                    ])
+                    check_buffer_txt(force=False, source=source, file_path=file_path)
+    check_buffer_txt(force=True, source=source, file_path=file_path)
+
+
+def check_buffer_pdf(force=False):
+    global buffer
+    if len(buffer) >= BATCH_SIZE or force:
+        sql_ins = """
+        UPDATE ts_medpub SET origin_storage_id_pdf = %s
+        WHERE article_ids @> %s AND origin_storage_id_pdf = ''
+        """
+        sql_tag = """
+        UPDATE ts_medpub SET tags = tags || '{"oa": true}'::jsonb
+        WHERE article_ids @> %s AND NOT tags @> '{"oa": true}'::jsonb
+        """
+        try:
+            batch_insert(sql_ins, buffer)
+            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            print(f'✅ Update {len(buffer)} records')
+        except Exception as exc:
+            print(f'❌ Update failed: {exc}')
+        buffer = []
+
+
+def fetch_pdf(ds, file_path):
+    global buffer
+    for first_level in sorted(os.listdir(file_path)):
+        first_path = os.path.join(file_path, first_level)
+        if not os.path.isdir(first_path):
+            continue
+        for second_level in sorted(os.listdir(first_path)):
+            second_path = os.path.join(first_path, second_level)
+            if not os.path.isdir(second_path):
+                continue
+            for filename in sorted(os.listdir(second_path)):
+                if filename.lower().endswith('.pdf'):
+                    match = re.search(r'PMC(\d+)\.pdf$', filename)
+                    if match:
+                        pmc_id = match.group(1)
+                        rel_path = os.path.join(first_level, second_level, filename)
+                        s3_key = get_address_by_key_pdf(rel_path)
+                        s3_url = get_url_by_key_pdf(s3_key)
+                        print(f'🌟 Found {pmc_id} => {s3_url}')
+                        buffer.append([
+                            s3_key,
+                            f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
+                        ])
+                        check_buffer_pdf(force=False)
+    check_buffer_pdf(force=True)
+
+
+def find_tar_files(directory):
+    tar_files = []
+    for root, _, files in os.walk(directory):
+        for file in files:
+            if file.lower().endswith('.tar.gz'):
+                tar_files.append(os.path.join(root, file))
+    return tar_files
+
+
+def check_buffer_tar(force=False):
+    global buffer
+    if len(buffer) >= BATCH_SIZE or force:
+        sql_ins = """
+        UPDATE ts_medpub SET origin_storage_id_tar = %s
+        WHERE article_ids @> %s AND origin_storage_id_tar = ''
+        """
+        sql_tag = """
+        UPDATE ts_medpub SET tags = tags || '{"oa": true}'::jsonb
+        WHERE article_ids @> %s AND NOT tags @> '{"oa": true}'::jsonb
+        """
+        try:
+            batch_insert(sql_ins, buffer)
+            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            print(f'✅ Update {len(buffer)} records')
+        except Exception as exc:
+            print(f'❌ Update failed: {exc}')
+            return False
+        buffer = []
+    return True
+
+
+def get_unprocessed_tar(file_path):
+    name = 'MEDPUB_TAR_FETCH'
+    # worker_count, worker_order, _ = heartbeat(name, live_time=LIVE_TIME)
+    worker_count, worker_order, _ = 1, 0, False
+    for first_level in sorted(os.listdir(file_path)):
+        if len(first_level) == 2 \
+            and os.path.isdir(os.path.join(file_path, first_level)) \
+            and int(first_level, 16) % worker_count == worker_order:
+            return first_level
+    return None
+
+
+def fetch_tar(ds, file_path):
+    global buffer
+    first_level = get_unprocessed_tar(file_path)
+    while first_level is not None:
+        failed = False
+        for i in range(FETCH_PASS):
+            try:
+                ftp_mirror(file_path, first_level)
+                print(f'✅ Fetched {first_level} @ {i} pass')
+            except Exception as exc:
+                print(f'❌ Failed to fetch {first_level} @ {i} pass: {exc}')
+                failed = True
+                break
+            try:
+                s5_sync(file_path, first_level)
+                print(f'✅ Synced {first_level} @ {i} pass')
+            except Exception as exc:
+                print(f'❌ Failed to sync {first_level} @ {i} pass: {exc}')
+                failed = True
+                break
+        if failed:
+            print(f'❌ Failed to fetch/sync {first_level}')
+            first_level = get_unprocessed_tar(file_path)
+            continue
+        tar_files = find_tar_files(os.path.join(file_path, first_level))
+        for tar_file in tar_files:
+            rel_path = os.path.relpath(tar_file, file_path)
+            match = re.search(r'PMC(\d+)\.tar\.gz$', tar_file)
+            if match:
+                pmc_id = match.group(1)
+                s3_key = get_address_by_key(SUB_DIR_TAR, rel_path)
+                s3_url = get_url_by_key(s3_key)
+                print(f'🌟 Found {pmc_id} => {s3_url}')
+                buffer.append([
+                    s3_key,
+                    f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
+                ])
+                if not check_buffer_tar(force=False):
+                    failed = True
+        if not check_buffer_tar(force=True):
+            failed = True
+        if failed:
+            print(f'❌ Failed to insert {first_level}')
+            first_level = get_unprocessed_tar(file_path)
+            continue
+        print(f'✅ Inserted {first_level}')
+        try:
+            local_path = os.path.join(file_path, first_level)
+            shutil.rmtree(local_path)
+            print(f'🗑️ Deleted {local_path}')
+        except Exception as exc:
+            print(f'⚠️ Failed to delete {local_path}: {exc}')
+        first_level = get_unprocessed_tar(file_path)
+
+
+def generate_hex_sub_task():
+    hex_codes = []
+    for i in range(256):
+        hex_code = format(i, '02x')
+        hex_codes.append(f"'{hex_code}'")
+    return hex_codes
+
+
+def ftp_mirror(file_path, sub_dir):
+    cpus = os.cpu_count() - 2
+    if cpus < 2:
+        cpus = 2
+    run(
+        f'lftp -e "mirror --continue --only-newer --no-perms --use-cache '
+        f'--parallel={cpus} --verbose /pub/pmc/oa_package/{sub_dir} '
+        f'{file_path}/{sub_dir}; quit" ftp.ncbi.nlm.nih.gov',
+        live=True,
+    )
+
+
+def s5_sync(file_path, sub_dir):
+    s3_endpoint = f' --endpoint-url {S3_ENDPOINT}' if S3_ENDPOINT else ''
+    path = os.path.join(file_path, sub_dir)
+    run(f's5cmd{s3_endpoint} sync {path}/ s3://medpub/{SUB_DIR_TAR}/{sub_dir}/', live=True)
+
+# ---------------------------------------------------------------------------
+# MedPub OAI harvesting
+
+
+MEDPUB_DATASET = 'medpub'
+PROGRESS_TABLE = 'ts_medpub_oai_progress'
+OAI_ENDPOINT = 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/'
+METADATA_PREFIX = 'pmc'
+HARVEST_START_DATE = date(2025, 1, 1)
+REQUEST_TIMEOUT = (10, 60)
+SLEEP_SECONDS = 10
+
+OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
+XML_NS = 'http://www.w3.org/XML/1998/namespace'
+
+
+@dataclass
+class MedpubRecord:
+    id: int
+    title: str
+    abstract: str
+    journal: str
+    authors: List[str]
+    isbn: str
+    pub_date: str
+    pub_date_year: Optional[int]
+    language: str
+    country: str
+    publication_types: List[str]
+    mesh_headings: List[dict]
+    chemicals: List[dict]
+    article_ids: List[dict]
+    article_ids_flat: Dict[str, str]
+
+
+def _normalize_whitespace(value: str) -> str:
+    return ' '.join(value.split()) if value else ''
+
+
+def _extract_text(node: Optional[ET.Element]) -> str:
+    if node is None:
+        return ''
+    return _normalize_whitespace(''.join(node.itertext()))
+
+
+def _collect_namespace(article_node: ET.Element) -> Dict[str, str]:
+    tag = article_node.tag
+    if tag.startswith('{') and '}' in tag:
+        uri = tag[1:tag.index('}')]
+        return {'j': uri}
+    return {'j': ''}
+
+
+def _collect_affiliations(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, str]:
+    affiliations: Dict[str, str] = {}
+    for aff in article_meta.findall('j:aff', ns):
+        aff_id = aff.get('id') or ''
+        parts: List[str] = []
+        for child in list(aff):
+            if child.tag.endswith('label'):
+                continue
+            text = _extract_text(child)
+            if text:
+                parts.append(text)
+        if not parts:
+            text = _extract_text(aff)
+            if text:
+                parts.append(text)
+        text_value = _normalize_whitespace(', '.join(parts))
+        if text_value:
+            if aff_id:
+                affiliations[aff_id] = text_value
+            else:
+                affiliations.setdefault('', text_value)
+    return affiliations
+
+
+def _collect_authors(article_meta: ET.Element, ns: Dict[str, str], affiliations: Dict[str, str]) -> List[str]:
+    authors: List[str] = []
+    for contrib in article_meta.findall('j:contrib-group/j:contrib', ns):
+        contrib_type = contrib.get('contrib-type')
+        if contrib_type and contrib_type != 'author':
+            continue
+        name_node = contrib.find('j:name', ns)
+        surname = _extract_text(name_node.find('j:surname', ns)) if name_node is not None else ''
+        given = _extract_text(name_node.find('j:given-names', ns)) if name_node is not None else ''
+        suffix = _extract_text(name_node.find('j:suffix', ns)) if name_node is not None else ''
+        name_parts = [part for part in (given, surname) if part]
+        name = ' '.join(name_parts)
+        if suffix:
+            name = f"{name}, {suffix}" if name else suffix
+        if not name:
+            name = _extract_text(contrib.find('j:string-name', ns))
+        if not name:
+            continue
+        aff_ids = [xref.get('rid') for xref in contrib.findall('j:xref[@ref-type=\"aff\"]', ns) if xref.get('rid')]
+        aff_texts: List[str] = []
+        for aff_id in aff_ids:
+            text = affiliations.get(aff_id)
+            if text and text not in aff_texts:
+                aff_texts.append(text)
+        if not aff_texts and '' in affiliations:
+            aff_texts.append(affiliations[''])
+        if aff_texts:
+            authors.append(f"{name} ({'; '.join(aff_texts)})")
+        else:
+            authors.append(name)
+    return authors
+
+
+def _extract_country(article_meta: ET.Element, ns: Dict[str, str]) -> str:
+    for country_node in article_meta.findall('j:aff/j:country', ns):
+        text = _extract_text(country_node)
+        if text:
+            return text
+    return ''
+
+
+def _extract_issn(front: ET.Element, ns: Dict[str, str]) -> str:
+    issn_nodes = front.findall('j:journal-meta/j:issn', ns)
+    if not issn_nodes:
+        return ''
+    preferred: Optional[ET.Element] = None
+    for node in issn_nodes:
+        if node.get('pub-type') == 'ppub':
+            preferred = node
+            break
+    if preferred is None:
+        preferred = issn_nodes[0]
+    return _extract_text(preferred)
+
+
+def _format_pub_date(date_node: ET.Element, ns: Dict[str, str]) -> str:
+    year = _extract_text(date_node.find('j:year', ns))
+    month = _extract_text(date_node.find('j:month', ns))
+    day = _extract_text(date_node.find('j:day', ns))
+    if month and len(month) == 1:
+        month = month.zfill(2)
+    if day and len(day) == 1:
+        day = day.zfill(2)
+    if year and month and day:
+        return f"{year}-{month}-{day}"
+    if year and month:
+        return f"{year}-{month}"
+    if year:
+        return year
+    return ''
+
+
+def _extract_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> str:
+    pub_dates = article_meta.findall('j:pub-date', ns)
+    if not pub_dates:
+        return ''
+    priority = ['epub', 'ppub']
+    for pub_type in priority:
+        for node in pub_dates:
+            if node.get('pub-type') == pub_type:
+                formatted = _format_pub_date(node, ns)
+                if formatted:
+                    return formatted
+    for node in pub_dates:
+        formatted = _format_pub_date(node, ns)
+        if formatted:
+            return formatted
+    return ''
+
+
+def _extract_abstract(article_meta: ET.Element, ns: Dict[str, str]) -> str:
+    abstract_nodes = article_meta.findall('j:abstract', ns)
+    paragraphs: List[str] = []
+    for abstract_node in abstract_nodes:
+        section_paragraphs = []
+        for p_node in abstract_node.findall('j:p', ns):
+            text = _extract_text(p_node)
+            if text:
+                section_paragraphs.append(text)
+        if not section_paragraphs:
+            text = _extract_text(abstract_node)
+            if text:
+                section_paragraphs.append(text)
+        paragraphs.extend(section_paragraphs)
+    return '\n\n'.join(paragraphs)
+
+
+def _normalize_id_type(raw_type: str) -> str:
+    mapping = {
+        'pmc': 'pmc',
+        'pmcid': 'pmc',
+        'publisher-id': 'publisher',
+        'doi': 'doi',
+        'pmid': 'pmid',
+        'manuscript-id': 'manuscript',
+    }
+    raw_type = raw_type.lower()
+    return mapping.get(raw_type, raw_type)
+
+
+def _collect_article_ids(article_ids_node: ET.Element, ns: Dict[str, str]) -> Tuple[List[dict], Dict[str, str]]:
+    article_ids: List[dict] = []
+    article_ids_flat: Dict[str, str] = {}
+    for article_id_node in article_ids_node.findall('j:article-id', ns):
+        id_type = _normalize_id_type(article_id_node.get('pub-id-type') or article_id_node.get('id-type') or '')
+        value = _extract_text(article_id_node)
+        if not id_type or not value:
+            continue
+        entry = {'IdType': id_type, 'Value': value}
+        if id_type not in article_ids_flat:
+            article_ids_flat[id_type] = value
+        article_ids.append(entry)
+    return article_ids, article_ids_flat
+
+
+def _collect_mesh_headings(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    mesh_headings: List[dict] = []
+    for descriptor in article_meta.findall('j:mesh-heading-list/j:mesh-heading', ns):
+        descriptor_name = _extract_text(descriptor.find('j:descriptor-name', ns))
+        if not descriptor_name:
+            continue
+        qualifier_nodes = descriptor.findall('j:qualifier-name', ns)
+        qualifiers = [_extract_text(node) for node in qualifier_nodes if _extract_text(node)]
+        mesh_headings.append({
+            'DescriptorName': descriptor_name,
+            'Qualifiers': qualifiers,
+        })
+    return mesh_headings
+
+
+def _collect_chemicals(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    chemicals: List[dict] = []
+    for chemical_node in article_meta.findall('j:chemical-list/j:chemical', ns):
+        name = _extract_text(chemical_node.find('j:name-of-substance', ns))
+        registry = _extract_text(chemical_node.find('j:registry-number', ns))
+        if name:
+            chemicals.append({
+                'Name': name,
+                'RegistryNumber': registry,
+            })
+    return chemicals
+
+
+def _collect_publication_types(article_meta: ET.Element, ns: Dict[str, str]) -> List[str]:
+    pub_types: List[str] = []
+    for pub_type in article_meta.findall('j:pub-type', ns):
+        text = _extract_text(pub_type)
+        if text:
+            pub_types.append(text)
+    return pub_types
+
+
+def _collect_language(article_meta: ET.Element) -> str:
+    lang = article_meta.get(f'{{{XML_NS}}}lang')
+    return lang or ''
+
+
+def _collect_country_from_affiliations(affiliations: Dict[str, str]) -> str:
+    for text in affiliations.values():
+        match = re.search(r'([A-Z][A-Z])$', text)
+        if match:
+            return match.group(1)
+    return ''
+
+
+def _collect_pub_date_year(pub_date: str) -> Optional[int]:
+    match = re.match(r'^(\d{4})', pub_date)
+    if not match:
+        return None
+    try:
+        return int(match.group(1))
+    except ValueError:
+        return None
+
+
+class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
+    def __init__(self) -> None:
+        super().__init__(
+            dataset_name=MEDPUB_DATASET,
+            progress_table=PROGRESS_TABLE,
+            oai_endpoint=OAI_ENDPOINT,
+            harvest_start_date=HARVEST_START_DATE,
+            metadata_prefix=METADATA_PREFIX,
+            request_timeout=REQUEST_TIMEOUT,
+            sleep_seconds=SLEEP_SECONDS,
+            logger=logger,
+            debug_prefix='MedPubOAI',
+        )
+
+    def parse_oai_response(self, xml_text: str) -> Tuple[List[MedpubRecord], Optional[str]]:
+        try:
+            root = ET.fromstring(xml_text)
+        except ET.ParseError as exc:
+            raise RuntimeError(f'Unable to parse OAI response: {exc}')
+
+        error = root.find('oai:error', OAI_NS)
+        if error is not None:
+            code = error.get('code', 'unknown')
+            message = error.text or ''
+            if code == 'noRecordsMatch':
+                return [], None
+            raise RuntimeError(f'OAI error {code}: {message.strip()}')
+
+        list_records = root.find('oai:ListRecords', OAI_NS)
+        if list_records is None:
+            return [], None
+
+        records: List[MedpubRecord] = []
+        for record_node in list_records.findall('oai:record', OAI_NS):
+            header = record_node.find('oai:header', OAI_NS)
+            if header is None or header.get('status') == 'deleted':
+                continue
+            metadata = record_node.find('oai:metadata', OAI_NS)
+            if metadata is None:
+                continue
+            article = None
+            for child in list(metadata):
+                if child.tag.endswith('article'):
+                    article = child
+                    break
+            if article is None:
+                for node in metadata.iter():
+                    if node.tag.endswith('article'):
+                        article = node
+                        break
+            if article is None:
+                continue
+            ns = _collect_namespace(article)
+            front = article.find('j:front', ns)
+            if front is None:
+                continue
+            article_meta = front.find('j:article-meta', ns)
+            if article_meta is None:
+                continue
+            article_id_node = None
+            for node in article_meta.findall('j:article-id', ns):
+                id_type = (node.get('pub-id-type') or node.get('id-type') or '').lower()
+                if id_type in ('pmc', 'pmcid'):
+                    article_id_node = node
+                    break
+            if article_id_node is None:
+                article_id_node = article_meta.find('j:article-id', ns)
+            if article_id_node is None:
+                continue
+            pmcid_raw = _extract_text(article_id_node)
+            if not pmcid_raw:
+                continue
+            pmcid_str = pmcid_raw.strip()
+            if pmcid_str.lower().startswith('pmc'):
+                pmcid_str = pmcid_str[3:]
+            if not pmcid_str.isdigit():
+                continue
+            pmcid = int(pmcid_str)
+
+            title = _extract_text(article_meta.find('j:title-group/j:article-title', ns))
+            abstract = _extract_abstract(article_meta, ns)
+            affiliations = _collect_affiliations(article_meta, ns)
+            authors = _collect_authors(article_meta, ns, affiliations)
+            journal = _extract_text(front.find('j:journal-meta/j:journal-title-group/j:journal-title', ns))
+            isbn = _extract_issn(front, ns)
+            pub_date = _extract_pub_date(article_meta, ns)
+            language = _collect_language(article_meta)
+            country = _extract_country(article_meta, ns) or _collect_country_from_affiliations(affiliations)
+            publication_types = _collect_publication_types(article_meta, ns)
+            mesh_headings = _collect_mesh_headings(article_meta, ns)
+            chemicals = _collect_chemicals(article_meta, ns)
+            article_ids, article_ids_flat = _collect_article_ids(article_meta, ns)
+            pub_date_year = _collect_pub_date_year(pub_date)
+
+            records.append(MedpubRecord(
+                id=pmcid,
+                title=title,
+                abstract=abstract,
+                journal=journal,
+                authors=authors,
+                isbn=isbn,
+                pub_date=pub_date,
+                pub_date_year=pub_date_year,
+                language=language,
+                country=country,
+                publication_types=publication_types,
+                mesh_headings=mesh_headings,
+                chemicals=chemicals,
+                article_ids=article_ids,
+                article_ids_flat=article_ids_flat,
+            ))
+
+        if GlobalConfig.DRYRUN:
+            if records:
+                preview = records[:3]
+                for record in preview:
+                    print('[Dryrun] MedPub record', json.dumps(self.serialize_record(record), ensure_ascii=False))
+                if len(records) > len(preview):
+                    print(f'[Dryrun] MedPub records fetched: {len(records)} (showing first {len(preview)})')
+            else:
+                print('[Dryrun] MedPub records fetched: 0')
+
+        resumption_node = list_records.find('oai:resumptionToken', OAI_NS)
+        if resumption_node is not None:
+            token_text = (resumption_node.text or '').strip()
+            if token_text:
+                logger.info('Received resumption token for MedPub: %s', token_text)
+                if GlobalConfig.DRYRUN:
+                    print('[Dryrun] Received resumption token', json.dumps({
+                        'token': token_text,
+                    }, ensure_ascii=False))
+                return records, token_text
+        if GlobalConfig.DRYRUN:
+            print('[Dryrun] Parsed MedPub records', len(records))
+        return records, None
+
+    def persist_records(
+        self,
+        ds,
+        records: List[MedpubRecord],
+        operations: Optional[List[dict]] = None,
+    ) -> Tuple[int, int]:
+        if not records:
+            return 0, 0
+        inserted = 0
+        skipped = 0
+        for record in records:
+            payload = {
+                'id': record.id,
+                'title': record.title,
+                'abstract': record.abstract,
+                'journal': record.journal,
+                'authors': record.authors,
+                'isbn': record.isbn,
+                'pub_date': record.pub_date,
+                'pub_date_year': record.pub_date_year,
+                'language': record.language,
+                'country': record.country,
+                'publication_types': record.publication_types,
+                'mesh_headings': record.mesh_headings,
+                'chemicals': record.chemicals,
+                'article_ids': record.article_ids,
+                'article_ids_flat': record.article_ids_flat,
+            }
+            if GlobalConfig.DRYRUN:
+                print('[Dryrun] Prepared payload', json.dumps(payload, ensure_ascii=False))
+                if operations is not None:
+                    operations.append({'action': 'insert_ts_medpub', 'payload': payload})
+                inserted += 1
+                continue
+            try:
+                ds.insert(payload, deplicate_ignore=['id'])
+                inserted += 1
+            except Exception as exc:
+                skipped += 1
+                logger.warning('Skipping MedPub %s due to %s', record.id, exc)
+        return inserted, skipped
+
+    def serialize_record(self, record: MedpubRecord) -> dict:
+        return asdict(record)
+
+
+__all__ = [
+    'MedpubOAIHarvester',
+    'MedpubRecord',
+    'fetch_txt',
+    'fetch_pdf',
+    'fetch_tar',
+    'generate_hex_sub_task',
+    'ftp_mirror',
+    's5_sync',
+    'HARVEST_START_DATE',
+]

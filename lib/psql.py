@@ -358,9 +358,9 @@ def init(dataset):
                 # ALTER TABLE ts_arxiv ADD COLUMN ready BOOLEAN NOT NULL DEFAULT FALSE
                 # CREATE INDEX idx_ts_arxiv_ready ON ts_arxiv(ready)
                 # update ts_arxiv set ready = true
-                ALTER TABLE ts_medpub ADD COLUMN ready BOOLEAN NOT NULL DEFAULT FALSE
-                CREATE INDEX idx_ts_medpub_ready ON ts_medpub(ready)
-                update ts_medpub set ready = true
+                # ALTER TABLE pubmed.ts_pubmed_articles ADD COLUMN ready BOOLEAN NOT NULL DEFAULT FALSE
+                # UPDATE pubmed.ts_pubmed_articles set ready = true
+                # CREATE INDEX idx_ts_pubmed_articles_ready ON pubmed.ts_pubmed_articles(ready)
             ]
         case 'alpha' | 'pd12m':
             list_sql = [

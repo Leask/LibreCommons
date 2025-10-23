@@ -1,0 +1,450 @@
+from __future__ import annotations
+
+import json
+import logging
+import time
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any, Generic, List, Optional, Sequence, Tuple, TypeVar
+
+import requests
+from psycopg.errors import UndefinedTable
+
+from lib.config import GlobalConfig
+from lib.dataset import init
+from lib.psql import execute, query
+from lib.utilitas import HEADERS
+
+
+RecordType = TypeVar('RecordType')
+
+
+@dataclass
+class HarvestTask:
+    harvest_date: date
+    resumption_token: str
+    completed: bool
+
+
+class BaseOAIHarvester(ABC, Generic[RecordType]):
+    """Shared functionality for OAI-PMH harvesting workflows."""
+
+    def __init__(
+        self,
+        *,
+        dataset_name: str,
+        progress_table: str,
+        oai_endpoint: str,
+        harvest_start_date: date,
+        metadata_prefix: Optional[str],
+        request_timeout: Tuple[int, int],
+        sleep_seconds: int,
+        logger: logging.Logger,
+        debug_prefix: str,
+    ) -> None:
+        self.dataset_name = dataset_name
+        self.progress_table = progress_table
+        self.oai_endpoint = oai_endpoint
+        self.harvest_start_date = harvest_start_date
+        self.metadata_prefix = metadata_prefix
+        self.request_timeout = request_timeout
+        self.sleep_seconds = sleep_seconds
+        self.logger = logger
+        self.debug_prefix = debug_prefix
+
+        self._prepared = False
+        self.ds: Any = None
+        self.operations: Optional[List[dict]] = None
+        self.dryrun_state = {
+            'completed': set(),  # set[date]
+            'tokens': {},        # dict[date, str]
+        }
+
+    # --- abstract hooks -------------------------------------------------
+
+    @abstractmethod
+    def parse_oai_response(self, xml_text: str) -> Tuple[List[RecordType], Optional[str]]:
+        """Parse the OAI-PMH response into domain records and next-token."""
+
+    @abstractmethod
+    def persist_records(
+        self,
+        ds: Any,
+        records: List[RecordType],
+        operations: Optional[List[dict]] = None,
+    ) -> Tuple[int, int]:
+        """Persist harvested records and return (inserted, skipped)."""
+
+    def serialize_record(self, record: RecordType) -> Any:
+        """Return a JSON-serialisable representation for dry-run debug output."""
+        return record
+
+    def log_task_complete(self, stats: dict) -> None:
+        self.logger.info(
+            'Harvest complete dataset=%s date=%s fetched=%s inserted=%s skipped=%s iterations=%s',
+            self.dataset_name,
+            stats.get('harvest_date'),
+            stats.get('fetched'),
+            stats.get('inserted'),
+            stats.get('skipped'),
+            stats.get('iterations'),
+        )
+
+    # --- public API -----------------------------------------------------
+
+    def run_forever(self) -> None:
+        """Continuously process OAI tasks until interrupted."""
+        while True:
+            stats = self.run_cycle()
+            if GlobalConfig.DRYRUN and stats is None:
+                break
+
+    def run_cycle(self, *, sleep: bool = True) -> Optional[dict]:
+        """Process a single harvest cycle. Returns stats or None if idle."""
+        stats = self.process_next_task()
+        if GlobalConfig.DRYRUN:
+            if stats is not None and sleep:
+                time.sleep(self.sleep_seconds)
+        else:
+            if sleep:
+                time.sleep(self.sleep_seconds)
+        return stats
+
+    def process_next_task(self) -> Optional[dict]:
+        """Attempt to process the next available harvest task."""
+        self._prepare()
+        task = self.load_or_create_task()
+        if task is None:
+            self.logger.info(
+                'No pending OAI harvest tasks for %s (up to %s).',
+                self.dataset_name,
+                self._yesterday(),
+            )
+            self._handle_dryrun_ops('Dryrun: no operations to execute.')
+            return None
+
+        stats = self.process_task(task)
+        self.log_task_complete(stats)
+        self._handle_dryrun_ops('Dryrun: cycle completed (no operations recorded).')
+        return stats
+
+    # --- lifecycle helpers ---------------------------------------------
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        self.ds = init(self.dataset_name)
+        self.operations = [] if GlobalConfig.DRYRUN else None
+        if GlobalConfig.DRYRUN:
+            self.dryrun_state['completed'].clear()
+            self.dryrun_state['tokens'].clear()
+        self.ensure_progress_storage()
+        self._prepared = True
+
+    # --- persistence + bookkeeping -------------------------------------
+
+    def ensure_progress_storage(self) -> None:
+        ddl_sql = f"""
+        CREATE TABLE IF NOT EXISTS {self.progress_table} (
+            dataset VARCHAR NOT NULL,
+            harvest_date DATE NOT NULL,
+            resumption_token TEXT NOT NULL DEFAULT '',
+            completed BOOLEAN NOT NULL DEFAULT FALSE,
+            last_attempt_at TIMESTAMP WITHOUT TIME ZONE NULL,
+            updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (dataset, harvest_date)
+        )
+        """.strip()
+        if GlobalConfig.DRYRUN:
+            if self.operations is not None:
+                self.operations.append({'action': 'ensure_progress_table', 'sql': ddl_sql})
+            return
+        execute(ddl_sql)
+
+    def load_or_create_task(self) -> Optional[HarvestTask]:
+        yesterday = self._yesterday()
+        if GlobalConfig.DRYRUN:
+            pending_with_tokens = sorted(
+                [
+                    (day, token)
+                    for day, token in self.dryrun_state['tokens'].items()
+                    if token and day <= yesterday and day not in self.dryrun_state['completed']
+                ],
+                key=lambda item: item[0],
+            )
+            if pending_with_tokens:
+                day, token = pending_with_tokens[0]
+                if self.operations is not None:
+                    self.operations.append({
+                        'action': 'dryrun_resume_task',
+                        'harvest_date': day.isoformat(),
+                        'resumption_token': token,
+                    })
+                return HarvestTask(day, token, False)
+
+            candidate = self.harvest_start_date
+            while candidate <= yesterday:
+                if candidate not in self.dryrun_state['completed']:
+                    if self.operations is not None:
+                        self.operations.append({
+                            'action': 'dryrun_select_task',
+                            'harvest_date': candidate.isoformat(),
+                        })
+                    token = self.dryrun_state['tokens'].get(candidate, '')
+                    return HarvestTask(candidate, token, False)
+                candidate += timedelta(days=1)
+            return None
+
+        try:
+            rows = query(
+                f"""
+                SELECT harvest_date, resumption_token, completed
+                FROM {self.progress_table}
+                WHERE dataset = %s AND harvest_date <= %s AND completed = FALSE
+                ORDER BY CASE WHEN resumption_token != '' THEN 0 ELSE 1 END,
+                         COALESCE(last_attempt_at, to_timestamp(0)),
+                         harvest_date
+                LIMIT 1
+                """.strip(),
+                (self.dataset_name, yesterday),
+            )
+        except UndefinedTable:
+            self.logger.warning(
+                'Progress table %s not found. It will be recreated.',
+                self.progress_table,
+            )
+            self.ensure_progress_storage()
+            rows = []
+
+        if rows:
+            row = rows[0]
+            return HarvestTask(
+                harvest_date=self._to_date(row['harvest_date']),
+                resumption_token=row.get('resumption_token', '') or '',
+                completed=row.get('completed', False),
+            )
+
+        existing = query(
+            f"SELECT harvest_date FROM {self.progress_table} WHERE dataset = %s",
+            (self.dataset_name,),
+        )
+        known_dates = {self._to_date(r['harvest_date']) for r in existing}
+        candidate = self.harvest_start_date
+        while candidate <= yesterday:
+            if candidate not in known_dates:
+                if GlobalConfig.DRYRUN:
+                    if self.operations is not None:
+                        self.operations.append({
+                            'action': 'seed_task',
+                            'harvest_date': candidate.isoformat(),
+                        })
+                    return HarvestTask(candidate, '', False)
+                execute(
+                    f"""
+                    INSERT INTO {self.progress_table} (dataset, harvest_date)
+                    VALUES (%s, %s)
+                    ON CONFLICT (dataset, harvest_date) DO NOTHING
+                    """.strip(),
+                    (self.dataset_name, candidate),
+                )
+                return HarvestTask(candidate, '', False)
+            candidate += timedelta(days=1)
+        return None
+
+    def record_attempt(self, harvest_date: date) -> None:
+        payload = {
+            'action': 'record_attempt',
+            'harvest_date': harvest_date.isoformat(),
+        }
+        if GlobalConfig.DRYRUN:
+            if self.operations is not None:
+                self.operations.append(payload)
+            return
+        execute(
+            f"""
+            UPDATE {self.progress_table}
+            SET last_attempt_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE dataset = %s AND harvest_date = %s
+            """.strip(),
+            (self.dataset_name, harvest_date),
+        )
+
+    def save_resumption_token(self, harvest_date: date, token: str) -> None:
+        payload = {
+            'action': 'save_resumption_token',
+            'harvest_date': harvest_date.isoformat(),
+            'resumption_token': token,
+        }
+        if GlobalConfig.DRYRUN:
+            if self.operations is not None:
+                self.operations.append(payload)
+            self.dryrun_state['tokens'][harvest_date] = token
+            return
+        execute(
+            f"""
+            UPDATE {self.progress_table}
+            SET resumption_token = %s,
+                last_attempt_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE dataset = %s AND harvest_date = %s
+            """.strip(),
+            (token, self.dataset_name, harvest_date),
+        )
+
+    def mark_completed(self, harvest_date: date) -> None:
+        payload = {
+            'action': 'mark_completed',
+            'harvest_date': harvest_date.isoformat(),
+        }
+        if GlobalConfig.DRYRUN:
+            if self.operations is not None:
+                self.operations.append(payload)
+            self.dryrun_state['completed'].add(harvest_date)
+            self.dryrun_state['tokens'][harvest_date] = ''
+            return
+        execute(
+            f"""
+            UPDATE {self.progress_table}
+            SET resumption_token = '',
+                completed = TRUE,
+                last_attempt_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE dataset = %s AND harvest_date = %s
+            """.strip(),
+            (self.dataset_name, harvest_date),
+        )
+
+    # --- harvesting core ------------------------------------------------
+
+    def build_oai_params(self, task: HarvestTask) -> dict:
+        if task.resumption_token:
+            return {
+                'verb': 'ListRecords',
+                'resumptionToken': task.resumption_token,
+            }
+        day = task.harvest_date.isoformat()
+        params = {
+            'verb': 'ListRecords',
+            'from': day,
+            'until': day,
+        }
+        if self.metadata_prefix:
+            params['metadataPrefix'] = self.metadata_prefix
+        return params
+
+    def fetch_oai_response(self, task: HarvestTask) -> str:
+        params = self.build_oai_params(task)
+        prepared = requests.Request('GET', self.oai_endpoint, params=params, headers=HEADERS).prepare()
+        self.logger.info(
+            'Fetching %s OAI records date=%s token=%s url=%s',
+            self.dataset_name,
+            task.harvest_date,
+            task.resumption_token or '',
+            prepared.url,
+        )
+        if GlobalConfig.DRYRUN or GlobalConfig.DEBUG:
+            print(f"[{self.debug_prefix}] GET {prepared.url}")
+        response = requests.get(
+            self.oai_endpoint,
+            params=params,
+            headers=HEADERS,
+            timeout=self.request_timeout,
+        )
+        response.raise_for_status()
+        return response.text
+
+    def process_task(self, task: HarvestTask) -> dict:
+        stats = {
+            'dataset': self.dataset_name,
+            'harvest_date': task.harvest_date.isoformat(),
+            'fetched': 0,
+            'inserted': 0,
+            'skipped': 0,
+            'iterations': 0,
+        }
+        current_token = task.resumption_token or ''
+        while True:
+            self.record_attempt(task.harvest_date)
+            try:
+                xml_text = self.fetch_oai_response(
+                    HarvestTask(task.harvest_date, current_token, task.completed),
+                )
+            except requests.RequestException as exc:
+                self.logger.error(
+                    'Network error fetching %s OAI records for %s: %s',
+                    self.dataset_name,
+                    task.harvest_date,
+                    exc,
+                )
+                break
+            except Exception as exc:  # pragma: no cover - defensive guard
+                self.logger.error(
+                    'Unexpected error fetching %s OAI records for %s: %s',
+                    self.dataset_name,
+                    task.harvest_date,
+                    exc,
+                )
+                break
+
+            stats['iterations'] += 1
+            records, next_token = self.parse_oai_response(xml_text)
+            stats['fetched'] += len(records)
+            if GlobalConfig.DRYRUN and records:
+                self._debug_records(records)
+            inserted, skipped = self.persist_records(self.ds, records, self.operations)
+            stats['inserted'] += inserted
+            stats['skipped'] += skipped
+
+            if next_token:
+                self.save_resumption_token(task.harvest_date, next_token)
+                current_token = next_token
+                if not GlobalConfig.DRYRUN:
+                    time.sleep(1)
+                continue
+
+            self.mark_completed(task.harvest_date)
+            break
+
+        return stats
+
+    # --- utilities ------------------------------------------------------
+
+    def _debug_records(self, records: Sequence[RecordType]) -> None:
+        for record in records:
+            print('[Dryrun] Parsed record', json.dumps(self.serialize_record(record), ensure_ascii=False))
+
+    def _handle_dryrun_ops(self, empty_message: str) -> None:
+        if not GlobalConfig.DRYRUN or self.operations is None:
+            return
+        had_ops = bool(self.operations)
+        self._flush_operations()
+        if not had_ops:
+            print(empty_message)
+
+    def _flush_operations(self) -> None:
+        if not self.operations:
+            return
+        print('Dryrun operations:')
+        print(json.dumps(self.operations, ensure_ascii=False, indent=2))
+        self.operations.clear()
+
+    @staticmethod
+    def _yesterday() -> date:
+        return date.today() - timedelta(days=1)
+
+    @staticmethod
+    def _to_date(value: Any) -> date:
+        if isinstance(value, date):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        return datetime.fromisoformat(str(value)).date()
+
+
+__all__ = [
+    'BaseOAIHarvester',
+    'HarvestTask',
+]
+
