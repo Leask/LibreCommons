@@ -75,8 +75,8 @@ def _ensure_pools() -> None:
         print(f"> Connecting to PostgreSQL node {index} at {host}:{port}...")
         pool = ConnectionPool(
             conninfo=f"postgresql://{postgres_user}:{postgres_password}@{host}:{port}/{postgres_db}",
-            min_size=3,
-            max_size=1000,
+            min_size=8,
+            max_size=64,
             open=True,
         )
         pools.append(pool)
