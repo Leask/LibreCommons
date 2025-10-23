@@ -5,7 +5,7 @@ import logging
 import os
 import re
 import shutil
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
@@ -298,6 +298,7 @@ SLEEP_SECONDS = 10
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 XML_NS = 'http://www.w3.org/XML/1998/namespace'
+XLINK_NS = 'http://www.w3.org/1999/xlink'
 
 
 @dataclass
@@ -317,6 +318,13 @@ class MedpubRecord:
     chemicals: List[dict]
     article_ids: List[dict]
     article_ids_flat: Dict[str, str]
+    keywords: List[dict] = field(default_factory=list)
+    history: List[dict] = field(default_factory=list)
+    funding: List[dict] = field(default_factory=list)
+    permissions: List[dict] = field(default_factory=list)
+    supplementary_materials: List[dict] = field(default_factory=list)
+    sections: List[dict] = field(default_factory=list)
+    processing_meta: Dict[str, str] = field(default_factory=dict)
 
 
 def _normalize_whitespace(value: str) -> str:
@@ -556,6 +564,128 @@ def _collect_pub_date_year(pub_date: str) -> Optional[int]:
         return None
 
 
+def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    keywords: List[dict] = []
+    for group in article_meta.findall('j:kwd-group', ns):
+        group_type = group.get('kwd-group-type') or group.get(f'{{{XML_NS}}}lang') or ''
+        entries = [_extract_text(kwd) for kwd in group.findall('j:kwd', ns)]
+        entries = [kw for kw in entries if kw]
+        if entries:
+            keywords.append({
+                'type': group_type,
+                'keywords': entries,
+            })
+    return keywords
+
+
+def _collect_history_dates(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    history: List[dict] = []
+    for date_node in article_meta.findall('j:history/j:date', ns):
+        date_type = date_node.get('date-type') or ''
+        value = _format_pub_date(date_node, ns)
+        if value:
+            history.append({
+                'type': date_type,
+                'value': value,
+            })
+    return history
+
+
+def _collect_funding_info(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    funding: List[dict] = []
+    for funding_group in article_meta.findall('j:funding-group', ns):
+        statement = _extract_text(funding_group.find('j:funding-statement', ns))
+        award_groups = funding_group.findall('j:award-group', ns)
+        if not award_groups and statement:
+            funding.append({'statement': statement, 'funder_names': [], 'award_ids': []})
+            continue
+        for award_group in award_groups:
+            funder_names = [_extract_text(node) for node in award_group.findall('j:funder-name', ns)]
+            funder_names = [name for name in funder_names if name]
+            award_ids = [_extract_text(node) for node in award_group.findall('j:award-id', ns)]
+            award_ids = [award for award in award_ids if award]
+            funding.append({
+                'statement': statement,
+                'funder_names': funder_names,
+                'award_ids': award_ids,
+            })
+    return funding
+
+
+def _collect_permissions(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    permissions: List[dict] = []
+    permissions_root = article_meta.find('j:permissions', ns)
+    if permissions_root is None:
+        return permissions
+    copyright_statement = _extract_text(permissions_root.find('j:copyright-statement', ns))
+    copyright_year = _extract_text(permissions_root.find('j:copyright-year', ns))
+    for license_node in permissions_root.findall('j:license', ns):
+        href = license_node.get(f'{{{XLINK_NS}}}href')
+        license_text = _extract_text(license_node)
+        permissions.append({
+            'href': href,
+            'type': license_node.get('license-type') or '',
+            'license_text': license_text,
+            'copyright_statement': copyright_statement,
+            'copyright_year': copyright_year,
+        })
+    if not permissions and (copyright_statement or copyright_year):
+        permissions.append({
+            'href': None,
+            'type': '',
+            'license_text': '',
+            'copyright_statement': copyright_statement,
+            'copyright_year': copyright_year,
+        })
+    return permissions
+
+
+def _collect_supplementary_materials(article: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    materials: List[dict] = []
+    for sup in article.findall('j:supplementary-material', ns):
+        label = _extract_text(sup.find('j:label', ns))
+        caption = _extract_text(sup.find('j:caption', ns))
+        href = sup.get(f'{{{XLINK_NS}}}href')
+        materials.append({
+            'id': sup.get('id') or '',
+            'label': label,
+            'caption': caption,
+            'href': href,
+        })
+    return materials
+
+
+def _collect_sections(body: Optional[ET.Element], ns: Dict[str, str]) -> List[dict]:
+    sections: List[dict] = []
+    if body is None:
+        return sections
+
+    def walk_sections(sec: ET.Element) -> dict:
+        title = _extract_text(sec.find('j:title', ns))
+        label = _extract_text(sec.find('j:label', ns))
+        subsection_nodes = sec.findall('j:sec', ns)
+        return {
+            'id': sec.get('id') or '',
+            'label': label,
+            'title': title,
+            'subsections': [walk_sections(sub) for sub in subsection_nodes],
+        }
+
+    for sec in body.findall('j:sec', ns):
+        sections.append(walk_sections(sec))
+    return sections
+
+
+def _collect_processing_meta(proc_node: Optional[ET.Element]) -> Dict[str, str]:
+    if proc_node is None:
+        return {}
+    meta: Dict[str, str] = {}
+    for child in list(proc_node):
+        tag = child.tag.split('}')[-1]
+        meta[tag] = _extract_text(child)
+    return meta
+
+
 class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
     def __init__(self) -> None:
         super().__init__(
@@ -649,6 +779,14 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             chemicals = _collect_chemicals(article_meta, ns)
             article_ids, article_ids_flat = _collect_article_ids(article_meta, ns)
             pub_date_year = _collect_pub_date_year(pub_date)
+            keywords = _collect_keywords(article_meta, ns)
+            history = _collect_history_dates(article_meta, ns)
+            funding = _collect_funding_info(article_meta, ns)
+            permissions = _collect_permissions(article_meta, ns)
+            supplementary = _collect_supplementary_materials(article, ns)
+            body = article.find('j:body', ns)
+            sections = _collect_sections(body, ns)
+            processing_meta = _collect_processing_meta(article.find('j:processing-meta', ns))
 
             records.append(MedpubRecord(
                 id=pmcid,
@@ -666,6 +804,13 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 chemicals=chemicals,
                 article_ids=article_ids,
                 article_ids_flat=article_ids_flat,
+                keywords=keywords,
+                history=history,
+                funding=funding,
+                permissions=permissions,
+                supplementary_materials=supplementary,
+                sections=sections,
+                processing_meta=processing_meta,
             ))
 
         if GlobalConfig.DRYRUN:
