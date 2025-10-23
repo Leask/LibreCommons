@@ -782,7 +782,7 @@ pubmed_mcp_app = FastAPI(
 )
 async def query_arxiv(
     request: TextRequestArxiv,
-    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key"})),
+    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
     """
     Query arXiv papers by topic.
@@ -839,7 +839,7 @@ async def query_arxiv(
 )
 async def query_pubmed(
     request: TextRequestPubMed,
-    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key"})),
+    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
     """Query PubMed articles by topic."""
 
