@@ -7,7 +7,15 @@ from typing import Dict, List, Optional, Tuple
 from psycopg_pool import ConnectionPool
 from uuid import uuid4
 
-ENABLE_DB_REPLAY_LOGGING = os.getenv("REPLAY_DB_LOGGING", "true").lower() == "true"
+def _env_flag(*names: str, default: str = "false") -> bool:
+    for name in names:
+        value = os.getenv(name)
+        if value is not None:
+            return value.lower() == "true"
+    return default.lower() == "true"
+
+
+ENABLE_DB_REPLAY_LOGGING = _env_flag("REPLAY_DB_LOGGING", "ENABLE_DB_REPLAY_LOGGING")
 
 SUB_QUERY_COUNT = 30
 
@@ -67,8 +75,8 @@ def _ensure_pools() -> None:
         print(f"> Connecting to PostgreSQL node {index} at {host}:{port}...")
         pool = ConnectionPool(
             conninfo=f"postgresql://{postgres_user}:{postgres_password}@{host}:{port}/{postgres_db}",
-            min_size=3,
-            max_size=1000,
+            min_size=8,
+            max_size=64,
             open=True,
         )
         pools.append(pool)
@@ -202,6 +210,7 @@ def execute_query(sql, values=None, *, access_mode: str = "auto"):
     pool = _get_random_read_pool() if _should_use_read_pool(sql, access_mode) else get_pool()
     role = "primary" if pool is _primary_pool else "read"
     node_label = _pool_labels.get(id(pool), "unknown")
+    print(f"[DB POOL {node_label}] {role} ---{sql}", flush=True)
     requested_access = access_mode
     with pool.connection() as conn:
         with conn.cursor() as cur:

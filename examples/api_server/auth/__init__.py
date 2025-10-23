@@ -531,7 +531,7 @@ class AuthManager:
             # Gemini token bypass is only considered when explicitly allowed
             bypass_token: Optional[str] = None
             if allowed_normalized is None or "gemini_token" in allowed_normalized:
-                bypass_token = extract_gemini_bypass_token(token)
+                bypass_token = request.headers.get( "GEMINI_API_KEY") or request.headers.get("gemini_api_key")
                 if not bypass_token:
                     state = request.scope.get("state")
                     if isinstance(state, dict):
