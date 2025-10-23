@@ -159,7 +159,8 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         try:
             session = request.session
         except (RuntimeError, AssertionError):
-            logger.exception("Failed to read session data for path %s", request.url.path)
+            logger.exception(
+                "Failed to read session data for path %s", request.url.path)
             return None
 
         payload = session.get(SESSION_DATA_KEY)

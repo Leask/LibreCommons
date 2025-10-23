@@ -11,7 +11,7 @@ from a2a.server.agent_execution import RequestContext
 
 # Shared constants
 SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv(
-    "MODEL_SERVER_URL_BASE", "http://localhost:8001")
+    "MODEL_SERVER_URL_BASE", "http://localhost:8003")
 MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10

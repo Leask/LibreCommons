@@ -37,13 +37,15 @@ def timeit(func):
             async def async_wrapper():
                 result = await func(*args, **kwargs)
                 end_time = time.perf_counter()
-                print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+                print(
+                    f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
                 return result
             return async_wrapper()
         else:
             result = func(*args, **kwargs)
             end_time = time.perf_counter()
-            print(f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+            print(
+                f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
             return result
     return wrapper
 
@@ -60,7 +62,7 @@ async def refine_query(query: str) -> dict:
                 return await response.json()
             else:
                 print("Error:", response.status, await response.text())
-                return {} # Return empty dict on error
+                return {}  # Return empty dict on error
 
 
 async def text_encode(input: list, is_arxiv=False) -> list:
@@ -120,7 +122,7 @@ async def perform_embedding_search(
     print("> Embedding vector search...")
     eb_resp = await text_encode(tp_resp["sentences"], is_arxiv)
     tasks = []
-    if not eb_resp: # Handle empty response from text_encode
+    if not eb_resp:  # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
         return []
     for e in eb_resp:
@@ -143,7 +145,8 @@ async def perform_embedding_search(
                         key = k
                         break
             if key is None:
-                raise ValueError("No distance key found in embedding search results.")
+                raise ValueError(
+                    "No distance key found in embedding search results.")
             result_id = row['id']
             result_distance = row[key]
             if result_id not in unique_e_res or result_distance < unique_e_res[result_id][key]:
@@ -192,9 +195,10 @@ async def perform_bm25_search(
 async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
     """Performs image search asynchronously."""
     print("> Image search...")
-    ie_resp = await text_encode_sig(tp_resp['keywords'] + tp_resp['sentences']) # Use await
+    # Use await
+    ie_resp = await text_encode_sig(tp_resp['keywords'] + tp_resp['sentences'])
     tasks = []
-    if not ie_resp: # Handle empty response
+    if not ie_resp:  # Handle empty response
         print("Warning: Image embedding response was empty.")
     else:
         for ir in ie_resp:
@@ -214,7 +218,7 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
 
 
 @timeit
-async def rerank(query, documents): # max_results is not used, keep for future use
+async def rerank(query, documents):  # max_results is not used, keep for future use
     headers = {"Content-Type": "application/json"}
     data = {
         "query": query,

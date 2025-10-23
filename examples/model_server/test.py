@@ -15,8 +15,8 @@ def build_payload(reranker: str | None) -> dict:
             "Solar energy is sustainable and reduces carbon footprint.",
             "Chocolate cake recipes are delicious and varied.",
             "Solar panels can lower electricity bills for homeowners.",
-        ],
-        "top_n": 2,
+        ]
+        # , "top_n": 2,
     }
     if reranker:
         payload["reranker"] = reranker

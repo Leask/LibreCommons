@@ -180,8 +180,11 @@ def google_rerank(query, documents, top_n=None):
         "records": records,
     }
 
-    if top_n and top_n > 0:
-        request_kwargs["top_n"] = min(top_n, len(records))
+    request_kwargs["top_n"] = min(
+        int(top_n) if top_n and int(top_n) > 0 else 0,
+        len(records)
+    )
+
     if GOOGLE_RERANK_MODEL:
         request_kwargs["model"] = GOOGLE_RERANK_MODEL
 
@@ -215,8 +218,11 @@ def jina_rerank(query, documents, top_n):
         "query": query,
         "documents": docs,
     }
-    if top_n:
-        data["top_n"] = str(top_n)
+
+    data["top_n"] = min(
+        int(top_n) if top_n and int(top_n) > 0 else 0,
+        len(docs)
+    )
 
     headers = {
         'Content-Type': 'application/json',

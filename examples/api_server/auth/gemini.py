@@ -14,9 +14,13 @@ BYPASS_QUERY_PARAM = "gemini_token"
 BYPASS_HEADER_PREFIX = "gemini::"
 DEFAULT_ALLOWED_METHODS: Set[str] = {"POST"}
 DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
-    "/",
-    "/messages",
-    "/api/messages",
+    '/',
+    '/messages',
+    '/api/messages',
+    '/arxiv/query',
+    '/pubmed/query',
+    '/api/arxiv/query',
+    '/api/pubmed/query',
 }
 
 

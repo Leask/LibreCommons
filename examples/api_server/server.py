@@ -722,7 +722,14 @@ if auth_manager.settings.session_cookie_max_age_seconds is not None:
     session_middleware_kwargs["max_age"] = auth_manager.settings.session_cookie_max_age_seconds
 app.add_middleware(
     GeminiTokenBypassMiddleware,
-    allowed_path_prefixes=["/api/messages", "/messages"],
+    allowed_path_prefixes=[
+        '/messages',
+        '/api/messages',
+        '/arxiv/query',
+        '/pubmed/query',
+        '/api/arxiv/query',
+        '/api/pubmed/query',
+    ],
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
 )
@@ -782,7 +789,7 @@ pubmed_mcp_app = FastAPI(
 )
 async def query_arxiv(
     request: TextRequestArxiv,
-    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key"})),
+    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
     """
     Query arXiv papers by topic.
