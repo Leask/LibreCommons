@@ -13,6 +13,7 @@ from handler import (
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id_or_hash,
     get_arxiv_markdown_by_paper_id_or_hash,
+    fetch_arxiv_markdown_by_paper_id_or_hash,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     query_pubmed as _query_pubmed,
@@ -74,7 +75,8 @@ MAX_REPLAY_BODY_BYTES = int(os.getenv("REPLAY_MAX_BODY_BYTES", "1048576"))
 REPLAY_LOG_RESPONSE_BODY = os.getenv(
     "REPLAY_LOG_RESPONSE_BODY", "false"
 ).lower() == "true"
-ENABLE_REPLAY_LOGGING = os.getenv("ENABLE_REPLAY_LOGGING", "false").lower() == "true"
+ENABLE_REPLAY_LOGGING = os.getenv(
+    "ENABLE_REPLAY_LOGGING", "false").lower() == "true"
 
 if REPLAY_AUTH_MODE not in {"placeholder", "omit"}:
     warnings.warn(
@@ -789,7 +791,8 @@ pubmed_mcp_app = FastAPI(
 )
 async def query_arxiv(
     request: TextRequestArxiv,
-    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key", "gemini_token"})),
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
     """
     Query arXiv papers by topic.
@@ -846,7 +849,8 @@ async def query_arxiv(
 )
 async def query_pubmed(
     request: TextRequestPubMed,
-    auth_user: dict = Depends(auth_manager.auth_dependency({"api_key", "gemini_token"})),
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
     """Query PubMed articles by topic."""
 
@@ -1045,9 +1049,7 @@ async def get_arxiv_markdown(id_or_hash: str):
         JSON {"markdown": str}
     """
     try:
-        _, markdown = await get_arxiv_markdown_by_paper_id_or_hash(
-            id_or_hash, force_fetch=True
-        )
+        markdown = await fetch_arxiv_markdown_by_paper_id_or_hash(id_or_hash)
         if not markdown:
             raise HTTPException(
                 status_code=404, detail=f"Paper {id_or_hash} not found")
