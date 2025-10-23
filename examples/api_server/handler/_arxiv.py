@@ -842,6 +842,15 @@ async def get_arxiv_markdown_by_paper_id_or_hash(
     ])
 
 
+async def fetch_arxiv_markdown_by_paper_id_or_hash(paper_id_or_hash: str):
+    """
+    Fetch arXiv paper markdown by its ID or hash.
+    """
+    return (await get_arxiv_markdown_by_paper_id_or_hash(
+        paper_id_or_hash, force_fetch=True
+    ))[1]
+
+
 async def handle_data_input(input_data: dict):
     method = input_data.get('method')
     if not method:
@@ -876,7 +885,7 @@ async def handle_data_input(input_data: dict):
             id = paper_id or paper_hash
             if not id:
                 return [{"data": {"error": "Missing required field in params: paper_id or paper_hash"}, "kind": "data"}]
-            _, result = await get_arxiv_markdown_by_paper_id_or_hash(id, force_fetch=True)
+            result = await fetch_arxiv_markdown_by_paper_id_or_hash(id)
             return [{
                 "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {id}"},
                 "kind": "data"
@@ -1427,6 +1436,7 @@ Example 2:
 
 register_tool(query_arxiv_tool)
 register_tool(get_arxiv_meta_by_paper_id_or_hash)
+register_tool(fetch_arxiv_markdown_by_paper_id_or_hash)
 
 
 if __name__ == "__main__":
@@ -1459,6 +1469,7 @@ __all__ = [
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
+    "fetch_arxiv_markdown_by_paper_id_or_hash",
     "ArxivAgentExecutor",
     "get_knowledge_cutoff_date",
 ]
