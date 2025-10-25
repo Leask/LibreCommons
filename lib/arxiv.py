@@ -42,7 +42,7 @@ class FetchStats:
 
 class ArxivPDFFetcher:
     dataset_name = 'arxiv'
-    sleep_seconds = 1
+    sleep_seconds = 3
 
     def __init__(self, *, batch_size: int = 100) -> None:
         self.batch_size = batch_size
@@ -110,7 +110,8 @@ class ArxivPDFFetcher:
         self._prepared = True
 
     def _get_unprocessed(self) -> List[dict]:
-        worker_count, worker_order, _ = heartbeat(self._heartbeat_key)
+        # worker_count, worker_order, _ = heartbeat(self._heartbeat_key)
+        worker_count, worker_order, _ = 1, 0, None
         where_clauses = ['origin_storage_id is NULL']
         params: List[int] = []
         if worker_count > 1:

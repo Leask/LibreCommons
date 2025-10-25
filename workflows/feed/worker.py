@@ -171,12 +171,16 @@ def _log_cycle(worker, result: dict, summary: Optional[dict]) -> None:
 def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for CLI compatibility
     dataset_names = _select_datasets(name)
     workers: List = []
+    include_arxiv_pdf_fetcher = False
     for dataset in dataset_names:
         if dataset == 'arxiv':
             workers.append(ArxivOAIHarvester())
-            workers.append(ArxivPDFFetcher())
+            include_arxiv_pdf_fetcher = True
         elif dataset == 'medpub':
             workers.append(MedpubOAIHarvester())
+
+    if include_arxiv_pdf_fetcher:
+        workers.append(ArxivPDFFetcher())
 
     if not workers:
         raise ValueError('Feed workflow requires at least one supported dataset.')
@@ -186,7 +190,6 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
     consecutive_idle = 0
 
     while True:
-        cycle_start = time.time()
         cycle_results = []
 
         for worker in workers:
@@ -219,18 +222,15 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
         has_work = any(result.get('active') for _, result in cycle_results)
         consecutive_idle = 0 if has_work else consecutive_idle + 1
 
-        elapsed = time.time() - cycle_start
-        sleep_seconds = max(0, 30 - elapsed)
+        sleep_seconds = 30  # Rest a full 30 seconds between cycles.
 
         if GlobalConfig.DRYRUN:
             if not cycle_results:
                 print("[Feed] No datasets emitted work this cycle.")
-            if sleep_seconds > 0:
-                time.sleep(min(5, sleep_seconds))
+            time.sleep(min(5, sleep_seconds))
             continue
 
-        if sleep_seconds > 0:
-            time.sleep(sleep_seconds)
+        time.sleep(sleep_seconds)
 
 
 __all__ = [
