@@ -322,10 +322,7 @@ class PubMedTarFetcher:
     def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, Any]]:
         self._prepare()
         items = self._get_unprocessed()
-        if not items and GlobalConfig.DRYRUN:
-            probe_candidate = self._sample_probe_item()
-            if probe_candidate:
-                items = [probe_candidate]
+        probe_item = self._ensure_probe(items)
         if not items:
             payload = {
                 'dataset': self.dataset_name,
@@ -340,7 +337,7 @@ class PubMedTarFetcher:
             }
             return payload
 
-        stats = self._process_items(items)
+        stats = self._process_items(items, probe_item)
         operations = self._consume_operations()
         payload = {
             'dataset': self.dataset_name,
@@ -378,16 +375,54 @@ class PubMedTarFetcher:
         )
         return query(sql, (self.batch_size,))
 
-    def _sample_probe_item(self) -> Optional[dict]:
-        sql = (
-            f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
-            "WHERE pmcid IS NOT NULL AND pmcid != '' "
-            "ORDER BY random() LIMIT 1"
-        )
-        rows = query(sql, ())
-        return rows[0] if rows else None
+    def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
+        if not GlobalConfig.DRYRUN:
+            return None
+        probe = random.choice(items) if items else self._sample_probe_item()
+        if probe and probe not in items:
+            items.append(probe)
+        if probe:
+            self._record_operation(
+                'dryrun_probe',
+                probe,
+                {'type': 'pubmed_tar', 'pmcid': probe.get('pmcid')},
+            )
+            print(
+                "[Dryrun] 🔍 Probing PubMed TAR download for PMCID {pmcid} (article_id {article_id})."
+                .format(
+                    pmcid=probe.get('pmcid'),
+                    article_id=probe.get('article_id'),
+                )
+            )
+        elif GlobalConfig.DRYRUN:
+            self._record_operation(
+                'dryrun_probe',
+                None,
+                {'type': 'pubmed_tar', 'warning': 'no_records_available'},
+            )
+            print("[Dryrun] ⚠️ Unable to select PubMed TAR probe candidate (no records available).")
+        return probe
 
-    def _process_items(self, items: List[dict]) -> TarFetchStats:
+    def _sample_probe_item(self) -> Optional[dict]:
+        sql_candidates = [
+            (
+                f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
+                "TABLESAMPLE SYSTEM (0.5) "
+                "WHERE pmcid IS NOT NULL AND pmcid != '' "
+                "LIMIT 1"
+            ),
+            (
+                f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
+                "ORDER BY article_id DESC LIMIT 1"
+            ),
+        ]
+        for sql in sql_candidates:
+            rows = query(sql)
+            if rows:
+                return rows[0]
+        return None
+
+    def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> TarFetchStats:
         processed = 0
         downloaded = 0
         skipped = 0
@@ -395,20 +430,6 @@ class PubMedTarFetcher:
         hash_source = json_dumps(items)
         task_hash = hashlib.sha256(hash_source.encode('utf-8')).hexdigest()[:16]
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
-            probe_record = random.choice(items) if GlobalConfig.DRYRUN and items else None
-            if GlobalConfig.DRYRUN and probe_record:
-                self._record_operation(
-                    'dryrun_probe',
-                    probe_record,
-                    {'type': 'pubmed_tar', 'pmcid': probe_record.get('pmcid')},
-                )
-                print(
-                    "[Dryrun] 🔍 Probing PubMed TAR download for PMCID {pmcid} (article_id {article_id})."
-                    .format(
-                        pmcid=probe_record.get('pmcid'),
-                        article_id=probe_record.get('article_id'),
-                    )
-                )
             for record in items:
                 processed += 1
                 article_id = record.get('article_id')
@@ -418,7 +439,7 @@ class PubMedTarFetcher:
                     self._process_single(
                         record,
                         tmpdir,
-                        dryrun_probe=GlobalConfig.DRYRUN and record is probe_record,
+                        dryrun_probe=GlobalConfig.DRYRUN and probe_item is not None and record is probe_item,
                     )
                     downloaded += 1
                 except Exception as exc:  # pragma: no cover - defensive guard

@@ -57,10 +57,7 @@ class ArxivPDFFetcher:
     def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, int]]:
         self._prepare()
         items = self._get_unprocessed()
-        if not items and GlobalConfig.DRYRUN:
-            probe_candidate = self._sample_probe_item()
-            if probe_candidate:
-                items = [probe_candidate]
+        probe_item = self._ensure_probe(items)
         if not items:
             payload = {
                 'dataset': self.dataset_name,
@@ -75,7 +72,7 @@ class ArxivPDFFetcher:
             }
             return payload
 
-        stats = self._process_items(items)
+        stats = self._process_items(items, probe_item)
         operations = self._consume_operations()
         payload = {
             'dataset': self.dataset_name,
@@ -137,6 +134,34 @@ class ArxivPDFFetcher:
             cleaned.append(data)
         return cleaned
 
+    def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
+        if not GlobalConfig.DRYRUN:
+            return None
+        probe = random.choice(items) if items else self._sample_probe_item()
+        if probe and probe not in items:
+            items.append(probe)
+        if probe:
+            self._record_operation(
+                'dryrun_probe',
+                probe,
+                {'type': 'arxiv_pdf', 'paper_id': probe.get('paper_id')},
+            )
+            print(
+                "[Dryrun] 🔍 Probing ArXiv download for paper {paper_id} (DB id {id})."
+                .format(
+                    paper_id=probe.get('paper_id'),
+                    id=probe.get('id'),
+                )
+            )
+        elif GlobalConfig.DRYRUN:
+            self._record_operation(
+                'dryrun_probe',
+                None,
+                {'type': 'arxiv_pdf', 'warning': 'no_records_available'},
+            )
+            print("[Dryrun] ⚠️ Unable to select ArXiv probe candidate (no records available).")
+        return probe
+
     def _sample_probe_item(self) -> Optional[dict]:
         if not self._ds:
             return None
@@ -149,7 +174,7 @@ class ArxivPDFFetcher:
         ]
         rows: List[dict] = []
         for sql in queries:
-            rows = self._ds.query(sql, ())
+            rows = self._ds.query(sql)
             if rows:
                 break
         if not rows:
@@ -170,7 +195,7 @@ class ArxivPDFFetcher:
             )
         return data
 
-    def _process_items(self, items: List[dict]) -> FetchStats:
+    def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> FetchStats:
         processed = 0
         downloaded = 0
         skipped = 0
@@ -180,20 +205,6 @@ class ArxivPDFFetcher:
             items) if GlobalConfig.DRYRUN else str(time.time())
         task_hash = sha256(hash_source)
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
-            dryrun_probe = random.choice(items) if GlobalConfig.DRYRUN and items else None
-            if GlobalConfig.DRYRUN and dryrun_probe:
-                self._record_operation(
-                    'dryrun_probe',
-                    dryrun_probe,
-                    {'type': 'arxiv_pdf', 'paper_id': dryrun_probe.get('paper_id')},
-                )
-                print(
-                    "[Dryrun] 🔍 Probing ArXiv download for paper {paper_id} (DB id {id})."
-                    .format(
-                        paper_id=dryrun_probe.get('paper_id'),
-                        id=dryrun_probe.get('id'),
-                    )
-                )
             for meta in items:
                 processed += 1
                 snapshot = self._ds.snapshot(meta)
@@ -203,7 +214,7 @@ class ArxivPDFFetcher:
                     self._process_single(
                         meta,
                         tmpdir,
-                        dryrun_probe=GlobalConfig.DRYRUN and meta is dryrun_probe,
+                        dryrun_probe=GlobalConfig.DRYRUN and probe_item is not None and meta is probe_item,
                     )
                     downloaded += 1
                 except Exception as exc:  # pragma: no cover - defensive
