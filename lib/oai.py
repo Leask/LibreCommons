@@ -81,7 +81,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         return record
 
     def log_task_complete(self, stats: dict) -> None:
-        self.logger.info(
+        log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
+        log_fn(
             'Harvest complete dataset=%s date=%s fetched=%s inserted=%s skipped=%s iterations=%s',
             self.dataset_name,
             stats.get('harvest_date'),
@@ -96,38 +97,53 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     def run_forever(self) -> None:
         """Continuously process OAI tasks until interrupted."""
         while True:
-            stats = self.run_cycle()
-            if GlobalConfig.DRYRUN and stats is None:
+            result = self.run_cycle()
+            if GlobalConfig.DRYRUN and not result:
                 break
 
     def run_cycle(self, *, sleep: bool = True) -> Optional[dict]:
-        """Process a single harvest cycle. Returns stats or None if idle."""
-        stats = self.process_next_task()
+        """Process a single harvest cycle. Returns payload or None if idle."""
+        stats, operations = self.process_next_task()
+        if stats is None and not operations:
+            return None
+
         if GlobalConfig.DRYRUN:
-            if stats is not None and sleep:
+            if sleep:
                 time.sleep(self.sleep_seconds)
         else:
             if sleep:
                 time.sleep(self.sleep_seconds)
-        return stats
 
-    def process_next_task(self) -> Optional[dict]:
+        active = bool(operations)
+        if stats:
+            active = active or bool(stats.get('inserted') or stats.get('fetched') or stats.get('skipped'))
+
+        payload = {
+            'stats': stats,
+            'operations': operations,
+            'dataset': self.dataset_name,
+            'active': active,
+        }
+        return payload
+
+    def process_next_task(self) -> Tuple[Optional[dict], List[dict]]:
         """Attempt to process the next available harvest task."""
         self._prepare()
         task = self.load_or_create_task()
         if task is None:
-            self.logger.info(
+            log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
+            log_fn(
                 'No pending OAI harvest tasks for %s (up to %s).',
                 self.dataset_name,
                 self._yesterday(),
             )
-            self._handle_dryrun_ops('Dryrun: no operations to execute.')
-            return None
+            operations = self._handle_dryrun_ops('Dryrun: no operations to execute.')
+            return None, operations
 
         stats = self.process_task(task)
         self.log_task_complete(stats)
-        self._handle_dryrun_ops('Dryrun: cycle completed (no operations recorded).')
-        return stats
+        operations = self._handle_dryrun_ops('Dryrun: cycle completed (no operations recorded).')
+        return stats, operations
 
     # --- lifecycle helpers ---------------------------------------------
 
@@ -337,14 +353,15 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     def fetch_oai_response(self, task: HarvestTask) -> str:
         params = self.build_oai_params(task)
         prepared = requests.Request('GET', self.oai_endpoint, params=params, headers=HEADERS).prepare()
-        self.logger.info(
+        log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
+        log_fn(
             'Fetching %s OAI records date=%s token=%s url=%s',
             self.dataset_name,
             task.harvest_date,
             task.resumption_token or '',
             prepared.url,
         )
-        if GlobalConfig.DRYRUN or GlobalConfig.DEBUG:
+        if GlobalConfig.DEBUG:
             print(f"[{self.debug_prefix}] GET {prepared.url}")
         response = requests.get(
             self.oai_endpoint,
@@ -391,7 +408,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             stats['iterations'] += 1
             records, next_token = self.parse_oai_response(xml_text)
             stats['fetched'] += len(records)
-            if GlobalConfig.DRYRUN and records:
+            if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
             inserted, skipped = self.persist_records(self.ds, records, self.operations)
             stats['inserted'] += inserted
@@ -399,6 +416,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
             if next_token:
                 self.save_resumption_token(task.harvest_date, next_token)
+                if GlobalConfig.DRYRUN:
+                    break
                 current_token = next_token
                 if not GlobalConfig.DRYRUN:
                     time.sleep(1)
@@ -415,20 +434,21 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         for record in records:
             print('[Dryrun] Parsed record', json.dumps(self.serialize_record(record), ensure_ascii=False))
 
-    def _handle_dryrun_ops(self, empty_message: str) -> None:
+    def _handle_dryrun_ops(self, empty_message: str) -> List[dict]:
         if not GlobalConfig.DRYRUN or self.operations is None:
-            return
+            return []
         had_ops = bool(self.operations)
-        self._flush_operations()
+        operations = self._consume_operations()
         if not had_ops:
-            print(empty_message)
+            return []
+        return operations
 
-    def _flush_operations(self) -> None:
+    def _consume_operations(self) -> List[dict]:
         if not self.operations:
-            return
-        print('Dryrun operations:')
-        print(json.dumps(self.operations, ensure_ascii=False, indent=2))
+            return []
+        ops = list(self.operations)
         self.operations.clear()
+        return ops
 
     @staticmethod
     def _yesterday() -> date:
@@ -447,4 +467,3 @@ __all__ = [
     'BaseOAIHarvester',
     'HarvestTask',
 ]
-

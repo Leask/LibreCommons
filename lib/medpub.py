@@ -564,6 +564,17 @@ def _collect_pub_date_year(pub_date: str) -> Optional[int]:
         return None
 
 
+def fetch_existing_ids(ds, pmc_ids: List[int]) -> set:
+    if not pmc_ids:
+        return set()
+    placeholders = ', '.join(['%s'] * len(pmc_ids))
+    rows = ds.query(
+        f'SELECT id FROM {ds.get_table_name()} WHERE id IN ({placeholders})',
+        tuple(pmc_ids),
+    )
+    return {row['id'] for row in rows}
+
+
 def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
     keywords: List[dict] = []
     for group in article_meta.findall('j:kwd-group', ns):
@@ -827,7 +838,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
         if resumption_node is not None:
             token_text = (resumption_node.text or '').strip()
             if token_text:
-                logger.info('Received resumption token for MedPub: %s', token_text)
+                log_fn = logger.debug if GlobalConfig.DRYRUN else logger.info
+                log_fn('Received resumption token for MedPub: %s', token_text)
                 if GlobalConfig.DRYRUN:
                     print('[Dryrun] Received resumption token', json.dumps({
                         'token': token_text,
@@ -845,6 +857,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
     ) -> Tuple[int, int]:
         if not records:
             return 0, 0
+        pmc_ids = [record.id for record in records]
+        existing_ids = fetch_existing_ids(ds, pmc_ids)
         inserted = 0
         skipped = 0
         for record in records:
@@ -865,6 +879,11 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 'article_ids': record.article_ids,
                 'article_ids_flat': record.article_ids_flat,
             }
+            if record.id in existing_ids:
+                skipped += 1
+                if GlobalConfig.DRYRUN and operations is not None:
+                    operations.append({'action': 'skip_existing', 'id': record.id})
+                continue
             if GlobalConfig.DRYRUN:
                 print('[Dryrun] Prepared payload', json.dumps(payload, ensure_ascii=False))
                 if operations is not None:

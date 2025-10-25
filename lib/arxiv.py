@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 WORKER = 'fetch'
 BATCH_SIZE = 100
 ERR_NO_CANDIDATE = 'No valid PDF candidate.'
+# GCS_BUCKET = ''
 
 # ---------------------------------------------------------------------------
 # ArXiv PDF fetching
@@ -56,18 +57,34 @@ class ArxivPDFFetcher:
         self._prepare()
         items = self._get_unprocessed()
         if not items:
-            if GlobalConfig.DRYRUN:
-                print('Dryrun: no arxiv PDFs pending.')
-            return None
+            payload = {
+                'dataset': self.dataset_name,
+                'stats': {
+                    'processed': 0,
+                    'downloaded': 0,
+                    'skipped': 0,
+                    'errors': 0,
+                },
+                'operations': [],
+                'active': False,
+            }
+            return payload
 
         stats = self._process_items(items)
+        operations = self._consume_operations()
         payload = {
-            'processed': stats.processed,
-            'downloaded': stats.downloaded,
-            'skipped': stats.skipped,
-            'errors': stats.errors,
+            'dataset': self.dataset_name,
+            'stats': {
+                'processed': stats.processed,
+                'downloaded': stats.downloaded,
+                'skipped': stats.skipped,
+                'errors': stats.errors,
+            },
+            'operations': operations,
+            'active': bool(stats.processed or stats.downloaded or operations),
         }
-        logger.info(
+        log_fn = logger.debug if GlobalConfig.DRYRUN else logger.info
+        log_fn(
             'ArXiv fetch cycle processed=%s downloaded=%s skipped=%s errors=%s',
             stats.processed,
             stats.downloaded,
@@ -120,13 +137,15 @@ class ArxivPDFFetcher:
         skipped = 0
         errors = 0
 
-        hash_source = json_dumps(items) if GlobalConfig.DRYRUN else str(time.time())
+        hash_source = json_dumps(
+            items) if GlobalConfig.DRYRUN else str(time.time())
         task_hash = sha256(hash_source)
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
             for meta in items:
                 processed += 1
                 snapshot = self._ds.snapshot(meta)
-                print(f'✨ Processing item: {snapshot}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✨ Processing item: {snapshot}')
                 try:
                     self._process_single(meta, tmpdir)
                     downloaded += 1
@@ -139,16 +158,13 @@ class ArxivPDFFetcher:
                     errors += 1
                     raise
 
-        if GlobalConfig.DRYRUN and self._operations:
-            print('Dryrun operations:')
-            print(json.dumps(self._operations, ensure_ascii=False, indent=2))
-            self._operations.clear()
-
         return FetchStats(processed, downloaded, skipped, errors)
 
     def _process_single(self, meta: dict, tmpdir: str) -> None:
         if GlobalConfig.DRYRUN:
-            self._record_operation('prepare_download', meta)
+            s3_key = self._ds.get_s3_key(meta)
+            self._record_operation(
+                'update_origin_preview', meta, {'s3_key': s3_key})
             return
 
         s3_key = self._ds.get_s3_key(meta)
@@ -163,14 +179,17 @@ class ArxivPDFFetcher:
             try:
                 download_gcs_file(gcs_url, filename)
                 self._assert_pdf(filename)
-                print(f'✅ Success: {gcs_url} => {filename}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✅ Success: {gcs_url} => {filename}')
                 origin_storage_id = upload_file(filename, s3_key)
-                print(f'✅ Uploaded to S3: {origin_storage_id}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✅ Uploaded to S3: {origin_storage_id}')
                 meta['origin_storage_id'] = origin_storage_id
                 self._update_origin(meta)
                 return
             except Exception as exc:
-                print(f'⚠️ Failed {gcs_url}: {exc}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'⚠️ Failed {gcs_url}: {exc}')
 
         candidates = [
             meta.get('pdf_url'),
@@ -183,14 +202,17 @@ class ArxivPDFFetcher:
             try:
                 download(candidate, filename)
                 self._assert_pdf(filename)
-                print(f'✅ Success: {candidate} => {filename}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✅ Success: {candidate} => {filename}')
                 origin_storage_id = upload_file(filename, s3_key)
-                print(f'✅ Uploaded to S3: {origin_storage_id}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✅ Uploaded to S3: {origin_storage_id}')
                 meta['origin_storage_id'] = origin_storage_id
                 self._update_origin(meta)
                 return
             except Exception as exc:
-                print(f'⚠️ Failed {candidate}: {exc}')
+                if not GlobalConfig.DRYRUN:
+                    print(f'⚠️ Failed {candidate}: {exc}')
 
         raise RuntimeError(ERR_NO_CANDIDATE)
 
@@ -201,7 +223,8 @@ class ArxivPDFFetcher:
         self._ds.update_by_id(meta['id'], {
             'origin_storage_id': meta['origin_storage_id'],
         })
-        print(f'🔥 Inserted meta: {self._ds.snapshot(meta)}')
+        if not GlobalConfig.DRYRUN:
+            print(f'🔥 Inserted meta: {self._ds.snapshot(meta)}')
 
     def _normalized_versions(self, versions: List[str]) -> List[str]:
         normalized: List[str] = []
@@ -238,8 +261,15 @@ class ArxivPDFFetcher:
             if 'paper_id' in meta:
                 data['paper_id'] = meta['paper_id']
         if detail is not None:
-            data['detail'] = str(detail)
+            data['detail'] = detail
         self._operations.append(data)
+
+    def _consume_operations(self) -> List[dict]:
+        if not self._operations:
+            return []
+        ops = list(self._operations)
+        self._operations.clear()
+        return ops
 
 # ---------------------------------------------------------------------------
 # General fetch workflow (delegates to dataset-specific handlers)
@@ -258,11 +288,13 @@ class DatasetFetchWorkflow:
         try:
             self.ds = init(self.dataset_name)
         except Exception as exc:
-            print(f"❌ Unable to init src-dataset: {self.dataset_name}. Error: {exc}")
+            print(
+                f"❌ Unable to init src-dataset: {self.dataset_name}. Error: {exc}")
             sys.exit(1)
 
     def get_unprocessed(self) -> List[dict]:
-        worker_count, worker_order, _ = heartbeat(f'{WORKER}-{self.dataset_name}')
+        worker_count, worker_order, _ = heartbeat(
+            f'{WORKER}-{self.dataset_name}')
         where_conditions = ['origin_storage_id is NULL']
         params: List[int] = []
         if worker_count > 1:
@@ -296,7 +328,8 @@ class DatasetFetchWorkflow:
         time.sleep(seconds)
 
     def download_data(self, args) -> dict:
-        meta_items = args['meta_items'] if isinstance(args['meta_items'], list) else [args['meta_items']]
+        meta_items = args['meta_items'] if isinstance(
+            args['meta_items'], list) else [args['meta_items']]
         task_hash = sha256(json_dumps(meta_items))
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
@@ -306,10 +339,12 @@ class DatasetFetchWorkflow:
             s3_key = self.ds.get_s3_key(meta)
             match self.dataset_name:
                 case 'arxiv':
-                    raise RuntimeError('ArXiv PDF fetching is handled by ArxivPDFFetcher.')
+                    raise RuntimeError(
+                        'ArXiv PDF fetching is handled by ArxivPDFFetcher.')
                 case _:
                     suffix = 'jpg'
-            filename = os.path.join(temp_path.name, f"{sha256(meta['url'])}.{suffix}")
+            filename = os.path.join(
+                temp_path.name, f"{sha256(meta['url'])}.{suffix}")
             try:
                 self.sleep(1)
                 download(meta['url'], filename)
@@ -361,7 +396,8 @@ class DatasetFetchWorkflow:
             for meta in meta_items:
                 record_index += 1
                 meta_snapshot = self.ds.snapshot(meta)
-                print(f"Processing row {record_index} - {meta['id']}: {meta_snapshot}")
+                print(
+                    f"Processing row {record_index} - {meta['id']}: {meta_snapshot}")
                 self.buffer.append(meta)
                 self.trigger()
             meta_items = self.get_unprocessed()
@@ -521,7 +557,8 @@ def normalize_authors(authors: List[str]) -> List[str]:
             _, suffix = author.split(':', 1)
             suffix = suffix.strip()
             if suffix:
-                parts = [part.strip() for part in suffix.split(',') if part.strip()]
+                parts = [part.strip()
+                         for part in suffix.split(',') if part.strip()]
                 normalized.extend(parts)
                 continue
             author = author.replace(':', ' ').strip()
@@ -622,14 +659,21 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
             ]
             authors = normalize_authors(authors)
             comments = _clean_text(arxiv_node.find('arxiv:comments', ARXIV_NS))
-            journal_ref = _clean_text(arxiv_node.find('arxiv:journal-ref', ARXIV_NS))
+            journal_ref = _clean_text(
+                arxiv_node.find('arxiv:journal-ref', ARXIV_NS))
             doi = _clean_text(arxiv_node.find('arxiv:doi', ARXIV_NS))
-            report_no = _clean_text(arxiv_node.find('arxiv:report-no', ARXIV_NS))
-            license_url = _clean_text(arxiv_node.find('arxiv:license', ARXIV_NS))
-            categories_raw = _clean_text(arxiv_node.find('arxiv:categories', ARXIV_NS))
-            categories = [cat.strip() for cat in categories_raw.split() if cat.strip()]
-            created_text = _clean_text(arxiv_node.find('arxiv:created', ARXIV_NS))
-            updated_text = _clean_text(arxiv_node.find('arxiv:updated', ARXIV_NS))
+            report_no = _clean_text(
+                arxiv_node.find('arxiv:report-no', ARXIV_NS))
+            license_url = _clean_text(
+                arxiv_node.find('arxiv:license', ARXIV_NS))
+            categories_raw = _clean_text(
+                arxiv_node.find('arxiv:categories', ARXIV_NS))
+            categories = [cat.strip()
+                          for cat in categories_raw.split() if cat.strip()]
+            created_text = _clean_text(
+                arxiv_node.find('arxiv:created', ARXIV_NS))
+            updated_text = _clean_text(
+                arxiv_node.find('arxiv:updated', ARXIV_NS))
             created_dt = parse_arxiv_datetime(created_text)
             updated_dt = parse_arxiv_datetime(updated_text)
             versions = extract_versions(arxiv_node)
@@ -681,7 +725,8 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         for record in records:
             payload = build_record_payload(record)
             if GlobalConfig.DRYRUN:
-                print('[Dryrun] Prepared payload', json.dumps(payload, ensure_ascii=False))
+                print('[Dryrun] Prepared payload',
+                      json.dumps(payload, ensure_ascii=False))
             if record.paper_id in existing:
                 skipped += 1
                 if operations is not None:
@@ -705,7 +750,8 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         return record_to_dict(record)
 
     def log_task_complete(self, stats: dict) -> None:
-        logger.info(
+        log_fn = logger.debug if GlobalConfig.DRYRUN else logger.info
+        log_fn(
             'Harvest complete date=%s fetched=%s inserted=%s skipped=%s iterations=%s',
             stats.get('harvest_date'),
             stats.get('fetched'),
