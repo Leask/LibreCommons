@@ -1,5 +1,3 @@
-import contextlib
-import io
 import json
 import logging
 import time
@@ -29,7 +27,10 @@ def _select_datasets(name: Optional[str]) -> Sequence[str]:
 def _sanitize_payload(action: str, payload: dict) -> dict:
     if action == 'insert_ts_medpub':
         keep_keys = [
-            'id',
+            'pmcid',
+            'pmid',
+            'publisher_id_raw',
+            'article_type_raw',
             'title',
             'journal',
             'pub_date',
@@ -121,14 +122,15 @@ def _log_cycle(worker, result: dict, summary: Optional[dict]) -> None:
         payload = entry.get('payload', {})
         if action == 'insert_ts_medpub':
             print(
-                "[Feed] {worker} will insert MedPub article #{id} titled '{title}' "
-                "from '{journal}' published on {pub_date}."
+                "[Feed] {worker} will insert MedPub article {pmcid} titled '{title}' "
+                "from '{journal}' published on {pub_date}{pmid_info}."
                 .format(
                     worker=worker_name,
-                    id=payload.get('id'),
+                    pmcid=payload.get('pmcid'),
                     title=payload.get('title'),
                     journal=payload.get('journal'),
                     pub_date=payload.get('pub_date'),
+                    pmid_info=f" (PMID {payload.get('pmid')})" if payload.get('pmid') else ''
                 )
             )
         elif action == 'insert_ts_arxiv':
@@ -188,12 +190,7 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
         cycle_results = []
 
         for worker in workers:
-            if GlobalConfig.DRYRUN:
-                buffer = io.StringIO()
-                with contextlib.redirect_stdout(buffer):
-                    result = worker.run_cycle(sleep=False)
-            else:
-                result = worker.run_cycle(sleep=False)
+            result = worker.run_cycle(sleep=False)
             if result:
                 cycle_results.append((worker, result))
 
@@ -226,7 +223,11 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
         sleep_seconds = max(0, 30 - elapsed)
 
         if GlobalConfig.DRYRUN:
-            break
+            if not cycle_results:
+                print("[Feed] No datasets emitted work this cycle.")
+            if sleep_seconds > 0:
+                time.sleep(min(5, sleep_seconds))
+            continue
 
         if sleep_seconds > 0:
             time.sleep(sleep_seconds)

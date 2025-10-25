@@ -361,6 +361,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             task.resumption_token or '',
             prepared.url,
         )
+        if GlobalConfig.DRYRUN:
+            print(f"[Feed] {self.debug_prefix} fetching date={task.harvest_date} token={task.resumption_token or 'NONE'}")
         if GlobalConfig.DEBUG:
             print(f"[{self.debug_prefix}] GET {prepared.url}")
         response = requests.get(
@@ -383,6 +385,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         }
         current_token = task.resumption_token or ''
         while True:
+            if GlobalConfig.DRYRUN and stats['iterations'] >= 5:
+                break
             self.record_attempt(task.harvest_date)
             try:
                 xml_text = self.fetch_oai_response(
@@ -411,19 +415,24 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
             inserted, skipped = self.persist_records(self.ds, records, self.operations)
+            if GlobalConfig.DRYRUN:
+                print(f"[Feed] {self.debug_prefix} parsed {len(records)} records; inserted={inserted}, skipped={skipped}")
             stats['inserted'] += inserted
             stats['skipped'] += skipped
 
             if next_token:
                 self.save_resumption_token(task.harvest_date, next_token)
-                if GlobalConfig.DRYRUN:
-                    break
                 current_token = next_token
-                if not GlobalConfig.DRYRUN:
+                if GlobalConfig.DRYRUN:
+                    print(f"[Feed] {self.debug_prefix} continuing with resumption token: {next_token}")
+                    time.sleep(0.1)
+                else:
                     time.sleep(1)
                 continue
 
             self.mark_completed(task.harvest_date)
+            if GlobalConfig.DRYRUN:
+                print(f"[Feed] {self.debug_prefix} completed harvest date {task.harvest_date}")
             break
 
         return stats

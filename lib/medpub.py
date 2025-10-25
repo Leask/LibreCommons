@@ -7,18 +7,19 @@ import re
 import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import date
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 from lib.config import GlobalConfig
 from lib.coordination import heartbeat
 from lib.oai import BaseOAIHarvester
-from lib.psql import batch_insert
+from lib.psql import batch_insert, execute
 from lib.s3 import (
     get_address_by_key as _get_address_by_key,
     get_url_by_key as _get_url_by_key,
 )
 from lib.utilitas import run
+from psycopg.types.json import Jsonb
 
 
 logger = logging.getLogger(__name__)
@@ -295,6 +296,7 @@ METADATA_PREFIX = 'pmc'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 10
+PUBMED_ARTICLES_TABLE = 'pubmed.ts_pubmed_articles'
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 XML_NS = 'http://www.w3.org/XML/1998/namespace'
@@ -564,15 +566,210 @@ def _collect_pub_date_year(pub_date: str) -> Optional[int]:
         return None
 
 
-def fetch_existing_ids(ds, pmc_ids: List[int]) -> set:
-    if not pmc_ids:
-        return set()
-    placeholders = ', '.join(['%s'] * len(pmc_ids))
-    rows = ds.query(
-        f'SELECT id FROM {ds.get_table_name()} WHERE id IN ({placeholders})',
-        tuple(pmc_ids),
+def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[set, set]:
+    conditions: List[str] = []
+    params = []
+    if pmc_ids:
+        conditions.append('pmcid = ANY(%s)')
+        params.append(pmc_ids)
+    if pm_ids:
+        conditions.append('pmid = ANY(%s)')
+        params.append(pm_ids)
+    if not conditions:
+        return set(), set()
+    sql = f"SELECT pmcid, pmid FROM {PUBMED_ARTICLES_TABLE} WHERE " + ' OR '.join(conditions)
+    cursor = execute(sql, tuple(params))
+    existing_pmcids = set()
+    existing_pmids = set()
+    for pmcid, pmid in cursor.fetchall():
+        if pmcid:
+            existing_pmcids.add(str(pmcid))
+        if pmid:
+            existing_pmids.add(str(pmid))
+    return existing_pmcids, existing_pmids
+
+
+def extract_identifiers(record: MedpubRecord) -> Tuple[str, Optional[str]]:
+    article_ids = record.article_ids_flat or {}
+    pmcid = article_ids.get('pmc') or article_ids.get('pmcid') or article_ids.get('pmcid-ver')
+    if pmcid:
+        pmcid = pmcid.split('.')[0].strip()
+        if pmcid.upper().startswith('PMC'):
+            pmcid = pmcid[3:]
+    if not pmcid:
+        pmcid = str(record.id)
+    pmid = article_ids.get('pmid')
+    if pmid:
+        pmid = pmid.strip()
+    return pmcid, pmid
+
+
+def build_dates_json(history: List[dict]) -> Optional[Dict[str, str]]:
+    result = {
+        entry['type']: entry['value']
+        for entry in history
+        if entry.get('type') and entry.get('value')
+    }
+    return result or None
+
+
+def build_subjects_json(record: MedpubRecord) -> Optional[Dict[str, list]]:
+    subjects: Dict[str, list] = {}
+    if record.sections:
+        subjects['sections'] = record.sections
+    if record.mesh_headings:
+        subjects['mesh_headings'] = record.mesh_headings
+    if record.publication_types:
+        subjects['publication_types'] = record.publication_types
+    if record.chemicals:
+        subjects['chemicals'] = record.chemicals
+    return subjects or None
+
+
+def build_keywords(record: MedpubRecord) -> Optional[List[str]]:
+    keywords: List[str] = []
+    for group in record.keywords:
+        keywords.extend(group.get('keywords', []))
+    return keywords or None
+
+
+def build_funding(record: MedpubRecord) -> tuple[Optional[List[str]], Optional[List[dict]]]:
+    statements = [item.get('statement') for item in record.funding if item.get('statement')]
+    funders = record.funding if record.funding else None
+    return (statements or None, funders)
+
+
+def build_permissions(
+    record: MedpubRecord,
+) -> tuple[Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Optional[Dict[str, Any]]]:
+    if not record.permissions:
+        extras = record.processing_meta or {}
+        return (None, None, None, None, None, None, extras or None)
+    primary = record.permissions[0]
+    license_text = primary.get('license_text')
+    license_href = primary.get('href')
+    license_type = primary.get('type')
+    copyright_statement = primary.get('copyright_statement')
+    copyright_year = primary.get('copyright_year')
+    holder = primary.get('copyright_statement')
+    extras_payload = {
+        'permissions': record.permissions,
+        'processing_meta': record.processing_meta,
+    }
+    return (
+        license_text,
+        license_href,
+        license_type,
+        copyright_statement,
+        copyright_year,
+        holder,
+        extras_payload,
     )
-    return {row['id'] for row in rows}
+
+
+def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
+    article_ids = record.article_ids_flat or {}
+    pmcid, pmid = extract_identifiers(record)
+    doi = article_ids.get('doi')
+    publisher_id_raw = article_ids.get('publisher-id') or article_ids.get('publisher')
+    article_type_raw = record.processing_meta.get('article_type') if record.processing_meta else None
+    keywords = build_keywords(record)
+    dates_json = build_dates_json(record.history)
+    subjects_json = build_subjects_json(record)
+    funding_statements, funders_json = build_funding(record)
+    (
+        license_text,
+        license_href,
+        license_type,
+        copyright_statement,
+        copyright_year,
+        holder,
+        permissions_extras,
+    ) = build_permissions(record)
+    supplementary_json = record.supplementary_materials or []
+    stored_files_json = record.processing_meta.get('stored_files', []) if record.processing_meta else []
+    self_uris_json = record.processing_meta.get('self_uris', []) if record.processing_meta else []
+    return {
+        'pmid': pmid,
+        'pmcid': pmcid,
+        'doi': doi,
+        'publisher_id_raw': publisher_id_raw,
+        'article_type_raw': article_type_raw,
+        'title': record.title,
+        'journal': record.journal,
+        'pub_date': record.pub_date,
+        'dates_json': dates_json,
+        'subjects_json': subjects_json,
+        'keywords': keywords,
+        'funding_statements': funding_statements,
+        'funders_json': funders_json,
+        'license_text': license_text,
+        'license_href': license_href,
+        'license_type': license_type,
+        'copyright_statement': copyright_statement,
+        'copyright_year': copyright_year,
+        'holder': holder,
+        'permissions_extras': permissions_extras,
+        'supplementary_json': supplementary_json,
+        'stored_files_json': stored_files_json,
+        'self_uris_json': self_uris_json,
+    }
+
+
+def insert_pubmed_article(payload: Dict[str, Any]) -> None:
+    columns = [
+        'pmid',
+        'pmcid',
+        'doi',
+        'publisher_id_raw',
+        'article_type_raw',
+        'title',
+        'dates_json',
+        'subjects_json',
+        'keywords',
+        'funding_statements',
+        'funders_json',
+        'license_text',
+        'license_href',
+        'license_type',
+        'copyright_statement',
+        'copyright_year',
+        'holder',
+        'permissions_extras',
+        'supplementary_json',
+        'stored_files_json',
+        'self_uris_json',
+        'processing_status',
+        'ready',
+    ]
+    placeholders = ', '.join(['%s'] * len(columns))
+    values = [
+        payload.get('pmid'),
+        payload.get('pmcid'),
+        payload.get('doi'),
+        payload.get('publisher_id_raw'),
+        payload.get('article_type_raw'),
+        payload.get('title'),
+        Jsonb(payload.get('dates_json')) if payload.get('dates_json') else None,
+        Jsonb(payload.get('subjects_json')) if payload.get('subjects_json') else None,
+        payload.get('keywords'),
+        payload.get('funding_statements'),
+        Jsonb(payload.get('funders_json')) if payload.get('funders_json') else None,
+        payload.get('license_text'),
+        payload.get('license_href'),
+        payload.get('license_type'),
+        payload.get('copyright_statement'),
+        payload.get('copyright_year'),
+        payload.get('holder'),
+        Jsonb(payload.get('permissions_extras')) if payload.get('permissions_extras') else None,
+        Jsonb(payload.get('supplementary_json')) if payload.get('supplementary_json') else Jsonb([]),
+        Jsonb(payload.get('stored_files_json')) if payload.get('stored_files_json') else Jsonb([]),
+        Jsonb(payload.get('self_uris_json')) if payload.get('self_uris_json') else Jsonb([]),
+        'harvested',
+        False,
+    ]
+    sql = f"INSERT INTO {PUBMED_ARTICLES_TABLE} ({', '.join(columns)}) VALUES ({placeholders})"
+    execute(sql, tuple(values))
 
 
 def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
@@ -857,41 +1054,45 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
     ) -> Tuple[int, int]:
         if not records:
             return 0, 0
-        pmc_ids = [record.id for record in records]
-        existing_ids = fetch_existing_ids(ds, pmc_ids)
+
+        pmcid_list: List[str] = []
+        pmid_list: List[str] = []
+        extracted: List[Tuple[str, Optional[str]]] = []
+        for record in records:
+            pmcid, pmid = extract_identifiers(record)
+            pmcid_list.append(pmcid)
+            if pmid:
+                pmid_list.append(pmid)
+            extracted.append((pmcid, pmid))
+
+        existing_pmcids, existing_pmids = fetch_existing_identifiers(pmcid_list, pmid_list)
+
         inserted = 0
         skipped = 0
-        for record in records:
-            payload = {
-                'id': record.id,
-                'title': record.title,
-                'abstract': record.abstract,
-                'journal': record.journal,
-                'authors': record.authors,
-                'isbn': record.isbn,
-                'pub_date': record.pub_date,
-                'pub_date_year': record.pub_date_year,
-                'language': record.language,
-                'country': record.country,
-                'publication_types': record.publication_types,
-                'mesh_headings': record.mesh_headings,
-                'chemicals': record.chemicals,
-                'article_ids': record.article_ids,
-                'article_ids_flat': record.article_ids_flat,
-            }
-            if record.id in existing_ids:
+        for (pmcid, pmid), record in zip(extracted, records):
+            if pmcid in existing_pmcids or (pmid and pmid in existing_pmids):
                 skipped += 1
                 if GlobalConfig.DRYRUN and operations is not None:
-                    operations.append({'action': 'skip_existing', 'id': record.id})
+                    entry = {'action': 'skip_existing', 'pmcid': pmcid}
+                    if pmid:
+                        entry['pmid'] = pmid
+                    operations.append(entry)
                 continue
+            payload = build_article_payload(record)
             if GlobalConfig.DRYRUN:
                 print('[Dryrun] Prepared payload', json.dumps(payload, ensure_ascii=False))
                 if operations is not None:
                     operations.append({'action': 'insert_ts_medpub', 'payload': payload})
+                existing_pmcids.add(pmcid)
+                if pmid:
+                    existing_pmids.add(pmid)
                 inserted += 1
                 continue
             try:
-                ds.insert(payload, deplicate_ignore=['id'])
+                insert_pubmed_article(payload)
+                existing_pmcids.add(pmcid)
+                if pmid:
+                    existing_pmids.add(pmid)
                 inserted += 1
             except Exception as exc:
                 skipped += 1
