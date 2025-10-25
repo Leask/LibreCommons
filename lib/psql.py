@@ -361,6 +361,9 @@ def init(dataset):
                 # ALTER TABLE pubmed.ts_pubmed_articles ADD COLUMN ready BOOLEAN NOT NULL DEFAULT FALSE
                 # UPDATE pubmed.ts_pubmed_articles set ready = true
                 # CREATE INDEX idx_ts_pubmed_articles_ready ON pubmed.ts_pubmed_articles(ready)
+                # alter table pubmed.ts_pubmed_articles add column original_tar_storage_id text default null
+                # CREATE INDEX idx_ts_pubmed_articles_original_tar_storage_id ON pubmed.ts_pubmed_articles(original_tar_storage_id)
+                # CREATE INDEX idx_ts_pubmed_articles_original_tar_storage_id_null ON pubmed.ts_pubmed_articles(original_tar_storage_id) WHERE original_tar_storage_id IS NULL
             ]
         case 'alpha' | 'pd12m':
             list_sql = [

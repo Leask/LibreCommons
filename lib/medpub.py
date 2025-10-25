@@ -1,24 +1,30 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
+import random
 import re
 import shutil
+import tempfile
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import date
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 from xml.etree import ElementTree as ET
 
+import requests
+
 from lib.config import GlobalConfig
-from lib.coordination import heartbeat
 from lib.oai import BaseOAIHarvester
-from lib.psql import batch_insert, execute
+from lib.psql import batch_insert, execute, query
 from lib.s3 import (
     get_address_by_key as _get_address_by_key,
     get_url_by_key as _get_url_by_key,
+    upload_file,
 )
-from lib.utilitas import run
+from lib.utilitas import HEADERS, json_dumps, run
 from psycopg.types.json import Jsonb
 
 
@@ -284,6 +290,292 @@ def s5_sync(file_path, sub_dir):
     s3_endpoint = f' --endpoint-url {S3_ENDPOINT}' if S3_ENDPOINT else ''
     path = os.path.join(file_path, sub_dir)
     run(f's5cmd{s3_endpoint} sync {path}/ s3://medpub/{SUB_DIR_TAR}/{sub_dir}/', live=True)
+
+# ---------------------------------------------------------------------------
+# MedPub tarball fetcher
+
+
+TAR_BASE_URL = 'https://ftp.ncbi.nlm.nih.gov/pub/pmc/oa_package'
+DEFAULT_TAR_TIMEOUT = (5, 120)
+ERR_NO_PMCID = 'No PMCID available for MedPub record.'
+ERR_TAR_NOT_FOUND = 'Tarball not available for MedPub record.'
+
+
+@dataclass
+class TarFetchStats:
+    processed: int
+    downloaded: int
+    skipped: int
+    errors: int
+
+
+class PubMedTarFetcher:
+    dataset_name = 'pubmed'
+    sleep_seconds = 3
+
+    def __init__(self, *, batch_size: int = 25, request_timeout: Tuple[int, int] = DEFAULT_TAR_TIMEOUT) -> None:
+        self.batch_size = batch_size
+        self.request_timeout = request_timeout
+        self._prepared = False
+        self._operations: List[dict] = []
+
+    def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, Any]]:
+        self._prepare()
+        items = self._get_unprocessed()
+        if not items and GlobalConfig.DRYRUN:
+            probe_candidate = self._sample_probe_item()
+            if probe_candidate:
+                items = [probe_candidate]
+        if not items:
+            payload = {
+                'dataset': self.dataset_name,
+                'stats': {
+                    'processed': 0,
+                    'downloaded': 0,
+                    'skipped': 0,
+                    'errors': 0,
+                },
+                'operations': [],
+                'active': False,
+            }
+            return payload
+
+        stats = self._process_items(items)
+        operations = self._consume_operations()
+        payload = {
+            'dataset': self.dataset_name,
+            'stats': {
+                'processed': stats.processed,
+                'downloaded': stats.downloaded,
+                'skipped': stats.skipped,
+                'errors': stats.errors,
+            },
+            'operations': operations,
+            'active': bool(stats.processed or stats.downloaded or operations),
+        }
+        if sleep:
+            time.sleep(self.sleep_seconds)
+        return payload
+
+    def run_until_idle(self) -> None:
+        while True:
+            result = self.run_cycle()
+            if result is None or not result.get('active'):
+                break
+
+    def _prepare(self) -> None:
+        if not self._prepared:
+            self._prepared = True
+
+    def _get_unprocessed(self) -> List[dict]:
+        sql = (
+            f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
+            "WHERE ready = FALSE "
+            "AND original_tar_storage_id IS NULL "
+            "AND pmcid IS NOT NULL "
+            "AND pmcid != '' "
+            "ORDER BY article_id ASC LIMIT %s"
+        )
+        return query(sql, (self.batch_size,))
+
+    def _sample_probe_item(self) -> Optional[dict]:
+        sql = (
+            f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
+            "WHERE pmcid IS NOT NULL AND pmcid != '' "
+            "ORDER BY random() LIMIT 1"
+        )
+        rows = query(sql, ())
+        return rows[0] if rows else None
+
+    def _process_items(self, items: List[dict]) -> TarFetchStats:
+        processed = 0
+        downloaded = 0
+        skipped = 0
+        errors = 0
+        hash_source = json_dumps(items)
+        task_hash = hashlib.sha256(hash_source.encode('utf-8')).hexdigest()[:16]
+        with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
+            probe_record = random.choice(items) if GlobalConfig.DRYRUN and items else None
+            if GlobalConfig.DRYRUN and probe_record:
+                self._record_operation(
+                    'dryrun_probe',
+                    probe_record,
+                    {'type': 'pubmed_tar', 'pmcid': probe_record.get('pmcid')},
+                )
+                print(
+                    "[Dryrun] 🔍 Probing PubMed TAR download for PMCID {pmcid} (article_id {article_id})."
+                    .format(
+                        pmcid=probe_record.get('pmcid'),
+                        article_id=probe_record.get('article_id'),
+                    )
+                )
+            for record in items:
+                processed += 1
+                article_id = record.get('article_id')
+                if not GlobalConfig.DRYRUN:
+                    print(f'✨ Processing record: {article_id}')
+                try:
+                    self._process_single(
+                        record,
+                        tmpdir,
+                        dryrun_probe=GlobalConfig.DRYRUN and record is probe_record,
+                    )
+                    downloaded += 1
+                except Exception as exc:  # pragma: no cover - defensive guard
+                    message = str(exc)
+                    if message in {ERR_NO_PMCID, ERR_TAR_NOT_FOUND}:
+                        print(f'⚠️ Skipping {article_id}: {message}')
+                        skipped += 1
+                        if not GlobalConfig.DRYRUN:
+                            self._update_origin(article_id, '')
+                        continue
+                    print(f'❌ Error handling {article_id}: {message}')
+                    errors += 1
+                    if not GlobalConfig.DRYRUN:
+                        self._update_origin(article_id, '')
+                    raise
+        return TarFetchStats(processed, downloaded, skipped, errors)
+
+    def _process_single(self, record: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
+        article_id = record['article_id']
+        pmcid = self._normalize_pmcid(record.get('pmcid'))
+        if not pmcid:
+            raise RuntimeError(ERR_NO_PMCID)
+        rel_path = self._build_rel_path(pmcid)
+        tar_url = self._build_tar_url(rel_path)
+        s3_key = get_address_by_key(SUB_DIR_TAR, rel_path)
+        if GlobalConfig.DRYRUN:
+            self._record_operation(
+                'update_origin_tar',
+                {'article_id': article_id},
+                {'pmcid': pmcid, 's3_key': s3_key, 'tar_url': tar_url, 'article_id': article_id},
+            )
+            if not dryrun_probe:
+                return
+            self._dryrun_download_tar(pmcid, tar_url, tmpdir)
+            self._record_operation(
+                'simulate_update_origin_tar',
+                {'article_id': article_id},
+                {
+                    'table': PUBMED_ARTICLES_TABLE,
+                    'pmcid': pmcid,
+                    'article_id': article_id,
+                    'planned_original_tar_storage_id': s3_key,
+                    'sql': self._format_update_sql(article_id, s3_key),
+                },
+            )
+            return
+
+        local_path = os.path.join(tmpdir, f'{pmcid}.tar.gz')
+        self._download_tar(tar_url, local_path)
+        print(f'✅ Downloaded {tar_url} => {local_path}')
+        origin_storage_id = upload_file(local_path, s3_key, REDACTED)
+        print(f'✅ Uploaded to S3: {origin_storage_id}')
+        self._update_origin(article_id, origin_storage_id)
+
+    def _update_origin(self, article_id: int, storage_id: str) -> None:
+        execute(
+            f"UPDATE {PUBMED_ARTICLES_TABLE} "
+            "SET original_tar_storage_id = %s "
+            "WHERE article_id = %s",
+            (storage_id or '', article_id),
+        )
+        if not GlobalConfig.DRYRUN:
+            print(f"🔥 Updated record {article_id} with TAR storage {storage_id or ''}")
+
+    @staticmethod
+    def _normalize_pmcid(raw: Any) -> Optional[str]:
+        if raw is None:
+            return None
+        text = str(raw).strip()
+        if not text:
+            return None
+        text = text.upper()
+        if text.startswith('PMCID:'):
+            text = text.split(':', 1)[1].strip()
+        if not text.startswith('PMC'):
+            digits_only = ''.join(ch for ch in text if ch.isdigit())
+            if digits_only:
+                text = f'PMC{digits_only}'
+            else:
+                return None
+        digits = ''.join(ch for ch in text if ch.isdigit())
+        if not digits:
+            return None
+        return f'PMC{digits}'
+
+    @staticmethod
+    def _build_rel_path(pmcid: str) -> str:
+        digest = hashlib.md5(pmcid.encode('utf-8')).hexdigest()
+        return os.path.join(digest[:2], digest[2:4], f'{pmcid}.tar.gz')
+
+    @staticmethod
+    def _build_tar_url(rel_path: str) -> str:
+        normalized = rel_path.replace(os.sep, '/')
+        return f'{TAR_BASE_URL}/{normalized}'
+
+    def _download_tar(self, url: str, destination: str) -> None:
+        try:
+            response = requests.get(
+                url,
+                headers=HEADERS,
+                stream=True,
+                timeout=self.request_timeout,
+            )
+        except requests.RequestException as exc:
+            raise RuntimeError(f'Network error fetching tarball: {exc}') from exc
+        if response.status_code == 404:
+            raise RuntimeError(ERR_TAR_NOT_FOUND)
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            raise RuntimeError(f'HTTP error fetching tarball: {exc}') from exc
+        with open(destination, 'wb') as handle:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                if chunk:
+                    handle.write(chunk)
+
+    def _record_operation(self, action: str, meta: Optional[dict], detail: Optional[dict] = None) -> None:
+        if not GlobalConfig.DRYRUN:
+            return
+        record: Dict[str, Any] = {'action': action}
+        if meta:
+            if meta.get('article_id') is not None:
+                record['article_id'] = str(meta['article_id'])
+            elif meta.get('id') is not None:
+                record['id'] = str(meta['id'])
+        if detail is not None:
+            record['detail'] = detail
+        self._operations.append(record)
+
+    def _consume_operations(self) -> List[dict]:
+        if not self._operations:
+            return []
+        ops = list(self._operations)
+        self._operations.clear()
+        return ops
+
+    def _dryrun_download_tar(self, pmcid: str, tar_url: str, tmpdir: str) -> None:
+        local_path = os.path.join(tmpdir, f'dryrun-{pmcid}.tar.gz')
+        print(
+            "[Dryrun] ⬇️ Attempting PubMed TAR download for {pmcid} from {url}."
+            .format(pmcid=pmcid, url=tar_url)
+        )
+        try:
+            self._download_tar(tar_url, local_path)
+            print(f'[Dryrun] ✅ Downloaded TAR: {tar_url}')
+        finally:
+            try:
+                os.remove(local_path)
+            except OSError:
+                pass
+
+    @staticmethod
+    def _format_update_sql(article_id: int, s3_key: str) -> str:
+        return (
+            f"UPDATE {PUBMED_ARTICLES_TABLE} SET original_tar_storage_id = '{s3_key}' "
+            f"WHERE article_id = {article_id};"
+        )
 
 # ---------------------------------------------------------------------------
 # MedPub OAI harvesting
@@ -1106,6 +1398,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
 __all__ = [
     'MedpubOAIHarvester',
     'MedpubRecord',
+    'PubMedTarFetcher',
     'fetch_txt',
     'fetch_pdf',
     'fetch_tar',

@@ -5,7 +5,7 @@ from typing import List, Optional, Sequence
 
 from lib.config import GlobalConfig
 from lib.arxiv import ArxivOAIHarvester, ArxivPDFFetcher
-from lib.medpub import MedpubOAIHarvester
+from lib.medpub import MedpubOAIHarvester, PubMedTarFetcher
 
 
 logger = logging.getLogger(__name__)
@@ -71,6 +71,10 @@ def _summarize_operations(operations: List[dict]) -> Optional[dict]:
         'insert_ts_medpub',
         'update_origin',
         'update_origin_preview',
+        'simulate_update_origin',
+        'simulate_update_origin_tar',
+        'dryrun_probe',
+        'update_origin_tar',
     }
 
     detail_entries: List[dict] = []
@@ -152,6 +156,24 @@ def _log_cycle(worker, result: dict, summary: Optional[dict]) -> None:
                     target=detail.get('s3_key'),
                 )
             )
+        elif action == 'simulate_update_origin':
+            detail = entry.get('detail', {})
+            record_id = entry.get('id') or detail.get('id')
+            print(
+                "[Feed] {worker} dry-run plan: {sql} Source={source}"
+                .format(
+                    worker=worker_name,
+                    sql=detail.get('sql') or (
+                        "UPDATE {table} SET origin_storage_id = {storage_id} WHERE id = {record_id};"
+                        .format(
+                            table=detail.get('table'),
+                            storage_id=detail.get('planned_origin_storage_id'),
+                            record_id=record_id,
+                        )
+                    ),
+                    source=detail.get('source'),
+                )
+            )
         elif action == 'update_origin':
             print(
                 "[Feed] {worker} will update origin storage for paper {paper_id}."
@@ -160,6 +182,58 @@ def _log_cycle(worker, result: dict, summary: Optional[dict]) -> None:
                     paper_id=entry.get('paper_id'),
                 )
             )
+        elif action == 'update_origin_tar':
+            detail = entry.get('detail', {})
+            print(
+                "[Feed] {worker} will upload TAR package for PMCID {pmcid} to {target}."
+                .format(
+                    worker=worker_name,
+                    pmcid=detail.get('pmcid'),
+                    target=detail.get('s3_key'),
+                )
+            )
+        elif action == 'simulate_update_origin_tar':
+            detail = entry.get('detail', {})
+            print(
+                "[Feed] {worker} dry-run plan: {sql}"
+                .format(
+                    worker=worker_name,
+                    sql=detail.get('sql') or (
+                        "UPDATE {table} SET original_tar_storage_id = {storage_id} "
+                        "WHERE article_id = {article_id} (PMCID {pmcid});"
+                        .format(
+                            table=detail.get('table'),
+                            storage_id=detail.get('planned_original_tar_storage_id'),
+                            article_id=detail.get('article_id'),
+                            pmcid=detail.get('pmcid'),
+                        )
+                    ),
+                )
+            )
+        elif action == 'dryrun_probe':
+            detail = entry.get('detail', {})
+            probe_type = detail.get('type')
+            if detail.get('warning') == 'no_records_available':
+                print(
+                    "[Feed] {worker} dry-run probe skipped: no records available for dataset."
+                    .format(worker=worker_name)
+                )
+                continue
+            if probe_type == 'arxiv_pdf':
+                print(
+                    "[Feed] {worker} dry-run probe: testing ArXiv download for paper {paper_id}."
+                    .format(worker=worker_name, paper_id=detail.get('paper_id'))
+                )
+            elif probe_type == 'pubmed_tar':
+                print(
+                    "[Feed] {worker} dry-run probe: testing PubMed TAR download for PMCID {pmcid}."
+                    .format(worker=worker_name, pmcid=detail.get('pmcid'))
+                )
+            else:
+                print(
+                    "[Feed] {worker} dry-run probe: testing dataset item."
+                    .format(worker=worker_name)
+                )
 
     for action, count in (summary.get('counts') or {}).items():
         print(
@@ -172,12 +246,17 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
     dataset_names = _select_datasets(name)
     workers: List = []
     include_arxiv_pdf_fetcher = False
+    include_pubmed_tar_fetcher = False
     for dataset in dataset_names:
         if dataset == 'arxiv':
             workers.append(ArxivOAIHarvester())
             include_arxiv_pdf_fetcher = True
         elif dataset == 'medpub':
             workers.append(MedpubOAIHarvester())
+            include_pubmed_tar_fetcher = True
+
+    if include_pubmed_tar_fetcher:
+        workers.append(PubMedTarFetcher())
 
     if include_arxiv_pdf_fetcher:
         workers.append(ArxivPDFFetcher())

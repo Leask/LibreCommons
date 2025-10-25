@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import random
 import sys
 import tempfile
 import time
@@ -17,7 +18,7 @@ from lib.dataset import init
 from lib.gcs import download_file as download_gcs_file
 from lib.medpub import fetch_pdf, fetch_tar, fetch_txt
 from lib.oai import BaseOAIHarvester
-from lib.s3 import upload_file
+from lib.s3 import get_address_by_key, upload_file
 from lib.utilitas import download, get_file_type, json_dumps, sha256
 
 
@@ -56,6 +57,10 @@ class ArxivPDFFetcher:
     def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, int]]:
         self._prepare()
         items = self._get_unprocessed()
+        if not items and GlobalConfig.DRYRUN:
+            probe_candidate = self._sample_probe_item()
+            if probe_candidate:
+                items = [probe_candidate]
         if not items:
             payload = {
                 'dataset': self.dataset_name,
@@ -132,6 +137,39 @@ class ArxivPDFFetcher:
             cleaned.append(data)
         return cleaned
 
+    def _sample_probe_item(self) -> Optional[dict]:
+        if not self._ds:
+            return None
+        table = self._ds.get_table_name()
+        queries = [
+            f"SELECT * FROM {table} TABLESAMPLE SYSTEM (0.1) "
+            "WHERE origin_storage_id != '' LIMIT 1",
+            f"SELECT * FROM {table} TABLESAMPLE SYSTEM (1) LIMIT 1",
+            f"SELECT * FROM {table} ORDER BY id DESC LIMIT 1",
+        ]
+        rows: List[dict] = []
+        for sql in queries:
+            rows = self._ds.query(sql, ())
+            if rows:
+                break
+        if not rows:
+            self._record_operation(
+                'dryrun_probe',
+                None,
+                {'type': 'arxiv_pdf', 'warning': 'no_records_available'},
+            )
+            return None
+        data = rows[0].copy()
+        for field in list(data.keys()):
+            if field.startswith('vector'):
+                data.pop(field, None)
+        if GlobalConfig.DRYRUN:
+            print(
+                "[Dryrun] ℹ️ Selected ArXiv probe candidate {paper_id} (id {id})."
+                .format(paper_id=data.get('paper_id'), id=data.get('id'))
+            )
+        return data
+
     def _process_items(self, items: List[dict]) -> FetchStats:
         processed = 0
         downloaded = 0
@@ -142,13 +180,31 @@ class ArxivPDFFetcher:
             items) if GlobalConfig.DRYRUN else str(time.time())
         task_hash = sha256(hash_source)
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
+            dryrun_probe = random.choice(items) if GlobalConfig.DRYRUN and items else None
+            if GlobalConfig.DRYRUN and dryrun_probe:
+                self._record_operation(
+                    'dryrun_probe',
+                    dryrun_probe,
+                    {'type': 'arxiv_pdf', 'paper_id': dryrun_probe.get('paper_id')},
+                )
+                print(
+                    "[Dryrun] 🔍 Probing ArXiv download for paper {paper_id} (DB id {id})."
+                    .format(
+                        paper_id=dryrun_probe.get('paper_id'),
+                        id=dryrun_probe.get('id'),
+                    )
+                )
             for meta in items:
                 processed += 1
                 snapshot = self._ds.snapshot(meta)
                 if not GlobalConfig.DRYRUN:
                     print(f'✨ Processing item: {snapshot}')
                 try:
-                    self._process_single(meta, tmpdir)
+                    self._process_single(
+                        meta,
+                        tmpdir,
+                        dryrun_probe=GlobalConfig.DRYRUN and meta is dryrun_probe,
+                    )
                     downloaded += 1
                 except Exception as exc:  # pragma: no cover - defensive
                     message = str(exc)
@@ -161,11 +217,19 @@ class ArxivPDFFetcher:
 
         return FetchStats(processed, downloaded, skipped, errors)
 
-    def _process_single(self, meta: dict, tmpdir: str) -> None:
+    def _process_single(self, meta: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
         if GlobalConfig.DRYRUN:
             s3_key = self._ds.get_s3_key(meta)
             self._record_operation(
                 'update_origin_preview', meta, {'s3_key': s3_key})
+            print(
+                "[Dryrun] 🧪 Simulating ArXiv fetch workflow for paper {paper_id}."
+                .format(paper_id=meta.get('paper_id'))
+            )
+            if not dryrun_probe:
+                return
+
+            self._dryrun_download_pdf(meta, tmpdir, s3_key)
             return
 
         s3_key = self._ds.get_s3_key(meta)
@@ -249,7 +313,7 @@ class ArxivPDFFetcher:
     @staticmethod
     def _assert_pdf(filename: str) -> None:
         file_type = get_file_type(filename)
-        if file_type != 'application/pdf':
+        if file_type not in ('application/pdf', 'PDF'):
             raise RuntimeError(f'Unexpected file type: {file_type}')
 
     def _record_operation(self, action: str, meta: Optional[dict], detail: Optional[object] = None) -> None:
@@ -272,6 +336,90 @@ class ArxivPDFFetcher:
         self._operations.clear()
         return ops
 
+    def _dryrun_download_pdf(self, meta: dict, tmpdir: str, s3_key: str) -> None:
+        filename = os.path.join(
+            tmpdir,
+            f"dryrun-{sha256(meta.get('url') or meta.get('paper_id', 'arxiv'))}.pdf",
+        )
+        versions = self._normalized_versions(meta.get('versions') or [])
+        os.environ['GCS_BUCKET'] = 'arxiv-dataset'
+        print(
+            "[Dryrun] ⬇️ Attempting ArXiv PDF download from preferred sources for {paper_id}."
+            .format(paper_id=meta.get('paper_id'))
+        )
+
+        def _cleanup() -> None:
+            try:
+                os.remove(filename)
+            except OSError:
+                pass
+
+        for version in versions:
+            gcs_url = self._build_gcs_url(meta['paper_id'], version)
+            try:
+                download_gcs_file(gcs_url, filename)
+                self._assert_pdf(filename)
+                print(f"[Dryrun] ✅ Downloaded via GCS: {gcs_url}")
+                self._record_operation(
+                    'simulate_update_origin',
+                    meta,
+                    {
+                        'table': self._ds.get_table_name(),
+                        's3_key': s3_key,
+                        'planned_origin_storage_id': self._planned_origin_storage_id(s3_key),
+                        'sql': self._format_update_sql(meta, s3_key),
+                        'source': gcs_url,
+                    },
+                )
+                _cleanup()
+                return
+            except Exception as exc:
+                print(f"[Dryrun] ⚠️ GCS download failed {gcs_url}: {exc}")
+
+        candidates = [
+            meta.get('pdf_url'),
+            f"https://arxiv.org/pdf/{meta['paper_id']}.pdf",
+            f"https://arxiv.org/pdf/{meta['paper_id']}",
+        ]
+        for candidate in candidates:
+            if not candidate:
+                continue
+            try:
+                download(candidate, filename)
+                self._assert_pdf(filename)
+                print(f"[Dryrun] ✅ Downloaded via HTTP: {candidate}")
+                self._record_operation(
+                    'simulate_update_origin',
+                    meta,
+                    {
+                        'table': self._ds.get_table_name(),
+                        's3_key': s3_key,
+                        'planned_origin_storage_id': self._planned_origin_storage_id(s3_key),
+                        'sql': self._format_update_sql(meta, s3_key),
+                        'source': candidate,
+                    },
+                )
+                _cleanup()
+                return
+            except Exception as exc:
+                print(f"[Dryrun] ⚠️ HTTP download failed {candidate}: {exc}")
+
+        _cleanup()
+        raise RuntimeError(ERR_NO_CANDIDATE)
+
+    @staticmethod
+    def _planned_origin_storage_id(s3_key: str) -> str:
+        try:
+            return get_address_by_key(s3_key)
+        except Exception:
+            return s3_key
+
+    def _format_update_sql(self, meta: dict, s3_key: str) -> str:
+        table = self._ds.get_table_name()
+        return (
+            f"UPDATE {table} SET origin_storage_id = '{self._planned_origin_storage_id(s3_key)}' "
+            f"WHERE id = {meta.get('id')};"
+        )
 # ---------------------------------------------------------------------------
 # General fetch workflow (delegates to dataset-specific handlers)
 
