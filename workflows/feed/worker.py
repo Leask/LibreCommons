@@ -255,11 +255,11 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
             workers.append(MedpubOAIHarvester())
             include_pubmed_tar_fetcher = True
 
-    if include_pubmed_tar_fetcher:
-        workers.append(PubMedTarFetcher())
-
     if include_arxiv_pdf_fetcher:
         workers.append(ArxivPDFFetcher())
+
+    if include_pubmed_tar_fetcher:
+        workers.append(PubMedTarFetcher())
 
     if not workers:
         raise ValueError('Feed workflow requires at least one supported dataset.')
@@ -303,11 +303,8 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
 
         sleep_seconds = 30  # Rest a full 30 seconds between cycles.
 
-        if GlobalConfig.DRYRUN:
-            if not cycle_results:
-                print("[Feed] No datasets emitted work this cycle.")
-            time.sleep(min(5, sleep_seconds))
-            continue
+        if GlobalConfig.DRYRUN and not cycle_results:
+            print("[Feed] No datasets emitted work this cycle.")
 
         time.sleep(sleep_seconds)
 
