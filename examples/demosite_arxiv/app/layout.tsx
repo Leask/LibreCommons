@@ -89,18 +89,14 @@ export default function RootLayout({
     .map((fontId) => fontClassMap[fontId])
     .filter(Boolean);
 
-  const baseFontClass = fontUtilityClassMap[activeTheme.fonts[0]];
-  const additionalFontClasses = activeTheme.fonts
-    .slice(1)
-    .map((fontId) => fontUtilityClassMap[fontId])
-    .filter(Boolean);
+  const baseFontClass =
+    fontUtilityClassMap[activeTheme.fonts[0]] ?? "font-sans";
 
   const bodyClassName = clsx(
     GeistSans.variable,
     GeistMono.variable,
     fontVariables,
     baseFontClass,
-    additionalFontClasses,
     "antialiased",
   );
 

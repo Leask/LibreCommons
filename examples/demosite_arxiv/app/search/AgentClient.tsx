@@ -391,11 +391,11 @@ const MessageList = observer(function MessageList({
                       <div className="w-2 h-2 bg-[hsl(var(--custom-border-color))] rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
                       <div className="w-2 h-2 bg-[hsl(var(--custom-border-color))] rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                     </div>
-                    <span className="text-sm text-foreground">Processing...</span>
+                    <span className="text-sm text-foreground dark:text-white">Processing...</span>
                   </div>
                 )
                 : (
-                  <div className="prose prose-sm max-w-none text-foreground prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground prose-pre:border prose-pre:border-[hsl(var(--custom-border-color))]/20 prose-blockquote:text-foreground prose-blockquote:border-l-[hsl(var(--custom-border-color))]/50 prose-a:text-[hsl(var(--custom-border-color))] prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-ul:marker:text-[hsl(var(--custom-border-color))] prose-ol:marker:text-[hsl(var(--custom-border-color))]">
+                  <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-[hsl(var(--custom-border-color))]/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-[hsl(var(--custom-border-color))]/50 prose-a:text-[hsl(var(--custom-border-color))] prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-[hsl(var(--custom-border-color))] prose-ol:marker:text-[hsl(var(--custom-border-color))]">
                     <ReactMarkdown
                       components={ {
                         a: ({ href, children, className, ...props }) => (
@@ -441,26 +441,26 @@ const MessageList = observer(function MessageList({
             >
               <div className={ `flex w-full max-w-3xl flex-col gap-2 ${isUser ? 'items-end text-right' : 'items-start text-left'}` }>
                 { !isUser && agentMeta && (
-                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-foreground">
-                    <agentMeta.Icon className="h-3.5 w-3.5 text-foreground" />
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-foreground dark:text-white">
+                    <agentMeta.Icon className="h-3.5 w-3.5 text-foreground dark:text-white" />
                     <span>{ agentMeta.label }</span>
                   </div>
                 ) }
                 { isUser
                   ? (
                     <div className="flex w-full justify-end">
-                      <div className="inline-flex w-fit max-w-full text-left sm:max-w-[70%] rounded-2xl bg-card/80 px-4 py-3 text-sm text-foreground">
+                      <div className="inline-flex w-fit max-w-full text-left sm:max-w-[70%] rounded-2xl bg-card/80 px-4 py-3 text-sm text-foreground dark:text-white">
                         { content }
                       </div>
                     </div>
                   )
                   : (
-                    <div className="w-full max-w-full text-sm leading-relaxed text-foreground">
+                    <div className="w-full max-w-full text-sm leading-relaxed text-foreground dark:text-white">
                       { content }
                     </div>
                   ) }
                 <div
-                  className={ `mt-1 text-xs cursor-pointer transition-colors text-foreground ${alignmentClass}` }
+                  className={ `mt-1 text-xs cursor-pointer transition-colors text-foreground dark:text-white ${alignmentClass}` }
                   onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
                   title="Copy link to this message"
                 >
@@ -1673,7 +1673,7 @@ export default observer(function AgentClient({
             </a>
           </div>
           { showTermsHint && (
-            <div className="mt-1 text-center text-xs text-muted-foreground">
+            <div className="mt-1 text-center text-xs text-default-hint">
               by clicking on <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline">these Terms</a> you accept them
             </div>
           ) }
@@ -1878,7 +1878,7 @@ export default observer(function AgentClient({
             <DialogContent className="border border-border/60 bg-card">
               <DialogHeader>
                 <DialogTitle>Bring your own key</DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="dark:text-[#B3B3B3]">
                   Please paste your Gemini API key here. We will store it only in this browser and ensure it is not shared with anyone.
                 </DialogDescription>
               </DialogHeader>
@@ -1895,7 +1895,7 @@ export default observer(function AgentClient({
                   value={ apiKeyDraft }
                   onChange={ (event) => setApiKeyDraft(event.target.value) }
                   placeholder="Paste your API key"
-                  className="border-border/40 bg-card focus-visible:ring-[hsl(var(--ring))]"
+                  className="border-border/40 bg-card focus-visible:ring-[hsl(var(--ring))] dark:placeholder:text-[#B3B3B3]"
                 />
               </div>
               <DialogFooter>
@@ -1988,7 +1988,7 @@ export default observer(function AgentClient({
         { isInitialLoading ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
-              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30" />
+              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30 dark:text-[#CFFAFE] dark:hover:text-[#CFFAFE] dark:[&_svg]:text-[#CFFAFE]" />
               <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-4 w-32 bg-foreground/10" />
@@ -2052,7 +2052,7 @@ export default observer(function AgentClient({
         ) : showWelcomeScreen ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-6 backdrop-blur">
-              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30" />
+              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30 dark:text-[#CFFAFE] dark:hover:text-[#CFFAFE] dark:[&_svg]:text-[#CFFAFE]" />
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
               <div className="w-full max-w-3xl space-y-6">
@@ -2067,7 +2067,7 @@ export default observer(function AgentClient({
         ) : (
           <div className='h-full'>
             <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
-              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30" />
+              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30 dark:text-[#CFFAFE] dark:hover:text-[#CFFAFE] dark:[&_svg]:text-[#CFFAFE]" />
               <div className="flex min-w-0 flex-col">
                 <div className="flex min-w-0 items-center gap-2">
                   { isEditingTitle ? (
@@ -2141,7 +2141,7 @@ export default observer(function AgentClient({
                   </Button>
                   */}
                 </div>
-                <span className="text-xs text-muted-foreground">{ messageStatusLabel }</span>
+                <span className="text-xs text-muted-foreground dark:text-[#67E8F9B3]">{ messageStatusLabel }</span>
               </div>
             </header>
             <div className="flex flex-1 h-[calc(100%-64px)] flex-col">

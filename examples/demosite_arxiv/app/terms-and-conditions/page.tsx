@@ -156,12 +156,12 @@ export default function TermsAndConditionsPage() {
   return (
     <div className="container mx-auto px-4 py-10">
       <div className="max-w-4xl mx-auto">
-        <Card className="border border-white/10 bg-[#101917] text-cyan-100">
+        <Card className="border border-white/10 bg-[#101917] text-foreground dark:text-white">
           <CardHeader className="space-y-2">
-            <CardTitle className="text-white text-2xl">Terms & Conditions</CardTitle>
+            <CardTitle className="text-foreground dark:text-white text-2xl">Terms & Conditions</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="prose prose-sm max-w-none text-foreground prose-p:text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-pre:text-foreground prose-blockquote:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70">
+            <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-pre:text-foreground dark:prose-pre:text-white prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70">
               <ReactMarkdown>{TERMS_MD}</ReactMarkdown>
             </div>
           </CardContent>

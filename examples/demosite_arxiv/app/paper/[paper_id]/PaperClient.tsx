@@ -34,7 +34,7 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
   if (loading) {
     return (
       <CardContent>
-        <div className="text-muted-foreground">Loading markdown…</div>
+        <div className="text-muted-foreground dark:text-white/70">Loading markdown…</div>
       </CardContent>
     )
   }
@@ -42,7 +42,7 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
   if (error) {
     return (
       <CardContent>
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground dark:text-white/70 text-sm">
           <p className="mb-2">Unable to load this markdown.</p>
           <p>Try using the origin or PDF links above.</p>
         </div>
@@ -53,11 +53,11 @@ export default function PaperClient({ paper_id }: { paper_id: string }) {
   return (
     <CardContent>
       { markdown ? (
-        <div className="prose prose-sm max-w-none text-foreground prose-p:text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-pre:text-foreground prose-blockquote:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70">
+        <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-pre:text-foreground dark:prose-pre:text-white prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-a:text-primary hover:prose-a:text-primary/80 prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-foreground/70 prose-ol:marker:text-foreground/70">
           <ReactMarkdown>{ markdown || '' }</ReactMarkdown>
         </div>
       ) : (
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground dark:text-white/70 text-sm">
           <p className="mb-2">Markdown not available. Try the origin or PDF links above.</p>
         </div>
       ) }

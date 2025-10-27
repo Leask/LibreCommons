@@ -21,9 +21,9 @@ export default async function PaperPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-pure-black via-dark-gray to-pure-black">
       <div className="container mx-auto px-4 py-10">
-        <Card className="bg-card/80 backdrop-blur-xl border-border/50">
+        <Card className="bg-card/80 backdrop-blur-xl border-border/50 text-foreground dark:text-white">
           <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-foreground">arXiv: { id }</CardTitle>
+            <CardTitle className="text-2xl text-foreground dark:text-white">arXiv: { id }</CardTitle>
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
                 <a href={ `https://arxiv.org/abs/${id}` } target="_blank" rel="noopener noreferrer">Open Origin</a>
