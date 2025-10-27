@@ -38,7 +38,7 @@ Required environment variables:
 
 Optional:
 
-- `NEXT_PUBLIC_DEMOSITE_THEME`: Theme identifier, defaults to `default`
+- `NEXT_PUBLIC_DEMOSITE_THEME`: Theme identifier (`default` or `sage`, defaults to `default`)
 
 ## Development
 
@@ -83,7 +83,7 @@ npm run start
 | Variable | Description | Required |
 |----------|-------------|----------|
 | SEARCH_API_URL | Search service API endpoint | Yes |
-| NEXT_PUBLIC_DEMOSITE_THEME | Theme identifier (`default` by default) | No |
+| NEXT_PUBLIC_DEMOSITE_THEME | Theme identifier (`default` or `sage`) | No |
 
 ## Project Structure
 

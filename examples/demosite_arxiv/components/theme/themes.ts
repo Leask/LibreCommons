@@ -4,7 +4,7 @@ export type ThemeMode = "light" | "dark";
 
 export type ThemeModeSetting = ThemeMode | "system";
 
-export type ThemeFontId = "montserrat" | "nunitoSans";
+export type ThemeFontId = "montserrat" | "nunitoSans" | "poppins";
 
 export type ThemeTokens = {
   background: string;
@@ -109,6 +109,43 @@ const defaultDarkTokens: ThemeTokens = {
   customDarkTextColor: "194 30% 38%",
 };
 
+const sageDarkTokens: ThemeTokens = {
+  background: "208 68% 19.6%", // #103454
+  foreground: "30.5 38.5% 72%", // #d3b89c
+  card: "208.5 43.3% 27.6%", // #284865
+  cardForeground: "30.5 38.5% 72%",
+  popover: "208.5 43.3% 27.6%",
+  popoverForeground: "30.5 38.5% 72%",
+  primary: "175.2 60.2% 40.4%", // Stream Teal
+  primaryForeground: "0 0% 100%",
+  secondary: "154 39.6% 33.1%", // Saudi Green 80%
+  secondaryForeground: "30.5 38.5% 72%",
+  muted: "175.2 40.7% 52.4%", // Stream Teal 80%
+  mutedForeground: "29.1 38.8% 83.3%", // Sand Gold 02 60%
+  accent: "31.4 42.7% 59.6%", // Sand Gold 01
+  accentForeground: "208 68% 19.6%",
+  destructive: "0 84.2% 60.2%",
+  destructiveForeground: "0 0% 98%",
+  border: "207.8 29.7% 35.7%", // Sapphire Blue 80%
+  input: "208.5 43.3% 27.6%",
+  ring: "175.2 60.2% 40.4%",
+  radius: "0.75rem",
+  sidebarBackground: "210 66% 12%",
+  sidebarForeground: "30.5 38.5% 72%",
+  sidebarPrimary: "175.2 60.2% 40.4%",
+  sidebarPrimaryForeground: "0 0% 100%",
+  sidebarAccent: "154 39.6% 33.1%",
+  sidebarAccentForeground: "30.5 38.5% 72%",
+  sidebarBorder: "207.8 29.7% 28%",
+  sidebarRing: "175.2 60.2% 40.4%",
+  heroGradient:
+    "linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%)",
+  sidebarGradient:
+    "linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%)",
+  customBorderColor: "175.2 60.2% 58%",
+  customDarkTextColor: "29.1 38.8% 83.3%",
+};
+
 export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
   default: {
     id: "default",
@@ -118,6 +155,16 @@ export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
     modes: {
       light: defaultLightTokens,
       dark: defaultDarkTokens,
+    },
+  },
+  sage: {
+    id: "sage",
+    label: "SAGE",
+    fonts: ["poppins"],
+    defaultMode: "dark",
+    modes: {
+      light: sageDarkTokens, // TODO: replace with proper light tokens
+      dark: sageDarkTokens,
     },
   },
 };

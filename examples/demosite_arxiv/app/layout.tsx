@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Nunito_Sans } from "next/font/google";
-import localFont from "next/font/local";
+import { Montserrat, Nunito_Sans, Poppins } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Suspense } from "react";
 import clsx from "clsx";
@@ -13,59 +14,10 @@ import {
   type ThemeMode,
 } from "@/components/theme/themes";
 
-const montserrat = localFont({
-  src: [
-    {
-      path: "./fonts/Montserrat-Light.woff2",
-      weight: "300",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Light.woff",
-      weight: "300",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Regular.woff",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Medium.woff",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-SemiBold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-SemiBold.woff",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Montserrat-Bold.woff",
-      weight: "700",
-      style: "normal",
-    },
-  ],
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-montserrat",
 });
 
@@ -75,9 +27,23 @@ const nunitoSans = Nunito_Sans({
   variable: "--font-nunito-sans",
 });
 
+const poppins = Poppins({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-poppins",
+});
+
 const fontClassMap: Record<ThemeFontId, string> = {
   montserrat: montserrat.variable,
   nunitoSans: nunitoSans.variable,
+  poppins: poppins.variable,
+};
+
+const fontUtilityClassMap: Partial<Record<ThemeFontId, string>> = {
+  montserrat: "font-montserrat",
+  nunitoSans: "font-nunito-sans",
+  poppins: "font-poppins",
 };
 
 export const metadata: Metadata = {
@@ -123,9 +89,18 @@ export default function RootLayout({
     .map((fontId) => fontClassMap[fontId])
     .filter(Boolean);
 
+  const baseFontClass = fontUtilityClassMap[activeTheme.fonts[0]];
+  const additionalFontClasses = activeTheme.fonts
+    .slice(1)
+    .map((fontId) => fontUtilityClassMap[fontId])
+    .filter(Boolean);
+
   const bodyClassName = clsx(
+    GeistSans.variable,
+    GeistMono.variable,
     fontVariables,
-    activeTheme.fonts.includes("montserrat") && "font-montserrat",
+    baseFontClass,
+    additionalFontClasses,
     "antialiased",
   );
 

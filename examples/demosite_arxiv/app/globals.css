@@ -70,6 +70,76 @@
     --custom-border-color: 195 67% 84%;
     --custom-dark-text-color: 194 30% 38%;
   }
+
+  :root[data-app-theme="sage"][data-color-mode="dark"] {
+    --background: 208 68% 19.6%;
+    --foreground: 30.5 38.5% 72%;
+    --card: 208.5 43.3% 27.6%;
+    --card-foreground: 30.5 38.5% 72%;
+    --popover: 208.5 43.3% 27.6%;
+    --popover-foreground: 30.5 38.5% 72%;
+    --primary: 175.2 60.2% 40.4%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 154 39.6% 33.1%;
+    --secondary-foreground: 30.5 38.5% 72%;
+    --muted: 175.2 40.7% 52.4%;
+    --muted-foreground: 29.1 38.8% 83.3%;
+    --accent: 31.4 42.7% 59.6%;
+    --accent-foreground: 208 68% 19.6%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 207.8 29.7% 35.7%;
+    --input: 208.5 43.3% 27.6%;
+    --ring: 175.2 60.2% 40.4%;
+    --radius: 0.75rem;
+    --sidebar-background: 210 66% 12%;
+    --sidebar-foreground: 30.5 38.5% 72%;
+    --sidebar-primary: 175.2 60.2% 40.4%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 154 39.6% 33.1%;
+    --sidebar-accent-foreground: 30.5 38.5% 72%;
+    --sidebar-border: 207.8 29.7% 28%;
+    --sidebar-ring: 175.2 60.2% 40.4%;
+    --hero-gradient: linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%);
+    --sidebar-gradient: linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%);
+    --custom-border-color: 175.2 60.2% 58%;
+    --custom-dark-text-color: 29.1 38.8% 83.3%;
+  }
+
+  :root[data-app-theme="sage"][data-color-mode="light"] {
+    --background: 208 68% 19.6%;
+    --foreground: 30.5 38.5% 72%;
+    --card: 208.5 43.3% 27.6%;
+    --card-foreground: 30.5 38.5% 72%;
+    --popover: 208.5 43.3% 27.6%;
+    --popover-foreground: 30.5 38.5% 72%;
+    --primary: 175.2 60.2% 40.4%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 154 39.6% 33.1%;
+    --secondary-foreground: 30.5 38.5% 72%;
+    --muted: 175.2 40.7% 52.4%;
+    --muted-foreground: 29.1 38.8% 83.3%;
+    --accent: 31.4 42.7% 59.6%;
+    --accent-foreground: 208 68% 19.6%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 207.8 29.7% 35.7%;
+    --input: 208.5 43.3% 27.6%;
+    --ring: 175.2 60.2% 40.4%;
+    --radius: 0.75rem;
+    --sidebar-background: 210 66% 12%;
+    --sidebar-foreground: 30.5 38.5% 72%;
+    --sidebar-primary: 175.2 60.2% 40.4%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 154 39.6% 33.1%;
+    --sidebar-accent-foreground: 30.5 38.5% 72%;
+    --sidebar-border: 207.8 29.7% 28%;
+    --sidebar-ring: 175.2 60.2% 40.4%;
+    --hero-gradient: linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%);
+    --sidebar-gradient: linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%);
+    --custom-border-color: 175.2 60.2% 58%;
+    --custom-dark-text-color: 29.1 38.8% 83.3%;
+  }
 }
 
 @layer base {
@@ -96,6 +166,15 @@
   }
   p {
     @apply font-montserrat text-sm md:text-base leading-relaxed;
+  }
+  html[data-app-theme="sage"] body,
+  html[data-app-theme="sage"] h1,
+  html[data-app-theme="sage"] h2,
+  html[data-app-theme="sage"] h3,
+  html[data-app-theme="sage"] h4,
+  html[data-app-theme="sage"] h5,
+  html[data-app-theme="sage"] p {
+    @apply font-poppins;
   }
   .gradient-text {
     background: linear-gradient(135deg, #00d4ff, #ffffff, #00d4ff);

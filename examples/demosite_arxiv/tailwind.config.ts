@@ -18,6 +18,9 @@ export default {
   			'nunito-sans': [
   				'var(--font-nunito-sans)'
   			],
+  			poppins: [
+  				'var(--font-poppins)'
+  			],
   			mono: [
   				'var(--font-geist-mono)'
   			]
