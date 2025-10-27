@@ -90,7 +90,8 @@ def check_buffer_txt(force=False, source=None, file_path=None):
             if file_path:
                 for record in buffer:
                     try:
-                        local_path = os.path.join(file_path, record[0].split('/')[-1])
+                        local_path = os.path.join(
+                            file_path, record[0].split('/')[-1])
                         if os.path.exists(local_path):
                             os.remove(local_path)
                             print(f'🗑️ Deleted {local_path}')
@@ -110,14 +111,16 @@ def fetch_txt(ds, file_path, source):
                 if match:
                     pmc_id = match.group(1)
                     rel_path = entry.name
-                    s3_key = get_address_by_key_txt(os.path.join(source, rel_path))
+                    s3_key = get_address_by_key_txt(
+                        os.path.join(source, rel_path))
                     s3_url = get_url_by_key_txt(s3_key)
                     print(f'🌟 Found {pmc_id} => {s3_url}')
                     buffer.append([
                         s3_key,
                         f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
                     ])
-                    check_buffer_txt(force=False, source=source, file_path=file_path)
+                    check_buffer_txt(
+                        force=False, source=source, file_path=file_path)
     check_buffer_txt(force=True, source=source, file_path=file_path)
 
 
@@ -156,7 +159,8 @@ def fetch_pdf(ds, file_path):
                     match = re.search(r'PMC(\d+)\.pdf$', filename)
                     if match:
                         pmc_id = match.group(1)
-                        rel_path = os.path.join(first_level, second_level, filename)
+                        rel_path = os.path.join(
+                            first_level, second_level, filename)
                         s3_key = get_address_by_key_pdf(rel_path)
                         s3_url = get_url_by_key_pdf(s3_key)
                         print(f'🌟 Found {pmc_id} => {s3_url}')
@@ -205,8 +209,8 @@ def get_unprocessed_tar(file_path):
     worker_count, worker_order, _ = 1, 0, False
     for first_level in sorted(os.listdir(file_path)):
         if len(first_level) == 2 \
-            and os.path.isdir(os.path.join(file_path, first_level)) \
-            and int(first_level, 16) % worker_count == worker_order:
+                and os.path.isdir(os.path.join(file_path, first_level)) \
+                and int(first_level, 16) % worker_count == worker_order:
             return first_level
     return None
 
@@ -400,7 +404,8 @@ class PubMedTarFetcher:
                 None,
                 {'type': 'pubmed_tar', 'warning': 'no_records_available'},
             )
-            print("[Dryrun] ⚠️ Unable to select PubMed TAR probe candidate (no records available).")
+            print(
+                "[Dryrun] ⚠️ Unable to select PubMed TAR probe candidate (no records available).")
         return probe
 
     def _sample_probe_item(self) -> Optional[dict]:
@@ -428,7 +433,8 @@ class PubMedTarFetcher:
         skipped = 0
         errors = 0
         hash_source = json_dumps(items)
-        task_hash = hashlib.sha256(hash_source.encode('utf-8')).hexdigest()[:16]
+        task_hash = hashlib.sha256(
+            hash_source.encode('utf-8')).hexdigest()[:16]
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
             for record in items:
                 processed += 1
@@ -469,7 +475,8 @@ class PubMedTarFetcher:
             self._record_operation(
                 'update_origin_tar',
                 {'article_id': article_id},
-                {'pmcid': pmcid, 's3_key': s3_key, 'tar_url': tar_url, 'article_id': article_id},
+                {'pmcid': pmcid, 's3_key': s3_key,
+                    'tar_url': tar_url, 'article_id': article_id},
             )
             if not dryrun_probe:
                 return
@@ -502,7 +509,8 @@ class PubMedTarFetcher:
             (storage_id or '', article_id),
         )
         if not GlobalConfig.DRYRUN:
-            print(f"🔥 Updated record {article_id} with TAR storage {storage_id or ''}")
+            print(
+                f"🔥 Updated record {article_id} with TAR storage {storage_id or ''}")
 
     @staticmethod
     def _normalize_pmcid(raw: Any) -> Optional[str]:
@@ -533,7 +541,9 @@ class PubMedTarFetcher:
     @staticmethod
     def _build_tar_url(rel_path: str) -> str:
         normalized = rel_path.replace(os.sep, '/')
-        return f'{TAR_BASE_URL}/{normalized}'
+        url = f'{TAR_BASE_URL}/{normalized}'
+        print(f'🔗 TAR URL: {url}')
+        return url
 
     def _download_tar(self, url: str, destination: str) -> None:
         try:
@@ -544,7 +554,8 @@ class PubMedTarFetcher:
                 timeout=self.request_timeout,
             )
         except requests.RequestException as exc:
-            raise RuntimeError(f'Network error fetching tarball: {exc}') from exc
+            raise RuntimeError(
+                f'Network error fetching tarball: {exc}') from exc
         if response.status_code == 404:
             raise RuntimeError(ERR_TAR_NOT_FOUND)
         try:
@@ -605,7 +616,7 @@ class PubMedTarFetcher:
 MEDPUB_DATASET = 'medpub'
 PROGRESS_TABLE = 'ts_medpub_oai_progress'
 OAI_ENDPOINT = 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/'
-METADATA_PREFIX = 'pmc'
+METADATA_PREFIX = 'pmc_fm'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 10
@@ -691,9 +702,12 @@ def _collect_authors(article_meta: ET.Element, ns: Dict[str, str], affiliations:
         if contrib_type and contrib_type != 'author':
             continue
         name_node = contrib.find('j:name', ns)
-        surname = _extract_text(name_node.find('j:surname', ns)) if name_node is not None else ''
-        given = _extract_text(name_node.find('j:given-names', ns)) if name_node is not None else ''
-        suffix = _extract_text(name_node.find('j:suffix', ns)) if name_node is not None else ''
+        surname = _extract_text(name_node.find(
+            'j:surname', ns)) if name_node is not None else ''
+        given = _extract_text(name_node.find(
+            'j:given-names', ns)) if name_node is not None else ''
+        suffix = _extract_text(name_node.find(
+            'j:suffix', ns)) if name_node is not None else ''
         name_parts = [part for part in (given, surname) if part]
         name = ' '.join(name_parts)
         if suffix:
@@ -702,7 +716,8 @@ def _collect_authors(article_meta: ET.Element, ns: Dict[str, str], affiliations:
             name = _extract_text(contrib.find('j:string-name', ns))
         if not name:
             continue
-        aff_ids = [xref.get('rid') for xref in contrib.findall('j:xref[@ref-type=\"aff\"]', ns) if xref.get('rid')]
+        aff_ids = [xref.get('rid') for xref in contrib.findall(
+            'j:xref[@ref-type=\"aff\"]', ns) if xref.get('rid')]
         aff_texts: List[str] = []
         for aff_id in aff_ids:
             text = affiliations.get(aff_id)
@@ -808,7 +823,8 @@ def _collect_article_ids(article_ids_node: ET.Element, ns: Dict[str, str]) -> Tu
     article_ids: List[dict] = []
     article_ids_flat: Dict[str, str] = {}
     for article_id_node in article_ids_node.findall('j:article-id', ns):
-        id_type = _normalize_id_type(article_id_node.get('pub-id-type') or article_id_node.get('id-type') or '')
+        id_type = _normalize_id_type(article_id_node.get(
+            'pub-id-type') or article_id_node.get('id-type') or '')
         value = _extract_text(article_id_node)
         if not id_type or not value:
             continue
@@ -822,11 +838,13 @@ def _collect_article_ids(article_ids_node: ET.Element, ns: Dict[str, str]) -> Tu
 def _collect_mesh_headings(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
     mesh_headings: List[dict] = []
     for descriptor in article_meta.findall('j:mesh-heading-list/j:mesh-heading', ns):
-        descriptor_name = _extract_text(descriptor.find('j:descriptor-name', ns))
+        descriptor_name = _extract_text(
+            descriptor.find('j:descriptor-name', ns))
         if not descriptor_name:
             continue
         qualifier_nodes = descriptor.findall('j:qualifier-name', ns)
-        qualifiers = [_extract_text(node) for node in qualifier_nodes if _extract_text(node)]
+        qualifiers = [_extract_text(node)
+                      for node in qualifier_nodes if _extract_text(node)]
         mesh_headings.append({
             'DescriptorName': descriptor_name,
             'Qualifiers': qualifiers,
@@ -890,7 +908,8 @@ def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[s
         params.append(pm_ids)
     if not conditions:
         return set(), set()
-    sql = f"SELECT pmcid, pmid FROM {PUBMED_ARTICLES_TABLE} WHERE " + ' OR '.join(conditions)
+    sql = f"SELECT pmcid, pmid FROM {PUBMED_ARTICLES_TABLE} WHERE " + \
+        ' OR '.join(conditions)
     cursor = execute(sql, tuple(params))
     existing_pmcids = set()
     existing_pmids = set()
@@ -904,7 +923,8 @@ def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[s
 
 def extract_identifiers(record: MedpubRecord) -> Tuple[str, Optional[str]]:
     article_ids = record.article_ids_flat or {}
-    pmcid = article_ids.get('pmc') or article_ids.get('pmcid') or article_ids.get('pmcid-ver')
+    pmcid = article_ids.get('pmc') or article_ids.get(
+        'pmcid') or article_ids.get('pmcid-ver')
     if pmcid:
         pmcid = pmcid.split('.')[0].strip()
         if pmcid.upper().startswith('PMC'):
@@ -947,7 +967,8 @@ def build_keywords(record: MedpubRecord) -> Optional[List[str]]:
 
 
 def build_funding(record: MedpubRecord) -> tuple[Optional[List[str]], Optional[List[dict]]]:
-    statements = [item.get('statement') for item in record.funding if item.get('statement')]
+    statements = [item.get('statement')
+                  for item in record.funding if item.get('statement')]
     funders = record.funding if record.funding else None
     return (statements or None, funders)
 
@@ -984,8 +1005,10 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
     article_ids = record.article_ids_flat or {}
     pmcid, pmid = extract_identifiers(record)
     doi = article_ids.get('doi')
-    publisher_id_raw = article_ids.get('publisher-id') or article_ids.get('publisher')
-    article_type_raw = record.processing_meta.get('article_type') if record.processing_meta else None
+    publisher_id_raw = article_ids.get(
+        'publisher-id') or article_ids.get('publisher')
+    article_type_raw = record.processing_meta.get(
+        'article_type') if record.processing_meta else None
     keywords = build_keywords(record)
     dates_json = build_dates_json(record.history)
     subjects_json = build_subjects_json(record)
@@ -1000,8 +1023,10 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
         permissions_extras,
     ) = build_permissions(record)
     supplementary_json = record.supplementary_materials or []
-    stored_files_json = record.processing_meta.get('stored_files', []) if record.processing_meta else []
-    self_uris_json = record.processing_meta.get('self_uris', []) if record.processing_meta else []
+    stored_files_json = record.processing_meta.get(
+        'stored_files', []) if record.processing_meta else []
+    self_uris_json = record.processing_meta.get(
+        'self_uris', []) if record.processing_meta else []
     return {
         'pmid': pmid,
         'pmcid': pmcid,
@@ -1063,21 +1088,28 @@ def insert_pubmed_article(payload: Dict[str, Any]) -> None:
         payload.get('publisher_id_raw'),
         payload.get('article_type_raw'),
         payload.get('title'),
-        Jsonb(payload.get('dates_json')) if payload.get('dates_json') else None,
-        Jsonb(payload.get('subjects_json')) if payload.get('subjects_json') else None,
+        Jsonb(payload.get('dates_json')) if payload.get(
+            'dates_json') else None,
+        Jsonb(payload.get('subjects_json')) if payload.get(
+            'subjects_json') else None,
         payload.get('keywords'),
         payload.get('funding_statements'),
-        Jsonb(payload.get('funders_json')) if payload.get('funders_json') else None,
+        Jsonb(payload.get('funders_json')) if payload.get(
+            'funders_json') else None,
         payload.get('license_text'),
         payload.get('license_href'),
         payload.get('license_type'),
         payload.get('copyright_statement'),
         payload.get('copyright_year'),
         payload.get('holder'),
-        Jsonb(payload.get('permissions_extras')) if payload.get('permissions_extras') else None,
-        Jsonb(payload.get('supplementary_json')) if payload.get('supplementary_json') else Jsonb([]),
-        Jsonb(payload.get('stored_files_json')) if payload.get('stored_files_json') else Jsonb([]),
-        Jsonb(payload.get('self_uris_json')) if payload.get('self_uris_json') else Jsonb([]),
+        Jsonb(payload.get('permissions_extras')) if payload.get(
+            'permissions_extras') else None,
+        Jsonb(payload.get('supplementary_json')) if payload.get(
+            'supplementary_json') else Jsonb([]),
+        Jsonb(payload.get('stored_files_json')) if payload.get(
+            'stored_files_json') else Jsonb([]),
+        Jsonb(payload.get('self_uris_json')) if payload.get(
+            'self_uris_json') else Jsonb([]),
         'harvested',
         False,
     ]
@@ -1088,7 +1120,8 @@ def insert_pubmed_article(payload: Dict[str, Any]) -> None:
 def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
     keywords: List[dict] = []
     for group in article_meta.findall('j:kwd-group', ns):
-        group_type = group.get('kwd-group-type') or group.get(f'{{{XML_NS}}}lang') or ''
+        group_type = group.get(
+            'kwd-group-type') or group.get(f'{{{XML_NS}}}lang') or ''
         entries = [_extract_text(kwd) for kwd in group.findall('j:kwd', ns)]
         entries = [kw for kw in entries if kw]
         if entries:
@@ -1115,15 +1148,19 @@ def _collect_history_dates(article_meta: ET.Element, ns: Dict[str, str]) -> List
 def _collect_funding_info(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
     funding: List[dict] = []
     for funding_group in article_meta.findall('j:funding-group', ns):
-        statement = _extract_text(funding_group.find('j:funding-statement', ns))
+        statement = _extract_text(
+            funding_group.find('j:funding-statement', ns))
         award_groups = funding_group.findall('j:award-group', ns)
         if not award_groups and statement:
-            funding.append({'statement': statement, 'funder_names': [], 'award_ids': []})
+            funding.append(
+                {'statement': statement, 'funder_names': [], 'award_ids': []})
             continue
         for award_group in award_groups:
-            funder_names = [_extract_text(node) for node in award_group.findall('j:funder-name', ns)]
+            funder_names = [_extract_text(
+                node) for node in award_group.findall('j:funder-name', ns)]
             funder_names = [name for name in funder_names if name]
-            award_ids = [_extract_text(node) for node in award_group.findall('j:award-id', ns)]
+            award_ids = [_extract_text(
+                node) for node in award_group.findall('j:award-id', ns)]
             award_ids = [award for award in award_ids if award]
             funding.append({
                 'statement': statement,
@@ -1138,8 +1175,10 @@ def _collect_permissions(article_meta: ET.Element, ns: Dict[str, str]) -> List[d
     permissions_root = article_meta.find('j:permissions', ns)
     if permissions_root is None:
         return permissions
-    copyright_statement = _extract_text(permissions_root.find('j:copyright-statement', ns))
-    copyright_year = _extract_text(permissions_root.find('j:copyright-year', ns))
+    copyright_statement = _extract_text(
+        permissions_root.find('j:copyright-statement', ns))
+    copyright_year = _extract_text(
+        permissions_root.find('j:copyright-year', ns))
     for license_node in permissions_root.findall('j:license', ns):
         href = license_node.get(f'{{{XLINK_NS}}}href')
         license_text = _extract_text(license_node)
@@ -1268,7 +1307,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 continue
             article_id_node = None
             for node in article_meta.findall('j:article-id', ns):
-                id_type = (node.get('pub-id-type') or node.get('id-type') or '').lower()
+                id_type = (node.get('pub-id-type')
+                           or node.get('id-type') or '').lower()
                 if id_type in ('pmc', 'pmcid'):
                     article_id_node = node
                     break
@@ -1286,19 +1326,23 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 continue
             pmcid = int(pmcid_str)
 
-            title = _extract_text(article_meta.find('j:title-group/j:article-title', ns))
+            title = _extract_text(article_meta.find(
+                'j:title-group/j:article-title', ns))
             abstract = _extract_abstract(article_meta, ns)
             affiliations = _collect_affiliations(article_meta, ns)
             authors = _collect_authors(article_meta, ns, affiliations)
-            journal = _extract_text(front.find('j:journal-meta/j:journal-title-group/j:journal-title', ns))
+            journal = _extract_text(front.find(
+                'j:journal-meta/j:journal-title-group/j:journal-title', ns))
             isbn = _extract_issn(front, ns)
             pub_date = _extract_pub_date(article_meta, ns)
             language = _collect_language(article_meta)
-            country = _extract_country(article_meta, ns) or _collect_country_from_affiliations(affiliations)
+            country = _extract_country(
+                article_meta, ns) or _collect_country_from_affiliations(affiliations)
             publication_types = _collect_publication_types(article_meta, ns)
             mesh_headings = _collect_mesh_headings(article_meta, ns)
             chemicals = _collect_chemicals(article_meta, ns)
-            article_ids, article_ids_flat = _collect_article_ids(article_meta, ns)
+            article_ids, article_ids_flat = _collect_article_ids(
+                article_meta, ns)
             pub_date_year = _collect_pub_date_year(pub_date)
             keywords = _collect_keywords(article_meta, ns)
             history = _collect_history_dates(article_meta, ns)
@@ -1307,7 +1351,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             supplementary = _collect_supplementary_materials(article, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
-            processing_meta = _collect_processing_meta(article.find('j:processing-meta', ns))
+            processing_meta = _collect_processing_meta(
+                article.find('j:processing-meta', ns))
 
             records.append(MedpubRecord(
                 id=pmcid,
@@ -1338,9 +1383,11 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             if records:
                 preview = records[:3]
                 for record in preview:
-                    print('[Dryrun] MedPub record', json.dumps(self.serialize_record(record), ensure_ascii=False))
+                    print('[Dryrun] MedPub record', json.dumps(
+                        self.serialize_record(record), ensure_ascii=False))
                 if len(records) > len(preview):
-                    print(f'[Dryrun] MedPub records fetched: {len(records)} (showing first {len(preview)})')
+                    print(
+                        f'[Dryrun] MedPub records fetched: {len(records)} (showing first {len(preview)})')
             else:
                 print('[Dryrun] MedPub records fetched: 0')
 
@@ -1378,7 +1425,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 pmid_list.append(pmid)
             extracted.append((pmcid, pmid))
 
-        existing_pmcids, existing_pmids = fetch_existing_identifiers(pmcid_list, pmid_list)
+        existing_pmcids, existing_pmids = fetch_existing_identifiers(
+            pmcid_list, pmid_list)
 
         inserted = 0
         skipped = 0
@@ -1393,9 +1441,11 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 continue
             payload = build_article_payload(record)
             if GlobalConfig.DRYRUN:
-                print('[Dryrun] Prepared payload', json.dumps(payload, ensure_ascii=False))
+                print('[Dryrun] Prepared payload',
+                      json.dumps(payload, ensure_ascii=False))
                 if operations is not None:
-                    operations.append({'action': 'insert_ts_medpub', 'payload': payload})
+                    operations.append(
+                        {'action': 'insert_ts_medpub', 'payload': payload})
                 existing_pmcids.add(pmcid)
                 if pmid:
                     existing_pmids.add(pmid)
