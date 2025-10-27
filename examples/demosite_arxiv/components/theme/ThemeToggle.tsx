@@ -13,7 +13,9 @@ import {
 import { useTheme } from "./ThemeProvider";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { mode, setMode, availableModes } = useTheme();
+  const supportsLight = availableModes.includes("light");
+  const supportsDark = availableModes.includes("dark");
 
   return (
     <DropdownMenu>
@@ -25,13 +27,25 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")} className={theme === "light" ? "bg-accent" : ""}>
+        <DropdownMenuItem
+          disabled={!supportsLight}
+          onClick={() => supportsLight && setMode("light")}
+          className={mode === "light" ? "bg-accent" : ""}
+        >
           Light
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")} className={theme === "dark" ? "bg-accent" : ""}>
+        <DropdownMenuItem
+          disabled={!supportsDark}
+          onClick={() => supportsDark && setMode("dark")}
+          className={mode === "dark" ? "bg-accent" : ""}
+        >
           Dark
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")} className={theme === "system" ? "bg-accent" : ""}>
+        <DropdownMenuItem
+          disabled={!supportsDark}
+          onClick={() => supportsDark && setMode("system")}
+          className={mode === "system" ? "bg-accent" : ""}
+        >
           System
         </DropdownMenuItem>
       </DropdownMenuContent>

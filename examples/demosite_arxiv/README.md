@@ -36,6 +36,10 @@ Required environment variables:
 
 - `SEARCH_API_URL`: Search service API endpoint
 
+Optional:
+
+- `NEXT_PUBLIC_DEMOSITE_THEME`: Theme identifier, defaults to `default`
+
 ## Development
 
 ```bash
@@ -79,6 +83,7 @@ npm run start
 | Variable | Description | Required |
 |----------|-------------|----------|
 | SEARCH_API_URL | Search service API endpoint | Yes |
+| NEXT_PUBLIC_DEMOSITE_THEME | Theme identifier (`default` by default) | No |
 
 ## Project Structure
 

@@ -4,6 +4,10 @@
 
 @layer base {
   :root {
+    color-scheme: light;
+  }
+
+  :root[data-app-theme="default"][data-color-mode="light"] {
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -34,7 +38,7 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
-  .dark {
+  :root[data-app-theme="default"][data-color-mode="dark"] {
     --background: 0 0% 2%;
     --foreground: 0 0% 98%;
     --card: 0 0% 4%;
@@ -54,15 +58,17 @@
     --border: 0 0% 30%;
     --input: 0 0% 6%;
     --ring: 195 100% 50%;
-    --custom-border-color: 195 67% 84%; /* #BDE6F0 */
-    --custom-dark-text-color: 194 30% 38%; /* #427380 */
-    --sidebar-background: 163 14% 10%; /* #171E1C */
+    --radius: 0.75rem;
+    --sidebar-background: 163 14% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 220 13% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+    --custom-border-color: 195 67% 84%;
+    --custom-dark-text-color: 194 30% 38%;
   }
 }
 
@@ -71,7 +77,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-montserrat antialiased;
+    @apply bg-background text-foreground;
   }
   h1 {
     @apply font-nunito-sans text-5xl md:text-6xl font-bold tracking-tight leading-tight;
