@@ -1,0 +1,14 @@
+[Unit]
+Description=Commons Feed Worker
+After=network.target
+
+[Service]
+Type=simple
+User=leask
+WorkingDirectory=/data/II-Commons-dev_worker
+ExecStart=/usr/bin/python3 . -w feed
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
