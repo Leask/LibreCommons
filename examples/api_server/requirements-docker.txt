@@ -1,0 +1,11 @@
+fastapi
+google-cloud-discoveryengine
+google-genai
+https://github.com/huo-ju/light-embed/archive/063814ea685d36894dcaef510224ba77b45fd05c.tar.gz
+opencv-python
+pydantic
+python-dotenv
+python-multipart
+transformers==4.54.1
+uvicorn
+xformers==v0.0.29.post2
