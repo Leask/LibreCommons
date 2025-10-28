@@ -222,8 +222,10 @@ class ArxivPDFFetcher:
                     print(f'❌ Error handling {snapshot}: {message}')
                     if message == ERR_NO_CANDIDATE:
                         skipped += 1
+                        self._mark_origin_empty(meta)
                         continue
                     errors += 1
+                    self._mark_origin_empty(meta)
                     raise
 
         return FetchStats(processed, downloaded, skipped, errors)
@@ -301,6 +303,12 @@ class ArxivPDFFetcher:
         })
         if not GlobalConfig.DRYRUN:
             print(f'🔥 Inserted meta: {self._ds.snapshot(meta)}')
+
+    def _mark_origin_empty(self, meta: dict) -> None:
+        if GlobalConfig.DRYRUN:
+            self._record_operation('mark_origin_empty', meta)
+            return
+        self._ds.update_by_id(meta['id'], {'origin_storage_id': ''})
 
     def _normalized_versions(self, versions: List[str]) -> List[str]:
         normalized: List[str] = []

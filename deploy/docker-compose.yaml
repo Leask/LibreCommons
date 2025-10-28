@@ -20,8 +20,8 @@ services:
       - demosite_arxiv
     command: [ "caddy", "run", "--config", "/etc/caddy/Caddyfile.json" ]
     ports:
-      - "80:80"
-      - "443:443"
+      - "8780:80"
+      # - "443:443"
     volumes:
       - ./caddy/Caddyfile.json:/etc/caddy/Caddyfile.json:ro
     restart: unless-stopped
@@ -39,7 +39,9 @@ services:
     restart: unless-stopped
 
   model_server:
-    image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-model-server:${GIT_HASH}
+    build:
+      context: ../examples/model_server
+      dockerfile: Dockerfile
     container_name: model_server
     depends_on:
       - text_embeddings
