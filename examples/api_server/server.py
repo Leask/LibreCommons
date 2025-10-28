@@ -5,6 +5,7 @@ import signal
 import os
 import asyncio
 import json
+import multiprocessing
 import handler
 from uuid import uuid4
 from handler import (
@@ -1278,6 +1279,11 @@ if __name__ == "__main__":
         "ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
     warnings.filterwarnings(
         "ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
+
+    try:
+        multiprocessing.set_start_method("fork")
+    except RuntimeError:
+        pass
 
     port = int(os.getenv("API_SERVER_PORT", 8080))
     mcp_port = int(os.getenv("API_MCP_SERVER_PORT", port + 1))
