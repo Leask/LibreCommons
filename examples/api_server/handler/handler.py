@@ -1,18 +1,18 @@
-import aiohttp
 import asyncio
 import functools
 import nltk
 import os
 import time
+import aiohttp
 
 from .db import execute_query
 from .shared import (
     IMAGE_TABLE_NAME,
     MAX_DISTANCE,
     MAX_SCORE,
-    SELF_HOST_MODEL_SERVER_URL_BASE,
     image_encode_sig_from_file,
 )
+from . import model_services
 
 ARXIV_QUERY_DIMENSION = 256
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
@@ -52,17 +52,11 @@ def timeit(func):
 
 @timeit
 async def refine_query(query: str) -> dict:
-    headers = {"Content-Type": "application/json"}
-    data = {
-        "query": query
-    }
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/refine_query", json=data, headers=headers) as response:
-            if response.status == 200:
-                return await response.json()
-            else:
-                print("Error:", response.status, await response.text())
-                return {}  # Return empty dict on error
+    try:
+        return await model_services.refine_query(query)
+    except Exception as exc:
+        print("Error refining query:", exc)
+        return {}
 
 
 async def text_encode(input: list, is_arxiv=False) -> list:
@@ -82,36 +76,24 @@ async def text_encode(input: list, is_arxiv=False) -> list:
                     print("Error:", response.status, await response.text())
                     return []
     else:
-        print("> Using self-hosted model server for text encoding...")
-        data = {
-            "queries": input,
-            "prompt_name": "query"
-        }
-        async with aiohttp.ClientSession() as session:
-            async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/embedding", json=data, headers=headers) as response:
-                if response.status == 200:
-                    result = await response.json()
-                    if is_arxiv:
-                        for i in range(len(result)):
-                            result[i] = result[i][:ARXIV_QUERY_DIMENSION]
-                    return result
-                else:
-                    print("Error:", response.status, await response.text())
-                    return []
+        print("> Using local model service for text encoding...")
+        try:
+            result = await model_services.encode_text_embeddings(input)
+            if is_arxiv:
+                for i in range(len(result)):
+                    result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+            return result
+        except Exception as exc:
+            print("Error:", exc)
+            return []
 
 
 async def text_encode_sig(input: list) -> list:
-    headers = {"Content-Type": "application/json"}
-    data = {
-        "queries": input,
-    }
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/siglip2/encode_text", json=data, headers=headers) as response:
-            if response.status == 200:
-                return await response.json()
-            else:
-                print("Error:", response.status, await response.text())
-                return []
+    try:
+        return await model_services.encode_siglip_text(input)
+    except Exception as exc:
+        print("Error:", exc)
+        return []
 
 
 @timeit
@@ -223,19 +205,11 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
 
 @timeit
 async def rerank(query, documents):  # max_results is not used, keep for future use
-    headers = {"Content-Type": "application/json"}
-    data = {
-        "query": query,
-        "documents": documents
-    }
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/rerank", json=data, headers=headers) as response:
-            if response.status == 200:
-                return await response.json()
-            else:
-                print("Error:", response.status, await response.text())
-                # Return a list of zeros with the same length as documents on error
-                return [0] * len(documents)
+    try:
+        return await model_services.rerank_documents(query, documents)
+    except Exception as exc:
+        print("Error:", exc)
+        return [0] * len(documents)
 
 
 def chunk_by_sentence(document):
@@ -248,7 +222,6 @@ __all__ = [
     "IMAGE_TABLE_NAME",
     "MAX_DISTANCE",
     "MAX_SCORE",
-    "SELF_HOST_MODEL_SERVER_URL_BASE",
     "TEI_API",
     "chunk_by_sentence",
     "image_encode_sig_from_file",

@@ -1,13 +1,12 @@
 # Retrieval API Server
 
-This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for efficient similarity search and connects to a separate model server for generating embeddings. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
+This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for efficient similarity search and now bundles the embedding, query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
 
 ## Features
 
 *   Text-based search for relevant documents and images.
 *   Configurable search options (e.g., reranking).
 *   Integration with PostgreSQL, utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for vector storage and search.
-*   Requires connection to a separate Model Server for generating embeddings.
 *   Built with Python and FastAPI, providing interactive API documentation (Swagger UI and ReDoc).
 *   Includes a Dockerfile for easy containerization and deployment.
 *   Provides an integrated MCP server exposing the search functionality.
@@ -16,7 +15,6 @@ This project provides a FastAPI-based API server for retrieving documents and re
 
 *   Python 3.12+
 *   Access to a PostgreSQL database instance with the `VectorChord` and `pg_search` extensions enabled/installed.
-*   Access to a running Model Server (URL specified in configuration).
 *   (Optional) Docker for containerized deployment.
 
 ## Installation
@@ -54,11 +52,12 @@ The server is configured using environment variables. A template file `.env.exam
     POSTGRES_PASSWORD="your_postgres_password"
     POSTGRES_DB="your_database_name"
 
-    # URL of the Model Server (for embeddings)
-    MODEL_SERVER_URL_BASE="http://your_model_server_host:port"
-
     # Optional NLTK Proxy (if needed for downloading NLTK data behind a proxy)
     NLTK_PROXY="http://your_proxy_host:port"
+
+    # Optional: override reranker or force CPU execution (mirrors former model_server flags)
+    # USE_RERANK="google_api"  # valid: google_api, jina_api, local, none
+    # CPU_ONLY="false"
 
     # Port for the API Server
     API_SERVER_PORT=8080

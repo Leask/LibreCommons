@@ -3,15 +3,14 @@ import re
 import unicodedata
 from collections.abc import Mapping
 
-import aiohttp
 import httpx
 
-from fastapi import UploadFile
 from a2a.server.agent_execution import RequestContext
+from fastapi import UploadFile
+
+from . import model_services
 
 # Shared constants
-SELF_HOST_MODEL_SERVER_URL_BASE = os.getenv(
-    "MODEL_SERVER_URL_BASE", "http://localhost:8003")
 MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10
@@ -22,24 +21,19 @@ IMAGE_TABLE_NAME = "is_pd12m"
 
 async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
     """
-    Encodes an uploaded image file using the siglip2/encode_image endpoint.
+    Encodes an uploaded image file using the local SigLIP2 image encoder.
     Returns a List[List[float]].
     """
-    form_data = aiohttp.FormData()
-    form_data.add_field(
-        'files',
-        await uploaded_file.read(),
-        filename=uploaded_file.filename,
-        content_type=uploaded_file.content_type
-    )
+    file_content = await uploaded_file.read()
     # Reset file pointer in case it is reused elsewhere
     await uploaded_file.seek(0)
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{SELF_HOST_MODEL_SERVER_URL_BASE}/siglip2/encode_image", data=form_data) as response:
-            if response.status == 200:
-                return await response.json()
-            print(f"Error encoding image {uploaded_file.filename}: {response.status} {await response.text()}")
-    return []
+    try:
+        return await model_services.encode_siglip_image(
+            [(uploaded_file.filename or "uploaded_file", file_content)]
+        )
+    except Exception as exc:
+        print(f"Error encoding image {uploaded_file.filename}: {exc}")
+        return []
 
 
 def unaccent(text: str) -> str:
@@ -149,7 +143,6 @@ async def download(url: str, timeout: float = 30.0) -> str:
 
 
 __all__ = [
-    "SELF_HOST_MODEL_SERVER_URL_BASE",
     "MAX_DISTANCE",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
