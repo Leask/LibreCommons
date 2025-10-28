@@ -8,7 +8,7 @@ import httpx
 from a2a.server.agent_execution import RequestContext
 from fastapi import UploadFile
 
-from . import model_services
+from . import models
 
 # Shared constants
 MAX_DISTANCE = 2
@@ -28,7 +28,7 @@ async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
     # Reset file pointer in case it is reused elsewhere
     await uploaded_file.seek(0)
     try:
-        return await model_services.encode_siglip_image(
+        return await models.encode_siglip_image(
             [(uploaded_file.filename or "uploaded_file", file_content)]
         )
     except Exception as exc:

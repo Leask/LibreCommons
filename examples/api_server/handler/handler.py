@@ -12,7 +12,7 @@ from .shared import (
     MAX_SCORE,
     image_encode_sig_from_file,
 )
-from . import model_services
+from . import models
 
 ARXIV_QUERY_DIMENSION = 256
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
@@ -53,7 +53,7 @@ def timeit(func):
 @timeit
 async def refine_query(query: str) -> dict:
     try:
-        return await model_services.refine_query(query)
+        return await models.refine_query(query)
     except Exception as exc:
         print("Error refining query:", exc)
         return {}
@@ -78,7 +78,7 @@ async def text_encode(input: list, is_arxiv=False) -> list:
     else:
         print("> Using local model service for text encoding...")
         try:
-            result = await model_services.encode_text_embeddings(input)
+            result = await models.encode_text_embeddings(input)
             if is_arxiv:
                 for i in range(len(result)):
                     result[i] = result[i][:ARXIV_QUERY_DIMENSION]
@@ -90,7 +90,7 @@ async def text_encode(input: list, is_arxiv=False) -> list:
 
 async def text_encode_sig(input: list) -> list:
     try:
-        return await model_services.encode_siglip_text(input)
+        return await models.encode_siglip_text(input)
     except Exception as exc:
         print("Error:", exc)
         return []
@@ -206,7 +206,7 @@ async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
 @timeit
 async def rerank(query, documents):  # max_results is not used, keep for future use
     try:
-        return await model_services.rerank_documents(query, documents)
+        return await models.rerank_documents(query, documents)
     except Exception as exc:
         print("Error:", exc)
         return [0] * len(documents)
