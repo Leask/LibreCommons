@@ -1,13 +1,43 @@
-import traceback
-import warnings
-import uvicorn
-import signal
-import os
 import asyncio
 import json
-import multiprocessing
-import handler
+import os
+import signal
+import traceback
+import warnings
+from multiprocessing import Process
+from typing import Any, Dict, Iterable, List, Optional, Union
 from uuid import uuid4
+
+import uvicorn
+from dotenv import load_dotenv
+from contextlib import asynccontextmanager
+
+
+def _configure_warning_filters() -> None:
+    warnings.filterwarnings(
+        "ignore",
+        message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*",
+        category=DeprecationWarning,
+        append=False,
+    )
+    warnings.filterwarnings(
+        "ignore",
+        category=DeprecationWarning,
+        module=r"websockets\.legacy.*",
+        append=False,
+    )
+    warnings.filterwarnings(
+        "ignore",
+        category=DeprecationWarning,
+        module=r"uvicorn\.protocols\.websockets\.websockets_impl",
+        append=False,
+    )
+
+
+load_dotenv()
+_configure_warning_filters()
+
+import handler
 from handler import (
     # query_wikipedia as _query_wikipedia,
     # query_image as _query_image,
@@ -25,48 +55,35 @@ from handler import (
     ArxivAgentExecutor,
     PubMedAgentExecutor,
 )
+from auth import AuthLevel, AuthManager, setup_auth
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
-from typing import Any
-from typing import List, Union, Dict
-from pydantic import ConfigDict
-from pydantic import BaseModel
-from multiprocessing import Process
-# type: ignore[import-untyped]
-from fastmcp import FastMCP
-from fastapi.responses import PlainTextResponse, JSONResponse
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response, Request
-from contextlib import asynccontextmanager
-from a2a.utils.constants import DEFAULT_RPC_URL
-from a2a.types import (
-    AgentCapabilities,
-    AgentCard,
-    AgentSkill,
-    HTTPAuthSecurityScheme,
-    SecurityScheme,
-)
-from a2a.utils.constants import DEFAULT_RPC_URL
-from a2a.server.tasks import InMemoryTaskStore
-from a2a.server.request_handlers import DefaultRequestHandler
-from a2a.server.apps import A2AStarletteApplication
-from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Response
-from fastapi.responses import PlainTextResponse, JSONResponse
-from fastmcp import FastMCP
-# type: ignore[import-untyped]
-from handler import ArxivAgentExecutor, PubMedAgentExecutor
-from multiprocessing import Process
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from typing import Any, Dict, List, Union, Optional
-
-from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
-from auth.usage import UsageLimitExceeded, record_search_usage
 from auth.gemini import GeminiTokenBypassMiddleware
 from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from auth import AuthLevel, AuthManager, setup_auth
+from auth.usage import UsageLimitExceeded, record_search_usage
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore",
+        message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*",
+        category=DeprecationWarning,
+    )
+    from a2a.server.apps import A2AStarletteApplication
+    from a2a.server.request_handlers import DefaultRequestHandler
+    from a2a.server.tasks import InMemoryTaskStore
+    from a2a.types import (
+        AgentCapabilities,
+        AgentCard,
+        AgentSkill,
+        HTTPAuthSecurityScheme,
+        SecurityScheme,
+    )
+    from a2a.utils.constants import DEFAULT_RPC_URL
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastmcp import FastMCP
+from handler import ArxivAgentExecutor, PubMedAgentExecutor
+from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
-from dotenv import load_dotenv
-load_dotenv()
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
 
@@ -1267,8 +1284,186 @@ pubmed_mcp_app.add_api_route(
     name="get_pubmed_markdown",
 )
 
-pubmed_mcp_server = FastMCP.from_fastapi(
-    pubmed_mcp_app)  # , auth=pubmed_mcp_auth_provider
+pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app)
+
+
+def run_arxiv_mcp_server(mcp_port: int) -> None:
+    _configure_warning_filters()
+    print(f"Starting arXiv MCP server on port {mcp_port}...")
+    app = mcp_server.http_app()
+    mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+    app.add_middleware(
+        GeminiTokenBypassMiddleware,
+        allowed_path_prefixes=[mcp_path],
+        allowed_methods={"POST"},
+        env_override="GEMINI_BYPASS_MCP_PATHS",
+    )
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=mcp_port,
+        timeout_keep_alive=180,
+        timeout_graceful_shutdown=180,
+    )
+
+
+def run_pubmed_mcp_server(pubmed_mcp_port: int) -> None:
+    _configure_warning_filters()
+    print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
+    app = pubmed_mcp_server.http_app()
+    pubmed_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+    app.add_middleware(
+        GeminiTokenBypassMiddleware,
+        allowed_path_prefixes=[pubmed_path],
+        allowed_methods={"POST"},
+        env_override="GEMINI_BYPASS_PUBMED_MCP_PATHS",
+    )
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=pubmed_mcp_port,
+        timeout_keep_alive=180,
+        timeout_graceful_shutdown=180,
+    )
+
+
+def run_arxiv_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
+    _configure_warning_filters()
+    print(f"Starting arXiv A2A server on port {a2a_port}...")
+    security_schemes, security = build_a2a_security()
+    skill = AgentSkill(
+        id="arxiv_query_skill",
+        name="Arxiv query skill",
+        description="""
+This skill will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
+
+Any questions about arXiv, papers, research, etc. Please directly pass to this skill.
+        """.strip(),
+        tags=["arxiv", "papers", "chat"],
+        examples=[
+            "What is the latest paper on CUDA?"
+        ],
+        input_modes=["text/plain"],
+    )
+    public_agent_card = AgentCard(
+        name="Arxiv query agent",
+        description="""
+This agent will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
+
+Any questions about arXiv, papers, research, etc. Please directly pass to this agent.
+        """.strip(),
+        url=a2a_card_url,
+        version="1.0.0",
+        default_input_modes=["text/plain", "application/json"],
+        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        capabilities=AgentCapabilities(streaming=True),
+        skills=[skill],
+        securitySchemes=security_schemes,
+        security=security,
+        supports_authenticated_extended_card=False,
+    )
+    request_handler = DefaultRequestHandler(
+        agent_executor=ArxivAgentExecutor(),
+        task_store=InMemoryTaskStore(),
+    )
+    server = A2AStarletteApplication(
+        agent_card=public_agent_card,
+        http_handler=request_handler,
+    )
+    app = server.build()
+    _install_replay_logging(app, "A2A-ARXIV")
+    app.add_middleware(
+        A2ABearerAuthMiddleware,
+        rpc_path=DEFAULT_RPC_URL,
+        guard_disabled=auth_manager.settings.guard_disabled,
+        auth_manager=auth_manager,
+    )
+    app.add_middleware(
+        GeminiTokenBypassMiddleware,
+        allowed_path_prefixes=[DEFAULT_RPC_URL],
+        allowed_methods={"POST"},
+        env_override="GEMINI_BYPASS_A2A_PATHS",
+    )
+    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=a2a_port,
+        timeout_keep_alive=180,
+        timeout_graceful_shutdown=180,
+    )
+
+
+def run_pubmed_a2a_server(pubmed_a2a_port: int, pubmed_a2a_card_url: str) -> None:
+    _configure_warning_filters()
+    print(f"Starting PubMed A2A server on port {pubmed_a2a_port}...")
+    security_schemes, security = build_a2a_security()
+    skill = AgentSkill(
+        id="pubmed_query_skill",
+        name="PubMed query skill",
+        description="""
+This skill helps you search PubMed articles, retrieve PubMed metadata, fetch article markdown summaries, and answer research questions related to biomedical literature.
+
+Any PubMed, biomedical, or clinical literature questions should be routed to this skill.
+        """.strip(),
+        tags=["pubmed", "papers", "biomedical"],
+        examples=["Find recent studies discussing GLP-1 agonists"],
+        input_modes=["text/plain"],
+    )
+    public_agent_card = AgentCard(
+        name="PubMed query agent",
+        description="""
+This agent helps you query PubMed, retrieve article metadata, access PubMed article markdown, and summarize biomedical research topics.
+
+Any PubMed or biomedical literature requests should be routed to this agent.
+        """.strip(),
+        url=pubmed_a2a_card_url,
+        version="1.0.0",
+        default_input_modes=["text/plain", "application/json"],
+        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        capabilities=AgentCapabilities(streaming=True),
+        skills=[skill],
+        securitySchemes=security_schemes,
+        security=security,
+        supports_authenticated_extended_card=False,
+    )
+    request_handler = DefaultRequestHandler(
+        agent_executor=PubMedAgentExecutor(),
+        task_store=InMemoryTaskStore(),
+    )
+    server = A2AStarletteApplication(
+        agent_card=public_agent_card,
+        http_handler=request_handler,
+    )
+    app = server.build()
+    _install_replay_logging(app, "A2A-PUBMED")
+    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
+    app.add_middleware(
+        A2ABearerAuthMiddleware,
+        rpc_path=DEFAULT_RPC_URL,
+        guard_disabled=auth_manager.settings.guard_disabled,
+        auth_manager=auth_manager,
+    )
+    app.add_middleware(
+        GeminiTokenBypassMiddleware,
+        allowed_path_prefixes=[DEFAULT_RPC_URL],
+        allowed_methods={"POST"},
+        env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
+    )
+    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=pubmed_a2a_port,
+        timeout_keep_alive=180,
+        timeout_graceful_shutdown=180,
+    )
+
+
+def run_uvicorn_server(port: int) -> None:
+    _configure_warning_filters()
+    print(f"Starting Uvicorn server on port {port}...")
+    uvicorn.run(app, host="0.0.0.0", port=port)
 
 
 if __name__ == "__main__":
@@ -1281,11 +1476,6 @@ if __name__ == "__main__":
         "ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
     warnings.filterwarnings(
         "ignore", message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*", category=DeprecationWarning)
-
-    try:
-        multiprocessing.set_start_method("fork")
-    except RuntimeError:
-        pass
 
     port = int(os.getenv("API_SERVER_PORT", 8080))
     mcp_port = int(os.getenv("API_MCP_SERVER_PORT", port + 1))
@@ -1300,195 +1490,11 @@ if __name__ == "__main__":
     # for local testing
     # a2a_card_url = f'http://localhost:{a2a_port}/'
 
-    def run_arxiv_mcp_server():
-        print(f"Starting arXiv MCP server on port {mcp_port}...")
-        app = mcp_server.http_app()
-        mcp_path = getattr(app.state, "path",
-                           DEFAULT_RPC_URL) or DEFAULT_RPC_URL
-        app.add_middleware(
-            GeminiTokenBypassMiddleware,
-            allowed_path_prefixes=[mcp_path],
-            allowed_methods={"POST"},
-            env_override="GEMINI_BYPASS_MCP_PATHS",
-        )
-        uvicorn.run(
-            app,
-            host='0.0.0.0',
-            port=mcp_port,
-            timeout_keep_alive=180,
-            timeout_graceful_shutdown=180,
-        )
-
-    def run_pubmed_mcp_server():
-        print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
-        app = pubmed_mcp_server.http_app()
-        pubmed_path = getattr(
-            app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
-        app.add_middleware(
-            GeminiTokenBypassMiddleware,
-            allowed_path_prefixes=[pubmed_path],
-            allowed_methods={"POST"},
-            env_override="GEMINI_BYPASS_PUBMED_MCP_PATHS",
-        )
-        uvicorn.run(
-            app,
-            host='0.0.0.0',
-            port=pubmed_mcp_port,
-            timeout_keep_alive=180,
-            timeout_graceful_shutdown=180,
-        )
-
-    def run_arxiv_a2a_server():
-        print(f"Starting arXiv A2A server on port {a2a_port}...")
-        # --8<-- [start:AgentSkill]
-        skill = AgentSkill(
-            id='arxiv_query_skill',
-            name='Arxiv query skill',
-            description="""
-This skill will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
-
-Any questions about arXiv, papers, research, etc. Please directly pass to this skill.
-            """.strip(),
-            tags=['arxiv', 'papers', 'chat'],
-            examples=[
-                "What is the latest paper on CUDA?"
-            ],
-            input_modes=['text/plain'],
-        )
-        # --8<-- [end:AgentSkill]
-        # --8<-- [start:AgentCard]
-        # This will be the public-facing agent card
-        security_schemes, security = build_a2a_security()
-        public_agent_card = AgentCard(
-            name='Arxiv query agent',
-            description="""
-This agent will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
-
-Any questions about arXiv, papers, research, etc. Please directly pass to this agent.
-            """.strip(),
-            url=a2a_card_url,
-            version='1.0.0',
-            default_input_modes=['text/plain', 'application/json'],
-            default_output_modes=['text/plain',
-                                  'application/json', 'text/markdown'],
-            capabilities=AgentCapabilities(streaming=True),
-            skills=[skill],
-            securitySchemes=security_schemes,
-            security=security,
-            # Only the basic skill for the public card:
-            supports_authenticated_extended_card=False,
-        )
-        # --8<-- [end:AgentCard]
-        request_handler = DefaultRequestHandler(
-            agent_executor=ArxivAgentExecutor(),
-            task_store=InMemoryTaskStore(),
-        )
-        server = A2AStarletteApplication(
-            agent_card=public_agent_card,
-            http_handler=request_handler,
-        )
-        # 增加超时配置以支持长时间操作
-        app = server.build()
-        _install_replay_logging(app, "A2A-ARXIV")
-        app.add_middleware(
-            A2ABearerAuthMiddleware,
-            rpc_path=DEFAULT_RPC_URL,
-            guard_disabled=auth_manager.settings.guard_disabled,
-            auth_manager=auth_manager,
-        )
-        app.add_middleware(
-            GeminiTokenBypassMiddleware,
-            allowed_path_prefixes=[DEFAULT_RPC_URL],
-            allowed_methods={"POST"},
-            env_override="GEMINI_BYPASS_A2A_PATHS",
-        )
-        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-
-        uvicorn.run(
-            app,
-            host='0.0.0.0',
-            port=a2a_port,
-            timeout_keep_alive=180,  # 保持连接超时3分钟
-            timeout_graceful_shutdown=180,  # 优雅关闭超时3分钟
-        )
-
-    def run_pubmed_a2a_server():
-        print(f"Starting PubMed A2A server on port {pubmed_a2a_port}...")
-        skill = AgentSkill(
-            id='pubmed_query_skill',
-            name='PubMed query skill',
-            description="""
-This skill helps you search PubMed articles, retrieve PubMed metadata, fetch article markdown summaries, and answer research questions related to biomedical literature.
-
-Any PubMed, biomedical, or clinical literature questions should be routed to this skill.
-            """.strip(),
-            tags=['pubmed', 'papers', 'biomedical'],
-            examples=[
-                "Find recent studies discussing GLP-1 agonists"
-            ],
-            input_modes=['text/plain'],
-        )
-        security_schemes, security = build_a2a_security()
-        public_agent_card = AgentCard(
-            name='PubMed query agent',
-            description="""
-This agent helps you query PubMed, retrieve article metadata, access PubMed article markdown, and summarize biomedical research topics.
-
-Any PubMed or biomedical literature requests should be routed to this agent.
-            """.strip(),
-            url=pubmed_a2a_card_url,
-            version='1.0.0',
-            default_input_modes=['text/plain', 'application/json'],
-            default_output_modes=['text/plain',
-                                  'application/json', 'text/markdown'],
-            capabilities=AgentCapabilities(streaming=True),
-            skills=[skill],
-            securitySchemes=security_schemes,
-            security=security,
-            supports_authenticated_extended_card=False,
-        )
-        request_handler = DefaultRequestHandler(
-            agent_executor=PubMedAgentExecutor(),
-            task_store=InMemoryTaskStore(),
-        )
-        server = A2AStarletteApplication(
-            agent_card=public_agent_card,
-            http_handler=request_handler,
-        )
-        app = server.build()
-        _install_replay_logging(app, "A2A-PUBMED")
-        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-        app.add_middleware(
-            A2ABearerAuthMiddleware,
-            rpc_path=DEFAULT_RPC_URL,
-            guard_disabled=auth_manager.settings.guard_disabled,
-            auth_manager=auth_manager,
-        )
-        app.add_middleware(
-            GeminiTokenBypassMiddleware,
-            allowed_path_prefixes=[DEFAULT_RPC_URL],
-            allowed_methods={"POST"},
-            env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
-        )
-        app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-        uvicorn.run(
-            app,
-            host='0.0.0.0',
-            port=pubmed_a2a_port,
-            timeout_keep_alive=180,
-            timeout_graceful_shutdown=180,
-        )
-
-    def run_uvicorn_server():
-        print(f"Starting Uvicorn server on port {port}...")
-        uvicorn.run(app, host="0.0.0.0", port=port)
-
-# Create separate processes for MCP server and Uvicorn server
-    arxiv_mcp_process = Process(target=run_arxiv_mcp_server)
-    pubmed_mcp_process = Process(target=run_pubmed_mcp_server)
-    uvicorn_process = Process(target=run_uvicorn_server)
-    arxiv_a2a_process = Process(target=run_arxiv_a2a_server)
-    pubmed_a2a_process = Process(target=run_pubmed_a2a_server)
+    arxiv_mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
+    pubmed_mcp_process = Process(target=run_pubmed_mcp_server, args=(pubmed_mcp_port,))
+    uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
+    arxiv_a2a_process = Process(target=run_arxiv_a2a_server, args=(a2a_port, a2a_card_url))
+    pubmed_a2a_process = Process(target=run_pubmed_a2a_server, args=(pubmed_a2a_port, pubmed_a2a_card_url))
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
