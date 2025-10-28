@@ -1279,6 +1279,8 @@ if __name__ == "__main__":
         "ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
     warnings.filterwarnings(
         "ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
+    warnings.filterwarnings(
+        "ignore", message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*", category=DeprecationWarning)
 
     try:
         multiprocessing.set_start_method("fork")
