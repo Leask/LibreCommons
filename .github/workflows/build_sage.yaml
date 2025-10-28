@@ -1,4 +1,4 @@
-name: Build and Push ii-commons(theme: sage) Images
+name: Build and Push ii-commons(sage theme) Images
 
 on:
   workflow_dispatch: {}
@@ -48,7 +48,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build & Push frontend image (theme: sage)
+      - name: Build & Push frontend image (sage theme)
         if: matrix.name == 'frontend'
         env:
           NEXT_PUBLIC_DEMOSITE_THEME: sage
