@@ -14,24 +14,23 @@ services:
     security_opt:
       - seccomp=unconfined
       - apparmor=unconfined
-
-  model_server:
-    build:
-      context: model_server
-      dockerfile: Dockerfile
-    container_name: model_server
-    ports:
-      - "8003:8003"
-    env_file:
-      - .env
-    environment:
-      - CPU_ONLY=true
-    restart: unless-stopped
-    volumes:
-      - ./model_server/hf_cache:/cache/huggingface # Mount host cache directory to container
-    security_opt:
-      - seccomp=unconfined
-      - apparmor=unconfined
+  # model_server:
+  #   build:
+  #     context: model_server
+  #     dockerfile: Dockerfile
+  #   container_name: model_server
+  #   ports:
+  #     - "8003:8003"
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     - CPU_ONLY=true
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./model_server/hf_cache:/cache/huggingface # Mount host cache directory to container
+  #   security_opt:
+  #     - seccomp=unconfined
+  #     - apparmor=unconfined
   # api_server:
   #   build:
   #     context: api_server
