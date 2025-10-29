@@ -74,7 +74,7 @@ The server is configured using environment variables. A template file `.env.exam
     API_PUBMED_A2A_CARD_URL=
     ```
 
-    The server automatically uses GPU acceleration when `torch.cuda.is_available()` (or Apple's Metal backend) and falls back to optimized CPU execution when no accelerator is detected—no additional configuration is required.
+    If `TEI_API` is set, all text embeddings are fetched from the configured service. When it is unset or blank, the server falls back to local embeddings—first attempting `light_embed` and then Hugging Face transformers. During local initialization the server tries CUDA, then Apple Metal (MPS), and finally CPU so GPU‑equipped hosts are utilized automatically, falling back to CPU only if required.
 
 ### PostgreSQL Cluster Usage
 

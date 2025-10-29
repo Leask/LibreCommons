@@ -209,33 +209,79 @@ def _ensure_initialized() -> None:
         if _STATE.initialized:
             return
 
-        use_memory_efficient_attention = True
+        tei_api = (os.getenv("TEI_API") or "").strip()
+
+        device_candidates: List[Tuple[str, torch.device, bool]] = []
         if torch.cuda.is_available():
-            device = torch.device("cuda")
-        elif torch.backends.mps.is_available():
-            device = torch.device("mps")
-        else:
-            device = torch.device("cpu")
-            use_memory_efficient_attention = False
+            device_candidates.append(("cuda", torch.device("cuda"), True))
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            device_candidates.append(("mps", torch.device("mps"), True))
+        device_candidates.append(("cpu", torch.device("cpu"), False))
 
-        _STATE.device = device
-        cpu_only = device.type == "cpu"
+        embedding_model: Optional[object] = None
+        embedding_tokenizer: Optional[AutoTokenizer] = None
+        embedding_device: Optional[torch.device] = None
 
-        if cpu_only:
-            _STATE.embedding_model = TextEmbedding(EMBEDDING_MODEL_NAME)
-            _STATE.embedding_model_tokenizer = None
+        def _preferred_device() -> torch.device:
+            for _, candidate, _ in device_candidates:
+                if candidate.type != "cpu":
+                    return candidate
+            return torch.device("cpu")
+
+        if not tei_api:
+            text_embed_errors: List[Tuple[str, Exception]] = []
+            for name, candidate, _ in device_candidates:
+                try:
+                    kwargs = {}
+                    if candidate.type != "cpu":
+                        kwargs["device"] = candidate.type
+                    embedding_model = TextEmbedding(EMBEDDING_MODEL_NAME, **kwargs)
+                    embedding_tokenizer = None
+                    embedding_device = candidate
+                    break
+                except Exception as exc:
+                    text_embed_errors.append((name, exc))
+
+            if embedding_model is None:
+                for name, exc in text_embed_errors:
+                    print(
+                        f"Warning: failed to initialize light_embed on device '{name}': {exc}",
+                        flush=True,
+                    )
+                for name, candidate, use_mem_eff in device_candidates:
+                    try:
+                        tokenizer = AutoTokenizer.from_pretrained(EMBEDDING_MODEL_NAME)
+                        model = AutoModel.from_pretrained(
+                            EMBEDDING_MODEL_NAME,
+                            add_pooling_layer=False,
+                            trust_remote_code=True,
+                            use_memory_efficient_attention=use_mem_eff,
+                        )
+                        model.to(candidate)
+                        model.eval()
+                        embedding_model = model
+                        embedding_tokenizer = tokenizer
+                        embedding_device = candidate
+                        break
+                    except Exception as exc:
+                        print(
+                            f"Warning: failed to initialize transformers embedding on device '{name}': {exc}",
+                            flush=True,
+                        )
+            if embedding_model is None:
+                raise RuntimeError(
+                    "Failed to initialize any local embedding model. "
+                    "Ensure required model weights are available or configure TEI_API."
+                )
         else:
-            tokenizer = AutoTokenizer.from_pretrained(EMBEDDING_MODEL_NAME)
-            model = AutoModel.from_pretrained(
-                EMBEDDING_MODEL_NAME,
-                add_pooling_layer=False,
-                trust_remote_code=True,
-                use_memory_efficient_attention=use_memory_efficient_attention,
-            )
-            model.to(device)
-            model.eval()
-            _STATE.embedding_model_tokenizer = tokenizer
-            _STATE.embedding_model = model
+            embedding_model = None
+            embedding_tokenizer = None
+            embedding_device = _preferred_device()
+
+        state_device = embedding_device or _preferred_device()
+        _STATE.device = state_device
+        _STATE.embedding_model = embedding_model
+        _STATE.embedding_model_tokenizer = embedding_tokenizer
 
         use_rerank = os.getenv("USE_RERANK", "google_api").lower()
         if use_rerank in ("", "google", "google_api"):
@@ -256,7 +302,7 @@ def _ensure_initialized() -> None:
             _STATE.rerank_mode = "google_api"
             _init_google_rerank_client()
 
-        siglip_model = AutoModel.from_pretrained(SIGLIP_MODEL_NAME).to(device)
+        siglip_model = AutoModel.from_pretrained(SIGLIP_MODEL_NAME).to(state_device)
         siglip_processor = AutoProcessor.from_pretrained(SIGLIP_MODEL_NAME)
         siglip_tokenizer = AutoTokenizer.from_pretrained(SIGLIP_MODEL_NAME)
 
