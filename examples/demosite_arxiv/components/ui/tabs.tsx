@@ -39,13 +39,13 @@ const TabsList = React.forwardRef<
     <TabsPrimitive.List
       ref={listRef}
       className={cn(
-        "relative inline-flex h-9 items-center justify-center rounded-md border border-[hsl(var(--custom-border-color)/0.35)] bg-[hsl(var(--custom-border-color)/0.12)] p-1",
+        "relative inline-flex h-9 items-center justify-center rounded-md border border-brand-border-strong/35 bg-brand-surface-primary/20 p-1",
         className
       )}
       {...props}
     >
       <div
-        className="absolute h-[calc(100%-0.5rem)] rounded-sm border border-[hsl(var(--custom-border-color)/0.35)] bg-[hsl(var(--custom-border-color))] shadow-sm transition-all duration-300 ease-in-out"
+        className="absolute h-[calc(100%-0.5rem)] rounded-sm border border-brand-border-strong/45 bg-brand-accent shadow-sm transition-all duration-300 ease-in-out"
         style={indicatorStyle}
       />
       {React.Children.map(children, (child) => {
@@ -80,7 +80,7 @@ const TabsTrigger = React.forwardRef<
       ref={triggerRef}
       onClick={handleClick}
       className={cn(
-        "relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1 text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-[hsl(var(--custom-dark-text-color))]",
+        "relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1 text-sm font-medium text-brand-muted-foreground ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
         className
       )}
       {...props}

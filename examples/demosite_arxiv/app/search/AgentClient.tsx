@@ -45,6 +45,7 @@ import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api';
+import { useTheme } from '@/components/theme/ThemeProvider';
 import {
   LLM_KEYS_STORAGE_KEY,
   normalizeLlmKeyStore,
@@ -326,8 +327,8 @@ const MessageList = observer(function MessageList({
     <div className="px-4 space-y-4">
       { showLoadingBanner && (
         <div className="flex justify-center pt-2">
-          <div className="flex items-center gap-2 rounded-full bg-[hsl(var(--custom-border-color))]/10 px-3 py-1 text-xs text-foreground">
-            <div className="h-2 w-2 rounded-full bg-[hsl(var(--custom-border-color))]/70 animate-ping" />
+          <div className="flex items-center gap-2 rounded-full bg-brand-accent/10 px-3 py-1 text-xs text-foreground">
+            <div className="h-2 w-2 rounded-full bg-brand-accent/70 animate-ping" />
             <span>Refreshing conversation…</span>
           </div>
         </div>
@@ -387,15 +388,15 @@ const MessageList = observer(function MessageList({
                 ? (
                   <div className="flex items-center gap-2">
                     <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-[hsl(var(--custom-border-color))] rounded-full animate-bounce" />
-                      <div className="w-2 h-2 bg-[hsl(var(--custom-border-color))] rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
-                      <div className="w-2 h-2 bg-[hsl(var(--custom-border-color))] rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
+                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" />
+                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
+                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
                     </div>
                     <span className="text-sm text-foreground dark:text-white">Processing...</span>
                   </div>
                 )
                 : (
-                  <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-[hsl(var(--custom-border-color))]/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-[hsl(var(--custom-border-color))]/50 prose-a:text-[hsl(var(--custom-border-color))] prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-[hsl(var(--custom-border-color))] prose-ol:marker:text-[hsl(var(--custom-border-color))]">
+                  <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
                     <ReactMarkdown
                       components={ {
                         a: ({ href, children, className, ...props }) => (
@@ -403,7 +404,7 @@ const MessageList = observer(function MessageList({
                             href={ href }
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={ `${className ? className + ' ' : ''}text-[hsl(var(--custom-border-color))] hover:underline` }
+                            className={ `${className ? className + ' ' : ''}text-brand-accent hover:underline` }
                             { ...props }
                           >
                             { children }
@@ -540,6 +541,8 @@ export default observer(function AgentClient({
   const [apiKeyError, setApiKeyError] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
+  const { themeId } = useTheme()
+  const isSageTheme = themeId === 'sage'
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleInputSizerRef = useRef<HTMLSpanElement | null>(null)
@@ -1558,14 +1561,14 @@ export default observer(function AgentClient({
   const renderInputArea = (variant: 'welcome' | 'chat') => {
     const outerClass =
       variant === 'chat'
-        ? 'sticky bottom-0 z-20 bg-background/95 pb-4 px-4 backdrop-blur'
+        ? `sticky bottom-0 z-20 pb-4 px-4 backdrop-blur`
         : 'w-full mt-8'
 
     const widthClass =
       variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
 
     const borderClass = isInputFocused
-      ? 'border-[hsl(var(--custom-border-color))]'
+      ? 'border-brand-accent'
       : 'border-border/60'
 
     const trimmedInput = store.input.trim()
@@ -1655,7 +1658,7 @@ export default observer(function AgentClient({
             <Button
               onClick={ () => { void send() } }
               disabled={ store.loading || trimmedInput.length === 0 }
-              className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--custom-border-color))] text-[hsl(var(--background))] hover:bg-[hsl(var(--custom-border-color))]"
+              className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-brand-accent text-background hover:bg-brand-accent/85"
               aria-label="Send message"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1705,7 +1708,7 @@ export default observer(function AgentClient({
 
   return (
     <>
-      <Sidebar className="border-r border-border/60 bg-card text-default-base">
+      <Sidebar className={`border-r border-border/60 text-default-base ${isSageTheme ? 'bg-brand-surface-primary' : 'bg-card'}`}>
         <SidebarHeader className="">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
@@ -1720,7 +1723,7 @@ export default observer(function AgentClient({
           </div>
           <Button
             onClick={ startNewConversation }
-            className="w-full justify-center gap-2 bg-[hsl(var(--custom-border-color))] text-[hsl(var(--background))] hover:bg-[hsl(var(--custom-border-color))]/85"
+            className="w-full justify-center gap-2 bg-brand-accent text-background hover:bg-brand-accent/85"
           >
             <Edit className="h-4 w-4" />
             New Chat
@@ -1911,7 +1914,7 @@ export default observer(function AgentClient({
                 <Button
                   type="button"
                   onClick={ handleSaveApiKey }
-                  className="bg-[hsl(var(--custom-border-color))] text-[hsl(var(--background))] hover:bg-[hsl(var(--custom-border-color))]"
+                  className="bg-brand-accent text-background hover:bg-brand-accent/90"
                 >
                   Save
                 </Button>
@@ -1940,7 +1943,7 @@ export default observer(function AgentClient({
                     ) : null }
                   </span>
                   <Ellipsis
-                    className="h-4 w-4 text-[hsl(var(--custom-border-color))]/40 opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:text-default-base group-focus-visible:opacity-100 group-focus-visible:text-default-base"
+                    className="h-4 w-4 text-brand-accent/40 opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:text-default-base group-focus-visible:opacity-100 group-focus-visible:text-default-base"
                     aria-hidden="true"
                   />
                 </Button>
@@ -1973,7 +1976,7 @@ export default observer(function AgentClient({
             </DropdownMenu>
           ) : (
             <Button
-              className="h-12 w-full justify-center bg-background border border-[hsl(var(--custom-border-color))] hover:bg-background hover:border-[hsl(var(--custom-border-color))]/80"
+              className="h-12 w-full justify-center bg-background border border-brand-accent hover:bg-background hover:border-brand-accent/80"
               onClick={ () => {
                 startLogin()
               } }
@@ -1984,7 +1987,7 @@ export default observer(function AgentClient({
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className="bg-background text-default-base h-screen">
+      <SidebarInset className={`${isSageTheme ? 'bg-background bg-gradient-sidebar' : 'bg-background'} text-default-base h-screen`}>
         { isInitialLoading ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
@@ -2000,7 +2003,7 @@ export default observer(function AgentClient({
             <div className="flex flex-1 min-h-0 flex-col">
               <div className="flex-1 overflow-hidden px-4 py-6">
                 <div className="mx-auto w-full max-w-4xl space-y-6">
-                  { [0, 1, 2].map((index) => {
+                  { [0, 1, 2].map((index: number) => {
                     const isUserPlaceholder = index % 2 === 1
                     const bubbleWidths = isUserPlaceholder ? ['w-40', 'w-52'] : ['w-32', 'w-60', 'w-48']
                     return (
@@ -2036,7 +2039,7 @@ export default observer(function AgentClient({
                   }) }
                 </div>
               </div>
-              <div className="border-t border-border/60 bg-background/95 px-4 pb-4 pt-3">
+              <div className={`px-4 pb-4 pt-3`}>
                 <div className="mx-auto w-full max-w-4xl">
                   <div className="rounded-xl border border-border/60 bg-card/60 p-4">
                     <Skeleton className="h-20 w-full bg-foreground/10" />
@@ -2108,7 +2111,7 @@ export default observer(function AgentClient({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-xs text-[hsl(var(--custom-border-color))] border border-transparent hover:border-border/30 hover:text-foreground/70 hover:bg-transparent"
+                        className="h-7 px-2 text-xs text-brand-accent border border-transparent hover:border-border/30 hover:text-foreground/70 hover:bg-transparent"
                         onClick={ cancelSessionTitleEdit }
                       >
                         Cancel
@@ -2129,7 +2132,7 @@ export default observer(function AgentClient({
                     variant="ghost"
                     size="icon"
                     aria-label="Edit conversation title"
-                    className="h-6 w-6 shrink-0 p-0 text-[hsl(var(--custom-border-color))] hover:text-foreground/70 hover:bg-foreground/10 disabled:opacity-60"
+                    className="h-6 w-6 shrink-0 p-0 text-brand-accent hover:text-foreground/70 hover:bg-foreground/10 disabled:opacity-60"
                     onClick={() => {
                       if (isEditingTitle || !store.sessionId) return
                       setDraftSessionTitle(activeSessionTitle)

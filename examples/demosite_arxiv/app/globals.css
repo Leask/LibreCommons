@@ -36,6 +36,17 @@
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+    --brand-surface-primary: 0 0% 98%;
+    --brand-surface-secondary: 240 4.8% 95.9%;
+    --brand-accent-bg: 195 100% 50%;
+    --brand-accent-hover: 195 100% 40%;
+    --brand-muted-foreground: 240 5.3% 26.1%;
+    --brand-border-strong: 0 0% 89.8%;
+    --brand-hero-gradient: linear-gradient(135deg, hsl(195 100% 50%) 0%, hsl(217.2 91.2% 59.8%) 100%);
+    --hero-gradient: var(--brand-hero-gradient);
+    --brand-sidebar-gradient: linear-gradient(180deg, hsl(240 5.9% 10%) 0%, hsl(240 4.8% 95.9%) 100%);
+    --sidebar-gradient: var(--brand-sidebar-gradient);
+    --brand-warm-gradient: linear-gradient(135deg, hsl(240 4.8% 95.9%) 0%, hsl(240 5.9% 10%) 100%);
   }
 
   :root[data-app-theme="default"][data-color-mode="dark"] {
@@ -69,76 +80,105 @@
     --sidebar-ring: 190 100% 50%;
     --custom-border-color: 195 67% 84%;
     --custom-dark-text-color: 191 73% 84.3%;
+    --brand-surface-primary: 163 13% 10.5%;
+    --brand-surface-secondary: 170 18% 18%;
+    --brand-accent-bg: 191 73% 84.3%;
+    --brand-accent-hover: 190 100% 50%;
+    --brand-muted-foreground: 191 73% 84.3%;
+    --brand-border-strong: 170 18% 20%;
+    --brand-hero-gradient: linear-gradient(135deg, hsl(163 13% 10.5%) 0%, hsl(190 100% 50%) 100%);
+    --hero-gradient: var(--brand-hero-gradient);
+    --brand-sidebar-gradient: linear-gradient(180deg, hsl(163 13% 10.5%) 0%, hsl(170 18% 18%) 100%);
+    --sidebar-gradient: var(--brand-sidebar-gradient);
+    --brand-warm-gradient: linear-gradient(135deg, hsl(170 18% 18%) 0%, hsl(191 73% 84.3%) 100%);
   }
 
   :root[data-app-theme="sage"][data-color-mode="dark"] {
-    --background: 208 68% 19.6%;
-    --foreground: 30.5 38.5% 72%;
-    --card: 208.5 43.3% 27.6%;
-    --card-foreground: 30.5 38.5% 72%;
-    --popover: 208.5 43.3% 27.6%;
-    --popover-foreground: 30.5 38.5% 72%;
-    --primary: 175.2 60.2% 40.4%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 154 39.6% 33.1%;
-    --secondary-foreground: 30.5 38.5% 72%;
-    --muted: 175.2 40.7% 52.4%;
-    --muted-foreground: 29.1 38.8% 83.3%;
-    --accent: 31.4 42.7% 59.6%;
-    --accent-foreground: 208 68% 19.6%;
+    --background: 208.24 68% 19.61%;
+    --foreground: 30.55 38.46% 71.96%;
+    --card: 208.24 29.89% 35.69%;
+    --card-foreground: 30.55 38.46% 71.96%;
+    --popover: 208.24 29.89% 35.69%;
+    --popover-foreground: 30.55 38.46% 71.96%;
+    --primary: 154.29 39.72% 33.18%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 175.16 60.19% 40.39%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 175.16 40.79% 52.31%;
+    --muted-foreground: 30.55 38.46% 77.57%;
+    --accent: 31.36 42.72% 59.61%;
+    --accent-foreground: 208.24 68% 19.61%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 207.8 29.7% 35.7%;
-    --input: 208.5 43.3% 27.6%;
-    --ring: 175.2 60.2% 40.4%;
+    --border: 208.24 29.89% 35.69%;
+    --input: 208.24 29.89% 35.69%;
+    --ring: 175.16 60.19% 40.39%;
     --radius: 0.75rem;
-    --sidebar-background: 210 66% 12%;
-    --sidebar-foreground: 30.5 38.5% 72%;
-    --sidebar-primary: 175.2 60.2% 40.4%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 154 39.6% 33.1%;
-    --sidebar-accent-foreground: 30.5 38.5% 72%;
-    --sidebar-border: 207.8 29.7% 28%;
-    --sidebar-ring: 175.2 60.2% 40.4%;
-    --hero-gradient: linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%);
-    --sidebar-gradient: linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%);
-    --custom-border-color: 175.2 60.2% 58%;
-    --custom-dark-text-color: 29.1 38.8% 83.3%;
+    --sidebar-background: 208.24 68% 19.61%;
+    --sidebar-foreground: 30.55 38.46% 71.96%;
+    --sidebar-primary: 154.29 39.72% 33.18%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 175.16 60.19% 40.39%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 208.24 29.89% 35.69%;
+    --sidebar-ring: 175.16 60.19% 40.39%;
+    --brand-surface-primary: 208.24 68% 19.61%;
+    --brand-surface-secondary: 154.29 39.72% 33.18%;
+    --brand-accent-bg: 31.36 42.72% 59.61%;
+    --brand-accent-hover: 30.55 38.46% 71.96%;
+    --brand-muted-foreground: 30.55 38.46% 77.57%;
+    --brand-border-strong: 208.24 29.89% 35.69%;
+    --brand-hero-gradient: linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%);
+    --brand-sidebar-gradient: linear-gradient(180deg, hsl(208.24 68% 19.61%) 0%, hsl(154.29 39.72% 33.18%) 100%);
+    --brand-warm-gradient: linear-gradient(135deg, hsl(31.36 42.72% 59.61%) 0%, hsl(30.55 38.46% 71.96%) 100%);
+    --hero-gradient: var(--brand-hero-gradient);
+    --sidebar-gradient: var(--brand-sidebar-gradient);
+    --custom-border-color: 175.16 60.19% 40.39%;
+    --custom-dark-text-color: 30.55 38.46% 71.96%;
   }
 
   :root[data-app-theme="sage"][data-color-mode="light"] {
-    --background: 208 68% 19.6%;
-    --foreground: 30.5 38.5% 72%;
-    --card: 208.5 43.3% 27.6%;
-    --card-foreground: 30.5 38.5% 72%;
-    --popover: 208.5 43.3% 27.6%;
-    --popover-foreground: 30.5 38.5% 72%;
-    --primary: 175.2 60.2% 40.4%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 154 39.6% 33.1%;
-    --secondary-foreground: 30.5 38.5% 72%;
-    --muted: 175.2 40.7% 52.4%;
-    --muted-foreground: 29.1 38.8% 83.3%;
-    --accent: 31.4 42.7% 59.6%;
-    --accent-foreground: 208 68% 19.6%;
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 154.29 39.72% 33.18%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 175.16 60.19% 40.39%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 175.16 40.79% 52.31%;
+    --muted-foreground: 240 10% 26%;
+    --accent: 31.36 42.72% 59.61%;
+    --accent-foreground: 240 10% 3.9%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 207.8 29.7% 35.7%;
-    --input: 208.5 43.3% 27.6%;
-    --ring: 175.2 60.2% 40.4%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 154.29 39.72% 33.18%;
     --radius: 0.75rem;
-    --sidebar-background: 210 66% 12%;
-    --sidebar-foreground: 30.5 38.5% 72%;
-    --sidebar-primary: 175.2 60.2% 40.4%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 154 39.6% 33.1%;
-    --sidebar-accent-foreground: 30.5 38.5% 72%;
-    --sidebar-border: 207.8 29.7% 28%;
-    --sidebar-ring: 175.2 60.2% 40.4%;
-    --hero-gradient: linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%);
-    --sidebar-gradient: linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%);
-    --custom-border-color: 175.2 60.2% 58%;
-    --custom-dark-text-color: 29.1 38.8% 83.3%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 240 10% 3.9%;
+    --sidebar-primary: 154.29 39.72% 33.18%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 175.16 60.19% 40.39%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 89.8%;
+    --sidebar-ring: 154.29 39.72% 33.18%;
+    --brand-surface-primary: 0 0% 100%;
+    --brand-surface-secondary: 208.24 68% 19.61%;
+    --brand-accent-bg: 31.36 42.72% 59.61%;
+    --brand-accent-hover: 30.55 38.46% 71.96%;
+    --brand-muted-foreground: 240 10% 26%;
+    --brand-border-strong: 0 0% 89.8%;
+    --brand-hero-gradient: linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%);
+    --brand-sidebar-gradient: linear-gradient(180deg, hsl(208.24 68% 19.61%) 0%, hsl(154.29 39.72% 33.18%) 100%);
+    --brand-warm-gradient: linear-gradient(135deg, hsl(31.36 42.72% 59.61%) 0%, hsl(30.55 38.46% 71.96%) 100%);
+    --hero-gradient: var(--brand-hero-gradient);
+    --sidebar-gradient: var(--brand-sidebar-gradient);
+    --custom-border-color: 175.16 60.19% 40.39%;
+    --custom-dark-text-color: 30.55 38.46% 71.96%;
   }
 }
 
@@ -175,7 +215,7 @@
   }
   html[data-app-theme="sage"] .theme-hero-text,
   html[data-app-theme="sage"] .theme-accent-text {
-    color: hsl(var(--custom-dark-text-color));
+    color: hsl(var(--brand-muted-foreground));
   }
 html[data-app-theme="sage"] body,
 html[data-app-theme="sage"] h1,
@@ -230,12 +270,58 @@ html[data-app-theme="sage"][data-color-mode="dark"] .text-default-accent,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-hint,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-base,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-subtle {
-  color: hsl(var(--custom-dark-text-color));
+  color: hsl(var(--brand-muted-foreground));
 }
 
 html[data-app-theme="sage"][data-color-mode="dark"] .bg-default-active {
   background-color: hsl(var(--sidebar-accent));
 }
+
+html[data-app-theme="sage"] [data-sidebar="sidebar"] {
+  background-color: hsl(var(--brand-surface-primary));
+  background-image: none;
+}
+
+html[data-app-theme="sage"] [data-sidebar="menu-button"] {
+  color: hsl(var(--brand-muted-foreground));
+}
+
+html[data-app-theme="sage"] .theme-hero-overlay {
+  background-image: radial-gradient(circle at 50% 50%, hsl(var(--brand-accent-hover) / 0.12), transparent 55%);
+}
+
+html[data-app-theme="sage"] .theme-hero-stripes {
+  background-image: linear-gradient(45deg, transparent 30%, hsl(var(--brand-accent-bg) / 0.08) 50%, transparent 70%);
+}
+
+.theme-page-surface {
+    background-color: hsl(var(--background));
+    background-image: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--background)) 100%);
+  }
+
+  html[data-app-theme="default"] .theme-page-surface {
+    background-color: hsl(var(--brand-surface-primary));
+    background-image: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--brand-surface-secondary)) 100%);
+  }
+
+  html[data-app-theme="sage"] .theme-page-surface {
+    background-color: hsl(var(--brand-surface-primary));
+    background-image: var(--brand-hero-gradient);
+    background-attachment: fixed;
+  }
+
+  .theme-doc-card {
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.6);
+    color: hsl(var(--foreground));
+    backdrop-filter: blur(24px);
+  }
+
+  html[data-app-theme="sage"] .theme-doc-card {
+    background-color: hsl(var(--brand-surface-primary) / 0.92);
+    border-color: hsl(var(--brand-border-strong) / 0.6);
+    color: hsl(var(--brand-muted-foreground));
+  }
 
   .gradient-text {
     background: linear-gradient(135deg, #00d4ff, #ffffff, #00d4ff);

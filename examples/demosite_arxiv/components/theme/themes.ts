@@ -74,6 +74,18 @@ const defaultLightTokens: ThemeTokens = {
   sidebarAccentForeground: "240 5.9% 10%",
   sidebarBorder: "220 13% 91%",
   sidebarRing: "217.2 91.2% 59.8%",
+  brandSurfacePrimary: "0 0% 98%",
+  brandSurfaceSecondary: "240 4.8% 95.9%",
+  brandAccentBg: "195 100% 50%",
+  brandAccentHover: "195 100% 40%",
+  brandMutedForeground: "240 5.3% 26.1%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(195 100% 50%) 0%, hsl(217.2 91.2% 59.8%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(240 5.9% 10%) 0%, hsl(240 4.8% 95.9%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(240 4.8% 95.9%) 0%, hsl(240 5.9% 10%) 100%)",
+  brandBorderStrong: "0 0% 89.8%",
 };
 
 const defaultDarkTokens: ThemeTokens = {
@@ -107,43 +119,92 @@ const defaultDarkTokens: ThemeTokens = {
   sidebarRing: "190 100% 50%",
   customBorderColor: "195 67% 84%",
   customDarkTextColor: "191 73% 84.3%",
+  brandSurfacePrimary: "163 13% 10.5%",
+  brandSurfaceSecondary: "170 18% 18%",
+  brandAccentBg: "191 73% 84.3%",
+  brandAccentHover: "190 100% 50%",
+  brandMutedForeground: "191 73% 84.3%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(163 13% 10.5%) 0%, hsl(190 100% 50%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(163 13% 10.5%) 0%, hsl(170 18% 18%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(170 18% 18%) 0%, hsl(191 73% 84.3%) 100%)",
+  brandBorderStrong: "170 18% 20%",
 };
 
 const sageDarkTokens: ThemeTokens = {
-  background: "208 68% 19.6%", // #103454
-  foreground: "30.5 38.5% 72%", // #d3b89c
-  card: "208.5 43.3% 27.6%", // #284865
-  cardForeground: "30.5 38.5% 72%",
-  popover: "208.5 43.3% 27.6%",
-  popoverForeground: "30.5 38.5% 72%",
-  primary: "175.2 60.2% 40.4%", // Stream Teal
-  primaryForeground: "0 0% 100%",
-  secondary: "154 39.6% 33.1%", // Saudi Green 80%
-  secondaryForeground: "30.5 38.5% 72%",
-  muted: "175.2 40.7% 52.4%", // Stream Teal 80%
-  mutedForeground: "29.1 38.8% 83.3%", // Sand Gold 02 60%
-  accent: "31.4 42.7% 59.6%", // Sand Gold 01
-  accentForeground: "208 68% 19.6%",
+  // 品牌色映射：
+  // Sapphire Blue #103454 → hsl(208.24 68% 19.61%)
+  // Saudi Green #005430 → hsl(154.29 100% 16.47%)
+  // Stream Teal #29a59b → hsl(175.16 60.19% 40.39%)
+  // Slate Grey #333333 → hsl(0 0% 20%)
+  // Sand Gold 01 #c49a6c → hsl(31.36 42.72% 59.61%)
+  // Sand Gold 02 #d3b89c → hsl(30.55 38.46% 71.96%)
+  background: "208.24 68% 19.61%", // Sapphire Blue
+  foreground: "30.55 38.46% 71.96%", // Sand Gold 02
+  card: "208.24 29.89% 35.69%", // Sapphire Blue 80%
+  cardForeground: "30.55 38.46% 71.96%",
+  popover: "208.24 29.89% 35.69%",
+  popoverForeground: "30.55 38.46% 71.96%",
+  primary: "154.29 39.72% 33.18%", // Saudi Green 80%
+  primaryForeground: "0 0% 98%",
+  secondary: "175.16 60.19% 40.39%", // Stream Teal
+  secondaryForeground: "0 0% 98%",
+  muted: "175.16 40.79% 52.31%", // Stream Teal 80%
+  mutedForeground: "30.55 38.46% 77.57%", // Sand Gold 02（更亮）
+  accent: "31.36 42.72% 59.61%", // Sand Gold 01
+  accentForeground: "208.24 68% 19.61%",
   destructive: "0 84.2% 60.2%",
   destructiveForeground: "0 0% 98%",
-  border: "207.8 29.7% 35.7%", // Sapphire Blue 80%
-  input: "208.5 43.3% 27.6%",
-  ring: "175.2 60.2% 40.4%",
+  border: "208.24 29.89% 35.69%", // Sapphire Blue 80%
+  input: "208.24 29.89% 35.69%",
+  ring: "175.16 60.19% 40.39%",
   radius: "0.75rem",
-  sidebarBackground: "210 66% 12%",
-  sidebarForeground: "30.5 38.5% 72%",
-  sidebarPrimary: "175.2 60.2% 40.4%",
-  sidebarPrimaryForeground: "0 0% 100%",
-  sidebarAccent: "154 39.6% 33.1%",
-  sidebarAccentForeground: "30.5 38.5% 72%",
-  sidebarBorder: "207.8 29.7% 28%",
-  sidebarRing: "175.2 60.2% 40.4%",
-  heroGradient:
-    "linear-gradient(135deg, hsl(208 68% 19.6%) 0%, hsl(175.2 60.2% 40.4%) 100%)",
-  sidebarGradient:
-    "linear-gradient(180deg, hsl(208 68% 19.6%) 0%, hsl(154 39.6% 33.1%) 100%)",
-  customBorderColor: "175.2 60.2% 58%",
-  customDarkTextColor: "29.1 38.8% 83.3%",
+  sidebarBackground: "208.24 68% 19.61%",
+  sidebarForeground: "30.55 38.46% 71.96%",
+  sidebarPrimary: "154.29 39.72% 33.18%",
+  sidebarPrimaryForeground: "0 0% 98%",
+  sidebarAccent: "175.16 60.19% 40.39%",
+  sidebarAccentForeground: "0 0% 98%",
+  sidebarBorder: "208.24 29.89% 35.69%",
+  sidebarRing: "175.16 60.19% 40.39%",
+  brandSurfacePrimary: "208.24 68% 19.61%",
+  brandSurfaceSecondary: "154.29 39.72% 33.18%",
+  brandAccentBg: "31.36 42.72% 59.61%",
+  brandAccentHover: "30.55 38.46% 71.96%",
+  brandMutedForeground: "30.55 38.46% 77.57%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(208.24 68% 19.61%) 0%, hsl(154.29 39.72% 33.18%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(31.36 42.72% 59.61%) 0%, hsl(30.55 38.46% 71.96%) 100%)",
+  brandBorderStrong: "208.24 29.89% 35.69%",
+  customBorderColor: "175.16 60.19% 40.39%",
+  customDarkTextColor: "30.55 38.46% 71.96%",
+};
+
+const sageLightTokens: ThemeTokens = {
+  ...defaultLightTokens,
+  primary: "154.29 39.72% 33.18%",
+  primaryForeground: "0 0% 98%",
+  secondary: "175.16 60.19% 40.39%",
+  secondaryForeground: "0 0% 98%",
+  accent: "31.36 42.72% 59.61%",
+  accentForeground: "240 10% 3.9%",
+  brandSurfacePrimary: "0 0% 100%",
+  brandSurfaceSecondary: "208.24 68% 19.61%",
+  brandAccentBg: "31.36 42.72% 59.61%",
+  brandAccentHover: "30.55 38.46% 71.96%",
+  brandMutedForeground: "240 10% 26%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(208.24 68% 19.61%) 0%, hsl(154.29 39.72% 33.18%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(31.36 42.72% 59.61%) 0%, hsl(30.55 38.46% 71.96%) 100%)",
+  brandBorderStrong: "0 0% 89.8%",
 };
 
 export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
@@ -163,7 +224,7 @@ export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
     fonts: ["poppins"],
     defaultMode: "dark",
     modes: {
-      light: sageDarkTokens, // TODO: replace with proper light tokens
+      light: sageLightTokens,
       dark: sageDarkTokens,
     },
   },

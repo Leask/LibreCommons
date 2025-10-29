@@ -86,12 +86,25 @@ export default {
   				'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
   				border: 'hsl(var(--sidebar-border))',
   				ring: 'hsl(var(--sidebar-ring))'
+  			},
+  			brand: {
+  				'surface-primary': 'hsl(var(--brand-surface-primary))',
+  				'surface-secondary': 'hsl(var(--brand-surface-secondary))',
+  				accent: 'hsl(var(--brand-accent-bg))',
+  				'accent-hover': 'hsl(var(--brand-accent-hover))',
+  				'muted-foreground': 'hsl(var(--brand-muted-foreground))',
+  				'border-strong': 'hsl(var(--brand-border-strong))'
   			}
   		},
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
+  		},
+  		backgroundImage: {
+  			'gradient-hero': 'var(--brand-hero-gradient)',
+  			'gradient-sidebar': 'var(--brand-sidebar-gradient)',
+  			'gradient-warm': 'var(--brand-warm-gradient)'
   		}
   	}
   },
