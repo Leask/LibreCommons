@@ -168,6 +168,7 @@ cython_debug/
 *.jsonl
 *.lock
 *.parquet
+test.sh
 /certs
 /temp
 /models/*

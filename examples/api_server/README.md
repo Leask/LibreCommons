@@ -55,9 +55,8 @@ The server is configured using environment variables. A template file `.env.exam
     # Optional NLTK Proxy (if needed for downloading NLTK data behind a proxy)
     NLTK_PROXY="http://your_proxy_host:port"
 
-    # Optional: override reranker or force CPU execution (mirrors former model_server flags)
+    # Optional: override reranker backend (mirrors former model_server flags)
     # USE_RERANK="google_api"  # valid: google_api, jina_api, local, none
-    # CPU_ONLY="false"
 
     # Port for the API Server
     API_SERVER_PORT=8080
@@ -74,6 +73,8 @@ The server is configured using environment variables. A template file `.env.exam
     # Optional public URL override for the PubMed agent card
     API_PUBMED_A2A_CARD_URL=
     ```
+
+    The server automatically uses GPU acceleration when `torch.cuda.is_available()` (or Apple's Metal backend) and falls back to optimized CPU execution when no accelerator is detected—no additional configuration is required.
 
 ### PostgreSQL Cluster Usage
 

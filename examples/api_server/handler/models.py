@@ -202,11 +202,6 @@ def reshape_image(
         img = new_img
     return img
 
-def _bool_env(name: str, default: str = "false") -> bool:
-    value = os.getenv(name, default)
-    return isinstance(value, str) and value.lower() == "true"
-
-
 def _ensure_initialized() -> None:
     if _STATE.initialized:
         return
@@ -214,13 +209,8 @@ def _ensure_initialized() -> None:
         if _STATE.initialized:
             return
 
-        cpu_only = _bool_env("CPU_ONLY")
-
         use_memory_efficient_attention = True
-        if cpu_only:
-            device = torch.device("cpu")
-            use_memory_efficient_attention = False
-        elif torch.cuda.is_available():
+        if torch.cuda.is_available():
             device = torch.device("cuda")
         elif torch.backends.mps.is_available():
             device = torch.device("mps")
@@ -229,6 +219,7 @@ def _ensure_initialized() -> None:
             use_memory_efficient_attention = False
 
         _STATE.device = device
+        cpu_only = device.type == "cpu"
 
         if cpu_only:
             _STATE.embedding_model = TextEmbedding(EMBEDDING_MODEL_NAME)
