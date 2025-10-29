@@ -1987,7 +1987,7 @@ export default observer(function AgentClient({
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className={`${isSageTheme ? 'bg-background bg-gradient-sidebar' : 'bg-background'} text-default-base h-screen`}>
+      <SidebarInset className={`${isSageTheme ? 'bg-background bg-gradient-hero' : 'bg-background'} text-default-base h-screen`}>
         { isInitialLoading ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
