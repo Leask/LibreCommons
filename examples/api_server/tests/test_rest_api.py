@@ -1,16 +1,20 @@
+import copy
+
 import pytest
 import requests
+
+from tests.conftest import log_httpie_command, full_refresh_enabled
 
 
 ARXIV_HASH = "4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807"
 PUBMED_PMCID = "10554290"
 
-ARXIV_QUERY_PAYLOAD = {
+BASE_ARXIV_QUERY_PAYLOAD = {
     "max_results": 20,
     "options": {
         "bm25_weight": 0.1,
         "refine_query": True,
-        "refresh": True,
+        "refresh": False,
         "rerank": True,
         "search_type": "all",
         "vector_weight": 0.9,
@@ -21,12 +25,12 @@ ARXIV_QUERY_PAYLOAD = {
     "query": "cuda",
 }
 
-PUBMED_QUERY_PAYLOAD = {
+BASE_PUBMED_QUERY_PAYLOAD = {
     "max_results": 10,
     "options": {
         "refine_query": True,
         "rerank": True,
-        "refresh": True,
+        "refresh": False,
         "title_bm25_weight": 0.2,
         "abstract_bm25_weight": 0.1,
         "introduction_bm25_weight": 0.1,
@@ -42,6 +46,18 @@ PUBMED_QUERY_PAYLOAD = {
 }
 
 
+def _build_arxiv_payload():
+    payload = copy.deepcopy(BASE_ARXIV_QUERY_PAYLOAD)
+    payload["options"]["refresh"] = full_refresh_enabled()
+    return payload
+
+
+def _build_pubmed_payload():
+    payload = copy.deepcopy(BASE_PUBMED_QUERY_PAYLOAD)
+    payload["options"]["refresh"] = full_refresh_enabled()
+    return payload
+
+
 def _gemini_token(api_server) -> str:
     token = (
         api_server.env.get("GEMINI_TOKEN")
@@ -54,8 +70,23 @@ def _gemini_token(api_server) -> str:
 
 
 def _request(api_server, method: str, path: str, **kwargs) -> requests.Response:
+    method_upper = method.upper()
     url = f"http://127.0.0.1:{api_server.port}{path}"
-    response = requests.request(method.upper(), url, timeout=120, **kwargs)
+    params = kwargs.get("params")
+    prepared = requests.Request(method_upper, url, params=params).prepare()
+    json_body = kwargs.get("json")
+    headers = {}
+    if json_body is not None:
+        headers["Content-Type"] = "application/json"
+    log_httpie_command(
+        method_upper,
+        prepared.url,
+        headers=headers or None,
+        json_body=json_body,
+    )
+    response = requests.request(method_upper, url, timeout=120, **kwargs)
+    if response.status_code == 429:
+        pytest.skip(f"Quota exceeded: {response.text}")
     warnings = api_server.drain_warnings()
     assert not warnings, f"Server emitted warnings/errors:\n" + "\n".join(warnings)
     return response
@@ -69,7 +100,7 @@ def arxiv_data(api_server):
         "post",
         "/api/arxiv/query",
         params={"gemini_token": token},
-        json=ARXIV_QUERY_PAYLOAD,
+        json=_build_arxiv_payload(),
     )
     assert response.status_code == 200, response.text
     data = response.json()
@@ -87,7 +118,7 @@ def pubmed_data(api_server):
         "post",
         "/api/pubmed/query",
         params={"gemini_token": token},
-        json=PUBMED_QUERY_PAYLOAD,
+        json=_build_pubmed_payload(),
     )
     assert response.status_code == 200, response.text
     data = response.json()

@@ -1,6 +1,8 @@
+import json
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -10,6 +12,37 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SERVER_ENTRYPOINT = PROJECT_ROOT / "server.py"
+
+TERMINAL_REPORTER = None
+FULL_REFRESH = False
+CURRENT_TEST_ID = None
+COMMANDS_BY_TEST: dict[str, list[str]] = {}
+
+
+def _escape_single_quotes(value: str) -> str:
+    return value.replace("'", "'\"'\"'")
+
+
+def log_httpie_command(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    json_body: dict | list | None = None,
+) -> None:
+    parts = ["http", method.upper(), f"'{url}'"]
+    if headers:
+        for key, value in headers.items():
+            parts.append(f"{key}:{value}")
+    command = " ".join(parts)
+    if json_body is not None:
+        payload = json.dumps(json_body, ensure_ascii=False)
+        command += f" <<< '{_escape_single_quotes(payload)}'"
+    global TERMINAL_REPORTER, CURRENT_TEST_ID, COMMANDS_BY_TEST
+    if CURRENT_TEST_ID is not None:
+        COMMANDS_BY_TEST.setdefault(CURRENT_TEST_ID, []).append(command)
+    else:
+        COMMANDS_BY_TEST.setdefault("__session__", []).append(command)
 
 
 def _parse_env_file(path: Path) -> Dict[str, str]:
@@ -121,6 +154,16 @@ def api_server() -> Iterator[APIServerHandle]:
     handle = APIServerHandle(proc, env, log_path)
     try:
         _wait_for_port(handle.port, timeout=90, proc=proc, log_path=log_path)
+        for key in (
+            "API_MCP_SERVER_PORT",
+            "API_PUBMED_MCP_SERVER_PORT",
+            "API_A2A_SERVER_PORT",
+            "API_PUBMED_A2A_SERVER_PORT",
+        ):
+            try:
+                _wait_for_port(int(env[key]), timeout=60, proc=proc, log_path=log_path)
+            except Exception:
+                pass
     except RuntimeError as exc:
         proc.terminate()
         proc.wait(timeout=10)
@@ -136,3 +179,64 @@ def api_server() -> Iterator[APIServerHandle]:
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=10)
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "-F",
+        "--full",
+        action="store_true",
+        default=False,
+        help="Force refresh=true payloads to bypass caches.",
+    )
+
+
+def full_refresh_enabled() -> bool:
+    return FULL_REFRESH
+
+
+def pytest_runtest_setup(item):
+    global CURRENT_TEST_ID
+    CURRENT_TEST_ID = item.nodeid
+    COMMANDS_BY_TEST.setdefault(item.nodeid, [])
+
+
+def pytest_runtest_logreport(report):
+    if report.when == "call":
+        commands = COMMANDS_BY_TEST.pop(report.nodeid, [])
+        for cmd in commands:
+            print(f"[HTTPIE] {cmd}")
+        if report.passed:
+            print(f"[TEST PASS] {report.nodeid}")
+        elif report.failed:
+            print(f"[TEST FAIL] {report.nodeid}")
+    elif report.when == "setup" and report.skipped:
+        reason = ""
+        if report.longrepr is not None:
+            reason = str(report.longrepr)
+        print(f"[TEST SKIP] {report.nodeid} {reason}")
+
+
+def pytest_configure(config):
+    global TERMINAL_REPORTER, FULL_REFRESH
+    TERMINAL_REPORTER = config.pluginmanager.get_plugin("terminalreporter")
+    FULL_REFRESH = config.getoption("--full")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    commands = COMMANDS_BY_TEST.pop("__session__", [])
+    for cmd in commands:
+        print(f"[HTTPIE] {cmd}")
+
+
+def pytest_report_teststatus(report, config):
+    if report.when == "call":
+        outcome = report.outcome
+        if outcome == "passed":
+            return "passed", "", "PASSED"
+        if outcome == "failed":
+            return "failed", "", "FAILED"
+        if outcome == "skipped":
+            return "skipped", "", "SKIPPED"
+    elif report.when == "setup" and report.skipped:
+        return "skipped", "", "SKIPPED"
+    return None
