@@ -74,6 +74,7 @@ class APIServerHandle:
         self._proc = proc
         self.env = env
         self.log_path = log_path
+        self._last_log_size = 0
 
     @property
     def port(self) -> int:
@@ -83,6 +84,21 @@ class APIServerHandle:
         if self.log_path.exists():
             return self.log_path.read_text(errors="replace")
         return ""
+
+    def reset_log_cursor(self) -> None:
+        if self.log_path.exists():
+            self._last_log_size = len(self.log_path.read_text(errors="replace"))
+        else:
+            self._last_log_size = 0
+
+    def drain_warnings(self) -> list[str]:
+        if not self.log_path.exists():
+            return []
+        text = self.log_path.read_text(errors="replace")
+        new_segment = text[self._last_log_size :]
+        self._last_log_size = len(text)
+        lines = [line for line in new_segment.splitlines()]
+        return [line for line in lines if "WARNING" in line or "ERROR" in line]
 
 
 @pytest.fixture(scope="session")
@@ -109,6 +125,8 @@ def api_server() -> Iterator[APIServerHandle]:
         proc.terminate()
         proc.wait(timeout=10)
         pytest.skip(f"API server failed to start: {exc}")
+
+    handle.reset_log_cursor()
 
     yield handle
 

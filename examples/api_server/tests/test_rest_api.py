@@ -1,0 +1,193 @@
+import pytest
+import requests
+
+
+ARXIV_HASH = "4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807"
+PUBMED_PMCID = "10554290"
+
+ARXIV_QUERY_PAYLOAD = {
+    "max_results": 20,
+    "options": {
+        "bm25_weight": 0.1,
+        "refine_query": True,
+        "refresh": True,
+        "rerank": True,
+        "search_type": "all",
+        "vector_weight": 0.9,
+        "categories": ["cs.LG"],
+        "date_range_start": 202405,
+        "date_range_end": 202505,
+    },
+    "query": "cuda",
+}
+
+PUBMED_QUERY_PAYLOAD = {
+    "max_results": 10,
+    "options": {
+        "refine_query": True,
+        "rerank": True,
+        "title_bm25_weight": 0.2,
+        "abstract_bm25_weight": 0.1,
+        "introduction_bm25_weight": 0.1,
+        "abstract_vector_weight": 0.2,
+        "introduction_vector_weight": 0.2,
+        "reference_weight": 0.1,
+        "date_weight": 0.1,
+        "categories": ["Diabetes"],
+        "date_range_start": 201901,
+        "date_range_end": 202412,
+    },
+    "query": "latest GLP-1 receptor agonist studies",
+}
+
+
+def _gemini_token(api_server) -> str:
+    token = (
+        api_server.env.get("GEMINI_TOKEN")
+        or api_server.env.get("GEMINI_API_KEY")
+        or ""
+    ).strip()
+    if not token:
+        pytest.skip("No GEMINI_TOKEN or GEMINI_API_KEY configured for HTTP tests.")
+    return token
+
+
+def _request(api_server, method: str, path: str, **kwargs) -> requests.Response:
+    url = f"http://127.0.0.1:{api_server.port}{path}"
+    response = requests.request(method.upper(), url, timeout=120, **kwargs)
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"Server emitted warnings/errors:\n" + "\n".join(warnings)
+    return response
+
+
+@pytest.fixture(scope="session")
+def arxiv_data(api_server):
+    token = _gemini_token(api_server)
+    response = _request(
+        api_server,
+        "post",
+        "/api/arxiv/query",
+        params={"gemini_token": token},
+        json=ARXIV_QUERY_PAYLOAD,
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    papers = data.get("papers") or []
+    if not papers:
+        pytest.skip("arXiv query returned no papers; cannot run downstream tests.")
+    return data
+
+
+@pytest.fixture(scope="session")
+def pubmed_data(api_server):
+    token = _gemini_token(api_server)
+    response = _request(
+        api_server,
+        "post",
+        "/api/pubmed/query",
+        params={"gemini_token": token},
+        json=PUBMED_QUERY_PAYLOAD,
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    articles = data.get("articles") or []
+    if not articles:
+        pytest.skip("PubMed query returned no articles; cannot run downstream tests.")
+    return data
+
+
+@pytest.fixture(scope="session")
+def pubmed_article_by_pmcid(api_server):
+    response = _request(
+        api_server,
+        "get",
+        f"/api/pubmed/article/{PUBMED_PMCID}",
+        params={"identifier_type": "pmcid"},
+    )
+    assert response.status_code == 200, response.text
+    article = response.json().get("article")
+    if not article:
+        pytest.skip(f"PubMed article PMCID {PUBMED_PMCID} not found.")
+    return article
+
+
+def test_arxiv_query(arxiv_data):
+    assert "papers" in arxiv_data
+    assert len(arxiv_data["papers"]) > 0
+
+
+def test_arxiv_meta(api_server, arxiv_data):
+    paper = arxiv_data["papers"][0]
+    paper_id = paper["paper_id"]
+    response = _request(
+        api_server,
+        "get",
+        f"/api/arxiv/meta/{paper_id}",
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["paper"]["paper_id"] == paper_id
+
+
+def test_arxiv_meta_by_hash(api_server, arxiv_data):
+    response = _request(api_server, "get", f"/api/arxiv/meta/{ARXIV_HASH}")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["paper"]["hash"] == ARXIV_HASH
+
+
+def test_arxiv_knowledge_cutoff(api_server):
+    response = _request(api_server, "get", "/api/arxiv/knowledge_cutoff")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert "cutoff_date" in data
+
+
+def test_arxiv_markdown_plain(api_server, arxiv_data):
+    response = _request(api_server, "get", f"/api/arxiv/md/{ARXIV_HASH}")
+    assert response.status_code in (200, 302)
+    if response.status_code == 200:
+        assert response.text.strip()
+
+
+def test_arxiv_markdown_json(api_server, arxiv_data):
+    response = _request(
+        api_server, "get", f"/api/arxiv/markdown/{ARXIV_HASH}"
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data.get("markdown")
+
+
+def test_pubmed_query(pubmed_data):
+    assert "articles" in pubmed_data
+    assert len(pubmed_data["articles"]) > 0
+
+
+def test_pubmed_article(pubmed_article_by_pmcid):
+    assert pubmed_article_by_pmcid["pmcid"] == PUBMED_PMCID
+
+
+def test_pubmed_knowledge_cutoff(api_server):
+    response = _request(api_server, "get", "/api/pubmed/knowledge_cutoff")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert "cutoff_date" in data
+
+
+def test_pubmed_markdown_plain(api_server, pubmed_article_by_pmcid):
+    article_hash = pubmed_article_by_pmcid.get("hash")
+    if not article_hash:
+        pytest.skip("PubMed article lacks hash; cannot fetch markdown.")
+    response = _request(api_server, "get", f"/api/pubmed/md/{article_hash}")
+    assert response.status_code == 200, response.text
+    assert response.text.strip()
+
+
+def test_pubmed_markdown_json(api_server, pubmed_article_by_pmcid):
+    article_hash = pubmed_article_by_pmcid.get("hash")
+    if not article_hash:
+        pytest.skip("PubMed article lacks hash; cannot fetch markdown.")
+    response = _request(api_server, "get", f"/api/pubmed/markdown/{article_hash}")
+    assert response.status_code == 200, response.text
+    assert response.text.strip()
