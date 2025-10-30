@@ -266,6 +266,9 @@ export default function DashboardPage(): JSX.Element {
               </div>
             </CardHeader>
             <CardContent>
+              <div className="mb-4 text-center text-xs text-default-hint">
+                By creating an API key, you agree to our <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">API Terms</a>.
+              </div>
               {authLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, index) => (

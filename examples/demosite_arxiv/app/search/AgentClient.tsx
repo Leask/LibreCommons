@@ -509,16 +509,6 @@ export default observer(function AgentClient({
   const searchParams = useSearchParams()
   const markdownExtractionMode = 'robust' // Use robust for both
 
-  const [showTermsHint, setShowTermsHint] = useState(false)
-  const handleTermsClick = () => {
-    setShowTermsHint(true)
-    // if (typeof window !== 'undefined') {
-    //   window.open('/terms-and-conditions', '_blank', 'noopener,noreferrer')
-    // } else {
-    //   router.push('/terms-and-conditions')
-    // }
-  }
-
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
     input: '',
@@ -543,6 +533,7 @@ export default observer(function AgentClient({
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const { themeId } = useTheme()
   const isSageTheme = themeId === 'sage'
+  const chatBrandName = isSageTheme ? 'SAGE' : 'II-Commons'
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleInputSizerRef = useRef<HTMLSpanElement | null>(null)
@@ -1558,6 +1549,11 @@ export default observer(function AgentClient({
     void send(question)
   }
 
+  const sessionButtonBaseClass = isSageTheme
+    ? '!text-white hover:!text-white data-[active=true]:!text-white data-[active=true]:hover:!text-white'
+    : 'text-default-base hover:text-default-base data-[active=true]:text-[#BAE9F4] data-[active=true]:hover:text-[#BAE9F4]'
+  const sessionButtonClass = `${sessionButtonBaseClass} data-[active=true]:bg-default-active data-[state=open]:bg-default-active transition-colors`
+
   const renderInputArea = (variant: 'welcome' | 'chat') => {
     const outerClass =
       variant === 'chat'
@@ -1568,11 +1564,22 @@ export default observer(function AgentClient({
       variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
 
     const borderClass = isInputFocused
-      ? 'border-brand-accent'
-      : 'border-border/60'
+      ? (isSageTheme ? 'border-white' : 'border-brand-accent')
+      : (isSageTheme ? 'border-white/40' : 'border-border/60')
+
+    const textareaClassName = [
+      'w-full resize-none bg-transparent p-4 pb-12 text-sm focus:outline-none focus:ring-0',
+      isSageTheme
+        ? 'text-white placeholder:text-white/70'
+        : 'text-foreground placeholder:text-muted-foreground',
+    ].join(' ')
+
+    const tabsBaseTextClass = isSageTheme ? 'text-white' : 'text-muted-foreground'
+    const tabsTriggerTextClass = isSageTheme ? 'text-white hover:text-white' : 'text-muted-foreground'
 
     const trimmedInput = store.input.trim()
     const shouldShowPresets = variant === 'welcome' && showPresetQuestions
+    const presetTextClass = isSageTheme ? 'text-white' : 'theme-accent-text'
 
     return (
       <div className={ outerClass }>
@@ -1589,7 +1596,7 @@ export default observer(function AgentClient({
                 })
               } }
               placeholder={ placeholderText }
-              className="w-full resize-none bg-transparent p-4 pb-12 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+              className={ textareaClassName }
               onKeyDown={ (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   const nativeEvent = e.nativeEvent
@@ -1627,7 +1634,7 @@ export default observer(function AgentClient({
                 setIsInputFocused(false)
               } }
             />
-            <div className="absolute bottom-2 left-2 text-muted-foreground">
+            <div className={ `absolute bottom-2 left-2 ${tabsBaseTextClass}` }>
               <Tabs
                 value={ store.activeAgent }
                 onValueChange={ (value) => {
@@ -1640,16 +1647,16 @@ export default observer(function AgentClient({
                 <TabsList>
                   <TabsTrigger
                     value="arxiv"
-                    className="text-muted-foreground"
+                    className={ tabsTriggerTextClass }
                   >
-                    <FileText className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <FileText className={ `mr-2 h-4 w-4 ${tabsBaseTextClass}` } />
                     arXiv
                   </TabsTrigger>
                   <TabsTrigger
                     value="pubmed"
-                    className="text-muted-foreground"
+                    className={ tabsTriggerTextClass }
                   >
-                    <HeartPulse className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <HeartPulse className={ `mr-2 h-4 w-4 ${tabsBaseTextClass}` } />
                     PubMed
                   </TabsTrigger>
                 </TabsList>
@@ -1667,19 +1674,11 @@ export default observer(function AgentClient({
             </Button>
           </div>
           <div className="mt-2 text-center text-xs text-default-hint">
-            <a
-              href="#"
-              onClick={(e) => { e.preventDefault(); handleTermsClick() }}
-              className="underline hover:text-current"
-            >
-              AI may make mistakes, so double-check outputs
-            </a>
+            AI may make mistakes, so double-check outputs
           </div>
-          { showTermsHint && (
-            <div className="mt-1 text-center text-xs text-default-hint">
-              by clicking on <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline">these Terms</a> you accept them
-            </div>
-          ) }
+          <div className="mt-1 text-center text-xs text-default-hint">
+            By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
+          </div>
           { variant === 'welcome' ? (
             <div
               className={ `mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}` }
@@ -1693,9 +1692,9 @@ export default observer(function AgentClient({
                     event.preventDefault()
                   } }
                   onClick={ () => handlePresetQuestionSelect(question) }
-                  className="flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm theme-accent-text transition hover:border-border/40 hover:bg-muted/40"
+                  className={ `flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm transition hover:border-border/40 hover:bg-muted/40 ${presetTextClass}` }
                 >
-                  <HelpCircle className="h-4 w-4 theme-accent-text" />
+                  <HelpCircle className={ `h-4 w-4 ${presetTextClass}` } />
                   <span className="flex-1">{ question }</span>
                 </button>
               )) }
@@ -1710,16 +1709,29 @@ export default observer(function AgentClient({
     <>
       <Sidebar className={`border-r border-border/60 text-default-base ${isSageTheme ? 'bg-brand-surface-primary' : 'bg-card'}`}>
         <SidebarHeader className="">
-          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-            <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold tracking-tight text-foreground">
-                <span className='relative text-default-highlight text-[#ffffff]'>
-                  II-Commons
-                  <span className="text-default-highlight text-[#ffffff] text-[8px] absolute -right-6 -top-1">BETA</span>
-                </span>
-              </span>
-            </div>
+          <div className={`flex items-center rounded-lg px-2 py-2 ${isSageTheme ? 'w-full justify-center' : 'gap-3'}`}>
+            { isSageTheme ? (
+              <Image
+                src="/logo-sage.png"
+                alt="Sage logo"
+                width={ 160 }
+                height={ 40 }
+                className="h-8 w-auto"
+                priority
+              />
+            ) : (
+              <>
+                <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold tracking-tight text-foreground">
+                    <span className='relative text-default-highlight text-[#ffffff]'>
+                      II-Commons
+                      <span className="text-default-highlight text-[#ffffff] text-[8px] absolute -right-6 -top-1">BETA</span>
+                    </span>
+                  </span>
+                </div>
+              </>
+            ) }
           </div>
           <Button
             onClick={ startNewConversation }
@@ -1752,7 +1764,7 @@ export default observer(function AgentClient({
                           asChild
                           isActive={ store.sessionId === session.id }
                           tooltip={ sessionLabel }
-                          className="text-default-base hover:text-default-base data-[active=true]:text-[#BAE9F4] data-[active=true]:hover:text-[#BAE9F4] data-[active=true]:bg-default-active data-[state=open]:bg-default-active transition-colors"
+                          className={ sessionButtonClass }
                         >
                           <button
                             type="button"

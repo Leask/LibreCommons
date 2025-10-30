@@ -142,17 +142,17 @@ const sageDarkTokens: ThemeTokens = {
   // Sand Gold 01 #c49a6c → hsl(31.36 42.72% 59.61%)
   // Sand Gold 02 #d3b89c → hsl(30.55 38.46% 71.96%)
   background: "208.24 68% 19.61%", // Sapphire Blue
-  foreground: "30.55 38.46% 71.96%", // Sand Gold 02
+  foreground: "31.36 42.72% 59.61%", // Sand Gold 01
   card: "208.24 29.89% 35.69%", // Sapphire Blue 80%
-  cardForeground: "30.55 38.46% 71.96%",
+  cardForeground: "31.36 42.72% 59.61%",
   popover: "208.24 29.89% 35.69%",
-  popoverForeground: "30.55 38.46% 71.96%",
+  popoverForeground: "31.36 42.72% 59.61%",
   primary: "154.29 39.72% 33.18%", // Saudi Green 80%
   primaryForeground: "0 0% 98%",
   secondary: "175.16 60.19% 40.39%", // Stream Teal
   secondaryForeground: "0 0% 98%",
   muted: "175.16 40.79% 52.31%", // Stream Teal 80%
-  mutedForeground: "30.55 38.46% 77.57%", // Sand Gold 02（更亮）
+  mutedForeground: "30.55 38.46% 71.96%", // Sand Gold 02
   accent: "31.36 42.72% 59.61%", // Sand Gold 01
   accentForeground: "208.24 68% 19.61%",
   destructive: "0 84.2% 60.2%",
@@ -162,7 +162,7 @@ const sageDarkTokens: ThemeTokens = {
   ring: "175.16 60.19% 40.39%",
   radius: "0.75rem",
   sidebarBackground: "208.24 68% 19.61%",
-  sidebarForeground: "30.55 38.46% 71.96%",
+  sidebarForeground: "31.36 42.72% 59.61%",
   sidebarPrimary: "154.29 39.72% 33.18%",
   sidebarPrimaryForeground: "0 0% 98%",
   sidebarAccent: "175.16 60.19% 40.39%",
@@ -173,7 +173,7 @@ const sageDarkTokens: ThemeTokens = {
   brandSurfaceSecondary: "154.29 39.72% 33.18%",
   brandAccentBg: "31.36 42.72% 59.61%",
   brandAccentHover: "30.55 38.46% 71.96%",
-  brandMutedForeground: "30.55 38.46% 77.57%",
+  brandMutedForeground: "31.36 42.72% 59.61%",
   brandHeroGradient:
     "linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%)",
   brandSidebarGradient:
@@ -182,7 +182,7 @@ const sageDarkTokens: ThemeTokens = {
     "linear-gradient(135deg, hsl(31.36 42.72% 59.61%) 0%, hsl(30.55 38.46% 71.96%) 100%)",
   brandBorderStrong: "208.24 29.89% 35.69%",
   customBorderColor: "175.16 60.19% 40.39%",
-  customDarkTextColor: "30.55 38.46% 71.96%",
+  customDarkTextColor: "31.36 42.72% 59.61%",
 };
 
 const sageLightTokens: ThemeTokens = {

@@ -95,17 +95,17 @@
 
   :root[data-app-theme="sage"][data-color-mode="dark"] {
     --background: 208.24 68% 19.61%;
-    --foreground: 30.55 38.46% 71.96%;
+    --foreground: 31.36 42.72% 59.61%;
     --card: 208.24 29.89% 35.69%;
-    --card-foreground: 30.55 38.46% 71.96%;
+    --card-foreground: 31.36 42.72% 59.61%;
     --popover: 208.24 29.89% 35.69%;
-    --popover-foreground: 30.55 38.46% 71.96%;
+    --popover-foreground: 31.36 42.72% 59.61%;
     --primary: 154.29 39.72% 33.18%;
     --primary-foreground: 0 0% 98%;
     --secondary: 175.16 60.19% 40.39%;
     --secondary-foreground: 0 0% 98%;
     --muted: 175.16 40.79% 52.31%;
-    --muted-foreground: 30.55 38.46% 77.57%;
+    --muted-foreground: 30.55 38.46% 71.96%;
     --accent: 31.36 42.72% 59.61%;
     --accent-foreground: 208.24 68% 19.61%;
     --destructive: 0 84.2% 60.2%;
@@ -115,7 +115,7 @@
     --ring: 175.16 60.19% 40.39%;
     --radius: 0.75rem;
     --sidebar-background: 208.24 68% 19.61%;
-    --sidebar-foreground: 30.55 38.46% 71.96%;
+    --sidebar-foreground: 31.36 42.72% 59.61%;
     --sidebar-primary: 154.29 39.72% 33.18%;
     --sidebar-primary-foreground: 0 0% 98%;
     --sidebar-accent: 175.16 60.19% 40.39%;
@@ -126,7 +126,7 @@
     --brand-surface-secondary: 154.29 39.72% 33.18%;
     --brand-accent-bg: 31.36 42.72% 59.61%;
     --brand-accent-hover: 30.55 38.46% 71.96%;
-    --brand-muted-foreground: 30.55 38.46% 77.57%;
+    --brand-muted-foreground: 31.36 42.72% 59.61%;
     --brand-border-strong: 208.24 29.89% 35.69%;
     --brand-hero-gradient: linear-gradient(135deg, hsl(208.24 68% 19.61%) 0%, hsl(175.16 60.19% 40.39%) 100%);
     --brand-sidebar-gradient: linear-gradient(180deg, hsl(208.24 68% 19.61%) 0%, hsl(154.29 39.72% 33.18%) 100%);
@@ -134,7 +134,7 @@
     --hero-gradient: var(--brand-hero-gradient);
     --sidebar-gradient: var(--brand-sidebar-gradient);
     --custom-border-color: 175.16 60.19% 40.39%;
-    --custom-dark-text-color: 30.55 38.46% 71.96%;
+    --custom-dark-text-color: 31.36 42.72% 59.61%;
   }
 
   :root[data-app-theme="sage"][data-color-mode="light"] {
@@ -213,7 +213,9 @@
   .theme-accent-text {
     color: hsl(var(--foreground));
   }
-  html[data-app-theme="sage"] .theme-hero-text,
+  html[data-app-theme="sage"] .theme-hero-text {
+    color: #ffffff;
+  }
   html[data-app-theme="sage"] .theme-accent-text {
     color: hsl(var(--brand-muted-foreground));
   }
@@ -267,10 +269,18 @@ html[data-app-theme="default"][data-color-mode="dark"] .text-default-hint:hover 
 
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-highlight,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-accent,
-html[data-app-theme="sage"][data-color-mode="dark"] .text-default-hint,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-base,
 html[data-app-theme="sage"][data-color-mode="dark"] .text-default-subtle {
   color: hsl(var(--brand-muted-foreground));
+}
+
+html[data-app-theme="sage"][data-color-mode="dark"] .text-default-hint {
+  color: rgba(255, 255, 255, 0.7);
+  transition: color 0.2s ease-in-out;
+}
+
+html[data-app-theme="sage"][data-color-mode="dark"] .text-default-hint:hover {
+  color: rgba(255, 255, 255, 0.9);
 }
 
 html[data-app-theme="sage"][data-color-mode="dark"] .bg-default-active {
