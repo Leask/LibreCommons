@@ -26,6 +26,7 @@ PUBMED_QUERY_PAYLOAD = {
     "options": {
         "refine_query": True,
         "rerank": True,
+        "refresh": True,
         "title_bm25_weight": 0.2,
         "abstract_bm25_weight": 0.1,
         "introduction_bm25_weight": 0.1,
