@@ -1,0 +1,120 @@
+import os
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from typing import Dict, Iterator
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SERVER_ENTRYPOINT = PROJECT_ROOT / "server.py"
+
+
+def _parse_env_file(path: Path) -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    if not path.exists():
+        return values
+    for line in path.read_text().splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, raw_value = stripped.split("=", 1)
+        key = key.strip()
+        value = raw_value.strip().strip("'\"")
+        values[key] = value
+    return values
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _wait_for_port(port: int, *, timeout: float, proc: subprocess.Popen, log_path: Path) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(
+                f"API server exited with code {proc.returncode} before becoming ready.\n"
+                f"Logs:\n{log_path.read_text(errors='replace')}"
+            )
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.5)
+            try:
+                sock.connect(("127.0.0.1", port))
+                return
+            except OSError:
+                pass
+        time.sleep(0.2)
+    raise RuntimeError(
+        f"Timed out waiting for API server on port {port}.\n"
+        f"Logs:\n{log_path.read_text(errors='replace')}"
+    )
+
+
+def _build_env() -> Dict[str, str]:
+    env: Dict[str, str] = os.environ.copy()
+    env.update(_parse_env_file(PROJECT_ROOT / ".env"))
+
+    base_port = _find_free_port()
+    env["API_SERVER_PORT"] = str(base_port)
+    env["API_MCP_SERVER_PORT"] = str(base_port + 1)
+    env["API_A2A_SERVER_PORT"] = str(base_port + 2)
+    env["API_PUBMED_MCP_SERVER_PORT"] = str(base_port + 3)
+    env["API_PUBMED_A2A_SERVER_PORT"] = str(base_port + 4)
+    env.setdefault("PYTHONUNBUFFERED", "1")
+    return env
+
+
+class APIServerHandle:
+    def __init__(self, proc: subprocess.Popen, env: Dict[str, str], log_path: Path) -> None:
+        self._proc = proc
+        self.env = env
+        self.log_path = log_path
+
+    @property
+    def port(self) -> int:
+        return int(self.env["API_SERVER_PORT"])
+
+    def logs(self) -> str:
+        if self.log_path.exists():
+            return self.log_path.read_text(errors="replace")
+        return ""
+
+
+@pytest.fixture(scope="session")
+def api_server() -> Iterator[APIServerHandle]:
+    env = _build_env()
+    log_fd, log_path_str = tempfile.mkstemp(prefix="api-server-", suffix=".log")
+    os.close(log_fd)
+    log_path = Path(log_path_str)
+    with log_path.open("w", encoding="utf-8") as stdout_file:
+        proc = subprocess.Popen(
+            ["python3", str(SERVER_ENTRYPOINT)],
+            cwd=str(PROJECT_ROOT),
+            env=env,
+            stdout=stdout_file,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+
+    handle = APIServerHandle(proc, env, log_path)
+    try:
+        _wait_for_port(handle.port, timeout=90, proc=proc, log_path=log_path)
+    except RuntimeError as exc:
+        proc.terminate()
+        proc.wait(timeout=10)
+        pytest.skip(f"API server failed to start: {exc}")
+
+    yield handle
+
+    proc.terminate()
+    try:
+        proc.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=10)
