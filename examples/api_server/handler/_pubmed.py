@@ -1482,7 +1482,7 @@ Example 2:
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
     - journal: ["The Lancet"]
-    """.strip()
+    """
 
     # Create config object
     config = QueryConfigurationPubMed(

@@ -98,6 +98,8 @@ If the result is paper information in JSON format, please preserve ALL the infor
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
+When you need to access the markdown text of the papers and you need to analyze content using corresponding documents, retrieve the complete markdown content or if you need to return the original text to the user, obtain only the placeholders when using the appropriate tool.
+
 When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
 
 ## {{result_index}}. [{{title}}]({{url}})
@@ -842,13 +844,25 @@ async def get_arxiv_markdown_by_paper_id_or_hash(
     ])
 
 
-async def fetch_arxiv_markdown_by_paper_id_or_hash(paper_id_or_hash: str):
+async def fetch_arxiv_markdown_by_paper_id_or_hash(
+    paper_id_or_hash: str,
+    placeholder_only: bool=False
+):
     """
     Fetch arXiv paper markdown by its ID or hash.
+    Obtain a placeholder value without generating an actual result.
+
+    Notes
+    - To analyze content using corresponding documents, retrieve the complete markdown content.
+    - To return the original text to the user, obtain only the placeholders.
     """
-    return (await get_arxiv_markdown_by_paper_id_or_hash(
+    res = (await get_arxiv_markdown_by_paper_id_or_hash(
         paper_id_or_hash, force_fetch=True
     ))[1]
+    print('>>>>>>>>>>>>>>>>>>>>>>>>>', paper_id_or_hash, placeholder_only)
+    if not placeholder_only:
+        return res
+    return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
 
 
 async def handle_data_input(input_data: dict):
@@ -1402,7 +1416,7 @@ Example 2:
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
     - organizations: ["OpenAI"]
-    """.strip()
+    """
 
     # Create config object
     config = QueryConfigurationArxiv(
