@@ -99,6 +99,10 @@ def _build_env() -> Dict[str, str]:
     env["API_PUBMED_MCP_SERVER_PORT"] = str(base_port + 3)
     env["API_PUBMED_A2A_SERVER_PORT"] = str(base_port + 4)
     env.setdefault("PYTHONUNBUFFERED", "1")
+    env.setdefault("USAGE_DEFAULT_SEARCH_REQUEST_LIMIT", "1000000")
+    env.setdefault("USAGE_DEFAULT_SEARCH_TOKEN_LIMIT", "0")
+    env.setdefault("USAGE_DEFAULT_A2A_MESSAGE_LIMIT", "1000000")
+    env.setdefault("USAGE_DEFAULT_A2A_TOKEN_LIMIT", "0")
     return env
 
 
