@@ -847,6 +847,10 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
 ):
     """Fetch markdown for a given arXiv paper.
 
+    Note:
+        When users only need to view Markdown without analysis, DO NOT use this tool, using `fetch_arxiv_markdown_by_paper_id_or_hash_for_view` to obtain a placeholder and let subsequent post-processing expand the placeholder into the original Markdown text, simply return the placeholder in these cases.
+        ONLY use this tool when you need to analyze the Markdown content.
+
     Args:
         paper_id_or_hash: The arXiv identifier or internal hash that locates the
             stored markdown.
@@ -865,7 +869,7 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     """Fetch markdown placeholder for a given arXiv paper.
 
     Note:
-        When users only need to view Markdown without analysis, using this method to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases.
+        When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases.
 
     Args:
         paper_id_or_hash: The arXiv identifier or internal hash that locates the
@@ -1466,6 +1470,7 @@ Example 2:
 register_tool(query_arxiv_tool)
 register_tool(get_arxiv_meta_by_paper_id_or_hash)
 register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_view)
+register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis)
 
 
 if __name__ == "__main__":
