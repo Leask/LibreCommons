@@ -44,7 +44,7 @@ from handler import (
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id_or_hash,
     get_arxiv_markdown_by_paper_id_or_hash,
-    fetch_arxiv_markdown_by_paper_id_or_hash,
+    fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     query_pubmed as _query_pubmed,
@@ -1067,7 +1067,7 @@ async def get_arxiv_markdown(id_or_hash: str):
         JSON {"markdown": str}
     """
     try:
-        markdown = await fetch_arxiv_markdown_by_paper_id_or_hash(id_or_hash)
+        markdown = await fetch_arxiv_markdown_by_paper_id_or_hash_for_view(id_or_hash)
         if not markdown:
             raise HTTPException(
                 status_code=404, detail=f"Paper {id_or_hash} not found")

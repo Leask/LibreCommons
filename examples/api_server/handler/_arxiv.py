@@ -98,8 +98,6 @@ If the result is paper information in JSON format, please preserve ALL the infor
 
 Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
 
-When you need to access the markdown text of the papers and you need to analyze content using corresponding documents, retrieve the complete markdown content or if you need to return the original text to the user, obtain only the placeholders when using the appropriate tool.
-
 When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
 
 ## {{result_index}}. [{{title}}]({{url}})
@@ -844,24 +842,41 @@ async def get_arxiv_markdown_by_paper_id_or_hash(
     ])
 
 
-async def fetch_arxiv_markdown_by_paper_id_or_hash(
-    paper_id_or_hash: str,
-    placeholder_only: bool=False
+async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
+    paper_id_or_hash: str
 ):
-    """
-    Fetch arXiv paper markdown by its ID or hash.
-    Obtain a placeholder value without generating an actual result.
+    """Fetch markdown for a given arXiv paper.
 
-    Notes
-    - To analyze content using corresponding documents, retrieve the complete markdown content.
-    - To return the original text to the user, obtain only the placeholders.
+    Args:
+        paper_id_or_hash: The arXiv identifier or internal hash that locates the
+            stored markdown.
+
+    Returns:
+        The markdown content for the paper.
+    """
+    return (await get_arxiv_markdown_by_paper_id_or_hash(
+        paper_id_or_hash, force_fetch=True
+    ))[1]
+
+
+async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
+    paper_id_or_hash: str,
+):
+    """Fetch markdown placeholder for a given arXiv paper.
+
+    Note:
+        When users only need to view Markdown without analysis, using this method to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases.
+
+    Args:
+        paper_id_or_hash: The arXiv identifier or internal hash that locates the
+            stored markdown.
+
+    Returns:
+        The markdown content placeholder for the paper.
     """
     res = (await get_arxiv_markdown_by_paper_id_or_hash(
         paper_id_or_hash, force_fetch=True
     ))[1]
-    print('>>>>>>>>>>>>>>>>>>>>>>>>>', paper_id_or_hash, placeholder_only)
-    if not placeholder_only:
-        return res
     return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
 
 
@@ -899,7 +914,7 @@ async def handle_data_input(input_data: dict):
             id = paper_id or paper_hash
             if not id:
                 return [{"data": {"error": "Missing required field in params: paper_id or paper_hash"}, "kind": "data"}]
-            result = await fetch_arxiv_markdown_by_paper_id_or_hash(id)
+            result = await fetch_arxiv_markdown_by_paper_id_or_hash_for_view(id)
             return [{
                 "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {id}"},
                 "kind": "data"
@@ -1450,7 +1465,7 @@ Example 2:
 
 register_tool(query_arxiv_tool)
 register_tool(get_arxiv_meta_by_paper_id_or_hash)
-register_tool(fetch_arxiv_markdown_by_paper_id_or_hash)
+register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_view)
 
 
 if __name__ == "__main__":
@@ -1483,7 +1498,7 @@ __all__ = [
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
-    "fetch_arxiv_markdown_by_paper_id_or_hash",
+    "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
     "ArxivAgentExecutor",
     "get_knowledge_cutoff_date",
 ]
