@@ -1035,7 +1035,7 @@ async def handle_llm_input(
             )
 
             if text:
-                return [{"text": text, "kind": "text"}]
+                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
 
             # Note: tool call results are embedded in response.history; keep simple text for now
             return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
