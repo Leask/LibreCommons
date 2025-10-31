@@ -274,6 +274,7 @@ def send(
     response_text = ""
     thinking_open = False
     usage_metadata = None
+    line_buffer = ""
     try:
         for chunk in _client.models.generate_content_stream(
             model=MODEL_GEMINI, contents=contents, config=config
@@ -311,12 +312,23 @@ def send(
                                     yield "\n</think>\n\n"
                                     thinking_open = False
                                 response_text += p_text
-                            yield p_text
-                            break
+                                line_buffer += p_text
+                                while True:
+                                    newline_index = line_buffer.find("\n")
+                                    if newline_index == -1:
+                                        break
+                                    yield line_buffer[:newline_index + 1]
+                                    line_buffer = line_buffer[newline_index + 1:]
+                                break
+                            if p_thought:
+                                yield p_text
+                                break
 
     except Exception as e:
         yield f"Error: {str(e)}"
     finally:
+        if line_buffer:
+            yield line_buffer
         if usage_metadata is not None:
             print(
                 "[Gemini usage] send",
