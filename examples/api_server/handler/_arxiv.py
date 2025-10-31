@@ -1,5 +1,6 @@
 import aiohttp
 import asyncio
+import concurrent.futures
 import io
 import json
 import os
@@ -922,24 +923,33 @@ def expand_markdown_placeholders(text: str) -> str:
             print(f'⚠️ Failed to fetch ARXIV markdown for {paper_id}: {exc}')
             return None
 
+    async def _fetch_all() -> Optional[dict[str, str]]:
+        expanded: dict[str, str] = {}
+        for pid in placeholder_ids:
+            content = await _fetch_markdown(pid)
+            print(f'Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
+            if not content:
+                return None
+            expanded[pid] = content
+        return expanded
+
+    def _run_fetch() -> Optional[dict[str, str]]:
+        try:
+            return asyncio.run(_fetch_all())
+        except Exception as exc:
+            print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
+            return None
+
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        loop_running = False
+        expanded_markdown = _run_fetch()
     else:
-        loop_running = True
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            expanded_markdown = executor.submit(_run_fetch).result()
 
-    if loop_running:
-        print('⚠️ Unable to expand ARXIV markdown inside an active event loop.')
+    if not expanded_markdown:
         return _MARKDOWN_EXPAND_ERROR
-
-    expanded_markdown: dict[str, str] = {}
-    for pid in placeholder_ids:
-        content = asyncio.run(_fetch_markdown(pid))
-        if not content:
-            return _MARKDOWN_EXPAND_ERROR
-        print(f'✅ Successfully expanded ARXIV markdown placeholders: {pid}')
-        expanded_markdown[pid] = content
 
     def replace(match: re.Match) -> str:
         pid = match.group(1).strip()
