@@ -33,9 +33,6 @@ DEFAULT_SAMPLING = {
     # "thinking_config": { "include_thoughts": True }
 }
 
-# Chat instance manager for session-based conversations
-_chat_instances = {}
-
 
 def _resolve_api_key(explicit_token: Optional[str]) -> str:
     if explicit_token:
@@ -330,7 +327,7 @@ def send(
         yield f"Error: {str(e)}"
     finally:
         if line_buffer:
-            yield expand_placeholders(line_buffer)
+            yield template_expender(line_buffer) if template_expender else line_buffer
         if usage_metadata is not None:
             print(
                 "[Gemini usage] send",

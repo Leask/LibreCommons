@@ -884,19 +884,71 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
 
 
-async def expand_markdown_placeholders(text: str) -> str:
+_ARXIV_MARKDOWN_PATTERN = re.compile(r'ARXIV_MARKDOWN:\s*([A-Za-z0-9._-]+)')
+_MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
+
+
+def expand_markdown_placeholders(text: str) -> str:
     """Expand arXiv markdown placeholders in the text.
 
-    # 當判斷到 ARXIV_MARKDOWN: 存在於內容中的時候替換，如果不存在這個關鍵字，直接返回原文
+    To access the original content, use the `fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis` func.
 
-    展開訪問原文應該使用 fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis 這個函數
+    ARXIV_MARKDOWN: [md5|sha256|sha1|uuid] --> expands to the actual markdown content.
 
-    ARXIV_MARKDOWN: [md5|sha256|sha1] --> expands to the actual markdown content.
     Example:
-        .*ARXIV_MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\s|\n].*
-        .*[paper_markdown].*
+        r".*ARXIV_MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
+        r".*[paper_markdown].*"
     """
-    return text
+    if 'ARXIV_MARKDOWN:' not in text:
+        return text
+
+    matches = list(_ARXIV_MARKDOWN_PATTERN.finditer(text))
+    if not matches:
+        return text
+
+    # Preserve order without duplicates
+    placeholder_ids: list[str] = []
+    for match in matches:
+        pid = match.group(1).strip()
+        if pid and pid not in placeholder_ids:
+            placeholder_ids.append(pid)
+
+    async def _fetch_markdown(paper_id: str) -> Optional[str]:
+        try:
+            return await fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
+                paper_id
+            )
+        except Exception as exc:
+            print(f'⚠️ Failed to fetch ARXIV markdown for {paper_id}: {exc}')
+            return None
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        loop_running = False
+    else:
+        loop_running = True
+
+    if loop_running:
+        print('⚠️ Unable to expand ARXIV markdown inside an active event loop.')
+        return _MARKDOWN_EXPAND_ERROR
+
+    expanded_markdown: dict[str, str] = {}
+    for pid in placeholder_ids:
+        content = asyncio.run(_fetch_markdown(pid))
+        if not content:
+            return _MARKDOWN_EXPAND_ERROR
+        print(f'✅ Successfully expanded ARXIV markdown placeholders: {pid}')
+        expanded_markdown[pid] = content
+
+    def replace(match: re.Match) -> str:
+        pid = match.group(1).strip()
+        return expanded_markdown.get(pid, _MARKDOWN_EXPAND_ERROR)
+
+    expanded_text = _ARXIV_MARKDOWN_PATTERN.sub(replace, text)
+    if _MARKDOWN_EXPAND_ERROR in expanded_text:
+        return _MARKDOWN_EXPAND_ERROR
+    return expanded_text
 
 
 async def handle_data_input(input_data: dict):
@@ -1520,7 +1572,7 @@ __all__ = [
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
-    "expand_arxiv_markdown_placeholders",
+    "expand_markdown_placeholders",
     "ArxivAgentExecutor",
     "get_knowledge_cutoff_date",
 ]
