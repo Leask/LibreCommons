@@ -65,6 +65,9 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
+_ARXIV_MARKDOWN_PATTERN = re.compile(r'ARXIV_MARKDOWN:\s*([A-Za-z0-9._-]+)')
+_MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
+
 
 def get_system_instruction() -> str:
     return f"""
@@ -883,10 +886,6 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
         paper_id_or_hash, force_fetch=True
     ))[1]
     return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
-
-
-_ARXIV_MARKDOWN_PATTERN = re.compile(r'ARXIV_MARKDOWN:\s*([A-Za-z0-9._-]+)')
-_MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
 def expand_markdown_placeholders(text: str) -> str:
