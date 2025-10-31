@@ -197,6 +197,7 @@ def send(
     yield_tools: bool = False,
     *,
     gemini_token: Optional[str] = None,
+    template_expender: Optional[Callable[[str], str]] = None,
 ):
     """
     Send a message to the agent with session management.
@@ -317,7 +318,8 @@ def send(
                                     newline_index = line_buffer.find("\n")
                                     if newline_index == -1:
                                         break
-                                    yield line_buffer[:newline_index + 1]
+                                    yield template_expender(line_buffer[:newline_index + 1]) \
+                                        if template_expender else line_buffer[:newline_index + 1]
                                     line_buffer = line_buffer[newline_index + 1:]
                                 break
                             if p_thought:
@@ -328,7 +330,7 @@ def send(
         yield f"Error: {str(e)}"
     finally:
         if line_buffer:
-            yield line_buffer
+            yield expand_placeholders(line_buffer)
         if usage_metadata is not None:
             print(
                 "[Gemini usage] send",

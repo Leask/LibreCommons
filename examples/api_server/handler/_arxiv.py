@@ -884,6 +884,21 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
 
 
+async def expand_markdown_placeholders(text: str) -> str:
+    """Expand arXiv markdown placeholders in the text.
+
+    # 當判斷到 ARXIV_MARKDOWN: 存在於內容中的時候替換，如果不存在這個關鍵字，直接返回原文
+
+    展開訪問原文應該使用 fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis 這個函數
+
+    ARXIV_MARKDOWN: [md5|sha256|sha1] --> expands to the actual markdown content.
+    Example:
+        .*ARXIV_MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\s|\n].*
+        .*[paper_markdown].*
+    """
+    return text
+
+
 async def handle_data_input(input_data: dict):
     method = input_data.get('method')
     if not method:
@@ -984,6 +999,7 @@ async def handle_llm_input_stream(
             input_data,
             get_system_instruction(),
             gemini_token=gemini_token,
+            template_expender=expand_markdown_placeholders,
         ):
             # print('🤖 STREAM Debug ==================================', chunk)
             if chunk:
@@ -1504,6 +1520,7 @@ __all__ = [
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_arxiv_markdown_by_paper_id_or_hash",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
+    "expand_arxiv_markdown_placeholders",
     "ArxivAgentExecutor",
     "get_knowledge_cutoff_date",
 ]
