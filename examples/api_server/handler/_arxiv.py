@@ -882,9 +882,7 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     Returns:
         The markdown content placeholder for the paper.
     """
-    res = (await get_arxiv_markdown_by_paper_id_or_hash(
-        paper_id_or_hash, force_fetch=True
-    ))[1]
+    res = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
     return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
 
 
