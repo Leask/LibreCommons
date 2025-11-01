@@ -220,7 +220,7 @@ export default function DashboardPage(): JSX.Element {
   ), [apiKeys, deletingKeyId, isAuthenticated])
 
   return (
-    <main className="min-h-screen bg-[#101917] text-cyan-100">
+    <main className="theme-page-surface min-h-screen text-cyan-100 bg-fixed">
       <div className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-16">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-1">
@@ -235,7 +235,7 @@ export default function DashboardPage(): JSX.Element {
         </div>
 
         <section className="grid gap-6 md:grid-cols-1">
-          <Card className="border border-white/10 bg-[#101917] text-cyan-100">
+          <Card className="theme-doc-card text-cyan-100">
             <CardHeader className="space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
@@ -266,6 +266,9 @@ export default function DashboardPage(): JSX.Element {
               </div>
             </CardHeader>
             <CardContent>
+              <div className="mb-4 text-center text-xs text-default-hint">
+                By creating an API key, you agree to our <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">API Terms</a>.
+              </div>
               {authLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, index) => (

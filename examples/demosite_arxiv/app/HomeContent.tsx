@@ -43,6 +43,7 @@ import { format } from 'date-fns';
 import { MultiSelect } from "@/components/ui/multi-select";
 import { categoryOptions } from '@/lib/arxivCategories';
 import { PaperThumbnails } from '@/components/ui/paper-thumbnails';
+import { useTheme } from '@/components/theme/ThemeProvider';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -55,6 +56,8 @@ export const HomeContent = observer(() => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [expandedAbstracts, setExpandedAbstracts] = useState<Set<string>>(new Set());
+  const { themeId } = useTheme();
+  const isSageTheme = themeId === 'sage';
 
   const store = useLocalObservable(() => ({
     // 状态
@@ -261,6 +264,10 @@ export const HomeContent = observer(() => {
 
 
 
+  const searchButtonClass = isSageTheme
+    ? 'h-12 px-8 bg-brand-accent text-background font-nunito-sans font-semibold shadow-lg hover:bg-brand-accent/85 hover:shadow-xl transition-all duration-300'
+    : 'h-12 px-8 bg-gradient-to-r from-electric-blue to-cyber-blue hover:from-electric-blue/90 hover:to-cyber-blue/90 text-white font-nunito-sans font-semibold shadow-lg hover:shadow-xl transition-all duration-300';
+
   if (!isClient) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -270,10 +277,10 @@ export const HomeContent = observer(() => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pure-black via-dark-gray to-pure-black relative overflow-hidden">
+    <div className="theme-page-surface min-h-screen relative overflow-hidden">
       {/* Background Effects */ }
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,212,255,0.08),transparent_50%)]" />
-      <div className="absolute top-0 left-0 w-full h-full bg-[linear-gradient(45deg,transparent_30%,rgba(0,212,255,0.03)_50%,transparent_70%)]" />
+      <div className="theme-hero-overlay absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,212,255,0.08),transparent_50%)]" />
+      <div className="theme-hero-stripes absolute top-0 left-0 w-full h-full bg-[linear-gradient(45deg,transparent_30%,rgba(0,212,255,0.03)_50%,transparent_70%)]" />
 
       <div className="container mx-auto px-4 py-16 relative z-10">
         <div className="flex flex-col gap-12 max-w-[1200px] mx-auto">
@@ -309,7 +316,7 @@ export const HomeContent = observer(() => {
               <Button
                 onClick={ startNewTextSearch }
                 disabled={ store.isLoading }
-                className="h-12 px-8 bg-gradient-to-r from-electric-blue to-cyber-blue hover:from-electric-blue/90 hover:to-cyber-blue/90 text-white font-nunito-sans font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
+                className={ searchButtonClass }
               >
                 { store.textSearchLoading ? (
                   <div className="flex items-center gap-2">

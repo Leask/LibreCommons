@@ -3,7 +3,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 
 export default function HomePage() {
   return (
-    <SidebarProvider className="min-h-screen bg-background">
+    <SidebarProvider className="theme-page-surface min-h-screen">
       <AgentClient />
     </SidebarProvider>
   )

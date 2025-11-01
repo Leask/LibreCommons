@@ -46,25 +46,33 @@ const fontUtilityClassMap: Partial<Record<ThemeFontId, string>> = {
   poppins: "font-poppins",
 };
 
+const resolvedThemeConfig = resolveThemeAndMode(
+  process.env.NEXT_PUBLIC_DEMOSITE_THEME,
+);
+
+const faviconBasePath = `/favicon/${resolvedThemeConfig.theme.id}`;
+const themeBrandName =
+  resolvedThemeConfig.theme.id === "sage" ? "SAGE" : "II-Commons";
+
 export const metadata: Metadata = {
   title: {
-    template: "%s | II-Commons",
-    default: "II-Commons",
+    template: `%s | ${themeBrandName}`,
+    default: themeBrandName,
   },
   description: "",
   keywords: ["II-Commons", "arxiv", "research", "AI", "paper analysis", "search"],
   openGraph: {
-    title: "II-Commons",
+    title: themeBrandName,
     description: "",
     url: "/",
-    siteName: "II-Commons",
+    siteName: themeBrandName,
     locale: "en_US",
     type: "website",
     images: ["https://webstatics.ii.inc/OGImage-final.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "II-Commons",
+    title: themeBrandName,
     description: "",
     images: ["https://webstatics.ii.inc/OGImage-final.png"],
   },
@@ -73,7 +81,24 @@ export const metadata: Metadata = {
     follow: true,
   },
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      {
+        url: `${faviconBasePath}/favicon-32x32.png`,
+        sizes: "32x32",
+        type: "image/png",
+      },
+      {
+        url: `${faviconBasePath}/favicon-16x16.png`,
+        sizes: "16x16",
+        type: "image/png",
+      },
+    ],
+    apple: [
+      {
+        url: `${faviconBasePath}/apple-touch-icon.png`,
+        sizes: "180x180",
+      },
+    ],
   },
 };
 
@@ -83,7 +108,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const { theme: activeTheme, colorMode: initialColorMode } =
-    resolveThemeAndMode(process.env.NEXT_PUBLIC_DEMOSITE_THEME);
+    resolvedThemeConfig;
 
   const fontVariables = activeTheme.fonts
     .map((fontId) => fontClassMap[fontId])
