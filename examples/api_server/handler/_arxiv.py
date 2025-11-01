@@ -873,7 +873,7 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     """Fetch markdown placeholder for a given arXiv paper.
 
     Note:
-        When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases.
+        When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases. Notify the user that the article content cannot be retrieved when this function returns None.
 
     Args:
         paper_id_or_hash: The arXiv identifier or internal hash that locates the
@@ -924,7 +924,7 @@ def expand_markdown_placeholders(text: str) -> str:
         expanded: dict[str, str] = {}
         for pid in placeholder_ids:
             content = await _fetch_markdown(pid)
-            print(f'Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
+            print(f'ℹ️ Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
             if not content:
                 return None
             expanded[pid] = content

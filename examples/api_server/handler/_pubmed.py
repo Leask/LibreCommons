@@ -1,6 +1,7 @@
 import aiohttp
 import asyncio
 import calendar
+import concurrent.futures
 import json
 from datetime import date, datetime
 from typing import Literal, Optional, Union
@@ -66,6 +67,9 @@ CACHE_VERSION = "1.0.7"
 DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
+
+_PUBMED_MARKDOWN_PATTERN = re.compile(r"PUBMED_MARKDOWN:\s*([A-Za-z0-9._-]+)")
+_PUBMED_MARKDOWN_ERROR = "Sorry, I can't retrieve the article content right now. Please try again later."
 
 
 def get_system_instruction() -> str:
@@ -710,6 +714,111 @@ async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
     return build_pubmed_markdown(article, sections)
 
 
+async def fetch_pubmed_markdown_by_id_for_analysis(article_id: str) -> Optional[str]:
+    """Fetch markdown for a given PubMed article.
+
+    Note:
+        When users only need to view Markdown without analysis, DO NOT use this tool; use
+        `fetch_pubmed_markdown_by_id_for_view` to obtain a placeholder and let subsequent
+        post-processing expand the placeholder into the original Markdown text. Simply
+        return the placeholder in these cases.
+        ONLY use this tool when you need to analyze the Markdown content.
+
+    Args:
+        article_id: The PubMed identifier that locates the stored markdown.
+
+    Returns:
+        The markdown content for the article.
+    """
+    return await get_article_markdown_by_id(article_id)
+
+
+async def fetch_pubmed_markdown_by_id_for_view(article_id: str) -> Optional[str]:
+    """Fetch markdown placeholder for a given PubMed article.
+
+    Note:
+        When users only need to view Markdown without analysis, using this tool to obtain
+        a placeholder is appropriate. Subsequent post-processing will then expand the
+        placeholder into the original Markdown text. Simply return the placeholder in these
+        cases. Notify the user that the article content cannot be retrieved when this function
+        returns None.
+
+    Args:
+        article_id: The PubMed identifier that locates the stored markdown.
+
+    Returns:
+        The markdown content placeholder for the article.
+    """
+    res = await get_article_info_by_id(article_id, id_type="uuid")
+    return f"PUBMED_MARKDOWN: {article_id}" if res else None
+
+
+def expand_markdown_placeholders(text: str) -> str:
+    """Expand PubMed markdown placeholders in the text.
+
+    To access the original content, use the `fetch_pubmed_markdown_by_id_for_analysis` func.
+
+    PUBMED_MARKDOWN: [uuid|pmid|pmcid|doi] --> expands to the actual markdown content.
+
+    Example:
+        r".*PUBMED_MARKDOWN: 1234567890abcdef[\\s|\\n].*"
+        r".*[paper_markdown].*"
+    """
+    if "PUBMED_MARKDOWN:" not in text:
+        return text
+
+    matches = list(_PUBMED_MARKDOWN_PATTERN.finditer(text))
+    if not matches:
+        return text
+
+    placeholder_ids: list[str] = []
+    for match in matches:
+        article_id = match.group(1).strip()
+        if article_id and article_id not in placeholder_ids:
+            placeholder_ids.append(article_id)
+
+    async def _fetch_all() -> Optional[dict[str, str]]:
+        expanded: dict[str, str] = {}
+        for article_id in placeholder_ids:
+            try:
+                markdown = await fetch_pubmed_markdown_by_id_for_analysis(article_id)
+                print(f"ℹ️ Expanded PubMed markdown for {article_id}:", "Success" if markdown else "Failed")
+            except Exception as exc:
+                print(f"⚠️ Failed to fetch PubMed markdown for {article_id}: {exc}")
+                return None
+            if not markdown:
+                return None
+            expanded[article_id] = markdown
+        return expanded
+
+    def _run_fetch() -> Optional[dict[str, str]]:
+        try:
+            return asyncio.run(_fetch_all())
+        except Exception as exc:
+            print(f"⚠️ Failed to expand PubMed markdown placeholders: {exc}")
+            return None
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        expanded_markdown = _run_fetch()
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            expanded_markdown = executor.submit(_run_fetch).result()
+
+    if not expanded_markdown:
+        return _PUBMED_MARKDOWN_ERROR
+
+    def replace(match: re.Match) -> str:
+        article_id = match.group(1).strip()
+        return expanded_markdown.get(article_id, _PUBMED_MARKDOWN_ERROR)
+
+    expanded_text = _PUBMED_MARKDOWN_PATTERN.sub(replace, text)
+    if _PUBMED_MARKDOWN_ERROR in expanded_text:
+        return _PUBMED_MARKDOWN_ERROR
+    return expanded_text
+
+
 class QueryConfigurationPubMed(BaseModel):
     refine_query: bool = True
     rerank: bool = True
@@ -1203,7 +1312,7 @@ async def handle_data_input(input_data: dict):
             article_id = params.get("article_id", "").strip()
             if not article_id:
                 return [{"data": {"error": "Missing required field in params: article_id"}, "kind": "data"}]
-            result = await get_article_markdown_by_id(article_id)
+            result = await fetch_pubmed_markdown_by_id_for_analysis(article_id)
             return [{"data": {"paper_markdown": result} if result else {"error": f"Article not found: {article_id}"}, "kind": "data"}]
         return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as exc:
@@ -1227,7 +1336,7 @@ async def handle_llm_input(
             gemini_token=gemini_token,
         )
         if text:
-            return [{"text": text, "kind": "text"}]
+            return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
         return [{"text": "Something went wrong. Please try again.", "kind": "text"}]
     except Exception as exc:
         print(f"Error in handle_llm_input: {exc}")
@@ -1246,6 +1355,7 @@ async def handle_llm_input_stream(
             input_data,
             get_system_instruction(),
             gemini_token=gemini_token,
+            template_expender=expand_markdown_placeholders,
         ):
             if chunk:
                 yield chunk
@@ -1518,7 +1628,8 @@ Example 2:
 
 register_tool(query_pubmed_tool)
 register_tool(get_article_info_by_id)
-register_tool(get_article_markdown_by_id)
+register_tool(fetch_pubmed_markdown_by_id_for_view)
+register_tool(fetch_pubmed_markdown_by_id_for_analysis)
 
 
 if __name__ == "__main__":
@@ -1555,6 +1666,9 @@ if __name__ == "__main__":
         "QueryConfigurationPubMed",
         "get_article_info_by_id",
         "get_article_markdown_by_id",
+        "fetch_pubmed_markdown_by_id_for_view",
+        "fetch_pubmed_markdown_by_id_for_analysis",
+        "expand_markdown_placeholders",
         "PubMedAgentExecutor",
         "get_pubmed_knowledge_cutoff_date",
     ]
