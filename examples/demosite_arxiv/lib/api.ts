@@ -1,9 +1,16 @@
 /**
- * Resolve API root for server-side requests based on incoming request origin.
- * Uses Next's `headers()` to reconstruct origin behind reverse proxies (e.g., Caddy).
- * Falls back to `http://localhost:${PORT||3000}` for local development.
+ * Resolve API root for server-side requests.
+ * Priority:
+ * 1) `NEXT_PUBLIC_BASE_URL` if explicitly provided (ensures consistent origin for SSR).
+ * 2) Derive from request headers (behind reverse proxies, e.g., Caddy).
+ * 3) Fallback to `http://localhost:${PORT||3000}` for local development.
  */
 async function resolveServerApiRoot(): Promise<string> {
+  // Prefer explicit public base URL when available
+  const envBase = process.env.NEXT_PUBLIC_BASE_URL
+  if (envBase) return envBase
+
+  // Otherwise try to reconstruct origin from incoming request headers
   try {
     const mod = await import('next/headers')
     const h = await mod.headers()
@@ -11,6 +18,8 @@ async function resolveServerApiRoot(): Promise<string> {
     const host = h.get('x-forwarded-host') || h.get('host') || ''
     if (host) return `${proto}://${host}`
   } catch { /* ignore */ }
+
+  // Final fallback for local dev
   const port = process.env.PORT || '3000'
   return `http://localhost:${port}`
 }
