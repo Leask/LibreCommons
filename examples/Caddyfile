@@ -25,7 +25,8 @@ route {
 
     handle_path /* {
         #uri strip_prefix /web
-        reverse_proxy localhost:3000
+        reverse_proxy 100.89.160.53:3000
+        # reverse_proxy localhost:3000
     }
 
 }
