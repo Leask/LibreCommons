@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 const API_BASE_URL = process.env.SEARCH_API_URL ?? 'http://localhost:8081'
 const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? API_BASE_URL
 
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const incomingUrl = new URL(request.url)
   const targetUrl = new URL(api.auth.callback(), API_BASE_URL)
