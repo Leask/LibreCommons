@@ -1,18 +1,33 @@
 /**
- * The base URL for API requests.
+ * Resolve API root for server-side requests based on incoming request origin.
+ * Uses Next's `headers()` to reconstruct origin behind reverse proxies (e.g., Caddy).
+ * Falls back to `http://localhost:${PORT||3000}` for local development.
  */
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+async function resolveServerApiRoot(): Promise<string> {
+  try {
+    const mod = await import('next/headers')
+    const h = await mod.headers()
+    const proto = h.get('x-forwarded-proto') || 'http'
+    const host = h.get('x-forwarded-host') || h.get('host') || ''
+    if (host) return `${proto}://${host}`
+  } catch { /* ignore */ }
+  const port = process.env.PORT || '3000'
+  return `http://localhost:${port}`
+}
 
 /**
  * A generic fetch wrapper that handles common API request logic.
- * @param url The URL to fetch.
+ * Ensures absolute URL usage in server-side environments.
+ * @param url The URL path to fetch (may be relative, e.g., "/api/..." ).
  * @param options The request options.
- * @returns The JSON response.
- * @throws An error if the fetch request fails or the response is not ok.
+ * @returns The fetch Response object.
  */
 async function fetcher(url: string, options?: RequestInit): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${url}`, options);
-  return response;
+  const isServer = typeof window === 'undefined'
+  const base = isServer ? await resolveServerApiRoot() : ''
+  const finalUrl = base ? `${base}${url}` : url
+  const response = await fetch(finalUrl, options)
+  return response
 }
 
 /**
@@ -35,7 +50,10 @@ export const api = {
      * Url for logging in.
      * @returns The login URL.
      */
-    login: () => `${API_BASE_URL}/api/auth/login`,
+    /**
+     * Returns login URL as a relative path so Caddy can proxy.
+     */
+    login: () => `/api/auth/login`,
     /**
      * Logs the user out.
      * @returns The fetch response.
@@ -48,7 +66,10 @@ export const api = {
      * The callback URL for authentication.
      * @returns The callback URL.
      */
-    callback: () => `${API_BASE_URL}/api/auth/callback`,
+    /**
+     * Returns auth callback URL as a relative path.
+     */
+    callback: () => `/api/auth/callback`,
     /**
      * Fetches the list of API keys.
      * @returns The fetch response.
@@ -116,18 +137,27 @@ export const api = {
      * @param hash The hash of the paper to fetch.
      * @returns The markdown URL. 
      */
-    fetchMdUrlByHash: (hash: string) => `${API_BASE_URL}/api/arxiv/md/${encodeURIComponent(hash)}`,
+    /**
+     * Returns markdown URL for a paper hash as a relative path.
+     */
+    fetchMdUrlByHash: (hash: string) => `/api/arxiv/md/${encodeURIComponent(hash)}`,
   },
   a2a: {
     /**
      * The A2A agent endpoint.
      * @returns The A2A agent URL.
      */
-    agent: () => `${API_BASE_URL}/api/arxiv/a2a`,
+    /**
+     * Returns A2A agent endpoint as a relative path.
+     */
+    agent: () => `/api/arxiv/a2a`,
     /**
      * The PubMed agent endpoint.
      * @returns The PubMed agent URL.
      */
-    pubmed: () => `${API_BASE_URL}/api/pubmed/a2a`,
+    /**
+     * Returns PubMed agent endpoint as a relative path.
+     */
+    pubmed: () => `/api/pubmed/a2a`,
   },
 };
