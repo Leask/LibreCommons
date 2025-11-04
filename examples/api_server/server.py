@@ -286,6 +286,20 @@ def _install_replay_logging(app, channel: str) -> None:
         )
 
 
+def _build_robots_lines() -> list[str]:
+    return [
+        "User-agent: *",
+        "Disallow: /",
+        "Allow: /$",
+        "Allow: /docs",
+        "Allow: /redoc",
+        "Allow: /openapi.json",
+        "Allow: /api/pubmed/md/",
+        "Allow: /api/arxiv/md/",
+        "Allow: /paper/",
+    ]
+
+
 def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list[str]]]]:
     scheme = SecurityScheme(
         HTTPAuthSecurityScheme(
@@ -754,6 +768,19 @@ app.add_middleware(
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
 )
 _install_replay_logging(app, "REST")
+
+
+@app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
+async def robots_txt():
+    lines = _build_robots_lines()
+    if not lines:
+        lines = ["User-agent: *", "Disallow:"]
+    content = "\n".join(lines)
+    if not content.endswith("\n"):
+        content += "\n"
+    return PlainTextResponse(content=content, media_type="text/plain")
+
+
 # Auth for MCP endpoints only needs API key enforcement.
 # mcp_auth_provider = MCPAPIKeyAuthProvider(
 #     base_url=os.getenv("API_MCP_BASE_URL"),

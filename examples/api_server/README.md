@@ -76,6 +76,24 @@ The server is configured using environment variables. A template file `.env.exam
 
     If `TEI_API` is set, all text embeddings are fetched from the configured service. When it is unset or blank, the server falls back to local embeddings—first attempting `light_embed` and then Hugging Face transformers. During local initialization the server tries CUDA, then Apple Metal (MPS), and finally CPU so GPU‑equipped hosts are utilized automatically, falling back to CPU only if required.
 
+### Robots.txt
+
+The REST application exposes `GET /robots.txt`, returning a crawler policy tailored for hashed resources:
+
+```
+User-agent: *
+Disallow: /
+Allow: /$
+Allow: /docs
+Allow: /redoc
+Allow: /openapi.json
+Allow: /api/pubmed/md/
+Allow: /api/arxiv/md/
+Allow: /paper/
+```
+
+This keeps the API surface private while allowing crawlers to fetch the root landing page, documentation (`/docs`, `/redoc`, `/openapi.json`), PubMed markdown, arXiv markdown, and canonical paper URLs without enumerating individual hashes. If you need broader coverage, serve additional URLs via sitemap files rather than modifying the robots output.
+
 ### PostgreSQL Cluster Usage
 
 When `POSTGRES_NODES` is defined, the server creates a connection pool per node. The first node in the list is always treated as the primary and is used for every write operation as well as for authentication-related requests. Read-only queries are transparently distributed across the remaining nodes to balance load. If `POSTGRES_NODES` is omitted, the server falls back to the single host specified by `POSTGRES_HOST` and `POSTGRES_PORT`.

@@ -241,7 +241,11 @@
                     "/api/session*",
                     "/api/auth*",
                     "/api/arxiv*",
-                    "/api/pubmed*"
+                    "/api/pubmed*",
+                    "/docs*",
+                    "/redoc*",
+                    "/openapi.json",
+                    "/robots.txt"
                   ]
                 }
               ],

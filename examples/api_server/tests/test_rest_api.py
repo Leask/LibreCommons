@@ -200,6 +200,23 @@ def test_pubmed_article(pubmed_article_by_pmcid):
     assert pubmed_article_by_pmcid["pmcid"] == PUBMED_PMCID
 
 
+def test_robots_txt(api_server):
+    response = _request(api_server, "get", "/robots.txt")
+    if response.status_code == 404:
+        response = _request(api_server, "get", "/api/robots.txt")
+    assert response.status_code == 200, response.text
+    body = response.text.strip()
+    assert "User-agent:" in body
+    assert "Disallow: /" in body
+    assert "Allow: /$" in body
+    assert "Allow: /docs" in body
+    assert "Allow: /redoc" in body
+    assert "Allow: /openapi.json" in body
+    assert "Allow: /api/pubmed/md/" in body
+    assert "Allow: /api/arxiv/md/" in body
+    assert "Allow: /paper/" in body
+
+
 def test_pubmed_knowledge_cutoff(api_server):
     response = _request(api_server, "get", "/api/pubmed/knowledge_cutoff")
     assert response.status_code == 200, response.text
