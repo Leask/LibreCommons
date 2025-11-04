@@ -933,6 +933,11 @@ export default observer(function AgentClient({
     }
   }, [store, addOrUpdateSession])
 
+  /**
+   * Select an existing session and push a history entry.
+   * Uses `window.history.pushState` so browser back/forward restores prior sessions
+   * while avoiding Next.js soft navigation and Suspense remounts.
+   */
   const selectSession = (sessionId: string) => {
     if (lastLoadedSessionRef.current === sessionId) {
       return
@@ -948,9 +953,15 @@ export default observer(function AgentClient({
     const url = new URL(window.location.href)
     url.searchParams.set('sid', sessionId)
     expectedUrlSessionIdRef.current = sessionId
-    router.replace(url.pathname + url.search, { scroll: false })
+    // Push a history entry without triggering Next.js navigation
+    try { window.history.pushState(null, '', url.pathname + url.search) } catch { }
   }
 
+  /**
+   * Delete a conversation from local history.
+   * If the deleted one is active and there are no remaining sessions,
+   * clear session state and remove `sid` from URL to display the welcome screen.
+   */
   const deleteSession = useCallback((sessionId: string) => {
     let updatedSessions: SessionItem[] = []
 
@@ -982,24 +993,28 @@ export default observer(function AgentClient({
         const url = new URL(window.location.href)
         url.searchParams.set('sid', mostRecentSession.id)
         expectedUrlSessionIdRef.current = mostRecentSession.id
-        router.replace(url.pathname + url.search, { scroll: false })
+        // Update address bar without triggering Next.js navigation
+        try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
       } else {
-        const newSessionId = generateUuid()
-        loadSession(newSessionId)
-
+        // No sessions remain: clear current selection and show welcome state.
         runInAction(() => {
+          store.sessionId = null
           store.input = ''
           store.loading = false
+          store.messages = []
+          store.historyLoading = false
         })
 
         const url = new URL(window.location.href)
-        url.searchParams.set('sid', newSessionId)
-        expectedUrlSessionIdRef.current = newSessionId
-        router.replace(url.pathname + url.search, { scroll: false })
+        url.searchParams.delete('sid')
+        const newUrl = url.pathname + (url.search || '') + (url.hash || '')
+        try { window.history.replaceState(null, '', newUrl) } catch { }
+        expectedUrlSessionIdRef.current = null
+        // Do not navigate; only update the address bar
         setTopicHashInUrl('')
       }
     }
-  }, [store, router, loadSession, saveSessions])
+  }, [store, loadSession, saveSessions])
 
   // Initialize session ID from URL or generate new one
   useEffect(() => {
@@ -1013,24 +1028,28 @@ export default observer(function AgentClient({
       expectedUrlSessionIdRef.current = null
     }
 
+    // If URL has a valid sid, only load it when we're not mid-send.
     if (urlSessionId && isValidUuid(urlSessionId)) {
+      if (store.loading) {
+        // Avoid resetting the UI while a send/stream is in progress.
+        return
+      }
       if (lastLoadedSessionRef.current !== urlSessionId) {
         lastLoadedSessionRef.current = urlSessionId
         loadSession(urlSessionId)
       }
       return
     }
-
+    // No sid in URL: do NOT auto-create a session.
+    // Simply show the welcome screen by marking history as not loading.
     if (!store.sessionId && !lastLoadedSessionRef.current) {
-      const newSessionId = generateUuid()
-      lastLoadedSessionRef.current = newSessionId
-      loadSession(newSessionId)
-      const url = new URL(window.location.href)
-      url.searchParams.set('sid', newSessionId)
-      expectedUrlSessionIdRef.current = newSessionId
-      router.replace(url.pathname + url.search, { scroll: false })
+      runInAction(() => {
+        store.historyLoading = false
+        store.sessionId = null
+      })
+      setTopicHashInUrl('')
     }
-  }, [searchParams, store.sessionId, router, loadSession])
+  }, [searchParams, store.sessionId, loadSession])
 
   // Update URL when session ID changes
   useEffect(() => {
@@ -1040,10 +1059,49 @@ export default observer(function AgentClient({
       if (currentSid !== store.sessionId) {
         url.searchParams.set('sid', store.sessionId)
         expectedUrlSessionIdRef.current = store.sessionId
-        router.replace(url.pathname + url.search, { scroll: false })
+        // Reflect session id in the address bar without causing navigation
+        try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
       }
     }
-  }, [store.sessionId, router])
+  }, [store.sessionId])
+
+  /**
+   * Handle browser back/forward navigation across sessions.
+   * Reads `sid` from the current URL and loads the session or shows welcome state
+   * without triggering Next.js navigation or Suspense remounts.
+   */
+  useEffect(() => {
+    const onPopState = () => {
+      try {
+        const url = new URL(window.location.href)
+        const urlSid = url.searchParams.get('sid')
+
+        // Avoid resetting UI during in-flight send/stream
+        if (store.loading) {
+          return
+        }
+
+        if (urlSid && isValidUuid(urlSid)) {
+          if (lastLoadedSessionRef.current !== urlSid) {
+            lastLoadedSessionRef.current = urlSid
+            loadSession(urlSid)
+          }
+        } else {
+          // No sid present: show welcome state
+          runInAction(() => {
+            store.historyLoading = false
+            store.sessionId = null
+            store.messages = []
+          })
+          setTopicHashInUrl('')
+        }
+      } catch { }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      window.removeEventListener('popstate', onPopState)
+    }
+  }, [loadSession, store.loading])
 
   const midScrollAttemptRef = useRef<number>(0)
   const midScrolledRef = useRef<boolean>(false)
@@ -1134,22 +1192,27 @@ export default observer(function AgentClient({
     } catch { }
   }, [store.messages.length, attemptScrollToMid])
 
+  /**
+   * Start a new conversation without immediately creating a session id.
+   * Clears state and removes `sid` from the URL. A `sid` will be created
+   * lazily on the first send.
+   */
   const startNewConversation = () => {
-    // Generate new session ID and use unified loading logic
-    const newSessionId = generateUuid()
-    loadSession(newSessionId)
-
-    // Clear input and loading state
+    // Do NOT create a new session. Clear state and show welcome.
     runInAction(() => {
+      store.sessionId = null
+      store.messages = []
       store.input = ''
       store.loading = false
+      store.historyLoading = false
     })
-
-    // Update URL with new session ID
     const url = new URL(window.location.href)
-    url.searchParams.set('sid', newSessionId)
-    expectedUrlSessionIdRef.current = newSessionId
-    router.replace(url.pathname + url.search, { scroll: false })
+    url.searchParams.delete('sid')
+    const newUrl = url.pathname + (url.search || '') + (url.hash || '')
+    // Push a history entry to allow going back to previous session
+    try { window.history.pushState(null, '', newUrl) } catch { }
+    expectedUrlSessionIdRef.current = null
+    setTopicHashInUrl('')
   }
 
   // Handle topic update from assistant messages
@@ -1161,6 +1224,11 @@ export default observer(function AgentClient({
     }
   }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
+  /**
+   * Send a prompt to the active agent. If no session exists yet,
+   * lazily create a `sid`, update the URL and sessions list, then
+   * stream assistant output.
+   */
   const send = async (overrideText?: string) => {
     let a2aEndpoint: string
     switch (store.activeAgent) {
@@ -1178,6 +1246,23 @@ export default observer(function AgentClient({
     const rawText = overrideText ?? store.input
     const text = rawText.trim()
     if (!text || store.loading) return
+
+    // If there is no session yet, create one now (first send).
+    if (!store.sessionId) {
+      const newSessionId = generateUuid()
+      runInAction(() => {
+        store.sessionId = newSessionId
+      })
+      // Prevent the initialization effect from re-loading this fresh session
+      // and clearing current in-flight messages.
+      lastLoadedSessionRef.current = newSessionId
+      addOrUpdateSession(newSessionId, undefined, store.activeAgent)
+      const url = new URL(window.location.href)
+      url.searchParams.set('sid', newSessionId)
+      expectedUrlSessionIdRef.current = newSessionId
+      // Update address bar without triggering Next.js navigation
+      try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
+    }
 
     const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
     runInAction(() => {
