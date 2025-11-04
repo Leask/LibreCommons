@@ -43,6 +43,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { Skeleton } from '@/components/ui/skeleton'
+import { AuthorsCollapse } from '@/components/ui/authors-collapse'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api';
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -296,28 +297,18 @@ const MessageList = observer(function MessageList({
   isLoading?: boolean,
   defaultAgent?: AgentKind,
 }) {
+  const [expandedAuthors, setExpandedAuthors] = useState<Record<string, boolean>>({})
   const extractMarkdownText = useCallback((children: ReactNode): string => {
     return markdownExtractionMode === 'robust'
       ? robustMarkdownText(children)
       : defaultMarkdownText(children)
   }, [markdownExtractionMode])
 
-  const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
-    const cleaned = raw
+  const cleanParagraph = useCallback((raw: string) => {
+    return raw
       .replace(/Change topic to:[^\n\r]*/gi, '')
       .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
       .trim()
-    const hash = extractPaperHash(cleaned)
-    if (cleaned.includes('Hash:') && hash) {
-      return (
-        <div>
-          <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-        </div>
-      )
-    }
-
-    if (!cleaned) return null
-    return <p { ...props }>{ cleaned }</p>
   }, [])
 
   const showLoadingSkeleton = isLoading && messages.length === 0
@@ -382,6 +373,13 @@ const MessageList = observer(function MessageList({
           const agentKey = !isUser ? (m.agent ?? defaultAgent) : undefined
           const agentMeta = !isUser && agentKey ? agentDisplayMeta[agentKey] : null
 
+          const authorsPattern = /^(-\s*)?Authors:\s+.*\.\.\.\s*$/i
+          const firstLines = m.content.split(/\r?\n/).slice(0, 10)
+          const hasTruncatedAuthors = firstLines.some((line) =>
+            authorsPattern.test(line.trim())
+          )
+          const messageHash = extractPaperHash(m.content)
+
           const content =
             m.role === 'assistant'
               ? m.content === 'Processing...'
@@ -412,7 +410,31 @@ const MessageList = observer(function MessageList({
                         ),
                         p: ({ children, ...props }) => {
                           const raw = extractMarkdownText(children)
-                          return renderParagraph(raw, props)
+                          const cleaned = cleanParagraph(raw)
+                          if (!cleaned) return null
+
+                          if (hasTruncatedAuthors && authorsPattern.test(cleaned)) {
+                            if (expandedAuthors[m.id]) {
+                              return <p { ...props }>Authors: A, B, C, D, E</p>
+                            }
+                            return (
+                              <AuthorsCollapse
+                                line={ cleaned.replace(/^-+\s*/, '').trim() }
+                                onExpand={ () => setExpandedAuthors((prev) => ({ ...prev, [m.id]: true })) }
+                              />
+                            )
+                          }
+
+                          const hash = extractPaperHash(cleaned) ?? messageHash
+                          if ((cleaned.includes('Hash:') || cleaned.startsWith('Preview:')) && hash) {
+                            return (
+                              <div>
+                                <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+                              </div>
+                            )
+                          }
+
+                          return <p { ...props }>{ cleaned }</p>
                         },
                         li: ({ children, ...props }) => {
                           const text = extractMarkdownText(children)
