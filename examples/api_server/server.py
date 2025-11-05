@@ -86,12 +86,14 @@ from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
 from sitemaps import (
     DATASETS,
+    apply_base_url,
     build_sitemap_index,
     build_urlset,
     dataset_child_characters,
     dataset_has_exact_match,
     dataset_prefix_values,
     dataset_values,
+    get_base_url,
     get_dataset,
 )
 
@@ -788,7 +790,7 @@ async def robots_txt(request: Request):
     if not lines:
         lines = ["User-agent: *", "Disallow:"]
     try:
-        sitemap_url = str(request.url_for("root_sitemap_index"))
+        sitemap_url = apply_base_url(request, str(request.url_for("root_sitemap_index")))
         lines.append(f"Sitemap: {sitemap_url}")
     except Exception:
         pass
@@ -802,7 +804,7 @@ def _url_for_dataset_route(request: Request, route_name: str, dataset_key: str, 
     url = request.url_for(route_name, dataset=dataset_key)
     if prefix:
         url = url.include_query_params(prefix=prefix)
-    return str(url)
+    return apply_base_url(request, str(url))
 
 
 @app.get("/sitemap-index.xml", include_in_schema=False, name="root_sitemap_index")
@@ -820,12 +822,12 @@ async def sitemap_index(request: Request):
 
 @app.get("/sitemaps/static.xml", include_in_schema=False, name="static_sitemap")
 async def static_sitemap(request: Request):
-    origin = f"{request.url.scheme}://{request.url.netloc}"
+    base = get_base_url(request)
     urls = [
-        f"{origin}/",
-        f"{origin}/docs",
-        f"{origin}/redoc",
-        f"{origin}/openapi.json",
+        f"{base}/",
+        f"{base}/docs",
+        f"{base}/redoc",
+        f"{base}/openapi.json",
     ]
     unique_urls = list(dict.fromkeys(urls))
     xml = build_urlset(unique_urls)

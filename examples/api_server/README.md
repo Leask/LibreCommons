@@ -101,8 +101,10 @@ The server serves a fully dynamic sitemap tree so you do not have to pre-generat
 * `GET /sitemap-index.xml` — top-level index linking to static pages and dataset-specific sitemap indexes.
 * `GET /sitemaps/static.xml` — lists the root site, documentation, and OpenAPI description.
 * `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. Every dataset branches on its numeric primary key (`ts_arxiv.id` for both arXiv datasets, `pubmed.ts_pubmed_articles.article_id` for PubMed) even though the URL payloads expand to hashes, paper IDs, or UUIDs.
-  * When a prefix resolves to ≤ 50 000 resources, the index endpoint short-circuits and returns a `<urlset>` directly so you do not need to follow an extra hop.
+  * When a prefix resolves to ≤ 1 000 resources (configurable constant in code), the index endpoint short-circuits and returns a `<urlset>` directly so you do not need to follow an extra hop.
 * `GET /sitemaps/{dataset}/urls.xml` — returns the concrete URLs for a given dataset prefix (only when an exact identifier matches the prefix). This is mainly used when a prefix fans out to more than 50 000 descendants and the index needs to keep delegating.
+
+Set `NEXT_PUBLIC_BASE_URL` if you want sitemap links (and the static sitemap) to point at an external hostname; otherwise the server falls back to the incoming request’s origin.
 
 Each dataset index enumerates both the `urls.xml` endpoint for the current prefix and its child prefixes (e.g. hex characters for hashes). Crawlers can follow the tree until the prefix resolves to a concrete identifier, ensuring compliance with the 50,000 URL / 50 MB sitemap limits without up-front computation.
 

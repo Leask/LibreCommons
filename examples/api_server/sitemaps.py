@@ -1,6 +1,8 @@
 import asyncio
+import os
 from dataclasses import dataclass
 from typing import Callable, Iterable
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
@@ -137,21 +139,34 @@ def build_urlset(urls: Iterable[str]) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def _request_origin(request: Request) -> str:
+def get_base_url(request: Request) -> str:
+    base = os.getenv("NEXT_PUBLIC_BASE_URL", "").strip()
+    if base:
+        return base.rstrip("/")
     return f"{request.url.scheme}://{request.url.netloc}"
 
 
+def apply_base_url(request: Request, absolute_url: str) -> str:
+    base = get_base_url(request)
+    parsed = urlsplit(absolute_url)
+    path = parsed.path or "/"
+    query = f"?{parsed.query}" if parsed.query else ""
+    return f"{base}{path}{query}"
+
+
 def _arxiv_md_url_builder(request: Request, value: str) -> list[str]:
-    return [str(request.url_for("get_arxiv_md", id_or_hash=value))]
+    target_url = str(request.url_for("get_arxiv_md", id_or_hash=value))
+    return [apply_base_url(request, target_url)]
 
 
 def _pubmed_md_url_builder(request: Request, value: str) -> list[str]:
-    return [str(request.url_for("get_pubmed_md", article_id=value))]
+    target_url = str(request.url_for("get_pubmed_md", article_id=value))
+    return [apply_base_url(request, target_url)]
 
 
 def _arxiv_paper_url_builder(request: Request, value: str) -> list[str]:
-    origin = _request_origin(request)
-    return [f"{origin}/paper/{value}"]
+    base = get_base_url(request)
+    return [f"{base}/paper/{value}"]
 
 
 DATASETS: dict[str, SitemapDataset] = {
