@@ -59,7 +59,6 @@ export default observer(({
     historyLoading: true,
     sessionsLoading: true,
     activeAgent: 'arxiv' as AgentKind,
-    sessionCache: new Map<string, ChatMessage[]>(),
     sessionFetchState: new Map<string, SessionFetchStatus>(),
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
@@ -147,22 +146,6 @@ export default observer(({
     return ''
   }, [user, userDisplayName])
 
-  useEffect(() => {
-    const disposer = autorun(() => {
-      const sessionId = store.sessionId
-      if (!sessionId) return
-
-      const snapshot = store.messages.map(message => ({ ...message }))
-
-      runInAction(() => {
-        store.sessionCache.set(sessionId, snapshot)
-      })
-    })
-
-    return () => {
-      disposer()
-    }
-  }, [store])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -321,7 +304,6 @@ export default observer(({
         const removedSessions = store.sessions.slice(50)
         store.sessions = keptSessions
         for (const removed of removedSessions) {
-          store.sessionCache.delete(removed.id)
           store.sessionFetchState.delete(removed.id)
         }
         sessionsModified = true
@@ -344,7 +326,6 @@ export default observer(({
     })
   }, [store, loadSessions, sortSessions])
 
-  // Unified session handling: load session and restore chat history
   const loadSession = useCallback(async (sessionId: string) => {
     if (!isValidUuid(sessionId)) return
 
@@ -359,24 +340,23 @@ export default observer(({
 
     const fetchState = store.sessionFetchState.get(sessionId)
     const isFetchInFlight = fetchState === 'loading'
-    const shouldFetch = fetchState !== 'loaded'
-    const cached = store.sessionCache.get(sessionId)
-
+    // Always re-fetch when switching sessions; no 'loaded' short-circuit state
     lastLoadedSessionRef.current = sessionId
+    const prevSid = store.sessionId
     runInAction(() => {
       store.sessionId = sessionId
-      store.historyLoading = shouldFetch
-      store.messages = cached ? cached.map(message => ({ ...message })) : []
+      store.historyLoading = true
+      // No session cache: show loading skeleton while fetching; clear messages
+      store.messages = []
+      // On session switch, mark previous session idle to allow future re-fetches
+      if (prevSid && prevSid !== sessionId) {
+        store.sessionFetchState.set(prevSid, 'idle')
+      }
     })
     addOrUpdateSession(sessionId, existingSession?.name, sessionAgent)
 
-    const resolvedSession = store.sessions.find(s => s.id === sessionId)
-    const resolvedTopic = resolvedSession?.name?.trim()
-    if (!shouldFetch) {
-      setTopicHashInUrl(resolvedTopic || undefined)
-    }
-
-    if (!shouldFetch || isFetchInFlight) {
+    // Avoid duplicate concurrent fetches for the same session
+    if (isFetchInFlight) {
       return
     }
 
@@ -384,7 +364,8 @@ export default observer(({
       store.sessionFetchState.set(sessionId, 'loading')
     })
 
-    let nextFetchState: SessionFetchStatus = 'loaded'
+    // Keep state 'idle' after fetch to allow future re-fetches as needed
+    let nextFetchState: SessionFetchStatus = 'idle'
     let nextHistoryLoading = false
 
     try {
@@ -491,7 +472,6 @@ export default observer(({
     saveSessions(updatedSessions)
 
     runInAction(() => {
-      store.sessionCache.delete(sessionId)
       store.sessionFetchState.delete(sessionId)
     })
 
@@ -742,11 +722,6 @@ export default observer(({
     }
   }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
-  /**
-   * Send a prompt to the active agent. If no session exists yet,
-   * lazily create a `sid`, update the URL and sessions list, then
-   * stream assistant output.
-   */
   const send = async (overrideText?: string) => {
     let a2aEndpoint: string
     switch (store.activeAgent) {
@@ -810,7 +785,8 @@ export default observer(({
       store.loading = true
     })
 
-    // Create assistant message placeholder for streaming
+    const streamSid = store.sessionId || null
+
     const assistantMsg: ChatMessage = {
       id: createId(),
       role: 'assistant',
@@ -831,6 +807,9 @@ export default observer(({
       let finalContent = ''
 
       runInAction(() => {
+        if (streamSid && store.sessionId !== streamSid) {
+          return
+        }
         let index = store.messages.findIndex(m => m.id === assistantMsgId)
         if (index === -1) index = assistantIndex
         if (index < 0 || index >= store.messages.length) {

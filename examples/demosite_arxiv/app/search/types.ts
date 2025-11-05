@@ -36,7 +36,7 @@ export type SessionItem = {
 /**
  * Fetch state for loading session history.
  */
-export type SessionFetchStatus = 'idle' | 'loading' | 'loaded'
+export type SessionFetchStatus = 'idle' | 'loading'
 
 /**
  * Loose container for parts arrays in streaming payloads.
