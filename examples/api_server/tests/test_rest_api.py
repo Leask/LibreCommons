@@ -238,11 +238,16 @@ def test_sitemap_arxiv_index(api_server):
 
 
 def test_sitemap_arxiv_urls(api_server):
+    meta_response = _request(api_server, "get", f"/api/arxiv/meta/{ARXIV_HASH}")
+    assert meta_response.status_code == 200, meta_response.text
+    paper_meta = meta_response.json().get("paper") or {}
+    numeric_id = str(paper_meta.get("id"))
+    assert numeric_id and numeric_id.isdigit()
     response = _request(
         api_server,
         "get",
         "/api/sitemaps/arxiv-md/urls.xml",
-        params={"prefix": ARXIV_HASH.lower()},
+        params={"prefix": numeric_id},
     )
     assert response.status_code == 200, response.text
     text = response.text
@@ -285,16 +290,33 @@ def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
     article_hash = pubmed_article_by_pmcid.get("hash")
     if not article_hash:
         pytest.skip("PubMed article lacks hash; cannot fetch sitemap entry.")
+    article_numeric_id = pubmed_article_by_pmcid.get("article_id") or pubmed_article_by_pmcid.get("id")
+    article_numeric_id = str(article_numeric_id) if article_numeric_id is not None else ""
+    assert article_numeric_id and article_numeric_id.isdigit()
     response = _request(
         api_server,
         "get",
         "/api/sitemaps/pubmed-md/urls.xml",
-        params={"prefix": article_hash.lower()},
+        params={"prefix": article_numeric_id},
     )
     assert response.status_code == 200, response.text
     text = response.text
     assert "<urlset" in text
     assert f"/api/pubmed/md/{article_hash.lower()}" in text
+
+    index_response = _request(
+        api_server,
+        "get",
+        "/api/sitemaps/pubmed-md/index.xml",
+        params={"prefix": article_numeric_id},
+    )
+    assert index_response.status_code == 200, index_response.text
+    index_text = index_response.text
+    if "<urlset" in index_text:
+        assert f"/api/pubmed/md/{article_hash.lower()}" in index_text
+    else:
+        assert "<sitemapindex" in index_text
+        assert f"/sitemaps/pubmed-md/urls.xml?prefix={article_numeric_id}" in index_text
 
 
 def test_pubmed_knowledge_cutoff(api_server):
