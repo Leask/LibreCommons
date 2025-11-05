@@ -91,7 +91,8 @@ npm run start
 
 ```
 app/                # Next.js application directory
-├── HomeContent.tsx # Home page content component
+├── search/         # Search UI
+│   └── AgentClient.tsx # Home page component used by page.tsx
 ├── api/            # API routes
 │   └── arxiv/
 ├── favicon.ico     # Favicon
@@ -115,6 +116,11 @@ public/             # Public assets
 ├── vercel.svg
 └── window.svg
 ```
+
+## Home Page
+
+- The root page `app/page.tsx` renders `AgentClient` from `app/search/AgentClient.tsx`.
+- The previously unused `HomeContent.tsx` has been removed to avoid confusion.
 
 ## License
 

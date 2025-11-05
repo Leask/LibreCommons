@@ -1,0 +1,211 @@
+import { Children, isValidElement, type ReactNode } from 'react'
+import type { A2APart, GlobalWithCrypto, AgentKind } from './types'
+import type { LlmProviderId } from '@/lib/llmKeyStore'
+
+/**
+ * Checks whether the given value is a non-null object.
+ * Useful for narrowing unknown values before accessing properties.
+ */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/**
+ * Validates whether the value conforms to the A2A text part structure.
+ * Ensures `kind` is 'text' and `text` is a string.
+ */
+export function isA2APartValue(value: unknown): value is A2APart {
+  return (
+    isRecord(value) &&
+    (value as { kind?: unknown }).kind === 'text' &&
+    typeof (value as { text?: unknown }).text === 'string'
+  )
+}
+
+/**
+ * Converts an unknown value to a list of A2A text parts.
+ * Returns `null` when the input is not an array or contains no valid parts.
+ */
+export function toA2AParts(value: unknown): A2APart[] | null {
+  if (!Array.isArray(value)) return null
+  const filtered = value.filter(isA2APartValue)
+  return filtered.length > 0 ? (filtered as A2APart[]) : null
+}
+
+/**
+ * Extracts plain text from React children using a simple strategy.
+ * Arrays are concatenated; non-array values rely on `toString()`.
+ */
+export function defaultMarkdownText(children: ReactNode): string {
+  if (Array.isArray(children)) {
+    return (children as unknown[]).join('')
+  }
+  return ((children as unknown as string | undefined)?.toString() || '')
+}
+
+/**
+ * Recursively flattens React children into a robust plain text string.
+ * Handles nested elements, strings, and numbers.
+ */
+export function robustMarkdownText(children: ReactNode): string {
+  return Children.toArray(children)
+    .map(child => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return robustMarkdownText(child.props.children)
+      }
+      return ''
+    })
+    .join('')
+}
+
+/**
+ * Extracts paper hash from markdown content. Returns the matched hash or null.
+ */
+export function extractPaperHash(content: string): string | null {
+  const hashMatch = content.match(/Hash\s*:\s*([a-fA-F0-9]+)/i)
+  if (!hashMatch) return null
+  return hashMatch[1]
+}
+
+/**
+ * Updates URL hash with topic parameter (#topic=...). Replaces browser history state.
+ */
+export function setTopicHashInUrl(topic: string | null | undefined): void {
+  try {
+    const url = new URL(window.location.href)
+    const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
+    const hashParams = new URLSearchParams(currentHash)
+    if (topic && topic.trim()) {
+      hashParams.set('topic', topic.trim())
+    } else {
+      hashParams.delete('topic')
+    }
+    const newHash = hashParams.toString()
+    const newUrl = url.pathname + url.search + (newHash ? '#' + newHash : '')
+    window.history.replaceState(null, '', newUrl)
+  } catch { }
+}
+
+/**
+ * Updates URL hash with message id (#mid=...). Triggers a scroll event when changed.
+ */
+export function setMidHashInUrl(messageId: string | null | undefined): void {
+  try {
+    const url = new URL(window.location.href)
+    const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
+    const hashParams = new URLSearchParams(currentHash)
+    if (messageId && messageId.trim()) {
+      hashParams.set('mid', messageId.trim())
+    } else {
+      hashParams.delete('mid')
+    }
+    const newHash = hashParams.toString()
+    const newUrl = url.pathname + url.search + (newHash ? '#' + newHash : '')
+    window.history.replaceState(null, '', newUrl)
+
+    // Nudge scroll logic in case hash changed after render
+    try {
+      window.dispatchEvent(new Event('mid-scroll-request'))
+    } catch { }
+  } catch { }
+}
+
+/**
+ * Reads message id from URL hash (#mid=...). Returns `null` when absent.
+ */
+export function getMidFromUrl(): string | null {
+  try {
+    const url = new URL(window.location.href)
+    const hash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
+    const hashParams = new URLSearchParams(hash)
+    const mid = hashParams.get('mid')
+    const val = mid && mid.trim() ? mid.trim() : null
+
+    return val
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Generates a stable, unique identifier string.
+ * Prefers `crypto.randomUUID()`; falls back to RFC4122 v4-like or timestamp+random.
+ */
+export function createId(): string {
+  const g = (typeof globalThis !== 'undefined' ? (globalThis as unknown as GlobalWithCrypto) : {})
+  try {
+    if (g.crypto && typeof g.crypto.randomUUID === 'function') {
+      return g.crypto.randomUUID()
+    }
+    if (g.crypto && typeof g.crypto.getRandomValues === 'function') {
+      const buf = new Uint8Array(16)
+      g.crypto.getRandomValues(buf)
+      // RFC4122 v4 variant
+      buf[6] = (buf[6] & 0x0f) | 0x40
+      buf[8] = (buf[8] & 0x3f) | 0x80
+      const toHex = (n: number) => n.toString(16).padStart(2, '0')
+      const b = Array.from(buf, toHex).join('')
+      return `${b.substring(0, 8)}-${b.substring(8, 12)}-${b.substring(12, 16)}-${b.substring(16, 20)}-${b.substring(20)}`
+    }
+  } catch { }
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/**
+ * Infers `AgentKind` from a free-form string.
+ * Looks for substrings like 'pubmed' or 'arxiv'.
+ */
+export const inferAgentKindFromString = (value: string): AgentKind | undefined => {
+  const normalized = value.toLowerCase()
+  if (normalized.includes('pubmed')) return 'pubmed'
+  if (normalized.includes('arxiv')) return 'arxiv'
+  return undefined
+}
+
+/**
+ * Extracts an `AgentKind` from loosely typed session payloads.
+ * Checks a set of common keys and tries to infer agent kind from strings.
+ */
+export const extractAgentKindFromSessionPayload = (session: unknown): AgentKind | undefined => {
+  if (!isRecord(session)) return undefined
+  const candidateKeys = ['agent', 'agent_id', 'agent_type', 'agent_slug', 'agentName', 'source', 'provider']
+  for (const key of candidateKeys) {
+    const raw = (session as Record<string, unknown>)[key]
+    if (typeof raw === 'string') {
+      const inferred = inferAgentKindFromString(raw)
+      if (inferred) return inferred
+    }
+  }
+  return undefined
+}
+
+/**
+ * Internal mapping from provider id to auth header builder.
+ * Each builder receives the raw token and returns a header object.
+ */
+const providerAuthHeaderBuilders: Record<string, (token: string) => Record<string, string>> = {
+  gemini: token => ({ GEMINI_API_KEY: token }),
+  openai: token => ({ Authorization: `Bearer ${token}` }),
+}
+
+/**
+ * Builds HTTP headers required to authenticate against the selected LLM provider.
+ * Returns an empty object if `provider` or `token` is missing.
+ */
+export const buildProviderAuthHeaders = (
+  provider: LlmProviderId | undefined,
+  token: string,
+): Record<string, string> => {
+  if (!provider || !token) {
+    return {}
+  }
+  const builder = providerAuthHeaderBuilders[provider]
+  if (builder) {
+    return builder(token)
+  }
+  // Fallback to Bearer header for unknown providers
+  return { Authorization: `Bearer ${token}` }
+}
