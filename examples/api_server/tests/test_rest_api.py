@@ -269,6 +269,17 @@ def test_sitemap_arxiv_paper_urls(api_server, arxiv_data):
     assert "<urlset" in text
     assert f"/paper/{paper['paper_id']}" in text
 
+    index_response = _request(
+        api_server,
+        "get",
+        "/api/sitemaps/arxiv-paper/index.xml",
+        params={"prefix": numeric_id},
+    )
+    assert index_response.status_code == 200, index_response.text
+    index_text = index_response.text
+    assert "<urlset" in index_text
+    assert f"/paper/{paper['paper_id']}" in index_text
+
 
 def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
     article_hash = pubmed_article_by_pmcid.get("hash")

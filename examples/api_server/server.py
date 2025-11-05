@@ -90,6 +90,7 @@ from sitemaps import (
     build_urlset,
     dataset_child_characters,
     dataset_has_exact_match,
+    dataset_prefix_values,
     dataset_values,
     get_dataset,
 )
@@ -839,6 +840,18 @@ async def static_sitemap(request: Request):
 async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""):
     dataset_cfg = get_dataset(dataset)
     normalized_prefix = dataset_cfg.normalize_prefix(prefix)
+    values_for_prefix: list[str] = []
+    truncated = False
+    if normalized_prefix:
+        values_for_prefix, truncated = await dataset_prefix_values(dataset_cfg, normalized_prefix)
+    if normalized_prefix and values_for_prefix and not truncated:
+        urls: list[str] = []
+        for value in values_for_prefix:
+            urls.extend(dataset_cfg.url_builder(request, value))
+        unique_urls = list(dict.fromkeys(urls))
+        xml = build_urlset(unique_urls)
+        return Response(content=xml, media_type="application/xml")
+
     child_chars = await dataset_child_characters(dataset_cfg, normalized_prefix)
     has_exact = await dataset_has_exact_match(dataset_cfg, normalized_prefix)
     if not has_exact and not child_chars:

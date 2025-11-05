@@ -7,7 +7,7 @@ from fastapi import HTTPException, Request
 from handler.db import execute_query
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
-MAX_URLS_PER_SITEMAP = 50000
+MAX_URLS_PER_SITEMAP = 1000
 
 
 def _escape_like(value: str) -> str:
@@ -31,6 +31,7 @@ class SitemapDataset:
     allowed_chars: frozenset[str]
     url_builder: Callable[[Request, str], list[str]]
     value_alias: str = "value"
+    order_expression: str | None = None
 
     def normalize_prefix(self, raw_prefix: str | None) -> str:
         if raw_prefix is None:
@@ -77,11 +78,12 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[str]:
     if not prefix:
         raise HTTPException(status_code=400, detail="Prefix is required for URL sitemap.")
 
+    order_expr = dataset.order_expression or dataset.value_alias
     sql = (
         f"SELECT {dataset.value_select} "
         f"FROM {dataset.table} "
         f"WHERE {dataset.filter_expression} = %s "
-        f"ORDER BY {dataset.value_alias} "
+        f"ORDER BY {order_expr} "
         f"LIMIT {MAX_URLS_PER_SITEMAP + 1}"
     )
     rows = await _run_query(sql, [prefix])
@@ -93,6 +95,24 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[str]:
             ),
         )
     return [str(row.get(dataset.value_alias)) for row in rows if row.get(dataset.value_alias)]
+
+
+async def dataset_prefix_values(dataset: SitemapDataset, prefix: str) -> tuple[list[str], bool]:
+    pattern = _escape_like(prefix) + "%"
+    order_expr = dataset.order_expression or dataset.value_alias
+    sql = (
+        f"SELECT {dataset.value_select} "
+        f"FROM {dataset.table} "
+        f"WHERE {dataset.filter_expression} LIKE %s ESCAPE '\\' "
+        f"ORDER BY {order_expr} "
+        f"LIMIT {MAX_URLS_PER_SITEMAP + 1}"
+    )
+    rows = await _run_query(sql, [pattern])
+    truncated = len(rows) > MAX_URLS_PER_SITEMAP
+    if truncated:
+        rows = rows[:MAX_URLS_PER_SITEMAP]
+    values = [str(row.get(dataset.value_alias)) for row in rows if row.get(dataset.value_alias)]
+    return values, truncated
 
 
 def build_sitemap_index(locations: Iterable[str]) -> bytes:
@@ -143,6 +163,7 @@ DATASETS: dict[str, SitemapDataset] = {
         allowed_chars=frozenset("0123456789abcdef"),
         url_builder=_arxiv_md_url_builder,
         value_alias="value",
+        order_expression="lower(ts_arxiv.hash)",
     ),
     "arxiv-paper": SitemapDataset(
         key="arxiv-paper",
@@ -152,6 +173,7 @@ DATASETS: dict[str, SitemapDataset] = {
         allowed_chars=frozenset("0123456789"),
         url_builder=_arxiv_paper_url_builder,
         value_alias="value",
+        order_expression="ts_arxiv.id",
     ),
     "pubmed-md": SitemapDataset(
         key="pubmed-md",
@@ -161,6 +183,7 @@ DATASETS: dict[str, SitemapDataset] = {
         allowed_chars=frozenset("0123456789abcdef-"),
         url_builder=_pubmed_md_url_builder,
         value_alias="value",
+        order_expression="lower(pubmed.ts_pubmed_articles.article_uuid::text)",
     ),
 }
 
