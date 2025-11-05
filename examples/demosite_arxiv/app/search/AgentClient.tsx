@@ -2,17 +2,15 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { FileText, HeartPulse, Edit, Trash2, HelpCircle, KeyRound, LogOut, Ellipsis, LayoutDashboard, MessageSquare } from 'lucide-react'
+import { Edit, Trash2, KeyRound, LogOut, Ellipsis, LayoutDashboard, MessageSquare } from 'lucide-react'
 import { autorun, runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Image from 'next/image'
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarFooter, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarFooter, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api';
@@ -21,8 +19,11 @@ import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKe
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
 import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, extractAgentKindFromSessionPayload, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
-import { MessageList } from './MessageList'
+import { MessageList } from './components/MessageList'
 import type { A2APart, AgentKind, ChatMessage, SessionItem, SessionFetchStatus, StreamResultPayload, StreamPayload, A2AResponse, AgentClientProps } from './types'
+import ConversationHeader from './components/ConversationHeader'
+import SessionsList from './components/SessionsList'
+import SearchInputArea from './components/SearchInputArea'
 
 const PRESET_QUESTIONS: Record<AgentKind, string[]> = {
   arxiv: [
@@ -1156,154 +1157,36 @@ export default observer(({
     : 'text-default-base hover:text-default-base data-[active=true]:text-[#BAE9F4] data-[active=true]:hover:text-[#BAE9F4]'
   const sessionButtonClass = `${sessionButtonBaseClass} data-[active=true]:bg-default-active data-[state=open]:bg-default-active transition-colors`
 
+  /**
+   * Render the message input area using the modular SearchInputArea component.
+   * Keeps behavior and styling aligned with the original implementation.
+   */
   const renderInputArea = (variant: 'welcome' | 'chat') => {
-    const outerClass =
-      variant === 'chat'
-        ? `sticky bottom-0 z-20 pb-4 px-4 backdrop-blur`
-        : 'w-full mt-8'
-
-    const widthClass =
-      variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
-
-    const borderClass = isInputFocused
-      ? (isSageTheme ? 'border-white' : 'border-brand-accent')
-      : (isSageTheme ? 'border-white/40' : 'border-border/60')
-
-    const textareaClassName = [
-      'w-full resize-none bg-transparent p-4 pb-12 text-sm focus:outline-none focus:ring-0',
-      isSageTheme
-        ? 'text-white placeholder:text-white/70'
-        : 'text-foreground placeholder:text-muted-foreground',
-    ].join(' ')
-
-    const tabsBaseTextClass = isSageTheme ? 'text-white' : 'text-muted-foreground'
-    const tabsTriggerTextClass = isSageTheme ? 'text-white hover:text-white' : 'text-muted-foreground'
-
-    const trimmedInput = store.input.trim()
-    const shouldShowPresets = variant === 'welcome' && showPresetQuestions
-    const presetTextClass = isSageTheme ? 'text-white' : 'theme-accent-text'
-
     return (
-      <div className={ outerClass }>
-        <div className={ widthClass }>
-          <div
-            className={ `relative w-full rounded-xl border ${borderClass} bg-card/60 shadow-lg shadow-black/10` }
-          >
-            <textarea
-              ref={ textareaRef }
-              value={ store.input }
-              onChange={ (e) => {
-                runInAction(() => {
-                  store.input = e.target.value
-                })
-              } }
-              placeholder={ placeholderText }
-              className={ textareaClassName }
-              onKeyDown={ (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  const nativeEvent = e.nativeEvent
-                  if (
-                    nativeEvent.isComposing ||
-                    nativeEvent.keyCode === 229 ||
-                    isComposingRef.current
-                  ) {
-                    return
-                  }
-
-                  e.preventDefault()
-                  void send()
-                }
-              } }
-              onCompositionStart={ () => {
-                isComposingRef.current = true
-              } }
-              onCompositionEnd={ () => {
-                isComposingRef.current = false
-              } }
-              onInput={ (e) => {
-                const target = e.target as HTMLTextAreaElement
-                target.style.height = 'auto'
-                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-              } }
-              onFocus={ () => {
-                setIsInputFocused(true)
-              } }
-              onBlur={ (event) => {
-                const related = event.relatedTarget as HTMLElement | null
-                if (related && event.currentTarget.contains(related)) {
-                  return
-                }
-                setIsInputFocused(false)
-              } }
-            />
-            <div className={ `absolute bottom-2 left-2 ${tabsBaseTextClass}` }>
-              <Tabs
-                value={ store.activeAgent }
-                onValueChange={ (value) => {
-                  store.activeAgent = value as AgentKind
-                  requestAnimationFrame(() => {
-                    textareaRef.current?.focus()
-                  })
-                } }
-              >
-                <TabsList>
-                  <TabsTrigger
-                    value="arxiv"
-                    className={ tabsTriggerTextClass }
-                  >
-                    <FileText className={ `mr-2 h-4 w-4 ${tabsBaseTextClass}` } />
-                    arXiv
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="pubmed"
-                    className={ tabsTriggerTextClass }
-                  >
-                    <HeartPulse className={ `mr-2 h-4 w-4 ${tabsBaseTextClass}` } />
-                    PubMed
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-            <Button
-              onClick={ () => { void send() } }
-              disabled={ store.loading || trimmedInput.length === 0 }
-              className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-brand-accent text-background hover:bg-brand-accent/85"
-              aria-label="Send message"
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={ 2 } d="M5 12l7-7m0 0l7 7m-7-7v14" />
-              </svg>
-            </Button>
-          </div>
-          <div className="mt-2 text-center text-xs text-default-hint">
-            AI may make mistakes, so double-check outputs
-          </div>
-          <div className="mt-1 text-center text-xs text-default-hint">
-            By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
-          </div>
-          { variant === 'welcome' ? (
-            <div
-              className={ `mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}` }
-              aria-hidden={ !shouldShowPresets }
-            >
-              { activePresetQuestions.map((question, index) => (
-                <button
-                  key={ `${store.activeAgent}-${index}` }
-                  type="button"
-                  onMouseDown={ (event) => {
-                    event.preventDefault()
-                  } }
-                  onClick={ () => handlePresetQuestionSelect(question) }
-                  className={ `flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm transition hover:border-border/40 hover:bg-muted/40 ${presetTextClass}` }
-                >
-                  <HelpCircle className={ `h-4 w-4 ${presetTextClass}` } />
-                  <span className="flex-1">{ question }</span>
-                </button>
-              )) }
-            </div>
-          ) : null }
-        </div>
-      </div>
+      <SearchInputArea
+        variant={variant}
+        input={store.input}
+        setInput={(val) => {
+          runInAction(() => { store.input = val })
+        }}
+        activeAgent={store.activeAgent}
+        setActiveAgent={(agent) => {
+          runInAction(() => { store.activeAgent = agent })
+          requestAnimationFrame(() => { textareaRef.current?.focus() })
+        }}
+        loading={store.loading}
+        isSageTheme={isSageTheme}
+        isInputFocused={isInputFocused}
+        setIsInputFocused={setIsInputFocused}
+        textareaRef={textareaRef}
+        isComposingRef={isComposingRef}
+        placeholderText={placeholderText}
+        showPresetQuestions={showPresetQuestions}
+        activePresetQuestions={activePresetQuestions}
+        chatBrandName={chatBrandName}
+        onPresetQuestionSelect={handlePresetQuestionSelect}
+        onSend={(overrideText) => { if (overrideText) { void send(overrideText) } else { void send() } }}
+      />
     )
   }
 
@@ -1344,109 +1227,17 @@ export default observer(({
           </Button>
         </SidebarHeader>
         <SidebarContent className="scrollbar-custom">
-          <SidebarGroup>
-            <SidebarGroupLabel className="text-default-subtle">Recent conversations</SidebarGroupLabel>
-            <SidebarGroupContent>
-              { store.sessionsLoading ? (
-                <div className="space-y-2.5">
-                  { [0, 1, 2].map(index => (
-                    <Skeleton
-                      key={ `session-skeleton-${index}` }
-                      className="h-9 w-full rounded-lg bg-foreground/10"
-                    />
-                  )) }
-                </div>
-              ) : store.sessions.length > 0 ? (
-                <SidebarMenu>
-                  { store.sessions.map((session) => {
-                    const sessionLabel = session.name || `Chat ${session.id.slice(0, 4)}`
-                    return (
-                      <SidebarMenuItem key={ session.id }>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={ store.sessionId === session.id }
-                          tooltip={ sessionLabel }
-                          className={ sessionButtonClass }
-                        >
-                          <button
-                            type="button"
-                            onClick={ () => selectSession(session.id) }
-                            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 transition-colors data-[active=true]:bg-default-active data-[active=true]:hover:bg-default-active"
-                            title={ sessionLabel }
-                          >
-                            <span className="flex-1 truncate" title={ sessionLabel }>{ sessionLabel }</span>
-                          </button>
-                        </SidebarMenuButton>
-                        <Popover
-                          open={ sessionPendingDelete === session.id }
-                          onOpenChange={ (open) => {
-                            setSessionPendingDelete(open ? session.id : null)
-                          } }
-                        >
-                          <PopoverTrigger asChild>
-                            <SidebarMenuAction
-                              asChild
-                              showOnHover
-                              className="group/menu-action text-default-base transition-colors"
-                            >
-                              <button
-                                type="button"
-                                onClick={ (event) => event.stopPropagation() }
-                                aria-label={ `Delete ${sessionLabel}` }
-                              >
-                                <Trash2 className="h-4 w-4 text-default-base transition-colors hover:text-red-400 group-hover/menu-action:!text-red-400" />
-                              </button>
-                            </SidebarMenuAction>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            side="right"
-                            align="center"
-                            sideOffset={ 12 }
-                            className="w-60 space-y-3 border border-border/60 bg-card/80 p-3 text-foreground shadow-xl"
-                          >
-                            <div className="space-y-1">
-                              <p className="text-sm font-semibold text-default-base">Delete this conversation?</p>
-                              <p className="text-xs text-foreground">
-                                This will remove { sessionLabel } from your history. This action cannot be undone.
-                              </p>
-                            </div>
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="border border-transparent text-foreground hover:border-border/40 hover:bg-transparent"
-                                onClick={ (event) => {
-                                  event.stopPropagation()
-                                  setSessionPendingDelete(null)
-                                } }
-                              >
-                                Cancel
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={ (event) => {
-                                  event.stopPropagation()
-                                  deleteSession(session.id)
-                                  setSessionPendingDelete(null)
-                                } }
-                              >
-                                Delete
-                              </Button>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      </SidebarMenuItem>
-                    )
-                  }) }
-                </SidebarMenu>
-              ) : (
-                <div className="rounded-md bg-sidebar-accent/10 px-3 py-4 text-xs text-sidebar-foreground/70">
-                  Start a conversation to see it listed here.
-                </div>
-              ) }
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <SessionsList
+            label="Recent conversations"
+            sessionsLoading={store.sessionsLoading}
+            sessions={store.sessions}
+            currentSessionId={store.sessionId}
+            selectSession={selectSession}
+            deleteSession={deleteSession}
+            sessionPendingDelete={sessionPendingDelete}
+            setSessionPendingDelete={setSessionPendingDelete}
+            sessionButtonClass={sessionButtonClass}
+          />
           <SidebarGroup className="mt-auto">
             <SidebarGroupLabel>Access</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -1683,84 +1474,18 @@ export default observer(({
           </div>
         ) : (
           <div className='h-full'>
-            <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
-              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30 dark:text-[#CFFAFE] dark:hover:text-[#CFFAFE] dark:[&_svg]:text-[#CFFAFE]" />
-              <div className="flex min-w-0 flex-col">
-                <div className="flex min-w-0 items-center gap-2">
-                  { isEditingTitle ? (
-                    <div className="relative flex-1 min-w-0">
-                      <input
-                        ref={ titleInputRef }
-                        value={ draftSessionTitle }
-                        onChange={ (event) => setDraftSessionTitle(event.target.value) }
-                        onKeyDown={ (event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault()
-                            commitSessionTitle()
-                          } else if (event.key === 'Escape') {
-                            event.preventDefault()
-                            cancelSessionTitleEdit()
-                          }
-                        } }
-                        placeholder={ sessionTitlePlaceholder }
-                        className="w-full border-b border-border/40 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
-                      />
-                      <span
-                        ref={ titleInputSizerRef }
-                        aria-hidden
-                        className="pointer-events-none whitespace-pre text-sm font-semibold"
-                        style={ { position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden' } }
-                      >
-                        { draftSessionTitle || sessionTitlePlaceholder }
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="flex-1 truncate text-sm font-semibold text-foreground">
-                      { activeSessionTitle }
-                    </span>
-                  ) }
-                  { isEditingTitle ? (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-brand-accent border border-transparent hover:border-border/30 hover:text-foreground/70 hover:bg-transparent"
-                        onClick={ cancelSessionTitleEdit }
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-7 px-2 text-xs bg-foreground/10 text-foreground hover:bg-foreground/20"
-                        onClick={ commitSessionTitle }
-                      >
-                        Save
-                      </Button>
-                    </div>
-                  ) : null }
-                  {/* Temporarily disable conversation title editing.
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Edit conversation title"
-                    className="h-6 w-6 shrink-0 p-0 text-brand-accent hover:text-foreground/70 hover:bg-foreground/10 disabled:opacity-60"
-                    onClick={() => {
-                      if (isEditingTitle || !store.sessionId) return
-                      setDraftSessionTitle(activeSessionTitle)
-                      setIsEditingTitle(true)
-                    }}
-                    disabled={!store.sessionId || isEditingTitle}
-                  >
-                    <Edit className="h-3.5 w-3.5" />
-                  </Button>
-                  */}
-                </div>
-                <span className="text-xs text-muted-foreground dark:text-[#67E8F9B3]">{ messageStatusLabel }</span>
-              </div>
-            </header>
+            <ConversationHeader
+              isEditingTitle={isEditingTitle}
+              activeSessionTitle={activeSessionTitle}
+              draftSessionTitle={draftSessionTitle}
+              setDraftSessionTitle={setDraftSessionTitle}
+              commitTitleEdit={commitSessionTitle}
+              cancelTitleEdit={cancelSessionTitleEdit}
+              sessionTitlePlaceholder={sessionTitlePlaceholder}
+              messageStatusLabel={messageStatusLabel}
+              titleInputRef={titleInputRef}
+              titleInputSizerRef={titleInputSizerRef}
+            />
             <div className="flex flex-1 h-[calc(100%-64px)] flex-col">
               <Conversation
                 className="px-4 py-6 scrollbar-custom"

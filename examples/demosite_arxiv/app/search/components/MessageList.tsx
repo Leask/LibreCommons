@@ -5,8 +5,8 @@ import { observer } from 'mobx-react-lite'
 import ReactMarkdown from 'react-markdown'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { FileText, HeartPulse, type LucideIcon } from 'lucide-react'
-import type { ChatMessage, AgentKind } from './types'
-import { defaultMarkdownText, robustMarkdownText, extractPaperHash, setMidHashInUrl } from './lib'
+import type { ChatMessage, AgentKind } from '../types'
+import { defaultMarkdownText, robustMarkdownText, extractPaperHash, setMidHashInUrl } from '../lib'
 
 const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
   arxiv: { label: 'arXiv Agent', Icon: FileText },
