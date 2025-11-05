@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
 import { Edit, Trash2, KeyRound, LogOut, Ellipsis, LayoutDashboard, MessageSquare } from 'lucide-react'
-import { autorun, runInAction } from 'mobx'
+import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

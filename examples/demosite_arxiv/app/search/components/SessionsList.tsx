@@ -75,7 +75,7 @@ export default function SessionsList(props: SessionsListProps) {
                     }}
                   >
                     <PopoverTrigger asChild>
-                      <SidebarMenuAction asChild showOnHover className="group/menu-action text-default-base transition-colors">
+                      <SidebarMenuAction asChild showOnHover className="group/menu-action text-default-base transition-colors group-focus-within/menu-item:opacity-0 data-[state=open]:opacity-100">
                         <button
                           type="button"
                           onClick={(event) => event.stopPropagation()}
