@@ -20,7 +20,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKeyStore, type LlmProviderId, type LlmKeyStore, type StoredLlmKey } from '@/lib/llmKeyStore'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
-import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, extractAgentKindFromSessionPayload, buildProviderAuthHeaders } from './lib'
+import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, extractAgentKindFromSessionPayload, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
 import { MessageList } from './MessageList'
 import type { A2APart, AgentKind, ChatMessage, SessionItem, SessionFetchStatus, StreamResultPayload, StreamPayload, A2AResponse, AgentClientProps } from './types'
 
@@ -220,30 +220,7 @@ export default observer(({
       } catch { }
     }
   }, [persistKeyStore])
-  // Validate UUID format
-  const isValidUuid = (uuid: string): boolean => {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-    return uuidRegex.test(uuid)
-  }
-
-  // Generate UUID helper
-  const generateUuid = (): string => {
-    const cryptoObj = (globalThis as { crypto?: Crypto }).crypto
-    if (cryptoObj?.randomUUID) return cryptoObj.randomUUID()
-    if (cryptoObj?.getRandomValues) {
-      const bytes = new Uint8Array(16)
-      cryptoObj.getRandomValues(bytes)
-      bytes[6] = (bytes[6] & 0x0f) | 0x40
-      bytes[8] = (bytes[8] & 0x3f) | 0x80
-      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-    }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-      const r = (Math.random() * 16) | 0
-      const v = c === 'x' ? r : (r & 0x3) | 0x8
-      return v.toString(16)
-    })
-  }
+  
 
   const handleSaveApiKey = useCallback(() => {
     if (!activeProvider) {
