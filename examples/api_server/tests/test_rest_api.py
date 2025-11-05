@@ -215,6 +215,75 @@ def test_robots_txt(api_server):
     assert "Allow: /api/pubmed/md/" in body
     assert "Allow: /api/arxiv/md/" in body
     assert "Allow: /paper/" in body
+    assert "Sitemap: " in body
+
+
+def test_sitemap_index(api_server):
+    response = _request(api_server, "get", "/api/sitemap-index.xml")
+    assert response.status_code == 200, response.text
+    text = response.text
+    assert "<sitemapindex" in text
+    assert "static.xml" in text
+    assert "arxiv-md/index.xml" in text
+    assert "arxiv-paper/index.xml" in text
+    assert "pubmed-md/index.xml" in text
+
+
+def test_sitemap_arxiv_index(api_server):
+    response = _request(api_server, "get", "/api/sitemaps/arxiv-md/index.xml")
+    assert response.status_code == 200, response.text
+    text = response.text
+    assert "<sitemapindex" in text
+    assert "sitemaps/arxiv-md/index.xml?prefix=" in text
+
+
+def test_sitemap_arxiv_urls(api_server):
+    response = _request(
+        api_server,
+        "get",
+        "/api/sitemaps/arxiv-md/urls.xml",
+        params={"prefix": ARXIV_HASH.lower()},
+    )
+    assert response.status_code == 200, response.text
+    text = response.text
+    assert "<urlset" in text
+    assert f"/api/arxiv/md/{ARXIV_HASH.lower()}" in text
+
+
+def test_sitemap_arxiv_paper_urls(api_server, arxiv_data):
+    paper = arxiv_data["papers"][0]
+    paper_id = paper["paper_id"]
+    meta_resp = _request(api_server, "get", f"/api/arxiv/meta/{paper_id}")
+    assert meta_resp.status_code == 200, meta_resp.text
+    paper_meta = meta_resp.json().get("paper", {})
+    numeric_id = str(paper_meta.get("id"))
+    assert numeric_id and numeric_id.isdigit()
+    response = _request(
+        api_server,
+        "get",
+        "/api/sitemaps/arxiv-paper/urls.xml",
+        params={"prefix": numeric_id},
+    )
+    assert response.status_code == 200, response.text
+    text = response.text
+    assert "<urlset" in text
+    assert f"/paper/{paper['paper_id']}" in text
+
+
+def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
+    article_hash = pubmed_article_by_pmcid.get("hash")
+    if not article_hash:
+        pytest.skip("PubMed article lacks hash; cannot fetch sitemap entry.")
+    response = _request(
+        api_server,
+        "get",
+        "/api/sitemaps/pubmed-md/urls.xml",
+        params={"prefix": article_hash.lower()},
+    )
+    assert response.status_code == 200, response.text
+    text = response.text
+    assert "<urlset" in text
+    assert f"/api/pubmed/md/{article_hash.lower()}" in text
 
 
 def test_pubmed_knowledge_cutoff(api_server):

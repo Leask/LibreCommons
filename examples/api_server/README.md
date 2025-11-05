@@ -94,6 +94,17 @@ Allow: /paper/
 
 This keeps the API surface private while allowing crawlers to fetch the root landing page, documentation (`/docs`, `/redoc`, `/openapi.json`), PubMed markdown, arXiv markdown, and canonical paper URLs without enumerating individual hashes. If you need broader coverage, serve additional URLs via sitemap files rather than modifying the robots output.
 
+### Dynamic sitemaps
+
+The server serves a fully dynamic sitemap tree so you do not have to pre-generate XML files:
+
+* `GET /sitemap-index.xml` — top-level index linking to static pages and dataset-specific sitemap indexes.
+* `GET /sitemaps/static.xml` — lists the root site, documentation, and OpenAPI description.
+* `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. For `arxiv-paper` the tree is built from the numeric database primary key (`ts_arxiv.id`), while the URLs still point at `/paper/{paper_id}`.
+* `GET /sitemaps/{dataset}/urls.xml` — returns the concrete URLs for a given dataset prefix (only when an exact identifier matches the prefix).
+
+Each dataset index enumerates both the `urls.xml` endpoint for the current prefix and its child prefixes (e.g. hex characters for hashes). Crawlers can follow the tree until the prefix resolves to a concrete identifier, ensuring compliance with the 50,000 URL / 50 MB sitemap limits without up-front computation.
+
 ### PostgreSQL Cluster Usage
 
 When `POSTGRES_NODES` is defined, the server creates a connection pool per node. The first node in the list is always treated as the primary and is used for every write operation as well as for authentication-related requests. Read-only queries are transparently distributed across the remaining nodes to balance load. If `POSTGRES_NODES` is omitted, the server falls back to the single host specified by `POSTGRES_HOST` and `POSTGRES_PORT`.

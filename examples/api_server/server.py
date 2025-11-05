@@ -84,6 +84,15 @@ from fastmcp import FastMCP
 from handler import ArxivAgentExecutor, PubMedAgentExecutor
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
+from sitemaps import (
+    DATASETS,
+    build_sitemap_index,
+    build_urlset,
+    dataset_child_characters,
+    dataset_has_exact_match,
+    dataset_values,
+    get_dataset,
+)
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
 
@@ -430,6 +439,7 @@ class SearchArxivResultTextItem(BaseModel):
 
 
 class ArxivMetaItem(BaseModel):
+    id: int
     paper_id: str
     submitter: List[str]
     authors: List[str]
@@ -613,7 +623,8 @@ class GetRespArxiv(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "paper": {
+                    "paper": {
+                    "id": 123456,
                     "paper_id": "2209.XXXXX",
                     "submitter": ["Example Submitter"],
                     "authors": ["Example Author 1", "Example Author 2", "Example Author 3"],
@@ -771,14 +782,109 @@ _install_replay_logging(app, "REST")
 
 
 @app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
-async def robots_txt():
-    lines = _build_robots_lines()
+async def robots_txt(request: Request):
+    lines = list(_build_robots_lines())
     if not lines:
         lines = ["User-agent: *", "Disallow:"]
+    try:
+        sitemap_url = str(request.url_for("root_sitemap_index"))
+        lines.append(f"Sitemap: {sitemap_url}")
+    except Exception:
+        pass
     content = "\n".join(lines)
     if not content.endswith("\n"):
         content += "\n"
     return PlainTextResponse(content=content, media_type="text/plain")
+
+
+def _url_for_dataset_route(request: Request, route_name: str, dataset_key: str, prefix: str) -> str:
+    url = request.url_for(route_name, dataset=dataset_key)
+    if prefix:
+        url = url.include_query_params(prefix=prefix)
+    return str(url)
+
+
+@app.get("/sitemap-index.xml", include_in_schema=False, name="root_sitemap_index")
+async def sitemap_index(request: Request):
+    locations: list[str] = []
+    try:
+        locations.append(str(request.url_for("static_sitemap")))
+    except Exception:
+        pass
+    for dataset in DATASETS.values():
+        locations.append(_url_for_dataset_route(request, "dataset_sitemap_index", dataset.key, ""))
+    xml = build_sitemap_index(locations)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get("/sitemaps/static.xml", include_in_schema=False, name="static_sitemap")
+async def static_sitemap(request: Request):
+    origin = f"{request.url.scheme}://{request.url.netloc}"
+    urls = [
+        f"{origin}/",
+        f"{origin}/docs",
+        f"{origin}/redoc",
+        f"{origin}/openapi.json",
+    ]
+    unique_urls = list(dict.fromkeys(urls))
+    xml = build_urlset(unique_urls)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get(
+    "/sitemaps/{dataset}/index.xml",
+    include_in_schema=False,
+    name="dataset_sitemap_index",
+)
+async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""):
+    dataset_cfg = get_dataset(dataset)
+    normalized_prefix = dataset_cfg.normalize_prefix(prefix)
+    child_chars = await dataset_child_characters(dataset_cfg, normalized_prefix)
+    has_exact = await dataset_has_exact_match(dataset_cfg, normalized_prefix)
+    if not has_exact and not child_chars:
+        raise HTTPException(status_code=404, detail="No sitemap entries for prefix.")
+
+    locations: list[str] = []
+    if has_exact:
+        locations.append(
+            _url_for_dataset_route(
+                request,
+                "dataset_sitemap_urls",
+                dataset_cfg.key,
+                normalized_prefix,
+            )
+        )
+    for char in child_chars:
+        child_prefix = normalized_prefix + char
+        locations.append(
+            _url_for_dataset_route(
+                request,
+                "dataset_sitemap_index",
+                dataset_cfg.key,
+                child_prefix,
+            )
+        )
+    xml = build_sitemap_index(locations)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get(
+    "/sitemaps/{dataset}/urls.xml",
+    include_in_schema=False,
+    name="dataset_sitemap_urls",
+)
+async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
+    dataset_cfg = get_dataset(dataset)
+    normalized_prefix = dataset_cfg.normalize_prefix(prefix)
+    values = await dataset_values(dataset_cfg, normalized_prefix)
+    if not values:
+        raise HTTPException(status_code=404, detail="No URLs for prefix.")
+    urls: list[str] = []
+    for value in values:
+        urls.extend(dataset_cfg.url_builder(request, value))
+    unique_urls = list(dict.fromkeys(urls))
+    xml = build_urlset(unique_urls)
+    return Response(content=xml, media_type="application/xml")
 
 
 # Auth for MCP endpoints only needs API key enforcement.
