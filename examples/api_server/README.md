@@ -76,6 +76,38 @@ The server is configured using environment variables. A template file `.env.exam
 
     If `TEI_API` is set, all text embeddings are fetched from the configured service. When it is unset or blank, the server falls back to local embeddings—first attempting `light_embed` and then Hugging Face transformers. During local initialization the server tries CUDA, then Apple Metal (MPS), and finally CPU so GPU‑equipped hosts are utilized automatically, falling back to CPU only if required.
 
+### Robots.txt
+
+The REST application exposes `GET /robots.txt`, returning a crawler policy tailored for hashed resources:
+
+```
+User-agent: *
+Disallow: /
+Allow: /$
+Allow: /docs
+Allow: /redoc
+Allow: /openapi.json
+Allow: /api/pubmed/md/
+Allow: /api/arxiv/md/
+Allow: /paper/
+```
+
+This keeps the API surface private while allowing crawlers to fetch the root landing page, documentation (`/docs`, `/redoc`, `/openapi.json`), PubMed markdown, arXiv markdown, and canonical paper URLs without enumerating individual hashes. If you need broader coverage, serve additional URLs via sitemap files rather than modifying the robots output.
+
+### Dynamic sitemaps
+
+The server serves a fully dynamic sitemap tree so you do not have to pre-generate XML files:
+
+* `GET /sitemap-index.xml` — top-level index linking to static pages and dataset-specific sitemap indexes.
+* `GET /sitemaps/static.xml` — lists the root site, documentation, and OpenAPI description.
+* `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. Every dataset branches on its numeric primary key (`ts_arxiv.id` for both arXiv datasets, `pubmed.ts_pubmed_articles.article_id` for PubMed) even though the URL payloads expand to hashes, paper IDs, or UUIDs.
+  * When a prefix resolves to ≤ 1 000 resources (configurable constant in code), the index endpoint short-circuits and returns a `<urlset>` directly so you do not need to follow an extra hop.
+* `GET /sitemaps/{dataset}/urls.xml` — returns the concrete URLs for a given dataset prefix (only when an exact identifier matches the prefix). This is mainly used when a prefix fans out to more than 50 000 descendants and the index needs to keep delegating.
+
+Set `NEXT_PUBLIC_BASE_URL` if you want sitemap links (and the static sitemap) to point at an external hostname; otherwise the server falls back to the incoming request’s origin.
+
+Each dataset index enumerates both the `urls.xml` endpoint for the current prefix and its child prefixes (e.g. hex characters for hashes). Crawlers can follow the tree until the prefix resolves to a concrete identifier, ensuring compliance with the 50,000 URL / 50 MB sitemap limits without up-front computation.
+
 ### PostgreSQL Cluster Usage
 
 When `POSTGRES_NODES` is defined, the server creates a connection pool per node. The first node in the list is always treated as the primary and is used for every write operation as well as for authentication-related requests. Read-only queries are transparently distributed across the remaining nodes to balance load. If `POSTGRES_NODES` is omitted, the server falls back to the single host specified by `POSTGRES_HOST` and `POSTGRES_PORT`.
