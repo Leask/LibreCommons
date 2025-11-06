@@ -1,39 +1,27 @@
 'use client'
 
-import { useCallback, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { useCallback, type ComponentPropsWithoutRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import ReactMarkdown from 'react-markdown'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { FileText, HeartPulse, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
-import { defaultMarkdownText, robustMarkdownText, extractPaperHash, setMidHashInUrl } from '../lib'
+import { extractMarkdownText, extractPaperHash, setMidHashInUrl } from '../lib'
 
 const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
   arxiv: { label: 'arXiv Agent', Icon: FileText },
   pubmed: { label: 'PubMed Agent', Icon: HeartPulse },
 }
 
-/**
- * Renders the chat message list with agent labels, markdown support, and
- * optional loading state. Extracts paper hashes to render thumbnails.
- */
 export const MessageList = observer(({
   messages,
-  markdownExtractionMode = 'default',
   isLoading = false,
   defaultAgent = 'arxiv' as AgentKind,
 }: {
   messages: ChatMessage[],
-  markdownExtractionMode?: 'default' | 'robust',
   isLoading?: boolean,
   defaultAgent?: AgentKind,
 }) => {
-  const extractMarkdownText = useCallback((children: ReactNode): string => {
-    return markdownExtractionMode === 'robust'
-      ? robustMarkdownText(children)
-      : defaultMarkdownText(children)
-  }, [markdownExtractionMode])
-
   const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
     const cleaned = raw
       .replace(/Change topic to:[^\n\r]*/gi, '')

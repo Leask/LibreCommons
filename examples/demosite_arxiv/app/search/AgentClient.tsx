@@ -19,8 +19,8 @@ import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKe
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
 import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, extractAgentKindFromSessionPayload, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
-import { MessageList } from './components/MessageList'
 import type { A2APart, AgentKind, ChatMessage, SessionItem, SessionFetchStatus, StreamResultPayload, StreamPayload, A2AResponse, AgentClientProps } from './types'
+import { MessageList } from './components/MessageList'
 import ConversationHeader from './components/ConversationHeader'
 import SessionsList from './components/SessionsList'
 import SearchInputArea from './components/SearchInputArea'
@@ -48,7 +48,6 @@ export default observer(({
 }: AgentClientProps) => {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const markdownExtractionMode = 'robust' // Use robust for both
 
   const store = useLocalObservable(() => ({
     messages: [] as ChatMessage[],
@@ -1480,7 +1479,6 @@ export default observer(({
                   ) : (
                     <MessageList
                       messages={ store.messages }
-                      markdownExtractionMode={ markdownExtractionMode }
                       isLoading={ store.historyLoading }
                       defaultAgent={ activeSessionAgent }
                     />

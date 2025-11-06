@@ -33,28 +33,17 @@ export function toA2AParts(value: unknown): A2APart[] | null {
 }
 
 /**
- * Extracts plain text from React children using a simple strategy.
- * Arrays are concatenated; non-array values rely on `toString()`.
- */
-export function defaultMarkdownText(children: ReactNode): string {
-  if (Array.isArray(children)) {
-    return (children as unknown[]).join('')
-  }
-  return ((children as unknown as string | undefined)?.toString() || '')
-}
-
-/**
  * Recursively flattens React children into a robust plain text string.
  * Handles nested elements, strings, and numbers.
  */
-export function robustMarkdownText(children: ReactNode): string {
+export function extractMarkdownText(children: ReactNode): string {
   return Children.toArray(children)
     .map(child => {
       if (typeof child === 'string' || typeof child === 'number') {
         return String(child)
       }
       if (isValidElement(child)) {
-        return robustMarkdownText(child.props.children)
+        return extractMarkdownText(child.props.children)
       }
       return ''
     })
