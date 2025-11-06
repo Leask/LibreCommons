@@ -150,6 +150,33 @@ export const api = {
      * Returns markdown URL for a paper hash as a relative path.
      */
     fetchMdUrlByHash: (hash: string) => `/api/arxiv/md/${encodeURIComponent(hash)}`,
+    /**
+     * Fetches arXiv paper metadata by abstract hash.
+     * This endpoint returns JSON with `paper` containing authors and other fields.
+     * @param hash The internal abstract hash string.
+     * @returns The fetch response for the metadata request.
+     */
+    fetchMetaByHash: (hash: string) => fetcher(`/api/arxiv/meta/${encodeURIComponent(hash)}`),
+    /**
+     * Builds an arXiv author search URL for a given display name.
+     * Spaces will be represented as plus signs to match existing link style.
+     * @param name The author display name (e.g., "A. Budzanowski").
+     * @returns A fully qualified arXiv author search URL string.
+     */
+    authorSearchUrl: (name: string) => {
+      const encoded = encodeURIComponent(name).replace(/%20/g, '+')
+      return `https://arxiv.org/search/?searchtype=author&query=${encoded}`
+    },
+  },
+  pubmed: {
+    /**
+     * Fetches PubMed article by UUID.
+     * The UUID is extracted from preview links like
+     * "https://commons.ii.inc/api/pubmed/md/<uuid>".
+     * @param uuid The PubMed article UUID.
+     * @returns The fetch response containing article metadata.
+     */
+    articleByUuid: (uuid: string) => fetcher(`/api/pubmed/article/${encodeURIComponent(uuid)}?identifier_type=uuid`),
   },
   a2a: {
     /**

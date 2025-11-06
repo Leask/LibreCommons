@@ -51,6 +51,32 @@ export function extractMarkdownText(children: ReactNode): string {
 }
 
 /**
+ * Extracts a PubMed preview UUID from React children.
+ * Traverses nested elements and inspects anchor `href` attributes to locate UUIDs.
+ * Supports canonical paths like `/api/pubmed/md/<uuid>` and compact `/md/<uuid>`.
+ * Returns `null` if no valid UUID is found.
+ */
+export function extractUuidFromChildren(children: ReactNode): string | null {
+  const nodes = Children.toArray(children)
+  for (const node of nodes) {
+    if (isValidElement(node)) {
+      const href: unknown = node.props?.href
+      if (typeof href === 'string') {
+        let m: RegExpMatchArray | null = null
+        m = href.match(/\/api\/pubmed\/md\/([0-9a-fA-F-]{36})/)
+        if (!m) m = href.match(/\/md\/([0-9a-fA-F-]{36})/)
+        if (!m) m = href.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})/)
+        const uuid = m?.[1]
+        if (uuid && isValidUuid(uuid)) return uuid
+      }
+      const sub = extractUuidFromChildren(node.props?.children)
+      if (sub) return sub
+    }
+  }
+  return null
+}
+
+/**
  * Extracts paper hash from markdown content. Returns the matched hash or null.
  */
 export function extractPaperHash(content: string): string | null {
