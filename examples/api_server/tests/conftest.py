@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -106,12 +107,24 @@ def _build_env() -> Dict[str, str]:
     return env
 
 
+def _terminate_process_tree(proc: subprocess.Popen, sig: int, pgid: int | None = None) -> None:
+    try:
+        target_pgid = pgid if pgid is not None else os.getpgid(proc.pid)
+    except ProcessLookupError:
+        return
+    try:
+        os.killpg(target_pgid, sig)
+    except ProcessLookupError:
+        pass
+
+
 class APIServerHandle:
-    def __init__(self, proc: subprocess.Popen, env: Dict[str, str], log_path: Path) -> None:
+    def __init__(self, proc: subprocess.Popen, env: Dict[str, str], log_path: Path, pgid: int) -> None:
         self._proc = proc
         self.env = env
         self.log_path = log_path
         self._last_log_size = 0
+        self.process_group_id = pgid
 
     @property
     def port(self) -> int:
@@ -153,9 +166,11 @@ def api_server() -> Iterator[APIServerHandle]:
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            preexec_fn=os.setsid,
         )
+    pgid = os.getpgid(proc.pid)
 
-    handle = APIServerHandle(proc, env, log_path)
+    handle = APIServerHandle(proc, env, log_path, pgid)
     try:
         _wait_for_port(handle.port, timeout=90, proc=proc, log_path=log_path)
         for key in (
@@ -169,18 +184,24 @@ def api_server() -> Iterator[APIServerHandle]:
             except Exception:
                 pass
     except RuntimeError as exc:
-        proc.terminate()
-        proc.wait(timeout=10)
+        _terminate_process_tree(proc, signal.SIGTERM, pgid)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            _terminate_process_tree(proc, signal.SIGKILL, pgid)
+            proc.kill()
+            proc.wait(timeout=10)
         pytest.skip(f"API server failed to start: {exc}")
 
     handle.reset_log_cursor()
 
     yield handle
 
-    proc.terminate()
+    _terminate_process_tree(proc, signal.SIGTERM, handle.process_group_id)
     try:
         proc.wait(timeout=20)
     except subprocess.TimeoutExpired:
+        _terminate_process_tree(proc, signal.SIGKILL, handle.process_group_id)
         proc.kill()
         proc.wait(timeout=10)
 
