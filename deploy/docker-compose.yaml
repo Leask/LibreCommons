@@ -38,23 +38,6 @@ services:
     command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
     restart: unless-stopped
 
-  model_server:
-    build:
-      context: ../examples/model_server
-      dockerfile: Dockerfile
-    container_name: model_server
-    depends_on:
-      - text_embeddings
-    expose:
-      - "8003"
-    environment:
-      - CPU_ONLY=${CPU_ONLY}
-    env_file:
-      - .env
-    volumes:
-      - ./data/hf_cache:/cache/huggingface
-    restart: unless-stopped
-
   api_server:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${API_SERVER_GIT_HASH}
     build:
@@ -62,7 +45,7 @@ services:
       dockerfile: Dockerfile
     container_name: api_server
     depends_on:
-      - model_server
+      - text_embeddings
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
