@@ -24,6 +24,12 @@ async def _run_query(sql: str, values: list) -> list[dict]:
     return await asyncio.to_thread(execute_query, sql, values)
 
 
+def _build_where_clause(dataset: "SitemapDataset", *clauses: str) -> str:
+    filters: list[str] = list(dataset.base_filters)
+    filters.extend(clause for clause in clauses if clause)
+    return " AND ".join(filters) if filters else "1=1"
+
+
 @dataclass(frozen=True)
 class SitemapDataset:
     key: str
@@ -34,6 +40,7 @@ class SitemapDataset:
     url_builder: Callable[[Request, str], list[str]]
     value_alias: str = "value"
     order_expression: str | None = None
+    base_filters: tuple[str, ...] = ()
 
     def normalize_prefix(self, raw_prefix: str | None) -> str:
         if raw_prefix is None:
@@ -51,21 +58,23 @@ class SitemapDataset:
 async def dataset_has_exact_match(dataset: SitemapDataset, prefix: str) -> bool:
     if not prefix:
         return False
-    sql = (
-        f"SELECT 1 FROM {dataset.table} "
-        f"WHERE {dataset.filter_expression} = %s LIMIT 1"
-    )
+    where_clause = _build_where_clause(dataset, f"{dataset.filter_expression} = %s")
+    sql = f"SELECT 1 FROM {dataset.table} WHERE {where_clause} LIMIT 1"
     rows = await _run_query(sql, [prefix])
     return bool(rows)
 
 
 async def dataset_child_characters(dataset: SitemapDataset, prefix: str) -> list[str]:
     pattern = _escape_like(prefix) + "%"
+    where_clause = _build_where_clause(
+        dataset,
+        f"{dataset.filter_expression} LIKE %s ESCAPE '\\'",
+        f"LENGTH({dataset.filter_expression}) > %s",
+    )
     sql = (
         "SELECT DISTINCT SUBSTRING(" + dataset.filter_expression + " FROM %s + 1 FOR 1) AS next_char "
         f"FROM {dataset.table} "
-        f"WHERE {dataset.filter_expression} LIKE %s ESCAPE '\\' "
-        "AND LENGTH(" + dataset.filter_expression + ") > %s "
+        f"WHERE {where_clause} "
         "ORDER BY 1"
     )
     rows = await _run_query(sql, [len(prefix), pattern, len(prefix)])
@@ -81,10 +90,11 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[str]:
         raise HTTPException(status_code=400, detail="Prefix is required for URL sitemap.")
 
     order_expr = dataset.order_expression or dataset.value_alias
+    where_clause = _build_where_clause(dataset, f"{dataset.filter_expression} = %s")
     sql = (
         f"SELECT {dataset.value_select} "
         f"FROM {dataset.table} "
-        f"WHERE {dataset.filter_expression} = %s "
+        f"WHERE {where_clause} "
         f"ORDER BY {order_expr} "
         f"LIMIT {MAX_URLS_PER_SITEMAP + 1}"
     )
@@ -102,10 +112,11 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[str]:
 async def dataset_prefix_values(dataset: SitemapDataset, prefix: str) -> tuple[list[str], bool]:
     pattern = _escape_like(prefix) + "%"
     order_expr = dataset.order_expression or dataset.value_alias
+    where_clause = _build_where_clause(dataset, f"{dataset.filter_expression} LIKE %s ESCAPE '\\'")
     sql = (
         f"SELECT {dataset.value_select} "
         f"FROM {dataset.table} "
-        f"WHERE {dataset.filter_expression} LIKE %s ESCAPE '\\' "
+        f"WHERE {where_clause} "
         f"ORDER BY {order_expr} "
         f"LIMIT {MAX_URLS_PER_SITEMAP + 1}"
     )
@@ -179,6 +190,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=_arxiv_md_url_builder,
         value_alias="value",
         order_expression="ts_arxiv.id",
+        base_filters=("ts_arxiv.ready = TRUE",),
     ),
     "arxiv-paper": SitemapDataset(
         key="arxiv-paper",
@@ -189,6 +201,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=_arxiv_paper_url_builder,
         value_alias="value",
         order_expression="ts_arxiv.id",
+        base_filters=("ts_arxiv.ready = TRUE",),
     ),
     "pubmed-md": SitemapDataset(
         key="pubmed-md",
@@ -199,6 +212,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=_pubmed_md_url_builder,
         value_alias="value",
         order_expression="pubmed.ts_pubmed_articles.article_id",
+        base_filters=("pubmed.ts_pubmed_articles.ready = TRUE",),
     ),
 }
 
