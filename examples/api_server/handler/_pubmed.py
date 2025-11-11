@@ -605,7 +605,7 @@ def _format_pubmed_pub_date(meta: dict) -> str:
     pub_date_year = meta.get('pub_date_year')
     if pub_date_year:
         return f"{int(pub_date_year):04d}-00-00"
-    return "0000-00-00"
+    return None
 
 
 def _public_base_url() -> str:
