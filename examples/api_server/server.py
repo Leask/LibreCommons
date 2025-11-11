@@ -43,12 +43,14 @@ from handler import (
     # query_image as _query_image,
     query_arxiv as _query_arxiv,
     get_arxiv_meta_by_paper_id_or_hash,
+    get_arxiv_meta_by_paper_id_or_hash_v2,
     get_arxiv_markdown_by_paper_id_or_hash,
     fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     query_pubmed as _query_pubmed,
     get_article_info_by_id as _get_pubmed_article_by_id,
+    get_pubmed_article_by_id_v2,
     get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
     get_session as _get_session,
     get_chat_history as _get_chat_history,
@@ -706,6 +708,10 @@ class ErrorResp(BaseModel):
     message: str
 
 
+class UnifiedMetaResponse(BaseModel):
+    record: dict[str, Any]
+
+
 def _string_or_none(value: Any) -> Union[str, None]:
     if value is None:
         return None
@@ -1090,6 +1096,28 @@ async def get_arxiv_meta(paper_id: str):
         else:
             raise HTTPException(
                 status_code=500, detail=f"Get failed: {str(e)}")
+
+
+@app.get(
+    "/meta/{identifier}",
+    response_model=UnifiedMetaResponse,
+    tags=["get", "meta"],
+    operation_id="get_unified_meta",
+)
+async def get_unified_meta(identifier: str):
+    identifier = (identifier or '').strip()
+    if identifier.lower().startswith('arxiv:'):
+        record = await get_arxiv_meta_by_paper_id_or_hash_v2(identifier)
+    elif identifier.lower().startswith('pubmed:'):
+        record = await get_pubmed_article_by_id_v2(identifier)
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Identifier must begin with arxiv: or pubmed:",
+        )
+    if record is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return {"record": record}
 
 
 @app.get(

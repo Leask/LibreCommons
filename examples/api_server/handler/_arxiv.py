@@ -145,15 +145,28 @@ def assert_id(id: str) -> str:
 def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal["hash", "id", "paper_id"]]:
     if not identifier:
         raise ValueError('Identifier must be non-empty')
-    parts = identifier.split(':', 2)
-    if len(parts) != 3 or parts[0].lower() != 'arxiv':
-        raise ValueError(f'Invalid arXiv identifier: {identifier}')
-    _, id_type, value = parts
-    id_type = id_type.lower()
-    types = ['hash', 'id', 'paper_id']
-    if id_type not in types:
-        raise ValueError(f'Invalid arXiv identifier type: {id_type}')
-    return value, id_type
+    if identifier.startswith('arxiv:'):
+        parts = identifier.split(':', 2)
+        if len(parts) != 3:
+            raise ValueError(f'Invalid arXiv identifier: {identifier}')
+        _, id_type, value = parts
+        id_type = id_type.lower()
+        mapping = {
+            'hash': 'hash',
+            'id_db': 'id',
+            'id_ii': 'id',
+            'id': 'id',
+            'id_paper': 'paper_id',
+            'paperid': 'paper_id',
+            'paper': 'paper_id',
+        }
+        if id_type not in mapping:
+            raise ValueError(f'Unsupported arXiv id type: {id_type}')
+        return value, mapping[id_type]
+    identifier = identifier.strip()
+    if len(identifier) >= 32:
+        return identifier, 'hash'
+    return identifier, 'paper_id'
 
 
 def build_filter_sql(
@@ -515,8 +528,8 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            '_id': meta.get('id') or 0,
-            'paper_id': paper_id,
+            'id_db': meta.get('id') or 0,
+            'paperid': paper_id,
             'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
             'versions': meta.get('versions') or [],

@@ -1,7 +1,9 @@
 from .handler import *
 from ._wiki import *
 from ._arxiv import *
+from ._arxiv import get_arxiv_meta_by_paper_id_or_hash_v2
 from ._pubmed import *
+from ._pubmed import get_pubmed_article_by_id_v2
 from ._image import *
 from .db import get_pool, clean as clean_db
 from .handler import init_nltk
@@ -23,6 +25,8 @@ __all__ = [
     "clean",
     "get_session",
     "get_chat_history",
+    "get_arxiv_meta_by_paper_id_or_hash_v2",
+    "get_pubmed_article_by_id_v2",
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",

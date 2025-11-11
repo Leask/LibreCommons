@@ -616,15 +616,32 @@ def _public_base_url() -> str:
 def _parse_pubmed_identifier(identifier: str) -> tuple[str, Literal["pmid", "pmcid", "uuid", "article_id"]]:
     if not identifier:
         raise ValueError('Identifier must be non-empty')
-    parts = identifier.split(':', 2)
-    if len(parts) != 3 or parts[0] != 'pubmed':
-        raise ValueError(f'Invalid PubMed identifier: {identifier}')
-    _, id_type, value = parts
-    id_type = id_type.lower()
-    types = ['article_id', 'pmid', 'pmcid', 'uuid']
-    if id_type not in types:
-        raise ValueError(f'Unsupported PubMed id type: {id_type}')
-    return value, id_type
+    if identifier.lower().startswith('pubmed:'):
+        parts = identifier.split(':', 2)
+        if len(parts) != 3:
+            raise ValueError(f'Invalid PubMed identifier: {identifier}')
+        _, id_type, value = parts
+        id_type = id_type.lower()
+        mapping = {
+            'uuid': 'uuid',
+            'hash': 'uuid',
+            'id_db': 'article_id',
+            'id_ii': 'article_id',
+            'article_id': 'article_id',
+            'id_pm': 'pmid',
+            'pmid': 'pmid',
+            'id_pmc': 'pmcid',
+            'pmcid': 'pmcid',
+        }
+        if id_type not in mapping:
+            raise ValueError(f'Unsupported PubMed id type: {id_type}')
+        return value, mapping[id_type]
+    identifier = identifier.strip()
+    if identifier.upper().startswith('PMC'):
+        return identifier.replace('PMC', ''), 'pmcid'
+    if identifier.isdigit():
+        return identifier, 'pmid'
+    return identifier, 'pmid'
 
 
 def pack_pubmed_meta(meta: dict) -> dict:
@@ -651,7 +668,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            'article_id': str(meta.get('article_id') or ''),
+            'id_db': str(meta.get('id') or ''),
             'pmid': meta.get('pmid') or '',
             'pmcid': meta.get('pmcid') or '',
         },
@@ -662,7 +679,7 @@ async def get_pubmed_article_by_id_v2(
     identifier: str,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "pmid",
 ):
-    if identifier.startswith('pubmed:') or ':' in identifier:
+    if identifier.lower().startswith('pubmed:'):
         identifier, id_type = _parse_pubmed_identifier(identifier)
     raw = await get_article_info_by_id(identifier, id_type)
     return pack_pubmed_meta(raw) if raw else None

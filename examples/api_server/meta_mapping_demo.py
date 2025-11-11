@@ -33,27 +33,27 @@ async def _run_demo() -> None:
     pubmed_id = os.environ.get('PUBMED_SAMPLE_PMCID', '10554290')
 
     print(f"=== arXiv lookup (paper or hash: {arxiv_id}) ===")
-    arxiv_data = await _arxiv.get_arxiv_meta_by_paper_id_or_hash_v2(arxiv_id)
-    if arxiv_data is None:
+    arxiv_raw = await _arxiv.get_arxiv_meta_by_paper_id_or_hash(arxiv_id)
+    arxiv_packed = await _arxiv.get_arxiv_meta_by_paper_id_or_hash_v2(arxiv_id)
+    if arxiv_raw is None or arxiv_packed is None:
         print('No arXiv record found.')
     else:
         print('-- raw --')
-        pprint(_truncate_text_fields(arxiv_data['raw']))
+        pprint(_truncate_text_fields(arxiv_raw))
         print('-- packed --')
-        pprint(_truncate_text_fields(arxiv_data['packed']))
+        pprint(_truncate_text_fields(arxiv_packed))
 
     print()
     print(f"=== PubMed lookup (identifier: {pubmed_id}) ===")
-    pubmed_data = await _pubmed.get_pubmed_article_by_id_v2(
-        pubmed_id, id_type='pmcid'
-    )
-    if pubmed_data is None:
+    pubmed_raw = await _pubmed.get_article_info_by_id(pubmed_id, id_type='pmcid')
+    pubmed_packed = await _pubmed.get_pubmed_article_by_id_v2(pubmed_id, id_type='pmcid')
+    if pubmed_raw is None or pubmed_packed is None:
         print('No PubMed record found.')
     else:
         print('-- raw --')
-        pprint(_truncate_text_fields(pubmed_data['raw']))
+        pprint(_truncate_text_fields(pubmed_raw))
         print('-- packed --')
-        pprint(_truncate_text_fields(pubmed_data['packed']))
+        pprint(_truncate_text_fields(pubmed_packed))
 
 
 def main() -> None:
