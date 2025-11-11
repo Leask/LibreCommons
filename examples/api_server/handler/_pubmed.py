@@ -3,6 +3,7 @@ import asyncio
 import calendar
 import concurrent.futures
 import json
+import os
 from datetime import date, datetime
 from typing import Literal, Optional, Union
 from uuid import UUID, uuid4
@@ -591,6 +592,75 @@ async def get_article_info_by_id(
 ):
     res = await get_article_info_by_ids([id_value], id_type)
     return res[0] if res else None
+
+
+def _format_pubmed_pub_date(meta: dict) -> str:
+    first_day = meta.get('pub_date_first_day')
+    if first_day:
+        return first_day
+    pub_date_year_month = meta.get('pub_date_year_month')
+    if pub_date_year_month:
+        digits = f"{int(pub_date_year_month):06d}"
+        return f"{digits[:4]}-{digits[4:6]}-00"
+    pub_date_year = meta.get('pub_date_year')
+    if pub_date_year:
+        return f"{int(pub_date_year):04d}-00-00"
+    return "0000-00-00"
+
+
+def _public_base_url() -> str:
+    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
+    return base.rstrip('/')
+
+
+def pack_pubmed_meta(meta: dict) -> dict:
+    hash_value = meta.get('hash') or ''
+    citation_count = meta.get('citation_count') or 0
+    authors = meta.get('authors') or []
+    if isinstance(authors, str):
+        authors = [authors]
+    categories = meta.get('categories') or []
+    source_url = meta.get('url') or ''
+    landing_url = f"https://commons.ii.inc/article/{hash_value}" if hash_value else ''
+    base_url = _public_base_url()
+    markdown_url = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
+
+    return {
+        'source': 'pubmed',
+        'id': f'pubmed:uuid:{hash_value}' if hash_value else '',
+        'doi': meta.get('doi') or '',
+        'title': meta.get('title') or '',
+        'abstract': meta.get('abstract') or '',
+        'introduction': meta.get('introduction') or '',
+        'authors': authors,
+        'organizations': [],
+        'categories': categories,
+        'pub_date': _format_pubmed_pub_date(meta),
+        'journal': meta.get('journal') or '',
+        'publication_license': '',
+        'reference_count': int(citation_count) if isinstance(citation_count, (int, float)) else 0,
+        'url_ii': landing_url,
+        'url_source': source_url,
+        'url_markdown': markdown_url,
+        'extended': {
+            'paperid': str(meta.get('id') or ''),
+            'pmid': meta.get('pmid') or '',
+            'pmcid': meta.get('pmcid') or '',
+        },
+    }
+
+
+async def get_pubmed_article_by_id_v2(
+    identifier: str,
+    id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "pmid",
+):
+    raw = await get_article_info_by_id(identifier, id_type)
+    if raw is None:
+        return None
+    return {
+        'raw': raw,
+        'packed': pack_pubmed_meta(raw),
+    }
 
 
 def _format_author_list(authors: Optional[object]) -> Optional[str]:

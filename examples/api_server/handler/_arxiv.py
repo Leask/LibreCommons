@@ -454,6 +454,89 @@ async def get_paper_info_by_id(
     return res[0] if res else None
 
 
+def _format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
+    if not pub_date_year_month:
+        return "0000-00-00"
+    try:
+        digits = f"{int(pub_date_year_month):06d}"
+        year = digits[:4]
+        month = digits[4:6]
+        return f"{year}-{month}-00"
+    except Exception:
+        return "0000-00-00"
+
+
+def _build_s3_object_path(hash_value: str) -> str:
+    if not hash_value or len(hash_value) < 4:
+        return ""
+    return f"{hash_value[:2]}/{hash_value[2:4]}/{hash_value}.md"
+
+
+def _public_base_url() -> str:
+    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
+    return base.rstrip('/')
+
+
+def pack_arxiv_meta(meta: dict) -> dict:
+    hash_value = meta.get('hash') or ''
+    paper_id = meta.get('paper_id') or ''
+    citation_count = meta.get('citation_count') or 0
+    authors = meta.get('authors') or []
+    if isinstance(authors, str):
+        authors = [authors]
+    submitter = meta.get('submitter') or []
+    if isinstance(submitter, list):
+        submitter_value = ' '.join(submitter)
+    else:
+        submitter_value = str(submitter) if submitter else ''
+    organizations = meta.get('organizations') or []
+    categories = meta.get('categories') or []
+    versions = meta.get('versions') or []
+    pdf_url = meta.get('url') or ''
+    source_url = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
+    landing_url = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
+
+    base_url = _public_base_url()
+    markdown_url = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
+
+    return {
+        'source': 'arxiv',
+        'id': f'arxiv:hash:{hash_value}' if hash_value else '',
+        'doi': meta.get('doi') or '',
+        'title': meta.get('title') or '',
+        'abstract': meta.get('abstract') or '',
+        'introduction': meta.get('introduction') or '',
+        'authors': authors,
+        'organizations': organizations,
+        'categories': categories,
+        'pub_date': _format_arxiv_pub_date(meta.get('pub_date_year_month')),
+        'journal': meta.get('journal_ref') or '',
+        'publication_license': meta.get('license') or '',
+        'reference_count': int(citation_count) if isinstance(citation_count, int) or isinstance(citation_count, float) else 0,
+        'url_ii': landing_url,
+        'url_source': source_url,
+        'url_markdown': markdown_url,
+        'extended': {
+            'paperid': paper_id or '',
+            'submitter': submitter_value,
+            'report_no': meta.get('report_no') or '',
+            'versions': versions,
+            'url_pdf': pdf_url,
+            'comments': meta.get('comments') or '',
+        },
+    }
+
+
+async def get_arxiv_meta_by_paper_id_or_hash_v2(paper_id_or_hash: str):
+    raw = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
+    if raw is None:
+        return None
+    return {
+        'raw': raw,
+        'packed': pack_arxiv_meta(raw),
+    }
+
+
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
