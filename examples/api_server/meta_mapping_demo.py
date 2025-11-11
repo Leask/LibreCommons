@@ -28,13 +28,17 @@ def _load_env_file(env_path: Path) -> None:
 
 async def _run_demo() -> None:
     from handler import _arxiv, _pubmed
+    from handler.unified import (
+        get_arxiv_meta_by_paper_id_or_hash,
+        get_pubmed_article_by_id,
+    )
 
     arxiv_id = os.environ.get('ARXIV_SAMPLE_ID', '2404.12345')
     pubmed_id = os.environ.get('PUBMED_SAMPLE_PMCID', '10554290')
 
     print(f"=== arXiv lookup (paper or hash: {arxiv_id}) ===")
     arxiv_raw = await _arxiv.get_arxiv_meta_by_paper_id_or_hash(arxiv_id)
-    arxiv_packed = await _arxiv.get_arxiv_meta_by_paper_id_or_hash_v2(arxiv_id)
+    arxiv_packed = await get_arxiv_meta_by_paper_id_or_hash(arxiv_id)
     if arxiv_raw is None or arxiv_packed is None:
         print('No arXiv record found.')
     else:
@@ -46,7 +50,7 @@ async def _run_demo() -> None:
     print()
     print(f"=== PubMed lookup (identifier: {pubmed_id}) ===")
     pubmed_raw = await _pubmed.get_article_info_by_id(pubmed_id, id_type='pmcid')
-    pubmed_packed = await _pubmed.get_pubmed_article_by_id_v2(pubmed_id, id_type='pmcid')
+    pubmed_packed = await get_pubmed_article_by_id(pubmed_id, id_type='pmcid')
     if pubmed_raw is None or pubmed_packed is None:
         print('No PubMed record found.')
     else:

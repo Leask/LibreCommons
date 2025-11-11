@@ -142,20 +142,6 @@ def assert_id(id: str) -> str:
     return id
 
 
-def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal["hash", "id", "paper_id"]]:
-    if not identifier:
-        raise ValueError('Identifier must be non-empty')
-    parts = identifier.split(':', 2)
-    if len(parts) != 3 or parts[0].lower() != 'arxiv':
-        raise ValueError(f'Invalid arXiv identifier: {identifier}')
-    _, id_type, value = parts
-    id_type = id_type.lower()
-    types = ['hash', 'id', 'paper_id']
-    if id_type not in types:
-        raise ValueError(f'Invalid arXiv identifier type: {id_type}')
-    return value, id_type
-
-
 def build_filter_sql(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -484,54 +470,6 @@ def _build_s3_object_path(hash_value: str) -> str:
     if not hash_value or len(hash_value) < 4:
         return ""
     return f"{hash_value[:2]}/{hash_value[2:4]}/{hash_value}.md"
-
-
-def _public_base_url() -> str:
-    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
-    return base.rstrip('/')
-
-
-def pack_arxiv_meta(meta: dict) -> dict:
-    hash_value = meta.get('hash') or ''
-    paper_id = meta.get('paper_id') or ''
-    url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
-    url_ii = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
-    base_url = _public_base_url()
-    url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
-    return {
-        'id': f'arxiv:hash:{hash_value}' if hash_value else '',
-        'doi': meta.get('doi') or '',
-        'title': meta.get('title') or '',
-        'abstract': meta.get('abstract') or '',
-        'introduction': meta.get('introduction') or '',
-        'authors': meta.get('authors') or [],
-        'organizations': meta.get('organizations') or [],
-        'categories': meta.get('categories') or [],
-        'pub_date': _format_arxiv_pub_date(meta.get('pub_date_year_month')),
-        'journal': meta.get('journal_ref') or '',
-        'license': meta.get('license') or '',
-        'reference_count': meta.get('citation_count') or 0,
-        'url_ii': url_ii,
-        'url_source': url_source,
-        'url_markdown': url_markdown,
-        'extended': {
-            '_id': meta.get('id') or 0,
-            'paper_id': paper_id,
-            'submitter': meta.get('submitter') or [],
-            'report_no': meta.get('report_no') or '',
-            'versions': meta.get('versions') or [],
-            'url_pdf': meta.get('url') or '',
-            'comments': meta.get('comments') or '',
-        },
-    }
-
-
-async def get_arxiv_meta_by_paper_id_or_hash_v2(paper_id_or_hash: str):
-    value, id_type = _parse_arxiv_identifier(paper_id_or_hash)
-    raw = await get_paper_info_by_id(value, id_type=id_type)
-    return pack_arxiv_meta(raw) if raw else None
-
-
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True

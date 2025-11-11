@@ -28,15 +28,16 @@ from handler import (
     PubMedAgentExecutor,
     fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
     get_arxiv_markdown_by_paper_id_or_hash,
-    get_arxiv_meta_by_paper_id_or_hash,
-    get_arxiv_meta_by_paper_id_or_hash_v2,
     get_chat_history as _get_chat_history,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
-    get_pubmed_article_by_id_v2,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     get_session as _get_session,
     query_arxiv as _query_arxiv,
     query_pubmed as _query_pubmed,
+)
+from handler.unified import (
+    get_arxiv_meta_by_paper_id_or_hash,
+    get_pubmed_article_by_id,
 )
 from handler.sitemaps import (
     DATASETS,
@@ -1086,9 +1087,9 @@ async def query_pubmed(
 async def get_unified_meta(identifier: str):
     identifier = (identifier or '').strip()
     if identifier.lower().startswith('arxiv:'):
-        record = await get_arxiv_meta_by_paper_id_or_hash_v2(identifier)
+        record = await get_arxiv_meta_by_paper_id_or_hash(identifier)
     elif identifier.lower().startswith('pubmed:'):
-        record = await get_pubmed_article_by_id_v2(identifier)
+        record = await get_pubmed_article_by_id(identifier)
     else:
         raise HTTPException(
             status_code=400,
