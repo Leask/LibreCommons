@@ -613,6 +613,20 @@ def _public_base_url() -> str:
     return base.rstrip('/')
 
 
+def _parse_pubmed_identifier(identifier: str) -> tuple[str, Literal["pmid", "pmcid", "uuid", "article_id"]]:
+    if not identifier:
+        raise ValueError('Identifier must be non-empty')
+    parts = identifier.split(':', 2)
+    if len(parts) != 3 or parts[0] != 'pubmed':
+        raise ValueError(f'Invalid PubMed identifier: {identifier}')
+    _, id_type, value = parts
+    id_type = id_type.lower()
+    types = ['article_id', 'pmid', 'pmcid', 'uuid']
+    if id_type not in types:
+        raise ValueError(f'Unsupported PubMed id type: {id_type}')
+    return value, id_type
+
+
 def pack_pubmed_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
     url_source = meta.get('url') or ''
@@ -637,9 +651,9 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            'id_ii': str(meta.get('id') or ''),
-            'id_pm': meta.get('pmid') or '',
-            'id_pmc': meta.get('pmcid') or '',
+            'article_id': str(meta.get('article_id') or ''),
+            'pmid': meta.get('pmid') or '',
+            'pmcid': meta.get('pmcid') or '',
         },
     }
 
@@ -648,13 +662,10 @@ async def get_pubmed_article_by_id_v2(
     identifier: str,
     id_type: Literal["article_id", "pmid", "pmcid", "doi", "uuid"] = "pmid",
 ):
+    if identifier.startswith('pubmed:') or ':' in identifier:
+        identifier, id_type = _parse_pubmed_identifier(identifier)
     raw = await get_article_info_by_id(identifier, id_type)
-    if raw is None:
-        return None
-    return {
-        'raw': raw,
-        'packed': pack_pubmed_meta(raw),
-    }
+    return pack_pubmed_meta(raw) if raw else None
 
 
 def _format_author_list(authors: Optional[object]) -> Optional[str]:

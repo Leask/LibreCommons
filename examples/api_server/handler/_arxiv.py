@@ -142,6 +142,20 @@ def assert_id(id: str) -> str:
     return id
 
 
+def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal["hash", "id", "paper_id"]]:
+    if not identifier:
+        raise ValueError('Identifier must be non-empty')
+    parts = identifier.split(':', 2)
+    if len(parts) != 3 or parts[0].lower() != 'arxiv':
+        raise ValueError(f'Invalid arXiv identifier: {identifier}')
+    _, id_type, value = parts
+    id_type = id_type.lower()
+    types = ['hash', 'id', 'paper_id']
+    if id_type not in types:
+        raise ValueError(f'Invalid arXiv identifier type: {id_type}')
+    return value, id_type
+
+
 def build_filter_sql(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -501,8 +515,8 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            'id_ii': meta.get('id') or 0,
-            'id_paper': paper_id,
+            '_id': meta.get('id') or 0,
+            'paper_id': paper_id,
             'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
             'versions': meta.get('versions') or [],
@@ -513,13 +527,9 @@ def pack_arxiv_meta(meta: dict) -> dict:
 
 
 async def get_arxiv_meta_by_paper_id_or_hash_v2(paper_id_or_hash: str):
-    raw = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
-    if raw is None:
-        return None
-    return {
-        'raw': raw,
-        'packed': pack_arxiv_meta(raw),
-    }
+    value, id_type = _parse_arxiv_identifier(paper_id_or_hash)
+    raw = await get_paper_info_by_id(value, id_type=id_type)
+    return pack_arxiv_meta(raw) if raw else None
 
 
 class QueryConfigurationArxiv(BaseModel):
