@@ -1,16 +1,59 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import asyncio
 import json
 import os
 import signal
 import traceback
 import warnings
+from contextlib import asynccontextmanager
 from multiprocessing import Process
 from typing import Any, Dict, Iterable, List, Optional, Union
 from uuid import uuid4
-
+import handler
 import uvicorn
-from dotenv import load_dotenv
-from contextlib import asynccontextmanager
+from auth import AuthLevel, AuthManager, setup_auth
+from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from auth.gemini import GeminiTokenBypassMiddleware
+from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
+from auth.usage import UsageLimitExceeded, record_search_usage
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastmcp import FastMCP
+from handler import (
+    # query_wikipedia as _query_wikipedia,
+    # query_image as _query_image,
+    ArxivAgentExecutor,
+    PubMedAgentExecutor,
+    fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
+    get_arxiv_markdown_by_paper_id_or_hash,
+    get_arxiv_meta_by_paper_id_or_hash,
+    get_arxiv_meta_by_paper_id_or_hash_v2,
+    get_chat_history as _get_chat_history,
+    get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
+    get_pubmed_article_by_id_v2,
+    get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
+    get_session as _get_session,
+    query_arxiv as _query_arxiv,
+    query_pubmed as _query_pubmed,
+)
+from handler.sitemaps import (
+    DATASETS,
+    SitemapLocation,
+    SitemapUrlEntry,
+    apply_base_url,
+    build_sitemap_index,
+    build_urlset,
+    dataset_child_characters,
+    dataset_exact_lastmod,
+    dataset_prefix_values,
+    dataset_values,
+    get_base_url,
+    get_dataset,
+)
+from pydantic import BaseModel, ConfigDict
+from starlette.middleware.sessions import SessionMiddleware
 
 
 def _configure_warning_filters() -> None:
@@ -34,34 +77,8 @@ def _configure_warning_filters() -> None:
     )
 
 
-load_dotenv()
 _configure_warning_filters()
 
-import handler
-from handler import (
-    # query_wikipedia as _query_wikipedia,
-    # query_image as _query_image,
-    query_arxiv as _query_arxiv,
-    get_arxiv_meta_by_paper_id_or_hash,
-    get_arxiv_meta_by_paper_id_or_hash_v2,
-    get_arxiv_markdown_by_paper_id_or_hash,
-    fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
-    get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
-    get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
-    query_pubmed as _query_pubmed,
-    get_article_info_by_id as _get_pubmed_article_by_id,
-    get_pubmed_article_by_id_v2,
-    get_article_markdown_by_id as _get_pubmed_markdown_by_article_id,
-    get_session as _get_session,
-    get_chat_history as _get_chat_history,
-    ArxivAgentExecutor,
-    PubMedAgentExecutor,
-)
-from auth import AuthLevel, AuthManager, setup_auth
-from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
-from auth.gemini import GeminiTokenBypassMiddleware
-from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from auth.usage import UsageLimitExceeded, record_search_usage
 with warnings.catch_warnings():
     warnings.filterwarnings(
         "ignore",
@@ -80,26 +97,6 @@ with warnings.catch_warnings():
     )
     from a2a.utils.constants import DEFAULT_RPC_URL
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import JSONResponse, PlainTextResponse
-from fastmcp import FastMCP
-from handler import ArxivAgentExecutor, PubMedAgentExecutor
-from pydantic import BaseModel, ConfigDict
-from starlette.middleware.sessions import SessionMiddleware
-from handler.sitemaps import (
-    DATASETS,
-    apply_base_url,
-    build_sitemap_index,
-    build_urlset,
-    dataset_child_characters,
-    dataset_exact_lastmod,
-    dataset_prefix_values,
-    dataset_values,
-    get_base_url,
-    get_dataset,
-    SitemapLocation,
-    SitemapUrlEntry,
-)
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
 
@@ -630,7 +627,7 @@ class GetRespArxiv(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                    "paper": {
+                "paper": {
                     "id": 123456,
                     "paper_id": "2209.XXXXX",
                     "submitter": ["Example Submitter"],
@@ -798,7 +795,8 @@ async def robots_txt(request: Request):
     if not lines:
         lines = ["User-agent: *", "Disallow:"]
     try:
-        sitemap_url = apply_base_url(request, str(request.url_for("root_sitemap_index")))
+        sitemap_url = apply_base_url(request, str(
+            request.url_for("root_sitemap_index")))
         lines.append(f"Sitemap: {sitemap_url}")
     except Exception:
         pass
@@ -819,13 +817,15 @@ def _url_for_dataset_route(request: Request, route_name: str, dataset_key: str, 
 async def sitemap_index(request: Request):
     locations: list[SitemapLocation] = []
     try:
-        locations.append(SitemapLocation(loc=str(request.url_for("static_sitemap"))))
+        locations.append(SitemapLocation(
+            loc=str(request.url_for("static_sitemap"))))
     except Exception:
         pass
     for dataset in DATASETS.values():
         locations.append(
             SitemapLocation(
-                loc=_url_for_dataset_route(request, "dataset_sitemap_index", dataset.key, ""),
+                loc=_url_for_dataset_route(
+                    request, "dataset_sitemap_index", dataset.key, ""),
             )
         )
     xml = build_sitemap_index(locations)
@@ -862,14 +862,16 @@ async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""
         url_entries: list[SitemapUrlEntry] = []
         for item in values_for_prefix:
             for url in dataset_cfg.url_builder(request, item.value):
-                url_entries.append(SitemapUrlEntry(loc=url, lastmod=item.lastmod))
+                url_entries.append(SitemapUrlEntry(
+                    loc=url, lastmod=item.lastmod))
         xml = build_urlset(url_entries)
         return Response(content=xml, media_type="application/xml")
 
     child_chars = await dataset_child_characters(dataset_cfg, normalized_prefix)
     has_exact, exact_lastmod = await dataset_exact_lastmod(dataset_cfg, normalized_prefix)
     if not has_exact and not child_chars:
-        raise HTTPException(status_code=404, detail="No sitemap entries for prefix.")
+        raise HTTPException(
+            status_code=404, detail="No sitemap entries for prefix.")
 
     locations: list[SitemapLocation] = []
     if has_exact:
@@ -1073,29 +1075,6 @@ async def query_pubmed(
         else:
             print(f"PubMed search failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
-
-
-@app.get("/arxiv/meta/{paper_id}", response_model=GetRespArxiv, tags=["get", "arxiv", "paper", "metadata", "meta", "id"], operation_id="get_arxiv_meta")
-async def get_arxiv_meta(paper_id: str):
-    """
-    Get an arXiv paper metadata by its ID.
-    """
-    try:
-        res = await get_arxiv_meta_by_paper_id_or_hash(paper_id)
-        if res is None:
-            raise HTTPException(
-                status_code=404, detail=f"Paper {paper_id} not found")
-        return {"paper": res}
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        if isinstance(e, HTTPException):
-            raise e
-        else:
-            raise HTTPException(
-                status_code=500, detail=f"Get failed: {str(e)}")
 
 
 @app.get(
@@ -1412,14 +1391,6 @@ mcp_app.add_api_route(
     name="query_arxiv_papers",
 )
 mcp_app.add_api_route(
-    "/arxiv/meta/{paper_id}",
-    get_arxiv_meta,
-    methods=["GET"],
-    response_model=GetRespArxiv,
-    tags=["get", "arxiv", "paper", "metadata", "meta", "id"],
-    name="get_arxiv_meta",
-)
-mcp_app.add_api_route(
     "/arxiv/knowledge_cutoff",
     get_arxiv_knowledge_cutoff,
     methods=["GET"],
@@ -1446,14 +1417,6 @@ pubmed_mcp_app.add_api_route(
     response_model=SearchRespPubMed,
     tags=["query", "pubmed", "paper", "search", "topic"],
     name="query_pubmed_articles",
-)
-pubmed_mcp_app.add_api_route(
-    "/pubmed/article/{identifier}",
-    get_pubmed_article,
-    methods=["GET"],
-    response_model=GetRespPubMed,
-    tags=["get", "pubmed", "article", "metadata", "id"],
-    name="get_pubmed_article",
 )
 pubmed_mcp_app.add_api_route(
     "/pubmed/knowledge_cutoff",
@@ -1499,7 +1462,8 @@ def run_pubmed_mcp_server(pubmed_mcp_port: int) -> None:
     _configure_warning_filters()
     print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
     app = pubmed_mcp_server.http_app()
-    pubmed_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
+    pubmed_path = getattr(
+        app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
     app.add_middleware(
         GeminiTokenBypassMiddleware,
         allowed_path_prefixes=[pubmed_path],
@@ -1543,7 +1507,8 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        default_output_modes=["text/plain",
+                              "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
         skills=[skill],
         securitySchemes=security_schemes,
@@ -1608,7 +1573,8 @@ Any PubMed or biomedical literature requests should be routed to this agent.
         url=pubmed_a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        default_output_modes=["text/plain",
+                              "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
         skills=[skill],
         securitySchemes=security_schemes,
@@ -1679,10 +1645,13 @@ if __name__ == "__main__":
     # a2a_card_url = f'http://localhost:{a2a_port}/'
 
     arxiv_mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
-    pubmed_mcp_process = Process(target=run_pubmed_mcp_server, args=(pubmed_mcp_port,))
+    pubmed_mcp_process = Process(
+        target=run_pubmed_mcp_server, args=(pubmed_mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
-    arxiv_a2a_process = Process(target=run_arxiv_a2a_server, args=(a2a_port, a2a_card_url))
-    pubmed_a2a_process = Process(target=run_pubmed_a2a_server, args=(pubmed_a2a_port, pubmed_a2a_card_url))
+    arxiv_a2a_process = Process(
+        target=run_arxiv_a2a_server, args=(a2a_port, a2a_card_url))
+    pubmed_a2a_process = Process(target=run_pubmed_a2a_server, args=(
+        pubmed_a2a_port, pubmed_a2a_card_url))
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):

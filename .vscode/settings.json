@@ -1,5 +1,12 @@
 {
     "python.defaultInterpreterPath": "${workspaceFolder}/examples/api_server/.venv/bin/python",
     "python.terminal.activateEnvironment": true,
-    "python-envs.pythonProjects": []
+    "python-envs.pythonProjects": [],
+    "[python]": {
+        "editor.formatOnSave": false,
+        "editor.defaultFormatter": null,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports": false
+        }
+    }
 }
