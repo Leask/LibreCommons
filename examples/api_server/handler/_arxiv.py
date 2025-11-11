@@ -480,25 +480,10 @@ def _public_base_url() -> str:
 def pack_arxiv_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
     paper_id = meta.get('paper_id') or ''
-    citation_count = meta.get('citation_count') or 0
-    authors = meta.get('authors') or []
-    if isinstance(authors, str):
-        authors = [authors]
-    submitter = meta.get('submitter') or []
-    if isinstance(submitter, list):
-        submitter_value = ' '.join(submitter)
-    else:
-        submitter_value = str(submitter) if submitter else ''
-    organizations = meta.get('organizations') or []
-    categories = meta.get('categories') or []
-    versions = meta.get('versions') or []
-    pdf_url = meta.get('url') or ''
-    source_url = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
-    landing_url = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
-
+    url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
+    url_ii = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
     base_url = _public_base_url()
-    markdown_url = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
-
+    url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
     return {
         'source': 'arxiv',
         'id': f'arxiv:hash:{hash_value}' if hash_value else '',
@@ -506,22 +491,22 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
         'introduction': meta.get('introduction') or '',
-        'authors': authors,
-        'organizations': organizations,
-        'categories': categories,
+        'authors': meta.get('authors') or [],
+        'organizations': meta.get('organizations') or [],
+        'categories': meta.get('categories') or [],
         'pub_date': _format_arxiv_pub_date(meta.get('pub_date_year_month')),
         'journal': meta.get('journal_ref') or '',
         'publication_license': meta.get('license') or '',
-        'reference_count': int(citation_count) if isinstance(citation_count, int) or isinstance(citation_count, float) else 0,
-        'url_ii': landing_url,
-        'url_source': source_url,
-        'url_markdown': markdown_url,
+        'reference_count': meta.get('citation_count') or 0,
+        'url_ii': url_ii,
+        'url_source': url_source,
+        'url_markdown': url_markdown,
         'extended': {
-            'paperid': paper_id or '',
-            'submitter': submitter_value,
+            'paperid': paper_id,
+            'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
-            'versions': versions,
-            'url_pdf': pdf_url,
+            'versions': meta.get('versions') or [],
+            'url_pdf': meta.get('url') or '',
             'comments': meta.get('comments') or '',
         },
     }
@@ -1007,7 +992,8 @@ def expand_markdown_placeholders(text: str) -> str:
         expanded: dict[str, str] = {}
         for pid in placeholder_ids:
             content = await _fetch_markdown(pid)
-            print(f'ℹ️ Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
+            print(
+                f'ℹ️ Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
             if not content:
                 return None
             expanded[pid] = content
