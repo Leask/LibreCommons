@@ -502,7 +502,8 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            'paperid': paper_id,
+            'id_ii': meta.get('id') or 0,
+            'id_paper': paper_id,
             'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
             'versions': meta.get('versions') or [],
