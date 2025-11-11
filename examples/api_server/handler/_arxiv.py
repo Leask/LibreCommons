@@ -485,7 +485,6 @@ def pack_arxiv_meta(meta: dict) -> dict:
     base_url = _public_base_url()
     url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
     return {
-        'source': 'arxiv',
         'id': f'arxiv:hash:{hash_value}' if hash_value else '',
         'doi': meta.get('doi') or '',
         'title': meta.get('title') or '',
@@ -496,7 +495,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'categories': meta.get('categories') or [],
         'pub_date': _format_arxiv_pub_date(meta.get('pub_date_year_month')),
         'journal': meta.get('journal_ref') or '',
-        'publication_license': meta.get('license') or '',
+        'license': meta.get('license') or '',
         'reference_count': meta.get('citation_count') or 0,
         'url_ii': url_ii,
         'url_source': url_source,

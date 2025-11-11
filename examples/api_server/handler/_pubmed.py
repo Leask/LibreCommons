@@ -615,37 +615,31 @@ def _public_base_url() -> str:
 
 def pack_pubmed_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
-    citation_count = meta.get('citation_count') or 0
-    authors = meta.get('authors') or []
-    if isinstance(authors, str):
-        authors = [authors]
-    categories = meta.get('categories') or []
-    source_url = meta.get('url') or ''
-    landing_url = f"https://commons.ii.inc/article/{hash_value}" if hash_value else ''
+    url_source = meta.get('url') or ''
+    url_ii = f"https://commons.ii.inc/article/{hash_value}" if hash_value else ''
     base_url = _public_base_url()
-    markdown_url = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
+    url_markdown = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
 
     return {
-        'source': 'pubmed',
         'id': f'pubmed:uuid:{hash_value}' if hash_value else '',
         'doi': meta.get('doi') or '',
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
         'introduction': meta.get('introduction') or '',
-        'authors': authors,
+        'authors': meta.get('authors') or [],
         'organizations': [],
-        'categories': categories,
+        'categories': meta.get('categories') or [],
         'pub_date': _format_pubmed_pub_date(meta),
         'journal': meta.get('journal') or '',
-        'publication_license': '',
-        'reference_count': int(citation_count) if isinstance(citation_count, (int, float)) else 0,
-        'url_ii': landing_url,
-        'url_source': source_url,
-        'url_markdown': markdown_url,
+        'license': '',
+        'reference_count': meta.get('citation_count') or 0,
+        'url_ii': url_ii,
+        'url_source': url_source,
+        'url_markdown': url_markdown,
         'extended': {
-            'paperid': str(meta.get('id') or ''),
-            'pmid': meta.get('pmid') or '',
-            'pmcid': meta.get('pmcid') or '',
+            'id_ii': str(meta.get('id') or ''),
+            'id_pm': meta.get('pmid') or '',
+            'id_pmc': meta.get('pmcid') or '',
         },
     }
 
@@ -852,9 +846,11 @@ def expand_markdown_placeholders(text: str) -> str:
         for article_id in placeholder_ids:
             try:
                 markdown = await fetch_pubmed_markdown_by_id_for_analysis(article_id)
-                print(f"ℹ️ Expanded PubMed markdown for {article_id}:", "Success" if markdown else "Failed")
+                print(
+                    f"ℹ️ Expanded PubMed markdown for {article_id}:", "Success" if markdown else "Failed")
             except Exception as exc:
-                print(f"⚠️ Failed to fetch PubMed markdown for {article_id}: {exc}")
+                print(
+                    f"⚠️ Failed to fetch PubMed markdown for {article_id}: {exc}")
                 return None
             if not markdown:
                 return None
