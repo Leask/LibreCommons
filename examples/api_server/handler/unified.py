@@ -7,12 +7,12 @@ from typing import Literal, Optional, Union
 from ._arxiv import (
     get_paper_info_by_id,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
+    get_arxiv_markdown_content,
 )
 from ._pubmed import (
     get_article_info_by_id,
-    fetch_pubmed_body_sections,
-    build_pubmed_markdown,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
+    get_pubmed_markdown_content,
 )
 
 from .shared import (
@@ -23,6 +23,7 @@ from .shared import (
 __all__ = [
     'get_meta_by_id',
     'get_knowledge_cutoff_date',
+    'get_markdown_by_id',
 ]
 
 
@@ -62,6 +63,7 @@ IdentifierType = Literal[
     'id',
     'hash',
     'paper_id',
+    'uuid',
     'pmid',
     'pmcid',
     'doi',
@@ -83,7 +85,7 @@ def _parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType
     if source == 'arxiv':
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
-        valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
+        valid_types = ['id', 'pmid', 'pmcid', 'uuid', 'doi']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
@@ -184,41 +186,12 @@ def get_knowledge_cutoff_date() -> dict[str, str | None]:
     }
 
 
-async def check_arxiv_paper_cache(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
-    print(f"🔍 Checking: {paper_tar_url}")
-    return paper_tar_url if await url_exists(paper_tar_url) else None
-
-
 async def get_markdown_by_id(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
-    meta = await get_meta_by_id(identifier)
-    if not meta:
-        return None, None
-    if meta['id'].startswith('arxiv:'):
-        hash = meta.get('extended', {}).get('hash')
-        try:
-            url = await check_arxiv_paper_cache(hash)
-            if url:
-                if force_fetch:
-                    file_content = await download(url)
-                    if file_content:
-                        print('arXiv MD => Downloaded from cache:', url)
-                        return None, file_content
-                print('arXiv MD => Use url redirect:', url)
-                return url, None
-        except Exception as e:
-            print(f'⚠️ Error checking or downloading from cache: {e}')
-        print('arXiv MD => Generating on the fly...')
-        return None, '\n\n'.join([
-            f"# {meta.get('title', 'No Title')}",
-            f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
-            f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
-        ])
-    elif meta['id'].startswith('pubmed:'):
-        id = meta.get('extended', {}).get('_id')
-        sections = fetch_pubmed_body_sections(id)
-        markdown = build_pubmed_markdown(meta, sections)
-        return None, markdown
+    source, _, value = _parse_identifier(identifier)
+    if source == 'arxiv':
+        return await get_arxiv_markdown_content(value, force_fetch=force_fetch)
+    elif source == 'pubmed':
+        return await get_pubmed_markdown_content(value)
     return None, None

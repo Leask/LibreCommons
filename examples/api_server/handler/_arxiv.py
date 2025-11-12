@@ -32,8 +32,6 @@ from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
 
-from .unified import get_markdown_by_id
-
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
@@ -812,7 +810,37 @@ async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
     return res
 
 
+async def check_arxiv_paper_cache(hash: str) -> str:
+    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
+    print(f"🔍 Checking: {paper_tar_url}")
+    return paper_tar_url if await url_exists(paper_tar_url) else None
 
+
+async def get_arxiv_markdown_content(
+    identifier: str, force_fetch: bool = False
+) -> tuple[Optional[str], Optional[str]]:
+    meta = await get_arxiv_meta_by_paper_id_or_hash(identifier)
+    if not meta:
+        return None, None
+    hash_val = meta.get('hash')
+    try:
+        url = await check_arxiv_paper_cache(hash_val)
+        if url:
+            if force_fetch:
+                file_content = await download(url)
+                if file_content:
+                    print('arXiv MD => Downloaded from cache:', url)
+                    return None, file_content
+            print('arXiv MD => Use url redirect:', url)
+            return url, None
+    except Exception as e:
+        print(f'⚠️ Error checking or downloading from cache: {e}')
+    print('arXiv MD => Generating on the fly...')
+    return None, '\n\n'.join([
+        f"# {meta.get('title', 'No Title')}",
+        f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
+        f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
+    ])
 
 
 async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
@@ -831,13 +859,7 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
     Returns:
         The markdown content for the paper.
     """
-    # Ensure the identifier is correctly formatted for the unified function
-    if not paper_id_or_hash.lower().startswith('arxiv:'):
-        identifier = f'arxiv:hash:{paper_id_or_hash}'
-    else:
-        identifier = paper_id_or_hash
-    
-    _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+    _, markdown = await get_arxiv_markdown_content(paper_id_or_hash, force_fetch=True)
     return markdown
 
 

@@ -30,8 +30,6 @@ from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 
-from .unified import get_markdown_by_id
-
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
 PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
@@ -589,6 +587,24 @@ async def get_article_info_by_id(
     return res[0] if res else None
 
 
+def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
+    sql = f"""SELECT section_title, section_text
+        FROM {PUBMED_BODY_SECTION_TABLE}
+        WHERE article_id = %s"""
+    try:
+        return execute_query(sql, (int(article_id),))
+    except (ValueError, TypeError):
+        return []
+
+
+def _format_author_list(authors: Optional[list[str]]) -> str:
+    if not authors:
+        return ""
+    if len(authors) > MAX_AUTHORS_AND_ORGS:
+        return ", ".join(authors[:MAX_AUTHORS_AND_ORGS]) + ", ..."
+    return ", ".join(authors)
+
+
 
 
 
@@ -676,6 +692,16 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
     return "\n\n".join(block for block in assembled if block)
 
 
+async def get_pubmed_markdown_content(identifier: str) -> tuple[Optional[str], Optional[str]]:
+    meta = await get_article_info_by_id(identifier, id_type="uuid")
+    if not meta:
+        return None, None
+    article_id = meta.get('id')
+    sections = fetch_pubmed_body_sections(article_id)
+    markdown = build_pubmed_markdown(meta, sections)
+    return None, markdown
+
+
 async def fetch_pubmed_markdown_by_id_for_analysis(article_id: str) -> Optional[str]:
     """Fetch markdown for a given PubMed article.
 
@@ -692,13 +718,7 @@ async def fetch_pubmed_markdown_by_id_for_analysis(article_id: str) -> Optional[
     Returns:
         The markdown content for the article.
     """
-    # Ensure the identifier is correctly formatted for the unified function
-    if not article_id.lower().startswith('pubmed:'):
-        identifier = f'pubmed:uuid:{article_id}'
-    else:
-        identifier = article_id
-        
-    _, markdown = await get_markdown_by_id(identifier)
+    _, markdown = await get_pubmed_markdown_content(article_id)
     return markdown
 
 
