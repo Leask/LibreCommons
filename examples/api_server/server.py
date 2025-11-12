@@ -304,8 +304,8 @@ def _build_robots_lines() -> list[str]:
         "Allow: /docs",
         "Allow: /redoc",
         "Allow: /openapi.json",
-        "Allow: /api/pubmed/md/",
-        "Allow: /api/arxiv/md/",
+        "Allow: /api/md_plain/",
+        "Allow: /api/md_json/",
         "Allow: /paper/",
     ]
 
@@ -1133,36 +1133,7 @@ async def get_knowledge_cutoff():
         )
 
 
-@app.get(
-    "/pubmed/article/{identifier}",
-    response_model=GetRespPubMed,
-    tags=["get", "pubmed", "article", "metadata", "id"],
-    operation_id="get_pubmed_article",
-)
-async def get_pubmed_article(identifier: str, identifier_type: str = "pmid"):
-    """Get a PubMed article by its identifier (pmid, pmcid, doi, uuid, or article_id)."""
 
-    try:
-        normalized_type = identifier_type.lower()
-        allowed_types = {"article_id", "pmid", "pmcid", "doi", "uuid"}
-        if normalized_type not in allowed_types:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported identifier_type '{identifier_type}'. Allowed values: {', '.join(sorted(allowed_types))}",
-            )
-        res = await _get_pubmed_article_by_id(identifier, normalized_type)
-        if res is None:
-            raise HTTPException(
-                status_code=404, detail=f"Article {identifier} not found")
-        return {"article": _normalize_pubmed_article(res)}
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        if isinstance(e, HTTPException):
-            raise e
-        raise HTTPException(status_code=500, detail=f"Get failed: {str(e)}")
 
 
 def render_markdown(content: str):
@@ -1223,22 +1194,6 @@ async def get_md_json(identifier: str):
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
         raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
-
-
-async def get_arxiv_markdown(hash: str):
-    """
-    Wrapper for the unified JSON endpoint for backward compatibility with the arXiv MCP server.
-    """
-    identifier = f'arxiv:hash:{hash}'
-    return await get_md_json(identifier)
-
-
-async def get_pubmed_markdown_json(article_id: str):
-    """
-    Wrapper for the unified JSON endpoint for backward compatibility with the PubMed MCP server.
-    """
-    identifier = f'pubmed:uuid:{article_id}'
-    return await get_md_json(identifier)
 
 
 # Disable image search for now
@@ -1307,13 +1262,14 @@ mcp_app.add_api_route(
     tags=["get", "knowledge", "metadata"],
     name="get_knowledge_cutoff",
 )
+
 mcp_app.add_api_route(
-    "/arxiv/markdown/{hash}",
-    get_arxiv_markdown,
+    "/markdown/{identifier:path}",
+    get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
-    name="get_arxiv_markdown",
+    tags=["get", "unified", "markdown", "json"],
+    name="get_unified_markdown_json",
 )
 
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
@@ -1335,13 +1291,14 @@ pubmed_mcp_app.add_api_route(
     tags=["get", "knowledge", "metadata"],
     name="get_knowledge_cutoff",
 )
+
 pubmed_mcp_app.add_api_route(
-    "/pubmed/markdown/{article_id}",
-    get_pubmed_markdown_json,
+    "/markdown/{identifier:path}",
+    get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
-    name="get_pubmed_markdown",
+    tags=["get", "unified", "markdown", "json"],
+    name="get_unified_markdown_json",
 )
 
 pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app)
