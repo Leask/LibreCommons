@@ -115,10 +115,10 @@ When returning article result, please organize it using the following structure 
 """
 
 
-def normalize_identifier(id_value: str, id_type: str) -> Union[str, int, UUID]:
-    if id_type == "article_id":
+def normalize_identifier(id_value: str, id_type: str) -> Union[str, int]:
+    if id_type == "id":
         return int(id_value)
-    if id_type == "uuid":
+    if id_type == "hash":
         return UUID(str(id_value))
     if id_type in {"pmid", "pmcid", "doi"}:
         return str(id_value).strip()
@@ -431,17 +431,16 @@ def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
 
 def fetch_pubmed_article_info(
     ids: list,
-    id_type: Literal["article_id", "pmid",
-                     "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["id", "pmid", "pmcid", "doi", "hash"] = "id",
 ) -> tuple:
     if not ids:
         raise ValueError("ids must not be empty")
     column_map = {
-        "article_id": ("a.article_id", "bigint"),
+        "id": ("a.article_id", "bigint"),
         "pmid": ("a.pmid", "text"),
         "pmcid": ("a.pmcid", "text"),
         "doi": ("a.doi", "text"),
-        "uuid": ("a.article_uuid", "uuid"),
+        "hash": ("a.article_uuid", "uuid"),
     }
     column_name, data_type = column_map[id_type]
     normalized_ids = [normalize_identifier(i, id_type) for i in ids]
@@ -548,8 +547,7 @@ def fusion_sort_key(
 
 async def get_article_info_by_ids(
     ids: list,
-    id_type: Literal["article_id", "pmid",
-                     "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["id", "pmid", "pmcid", "doi", "hash"] = "id",
 ):
     sql, values = fetch_pubmed_article_info(ids, id_type)
     res = execute_query(sql, values)
@@ -580,8 +578,7 @@ async def get_article_info_by_ids(
 
 async def get_article_info_by_id(
     id_value: str,
-    id_type: Literal["article_id", "pmid",
-                     "pmcid", "doi", "uuid"] = "article_id",
+    id_type: Literal["id", "pmid", "pmcid", "doi", "hash"] = "id",
 ):
     res = await get_article_info_by_ids([id_value], id_type)
     return res[0] if res else None
@@ -693,7 +690,7 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
 
 
 async def get_pubmed_markdown_content(identifier: str) -> tuple[Optional[str], Optional[str]]:
-    meta = await get_article_info_by_id(identifier, id_type="uuid")
+    meta = await get_article_info_by_id(identifier, id_type="hash")
     if not meta:
         return None, None
     article_id = meta.get('id')
@@ -738,7 +735,7 @@ async def fetch_pubmed_markdown_by_id_for_view(article_id: str) -> Optional[str]
     Returns:
         The markdown content placeholder for the article.
     """
-    res = await get_article_info_by_id(article_id, id_type="uuid")
+    res = await get_article_info_by_id(article_id, id_type="hash")
     return f"PUBMED_MARKDOWN: {article_id}" if res else None
 
 
@@ -747,7 +744,7 @@ def expand_markdown_placeholders(text: str) -> str:
 
     To access the original content, use the `fetch_pubmed_markdown_by_id_for_analysis` func.
 
-    PUBMED_MARKDOWN: [uuid|pmid|pmcid|doi] --> expands to the actual markdown content.
+    PUBMED_MARKDOWN: [hash|pmid|pmcid|doi] --> expands to the actual markdown content.
 
     Example:
         r".*PUBMED_MARKDOWN: 1234567890abcdef[\\s|\\n].*"
