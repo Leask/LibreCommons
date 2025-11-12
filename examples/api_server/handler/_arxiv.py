@@ -449,18 +449,6 @@ async def get_paper_info_by_id(
     return res[0] if res else None
 
 
-def _format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
-    if not pub_date_year_month:
-        return "0000-00-00"
-    try:
-        digits = f"{int(pub_date_year_month):06d}"
-        year = digits[:4]
-        month = digits[4:6]
-        return f"{year}-{month}-00"
-    except Exception:
-        return "0000-00-00"
-
-
 def _build_s3_object_path(hash_value: str) -> str:
     if not hash_value or len(hash_value) < 4:
         return ""

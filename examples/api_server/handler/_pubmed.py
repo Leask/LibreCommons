@@ -589,30 +589,6 @@ async def get_article_info_by_id(
     return res[0] if res else None
 
 
-def _format_pubmed_pub_date(meta: dict) -> str:
-    first_day = meta.get('pub_date_first_day')
-    if first_day:
-        return first_day
-    pub_date_year_month = meta.get('pub_date_year_month')
-    if pub_date_year_month:
-        digits = f"{int(pub_date_year_month):06d}"
-        return f"{digits[:4]}-{digits[4:6]}-00"
-    pub_date_year = meta.get('pub_date_year')
-    if pub_date_year:
-        return f"{int(pub_date_year):04d}-00-00"
-    return None
-
-def _format_author_list(authors: Optional[object]) -> Optional[str]:
-    if not authors:
-        return None
-    if isinstance(authors, str):
-        return authors
-    if isinstance(authors, (list, tuple, set)):
-        formatted = ", ".join(str(author) for author in authors if author)
-        return formatted or None
-    return str(authors)
-
-
 
 
 

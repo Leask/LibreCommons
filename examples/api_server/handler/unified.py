@@ -5,12 +5,10 @@ import os
 from typing import Literal, Optional, Union
 
 from ._arxiv import (
-    _format_arxiv_pub_date,
     get_paper_info_by_id,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
 )
 from ._pubmed import (
-    _format_pubmed_pub_date,
     get_article_info_by_id,
     fetch_pubmed_body_sections,
     build_pubmed_markdown,
@@ -28,6 +26,32 @@ __all__ = [
 ]
 
 
+def _format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
+    if not pub_date_year_month:
+        return "0000-00-00"
+    try:
+        digits = f"{int(pub_date_year_month):06d}"
+        year = digits[:4]
+        month = digits[4:6]
+        return f"{year}-{month}-00"
+    except Exception:
+        return "0000-00-00"
+
+
+def _format_pubmed_pub_date(meta: dict) -> str:
+    first_day = meta.get('pub_date_first_day')
+    if first_day:
+        return first_day
+    pub_date_year_month = meta.get('pub_date_year_month')
+    if pub_date_year_month:
+        digits = f"{int(pub_date_year_month):06d}"
+        return f"{digits[:4]}-{digits[4:6]}-00"
+    pub_date_year = meta.get('pub_date_year')
+    if pub_date_year:
+        return f"{int(pub_date_year):04d}-00-00"
+    return None
+
+
 def _public_base_url() -> str:
     base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
     return base.rstrip('/')
@@ -38,7 +62,6 @@ IdentifierType = Literal[
     'id',
     'hash',
     'paper_id',
-    'article_id',
     'pmid',
     'pmcid',
     'doi',
@@ -60,7 +83,7 @@ def _parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType
     if source == 'arxiv':
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
-        valid_types = ['article_id', 'pmid', 'pmcid', 'hash', 'doi']
+        valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
@@ -194,8 +217,8 @@ async def get_markdown_by_id(
             f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
         ])
     elif meta['id'].startswith('pubmed:'):
-        article_id = meta.get('extended', {}).get('article_id')
-        sections = fetch_pubmed_body_sections(article_id)
+        id = meta.get('extended', {}).get('_id')
+        sections = fetch_pubmed_body_sections(id)
         markdown = build_pubmed_markdown(meta, sections)
         return None, markdown
     return None, None
