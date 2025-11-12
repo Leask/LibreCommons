@@ -25,7 +25,7 @@ def _public_base_url() -> str:
     return base.rstrip('/')
 
 
-def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal['hash', 'id', 'paper_id']]:
+def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal['hash', 'paper_id']]:
     if not identifier:
         raise ValueError('Identifier must be non-empty')
     parts = identifier.split(':', 2)
