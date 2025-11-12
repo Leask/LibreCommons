@@ -321,27 +321,6 @@ def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list
     return {A2A_SECURITY_SCHEME_NAME: scheme}, [{A2A_SECURITY_SCHEME_NAME: []}]
 
 
-class TextRequestWiki(BaseModel):
-    query: str
-    max_results: int = 20
-    options: handler.QueryConfigurationWiki = handler.QueryConfigurationWiki()
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "query": "I want to know information about documentaries related to World War II.",
-                "max_results": 20,
-                "options": {
-                    "refine_query": True,
-                    "rerank": True,
-                    "vector_weight": 0.9,
-                    "bm25_weight": 0.1,
-                    "search_type": "all",
-                },
-            }
-        }
-    )
-
-
 class TextRequestArxiv(BaseModel):
     query: str
     max_results: int = 20
