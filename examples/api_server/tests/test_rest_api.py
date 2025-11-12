@@ -168,11 +168,12 @@ def test_arxiv_meta_by_hash(api_server, arxiv_data):
     assert payload["paper"]["hash"] == ARXIV_HASH
 
 
-def test_arxiv_knowledge_cutoff(api_server):
-    response = _request(api_server, "get", "/api/arxiv/knowledge_cutoff")
+def test_knowledge_cutoff(api_server):
+    response = _request(api_server, "get", "/api/knowledge_cutoff")
     assert response.status_code == 200, response.text
     data = response.json()
-    assert "cutoff_date" in data
+    assert data.get("arxiv_cutoff_date")
+    assert data.get("pubmed_cutoff_date")
 
 
 def test_arxiv_markdown_plain(api_server, arxiv_data):
@@ -317,13 +318,6 @@ def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
     else:
         assert "<sitemapindex" in index_text
         assert f"/sitemaps/pubmed-md/urls.xml?prefix={article_numeric_id}" in index_text
-
-
-def test_pubmed_knowledge_cutoff(api_server):
-    response = _request(api_server, "get", "/api/pubmed/knowledge_cutoff")
-    assert response.status_code == 200, response.text
-    data = response.json()
-    assert "cutoff_date" in data
 
 
 def test_pubmed_markdown_plain(api_server, pubmed_article_by_pmcid):

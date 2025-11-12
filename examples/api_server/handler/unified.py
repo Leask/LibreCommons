@@ -7,16 +7,19 @@ from typing import Literal
 from ._arxiv import (
     _format_arxiv_pub_date,
     get_paper_info_by_id,
+    get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
 )
 from ._pubmed import (
     _format_pubmed_pub_date,
     get_article_info_by_id,
+    get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
 )
 
 __all__ = [
     'get_arxiv_meta_by_paper_id_or_hash',
     'get_pubmed_article_by_id',
     'get_meta_by_unified_id',
+    'get_knowledge_cutoff_date',
 ]
 
 
@@ -149,3 +152,11 @@ async def get_meta_by_unified_id(identifier: str) -> dict:
     if record is None:
         raise LookupError('Record not found')
     return record
+
+
+def get_knowledge_cutoff_date() -> dict[str, str | None]:
+    """Return the latest cutoff dates for both arXiv and PubMed sources."""
+    return {
+        'arxiv_cutoff_date': _get_arxiv_knowledge_cutoff(),
+        'pubmed_cutoff_date': _get_pubmed_knowledge_cutoff(),
+    }

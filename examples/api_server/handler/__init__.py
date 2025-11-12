@@ -6,6 +6,7 @@ from .unified import (
     get_arxiv_meta_by_paper_id_or_hash,
     get_pubmed_article_by_id,
     get_meta_by_unified_id,
+    get_knowledge_cutoff_date,
 )
 from ._image import *
 from .db import get_pool, clean as clean_db
@@ -31,6 +32,7 @@ __all__ = [
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_pubmed_article_by_id",
     "get_meta_by_unified_id",
+    "get_knowledge_cutoff_date",
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",
