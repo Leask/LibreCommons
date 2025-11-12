@@ -5,6 +5,7 @@ from ._pubmed import *
 from .unified import (
     get_arxiv_meta_by_paper_id_or_hash,
     get_pubmed_article_by_id,
+    get_meta_by_unified_id,
 )
 from ._image import *
 from .db import get_pool, clean as clean_db
@@ -29,6 +30,7 @@ __all__ = [
     "get_chat_history",
     "get_arxiv_meta_by_paper_id_or_hash",
     "get_pubmed_article_by_id",
+    "get_meta_by_unified_id",
     "query_pubmed",
     "QueryConfigurationPubMed",
     "get_article_info_by_id",

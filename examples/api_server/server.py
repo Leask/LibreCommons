@@ -32,12 +32,9 @@ from handler import (
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     get_session as _get_session,
+    get_meta_by_unified_id,
     query_arxiv as _query_arxiv,
     query_pubmed as _query_pubmed,
-)
-from handler.unified import (
-    get_arxiv_meta_by_paper_id_or_hash,
-    get_pubmed_article_by_id,
 )
 from handler.sitemaps import (
     DATASETS,
@@ -707,7 +704,7 @@ class ErrorResp(BaseModel):
 
 
 class UnifiedMetaResponse(BaseModel):
-    record: dict[str, Any]
+    paper: dict[str, Any]
 
 
 def _string_or_none(value: Any) -> Union[str, None]:
@@ -1085,19 +1082,13 @@ async def query_pubmed(
     operation_id="get_unified_meta",
 )
 async def get_unified_meta(identifier: str):
-    identifier = (identifier or '').strip()
-    if identifier.lower().startswith('arxiv:'):
-        record = await get_arxiv_meta_by_paper_id_or_hash(identifier)
-    elif identifier.lower().startswith('pubmed:'):
-        record = await get_pubmed_article_by_id(identifier)
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Identifier must begin with arxiv: or pubmed:",
-        )
-    if record is None:
-        raise HTTPException(status_code=404, detail="Record not found")
-    return {"record": record}
+    try:
+        record = await get_meta_by_unified_id(identifier)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"paper": record}
 
 
 @app.get(

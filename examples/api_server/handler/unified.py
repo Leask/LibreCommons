@@ -16,6 +16,7 @@ from ._pubmed import (
 __all__ = [
     'get_arxiv_meta_by_paper_id_or_hash',
     'get_pubmed_article_by_id',
+    'get_meta_by_unified_id',
 ]
 
 
@@ -132,3 +133,19 @@ async def get_pubmed_article_by_id(
         identifier, id_type = _parse_pubmed_identifier(identifier)
     raw = await get_article_info_by_id(identifier, id_type)
     return pack_pubmed_meta(raw) if raw else None
+
+
+async def get_meta_by_unified_id(identifier: str) -> dict:
+    normalized = (identifier or '').strip()
+    if not normalized:
+        raise ValueError('Identifier must begin with arxiv: or pubmed:')
+    lowered = normalized.lower()
+    if lowered.startswith('arxiv:'):
+        record = await get_arxiv_meta_by_paper_id_or_hash(normalized)
+    elif lowered.startswith('pubmed:'):
+        record = await get_pubmed_article_by_id(normalized)
+    else:
+        raise ValueError('Identifier must begin with arxiv: or pubmed:')
+    if record is None:
+        raise LookupError('Record not found')
+    return record
