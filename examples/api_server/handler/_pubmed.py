@@ -588,7 +588,7 @@ async def get_article_info_by_id(
 
 
 def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
-    sql = f"""SELECT section_title, section_text
+    sql = f"""SELECT title AS section_title, text AS section_text
         FROM {PUBMED_BODY_SECTION_TABLE}
         WHERE article_id = %s"""
     try:

@@ -1170,185 +1170,75 @@ def render_markdown(content: str):
 
 
 @app.get(
-    "/arxiv/md/{identifier}",
-    tags=["get", "arxiv", "paper", "markdown", "md", "identifier"],
-    operation_id="get_arxiv_md",
+    "/md_plain/{identifier:path}",
+    tags=["get", "markdown", "unified", "plain-text"],
+    operation_id="get_markdown_plain",
     response_class=PlainTextResponse,
 )
-async def get_arxiv_md(identifier: str):
+async def get_md_plain(identifier: str):
     """
-    Get an arXiv paper markdown by its ID, hash, or other valid identifier.
-
-    Returns:
-        The markdown content of the paper as plain text with media type text/markdown,
-        or a redirect to the cached URL.
+    Get an article's markdown as plain text by its unified identifier.
+    Format: 'source:type:value', e.g., 'arxiv:hash:xxx', 'pubmed:uuid:xxx'.
+    Returns the markdown content, a redirect, or an error.
     """
     try:
-        # The identifier for arxiv needs to be prefixed, e.g., arxiv:hash:xxx
-        if not identifier.lower().startswith('arxiv:'):
-            identifier = f'arxiv:hash:{identifier}'
-
         url, markdown = await get_markdown_by_id(identifier, force_fetch=False)
-        
         if url:
-            return PlainTextResponse(content=f"Paper URL: {url}", status_code=302, headers={"Location": url})
+            return PlainTextResponse(content=f"Content URL: {url}", status_code=302, headers={"Location": url})
         if markdown:
             return render_markdown(markdown)
-        
-        return PlainTextResponse(content=f"Paper {identifier} not found", status_code=404)
-    except ValueError as e:
-        return PlainTextResponse(content=str(e), status_code=400)
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        
-        if isinstance(e, HTTPException):
-            return PlainTextResponse(content=str(e.detail) if hasattr(e, "detail") else "Error", status_code=e.status_code)
-        else:
-            return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
-
-
-@app.get(
-    "/arxiv/markdown/{identifier}",
-    tags=["get", "arxiv", "paper", "markdown", "md", "identifier"],
-    operation_id="get_arxiv_markdown",
-    response_model=GetMarkdown,
-)
-async def get_arxiv_markdown(identifier: str):
-    """
-    Get an arXiv paper markdown by its ID, hash, or other valid identifier.
-
-    Returns:
-        JSON {"markdown": str}
-    """
-    try:
-        # The identifier for arxiv needs to be prefixed, e.g., arxiv:hash:xxx
-        if not identifier.lower().startswith('arxiv:'):
-            identifier = f'arxiv:hash:{identifier}'
-
-        _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
-        
-        if not markdown:
-            raise HTTPException(
-                status_code=404, detail=f"Paper {identifier} not found")
-        return {"markdown": markdown}
-    except ValueError as e:
-        return JSONResponse(
-            status_code=400,
-            content={"error": "bad_request", "message": str(e)}
-        )
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        
-        if isinstance(e, HTTPException):
-            return JSONResponse(
-                status_code=e.status_code,
-                content={
-                    "error": "server_error",
-                    "message": str(e.detail) if hasattr(e, "detail") else "Error"
-                }
-            )
-        return JSONResponse(
-            status_code=500,
-            content={"error": "server_error", "message": str(e)}
-        )
-
-
-async def _load_pubmed_markdown(article_id: str) -> str:
-    """Helper to load PubMed markdown, raising HTTPException on failure."""
-    try:
-        # Ensure the identifier is correctly formatted for the unified function
-        if not article_id.lower().startswith('pubmed:'):
-            identifier = f'pubmed:uuid:{article_id}'
-        else:
-            identifier = article_id
-            
-        _, markdown = await get_markdown_by_id(identifier)
-        
-        if not markdown:
-            raise HTTPException(
-                status_code=404, detail=f"Article {article_id} not found")
-        return markdown
+        raise HTTPException(status_code=404, detail=f"Content not found for identifier: {identifier}")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
-        # Generic catch-all for unexpected errors
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Failed to load markdown: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
 
 @app.get(
-    "/pubmed/md/{article_id}",
-    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
-    operation_id="get_pubmed_md",
-    response_class=PlainTextResponse,
+    "/md_json/{identifier:path}",
+    tags=["get", "markdown", "unified", "json"],
+    operation_id="get_markdown_json",
+    response_model=GetMarkdown,
 )
-async def get_pubmed_md(article_id: str):
+async def get_md_json(identifier: str):
+    """
+    Get an article's markdown as JSON by its unified identifier.
+    Format: 'source:type:value', e.g., 'arxiv:hash:xxx', 'pubmed:uuid:xxx'.
+    Returns a JSON object with the markdown content.
+    """
     try:
-        markdown = await _load_pubmed_markdown(article_id)
-        return render_markdown(markdown)
-    except HTTPException as exc:
-        return PlainTextResponse(
-            content=str(exc.detail) if hasattr(exc, "detail") else "Error",
-            status_code=exc.status_code,
-        )
+        _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+        if markdown is None:
+            raise HTTPException(status_code=404, detail=f"Content not found for identifier: {identifier}")
+        return {"markdown": markdown}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
+        raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
 
-@app.get(
-    "/pubmed/markdown/{article_id}",
-    tags=["get", "pubmed", "article", "markdown", "md", "article_id"],
-    operation_id="get_pubmed_markdown",
-    response_class=PlainTextResponse,
-)
-async def get_pubmed_markdown(article_id: str):
-    try:
-        markdown = await _load_pubmed_markdown(article_id)
-        return render_markdown(markdown)
-    except HTTPException as exc:
-        return PlainTextResponse(
-            content=str(exc.detail) if hasattr(exc, "detail") else "Error",
-            status_code=exc.status_code,
-        )
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        return PlainTextResponse(content=f"Get failed: {str(e)}", status_code=500)
+async def get_arxiv_markdown(hash: str):
+    """
+    Wrapper for the unified JSON endpoint for backward compatibility with the arXiv MCP server.
+    """
+    identifier = f'arxiv:hash:{hash}'
+    return await get_md_json(identifier)
 
 
 async def get_pubmed_markdown_json(article_id: str):
-    try:
-        markdown = await _load_pubmed_markdown(article_id)
-        return {"markdown": markdown}
-    except Exception as e:
-        if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
-        else:
-            print(f"Get failed: {str(e)}")
-        if isinstance(e, HTTPException):
-            return JSONResponse(
-                status_code=e.status_code,
-                content={
-                    "error": "server_error",
-                    "message": str(e.detail) if hasattr(e, "detail") else "Error",
-                },
-            )
-        return JSONResponse(status_code=500, content={"error": "server_error", "message": str(e)})
+    """
+    Wrapper for the unified JSON endpoint for backward compatibility with the PubMed MCP server.
+    """
+    identifier = f'pubmed:uuid:{article_id}'
+    return await get_md_json(identifier)
 
 
 # Disable image search for now
