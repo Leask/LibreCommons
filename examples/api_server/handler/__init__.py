@@ -4,6 +4,7 @@ from ._arxiv import *
 from ._pubmed import *
 from .unified import (
     get_meta_by_id,
+    get_markdown_by_id,
     get_knowledge_cutoff_date,
 )
 from ._image import *
@@ -28,6 +29,7 @@ __all__ = [
     "get_session",
     "get_chat_history",
     "get_meta_by_id",
+    "get_markdown_by_id",
     "get_knowledge_cutoff_date",
     "query_pubmed",
     "QueryConfigurationPubMed",

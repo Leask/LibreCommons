@@ -41,7 +41,6 @@ IdentifierType = Literal[
     'article_id',
     'pmid',
     'pmcid',
-    'uuid',
     'doi',
 ]
 
@@ -61,7 +60,7 @@ def _parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType
     if source == 'arxiv':
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
-        valid_types = ['article_id', 'pmid', 'pmcid', 'uuid', 'doi']
+        valid_types = ['article_id', 'pmid', 'pmcid', 'hash', 'doi']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
@@ -96,6 +95,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_markdown': url_markdown,
         'extended': {
             '_id': meta.get('id') or 0,
+            'hash': hash_value,
             'paper_id': paper_id,
             'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
@@ -113,7 +113,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
     base_url = _public_base_url()
     url_markdown = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
     return {
-        'id': f'pubmed:uuid:{hash_value}' if hash_value else '',
+        'id': f'pubmed:hash:{hash_value}' if hash_value else '',
         'doi': meta.get('doi') or '',
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
@@ -130,6 +130,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'url_markdown': url_markdown,
         'extended': {
             '_id': str(meta.get('id') or ''),
+            'hash': hash_value,
             'pmid': meta.get('pmid') or '',
             'pmcid': meta.get('pmcid') or '',
         },
@@ -166,42 +167,35 @@ async def check_arxiv_paper_cache(hash: str) -> str:
     return paper_tar_url if await url_exists(paper_tar_url) else None
 
 
-async def get_arxiv_markdown_by_paper_id_or_hash(
+async def get_markdown_by_id(
     identifier: str, force_fetch: bool = False
-):
-    """
-    Get an arXiv paper markdown by its ID or hash.
-    """
-    res = await get_meta_by_id(identifier)
-    if not res:
+) -> tuple[Optional[str], Optional[str]]:
+    meta = await get_meta_by_id(identifier)
+    if not meta:
         return None, None
-    try:
-        url = await check_arxiv_paper_cache(res['hash'])
-        if url:
-            if force_fetch:
-                file = await download(url)
-                if file:
-                    print('arXiv MD => Downloaded from cache:', url)
-                    return None, file
-            print('arXiv MD => Use url redirect:', url)
-            return url, None
-    except Exception as e:
-        print('⚠️', e)
-    print('arXiv MD => Generating on the fly...')
-    return None, '\n\n'.join([
-        f"# {res['title']}",
-        f"## Abstract\n{res['abstract']}",
-        f"## Introduction\n{res['introduction']}",
-    ])
-
-
-async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
-    """
-    Get an PubMed paper markdown by its article ID.
-    """
-    article = await get_article_info_by_id(article_id, id_type="uuid")
-    if not article:
-        return None
-
-    sections = fetch_pubmed_body_sections(article.get("id"))
-    return build_pubmed_markdown(article, sections)
+    if meta['id'].startswith('arxiv:'):
+        hash = meta.get('extended', {}).get('hash')
+        try:
+            url = await check_arxiv_paper_cache(hash)
+            if url:
+                if force_fetch:
+                    file_content = await download(url)
+                    if file_content:
+                        print('arXiv MD => Downloaded from cache:', url)
+                        return None, file_content
+                print('arXiv MD => Use url redirect:', url)
+                return url, None
+        except Exception as e:
+            print(f'⚠️ Error checking or downloading from cache: {e}')
+        print('arXiv MD => Generating on the fly...')
+        return None, '\n\n'.join([
+            f"# {meta.get('title', 'No Title')}",
+            f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
+            f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
+        ])
+    elif meta['id'].startswith('pubmed:'):
+        article_id = meta.get('extended', {}).get('article_id')
+        sections = fetch_pubmed_body_sections(article_id)
+        markdown = build_pubmed_markdown(meta, sections)
+        return None, markdown
+    return None, None

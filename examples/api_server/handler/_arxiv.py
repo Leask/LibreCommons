@@ -32,12 +32,7 @@ from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
 
-from .handler import (
-    refine_query,
-    perform_embedding_search as _perform_embedding_search,
-    perform_bm25_search as _perform_bm25_search,
-    rerank,
-)
+from .unified import get_markdown_by_id
 
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
@@ -848,9 +843,14 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
     Returns:
         The markdown content for the paper.
     """
-    return (await get_arxiv_markdown_by_paper_id_or_hash(
-        paper_id_or_hash, force_fetch=True
-    ))[1]
+    # Ensure the identifier is correctly formatted for the unified function
+    if not paper_id_or_hash.lower().startswith('arxiv:'):
+        identifier = f'arxiv:hash:{paper_id_or_hash}'
+    else:
+        identifier = paper_id_or_hash
+    
+    _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+    return markdown
 
 
 async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
@@ -1564,7 +1564,6 @@ __all__ = [
     "query_arxiv",
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
-    "get_arxiv_markdown_by_paper_id_or_hash",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
     "expand_markdown_placeholders",
     "ArxivAgentExecutor",

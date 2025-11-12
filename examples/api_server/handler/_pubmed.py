@@ -30,12 +30,7 @@ from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 
-from .handler import (
-    refine_query,
-    perform_embedding_search as _perform_embedding_search,
-    perform_bm25_search as _perform_bm25_search,
-    rerank,
-)
+from .unified import get_markdown_by_id
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
@@ -721,7 +716,14 @@ async def fetch_pubmed_markdown_by_id_for_analysis(article_id: str) -> Optional[
     Returns:
         The markdown content for the article.
     """
-    return await get_article_markdown_by_id(article_id)
+    # Ensure the identifier is correctly formatted for the unified function
+    if not article_id.lower().startswith('pubmed:'):
+        identifier = f'pubmed:uuid:{article_id}'
+    else:
+        identifier = article_id
+        
+    _, markdown = await get_markdown_by_id(identifier)
+    return markdown
 
 
 async def fetch_pubmed_markdown_by_id_for_view(article_id: str) -> Optional[str]:
@@ -1658,7 +1660,6 @@ if __name__ == "__main__":
         "query_pubmed",
         "QueryConfigurationPubMed",
         "get_article_info_by_id",
-        "get_article_markdown_by_id",
         "fetch_pubmed_markdown_by_id_for_view",
         "fetch_pubmed_markdown_by_id_for_analysis",
         "expand_markdown_placeholders",

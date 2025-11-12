@@ -27,11 +27,11 @@ from handler import (
     ArxivAgentExecutor,
     PubMedAgentExecutor,
     fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
-    get_arxiv_markdown_by_paper_id_or_hash,
     get_chat_history as _get_chat_history,
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_session as _get_session,
     get_meta_by_id,
+    get_markdown_by_id,
     query_arxiv as _query_arxiv,
     query_pubmed as _query_pubmed,
 )
@@ -1170,30 +1170,40 @@ def render_markdown(content: str):
 
 
 @app.get(
-    "/arxiv/md/{id_or_hash}",
-    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
+    "/arxiv/md/{identifier}",
+    tags=["get", "arxiv", "paper", "markdown", "md", "identifier"],
     operation_id="get_arxiv_md",
     response_class=PlainTextResponse,
 )
-async def get_arxiv_md(id_or_hash: str):
+async def get_arxiv_md(identifier: str):
     """
-    Get an arXiv paper markdown by its ID or hash.
+    Get an arXiv paper markdown by its ID, hash, or other valid identifier.
 
     Returns:
-        The markdown content of the paper as plain text with media type text/markdown
+        The markdown content of the paper as plain text with media type text/markdown,
+        or a redirect to the cached URL.
     """
     try:
-        url, markdown = await get_arxiv_markdown_by_paper_id_or_hash(id_or_hash)
+        # The identifier for arxiv needs to be prefixed, e.g., arxiv:hash:xxx
+        if not identifier.lower().startswith('arxiv:'):
+            identifier = f'arxiv:hash:{identifier}'
+
+        url, markdown = await get_markdown_by_id(identifier, force_fetch=False)
+        
         if url:
             return PlainTextResponse(content=f"Paper URL: {url}", status_code=302, headers={"Location": url})
-        if not markdown:
-            return PlainTextResponse(content=f"Paper {id_or_hash} not found", status_code=404)
-        return render_markdown(markdown)
+        if markdown:
+            return render_markdown(markdown)
+        
+        return PlainTextResponse(content=f"Paper {identifier} not found", status_code=404)
+    except ValueError as e:
+        return PlainTextResponse(content=str(e), status_code=400)
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
         else:
             print(f"Get failed: {str(e)}")
+        
         if isinstance(e, HTTPException):
             return PlainTextResponse(content=str(e.detail) if hasattr(e, "detail") else "Error", status_code=e.status_code)
         else:
@@ -1201,29 +1211,40 @@ async def get_arxiv_md(id_or_hash: str):
 
 
 @app.get(
-    "/arxiv/markdown/{id_or_hash}",
-    tags=["get", "arxiv", "paper", "markdown", "md", "hash"],
+    "/arxiv/markdown/{identifier}",
+    tags=["get", "arxiv", "paper", "markdown", "md", "identifier"],
     operation_id="get_arxiv_markdown",
     response_model=GetMarkdown,
 )
-async def get_arxiv_markdown(id_or_hash: str):
+async def get_arxiv_markdown(identifier: str):
     """
-    Get an arXiv paper markdown by its ID or hash.
+    Get an arXiv paper markdown by its ID, hash, or other valid identifier.
 
     Returns:
         JSON {"markdown": str}
     """
     try:
-        markdown = await fetch_arxiv_markdown_by_paper_id_or_hash_for_view(id_or_hash)
+        # The identifier for arxiv needs to be prefixed, e.g., arxiv:hash:xxx
+        if not identifier.lower().startswith('arxiv:'):
+            identifier = f'arxiv:hash:{identifier}'
+
+        _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+        
         if not markdown:
             raise HTTPException(
-                status_code=404, detail=f"Paper {id_or_hash} not found")
+                status_code=404, detail=f"Paper {identifier} not found")
         return {"markdown": markdown}
+    except ValueError as e:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "bad_request", "message": str(e)}
+        )
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
         else:
             print(f"Get failed: {str(e)}")
+        
         if isinstance(e, HTTPException):
             return JSONResponse(
                 status_code=e.status_code,
@@ -1239,11 +1260,29 @@ async def get_arxiv_markdown(id_or_hash: str):
 
 
 async def _load_pubmed_markdown(article_id: str) -> str:
-    markdown = await _get_pubmed_markdown_by_article_id(article_id)
-    if not markdown:
-        raise HTTPException(
-            status_code=404, detail=f"Article {article_id} not found")
-    return markdown
+    """Helper to load PubMed markdown, raising HTTPException on failure."""
+    try:
+        # Ensure the identifier is correctly formatted for the unified function
+        if not article_id.lower().startswith('pubmed:'):
+            identifier = f'pubmed:uuid:{article_id}'
+        else:
+            identifier = article_id
+            
+        _, markdown = await get_markdown_by_id(identifier)
+        
+        if not markdown:
+            raise HTTPException(
+                status_code=404, detail=f"Article {article_id} not found")
+        return markdown
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        # Generic catch-all for unexpected errors
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Failed to load markdown: {e}")
 
 
 @app.get(
