@@ -971,7 +971,7 @@ pubmed_mcp_app = FastAPI(
 
 
 @app.post(
-    "/arxiv/query",
+    "/query/arxiv",
     response_model=SearchRespArxiv,
     tags=["query", "arxiv", "paper", "search", "topic"],
     operation_id="query_arxiv_papers",
@@ -1029,7 +1029,7 @@ async def query_arxiv(
 
 
 @app.post(
-    "/pubmed/query",
+    "/query/pubmed",
     response_model=SearchRespPubMed,
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
@@ -1247,12 +1247,20 @@ async def get_session_with_history(session_id: str, limit: int = 300):
 
 
 mcp_app.add_api_route(
-    "/arxiv/query",
+    "/query/arxiv",
     query_arxiv,
     methods=["POST"],
     response_model=SearchRespArxiv,
     tags=["query", "arxiv", "paper", "search", "topic"],
     name="query_arxiv_papers",
+)
+mcp_app.add_api_route(
+    "/query/pubmed",
+    query_pubmed,
+    methods=["POST"],
+    response_model=SearchRespPubMed,
+    tags=["query", "pubmed", "paper", "search", "topic"],
+    name="query_pubmed_articles",
 )
 mcp_app.add_api_route(
     "/knowledge/cutoff",
@@ -1262,7 +1270,6 @@ mcp_app.add_api_route(
     tags=["get", "knowledge", "metadata"],
     name="get_knowledge_cutoff",
 )
-
 mcp_app.add_api_route(
     "/markdown/{identifier:path}",
     get_md_json,
@@ -1274,34 +1281,6 @@ mcp_app.add_api_route(
 
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
 mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
-
-pubmed_mcp_app.add_api_route(
-    "/pubmed/query",
-    query_pubmed,
-    methods=["POST"],
-    response_model=SearchRespPubMed,
-    tags=["query", "pubmed", "paper", "search", "topic"],
-    name="query_pubmed_articles",
-)
-pubmed_mcp_app.add_api_route(
-    "/knowledge/cutoff",
-    get_knowledge_cutoff,
-    methods=["GET"],
-    response_model=KnowledgeCutoffResponse,
-    tags=["get", "knowledge", "metadata"],
-    name="get_knowledge_cutoff",
-)
-
-pubmed_mcp_app.add_api_route(
-    "/markdown/{identifier:path}",
-    get_md_json,
-    methods=["GET"],
-    response_model=GetMarkdown,
-    tags=["get", "unified", "markdown", "json"],
-    name="get_unified_markdown_json",
-)
-
-pubmed_mcp_server = FastMCP.from_fastapi(pubmed_mcp_app)
 
 
 def run_arxiv_mcp_server(mcp_port: int) -> None:
@@ -1319,27 +1298,6 @@ def run_arxiv_mcp_server(mcp_port: int) -> None:
         app,
         host="0.0.0.0",
         port=mcp_port,
-        timeout_keep_alive=180,
-        timeout_graceful_shutdown=180,
-    )
-
-
-def run_pubmed_mcp_server(pubmed_mcp_port: int) -> None:
-    _configure_warning_filters()
-    print(f"Starting PubMed MCP server on port {pubmed_mcp_port}...")
-    app = pubmed_mcp_server.http_app()
-    pubmed_path = getattr(
-        app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
-    app.add_middleware(
-        GeminiTokenBypassMiddleware,
-        allowed_path_prefixes=[pubmed_path],
-        allowed_methods={"POST"},
-        env_override="GEMINI_BYPASS_PUBMED_MCP_PATHS",
-    )
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=pubmed_mcp_port,
         timeout_keep_alive=180,
         timeout_graceful_shutdown=180,
     )
@@ -1503,7 +1461,6 @@ if __name__ == "__main__":
     a2a_card_url = os.getenv(
         "API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
 
-    pubmed_mcp_port = int(os.getenv("API_PUBMED_MCP_SERVER_PORT", port + 3))
     pubmed_a2a_port = int(os.getenv("API_PUBMED_A2A_SERVER_PORT", port + 4))
     pubmed_a2a_card_url = os.getenv(
         "API_PUBMED_A2A_CARD_URL") or f'http://localhost:{pubmed_a2a_port}/'
@@ -1511,8 +1468,6 @@ if __name__ == "__main__":
     # a2a_card_url = f'http://localhost:{a2a_port}/'
 
     arxiv_mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
-    pubmed_mcp_process = Process(
-        target=run_pubmed_mcp_server, args=(pubmed_mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
     arxiv_a2a_process = Process(
         target=run_arxiv_a2a_server, args=(a2a_port, a2a_card_url))
@@ -1526,8 +1481,6 @@ if __name__ == "__main__":
         # Terminate processes if they exist and are alive
         if arxiv_mcp_process and arxiv_mcp_process.is_alive():
             arxiv_mcp_process.terminate()
-        if pubmed_mcp_process and pubmed_mcp_process.is_alive():
-            pubmed_mcp_process.terminate()
         if arxiv_a2a_process and arxiv_a2a_process.is_alive():
             arxiv_a2a_process.terminate()
         if pubmed_a2a_process and pubmed_a2a_process.is_alive():
@@ -1538,8 +1491,6 @@ if __name__ == "__main__":
         # Join processes if they exist
         if arxiv_mcp_process:
             arxiv_mcp_process.join()
-        if pubmed_mcp_process:
-            pubmed_mcp_process.join()
         if arxiv_a2a_process:
             arxiv_a2a_process.join()
         if pubmed_a2a_process:
@@ -1555,14 +1506,12 @@ if __name__ == "__main__":
 
     # Start both processes
     arxiv_mcp_process.start()
-    pubmed_mcp_process.start()
     arxiv_a2a_process.start()
     pubmed_a2a_process.start()
     uvicorn_process.start()
 
     # Wait for both processes to complete
     arxiv_mcp_process.join()
-    pubmed_mcp_process.join()
     arxiv_a2a_process.join()
     pubmed_a2a_process.join()
     uvicorn_process.join()
