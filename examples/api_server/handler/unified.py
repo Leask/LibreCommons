@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 
-from typing import Literal
+from typing import Literal, Optional, Union
 
 from ._arxiv import (
     _format_arxiv_pub_date,
@@ -12,6 +12,8 @@ from ._arxiv import (
 from ._pubmed import (
     _format_pubmed_pub_date,
     get_article_info_by_id,
+    fetch_pubmed_body_sections,
+    build_pubmed_markdown,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
 )
 
@@ -191,3 +193,15 @@ async def get_arxiv_markdown_by_paper_id_or_hash(
         f"## Abstract\n{res['abstract']}",
         f"## Introduction\n{res['introduction']}",
     ])
+
+
+async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
+    """
+    Get an PubMed paper markdown by its article ID.
+    """
+    article = await get_article_info_by_id(article_id, id_type="uuid")
+    if not article:
+        return None
+
+    sections = fetch_pubmed_body_sections(article.get("id"))
+    return build_pubmed_markdown(article, sections)

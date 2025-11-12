@@ -618,18 +618,7 @@ def _format_author_list(authors: Optional[object]) -> Optional[str]:
     return str(authors)
 
 
-def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
-    sql = (
-        "SELECT title AS section_title, text AS section_text "
-        f"FROM {PUBMED_BODY_SECTION_TABLE} "
-        "WHERE article_id = %s ORDER BY order_no ASC"
-    )
-    try:
-        rows = execute_query(sql, (article_id,))
-    except Exception as exc:
-        print(f"⚠️ Failed to fetch PubMed sections for {article_id}: {exc}")
-        return []
-    return rows or []
+
 
 
 def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
@@ -714,18 +703,6 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
         return "# PubMed Article\n\nNo content available."
 
     return "\n\n".join(block for block in assembled if block)
-
-
-async def get_article_markdown_by_id(article_id: str) -> Optional[str]:
-    """
-    Get an PubMed paper markdown by its article ID.
-    """
-    article = await get_article_info_by_id(article_id, id_type="uuid")
-    if not article:
-        return None
-
-    sections = fetch_pubmed_body_sections(article.get("id"))
-    return build_pubmed_markdown(article, sections)
 
 
 async def fetch_pubmed_markdown_by_id_for_analysis(article_id: str) -> Optional[str]:
