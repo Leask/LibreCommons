@@ -28,17 +28,16 @@ def _load_env_file(env_path: Path) -> None:
 
 async def _run_demo() -> None:
     from handler import _arxiv, _pubmed
-    from handler.unified import (
-        get_arxiv_meta_by_paper_id_or_hash,
-        get_pubmed_article_by_id,
-    )
+    from handler.unified import get_meta_by_id
 
     arxiv_id = os.environ.get('ARXIV_SAMPLE_ID', '2404.12345')
     pubmed_id = os.environ.get('PUBMED_SAMPLE_PMCID', '10554290')
+    arxiv_identifier = _ensure_arxiv_identifier(arxiv_id)
+    pubmed_identifier = _ensure_pubmed_identifier(pubmed_id, id_type='pmcid')
 
     print(f"=== arXiv lookup (paper or hash: {arxiv_id}) ===")
     arxiv_raw = await _arxiv.get_arxiv_meta_by_paper_id_or_hash(arxiv_id)
-    arxiv_packed = await get_arxiv_meta_by_paper_id_or_hash(arxiv_id)
+    arxiv_packed = await get_meta_by_id(arxiv_identifier)
     if arxiv_raw is None or arxiv_packed is None:
         print('No arXiv record found.')
     else:
@@ -50,7 +49,7 @@ async def _run_demo() -> None:
     print()
     print(f"=== PubMed lookup (identifier: {pubmed_id}) ===")
     pubmed_raw = await _pubmed.get_article_info_by_id(pubmed_id, id_type='pmcid')
-    pubmed_packed = await get_pubmed_article_by_id(pubmed_id, id_type='pmcid')
+    pubmed_packed = await get_meta_by_id(pubmed_identifier)
     if pubmed_raw is None or pubmed_packed is None:
         print('No PubMed record found.')
     else:
@@ -84,6 +83,22 @@ def _clip_text(text: str, limit: int) -> str:
     if len(stripped) <= limit:
         return stripped
     return stripped[:limit].rstrip() + '…'
+
+
+def _ensure_arxiv_identifier(identifier: str) -> str:
+    value = (identifier or '').strip()
+    if value.lower().startswith('arxiv:'):
+        return value
+    id_type = 'hash' if len(value) >= 16 else 'paper_id'
+    return f'arxiv:{id_type}:{value}'
+
+
+def _ensure_pubmed_identifier(identifier: str, id_type: str = 'pmid') -> str:
+    value = (identifier or '').strip()
+    if value.lower().startswith('pubmed:'):
+        return value
+    normalized_type = (id_type or 'pmid').lower()
+    return f'pubmed:{normalized_type}:{value}'
 
 
 if __name__ == '__main__':

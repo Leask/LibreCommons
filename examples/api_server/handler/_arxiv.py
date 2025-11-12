@@ -817,10 +817,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     return m_res_final
 
 
-async def check_paper_cache(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
-    print(f"🔍 Checking: {paper_tar_url}")
-    return paper_tar_url if await url_exists(paper_tar_url) else None
 
 
 async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
@@ -833,33 +829,7 @@ async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
     return res
 
 
-async def get_arxiv_markdown_by_paper_id_or_hash(
-    paper_id_or_hash: str, force_fetch=False
-):
-    """
-    Get an arXiv paper markdown by its ID or hash.
-    """
-    res = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
-    if not res:
-        return None, None
-    try:
-        url = await check_paper_cache(res['hash'])
-        if url:
-            if force_fetch:
-                file = await download(url)
-                if file:
-                    print('arXiv MD => Downloaded from cache:', url)
-                    return None, file
-            print('arXiv MD => Use url redirect:', url)
-            return url, None
-    except Exception as e:
-        print('⚠️', e)
-    print('arXiv MD => Generating on the fly...')
-    return None, '\n\n'.join([
-        f"# {res['title']}",
-        f"## Abstract\n{res['abstract']}",
-        f"## Introduction\n{res['introduction']}",
-    ])
+
 
 
 async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(

@@ -31,7 +31,7 @@ from handler import (
     get_chat_history as _get_chat_history,
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_session as _get_session,
-    get_meta_by_unified_id,
+    get_meta_by_id,
     query_arxiv as _query_arxiv,
     query_pubmed as _query_pubmed,
 )
@@ -1086,7 +1086,7 @@ async def query_pubmed(
 )
 async def get_unified_meta(identifier: str):
     try:
-        record = await get_meta_by_unified_id(identifier)
+        record = await get_meta_by_id(identifier)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LookupError as exc:

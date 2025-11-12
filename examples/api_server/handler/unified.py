@@ -15,10 +15,13 @@ from ._pubmed import (
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
 )
 
+from .shared import (
+    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
+    url_exists, download
+)
+
 __all__ = [
-    'get_arxiv_meta_by_paper_id_or_hash',
-    'get_pubmed_article_by_id',
-    'get_meta_by_unified_id',
+    'get_meta_by_id',
     'get_knowledge_cutoff_date',
 ]
 
@@ -28,18 +31,42 @@ def _public_base_url() -> str:
     return base.rstrip('/')
 
 
-def _parse_arxiv_identifier(identifier: str) -> tuple[str, Literal['hash', 'paper_id']]:
+IdentifierSource = Literal['arxiv', 'pubmed']
+IdentifierType = Literal[
+    'id',
+    'hash',
+    'paper_id',
+    'article_id',
+    'pmid',
+    'pmcid',
+    'uuid',
+    'doi',
+]
+
+
+def _parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType, str]:
     if not identifier:
         raise ValueError('Identifier must be non-empty')
     parts = identifier.split(':', 2)
-    if len(parts) != 3 or parts[0].lower() != 'arxiv':
-        raise ValueError(f'Invalid arXiv identifier: {identifier}')
-    _, id_type, value = parts
+    if len(parts) != 3:
+        raise ValueError('Identifier must follow source:id_type:value format')
+    source, id_type, value = parts
+    source = source.lower()
     id_type = id_type.lower()
-    types = ['hash', 'id', 'paper_id']
-    if id_type not in types:
-        raise ValueError(f'Invalid arXiv identifier type: {id_type}')
-    return value, id_type
+    value = value.strip()
+    if not value:
+        raise ValueError('Identifier value must be non-empty')
+    if source == 'arxiv':
+        valid_types = ['hash', 'id', 'paper_id']
+    elif source == 'pubmed':
+        valid_types = ['article_id', 'pmid', 'pmcid', 'uuid', 'doi']
+    else:
+        raise ValueError(f'Unsupported identifier source: {source}')
+    if id_type not in valid_types:
+        raise ValueError(
+            f'Unsupported identifier type {id_type!r} for source {source!r}'
+        )
+    return source, id_type, value
 
 
 def pack_arxiv_meta(meta: dict) -> dict:
@@ -77,33 +104,12 @@ def pack_arxiv_meta(meta: dict) -> dict:
     }
 
 
-async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
-    value, id_type = _parse_arxiv_identifier(paper_id_or_hash)
-    raw = await get_paper_info_by_id(value, id_type=id_type)
-    return pack_arxiv_meta(raw) if raw else None
-
-
-def _parse_pubmed_identifier(identifier: str) -> tuple[str, Literal['pmid', 'pmcid', 'uuid', 'article_id']]:
-    if not identifier:
-        raise ValueError('Identifier must be non-empty')
-    parts = identifier.split(':', 2)
-    if len(parts) != 3 or parts[0] != 'pubmed':
-        raise ValueError(f'Invalid PubMed identifier: {identifier}')
-    _, id_type, value = parts
-    id_type = id_type.lower()
-    types = ['article_id', 'pmid', 'pmcid', 'uuid']
-    if id_type not in types:
-        raise ValueError(f'Unsupported PubMed id type: {id_type}')
-    return value, id_type
-
-
 def pack_pubmed_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
     url_source = meta.get('url') or ''
     url_ii = f"https://commons.ii.inc/article/{hash_value}" if hash_value else ''
     base_url = _public_base_url()
     url_markdown = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
-
     return {
         'id': f'pubmed:uuid:{hash_value}' if hash_value else '',
         'doi': meta.get('doi') or '',
@@ -128,27 +134,17 @@ def pack_pubmed_meta(meta: dict) -> dict:
     }
 
 
-async def get_pubmed_article_by_id(
-    identifier: str,
-    id_type: Literal['article_id', 'pmid', 'pmcid', 'doi', 'uuid'] = 'pmid',
-):
-    if identifier.lower().startswith('pubmed:'):
-        identifier, id_type = _parse_pubmed_identifier(identifier)
-    raw = await get_article_info_by_id(identifier, id_type)
-    return pack_pubmed_meta(raw) if raw else None
-
-
-async def get_meta_by_unified_id(identifier: str) -> dict:
-    normalized = (identifier or '').strip()
-    if not normalized:
-        raise ValueError('Identifier must begin with arxiv: or pubmed:')
-    lowered = normalized.lower()
-    if lowered.startswith('arxiv:'):
-        record = await get_arxiv_meta_by_paper_id_or_hash(normalized)
-    elif lowered.startswith('pubmed:'):
-        record = await get_pubmed_article_by_id(normalized)
+async def get_meta_by_id(identifier: str) -> dict:
+    source, id_type, value = _parse_identifier(identifier)
+    if source == 'arxiv':
+        raw = await get_paper_info_by_id(value, id_type=id_type)
+        record = pack_arxiv_meta(raw) if raw else None
+    elif source == 'pubmed':
+        raw = await get_article_info_by_id(value, id_type)
+        record = pack_pubmed_meta(raw) if raw else None
     else:
-        raise ValueError('Identifier must begin with arxiv: or pubmed:')
+        # This case should ideally be caught by _parse_identifier, but as a safeguard
+        raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
         raise LookupError('Record not found')
     return record
@@ -160,3 +156,38 @@ def get_knowledge_cutoff_date() -> dict[str, str | None]:
         'arxiv_cutoff_date': _get_arxiv_knowledge_cutoff(),
         'pubmed_cutoff_date': _get_pubmed_knowledge_cutoff(),
     }
+
+
+async def check_arxiv_paper_cache(hash: str) -> str:
+    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
+    print(f"🔍 Checking: {paper_tar_url}")
+    return paper_tar_url if await url_exists(paper_tar_url) else None
+
+
+async def get_arxiv_markdown_by_paper_id_or_hash(
+    identifier: str, force_fetch: bool = False
+):
+    """
+    Get an arXiv paper markdown by its ID or hash.
+    """
+    res = await get_meta_by_id(identifier)
+    if not res:
+        return None, None
+    try:
+        url = await check_arxiv_paper_cache(res['hash'])
+        if url:
+            if force_fetch:
+                file = await download(url)
+                if file:
+                    print('arXiv MD => Downloaded from cache:', url)
+                    return None, file
+            print('arXiv MD => Use url redirect:', url)
+            return url, None
+    except Exception as e:
+        print('⚠️', e)
+    print('arXiv MD => Generating on the fly...')
+    return None, '\n\n'.join([
+        f"# {res['title']}",
+        f"## Abstract\n{res['abstract']}",
+        f"## Introduction\n{res['introduction']}",
+    ])
