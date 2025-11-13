@@ -4,72 +4,28 @@ import json
 import numpy
 import os
 import threading
-import torch
 
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import types
-from light_embed import TextEmbedding
-from transformers import (AutoModel, AutoProcessor, AutoTokenizer)
-from typing import List, Mapping, Optional, Sequence, Tuple
+from typing import List, Mapping, Optional, Sequence
 
 REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
-EMBEDDING_MODEL_NAME = "Snowflake/snowflake-arctic-embed-m-v2.0"
-RERANK_MODEL_NAME = "BAAI/bge-reranker-v2-m3"
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
 _state_lock = threading.Lock()
 
 class _ModelState:
-    device: Optional[torch.device] = None
-    embedding_model: Optional[torch.nn.Module] = None
-    embedding_model_tokenizer: Optional[AutoTokenizer] = None
     rerank_mode: str = "google_api"
-    rerank_model: Optional[torch.nn.Module] = None
-    rerank_model_tokenizer: Optional[AutoTokenizer] = None
     google_rank_client: Optional[discoveryengine.RankServiceClient] = None
     google_ranking_config_path: Optional[str] = None
-    siglip_processor: Optional[AutoProcessor] = None
     initialized: bool = False
 
 
 _STATE = _ModelState()
 COLOR_BLACK = (0, 0, 0)
 COLOR_WHITE = (255, 255, 255)
-
-
-def normalize(features):
-    if isinstance(features, torch.Tensor):
-        tensor = features
-    else:
-        processed = []
-        dtypes = []
-        for x in features:
-            if isinstance(x, torch.Tensor):
-                arr = x.cpu().numpy()
-            elif hasattr(x, "tolist"):
-                arr = x.tolist()
-            elif hasattr(x, "numpy"):
-                arr = x.numpy()
-            elif hasattr(x, "to_numpy"):
-                arr = x.to_numpy()
-            else:
-                raise TypeError(
-                    f"Cannot convert {type(x)} to array. Provide .tolist() or .to_numpy()."
-                )
-            arr = numpy.array(arr)
-            dtypes.append(arr.dtype)
-            processed.append(arr)
-        if all(dt == numpy.float16 for dt in dtypes):
-            target_dtype = numpy.float16
-            torch_dtype = torch.float16
-        else:
-            target_dtype = numpy.float32
-            torch_dtype = torch.float32
-        processed = [numpy.array(a, dtype=target_dtype) for a in processed]
-        tensor = torch.tensor(numpy.stack(processed), dtype=torch_dtype)
-    return torch.nn.functional.normalize(tensor, p=2, dim=1).cpu().numpy()
 
 
 def _get_color(color, channel=3):
@@ -196,79 +152,6 @@ def _ensure_initialized() -> None:
     with _state_lock:
         if _STATE.initialized:
             return
-
-        tei_api = (os.getenv("TEI_API") or "").strip()
-
-        device_candidates: List[Tuple[str, torch.device, bool]] = []
-        if torch.cuda.is_available():
-            device_candidates.append(("cuda", torch.device("cuda"), True))
-        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-            device_candidates.append(("mps", torch.device("mps"), True))
-        device_candidates.append(("cpu", torch.device("cpu"), False))
-
-        embedding_model: Optional[object] = None
-        embedding_tokenizer: Optional[AutoTokenizer] = None
-        embedding_device: Optional[torch.device] = None
-
-        def _preferred_device() -> torch.device:
-            for _, candidate, _ in device_candidates:
-                if candidate.type != "cpu":
-                    return candidate
-            return torch.device("cpu")
-
-        if not tei_api:
-            text_embed_errors: List[Tuple[str, Exception]] = []
-            for name, candidate, _ in device_candidates:
-                try:
-                    kwargs = {}
-                    if candidate.type != "cpu":
-                        kwargs["device"] = candidate.type
-                    embedding_model = TextEmbedding(EMBEDDING_MODEL_NAME, **kwargs)
-                    embedding_tokenizer = None
-                    embedding_device = candidate
-                    break
-                except Exception as exc:
-                    text_embed_errors.append((name, exc))
-
-            if embedding_model is None:
-                for name, exc in text_embed_errors:
-                    print(
-                        f"Warning: failed to initialize light_embed on device '{name}': {exc}",
-                        flush=True,
-                    )
-                for name, candidate, use_mem_eff in device_candidates:
-                    try:
-                        tokenizer = AutoTokenizer.from_pretrained(EMBEDDING_MODEL_NAME)
-                        model = AutoModel.from_pretrained(
-                            EMBEDDING_MODEL_NAME,
-                            add_pooling_layer=False,
-                            trust_remote_code=True,
-                            use_memory_efficient_attention=use_mem_eff,
-                        )
-                        model.to(candidate)
-                        model.eval()
-                        embedding_model = model
-                        embedding_tokenizer = tokenizer
-                        embedding_device = candidate
-                        break
-                    except Exception as exc:
-                        print(
-                            f"Warning: failed to initialize transformers embedding on device '{name}': {exc}",
-                            flush=True,
-                        )
-            if embedding_model is None:
-                raise RuntimeError(
-                    "Failed to initialize any local embedding model. "
-                    "Ensure required model weights are available or configure TEI_API."
-                )
-        else:
-            embedding_model = None
-            embedding_tokenizer = None
-            embedding_device = _preferred_device()
-        state_device = embedding_device or _preferred_device()
-        _STATE.device = state_device
-        _STATE.embedding_model = embedding_model
-        _STATE.embedding_model_tokenizer = embedding_tokenizer
         use_rerank = os.getenv("USE_RERANK", "google_api").lower()
         if use_rerank in ("", "google", "google_api"):
             _STATE.rerank_mode = "google_api"
@@ -376,35 +259,6 @@ async def refine_query(query: str) -> Mapping[str, List[str]]:
         return {"sentences": [query], "keywords": [query]}
 
 
-def _encode_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
-    _ensure_initialized()
-    model = _STATE.embedding_model
-    if model is None:
-        raise RuntimeError("Embedding model not initialized.")
-    if isinstance(model, TextEmbedding):
-        return model.encode(queries).tolist()
-    tokenizer = _STATE.embedding_model_tokenizer
-    if tokenizer is None:
-        raise RuntimeError("Tokenizer missing for embedding model.")
-    query_prefix = "query: "
-    prefixed = [f"{query_prefix}{item}" for item in queries]
-    tokens = tokenizer(
-        prefixed,
-        padding=True,
-        truncation=True,
-        return_tensors="pt",
-        max_length=8192,
-    ).to(_STATE.device)
-    with torch.no_grad():
-        outputs = model(**tokens)[0][:, 0]
-        embeddings = torch.nn.functional.normalize(outputs, p=2, dim=1)
-    return embeddings.cpu().tolist()
-
-
-async def encode_text_embeddings(queries: Sequence[str]) -> List[List[float]]:
-    return await _run_in_executor(_encode_text_embeddings_sync, list(queries))
-
-
 def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]) -> List[float]:
     _ensure_initialized()
     client = _STATE.google_rank_client
@@ -458,7 +312,6 @@ async def rerank_documents(
 
 
 __all__ = [
-    "encode_text_embeddings",
     "refine_query",
     "rerank_documents",
 ]

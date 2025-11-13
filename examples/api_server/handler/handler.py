@@ -59,31 +59,22 @@ async def refine_query(query: str) -> dict:
 
 
 async def text_encode(input: list, is_arxiv=False) -> list:
+    if not TEI_API:
+        raise EnvironmentError(
+            "TEI_API must be configured; local embedding models are no longer supported."
+        )
     headers = {"Content-Type": "application/json"}
-    if TEI_API:
-        print("> Using TEI API for text encoding...")
-        data = {"inputs": input}
-        async with aiohttp.ClientSession() as session:
-            async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
-                if response.status == 200:
-                    result = await response.json()
-                    if is_arxiv:
-                        for i in range(len(result)):
-                            result[i] = result[i][:ARXIV_QUERY_DIMENSION]
-                    return result
-                else:
-                    print("Error:", response.status, await response.text())
-                    return []
-    else:
-        print("> Using local model service for text encoding...")
-        try:
-            result = await models.encode_text_embeddings(input)
-            if is_arxiv:
-                for i in range(len(result)):
-                    result[i] = result[i][:ARXIV_QUERY_DIMENSION]
-            return result
-        except Exception as exc:
-            print("Error:", exc)
+    print("> Using TEI API for text encoding...")
+    data = {"inputs": input}
+    async with aiohttp.ClientSession() as session:
+        async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
+            if response.status == 200:
+                result = await response.json()
+                if is_arxiv:
+                    for i in range(len(result)):
+                        result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                return result
+            print("Error:", response.status, await response.text())
             return []
 
 

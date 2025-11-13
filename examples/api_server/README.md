@@ -1,6 +1,6 @@
 # Retrieval API Server
 
-This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for efficient similarity search and now bundles the embedding, query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
+This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for efficient similarity search, uses a configurable Text Embeddings Inference (TEI) service for embeddings, and bundles the query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
 
 ## Features
 
@@ -74,7 +74,7 @@ The server is configured using environment variables. A template file `.env.exam
     API_PUBMED_A2A_CARD_URL=
     ```
 
-    If `TEI_API` is set, all text embeddings are fetched from the configured service. When it is unset or blank, the server falls back to local embeddings—first attempting `light_embed` and then Hugging Face transformers. During local initialization the server tries CUDA, then Apple Metal (MPS), and finally CPU so GPU‑equipped hosts are utilized automatically, falling back to CPU only if required.
+    All text embeddings are fetched from the configured TEI service (defaults to `http://127.0.0.1:8084`). Ensure the TEI endpoint is reachable before starting the API server because local embedding backends have been removed.
 
 ### Robots.txt
 
