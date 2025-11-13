@@ -1,22 +1,24 @@
-import aiohttp
 import asyncio
 import concurrent.futures
-import io
 import json
 import os
 import re
-import tarfile
 from uuid import uuid4
+from .agent import send, send_sync
+from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.events import EventQueue
+from a2a.utils.message import new_agent_parts_message
+from datetime import date, datetime
+from dateutil.relativedelta import relativedelta
+from pydantic import BaseModel, ConfigDict
+from typing import Literal, Optional
 
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
     url_exists, download
 )
 
-from .agent import register_tool, send, send_sync
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
-from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.events import EventQueue
 from a2a.types import (
     Message,
     Part,
@@ -26,17 +28,13 @@ from a2a.types import (
     TaskStatusUpdateEvent,
     TextPart,
 )
+
 from .handler import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
     rerank,
 )
-from a2a.utils.message import new_agent_parts_message
-from datetime import date, datetime
-from dateutil.relativedelta import relativedelta
-from pydantic import BaseModel, ConfigDict
-from typing import Literal, Optional
 
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
@@ -1543,10 +1541,6 @@ Example 2:
         print(f"Error type: {type(e).__name__}")
         print(f"Traceback: {traceback.format_exc()}")
         return []
-
-
-
-
 
 
 if __name__ == "__main__":
