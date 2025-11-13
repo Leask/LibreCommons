@@ -6,15 +6,13 @@ import os
 import traceback
 import uuid
 
+from .session import get_or_create_session, get_chat_history, add_chat_history
+from auth.gemini import current_gemini_token
 from google import genai
 from google.genai import types
 from typing import Callable, Optional, Dict  # Dict is in use
 
-from auth.gemini import current_gemini_token
-from .session import get_or_create_session, get_chat_history, add_chat_history
-
 MODEL_GEMINI = "gemini-2.5-flash"
-# MODEL_GEMINI = "gemini-2.5-flash-lite"
 GEMMA_MODEL = "gemma-3-27b-it"
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
@@ -32,7 +30,6 @@ DEFAULT_SAMPLING = {
     "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
     # "thinking_config": { "include_thoughts": True }
 }
-
 
 def _resolve_api_key(explicit_token: Optional[str]) -> str:
     if explicit_token:

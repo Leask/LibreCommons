@@ -3,7 +3,7 @@ import concurrent.futures
 import json
 import os
 import re
-from uuid import uuid4
+
 from .agent import send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -13,6 +13,7 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional
+from uuid import uuid4
 
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,

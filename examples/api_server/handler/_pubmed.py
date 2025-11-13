@@ -1,22 +1,31 @@
-import aiohttp
 import asyncio
 import calendar
 import concurrent.futures
 import json
-import os
+import re
+
+from .agent import send, send_sync
+from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.events import EventQueue
+from a2a.utils.message import new_agent_parts_message
 from datetime import date, datetime
+from dateutil.relativedelta import relativedelta
+from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional, Union
 from uuid import UUID, uuid4
-import re
 
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent
 )
 
-from .agent import register_tool, send, send_sync
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
-from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.events import EventQueue
+from .handler import (
+    refine_query,
+    perform_embedding_search as _perform_embedding_search,
+    perform_bm25_search as _perform_bm25_search,
+    rerank,
+)
+
 from a2a.types import (
     Message,
     Part,
@@ -25,15 +34,6 @@ from a2a.types import (
     TaskStatus,
     TaskStatusUpdateEvent,
     TextPart,
-)
-from a2a.utils.message import new_agent_parts_message
-from dateutil.relativedelta import relativedelta
-from pydantic import BaseModel, ConfigDict
-from .handler import (
-    refine_query,
-    perform_embedding_search as _perform_embedding_search,
-    perform_bm25_search as _perform_bm25_search,
-    rerank,
 )
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
