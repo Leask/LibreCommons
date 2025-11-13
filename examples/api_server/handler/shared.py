@@ -19,23 +19,6 @@ MAX_AUTHORS_AND_ORGS = 10
 IMAGE_TABLE_NAME = "is_pd12m"
 
 
-async def image_encode_sig_from_file(uploaded_file: UploadFile) -> list:
-    """
-    Encodes an uploaded image file using the local SigLIP2 image encoder.
-    Returns a List[List[float]].
-    """
-    file_content = await uploaded_file.read()
-    # Reset file pointer in case it is reused elsewhere
-    await uploaded_file.seek(0)
-    try:
-        return await models.encode_siglip_image(
-            [(uploaded_file.filename or "uploaded_file", file_content)]
-        )
-    except Exception as exc:
-        print(f"Error encoding image {uploaded_file.filename}: {exc}")
-        return []
-
-
 def unaccent(text: str) -> str:
     # NFD = Canonical Decomposition (把重音符拆出來)
     nfkd_form = unicodedata.normalize("NFD", text or "")
@@ -147,7 +130,6 @@ __all__ = [
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
     "IMAGE_TABLE_NAME",
-    "image_encode_sig_from_file",
     "is_valid_uuid",
     "parse_request",
     "url_exists",

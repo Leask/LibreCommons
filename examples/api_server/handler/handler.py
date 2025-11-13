@@ -11,7 +11,6 @@ from .shared import (
     IMAGE_TABLE_NAME,
     MAX_DISTANCE,
     MAX_SCORE,
-    image_encode_sig_from_file,
 )
 
 ARXIV_QUERY_DIMENSION = 256
@@ -188,7 +187,6 @@ __all__ = [
     "MAX_SCORE",
     "TEI_API",
     "chunk_by_sentence",
-    "image_encode_sig_from_file",
     "perform_bm25_search",
     "perform_embedding_search",
     "refine_query",

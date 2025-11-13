@@ -466,29 +466,6 @@ async def encode_text_embeddings(queries: Sequence[str]) -> List[List[float]]:
     return await _run_in_executor(_encode_text_embeddings_sync, list(queries))
 
 
-def _siglip_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
-    _ensure_initialized()
-    tokenizer = _STATE.siglip_tokenizer
-    model = _STATE.siglip_model
-    if tokenizer is None or model is None:
-        raise RuntimeError("SigLIP text components not initialized.")
-    normalized_queries = list({q.strip().lower(): q for q in queries}.values())
-    inputs = tokenizer(
-        normalized_queries,
-        padding="max_length",
-        truncation=True,
-        max_length=64,
-        return_tensors="pt",
-    ).to(_STATE.device)
-    with torch.no_grad():
-        text_features = model.get_text_features(**inputs)
-    return text_features.cpu().numpy().tolist()
-
-
-async def encode_siglip_text(queries: Sequence[str]) -> List[List[float]]:
-    return await _run_in_executor(_siglip_text_embeddings_sync, list(queries))
-
-
 def _prepare_images_from_bytes(contents: Sequence[Tuple[str, bytes]]) -> List[Image.Image]:
     images: List[Image.Image] = []
     for name, data in contents:
@@ -515,12 +492,6 @@ def _siglip_image_embeddings_sync(contents: Sequence[Tuple[str, bytes]]) -> List
     with torch.no_grad():
         image_features = model.get_image_features(**inputs)
     return normalize(image_features).tolist()
-
-
-async def encode_siglip_image(contents: Sequence[Tuple[str, bytes]]) -> List[List[float]]:
-    if not contents:
-        return []
-    return await _run_in_executor(_siglip_image_embeddings_sync, list(contents))
 
 
 def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]) -> List[float]:
@@ -640,8 +611,6 @@ async def rerank_documents(
 
 
 __all__ = [
-    "encode_siglip_image",
-    "encode_siglip_text",
     "encode_text_embeddings",
     "refine_query",
     "rerank_documents",
