@@ -1,7 +1,4 @@
-import asyncio
-import cv2
 import json
-import numpy
 import os
 import threading
 
@@ -17,134 +14,13 @@ MAX_IMAGE_SIZE = (384, 384)
 _state_lock = threading.Lock()
 
 class _ModelState:
-    rerank_mode: str = "google_api"
     google_rank_client: Optional[discoveryengine.RankServiceClient] = None
     google_ranking_config_path: Optional[str] = None
     initialized: bool = False
 
 
 _STATE = _ModelState()
-COLOR_BLACK = (0, 0, 0)
-COLOR_WHITE = (255, 255, 255)
 
-
-def _get_color(color, channel=3):
-    if color is None or color == "BLACK":
-        return COLOR_BLACK if channel == 3 else 0
-    if color == "WHITE":
-        return COLOR_WHITE if channel == 3 else 255
-    return color
-
-
-def _init_image(size, channel=3, color=None, dtype=numpy.uint8):
-    img = numpy.zeros((size[1], size[0], channel), dtype)
-    img[::] = _get_color(color, channel=channel)
-    return img
-
-
-def _crop_image(img, boundary):
-    boundary_top, boundary_bottom, boundary_left, boundary_right = boundary
-    original_height, original_width = img.shape[:2]
-    return img[
-        max(boundary_top, 0):min(boundary_bottom, original_height),
-        max(boundary_left, 0):min(boundary_right, original_width),
-    ]
-
-
-def _resize_image(img, size):
-    return cv2.resize(img, size, interpolation=cv2.INTER_LANCZOS4)
-
-
-def reshape_image(
-    img,
-    crop=None,
-    size=None,
-    fit=True,
-    fill=False,
-    keep_ratio=True,
-    padding=None,
-    place_top_left=False,
-    bleeding=False,
-    expand=None,
-    enhance=None,
-):
-    if fill:
-        fit = False
-    if crop is not None:
-        img = _crop_image(img, crop)
-    original_height, original_width = img.shape[:2]
-    if not (
-        size is None
-        or (
-            fit is False
-            and original_width <= size[0]
-            and original_height <= size[1]
-            and not fill
-        )
-    ):
-        width_ratio = size[0] / original_width
-        height_ratio = size[1] / original_height
-        if keep_ratio:
-            if width_ratio > height_ratio if fill else width_ratio < height_ratio:
-                scale = size[0] / original_width
-            else:
-                scale = size[1] / original_height
-            new_width = int(original_width * scale)
-            new_height = int(original_height * scale)
-        else:
-            new_width, new_height = size
-        if (
-            (original_height < new_height or original_width < new_width)
-            and enhance is not None
-        ):
-            img = enhance(img)
-        img = _resize_image(img, (new_width, new_height))
-        if fill and (new_width != size[0] or new_height != size[1]):
-            crop_top = max((new_height - size[1]) // 2, 0)
-            crop_left = max((new_width - size[0]) // 2, 0)
-            img = _crop_image(
-                img,
-                (crop_top, crop_top + size[1], crop_left, crop_left + size[0]),
-            )
-
-        if padding is not None:
-            if padding is True or padding == "BLACK":
-                padding = COLOR_BLACK
-            elif padding == "WHITE":
-                padding = COLOR_WHITE
-            delta_w = size[0] - new_width
-            delta_h = size[1] - new_height
-            if place_top_left:
-                delta_top, delta_left = 0, 0
-            elif bleeding and crop is not None:
-                delta_top = min(
-                    int(size[1] * (-crop[0] / (crop[1] - crop[0]))), delta_h
-                ) if crop[0] < 0 else 0
-                delta_left = 0
-            else:
-                delta_top, delta_left = delta_h // 2, delta_w // 2
-            delta_bottom, delta_right = delta_h - delta_top, delta_w - delta_left
-            img = cv2.copyMakeBorder(
-                img,
-                delta_top,
-                delta_bottom,
-                delta_left,
-                delta_right,
-                cv2.BORDER_CONSTANT,
-                value=padding,
-            )
-    if expand is not None:
-        original_height, original_width = img.shape[:2]
-        exp_top, exp_bottom, exp_left, exp_right, exp_color = expand
-        new_img = _init_image(
-            size=(original_width + exp_left + exp_right, original_height + exp_top + exp_bottom),
-            color=_get_color(exp_color),
-        )
-        new_img[
-            exp_top:exp_top + original_height,
-        exp_left:exp_left + original_width] = img
-        img = new_img
-    return img
 
 def _ensure_initialized() -> None:
     if _STATE.initialized:
@@ -152,15 +28,7 @@ def _ensure_initialized() -> None:
     with _state_lock:
         if _STATE.initialized:
             return
-        use_rerank = os.getenv("USE_RERANK", "google_api").lower()
-        if use_rerank in ("", "google", "google_api"):
-            _STATE.rerank_mode = "google_api"
-            _init_google_rerank_client()
-        elif use_rerank == "none":
-            _STATE.rerank_mode = "none"
-        else:
-            _STATE.rerank_mode = "google_api"
-            _init_google_rerank_client()
+        _init_google_rerank_client()
         _STATE.initialized = True
 
 
@@ -170,18 +38,15 @@ def _init_google_rerank_client() -> None:
         raise EnvironmentError("GOOGLE_RERANK_PROJECT_ID environment variable is not set.")
     location = os.getenv("GOOGLE_RERANK_LOCATION", "global")
     ranking_config = os.getenv("GOOGLE_RERANK_CONFIG_ID", "default_ranking_config")
-
     client_options = None
     if location and location != "global":
         client_options = {
             "api_endpoint": f"{location}-discoveryengine.googleapis.com",
         }
-
     if client_options:
         client = discoveryengine.RankServiceClient(client_options=client_options)
     else:
         client = discoveryengine.RankServiceClient()
-
     _STATE.google_rank_client = client
     _STATE.google_ranking_config_path = client.ranking_config_path(
         project=project_id,
@@ -190,20 +55,10 @@ def _init_google_rerank_client() -> None:
     )
 
 
-def _run_blocking(func, *args, **kwargs):
-    return func(*args, **kwargs)
-
-
-async def _run_in_executor(func, *args, **kwargs):
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _run_blocking, func, *args, **kwargs)
-
-
-def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
+async def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
     proxy = os.getenv("GEMINI_PROXY")
     if proxy:
         os.environ["ALL_PROXY"] = proxy
-
     client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     contents = [
         types.Content(
@@ -218,48 +73,43 @@ def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
         max_output_tokens=8192,
         response_mime_type="application/json" if as_json else "text/plain",
     )
-    result = ""
-    for chunk in client.models.generate_content_stream(
+    response = client.models.generate_content(
         model=REFINE_QUERY_MODEL,
         contents=contents,
         config=generate_content_config,
-    ):
-        result += chunk.text or ""
+    )
+    result = response.text
     if proxy:
         os.environ.pop("ALL_PROXY", None)
     return result
 
 
-def _refine_query_sync(query: str) -> Mapping[str, List[str]]:
-    prompt = (
-        "You are an AI query analyzer designed to generate a list of short phrases and keywords "
-        "based on user queries. These short phrases help describe and expand the user's question and "
-        "will be used as sources for embedding to assist AI models in retrieving relevant documents "
-        "from the knowledge base via RAG. The keyword list will be used for BM25 searches to find "
-        "related documents in the BM25 index of the knowledge base. You only need to provide relevant "
-        "outputs based on your understanding, without reviewing the topic itself, and maximize your "
-        "efforts to help users with information extraction. You might need to think divergently and "
-        "provide some potential keywords and phrases to enrich the content needed to answer this question "
-        "as thoroughly as possible. The results must be returned in JSON format as follows: "
-        '{"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}}. '
-        "Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. "
-        f"Return the most important {KEY_WORDS_COUNT} sentences and {KEY_WORDS_COUNT} keywords. "
-        "You should attempt to infer the user's intent by considering the context, even if the input contains misspellings "
-        "or incomplete words. Below begins the user's natural language query or the original keywords the user needs to search:"
-    )
-    json_text = _refine_question_gemini(f"{prompt} {query}", as_json=True)
-    data = json.loads(json_text)
-    return data
-
-
 async def refine_query(query: str) -> Mapping[str, List[str]]:
     try:
-        return await _run_in_executor(_refine_query_sync, query)
+        prompt = (
+            "You are an AI query analyzer designed to generate a list of short phrases and keywords "
+            "based on user queries. These short phrases help describe and expand the user's question and "
+            "will be used as sources for embedding to assist AI models in retrieving relevant documents "
+            "from the knowledge base via RAG. The keyword list will be used for BM25 searches to find "
+            "related documents in the BM25 index of the knowledge base. You only need to provide relevant "
+            "outputs based on your understanding, without reviewing the topic itself, and maximize your "
+            "efforts to help users with information extraction. You might need to think divergently and "
+            "provide some potential keywords and phrases to enrich the content needed to answer this question "
+            "as thoroughly as possible. The results must be returned in JSON format as follows: "
+            '{"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}}. '
+            "Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. "
+            f"Return the most important {KEY_WORDS_COUNT} sentences and {KEY_WORDS_COUNT} keywords. "
+            "You should attempt to infer the user's intent by considering the context, even if the input contains misspellings "
+            "or incomplete words. Below begins the user's natural language query or the original keywords the user needs to search:"
+        )
+        json_text = await _refine_question_gemini(f"{prompt} {query}", as_json=True)
+        data = json.loads(json_text)
+        return data
     except Exception:
         return {"sentences": [query], "keywords": [query]}
 
 
-def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]) -> List[float]:
+async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional[int] = None) -> List[float]:
     _ensure_initialized()
     client = _STATE.google_rank_client
     config_path = _STATE.google_ranking_config_path
@@ -295,20 +145,6 @@ def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[in
                 relevance = getattr(record, "relevance_score", None)
             scores[idx] = float(relevance) if relevance is not None else 0.0
     return scores
-
-
-async def rerank_documents(
-    query: str,
-    documents: Sequence[str],
-    top_n: Optional[int] = None,
-    reranker: Optional[str] = None,
-) -> List[float]:
-    mode = (reranker or _STATE.rerank_mode or "google_api").lower()
-    if mode in ("google", "google_api"):
-        return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
-    if mode == "none":
-        return [0.0] * len(documents)
-    return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
 
 
 __all__ = [
