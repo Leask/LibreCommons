@@ -13,7 +13,7 @@ This project provides a FastAPI-based API server for retrieving documents and re
 
 ## Prerequisites
 
-*   Python 3.12+
+*   Python 3.14 (system install or virtual environment)
 *   Access to a PostgreSQL database instance with the `VectorChord` and `pg_search` extensions enabled/installed.
 *   (Optional) Docker for containerized deployment.
 
@@ -28,6 +28,12 @@ This project provides a FastAPI-based API server for retrieving documents and re
 2.  **Install Python dependencies:**
     ```bash
     pip install -r requirements.txt
+    ```
+
+    If you are using the Homebrew-provided Python 3.14 (or any system interpreter that already ships packages), prefer:
+
+    ```bash
+    python3 -m pip install --user --ignore-installed -r requirements.txt
     ```
 
 ## Configuration
