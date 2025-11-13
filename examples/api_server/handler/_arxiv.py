@@ -1261,7 +1261,7 @@ class ArxivAgentExecutor(AgentExecutor):
     # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
-async def query_arxiv_tool(
+async def query_arxiv(
         topic_descriptions: Optional[list[str]] = None,
         topic_keywords: Optional[list[str]] = None,
         max_results: int = MAX_RESULTS,
@@ -1539,10 +1539,8 @@ Example 2:
         return []
 
 
-register_tool(query_arxiv_tool)
-register_tool(get_arxiv_meta_by_paper_id_or_hash)
-register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_view)
-register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis)
+
+
 
 
 if __name__ == "__main__":

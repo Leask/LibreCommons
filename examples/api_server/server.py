@@ -22,19 +22,17 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Respon
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastmcp import FastMCP
 from handler import (
-    # query_wikipedia as _query_wikipedia,
-    # query_image as _query_image,
-    ArxivAgentExecutor,
-    PubMedAgentExecutor,
-    fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
+    UnifiedAgentExecutor,
     get_chat_history as _get_chat_history,
-    get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_session as _get_session,
     get_meta_by_id,
     get_markdown_by_id,
-    query_arxiv as _query_arxiv,
-    query_pubmed as _query_pubmed,
 )
+from handler.unified import get_knowledge_cutoff_date as _get_knowledge_cutoff_dates
+from handler._arxiv import query_arxiv as _query_arxiv
+from handler._pubmed import query_pubmed as _query_pubmed
+from handler._arxiv import QueryConfigurationArxiv
+from handler._pubmed import QueryConfigurationPubMed
 from handler.sitemaps import (
     DATASETS,
     SitemapLocation,
@@ -324,7 +322,7 @@ def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list
 class TextRequestArxiv(BaseModel):
     query: str
     max_results: int = 20
-    options: handler.QueryConfigurationArxiv = handler.QueryConfigurationArxiv()
+    options: QueryConfigurationArxiv = QueryConfigurationArxiv()
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -354,7 +352,7 @@ class TextRequestArxiv(BaseModel):
 class TextRequestPubMed(BaseModel):
     query: str
     max_results: int = 20
-    options: handler.QueryConfigurationPubMed = handler.QueryConfigurationPubMed()
+    options: QueryConfigurationPubMed = QueryConfigurationPubMed()
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -1282,44 +1280,44 @@ def run_arxiv_mcp_server(mcp_port: int) -> None:
     )
 
 
-def run_arxiv_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
+def run_unified_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     _configure_warning_filters()
-    print(f"Starting arXiv A2A server on port {a2a_port}...")
+    print(f"Starting Unified A2A server on port {a2a_port}...")
     security_schemes, security = build_a2a_security()
-    skill = AgentSkill(
+    
+    arxiv_skill = AgentSkill(
         id="arxiv_query_skill",
         name="Arxiv query skill",
-        description="""
-This skill will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
-
-Any questions about arXiv, papers, research, etc. Please directly pass to this skill.
-        """.strip(),
+        description="Query arXiv papers, get metadata, and markdown content.",
         tags=["arxiv", "papers", "chat"],
-        examples=[
-            "What is the latest paper on CUDA?"
-        ],
+        examples=["What is the latest paper on CUDA?"],
         input_modes=["text/plain"],
     )
-    public_agent_card = AgentCard(
-        name="Arxiv query agent",
-        description="""
-This agent will help you to query arXiv papers, get arXiv paper metadata, get arXiv paper markdown and any other related questions about arXiv, papers, research, etc.
 
-Any questions about arXiv, papers, research, etc. Please directly pass to this agent.
-        """.strip(),
+    pubmed_skill = AgentSkill(
+        id="pubmed_query_skill",
+        name="PubMed query skill",
+        description="Search PubMed articles, retrieve metadata, and fetch markdown summaries.",
+        tags=["pubmed", "papers", "biomedical"],
+        examples=["Find recent studies discussing GLP-1 agonists"],
+        input_modes=["text/plain"],
+    )
+
+    public_agent_card = AgentCard(
+        name="Unified query agent",
+        description="This agent can query both arXiv and PubMed for papers and articles.",
         url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain",
-                              "application/json", "text/markdown"],
+        default_output_modes=["text/plain", "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
-        skills=[skill],
+        skills=[arxiv_skill, pubmed_skill],
         securitySchemes=security_schemes,
         security=security,
         supports_authenticated_extended_card=False,
     )
     request_handler = DefaultRequestHandler(
-        agent_executor=ArxivAgentExecutor(),
+        agent_executor=UnifiedAgentExecutor(),
         task_store=InMemoryTaskStore(),
     )
     server = A2AStarletteApplication(
@@ -1327,7 +1325,7 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         http_handler=request_handler,
     )
     app = server.build()
-    _install_replay_logging(app, "A2A-ARXIV")
+    _install_replay_logging(app, "A2A-UNIFIED")
     app.add_middleware(
         A2ABearerAuthMiddleware,
         rpc_path=DEFAULT_RPC_URL,
@@ -1345,73 +1343,6 @@ Any questions about arXiv, papers, research, etc. Please directly pass to this a
         app,
         host="0.0.0.0",
         port=a2a_port,
-        timeout_keep_alive=180,
-        timeout_graceful_shutdown=180,
-    )
-
-
-def run_pubmed_a2a_server(pubmed_a2a_port: int, pubmed_a2a_card_url: str) -> None:
-    _configure_warning_filters()
-    print(f"Starting PubMed A2A server on port {pubmed_a2a_port}...")
-    security_schemes, security = build_a2a_security()
-    skill = AgentSkill(
-        id="pubmed_query_skill",
-        name="PubMed query skill",
-        description="""
-This skill helps you search PubMed articles, retrieve PubMed metadata, fetch article markdown summaries, and answer research questions related to biomedical literature.
-
-Any PubMed, biomedical, or clinical literature questions should be routed to this skill.
-        """.strip(),
-        tags=["pubmed", "papers", "biomedical"],
-        examples=["Find recent studies discussing GLP-1 agonists"],
-        input_modes=["text/plain"],
-    )
-    public_agent_card = AgentCard(
-        name="PubMed query agent",
-        description="""
-This agent helps you query PubMed, retrieve article metadata, access PubMed article markdown, and summarize biomedical research topics.
-
-Any PubMed or biomedical literature requests should be routed to this agent.
-        """.strip(),
-        url=pubmed_a2a_card_url,
-        version="1.0.0",
-        default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain",
-                              "application/json", "text/markdown"],
-        capabilities=AgentCapabilities(streaming=True),
-        skills=[skill],
-        securitySchemes=security_schemes,
-        security=security,
-        supports_authenticated_extended_card=False,
-    )
-    request_handler = DefaultRequestHandler(
-        agent_executor=PubMedAgentExecutor(),
-        task_store=InMemoryTaskStore(),
-    )
-    server = A2AStarletteApplication(
-        agent_card=public_agent_card,
-        http_handler=request_handler,
-    )
-    app = server.build()
-    _install_replay_logging(app, "A2A-PUBMED")
-    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-    app.add_middleware(
-        A2ABearerAuthMiddleware,
-        rpc_path=DEFAULT_RPC_URL,
-        guard_disabled=auth_manager.settings.guard_disabled,
-        auth_manager=auth_manager,
-    )
-    app.add_middleware(
-        GeminiTokenBypassMiddleware,
-        allowed_path_prefixes=[DEFAULT_RPC_URL],
-        allowed_methods={"POST"},
-        env_override="GEMINI_BYPASS_PUBMED_A2A_PATHS",
-    )
-    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=pubmed_a2a_port,
         timeout_keep_alive=180,
         timeout_graceful_shutdown=180,
     )
@@ -1440,18 +1371,10 @@ if __name__ == "__main__":
     a2a_card_url = os.getenv(
         "API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
 
-    pubmed_a2a_port = int(os.getenv("API_PUBMED_A2A_SERVER_PORT", port + 4))
-    pubmed_a2a_card_url = os.getenv(
-        "API_PUBMED_A2A_CARD_URL") or f'http://localhost:{pubmed_a2a_port}/'
-    # for local testing
-    # a2a_card_url = f'http://localhost:{a2a_port}/'
-
     arxiv_mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
-    arxiv_a2a_process = Process(
-        target=run_arxiv_a2a_server, args=(a2a_port, a2a_card_url))
-    pubmed_a2a_process = Process(target=run_pubmed_a2a_server, args=(
-        pubmed_a2a_port, pubmed_a2a_card_url))
+    unified_a2a_process = Process(
+        target=run_unified_a2a_server, args=(a2a_port, a2a_card_url))
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
@@ -1460,20 +1383,16 @@ if __name__ == "__main__":
         # Terminate processes if they exist and are alive
         if arxiv_mcp_process and arxiv_mcp_process.is_alive():
             arxiv_mcp_process.terminate()
-        if arxiv_a2a_process and arxiv_a2a_process.is_alive():
-            arxiv_a2a_process.terminate()
-        if pubmed_a2a_process and pubmed_a2a_process.is_alive():
-            pubmed_a2a_process.terminate()
+        if unified_a2a_process and unified_a2a_process.is_alive():
+            unified_a2a_process.terminate()
         if uvicorn_process and uvicorn_process.is_alive():
             uvicorn_process.terminate()
 
         # Join processes if they exist
         if arxiv_mcp_process:
             arxiv_mcp_process.join()
-        if arxiv_a2a_process:
-            arxiv_a2a_process.join()
-        if pubmed_a2a_process:
-            pubmed_a2a_process.join()
+        if unified_a2a_process:
+            unified_a2a_process.join()
         if uvicorn_process:
             uvicorn_process.join()
 
@@ -1485,12 +1404,10 @@ if __name__ == "__main__":
 
     # Start both processes
     arxiv_mcp_process.start()
-    arxiv_a2a_process.start()
-    pubmed_a2a_process.start()
+    unified_a2a_process.start()
     uvicorn_process.start()
 
     # Wait for both processes to complete
     arxiv_mcp_process.join()
-    arxiv_a2a_process.join()
-    pubmed_a2a_process.join()
+    unified_a2a_process.join()
     uvicorn_process.join()

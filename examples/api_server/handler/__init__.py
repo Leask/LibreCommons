@@ -1,10 +1,8 @@
-from .handler import *
-from ._arxiv import *
-from ._pubmed import *
 from .unified import (
     get_meta_by_id,
     get_markdown_by_id,
     get_knowledge_cutoff_date,
+    UnifiedAgentExecutor,
 )
 from .db import get_pool, clean as clean_db
 from .handler import init_nltk
@@ -29,8 +27,5 @@ __all__ = [
     "get_meta_by_id",
     "get_markdown_by_id",
     "get_knowledge_cutoff_date",
-    "query_pubmed",
-    "QueryConfigurationPubMed",
-    "get_article_info_by_id",
-    "PubMedAgentExecutor",
+    "UnifiedAgentExecutor",
 ]
