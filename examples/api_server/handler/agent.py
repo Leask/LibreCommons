@@ -13,7 +13,6 @@ from google.genai import types
 from typing import Callable, Optional, Dict  # Dict is in use
 
 MODEL_GEMINI = "gemini-2.5-flash"
-GEMMA_MODEL = "gemma-3-27b-it"
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 
@@ -96,10 +95,6 @@ def generate(prompt, json=False, model=MODEL_GEMINI, gemini_token: Optional[str]
             f"total_tokens={usage_metadata.total_token_count}",
         )
     return res
-
-
-def generate_gemma(prompt, json=False, gemini_token: Optional[str] = None):
-    return generate(prompt, json=json, model=GEMMA_MODEL, gemini_token=gemini_token)
 
 
 def _run_async_in_sync(coro):
@@ -216,7 +211,7 @@ def send(
     reserved_tokens = current_message_tokens
     if system_instruction:
         reserved_tokens += estimate_tokens(system_instruction)
-    max_context_tokens = max(0, GEMINI_MAX_OUTPUT_TOKENS - reserved_tokens)
+    max_context_tokens = max(0, GEMINI_MAX_INPUT_TOKENS - reserved_tokens)
 
     # Build conversation context
     contents = []
@@ -397,7 +392,6 @@ if __name__ == "__main__":
 
 
 __all__ = [
-    "generate_gemma",
     "generate",
     "register_tool",
     "send_sync",
