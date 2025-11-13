@@ -29,6 +29,12 @@ from a2a.types import (
 from a2a.utils.message import new_agent_parts_message
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
+from .handler import (
+    refine_query,
+    perform_embedding_search as _perform_embedding_search,
+    perform_bm25_search as _perform_bm25_search,
+    rerank,
+)
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
@@ -1517,7 +1523,7 @@ class PubMedAgentExecutor(AgentExecutor):
         raise Exception("cancel not supported")
 
 
-async def query_pubmed(
+async def query_pubmed_tool(
         topic_descriptions: Optional[list[str]] = None,
         topic_keywords: Optional[list[str]] = None,
         max_results: int = MAX_RESULTS,
@@ -1614,8 +1620,10 @@ Example 2:
         return []
 
 
-
-
+# register_tool(query_pubmed_tool)
+# register_tool(get_article_info_by_id)
+# register_tool(fetch_pubmed_markdown_by_id_for_view)
+# register_tool(fetch_pubmed_markdown_by_id_for_analysis)
 
 
 if __name__ == "__main__":
@@ -1649,6 +1657,7 @@ if __name__ == "__main__":
         "INTRODUCTION_VECTOR_WEIGHT",
         "DATE_WEIGHT",
         "query_pubmed",
+        "query_pubmed_tool",
         "QueryConfigurationPubMed",
         "get_article_info_by_id",
         "fetch_pubmed_markdown_by_id_for_view",

@@ -26,6 +26,12 @@ from a2a.types import (
     TaskStatusUpdateEvent,
     TextPart,
 )
+from .handler import (
+    refine_query,
+    perform_embedding_search as _perform_embedding_search,
+    perform_bm25_search as _perform_bm25_search,
+    rerank,
+)
 from a2a.utils.message import new_agent_parts_message
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
@@ -1261,7 +1267,7 @@ class ArxivAgentExecutor(AgentExecutor):
     # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
-async def query_arxiv(
+async def query_arxiv_tool(
         topic_descriptions: Optional[list[str]] = None,
         topic_keywords: Optional[list[str]] = None,
         max_results: int = MAX_RESULTS,
@@ -1570,6 +1576,7 @@ __all__ = [
     "REFERENCE_WEIGHT",
     "DATE_WEIGHT",
     "query_arxiv",
+    "query_pubmed_tool",
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",

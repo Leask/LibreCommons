@@ -13,7 +13,7 @@ from ._arxiv import (
     get_paper_info_by_id as get_arxiv_paper_info_by_id,
     get_knowledge_cutoff_date as _get_arxiv_knowledge_cutoff,
     get_arxiv_markdown_content,
-    query_arxiv,
+    query_arxiv_tool,
     get_arxiv_meta_by_paper_id_or_hash,
     fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
     fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis,
@@ -23,7 +23,7 @@ from ._pubmed import (
     get_article_info_by_id as get_pubmed_article_info_by_id,
     get_pubmed_knowledge_cutoff_date as _get_pubmed_knowledge_cutoff,
     get_pubmed_markdown_content,
-    query_pubmed,
+    query_pubmed_tool,
     get_article_info_by_id as get_pubmed_article_info_by_id,
     fetch_pubmed_markdown_by_id_for_view,
     fetch_pubmed_markdown_by_id_for_analysis,
@@ -308,22 +308,14 @@ class UnifiedAgentExecutor(AgentExecutor):
         raise Exception('cancel not supported')
 
 
-register_tool(query_arxiv)
+register_tool(query_arxiv_tool)
 register_tool(get_arxiv_meta_by_paper_id_or_hash)
 register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_view)
 register_tool(fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis)
-register_tool(query_pubmed)
+register_tool(query_pubmed_tool)
 register_tool(get_pubmed_article_info_by_id)
 register_tool(fetch_pubmed_markdown_by_id_for_view)
 register_tool(fetch_pubmed_markdown_by_id_for_analysis)
-
-
-__all__ = [
-    'get_meta_by_id',
-    'get_knowledge_cutoff_date',
-    'get_markdown_by_id',
-    'UnifiedAgentExecutor',
-]
 
 
 def _format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
@@ -493,3 +485,11 @@ async def get_markdown_by_id(
     elif source == 'pubmed':
         return await get_pubmed_markdown_content(value)
     return None, None
+
+
+__all__ = [
+    'get_meta_by_id',
+    'get_knowledge_cutoff_date',
+    'get_markdown_by_id',
+    'UnifiedAgentExecutor',
+]
