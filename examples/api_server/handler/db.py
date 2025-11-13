@@ -2,9 +2,9 @@ import json
 import os
 import random
 import re
-from typing import Dict, List, Optional, Tuple
 
 from psycopg_pool import ConnectionPool
+from typing import Dict, List, Optional, Tuple
 from uuid import uuid4
 
 def _env_flag(*names: str, default: str = "false") -> bool:

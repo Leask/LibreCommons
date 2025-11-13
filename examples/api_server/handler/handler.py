@@ -5,6 +5,7 @@ import os
 import time
 import aiohttp
 
+from . import models
 from .db import execute_query
 from .shared import (
     IMAGE_TABLE_NAME,
@@ -12,7 +13,6 @@ from .shared import (
     MAX_SCORE,
     image_encode_sig_from_file,
 )
-from . import models
 
 ARXIV_QUERY_DIMENSION = 256
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
@@ -178,32 +178,6 @@ async def perform_bm25_search(
 
 
 @timeit
-async def perform_img_search(tp_resp, img_search_tmpl_builder, ext_args={}):
-    """Performs image search asynchronously."""
-    print("> Image search...")
-    # Use await
-    ie_resp = await text_encode_sig(tp_resp['keywords'] + tp_resp['sentences'])
-    tasks = []
-    if not ie_resp:  # Handle empty response
-        print("Warning: Image embedding response was empty.")
-    else:
-        for ir in ie_resp:
-            sql, values = img_search_tmpl_builder(
-                IMAGE_TABLE_NAME, ir, **ext_args
-            )
-        tasks.append(
-            asyncio.create_task(
-                asyncio.to_thread(execute_query, sql, values)
-            )
-        )
-    is_res = await asyncio.gather(*tasks)
-    return is_res
-
-
-# image_encode_sig_from_file is imported from shared
-
-
-@timeit
 async def rerank(query, documents):  # max_results is not used, keep for future use
     try:
         return await models.rerank_documents(query, documents)
@@ -227,7 +201,6 @@ __all__ = [
     "image_encode_sig_from_file",
     "perform_bm25_search",
     "perform_embedding_search",
-    "perform_img_search",
     "refine_query",
     "rerank",
     "text_encode_sig",
