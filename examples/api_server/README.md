@@ -56,7 +56,7 @@ The server is configured using environment variables. A template file `.env.exam
     NLTK_PROXY="http://your_proxy_host:port"
 
     # Optional: override reranker backend (mirrors former model_server flags)
-    # USE_RERANK="google_api"  # valid: google_api, jina_api, local, none
+    # USE_RERANK="google_api"  # valid: google_api, none
 
     # Port for the API Server
     API_SERVER_PORT=8080
