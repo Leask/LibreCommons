@@ -755,11 +755,9 @@ app.add_middleware(
     GeminiTokenBypassMiddleware,
     allowed_path_prefixes=[
         '/messages',
+        '/query',
         '/api/messages',
-        '/arxiv/query',
-        '/pubmed/query',
-        '/api/arxiv/query',
-        '/api/pubmed/query',
+        '/api/query',
     ],
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",
@@ -898,53 +896,6 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
             url_entries.append(SitemapUrlEntry(loc=url, lastmod=item.lastmod))
     xml = build_urlset(url_entries)
     return Response(content=xml, media_type="application/xml")
-
-
-# Auth for MCP endpoints only needs API key enforcement.
-# mcp_auth_provider = MCPAPIKeyAuthProvider(
-#     base_url=os.getenv("API_MCP_BASE_URL"),
-#     guard_disabled=auth_manager.settings.guard_disabled,
-# )
-# pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
-#     base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
-#     guard_disabled=auth_manager.settings.guard_disabled,
-# )
-# A separate FastAPI app for MCP so we can control which endpoints
-# are exposed as MCP tools (exclude markdown endpoints).
-mcp_app = FastAPI(
-    title="arXiv MCP tools",
-    version="1.0.0",
-)
-
-
-pubmed_mcp_app = FastAPI(
-    title="PubMed MCP tools",
-    version="1.0.0",
-)
-
-
-# @app.post("/wikipedia/query", response_model=SearchResp, tags=["Search"], operation_id="search_wikipedia")
-# async def query_wikipedia(request: TextRequestWiki):
-#     """
-#     Seek common ground knowledge using a text query from Wikipedia.
-
-#     Args:
-#         request (TextRequestWiki): The search request containing text query and pagination parameters
-
-#     Returns:
-#         dict: Search results containing articles from Wikipedia
-
-#     Raises:
-#         HTTPException: If services are not initialized or search fails
-#     """
-#     try:
-#         # Generate embedding for the input text
-#         results, images = await _query_wikipedia(request.query, request.max_results, request.options)
-#         return {"results": results, "images": images}
-
-#     except Exception as e:
-#         print(f"Search failed: {str(e)}")
-#         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
 @app.post(
@@ -1173,36 +1124,6 @@ async def get_md_json(identifier: str):
         raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
 
-# Disable image search for now
-# @app.post("/image/query", response_model=SearchResp, tags=["Search"], operation_id="search_image")
-# async def query_image(
-#     image_file: UploadFile = File(...),
-#     max_results: int = Form(20)
-# ):
-#     """
-#     Seek common ground knowledge using an image query.
-
-#     Args:
-#         image_file (UploadFile): The image file to search with.
-#         max_results (int): Maximum number of results to return.
-
-#     Returns:
-#         dict: Search results containing similar images
-
-#     Raises:
-#         HTTPException: If services are not initialized or search fails
-#     """
-#     try:
-#         results, images = await _query_image(
-#             image_file=image_file,
-#             max_results=max_results
-#         )
-#         return {"results": results, "images": images}
-
-#     except Exception as e:
-#         print(f"Image search failed: {str(e)}")
-#         raise HTTPException(status_code=500, detail=f"Image search failed: {str(e)}")
-
 # Session read endpoints
 @app.get("/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
 async def get_session_with_history(session_id: str, limit: int = 300):
@@ -1223,6 +1144,21 @@ async def get_session_with_history(session_id: str, limit: int = 300):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Auth for MCP endpoints only needs API key enforcement.
+# mcp_auth_provider = MCPAPIKeyAuthProvider(
+#     base_url=os.getenv("API_MCP_BASE_URL"),
+#     guard_disabled=auth_manager.settings.guard_disabled,
+# )
+# pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
+#     base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
+#     guard_disabled=auth_manager.settings.guard_disabled,
+# )
+# A separate FastAPI app for MCP so we can control which endpoints
+# are exposed as MCP tools (exclude markdown endpoints).
+mcp_app = FastAPI(
+    title="arXiv MCP tools",
+    version="1.0.0",
+)
 mcp_app.add_api_route(
     "/query/arxiv",
     query_arxiv,
@@ -1248,14 +1184,13 @@ mcp_app.add_api_route(
     name="get_knowledge_cutoff",
 )
 mcp_app.add_api_route(
-    "/markdown/{identifier:path}",
+    "/md_json/{identifier:path}",
     get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
     tags=["get", "unified", "markdown", "json"],
     name="get_unified_markdown_json",
 )
-
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
 mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
 
@@ -1284,7 +1219,7 @@ def run_unified_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     _configure_warning_filters()
     print(f"Starting Unified A2A server on port {a2a_port}...")
     security_schemes, security = build_a2a_security()
-    
+
     arxiv_skill = AgentSkill(
         id="arxiv_query_skill",
         name="Arxiv query skill",
@@ -1371,9 +1306,9 @@ if __name__ == "__main__":
     a2a_card_url = os.getenv(
         "API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
 
-    arxiv_mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
+    mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
-    unified_a2a_process = Process(
+    a2a_process = Process(
         target=run_unified_a2a_server, args=(a2a_port, a2a_card_url))
 
     # Function to handle SIGINT (Ctrl+C)
@@ -1381,18 +1316,18 @@ if __name__ == "__main__":
         print("\nShutting down gracefully...")
 
         # Terminate processes if they exist and are alive
-        if arxiv_mcp_process and arxiv_mcp_process.is_alive():
-            arxiv_mcp_process.terminate()
-        if unified_a2a_process and unified_a2a_process.is_alive():
-            unified_a2a_process.terminate()
+        if mcp_process and mcp_process.is_alive():
+            mcp_process.terminate()
+        if a2a_process and a2a_process.is_alive():
+            a2a_process.terminate()
         if uvicorn_process and uvicorn_process.is_alive():
             uvicorn_process.terminate()
 
         # Join processes if they exist
-        if arxiv_mcp_process:
-            arxiv_mcp_process.join()
-        if unified_a2a_process:
-            unified_a2a_process.join()
+        if mcp_process:
+            mcp_process.join()
+        if a2a_process:
+            a2a_process.join()
         if uvicorn_process:
             uvicorn_process.join()
 
@@ -1403,11 +1338,11 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, handle_sigint)
 
     # Start both processes
-    arxiv_mcp_process.start()
-    unified_a2a_process.start()
+    mcp_process.start()
+    a2a_process.start()
     uvicorn_process.start()
 
     # Wait for both processes to complete
-    arxiv_mcp_process.join()
-    unified_a2a_process.join()
+    mcp_process.join()
+    a2a_process.join()
     uvicorn_process.join()

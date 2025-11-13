@@ -16,11 +16,9 @@ DEFAULT_ALLOWED_METHODS: Set[str] = {"POST"}
 DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
     '/',
     '/messages',
+    '/query',
     '/api/messages',
-    '/arxiv/query',
-    '/pubmed/query',
-    '/api/arxiv/query',
-    '/api/pubmed/query',
+    '/api/query',
 }
 
 
