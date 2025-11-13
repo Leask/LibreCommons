@@ -11,10 +11,8 @@ from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import types
 from light_embed import TextEmbedding
+from transformers import (AutoModel, AutoProcessor, AutoTokenizer)
 from typing import List, Mapping, Optional, Sequence, Tuple
-
-from transformers import (AutoModel, AutoModelForSequenceClassification,
-                          AutoProcessor, AutoTokenizer)
 
 REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
 EMBEDDING_MODEL_NAME = "Snowflake/snowflake-arctic-embed-m-v2.0"
@@ -284,9 +282,6 @@ def _ensure_initialized() -> None:
             if not jina_key:
                 raise EnvironmentError("JINA_API_KEY environment variable is not set.")
             _STATE.jina_api_key = jina_key
-        elif use_rerank == "local":
-            _STATE.rerank_mode = "local"
-            _init_local_rerank_model()
         elif use_rerank == "none":
             _STATE.rerank_mode = "none"
         else:
@@ -319,35 +314,6 @@ def _init_google_rerank_client() -> None:
         location=location,
         ranking_config=ranking_config,
     )
-
-
-def _init_local_rerank_model() -> None:
-    device = _STATE.device
-    if not device:
-        raise RuntimeError("Device not initialized before loading rerank model.")
-
-    attn_implementation = "flash_attention_2"
-    if device.type == "cpu":
-        attn_implementation = "eager"
-
-    if "bge-reranker-v2-m3" in RERANK_MODEL_NAME:
-        tokenizer = AutoTokenizer.from_pretrained(RERANK_MODEL_NAME)
-        model = AutoModelForSequenceClassification.from_pretrained(RERANK_MODEL_NAME)
-        _STATE.rerank_model_tokenizer = tokenizer
-        _STATE.rerank_model = model.to(device)
-        _STATE.rerank_model.eval()
-        return
-
-    model = AutoModel.from_pretrained(
-        RERANK_MODEL_NAME,
-        torch_dtype=torch.float16,
-        trust_remote_code=True,
-        attn_implementation=attn_implementation,
-    )
-    model.half()
-    model.to(device)
-    model.eval()
-    _STATE.rerank_model = model
 
 
 def _run_blocking(func, *args, **kwargs):
@@ -518,34 +484,6 @@ def _jina_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]
     return scores
 
 
-def _local_rerank_sync(query: str, documents: Sequence[str]) -> List[float]:
-    _ensure_initialized()
-    model = _STATE.rerank_model
-    if model is None:
-        raise RuntimeError("Local rerank model not initialized.")
-
-    if "bge-reranker-v2-m3" in RERANK_MODEL_NAME:
-        tokenizer = _STATE.rerank_model_tokenizer
-        if tokenizer is None:
-            raise RuntimeError("Tokenizer missing for local rerank model.")
-        pairs = [[query, doc] for doc in documents]
-        with torch.no_grad():
-            inputs = tokenizer(
-                pairs,
-                padding=True,
-                truncation=True,
-                return_tensors="pt",
-                max_length=512,
-            ).to(_STATE.device)
-            outputs = model(**inputs, return_dict=True).logits.view(-1).float()
-            scores = torch.sigmoid(outputs).detach().cpu().tolist()
-        return scores
-
-    pairs = [[query, doc] for doc in documents]
-    scores = model.compute_score(pairs, max_length=8192, doc_type="text")
-    return [float(score) for score in scores]
-
-
 async def rerank_documents(
     query: str,
     documents: Sequence[str],
@@ -557,8 +495,6 @@ async def rerank_documents(
         return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
     if mode in ("jina", "jina_api"):
         return await _run_in_executor(_jina_rerank_sync, query, list(documents), top_n)
-    if mode == "local":
-        return await _run_in_executor(_local_rerank_sync, query, list(documents))
     if mode == "none":
         return [0.0] * len(documents)
     return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
