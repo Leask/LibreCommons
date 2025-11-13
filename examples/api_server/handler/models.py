@@ -1,6 +1,5 @@
 import asyncio
 import cv2
-import io
 import json
 import numpy
 import os
@@ -12,7 +11,6 @@ from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import types
 from light_embed import TextEmbedding
-from PIL import Image
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 from transformers import (AutoModel, AutoModelForSequenceClassification,
@@ -21,7 +19,6 @@ from transformers import (AutoModel, AutoModelForSequenceClassification,
 REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
 EMBEDDING_MODEL_NAME = "Snowflake/snowflake-arctic-embed-m-v2.0"
 RERANK_MODEL_NAME = "BAAI/bge-reranker-v2-m3"
-SIGLIP_MODEL_NAME = "google/siglip2-so400m-patch16-naflex"
 JINA_RERANK_API_BASE = "https://api.jina.ai/v1/rerank"
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
@@ -37,9 +34,7 @@ class _ModelState:
     rerank_model_tokenizer: Optional[AutoTokenizer] = None
     google_rank_client: Optional[discoveryengine.RankServiceClient] = None
     google_ranking_config_path: Optional[str] = None
-    siglip_model: Optional[torch.nn.Module] = None
     siglip_processor: Optional[AutoProcessor] = None
-    siglip_tokenizer: Optional[AutoTokenizer] = None
     jina_api_key: Optional[str] = None
     initialized: bool = False
 
@@ -275,12 +270,10 @@ def _ensure_initialized() -> None:
             embedding_model = None
             embedding_tokenizer = None
             embedding_device = _preferred_device()
-
         state_device = embedding_device or _preferred_device()
         _STATE.device = state_device
         _STATE.embedding_model = embedding_model
         _STATE.embedding_model_tokenizer = embedding_tokenizer
-
         use_rerank = os.getenv("USE_RERANK", "google_api").lower()
         if use_rerank in ("", "google", "google_api"):
             _STATE.rerank_mode = "google_api"
@@ -299,17 +292,6 @@ def _ensure_initialized() -> None:
         else:
             _STATE.rerank_mode = "google_api"
             _init_google_rerank_client()
-
-        siglip_model = AutoModel.from_pretrained(SIGLIP_MODEL_NAME).to(state_device)
-        siglip_processor = AutoProcessor.from_pretrained(SIGLIP_MODEL_NAME)
-        siglip_tokenizer = AutoTokenizer.from_pretrained(SIGLIP_MODEL_NAME)
-
-        siglip_model.eval()
-
-        _STATE.siglip_model = siglip_model
-        _STATE.siglip_processor = siglip_processor
-        _STATE.siglip_tokenizer = siglip_tokenizer
-
         _STATE.initialized = True
 
 
@@ -464,34 +446,6 @@ def _encode_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
 
 async def encode_text_embeddings(queries: Sequence[str]) -> List[List[float]]:
     return await _run_in_executor(_encode_text_embeddings_sync, list(queries))
-
-
-def _prepare_images_from_bytes(contents: Sequence[Tuple[str, bytes]]) -> List[Image.Image]:
-    images: List[Image.Image] = []
-    for name, data in contents:
-        try:
-            pil_image = Image.open(io.BytesIO(data))
-            numpy_img = numpy.array(pil_image.convert("RGB"))
-            prepared = reshape_image(numpy_img, size=MAX_IMAGE_SIZE, fit=False)
-            images.append(prepared)
-        except Exception:
-            continue
-    return images
-
-
-def _siglip_image_embeddings_sync(contents: Sequence[Tuple[str, bytes]]) -> List[List[float]]:
-    _ensure_initialized()
-    processor = _STATE.siglip_processor
-    model = _STATE.siglip_model
-    if processor is None or model is None:
-        raise RuntimeError("SigLIP image components not initialized.")
-    images = _prepare_images_from_bytes(contents)
-    if not images:
-        return []
-    inputs = processor(images=images, return_tensors="pt").to(_STATE.device)
-    with torch.no_grad():
-        image_features = model.get_image_features(**inputs)
-    return normalize(image_features).tolist()
 
 
 def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]) -> List[float]:
