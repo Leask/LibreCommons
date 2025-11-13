@@ -109,7 +109,6 @@ async def perform_embedding_search(
             )
         )
     e_res = await asyncio.gather(*tasks)
-
     # Unique embedding phrases search results
     key = None
     unique_e_res = {}

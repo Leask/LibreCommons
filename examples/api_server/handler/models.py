@@ -1,19 +1,20 @@
 import asyncio
+import cv2
 import io
 import json
-import os
-import threading
-from typing import Iterable, List, Mapping, Optional, Sequence, Tuple
-
-import cv2
 import numpy
+import os
 import requests
+import threading
 import torch
+
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import types
 from light_embed import TextEmbedding
 from PIL import Image
+from typing import List, Mapping, Optional, Sequence, Tuple
+
 from transformers import (AutoModel, AutoModelForSequenceClassification,
                           AutoProcessor, AutoTokenizer)
 
@@ -26,7 +27,6 @@ KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
 _state_lock = threading.Lock()
-
 
 class _ModelState:
     device: Optional[torch.device] = None
@@ -45,8 +45,6 @@ class _ModelState:
 
 
 _STATE = _ModelState()
-
-
 COLOR_BLACK = (0, 0, 0)
 COLOR_WHITE = (255, 255, 255)
 
@@ -405,7 +403,6 @@ def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
         config=generate_content_config,
     ):
         result += chunk.text or ""
-
     if proxy:
         os.environ.pop("ALL_PROXY", None)
     return result
@@ -445,14 +442,11 @@ def _encode_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
     model = _STATE.embedding_model
     if model is None:
         raise RuntimeError("Embedding model not initialized.")
-
     if isinstance(model, TextEmbedding):
         return model.encode(queries).tolist()
-
     tokenizer = _STATE.embedding_model_tokenizer
     if tokenizer is None:
         raise RuntimeError("Tokenizer missing for embedding model.")
-
     query_prefix = "query: "
     prefixed = [f"{query_prefix}{item}" for item in queries]
     tokens = tokenizer(
@@ -462,7 +456,6 @@ def _encode_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
         return_tensors="pt",
         max_length=8192,
     ).to(_STATE.device)
-
     with torch.no_grad():
         outputs = model(**tokens)[0][:, 0]
         embeddings = torch.nn.functional.normalize(outputs, p=2, dim=1)
@@ -479,7 +472,6 @@ def _siglip_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
     model = _STATE.siglip_model
     if tokenizer is None or model is None:
         raise RuntimeError("SigLIP text components not initialized.")
-
     normalized_queries = list({q.strip().lower(): q for q in queries}.values())
     inputs = tokenizer(
         normalized_queries,
@@ -488,7 +480,6 @@ def _siglip_text_embeddings_sync(queries: Sequence[str]) -> List[List[float]]:
         max_length=64,
         return_tensors="pt",
     ).to(_STATE.device)
-
     with torch.no_grad():
         text_features = model.get_text_features(**inputs)
     return text_features.cpu().numpy().tolist()
@@ -517,11 +508,9 @@ def _siglip_image_embeddings_sync(contents: Sequence[Tuple[str, bytes]]) -> List
     model = _STATE.siglip_model
     if processor is None or model is None:
         raise RuntimeError("SigLIP image components not initialized.")
-
     images = _prepare_images_from_bytes(contents)
     if not images:
         return []
-
     inputs = processor(images=images, return_tensors="pt").to(_STATE.device)
     with torch.no_grad():
         image_features = model.get_image_features(**inputs)
@@ -540,28 +529,22 @@ def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[in
     config_path = _STATE.google_ranking_config_path
     if client is None or config_path is None:
         raise RuntimeError("Google rerank client not initialized.")
-
     records = [
         discoveryengine.RankingRecord(id=str(idx), content=str(doc))
         for idx, doc in enumerate(documents)
     ]
-
     request_kwargs = {
         "ranking_config": config_path,
         "query": query,
         "records": records,
     }
-
     if top_n:
         request_kwargs["top_n"] = min(int(top_n), len(records))
-
     model_override = os.getenv("GOOGLE_RERANK_MODEL", "semantic-ranker-default@latest").strip()
     if model_override.lower() != "none" and model_override:
         request_kwargs["model"] = model_override
-
     request = discoveryengine.RankRequest(**request_kwargs)
     response = client.rank(request=request)
-
     scores = [0.0] * len(documents)
     for record in getattr(response, "records", []):
         try:
@@ -583,26 +566,21 @@ def _jina_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]
     api_key = _STATE.jina_api_key or os.getenv("JINA_API_KEY")
     if not api_key:
         raise EnvironmentError("JINA_API_KEY environment variable is not set.")
-
     docs = [{"text": doc} for doc in documents]
     payload = {
         "model": "jina-reranker-m0",
         "query": query,
         "documents": docs,
     }
-
     if top_n:
         payload["top_n"] = min(int(top_n), len(docs))
-
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}",
     }
-
     response = requests.post(JINA_RERANK_API_BASE, json=payload, headers=headers, timeout=30)
     if response.status_code != 200:
         return [0.0] * len(documents)
-
     resp_json = response.json()
     scores = [0.0] * len(documents)
     for item in resp_json.get("results", []):
