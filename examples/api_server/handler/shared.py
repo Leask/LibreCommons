@@ -2,6 +2,7 @@ import os
 import re
 import unicodedata
 from collections.abc import Mapping
+from typing import Literal
 
 import httpx
 
@@ -17,6 +18,43 @@ MAX_AUTHORS_AND_ORGS = 10
 
 # Image table name used across handlers
 IMAGE_TABLE_NAME = "is_pd12m"
+
+
+IdentifierSource = Literal['arxiv', 'pubmed']
+IdentifierType = Literal[
+    'id',
+    'hash',
+    'paper_id',
+    'uuid',
+    'pmid',
+    'pmcid',
+    'doi',
+]
+
+
+def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType, str]:
+    if not identifier:
+        raise ValueError('Identifier must be non-empty')
+    parts = identifier.split(':', 2)
+    if len(parts) != 3:
+        raise ValueError('Identifier must follow source:id_type:value format')
+    source, id_type, value = parts
+    source = source.lower()
+    id_type = id_type.lower()
+    value = value.strip()
+    if not value:
+        raise ValueError('Identifier value must be non-empty')
+    if source == 'arxiv':
+        valid_types = ['hash', 'id', 'paper_id']
+    elif source == 'pubmed':
+        valid_types = ['id', 'pmid', 'pmcid', 'uuid', 'doi']
+    else:
+        raise ValueError(f'Unsupported identifier source: {source}')
+    if id_type not in valid_types:
+        raise ValueError(
+            f'Unsupported identifier type {id_type!r} for source {source!r}'
+        )
+    return source, id_type, value
 
 
 def unaccent(text: str) -> str:
@@ -125,14 +163,21 @@ async def download(url: str, timeout: float = 30.0) -> str:
         return resp.text
 
 
+def get_public_base_url() -> str:
+    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
+    return base.rstrip('/')
+
+
 __all__ = [
     "MAX_DISTANCE",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
     "IMAGE_TABLE_NAME",
+    "parse_identifier",
     "is_valid_uuid",
     "parse_request",
     "url_exists",
     "download",
     "unaccent",
+    "get_public_base_url",
 ]

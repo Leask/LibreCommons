@@ -7,7 +7,7 @@ import os
 import re
 from uuid import uuid4
 
-from typing import Literal, Optional, Union
+from typing import Optional, Union
 
 from ._arxiv import (
     get_paper_info_by_id as get_arxiv_paper_info_by_id,
@@ -31,8 +31,14 @@ from ._pubmed import (
 )
 
 from .shared import (
-    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
-    url_exists, download
+    MAX_DISTANCE,
+    MAX_SCORE,
+    MAX_AUTHORS_AND_ORGS,
+    parse_identifier,
+    parse_request,
+    unaccent,
+    url_exists,
+    download,
 )
 from .agent import register_tool, send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -49,6 +55,50 @@ from a2a.types import (
 from a2a.utils.message import new_agent_parts_message
 from datetime import datetime
 
+
+# def get_system_instruction() -> str:
+#     return f"""
+# You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
+
+# Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
+
+# You will have access to external tools to help you complete tasks, including:
+
+# - A paper search tool that allows you to search for papers by description and keywords and use filters to find more accurate matches.
+# - A paper search tool that allows you to search for papers by other metadata fields even without a description or keywords.
+# - A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
+# - A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
+
+# Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
+
+# You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
+
+# If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
+
+# When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
+
+# You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
+
+# Change topic to: {{very_short_topic_summary}}
+
+# All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
+
+# You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. DO NOT fabricate paper information.
+
+# If the result is paper information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
+
+# Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
+
+# When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
+
+# ## {{result_index}}. [{{title}}]({{url}})
+# {{summary}}
+# - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+# - Organizations: {{organizations}}
+# - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
+# - Citation count: {{citation_count}}
+# - Hash: {{hash}}
+# """
 
 def get_system_instruction() -> str:
     return f"""
@@ -318,16 +368,7 @@ register_tool(fetch_pubmed_markdown_by_id_for_view)
 register_tool(fetch_pubmed_markdown_by_id_for_analysis)
 
 
-def _format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
-    if not pub_date_year_month:
-        return "0000-00-00"
-    try:
-        digits = f"{int(pub_date_year_month):06d}"
-        year = digits[:4]
-        month = digits[4:6]
-        return f"{year}-{month}-00"
-    except Exception:
-        return "0000-00-00"
+
 
 
 def _format_pubmed_pub_date(meta: dict) -> str:
@@ -344,82 +385,10 @@ def _format_pubmed_pub_date(meta: dict) -> str:
     return None
 
 
-def _public_base_url() -> str:
-    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
-    return base.rstrip('/')
 
 
-IdentifierSource = Literal['arxiv', 'pubmed']
-IdentifierType = Literal[
-    'id',
-    'hash',
-    'paper_id',
-    'uuid',
-    'pmid',
-    'pmcid',
-    'doi',
-]
 
 
-def _parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType, str]:
-    if not identifier:
-        raise ValueError('Identifier must be non-empty')
-    parts = identifier.split(':', 2)
-    if len(parts) != 3:
-        raise ValueError('Identifier must follow source:id_type:value format')
-    source, id_type, value = parts
-    source = source.lower()
-    id_type = id_type.lower()
-    value = value.strip()
-    if not value:
-        raise ValueError('Identifier value must be non-empty')
-    if source == 'arxiv':
-        valid_types = ['hash', 'id', 'paper_id']
-    elif source == 'pubmed':
-        valid_types = ['id', 'pmid', 'pmcid', 'uuid', 'doi']
-    else:
-        raise ValueError(f'Unsupported identifier source: {source}')
-    if id_type not in valid_types:
-        raise ValueError(
-            f'Unsupported identifier type {id_type!r} for source {source!r}'
-        )
-    return source, id_type, value
-
-
-def pack_arxiv_meta(meta: dict) -> dict:
-    hash_value = meta.get('hash') or ''
-    paper_id = meta.get('paper_id') or ''
-    url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
-    url_ii = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
-    base_url = _public_base_url()
-    url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
-    return {
-        'id': f'arxiv:hash:{hash_value}' if hash_value else '',
-        'doi': meta.get('doi') or '',
-        'title': meta.get('title') or '',
-        'abstract': meta.get('abstract') or '',
-        'introduction': meta.get('introduction') or '',
-        'authors': meta.get('authors') or [],
-        'organizations': meta.get('organizations') or [],
-        'categories': meta.get('categories') or [],
-        'pub_date': _format_arxiv_pub_date(meta.get('pub_date_year_month')),
-        'journal': meta.get('journal_ref') or '',
-        'license': meta.get('license') or '',
-        'reference_count': meta.get('citation_count') or 0,
-        'url_ii': url_ii,
-        'url_source': url_source,
-        'url_markdown': url_markdown,
-        'extended': {
-            '_id': meta.get('id') or 0,
-            'hash': hash_value,
-            'paper_id': paper_id,
-            'submitter': meta.get('submitter') or [],
-            'report_no': meta.get('report_no') or '',
-            'versions': meta.get('versions') or [],
-            'url_pdf': meta.get('url') or '',
-            'comments': meta.get('comments') or '',
-        },
-    }
 
 
 def pack_pubmed_meta(meta: dict) -> dict:
@@ -454,7 +423,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
 
 
 async def get_meta_by_id(identifier: str) -> dict:
-    source, id_type, value = _parse_identifier(identifier)
+    source, id_type, value = parse_identifier(identifier)
     if source == 'arxiv':
         raw = await get_arxiv_paper_info_by_id(value, id_type=id_type)
         record = pack_arxiv_meta(raw) if raw else None
@@ -479,7 +448,7 @@ def get_knowledge_cutoff_date() -> dict[str, str | None]:
 async def get_markdown_by_id(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
-    source, _, value = _parse_identifier(identifier)
+    source, _, value = parse_identifier(identifier)
     if source == 'arxiv':
         return await get_arxiv_markdown_content(value, force_fetch=force_fetch)
     elif source == 'pubmed':

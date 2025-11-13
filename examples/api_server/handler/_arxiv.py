@@ -12,12 +12,12 @@ from a2a.utils.message import new_agent_parts_message
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 from uuid import uuid4
 
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
-    url_exists, download
+    url_exists, download, parse_identifier, get_public_base_url
 )
 
 from a2a.types import (
@@ -63,84 +63,11 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
-_ARXIV_MARKDOWN_PATTERN = re.compile(r'ARXIV_MARKDOWN:\s*([A-Za-z0-9._-]+)')
+MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9._-]+)')
 _MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
-def get_system_instruction() -> str:
-    return f"""
-You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
-
-Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
-
-You will have access to external tools to help you complete tasks, including:
-
-- A paper search tool that allows you to search for papers by description and keywords and use filters to find more accurate matches.
-- A paper search tool that allows you to search for papers by other metadata fields even without a description or keywords.
-- A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
-- A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
-
-Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
-
-You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
-
-If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
-
-When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
-
-You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
-
-Change topic to: {{very_short_topic_summary}}
-
-All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
-
-You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. DO NOT fabricate paper information.
-
-If the result is paper information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
-
-Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
-
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
-
-## {{result_index}}. [{{title}}]({{url}})
-{{summary}}
-- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
-- Organizations: {{organizations}}
-- Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
-- Citation count: {{citation_count}}
-- Hash: {{hash}}
-"""
-
-
-def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
-    res = {}
-    for c in categories or []:
-        if not isinstance(c, str):
-            raise ValueError(
-                f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
-        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
-            res[c] = True
-    return list(res.keys())
-
-
-def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]:
-    res = {}
-    for o in organizations or []:
-        if not isinstance(o, str):
-            raise ValueError(f"Organization must be a list[str]: {o}")
-        res[unaccent(o).lower()] = True
-    return list(res.keys())
-
-
-def assert_id(id: str) -> str:
-    id = str(id)
-    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
-        raise ValueError(
-            f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
-    return id
-
-
-def build_filter_sql(
+def template_filter(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
@@ -170,7 +97,7 @@ def template_vector_search_ts_arxiv_abstract(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    filter_sql, filter_values = build_filter_sql(
+    filter_sql, filter_values = template_filter(
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -193,7 +120,7 @@ def template_vector_search_ts_arxiv_introduction(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    filter_sql, filter_values = build_filter_sql(
+    filter_sql, filter_values = template_filter(
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -216,7 +143,7 @@ def template_bm25_search_ts_arxiv_title(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    filter_sql, filter_values = build_filter_sql(
+    filter_sql, filter_values = template_filter(
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -246,7 +173,7 @@ def template_bm25_search_ts_arxiv_abstract(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    filter_sql, filter_values = build_filter_sql(
+    filter_sql, filter_values = template_filter(
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -270,7 +197,7 @@ def template_bm25_search_ts_arxiv_introduction(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    filter_sql, filter_values = build_filter_sql(
+    filter_sql, filter_values = template_filter(
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -286,11 +213,43 @@ def template_bm25_search_ts_arxiv_introduction(
     return sql, values
 
 
-def get_sorting_meta(ids: list) -> tuple:
+def template_get_sorting_meta(ids: list) -> tuple:
     ids = [assert_id(id) for id in ids]
     sql = f"""SELECT id, citation_count, pub_date_year_month
         FROM ts_arxiv WHERE id IN ('{"','".join(ids)}')"""
     return sql, ()
+
+
+def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
+    sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
+        ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
+        ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
+        ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
+        ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
+        COALESCE(ts_arxiv.pub_date_year_month, 0) AS pub_date_year_month,
+        ts_arxiv_sections.introduction_text as introduction,
+        ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
+        ts_arxiv.hash
+        FROM ts_arxiv LEFT JOIN ts_arxiv_sections
+        ON ts_arxiv.id = ts_arxiv_sections.id
+        WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
+        """
+    return sql, ()
+
+
+def template_upsert_query_cache(query: any, result: any) -> tuple:
+    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
+        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
+    return sql, (pack_query_key(query), json.dumps(result))
+
+
+def template_get_query_cache(query: any) -> tuple:
+    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
+    return sql, (pack_query_key(query),)
+
+
+def pack_query_key(query: any) -> str:
+    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).strip().lower()}"
 
 
 def get_knowledge_cutoff_date() -> Optional[str]:
@@ -312,49 +271,32 @@ def get_knowledge_cutoff_date() -> Optional[str]:
     return f"{year:04d}-{month:02d}"
 
 
-def fetch_arxiv_paper_info(
-    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
-) -> tuple:
-    sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
-        ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
-        ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
-        ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
-        ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
-        COALESCE(ts_arxiv.pub_date_year_month, 0) AS pub_date_year_month,
-        ts_arxiv_sections.introduction_text as introduction,
-        ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
-        ts_arxiv.hash
-        FROM ts_arxiv LEFT JOIN ts_arxiv_sections
-        ON ts_arxiv.id = ts_arxiv_sections.id
-        WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
-        """
-    return sql, ()
+def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for c in categories or []:
+        if not isinstance(c, str):
+            raise ValueError(
+                f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
+        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
+            res[c] = True
+    return list(res.keys())
 
 
-# CREATE TABLE IF NOT EXISTS sc_query_cache (
-#     id SERIAL PRIMARY KEY,
-#     query TEXT NOT NULL,
-#     result JSONB NOT NULL,
-#     touched_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-# );
-
-# CREATE UNIQUE INDEX IF NOT EXISTS idx_sc_query_cache_query ON sc_query_cache (query);
-# CREATE INDEX IF NOT EXISTS idx_sc_query_cache_touched_at ON sc_query_cache (touched_at);
+def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]:
+    res = {}
+    for o in organizations or []:
+        if not isinstance(o, str):
+            raise ValueError(f"Organization must be a list[str]: {o}")
+        res[unaccent(o).lower()] = True
+    return list(res.keys())
 
 
-def pack_query_key(query: any) -> str:
-    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).strip().lower()}"
-
-
-def upsert_query_cache(query: any, result: any) -> tuple:
-    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
-        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
-    return sql, (pack_query_key(query), json.dumps(result))
-
-
-def get_query_cache(query: any) -> tuple:
-    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
-    return sql, (pack_query_key(query),)
+def assert_id(id: str) -> str:
+    id = str(id)
+    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
+        raise ValueError(
+            f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
+    return id
 
 
 def get_pub_date_score(pub_date_year_month):
@@ -412,10 +354,67 @@ def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
     return execute_query(sql, ())
 
 
-async def get_paper_info_by_ids(
-    ids: list, id_type: Literal["paper_id", "id", "hash"] = "id",
+def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
+    if not pub_date_year_month:
+        return "0000-00-00"
+    try:
+        digits = f"{int(pub_date_year_month):06d}"
+        year = digits[:4]
+        month = digits[4:6]
+        return f"{year}-{month}-00"
+    except Exception:
+        return "0000-00-00"
+
+
+def pack_arxiv_meta(meta: dict) -> dict:
+    hash_value = meta.get('hash') or ''
+    paper_id = meta.get('paper_id') or ''
+    url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
+    url_ii = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
+    base_url = get_public_base_url()
+    url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
+    return {
+        'id': f'arxiv:hash:{hash_value}' if hash_value else '',
+        'doi': meta.get('doi') or '',
+        'title': meta.get('title') or '',
+        'abstract': meta.get('abstract') or '',
+        'introduction': meta.get('introduction') or '',
+        'authors': meta.get('authors') or [],
+        'organizations': meta.get('organizations') or [],
+        'categories': meta.get('categories') or [],
+        'pub_date': format_arxiv_pub_date(meta.get('pub_date_year_month')),
+        'journal': meta.get('journal_ref') or '',
+        'license': meta.get('license') or '',
+        'reference_count': meta.get('citation_count') or 0,
+        'url_ii': url_ii,
+        'url_source': url_source,
+        'url_markdown': url_markdown,
+        'extended': {
+            '_id': meta.get('id') or 0,
+            'hash': hash_value,
+            'paper_id': paper_id,
+            'submitter': meta.get('submitter') or [],
+            'report_no': meta.get('report_no') or '',
+            'versions': meta.get('versions') or [],
+            'url_pdf': meta.get('url') or '',
+            'comments': meta.get('comments') or '',
+        },
+    }
+
+
+async def get_paper_info_by_id(
+    ids: Union[list[str], list[int], tuple[str], tuple[int], str, int]
 ):
-    sql, values = fetch_arxiv_paper_info(ids, id_type)
+    multiple = isinstance(ids, (list, tuple))
+    if not multiple:
+        ids = [ids]
+    if len(ids) == 0:
+        return []
+    if isinstance(ids[0], int):
+        id_type = "id"
+    else:
+        _, id_type, _ = parse_identifier(ids[0])
+    sql, values = template_fetch_arxiv_paper_info(ids, id_type)
     res = execute_query(sql, values)
     org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
     for r in res:
@@ -442,20 +441,10 @@ async def get_paper_info_by_ids(
             if o in org_nk_map:
                 mapped_orgs.append(org_nk_map[o])
         r['organizations'] = mapped_orgs
+    res = [pack_arxiv_meta(r) for r in res]
+    res = res if multiple else (res[0] if res else None)
     return res
 
-
-async def get_paper_info_by_id(
-    id: str, id_type: Literal["paper_id", "id", "hash"] = "id",
-):
-    res = await get_paper_info_by_ids([id], id_type)
-    return res[0] if res else None
-
-
-def _build_s3_object_path(hash_value: str) -> str:
-    if not hash_value or len(hash_value) < 4:
-        return ""
-    return f"{hash_value[:2]}/{hash_value[2:4]}/{hash_value}.md"
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
@@ -551,7 +540,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cache_sql, cache_values = get_query_cache(query_cache_key)
+        cache_sql, cache_values = template_get_query_cache(query_cache_key)
         query_cache = execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
@@ -688,7 +677,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
 
     if merged_text_results.values():
         print("> Get sorting meta...")
-        sql, values = get_sorting_meta(
+        sql, values = template_get_sorting_meta(
             [row['id'] for row in merged_text_results.values()]
         )
         filtered_res = execute_query(sql, values)
@@ -723,7 +712,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         m_res_intermediate = m_res_intermediate[:min(
             MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
-        papers_res = await get_paper_info_by_ids([
+        papers_res = await get_paper_info_by_id([
             row['id'] for row in m_res_intermediate
         ])
         papers_map = {row['id']: row for row in papers_res}
@@ -785,10 +774,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         # Clean up
         for row in m_res_final:
             del row['id']
-
         # Update query cache
         print("🔍 Update query cache for: ", query_cache_key)
-        cache_sql, cache_values = upsert_query_cache(
+        cache_sql, cache_values = template_upsert_query_cache(
             query_cache_key, m_res_final)
         try:
             execute_query(cache_sql, cache_values)
@@ -796,23 +784,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             print(f"Error: {e}")
     else:  # No text results from fusion
         m_res_final = []
-
     if agent_request:
         m_res_final = pack_resp_for_agent(m_res_final)
-
     return m_res_final
-
-
-
-
-async def get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash: str):
-    """
-    Get an arXiv paper metadata by its ID or hash.
-    """
-    res = await get_paper_info_by_id(paper_id_or_hash, id_type="hash" if len(
-        paper_id_or_hash
-    ) >= 16 else "paper_id")
-    return res
 
 
 async def check_arxiv_paper_cache(hash: str) -> str:
@@ -824,7 +798,7 @@ async def check_arxiv_paper_cache(hash: str) -> str:
 async def get_arxiv_markdown_content(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
-    meta = await get_arxiv_meta_by_paper_id_or_hash(identifier)
+    meta = await get_paper_info_by_id(identifier)
     if not meta:
         return None, None
     hash_val = meta.get('hash')
@@ -848,9 +822,7 @@ async def get_arxiv_markdown_content(
     ])
 
 
-async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
-    paper_id_or_hash: str
-):
+async def fetch_arxiv_markdown_by_id_for_analysis(id: str):
     """Fetch markdown for a given arXiv paper.
 
     Note:
@@ -864,13 +836,11 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
     Returns:
         The markdown content for the paper.
     """
-    _, markdown = await get_arxiv_markdown_content(paper_id_or_hash, force_fetch=True)
+    _, markdown = await get_arxiv_markdown_content(id, force_fetch=True)
     return markdown
 
 
-async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
-    paper_id_or_hash: str,
-):
+async def fetch_arxiv_markdown_by_id_for_view(id: str):
     """Fetch markdown placeholder for a given arXiv paper.
 
     Note:
@@ -883,25 +853,24 @@ async def fetch_arxiv_markdown_by_paper_id_or_hash_for_view(
     Returns:
         The markdown content placeholder for the paper.
     """
-    res = await get_arxiv_meta_by_paper_id_or_hash(paper_id_or_hash)
-    return f'ARXIV_MARKDOWN: {paper_id_or_hash}' if res else None
+    res = await get_paper_info_by_id(id)
+    return f'MARKDOWN: {id}' if res else None
 
 
 def expand_markdown_placeholders(text: str) -> str:
     """Expand arXiv markdown placeholders in the text.
 
-    To access the original content, use the `fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis` func.
-
-    ARXIV_MARKDOWN: [md5|sha256|sha1|uuid] --> expands to the actual markdown content.
+    To access the original content, use the `fetch_arxiv_markdown_by_id_for_analysis` func.
+    MARKDOWN: [string] --> expands to the actual markdown content.
 
     Example:
-        r".*ARXIV_MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
+        r".*MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
         r".*[paper_markdown].*"
     """
-    if 'ARXIV_MARKDOWN:' not in text:
+    if 'MARKDOWN:' not in text:
         return text
 
-    matches = list(_ARXIV_MARKDOWN_PATTERN.finditer(text))
+    matches = list(MARKDOWN_PATTERN.finditer(text))
     if not matches:
         return text
 
@@ -912,13 +881,11 @@ def expand_markdown_placeholders(text: str) -> str:
         if pid and pid not in placeholder_ids:
             placeholder_ids.append(pid)
 
-    async def _fetch_markdown(paper_id: str) -> Optional[str]:
+    async def _fetch_markdown(id: str) -> Optional[str]:
         try:
-            return await fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis(
-                paper_id
-            )
+            return await (id)
         except Exception as exc:
-            print(f'⚠️ Failed to fetch ARXIV markdown for {paper_id}: {exc}')
+            print(f'⚠️ Failed to fetch ARXIV markdown for {id}: {exc}')
             return None
 
     async def _fetch_all() -> Optional[dict[str, str]]:
@@ -926,7 +893,7 @@ def expand_markdown_placeholders(text: str) -> str:
         for pid in placeholder_ids:
             content = await _fetch_markdown(pid)
             print(
-                f'ℹ️ Expanded ARXIV markdown for {pid}:', 'Success' if content else 'Failed')
+                f'ℹ️ Expanded arXiv markdown for {pid}:', 'Success' if content else 'Failed')
             if not content:
                 return None
             expanded[pid] = content
@@ -954,7 +921,7 @@ def expand_markdown_placeholders(text: str) -> str:
         pid = match.group(1).strip()
         return expanded_markdown.get(pid, _MARKDOWN_EXPAND_ERROR)
 
-    expanded_text = _ARXIV_MARKDOWN_PATTERN.sub(replace, text)
+    expanded_text = MARKDOWN_PATTERN.sub(replace, text)
     if _MARKDOWN_EXPAND_ERROR in expanded_text:
         return _MARKDOWN_EXPAND_ERROR
     return expanded_text
