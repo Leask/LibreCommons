@@ -88,14 +88,6 @@ async def text_encode(input: list, is_arxiv=False) -> list:
             return []
 
 
-async def text_encode_sig(input: list) -> list:
-    try:
-        return await models.encode_siglip_text(input)
-    except Exception as exc:
-        print("Error:", exc)
-        return []
-
-
 @timeit
 async def perform_embedding_search(
     tp_resp, v_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
@@ -155,7 +147,6 @@ async def perform_bm25_search(
             )
         )
     b_res = await asyncio.gather(*bm25_tasks)
-
     # Unique BM25 search results
     key = None
     unique_b_res = {}
@@ -203,6 +194,5 @@ __all__ = [
     "perform_embedding_search",
     "refine_query",
     "rerank",
-    "text_encode_sig",
     "text_encode",
 ]
