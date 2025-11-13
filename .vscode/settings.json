@@ -1,6 +1,6 @@
 {
-    "python.defaultInterpreterPath": "${workspaceFolder}/examples/api_server/.venv/bin/python",
-    "python.terminal.activateEnvironment": true,
+    "_python.defaultInterpreterPath": "${workspaceFolder}/examples/api_server/.venv/bin/python",
+    "_python.terminal.activateEnvironment": true,
     "python-envs.pythonProjects": [],
     "[python]": {
         "editor.formatOnSave": false,
@@ -8,5 +8,6 @@
         "editor.codeActionsOnSave": {
             "source.organizeImports": false
         }
-    }
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:system"
 }
