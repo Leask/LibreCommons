@@ -3,7 +3,6 @@ import cv2
 import json
 import numpy
 import os
-import requests
 import threading
 import torch
 
@@ -17,7 +16,6 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
 EMBEDDING_MODEL_NAME = "Snowflake/snowflake-arctic-embed-m-v2.0"
 RERANK_MODEL_NAME = "BAAI/bge-reranker-v2-m3"
-JINA_RERANK_API_BASE = "https://api.jina.ai/v1/rerank"
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
@@ -33,7 +31,6 @@ class _ModelState:
     google_rank_client: Optional[discoveryengine.RankServiceClient] = None
     google_ranking_config_path: Optional[str] = None
     siglip_processor: Optional[AutoProcessor] = None
-    jina_api_key: Optional[str] = None
     initialized: bool = False
 
 
@@ -276,12 +273,6 @@ def _ensure_initialized() -> None:
         if use_rerank in ("", "google", "google_api"):
             _STATE.rerank_mode = "google_api"
             _init_google_rerank_client()
-        elif use_rerank in ("jina", "jina_api"):
-            _STATE.rerank_mode = "jina_api"
-            jina_key = os.getenv("JINA_API_KEY")
-            if not jina_key:
-                raise EnvironmentError("JINA_API_KEY environment variable is not set.")
-            _STATE.jina_api_key = jina_key
         elif use_rerank == "none":
             _STATE.rerank_mode = "none"
         else:
@@ -452,38 +443,6 @@ def _google_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[in
     return scores
 
 
-def _jina_rerank_sync(query: str, documents: Sequence[str], top_n: Optional[int]) -> List[float]:
-    _ensure_initialized()
-    api_key = _STATE.jina_api_key or os.getenv("JINA_API_KEY")
-    if not api_key:
-        raise EnvironmentError("JINA_API_KEY environment variable is not set.")
-    docs = [{"text": doc} for doc in documents]
-    payload = {
-        "model": "jina-reranker-m0",
-        "query": query,
-        "documents": docs,
-    }
-    if top_n:
-        payload["top_n"] = min(int(top_n), len(docs))
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {api_key}",
-    }
-    response = requests.post(JINA_RERANK_API_BASE, json=payload, headers=headers, timeout=30)
-    if response.status_code != 200:
-        return [0.0] * len(documents)
-    resp_json = response.json()
-    scores = [0.0] * len(documents)
-    for item in resp_json.get("results", []):
-        index = item.get("index")
-        score = item.get("relevance_score")
-        if index is None or score is None:
-            continue
-        if 0 <= index < len(scores):
-            scores[index] = float(score)
-    return scores
-
-
 async def rerank_documents(
     query: str,
     documents: Sequence[str],
@@ -493,8 +452,6 @@ async def rerank_documents(
     mode = (reranker or _STATE.rerank_mode or "google_api").lower()
     if mode in ("google", "google_api"):
         return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
-    if mode in ("jina", "jina_api"):
-        return await _run_in_executor(_jina_rerank_sync, query, list(documents), top_n)
     if mode == "none":
         return [0.0] * len(documents)
     return await _run_in_executor(_google_rerank_sync, query, list(documents), top_n)
