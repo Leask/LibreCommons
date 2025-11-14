@@ -48,6 +48,7 @@ INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
 DEFAULT_RESULTS = 10
 RERANK_FACTOR = 1.3
+PUBMED = 'pubmed'
 
 
 def template_filter(
@@ -103,7 +104,7 @@ def template_fetch_pubmed_article_info(
         "hash": ("a.article_uuid", "uuid"),
     }
     column_name, data_type = column_map[id_type]
-    normalized_ids = [normalize_identifier(i, id_type) for i in ids]
+    normalized_ids = [normalize_identifier(PUBMED, id_type, i) for i in ids]
     sql = f"""WITH input_ids AS (
         SELECT UNNEST(%s::{data_type}[]) AS match_value
     )
