@@ -106,10 +106,6 @@ def clean_db():
     _pool_labels.clear()
 
 
-def clean():
-    clean_db()
-
-
 def _get_random_read_pool() -> ConnectionPool:
     _ensure_pools()
     assert _read_pools, "Read pools must be initialised"
@@ -266,5 +262,4 @@ __all__ = [
     "execute_query",
     "query_db",
     "clean_db",
-    "clean",
 ]

@@ -1,9 +1,10 @@
+from __future__ import annotations
+
 import asyncio
 import concurrent.futures
 import json
 import re
 
-from __future__ import annotations
 from .agent import register_tool, send, send_sync
 from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -42,7 +43,7 @@ from a2a.types import (
     Message, Part, Role, TaskState, TaskStatus, TaskStatusUpdateEvent, TextPart,
 )
 
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9._-:]+)')
+MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:]+)')
 MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 

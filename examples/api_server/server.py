@@ -1,7 +1,6 @@
 from dotenv import load_dotenv
 load_dotenv()
 
-import handler
 import json
 import os
 import signal
@@ -9,32 +8,32 @@ import traceback
 import uvicorn
 import warnings
 
-from contextlib import asynccontextmanager
-from multiprocessing import Process
-from typing import Any, Dict, List, Optional, Union
-from uuid import uuid4
 from auth import AuthLevel, AuthManager, setup_auth
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from auth.gemini import GeminiTokenBypassMiddleware
 from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from auth.usage import UsageLimitExceeded, record_search_usage
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import JSONResponse, PlainTextResponse
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import PlainTextResponse
 from fastmcp import FastMCP
+from handler import init, clean
+from handler._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
+from handler._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
+from multiprocessing import Process
+from pydantic import BaseModel, ConfigDict
+from starlette.middleware.sessions import SessionMiddleware
+from typing import Any, Dict, List, Optional, Union
+from uuid import uuid4
 
-from handler import (
-    IICAgentExecutor,
-    get_chat_history as _get_chat_history,
-    get_session as _get_session,
-    get_meta_by_id,
-    get_markdown_by_id,
+from handler.session import (
+    get_chat_history as _get_chat_history, get_session as _get_session
 )
 
-from handler.unified import get_knowledge_cutoff_date as _get_knowledge_cutoff_dates
-from handler._arxiv import query_arxiv as _query_arxiv
-from handler._pubmed import query_pubmed as _query_pubmed
-from handler._arxiv import QueryConfigurationArxiv
-from handler._pubmed import QueryConfigurationPubMed
+from handler.iic_agent import (
+    IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
+    get_meta_by_id, get_markdown_by_id,
+)
 
 from handler.sitemaps import (
     DATASETS,
@@ -50,8 +49,7 @@ from handler.sitemaps import (
     get_base_url,
     get_dataset,
 )
-from pydantic import BaseModel, ConfigDict
-from starlette.middleware.sessions import SessionMiddleware
+
 
 def _configure_warning_filters() -> None:
     warnings.filterwarnings(
@@ -722,12 +720,12 @@ def _resolve_auth_level(payload: dict) -> AuthLevel:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        handler.init()
+        init()
     except Exception as e:
         print(f"Failed to initialize services: {str(e)}")
         raise e
     yield
-    handler.clean()
+    clean()
 
 
 def render_markdown(content: str):
@@ -1224,8 +1222,8 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         input_modes=["text/plain"],
     )
     public_agent_card = AgentCard(
-        name="Unified query agent",
-        description="This agent can query both arXiv and PubMed for papers and articles.",
+        name="II-commons arXiv papers / PubMed articles agent",
+        description="This agent can query both arXiv papers / PubMed articles and answer related questions.",
         url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
@@ -1237,7 +1235,7 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         supports_authenticated_extended_card=False,
     )
     request_handler = DefaultRequestHandler(
-        agent_executor=UnifiedAgentExecutor(),
+        agent_executor=IICAgentExecutor(),
         task_store=InMemoryTaskStore(),
     )
     server = A2AStarletteApplication(
