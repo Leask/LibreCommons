@@ -238,16 +238,16 @@
               "match": [
                 {
                   "path": [
-                    "/api/session*",
                     "/api/auth*",
-                    "/api/arxiv*",
-                    "/api/pubmed*",
-                    "/api/sitemaps*",
+                    "/api/markdown*",
+                    "/api/query*",
+                    "/api/session*",
                     "/docs*",
-                    "/redoc*",
                     "/openapi.json",
+                    "/redoc*",
                     "/robots.txt",
-                    "/sitemap-index.xml"
+                    "/sitemap-index.xml",
+                    "/sitemaps*"
                   ]
                 }
               ],
