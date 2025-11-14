@@ -134,7 +134,7 @@ def register_tool(func: Callable):
     Google GenAI automatic function calling (which requires sync callables)
     can invoke it.
     """
-    if asyncio.iscoroutinefunction(func):
+    if inspect.iscoroutinefunction(func):
         async_func = func
 
         @functools.wraps(async_func)

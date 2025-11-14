@@ -682,7 +682,7 @@ class ErrorResp(BaseModel):
     message: str
 
 
-class UnifiedMetaResponse(BaseModel):
+class MetaResponse(BaseModel):
     paper: dict[str, Any]
 
 
@@ -702,10 +702,8 @@ def _normalize_pubmed_article(article: dict) -> dict:
     normalized['hash'] = _string_or_none(article.get('hash'))
     normalized['url'] = _string_or_none(article.get('url'))
     normalized['cite_as_url'] = _string_or_none(article.get('cite_as_url'))
-
     categories = article.get('categories') or []
     normalized['categories'] = [str(cat) for cat in categories]
-
     return normalized
 
 
@@ -737,7 +735,7 @@ app = FastAPI(
     title="Research query service",
     description=(
         "Restful, MCP, and A2A services for querying research corpora. "
-        "Supports arXiv and PubMed searches, paper metadata retrieval."
+        "Supports arXiv and PubMed queries, document metadata retrieval."
     ),
     version="1.1.0",
     docs_url="/docs",
@@ -1008,7 +1006,7 @@ async def query_pubmed(
 
 @app.get(
     "/meta/{identifier}",
-    response_model=UnifiedMetaResponse,
+    response_model=MetaResponse,
     tags=["get", "meta"],
     operation_id="get_unified_meta",
 )
@@ -1149,7 +1147,7 @@ async def get_session_with_history(session_id: str, limit: int = 300):
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
-    title="arXiv MCP tools",
+    title="II-Commons MCP tools",
     version="1.0.0",
 )
 mcp_app.add_api_route(
@@ -1190,7 +1188,7 @@ mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
 
 def run_arxiv_mcp_server(mcp_port: int) -> None:
     _configure_warning_filters()
-    print(f"Starting arXiv MCP server on port {mcp_port}...")
+    print(f"Starting MCP server on port {mcp_port}...")
     app = mcp_server.http_app()
     mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
     app.add_middleware(
@@ -1210,7 +1208,7 @@ def run_arxiv_mcp_server(mcp_port: int) -> None:
 
 def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     _configure_warning_filters()
-    print(f"Starting Unified A2A server on port {a2a_port}...")
+    print(f"Starting A2A server on port {a2a_port}...")
     security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
         id="document_query_skill",
@@ -1268,7 +1266,7 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
 
 def run_uvicorn_server(port: int) -> None:
     _configure_warning_filters()
-    print(f"Starting Uvicorn server on port {port}...")
+    print(f"Starting API server on port {port}...")
     uvicorn.run(app, host="0.0.0.0", port=port)
 
 
