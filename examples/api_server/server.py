@@ -298,12 +298,12 @@ def _build_robots_lines() -> list[str]:
         "User-agent: *",
         "Disallow: /",
         "Allow: /$",
+        "Allow: /api",
         "Allow: /docs",
         "Allow: /redoc",
+        "Allow: /paper",
         "Allow: /openapi.json",
-        "Allow: /api/md_plain/",
-        "Allow: /api/md_json/",
-        "Allow: /paper/",
+        "Allow: /sitemaps-index.xml",
     ]
 
 
