@@ -303,6 +303,7 @@ def _build_robots_lines() -> list[str]:
         "Allow: /redoc",
         "Allow: /paper",
         "Allow: /openapi.json",
+        "Allow: /sitemaps",
         "Allow: /sitemaps-index.xml",
     ]
 
@@ -738,9 +739,9 @@ app = FastAPI(
         "Supports arXiv and PubMed queries, document metadata retrieval."
     ),
     version="1.1.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 auth_manager: AuthManager = setup_auth(app)

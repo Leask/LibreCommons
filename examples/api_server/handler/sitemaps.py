@@ -371,7 +371,7 @@ def _arxiv_paper_url_builder(request: Request, value: str) -> list[str]:
 
 DATASETS: dict[str, SitemapDataset] = {
     "arxiv-md": SitemapDataset(
-        key="arxiv-md",
+        key="arxiv",
         table="ts_arxiv",
         id_column="ts_arxiv.id",
         value_select="ts_arxiv.hash AS value",
