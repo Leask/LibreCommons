@@ -13,9 +13,6 @@ from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, unaccent, normalize_identifier,
     template_upsert_query_cache, template_get_query_cache, parse_identifier,
     get_public_base_url, MAX_RESULTS,
-)
-
-from .handler import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,

@@ -1,18 +1,18 @@
 from dotenv import load_dotenv
 load_dotenv()
 
-import asyncio
+import handler
 import json
 import os
 import signal
 import traceback
+import uvicorn
 import warnings
+
 from contextlib import asynccontextmanager
 from multiprocessing import Process
-from typing import Any, Dict, Iterable, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from uuid import uuid4
-import handler
-import uvicorn
 from auth import AuthLevel, AuthManager, setup_auth
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from auth.gemini import GeminiTokenBypassMiddleware
@@ -21,18 +21,21 @@ from auth.usage import UsageLimitExceeded, record_search_usage
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastmcp import FastMCP
+
 from handler import (
-    UnifiedAgentExecutor,
+    IICAgentExecutor,
     get_chat_history as _get_chat_history,
     get_session as _get_session,
     get_meta_by_id,
     get_markdown_by_id,
 )
+
 from handler.unified import get_knowledge_cutoff_date as _get_knowledge_cutoff_dates
 from handler._arxiv import query_arxiv as _query_arxiv
 from handler._pubmed import query_pubmed as _query_pubmed
 from handler._arxiv import QueryConfigurationArxiv
 from handler._pubmed import QueryConfigurationPubMed
+
 from handler.sitemaps import (
     DATASETS,
     SitemapLocation,
@@ -49,7 +52,6 @@ from handler.sitemaps import (
 )
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
-
 
 def _configure_warning_filters() -> None:
     warnings.filterwarnings(
@@ -94,7 +96,6 @@ with warnings.catch_warnings():
 
 
 A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
-
 REPLAY_AUTH_MODE = os.getenv("REPLAY_AUTH_MODE", "placeholder").lower()
 REPLAY_AUTH_PLACEHOLDER = os.getenv("REPLAY_AUTH_PLACEHOLDER", "<REDACTED>")
 MAX_REPLAY_BODY_BYTES = int(os.getenv("REPLAY_MAX_BODY_BYTES", "1048576"))
@@ -729,6 +730,10 @@ async def lifespan(app: FastAPI):
     handler.clean()
 
 
+def render_markdown(content: str):
+    return PlainTextResponse(content=content, media_type="text/markdown")
+
+
 app = FastAPI(
     lifespan=lifespan,
     title="Research query service",
@@ -751,6 +756,7 @@ session_middleware_kwargs = {
 }
 if auth_manager.settings.session_cookie_max_age_seconds is not None:
     session_middleware_kwargs["max_age"] = auth_manager.settings.session_cookie_max_age_seconds
+
 app.add_middleware(
     GeminiTokenBypassMiddleware,
     allowed_path_prefixes=[
@@ -931,9 +937,7 @@ async def query_arxiv(
                     status_code=401, detail="Missing user identifier")
         else:
             user_sub = None
-
         papers = await _query_arxiv(request.query, request.max_results, request.options)
-
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
             try:
                 await record_search_usage(
@@ -943,9 +947,7 @@ async def query_arxiv(
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
-
         return {"papers": papers}
-
     except HTTPException:
         raise
     except Exception as e:
@@ -1059,13 +1061,6 @@ async def get_knowledge_cutoff():
         raise HTTPException(
             status_code=500, detail=f"Get failed: {str(e)}"
         )
-
-
-
-
-
-def render_markdown(content: str):
-    return PlainTextResponse(content=content, media_type="text/markdown")
 
 
 @app.get(
@@ -1215,29 +1210,19 @@ def run_arxiv_mcp_server(mcp_port: int) -> None:
     )
 
 
-def run_unified_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
+def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     _configure_warning_filters()
     print(f"Starting Unified A2A server on port {a2a_port}...")
     security_schemes, security = build_a2a_security()
-
-    arxiv_skill = AgentSkill(
-        id="arxiv_query_skill",
-        name="Arxiv query skill",
-        description="Query arXiv papers, get metadata, and markdown content.",
-        tags=["arxiv", "papers", "chat"],
+    document_query_skill = AgentSkill(
+        id="document_query_skill",
+        name="arXiv papers / PubMed articles query skill",
+        description="Query arXiv papers / PubMed articles, get document metadata, and markdown content.",
+        tags=["arxiv", "paper", "scientific",
+            "pubmed", "article", "biomedical"],
         examples=["What is the latest paper on CUDA?"],
         input_modes=["text/plain"],
     )
-
-    pubmed_skill = AgentSkill(
-        id="pubmed_query_skill",
-        name="PubMed query skill",
-        description="Search PubMed articles, retrieve metadata, and fetch markdown summaries.",
-        tags=["pubmed", "papers", "biomedical"],
-        examples=["Find recent studies discussing GLP-1 agonists"],
-        input_modes=["text/plain"],
-    )
-
     public_agent_card = AgentCard(
         name="Unified query agent",
         description="This agent can query both arXiv and PubMed for papers and articles.",
@@ -1246,7 +1231,7 @@ def run_unified_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         default_input_modes=["text/plain", "application/json"],
         default_output_modes=["text/plain", "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
-        skills=[arxiv_skill, pubmed_skill],
+        skills=[document_query_skill],
         securitySchemes=security_schemes,
         security=security,
         supports_authenticated_extended_card=False,
@@ -1260,7 +1245,7 @@ def run_unified_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         http_handler=request_handler,
     )
     app = server.build()
-    _install_replay_logging(app, "A2A-UNIFIED")
+    _install_replay_logging(app, "IIC-A2A")
     app.add_middleware(
         A2ABearerAuthMiddleware,
         rpc_path=DEFAULT_RPC_URL,
@@ -1309,12 +1294,11 @@ if __name__ == "__main__":
     mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
     a2a_process = Process(
-        target=run_unified_a2a_server, args=(a2a_port, a2a_card_url))
+        target=run_iic_a2a_server, args=(a2a_port, a2a_card_url))
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
         print("\nShutting down gracefully...")
-
         # Terminate processes if they exist and are alive
         if mcp_process and mcp_process.is_alive():
             mcp_process.terminate()
@@ -1322,7 +1306,6 @@ if __name__ == "__main__":
             a2a_process.terminate()
         if uvicorn_process and uvicorn_process.is_alive():
             uvicorn_process.terminate()
-
         # Join processes if they exist
         if mcp_process:
             mcp_process.join()
@@ -1330,7 +1313,6 @@ if __name__ == "__main__":
             a2a_process.join()
         if uvicorn_process:
             uvicorn_process.join()
-
         print("All processes terminated.")
         exit(0)
 
@@ -1341,7 +1323,6 @@ if __name__ == "__main__":
     mcp_process.start()
     a2a_process.start()
     uvicorn_process.start()
-
     # Wait for both processes to complete
     mcp_process.join()
     a2a_process.join()

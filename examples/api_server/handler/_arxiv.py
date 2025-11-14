@@ -15,9 +15,6 @@ from .shared import (
     download, parse_identifier, get_public_base_url,
     template_get_query_cache, template_upsert_query_cache,
     MAX_RESULTS,
-)
-
-from .handler import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,

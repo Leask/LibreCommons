@@ -1,4 +1,9 @@
+import asyncio
+import functools
+import nltk
 import os
+import time
+import aiohttp
 import re
 import unicodedata
 import httpx
@@ -9,16 +14,175 @@ from collections.abc import Mapping
 from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
+from . import models
+from .db import execute_query
+
 CACHE_VERSION = "1.0.7"
 MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_RESULTS = 20
 
+ARXIV_QUERY_DIMENSION = 256
+TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
+
+nltk_initialized = False
+
 
 IdentifierSource = Literal['arxiv', 'pubmed']
 IdentifierType = Literal['id', 'hash', 'paper_id', 'pmid', 'pmcid', 'doi']
 
+
+def init_nltk():
+    global nltk_initialized
+    if not nltk_initialized:
+        if os.environ.get('NLTK_PROXY'):
+            nltk.set_proxy(os.environ['NLTK_PROXY'])
+        nltk.download('punkt_tab')
+        nltk_initialized = True
+
+
+def timeit(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start_time = time.perf_counter()
+        if asyncio.iscoroutinefunction(func):
+            async def async_wrapper():
+                result = await func(*args, **kwargs)
+                end_time = time.perf_counter()
+                print(
+                    f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+                return result
+            return async_wrapper()
+        else:
+            result = func(*args, **kwargs)
+            end_time = time.perf_counter()
+            print(
+                f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
+            return result
+    return wrapper
+
+
+@timeit
+async def refine_query(query: str) -> dict:
+    try:
+        return await models.refine_query(query)
+    except Exception as exc:
+        print("Error refining query:", exc)
+        return {}
+
+
+async def text_encode(input: list, is_arxiv=False) -> list:
+    if not TEI_API:
+        raise EnvironmentError(
+            "TEI_API must be configured; local embedding models are no longer supported."
+        )
+    headers = {"Content-Type": "application/json"}
+    print("> Using TEI API for text encoding...")
+    data = {"inputs": input}
+    async with aiohttp.ClientSession() as session:
+        async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
+            if response.status == 200:
+                result = await response.json()
+                if is_arxiv:
+                    for i in range(len(result)):
+                        result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                return result
+            print("Error:", response.status, await response.text())
+            return []
+
+
+@timeit
+async def perform_embedding_search(
+    tp_resp, v_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+):
+    """Performs embedding search asynchronously."""
+    print("> Embedding vector search...")
+    eb_resp = await text_encode(tp_resp["sentences"], is_arxiv)
+    tasks = []
+    if not eb_resp:  # Handle empty response from text_encode
+        print("Warning: Embedding response was empty.")
+        return []
+    for e in eb_resp:
+        sql, values = v_search_tmpl_builder(table_name, e, **ext_args)
+        tasks.append(
+            asyncio.create_task(
+                asyncio.to_thread(
+                    execute_query, sql, values, access_mode='read'
+                )
+            )
+        )
+    e_res = await asyncio.gather(*tasks)
+    # Unique embedding phrases search results
+    key = None
+    unique_e_res = {}
+    for result_set in e_res:
+        for row in result_set:
+            if key is None:
+                for k in row.keys():
+                    if k.endswith('distance'):
+                        key = k
+                        break
+            if key is None:
+                raise ValueError(
+                    "No distance key found in embedding search results.")
+            result_id = row['id']
+            result_distance = row[key]
+            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][key]:
+                unique_e_res[result_id] = row
+    return sorted(list(unique_e_res.values()), key=lambda x: x[key])
+
+
+@timeit
+async def perform_bm25_search(
+    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+):
+    """Performs BM25 search asynchronously."""
+    print("> BM25 search...")
+    bm25_tasks = []
+    for b in tp_resp['keywords']:
+        sql, values = bm25_search_tmpl_builder(table_name, b, **ext_args)
+        bm25_tasks.append(
+            asyncio.create_task(
+                asyncio.to_thread(
+                    execute_query, sql, values, access_mode='read'
+                )
+            )
+        )
+    b_res = await asyncio.gather(*bm25_tasks)
+    # Unique BM25 search results
+    key = None
+    unique_b_res = {}
+    for result_set in b_res:
+        for row in result_set:
+            if key is None:
+                for k in row.keys():
+                    if k.endswith('score'):
+                        key = k
+                        break
+            if key is None:
+                raise ValueError("No score key found in BM25 search results.")
+            result_id = row['id']
+            result_score = row[key]
+            if result_id not in unique_b_res or result_score > unique_b_res[result_id][key]:
+                unique_b_res[result_id] = row
+    return sorted(
+        list(unique_b_res.values()), key=lambda x: x[key], reverse=True
+    )
+
+
+@timeit
+async def rerank(query, documents):  # max_results is not used, keep for future use
+    try:
+        return await models.rerank_documents(query, documents)
+    except Exception as exc:
+        print("Error:", exc)
+        return [0] * len(documents)
+
+
+def chunk_by_sentence(document):
+    init_nltk()
+    return nltk.sent_tokenize(document)
 
 def template_upsert_query_cache(query: any, result: any) -> tuple:
     sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
@@ -74,13 +238,11 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
 def pack_query_key(query: any) -> str:
     return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query, sort_keys=True).strip().lower()}"
 
-
 def unaccent(text: str) -> str:
     # NFD = Canonical Decomposition (把重音符拆出來)
     nfkd_form = unicodedata.normalize("NFD", text or "")
     # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
     return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
-
 
 def is_valid_uuid(uuid_string: str) -> bool:
     """Check if a string is a valid UUID format."""
@@ -88,7 +250,6 @@ def is_valid_uuid(uuid_string: str) -> bool:
         return False
     uuid_pattern = r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
     return bool(re.match(uuid_pattern, uuid_string, re.IGNORECASE))
-
 
 def parse_request(context: RequestContext):
     """Parse RequestContext into (input_text, input_data, is_streaming, session_id, gemini_token)."""
@@ -187,10 +348,18 @@ def get_public_base_url() -> str:
 
 
 __all__ = [
+    "ARXIV_QUERY_DIMENSION",
     "MAX_DISTANCE",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
     "MARKDOWN_EXPAND_ERROR",
+    "TEI_API",
+    "chunk_by_sentence",
+    "perform_bm25_search",
+    "perform_embedding_search",
+    "refine_query",
+    "rerank",
+    "text_encode",
     "parse_identifier",
     "is_valid_uuid",
     "parse_request",
@@ -198,4 +367,7 @@ __all__ = [
     "download",
     "unaccent",
     "get_public_base_url",
+    "template_upsert_query_cache",
+    "template_get_query_cache",
+    "MAX_RESULTS",
 ]
