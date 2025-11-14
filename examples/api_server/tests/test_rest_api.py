@@ -68,6 +68,12 @@ def _api_path(path: str) -> str:
     return f"{API_ROOT}{path}"
 
 
+def _root_path(path: str) -> str:
+    if not path.startswith("/"):
+        path = f"/{path}"
+    return path
+
+
 def _encode_identifier(identifier: str) -> str:
     return quote(identifier, safe=":")
 
@@ -77,11 +83,11 @@ def _meta_path(identifier: str) -> str:
 
 
 def _md_plain_path(identifier: str) -> str:
-    return _api_path(f"/md_plain/{_encode_identifier(identifier)}")
+    return _api_path(f"/markdown/plain/{_encode_identifier(identifier)}")
 
 
 def _md_json_path(identifier: str) -> str:
-    return _api_path(f"/md_json/{_encode_identifier(identifier)}")
+    return _api_path(f"/markdown/json/{_encode_identifier(identifier)}")
 
 
 def _arxiv_identifier_from_paper(paper: dict) -> str:
@@ -247,20 +253,17 @@ def test_pubmed_article(pubmed_article_by_pmcid):
 
 
 def test_robots_txt(api_server):
-    response = _request(api_server, "get", _api_path("/robots.txt"))
+    response = _request(api_server, "get", _root_path("/robots.txt"))
     if response.status_code == 404:
-        response = _request(api_server, "get", "/robots.txt")
+        response = _request(api_server, "get", _api_path("/robots.txt"))
     assert response.status_code == 200, response.text
     body = response.text.strip()
     expected_lines = [
         "User-agent:",
         "Disallow: /",
         "Allow: /$",
-        "Allow: /docs",
-        "Allow: /redoc",
+        "Allow: /api",
         "Allow: /openapi.json",
-        "Allow: /api/md_plain/",
-        "Allow: /api/md_json/",
         "Allow: /paper/",
     ]
     for snippet in expected_lines:
@@ -269,7 +272,7 @@ def test_robots_txt(api_server):
 
 
 def test_sitemap_index(api_server):
-    response = _request(api_server, "get", _api_path("/sitemap-index.xml"))
+    response = _request(api_server, "get", _root_path("/sitemap-index.xml"))
     assert response.status_code == 200, response.text
     text = response.text
     assert "<sitemapindex" in text
@@ -280,7 +283,7 @@ def test_sitemap_index(api_server):
 
 
 def test_sitemap_arxiv_index(api_server):
-    response = _request(api_server, "get", _api_path("/sitemaps/arxiv-md/index.xml"))
+    response = _request(api_server, "get", _root_path("/sitemaps/arxiv-md/index.xml"))
     assert response.status_code == 200, response.text
     text = response.text
     assert "<sitemapindex" in text
@@ -296,7 +299,7 @@ def test_sitemap_arxiv_urls(api_server):
     response = _request(
         api_server,
         "get",
-        _api_path("/sitemaps/arxiv-md/urls.xml"),
+        _root_path("/sitemaps/arxiv-md/urls.xml"),
         params={"prefix": numeric_id},
     )
     assert response.status_code == 200, response.text
@@ -316,7 +319,7 @@ def test_sitemap_arxiv_paper_urls(api_server, arxiv_data):
     response = _request(
         api_server,
         "get",
-        _api_path("/sitemaps/arxiv-paper/urls.xml"),
+        _root_path("/sitemaps/arxiv-paper/urls.xml"),
         params={"prefix": numeric_id},
     )
     assert response.status_code == 200, response.text
@@ -327,7 +330,7 @@ def test_sitemap_arxiv_paper_urls(api_server, arxiv_data):
     index_response = _request(
         api_server,
         "get",
-        _api_path("/sitemaps/arxiv-paper/index.xml"),
+        _root_path("/sitemaps/arxiv-paper/index.xml"),
         params={"prefix": numeric_id},
     )
     assert index_response.status_code == 200, index_response.text
@@ -345,7 +348,7 @@ def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
     response = _request(
         api_server,
         "get",
-        _api_path("/sitemaps/pubmed-md/urls.xml"),
+        _root_path("/sitemaps/pubmed-md/urls.xml"),
         params={"prefix": article_numeric_id},
     )
     assert response.status_code == 200, response.text
@@ -356,7 +359,7 @@ def test_sitemap_pubmed_urls(api_server, pubmed_article_by_pmcid):
     index_response = _request(
         api_server,
         "get",
-        _api_path("/sitemaps/pubmed-md/index.xml"),
+        _root_path("/sitemaps/pubmed-md/index.xml"),
         params={"prefix": article_numeric_id},
     )
     assert index_response.status_code == 200, index_response.text

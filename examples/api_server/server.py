@@ -738,9 +738,9 @@ app = FastAPI(
         "Supports arXiv and PubMed queries, document metadata retrieval."
     ),
     version="1.1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    root_path="/api"
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
 )
 
 auth_manager: AuthManager = setup_auth(app)
@@ -901,7 +901,7 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
 
 
 @app.post(
-    "/query/arxiv",
+    "/api/query/arxiv",
     response_model=SearchRespArxiv,
     tags=["query", "arxiv", "paper", "search", "topic"],
     operation_id="query_arxiv_papers",
@@ -955,7 +955,7 @@ async def query_arxiv(
 
 
 @app.post(
-    "/query/pubmed",
+    "/api/query/pubmed",
     response_model=SearchRespPubMed,
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
@@ -1005,7 +1005,7 @@ async def query_pubmed(
 
 
 @app.get(
-    "/meta/{identifier}",
+    "/api/meta/{identifier}",
     response_model=MetaResponse,
     tags=["get", "meta"],
     operation_id="get_unified_meta",
@@ -1021,7 +1021,7 @@ async def get_unified_meta(identifier: str):
 
 
 @app.get(
-    "/knowledge/cutoff",
+    "/api/knowledge/cutoff",
     response_model=KnowledgeCutoffResponse,
     tags=["get", "knowledge", "metadata"],
     operation_id="get_knowledge_cutoff",
@@ -1060,8 +1060,8 @@ async def get_knowledge_cutoff():
 
 
 @app.get(
-    "/md_plain/{identifier:path}",
-    tags=["get", "markdown", "unified", "plain-text"],
+    "/api/markdown/plain/{identifier:path}",
+    tags=["get", "markdown", "arxiv", "pubmed", "plain-text"],
     operation_id="get_markdown_plain",
     response_class=PlainTextResponse,
 )
@@ -1089,8 +1089,8 @@ async def get_md_plain(identifier: str):
 
 
 @app.get(
-    "/md_json/{identifier:path}",
-    tags=["get", "markdown", "unified", "json"],
+    "/api/markdown/json/{identifier:path}",
+    tags=["get", "markdown", "arxiv", "pubmed", "json"],
     operation_id="get_markdown_json",
     response_model=GetMarkdown,
 )
@@ -1116,7 +1116,7 @@ async def get_md_json(identifier: str):
 
 
 # Session read endpoints
-@app.get("/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
+@app.get("/api/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
 async def get_session_with_history(session_id: str, limit: int = 300):
     try:
         session = _get_session(session_id)
@@ -1163,7 +1163,7 @@ mcp_app.add_api_route(
     query_pubmed,
     methods=["POST"],
     response_model=SearchRespPubMed,
-    tags=["query", "pubmed", "paper", "search", "topic"],
+    tags=["query", "pubmed", "article", "search", "topic"],
     name="query_pubmed_articles",
 )
 mcp_app.add_api_route(
@@ -1171,16 +1171,16 @@ mcp_app.add_api_route(
     get_knowledge_cutoff,
     methods=["GET"],
     response_model=KnowledgeCutoffResponse,
-    tags=["get", "knowledge", "metadata"],
+    tags=["get", "knowledge", "metadata", "cutoff"],
     name="get_knowledge_cutoff",
 )
 mcp_app.add_api_route(
-    "/md_json/{identifier:path}",
+    "/markdown/json/{identifier:path}",
     get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "unified", "markdown", "json"],
-    name="get_unified_markdown_json",
+    tags=["get", "arxiv", "pubmed", "markdown", "json"],
+    name="get_document_markdown",
 )
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
 mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
