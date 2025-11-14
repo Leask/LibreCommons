@@ -1,85 +1,49 @@
-from __future__ import annotations
-
 import asyncio
 import concurrent.futures
 import json
-import os
 import re
-from uuid import uuid4
 
-from typing import Optional, Union
-
-from ._arxiv import (
-    get_paper_info_by_id as get_arxiv_paper_info_by_id,
-    get_arxiv_knowledge_cutoff_date,
-    get_arxiv_markdown_content,
-    query_arxiv_tool,
-    get_arxiv_meta_by_paper_id_or_hash,
-    fetch_arxiv_markdown_by_paper_id_or_hash_for_view,
-    fetch_arxiv_markdown_by_paper_id_or_hash_for_analysis,
-    expand_arxiv_markdown_placeholders,
-    pack_arxiv_meta,
-)
-from ._pubmed import (
-    get_article_info_by_id as get_pubmed_article_info_by_id,
-    get_pubmed_knowledge_cutoff_date,
-    get_pubmed_markdown_content,
-    query_pubmed_tool,
-    get_article_info_by_id as get_pubmed_article_info_by_id,
-    fetch_pubmed_markdown_by_id_for_view,
-    fetch_pubmed_markdown_by_id_for_analysis,
-    expand_pubmed_markdown_placeholders,
-    pack_pubmed_meta,
-)
-
-from .shared import (
-    MAX_DISTANCE,
-    MAX_SCORE,
-    MAX_AUTHORS_AND_ORGS,
-    parse_identifier,
-    parse_request,
-    unaccent,
-    url_exists,
-    download,
-)
-
-
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9._-:]+)')
-MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
-
-
-
-from datetime import datetime
-from uuid import uuid4
+from __future__ import annotations
+from .agent import register_tool, send, send_sync
 from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.utils.message import new_agent_parts_message
-from a2a.types import (
-    Message,
-    Part,
-    Role,
-    TaskState,
-    TaskStatus,
-    TaskStatusUpdateEvent,
-    TextPart,
-)
-
-
-from .agent import register_tool, send, send_sync
-from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.events import EventQueue
-from a2a.types import (
-    Message,
-    Part,
-    Role,
-    TaskState,
-    TaskStatus,
-    TaskStatusUpdateEvent,
-    TextPart,
-)
-from a2a.utils.message import new_agent_parts_message
 from datetime import datetime
+from typing import Optional
+from uuid import uuid4
+
+from ._arxiv import (
+    get_arxiv_paper_info_by_id,
+    get_arxiv_knowledge_cutoff_date,
+    get_arxiv_markdown_content,
+    query_arxiv_tool,
+    pack_arxiv_meta,
+    query_arxiv,
+)
+
+from ._pubmed import (
+    get_pubmed_article_info_by_id,
+    get_pubmed_knowledge_cutoff_date,
+    get_pubmed_markdown_content,
+    query_pubmed_tool,
+    pack_pubmed_meta,
+    query_pubmed,
+)
+
+from .shared import (
+    MAX_RESULTS,
+    MAX_AUTHORS_AND_ORGS,
+    parse_identifier,
+    parse_request,
+)
+
+from a2a.types import (
+    Message, Part, Role, TaskState, TaskStatus, TaskStatusUpdateEvent, TextPart,
+)
+
+MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9._-:]+)')
+MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
 def get_system_instruction() -> str:
@@ -125,476 +89,6 @@ When returning paper result, please organize it using the following structure wh
 - Citation count: {{citation_count}}
 - Hash: {{hash}}
 """
-
-async def handle_llm_input(
-    input_data: str,
-    streaming: bool = False,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with optional streaming support
-
-    Args:
-        input_data: Input prompt
-        streaming: If True, use streaming mode. If False, use non-streaming mode.
-        session_id: Session ID for maintaining conversation history
-
-    Returns:
-        If streaming=False: List of response messages
-        If streaming=True: AsyncGenerator yielding streaming chunks
-    """
-    if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    else:
-        # Use chat.send_message for non-streaming mode
-        try:
-            # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(
-                session_id,
-                input_data,
-                get_system_instruction(),
-                gemini_token=gemini_token,
-            )
-
-            if text:
-                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-
-            # Note: tool call results are embedded in response.history; keep simple text for now
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-        except Exception as e:
-            print(f'Error in handle_llm_input: {e}')
-            return [{"text": f'Error: {str(e)}', "kind": "text"}]
-
-
-async def handle_llm_input_stream(
-    input_data: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with streaming support using chat.send_message_stream"""
-    try:
-        # Stream text chunks from the LLM
-        for chunk in send(
-            session_id,
-            input_data,
-            get_system_instruction(),
-            gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
-        ):
-            # print('🤖 STREAM Debug ==================================', chunk)
-            if chunk:
-                yield chunk
-        # Send empty string to signal completion
-        yield ''
-    except Exception as e:
-        print(f'❌ Error in handle_llm_input_stream: {e}')
-        yield f'Error: {str(e)}'
-
-
-async def process_text_sync(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-) -> list:
-    """Process text input in non-streaming mode and return list payload."""
-    return await handle_llm_input(
-        input_text,
-        streaming=False,
-        session_id=session_id,
-        gemini_token=gemini_token,
-    )
-
-
-async def process_data_sync(input_data) -> list:
-    """Process data input in non-streaming mode and return list payload."""
-    return await handle_data_input(input_data)
-
-
-
-
-# --8<-- [start:ArxivAgent]
-class ArxivAgent:
-    """arXiv Agent."""
-
-    async def invoke(self, context: RequestContext):
-        (
-            input_text,
-            input_data,
-            is_streaming,
-            session_id,
-            gemini_token,
-        ) = parse_request(context)
-
-        if input_data is not None:
-            # Data requests are always non-streaming
-            result = await process_data_sync(input_data)
-            yield result
-            return
-
-        if input_text is not None:
-            if is_streaming:
-                # Use streaming mode for text requests when client requests it
-                async for chunk in iter_text_stream(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                ):
-                    yield chunk
-            else:
-                # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                )
-                yield result
-            return
-
-        error_result = [
-            {"data": {"error": "No valid input data found"}, "kind": "data"}]
-        yield error_result
-# --8<-- [end:ArxivAgent]
-
-
-# --8<-- [start:ArxivAgentExecutor_init]
-class ArxivAgentExecutor(AgentExecutor):
-    """arXiv AgentExecutor."""
-
-    def __init__(self):
-        self.agent = ArxivAgent()
-
-    # --8<-- [end:ArxivAgentExecutor_init]
-    # --8<-- [start:ArxivAgentExecutor_execute]
-    async def execute(
-        self,
-        context: RequestContext,
-        event_queue: EventQueue,
-    ) -> None:
-        streamed = False
-        buffered_payload = None
-        task_id = context.task_id
-        context_id = context.context_id
-        stream_message_id = str(uuid4())
-        accumulated_text = ""
-
-        async for chunk in self.agent.invoke(context):
-            if isinstance(chunk, list):
-                # Non-streaming payload (data or text packaged in list form)
-                buffered_payload = chunk
-                continue
-
-            if chunk is None:
-                continue
-
-            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
-            if not chunk_text:
-                continue
-
-            if task_id is None:
-                raise ValueError('Streaming execution requires a task_id')
-            if context_id is None:
-                raise ValueError('Streaming execution requires a context_id')
-
-            streamed = True
-
-            accumulated_text += chunk_text
-            message = Message(
-                role=Role.agent,
-                message_id=stream_message_id,
-                parts=[TextPart(text=chunk_text)],
-                task_id=task_id,
-                context_id=context_id,
-            )
-            status = TaskStatus(
-                state=TaskState.working,
-                message=message,
-            )
-            event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=status,
-                final=False,
-            )
-            await event_queue.enqueue_event(event)
-            await asyncio.sleep(0)
-
-        if streamed:
-            final_message = None
-            if accumulated_text:
-                final_message = Message(
-                    role=Role.agent,
-                    message_id=stream_message_id,
-                    parts=[TextPart(text=accumulated_text)],
-                    task_id=task_id,
-                    context_id=context_id,
-                )
-            final_status = TaskStatus(
-                state=TaskState.completed, message=final_message)
-            final_event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=final_status,
-                final=True,
-            )
-            await event_queue.enqueue_event(final_event)
-            return
-
-        if buffered_payload is None:
-            return
-
-        text_segments = []
-        for entry in buffered_payload:
-            if isinstance(entry, dict):
-                text_value = entry.get('text')
-                if text_value:
-                    text_segments.append(text_value)
-                    continue
-                data_value = entry.get('data')
-                if data_value is not None:
-                    text_segments.append(json.dumps(data_value))
-                    continue
-            elif isinstance(entry, str):
-                text_segments.append(entry)
-            else:
-                text_segments.append(str(entry))
-
-        combined_text = ''.join(text_segments)
-        if not combined_text and buffered_payload:
-            # Preserve previous behaviour of returning at least an empty message
-            combined_text = ''
-
-        part = Part(root=TextPart(kind='text', text=combined_text))
-        message = new_agent_parts_message([part])
-        await event_queue.enqueue_event(message)
-    # --8<-- [end:ArxivAgentExecutor_execute]
-
-    # --8<-- [start:ArxivAgentExecutor_cancel]
-    async def cancel(
-        self, context: RequestContext, event_queue: EventQueue
-    ) -> None:
-        raise Exception('cancel not supported')
-    # --8<-- [end:ArxivAgentExecutor_cancel]
-
-
-async def handle_llm_input(
-    input_data: str,
-    streaming: bool = False,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    try:
-        text = send_sync(
-            session_id,
-            input_data,
-            get_system_instruction(),
-            gemini_token=gemini_token,
-        )
-        if text:
-            return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-        return [{"text": "Something went wrong. Please try again.", "kind": "text"}]
-    except Exception as exc:
-        print(f"Error in handle_llm_input: {exc}")
-        return [{"text": f"Error: {str(exc)}", "kind": "text"}]
-
-
-async def handle_llm_input_stream(
-    input_data: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    try:
-        for chunk in send(
-            session_id,
-            input_data,
-            get_system_instruction(),
-            gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
-        ):
-            if chunk:
-                yield chunk
-        yield ""
-    except Exception as exc:
-        print(f"❌ Error in handle_llm_input_stream: {exc}")
-        yield f"Error: {str(exc)}"
-
-
-
-
-
-async def process_data_sync(input_data) -> list:
-    return await handle_data_input(input_data)
-
-
-def iter_text_stream(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
-
-
-class PubMedAgent:
-    async def invoke(self, context: RequestContext):
-        (
-            input_text,
-            input_data,
-            is_streaming,
-            session_id,
-            gemini_token,
-        ) = parse_request(context)
-        if input_data is not None:
-            result = await process_data_sync(input_data)
-            yield result
-            return
-        if input_text is not None:
-            if is_streaming:
-                async for chunk in iter_text_stream(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                ):
-                    yield chunk
-            else:
-                result = await process_text_sync(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                )
-                yield result
-            return
-        error_result = [
-            {"data": {"error": "No valid input data found"}, "kind": "data"}]
-        yield error_result
-
-
-class PubMedAgentExecutor(AgentExecutor):
-    def __init__(self):
-        self.agent = PubMedAgent()
-
-    async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
-        streamed = False
-        buffered_payload = None
-        task_id = context.task_id
-        context_id = context.context_id
-        stream_message_id = str(uuid4())
-        accumulated_text = ""
-
-        async for chunk in self.agent.invoke(context):
-            if isinstance(chunk, list):
-                buffered_payload = chunk
-                continue
-
-            if chunk is None:
-                continue
-
-            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
-            if not chunk_text:
-                continue
-
-            if task_id is None:
-                raise ValueError("Streaming execution requires a task_id")
-            if context_id is None:
-                raise ValueError("Streaming execution requires a context_id")
-
-            streamed = True
-            accumulated_text += chunk_text
-            message = Message(
-                role=Role.agent,
-                message_id=stream_message_id,
-                parts=[TextPart(text=chunk_text)],
-                task_id=task_id,
-                context_id=context_id,
-            )
-            status = TaskStatus(
-                state=TaskState.working,
-                message=message,
-            )
-            event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=status,
-                final=False,
-            )
-            await event_queue.enqueue_event(event)
-            await asyncio.sleep(0)
-
-        if streamed:
-            final_message = None
-            if accumulated_text:
-                final_message = Message(
-                    role=Role.agent,
-                    message_id=stream_message_id,
-                    parts=[TextPart(text=accumulated_text)],
-                    task_id=task_id,
-                    context_id=context_id,
-                )
-            final_status = TaskStatus(
-                state=TaskState.completed, message=final_message)
-            final_event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=final_status,
-                final=True,
-            )
-            await event_queue.enqueue_event(final_event)
-            return
-
-        if buffered_payload is None:
-            return
-
-        text_segments = []
-        for entry in buffered_payload:
-            if isinstance(entry, dict):
-                text_value = entry.get("text")
-                if text_value:
-                    text_segments.append(text_value)
-                    continue
-                data_value = entry.get("data")
-                if data_value is not None:
-                    text_segments.append(json.dumps(data_value))
-                    continue
-            elif isinstance(entry, str):
-                text_segments.append(entry)
-            else:
-                text_segments.append(str(entry))
-
-        combined_text = "".join(text_segments)
-        if not combined_text and buffered_payload:
-            combined_text = ""
-
-        part = Part(root=TextPart(kind="text", text=combined_text))
-        message = new_agent_parts_message([part])
-        await event_queue.enqueue_event(message)
-
-    async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
-        raise Exception("cancel not supported")
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def get_system_instruction() -> str:
     return f"""
 You are a PubMed literature search assistant. Stay focused on information derived from PubMed-indexed biomedical articles.
 
@@ -641,52 +135,6 @@ When returning article result, please organize it using the following structure 
 - Citation count: {{citation_count}}
 - Preview: [Markdown](https://commons.ii.inc/api/pubmed/md/{{hash}})
 """
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def get_system_instruction() -> str:
     return f"""
 You are a search assistant for arXiv and PubMed papers. You will do your best to help users search and analyze arXiv and PubMed papers and are only allowed to answer questions related to them.
 
@@ -711,148 +159,9 @@ When returning paper results, please organize them using a clear structure. Summ
 """
 
 
-def expand_markdown_placeholders(text: str) -> str:
-    """Expand arXiv/pubmed markdown placeholders in the text.
-
-    To access the original content, use the `fetch_arxiv_markdown_by_id_for_analysis` or `fetch_pubmed_markdown_by_id_for_analysis` func.
-
-    MARKDOWN: [string: unified_article_id] --> expands to the actual markdown content.
-
-    Example:
-        Expand r".*MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
-        To the actual markdown content of the corresponding paper.
-    """
-    if 'MARKDOWN:' not in text:
-        return text
-
-    matches = list(MARKDOWN_PATTERN.finditer(text))
-    if not matches:
-        return text
-
-    # Preserve order without duplicates
-    placeholder_ids: list[str] = []
-    for match in matches:
-        pid = match.group(1).strip()
-        if pid and pid not in placeholder_ids:
-            placeholder_ids.append(pid)
-
-    async def _fetch_markdowns() -> Optional[dict[str, str]]:
-        expanded: dict[str, str] = {}
-        for pid in placeholder_ids:
-            content = await fetch_markdown_by_id_for_analysis(pid)
-            print(
-                f'ℹ️ Expanded arXiv markdown for {pid}:', 'Success' if content else 'Failed')
-            if not content:
-                return None
-            expanded[pid] = content
-        return expanded
-
-    def _run_fetch() -> Optional[dict[str, str]]:
-        try:
-            return asyncio.run(_fetch_markdowns())
-        except Exception as exc:
-            print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
-            return None
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        expanded_markdown = _run_fetch()
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            expanded_markdown = executor.submit(_run_fetch).result()
-
-    if not expanded_markdown:
-        return MARKDOWN_EXPAND_ERROR
-
-    def replace(match: re.Match) -> str:
-        pid = match.group(1).strip()
-        return expanded_markdown.get(pid, MARKDOWN_EXPAND_ERROR)
-
-    expanded_text = MARKDOWN_PATTERN.sub(replace, text)
-    if MARKDOWN_EXPAND_ERROR in expanded_text:
-        return MARKDOWN_EXPAND_ERROR
-    return expanded_text
-
-
-
-async def handle_llm_input(
-    input_data: str,
-    streaming: bool = False,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with optional streaming support"""
-    if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    else:
-        try:
-            text = send_sync(
-                session_id,
-                input_data,
-                get_system_instruction(),
-                gemini_token=gemini_token,
-            )
-
-            if text:
-                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-        except Exception as e:
-            print(f'Error in handle_llm_input: {e}')
-            return [{"text": f'Error: {str(e)}', "kind": "text"}]
-
-
-async def handle_llm_input_stream(
-    input_data: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with streaming support using chat.send_message_stream"""
-    try:
-        for chunk in send(
-            session_id,
-            input_data,
-            get_system_instruction(),
-            gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
-        ):
-            if chunk:
-                yield chunk
-        yield ''
-    except Exception as e:
-        print(f'❌ Error in handle_llm_input_stream: {e}')
-        yield f'Error: {str(e)}'
-
-
-async def process_text_sync(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-) -> list:
-    return await handle_llm_input(
-        input_text,
-        streaming=False,
-        session_id=session_id,
-        gemini_token=gemini_token,
-    )
-
-
-
-def iter_text_stream(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
-
-
-class UnifiedAgent:
-    """Unified Agent for arXiv and PubMed."""
+# --8<-- [start:ArxivAgent]
+class IICAgent:
+    """arXiv Agent."""
 
     async def invoke(self, context: RequestContext):
         (
@@ -862,14 +171,14 @@ class UnifiedAgent:
             session_id,
             gemini_token,
         ) = parse_request(context)
-
         if input_data is not None:
-            # Data requests are not supported in unified agent yet
-            yield [{"data": {"error": "Data requests are not supported in unified agent"}, "kind": "data"}]
+            # Data requests are always non-streaming
+            result = await process_data_sync(input_data)
+            yield result
             return
-
         if input_text is not None:
             if is_streaming:
+                # Use streaming mode for text requests when client requests it
                 async for chunk in iter_text_stream(
                     input_text,
                     session_id,
@@ -877,6 +186,7 @@ class UnifiedAgent:
                 ):
                     yield chunk
             else:
+                # Use non-streaming mode for text requests when client doesn't request streaming
                 result = await process_text_sync(
                     input_text,
                     session_id,
@@ -884,17 +194,20 @@ class UnifiedAgent:
                 )
                 yield result
             return
-
         error_result = [
             {"data": {"error": "No valid input data found"}, "kind": "data"}]
         yield error_result
+# --8<-- [end:ArxivAgent]
 
 
-class UnifiedAgentExecutor(AgentExecutor):
-    """Unified AgentExecutor."""
+# --8<-- [start:ArxivAgentExecutor_init]
+class IICAgentExecutor(AgentExecutor):
+    """II-commons AgentExecutor."""
 
     def __init__(self):
-        self.agent = UnifiedAgent()
+        self.agent = IICAgent()
+    # --8<-- [end:ArxivAgentExecutor_init]
+    # --8<-- [start:ArxivAgentExecutor_execute]
 
     async def execute(
         self,
@@ -907,26 +220,21 @@ class UnifiedAgentExecutor(AgentExecutor):
         context_id = context.context_id
         stream_message_id = str(uuid4())
         accumulated_text = ""
-
         async for chunk in self.agent.invoke(context):
             if isinstance(chunk, list):
+                # Non-streaming payload (data or text packaged in list form)
                 buffered_payload = chunk
                 continue
-
             if chunk is None:
                 continue
-
             chunk_text = chunk if isinstance(chunk, str) else str(chunk)
             if not chunk_text:
                 continue
-
             if task_id is None:
                 raise ValueError('Streaming execution requires a task_id')
             if context_id is None:
                 raise ValueError('Streaming execution requires a context_id')
-
             streamed = True
-
             accumulated_text += chunk_text
             message = Message(
                 role=Role.agent,
@@ -947,7 +255,6 @@ class UnifiedAgentExecutor(AgentExecutor):
             )
             await event_queue.enqueue_event(event)
             await asyncio.sleep(0)
-
         if streamed:
             final_message = None
             if accumulated_text:
@@ -968,10 +275,8 @@ class UnifiedAgentExecutor(AgentExecutor):
             )
             await event_queue.enqueue_event(final_event)
             return
-
         if buffered_payload is None:
             return
-
         text_segments = []
         for entry in buffered_payload:
             if isinstance(entry, dict):
@@ -990,20 +295,153 @@ class UnifiedAgentExecutor(AgentExecutor):
 
         combined_text = ''.join(text_segments)
         if not combined_text and buffered_payload:
+            # Preserve previous behaviour of returning at least an empty message
             combined_text = ''
-
         part = Part(root=TextPart(kind='text', text=combined_text))
         message = new_agent_parts_message([part])
         await event_queue.enqueue_event(message)
+    # --8<-- [end:ArxivAgentExecutor_execute]
+    # --8<-- [start:ArxivAgentExecutor_cancel]
 
     async def cancel(
         self, context: RequestContext, event_queue: EventQueue
     ) -> None:
         raise Exception('cancel not supported')
+    # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
+async def handle_llm_input(
+    input_data: str,
+    streaming: bool = False,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    if streaming:
+        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
+    else:
+        # Use chat.send_message for non-streaming mode
+        try:
+            # print('🤖 SYNC Debug =================================', response)
+            text = send_sync(
+                session_id,
+                input_data,
+                get_system_instruction(),
+                gemini_token=gemini_token,
+            )
+
+            if text:
+                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
+            # Note: tool call results are embedded in response.history; keep simple text for now
+            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+        except Exception as e:
+            print(f'Error in handle_llm_input: {e}')
+            return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    try:
+        # Stream text chunks from the LLM
+        for chunk in send(
+            session_id,
+            input_data,
+            get_system_instruction(),
+            gemini_token=gemini_token,
+            template_expender=expand_markdown_placeholders,
+        ):
+            # print('🤖 STREAM Debug ==================================', chunk)
+            if chunk:
+                yield chunk
+        # Send empty string to signal completion
+        yield ''
+    except Exception as e:
+        print(f'❌ Error in handle_llm_input_stream: {e}')
+        yield f'Error: {str(e)}'
+
+
+async def handle_data_input(input_data: dict):
+    method = input_data.get('method')
+    if not method:
+        return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
+    params = input_data.get('params', {})
+    if not isinstance(params, dict):
+        return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
+    try:
+        match method:
+            case 'query_arxiv_papers':
+                topic = params.get('topic', '').strip()
+                if not topic:
+                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                try:
+                    max_results = int(params.get('max_results', MAX_RESULTS))
+                except (ValueError, TypeError):
+                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+                # Make sure your function accepts this
+                result = await query_arxiv(topic, max_results=max_results)
+                return [{"data": {"papers": result}, "kind": "data"}]
+            case 'query_pubmed_articles':
+                topic = params.get("topic", "").strip()
+                if not topic:
+                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                try:
+                    max_results = int(params.get("max_results", MAX_RESULTS))
+                except (ValueError, TypeError):
+                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+                result = await query_pubmed(topic, max_results=max_results)
+                return [{"data": {"articles": result}, "kind": "data"}]
+            case 'get_document_meta':
+                document_id = params.get('id', '').strip()
+                if not document_id:
+                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                result = await get_meta_by_id(document_id)
+                return [{
+                    "data": {"metadata": result} if result else {"error": f"Document not found: {document_id}"},
+                    "kind": "data"
+                }]
+            case 'get_document_markdown':
+                document_id = params.get('id', '').strip()
+                if not document_id:
+                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                result = await fetch_markdown_by_id_for_analysis(document_id)
+                return [{
+                    "data": {"markdown": result} if result else {"error": f"Document not found: {document_id}"},
+                    "kind": "data"
+                }]
+        return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
+    except Exception as e:
+        return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
+
+
+async def process_text_sync(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+) -> list:
+    return await handle_llm_input(
+        input_text,
+        streaming=False,
+        session_id=session_id,
+        gemini_token=gemini_token,
+    )
+
+
+async def process_data_sync(input_data) -> list:
+    return await handle_data_input(input_data)
+
+
+def iter_text_stream(
+    input_text: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
 
 
 async def fetch_markdown_by_id_for_analysis(id: str):
@@ -1059,9 +497,63 @@ async def fetch_markdown_by_id_for_view(id: str):
     return f'MARKDOWN: {id}' if res else None
 
 
+def expand_markdown_placeholders(text: str) -> str:
+    """Expand arXiv/pubmed markdown placeholders in the text.
 
+    To access the original content, use the `fetch_arxiv_markdown_by_id_for_analysis` or `fetch_pubmed_markdown_by_id_for_analysis` func.
 
+    MARKDOWN: [string: unified_article_id] --> expands to the actual markdown content.
 
+    Example:
+        Expand r".*MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
+        To the actual markdown content of the corresponding paper.
+    """
+    if 'MARKDOWN:' not in text:
+        return text
+    matches = list(MARKDOWN_PATTERN.finditer(text))
+    if not matches:
+        return text
+    # Preserve order without duplicates
+    placeholder_ids: list[str] = []
+    for match in matches:
+        pid = match.group(1).strip()
+        if pid and pid not in placeholder_ids:
+            placeholder_ids.append(pid)
+
+    async def _fetch_markdowns() -> Optional[dict[str, str]]:
+        expanded: dict[str, str] = {}
+        for pid in placeholder_ids:
+            content = await fetch_markdown_by_id_for_analysis(pid)
+            print(
+                f'ℹ️ Expanded arXiv markdown for {pid}:', 'Success' if content else 'Failed')
+            if not content:
+                return None
+            expanded[pid] = content
+        return expanded
+
+    def _run_fetch() -> Optional[dict[str, str]]:
+        try:
+            return asyncio.run(_fetch_markdowns())
+        except Exception as exc:
+            print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
+            return None
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        expanded_markdown = _run_fetch()
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            expanded_markdown = executor.submit(_run_fetch).result()
+    if not expanded_markdown:
+        return MARKDOWN_EXPAND_ERROR
+
+    def replace(match: re.Match) -> str:
+        pid = match.group(1).strip()
+        return expanded_markdown.get(pid, MARKDOWN_EXPAND_ERROR)
+    expanded_text = MARKDOWN_PATTERN.sub(replace, text)
+    if MARKDOWN_EXPAND_ERROR in expanded_text:
+        return MARKDOWN_EXPAND_ERROR
+    return expanded_text
 
 
 async def get_meta_by_id(identifier: str) -> dict:
@@ -1100,19 +592,14 @@ async def get_markdown_by_id(
 
 
 register_tool(query_arxiv_tool)
+register_tool(query_pubmed_tool)
 register_tool(get_meta_by_id)
 register_tool(fetch_markdown_by_id_for_view)
 register_tool(fetch_markdown_by_id_for_analysis)
-register_tool(query_pubmed_tool)
-
-
-
-
-
 
 __all__ = [
     'get_meta_by_id',
     'get_knowledge_cutoff_date',
     'get_markdown_by_id',
-    'UnifiedAgentExecutor',
+    'IICAgentExecutor',
 ]

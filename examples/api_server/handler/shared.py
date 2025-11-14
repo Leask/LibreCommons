@@ -13,7 +13,7 @@ CACHE_VERSION = "1.0.7"
 MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10
-
+MAX_RESULTS = 20
 
 
 IdentifierSource = Literal['arxiv', 'pubmed']

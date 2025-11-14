@@ -13,7 +13,7 @@ from typing import Literal, Optional, Union
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, unaccent, normalize_identifier,
     template_upsert_query_cache, template_get_query_cache, parse_identifier,
-    get_public_base_url,
+    get_public_base_url, MAX_RESULTS,
 )
 
 from .handler import (
@@ -51,7 +51,6 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
 DEFAULT_RESULTS = 10
-MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
 
@@ -1099,40 +1098,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     return final_results
 
 
-async def handle_data_input(input_data: dict):
-    method = input_data.get("method")
-    if not method:
-        return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
-    params = input_data.get("params", {})
-    if not isinstance(params, dict):
-        return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
-    try:
-        if method == "query_pubmed_articles":
-            topic = params.get("topic", "").strip()
-            if not topic:
-                return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
-            try:
-                max_results = int(params.get("max_results", MAX_RESULTS))
-            except (ValueError, TypeError):
-                return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-            result = await query_pubmed(topic, max_results=max_results)
-            return [{"data": {"articles": result}, "kind": "data"}]
-        if method == "get_pubmed_article_meta":
-            identifier = params.get("identifier", "").strip()
-            if not identifier:
-                return [{"data": {"error": "Missing required field in params: identifier"}, "kind": "data"}]
-            id_type = params.get("identifier_type", "pmid")
-            result = await get_article_info_by_id(identifier, id_type=id_type)
-            return [{"data": {"article_metadata": result} if result else {"error": f"Article not found: {identifier}"}, "kind": "data"}]
-        if method == "get_pubmed_article_markdown":
-            article_id = params.get("article_id", "").strip()
-            if not article_id:
-                return [{"data": {"error": "Missing required field in params: article_id"}, "kind": "data"}]
-            result = await fetch_pubmed_markdown_by_id_for_analysis(article_id)
-            return [{"data": {"paper_markdown": result} if result else {"error": f"Article not found: {article_id}"}, "kind": "data"}]
-        return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
-    except Exception as exc:
-        return [{"data": {"error": f"Execution failed: {str(exc)}"}, "kind": "data"}]
 
 
 async def query_pubmed_tool(

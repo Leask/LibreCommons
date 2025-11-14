@@ -14,6 +14,7 @@ from .shared import (
     MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
     download, parse_identifier, get_public_base_url,
     template_get_query_cache, template_upsert_query_cache,
+    MAX_RESULTS,
 )
 
 from .handler import (
@@ -46,7 +47,6 @@ REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
 CACHE_VERSION = '3.3.1'
 DEFAULT_RESULTS = 10
-MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
 
@@ -795,51 +795,6 @@ async def get_arxiv_markdown_content(
 
 
 
-
-
-async def handle_data_input(input_data: dict):
-    method = input_data.get('method')
-    if not method:
-        return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
-    params = input_data.get('params', {})
-    if not isinstance(params, dict):
-        return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
-    try:
-        if method == 'query_arxiv_papers':
-            topic = params.get('topic', '').strip()
-            if not topic:
-                return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
-            try:
-                max_results = int(params.get('max_results', MAX_RESULTS))
-            except (ValueError, TypeError):
-                return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-            # Make sure your function accepts this
-            result = await query_arxiv(topic, max_results=max_results)
-            return [{"data": {"papers": result}, "kind": "data"}]
-        elif method == 'get_arxiv_paper_meta':
-            paper_id = params.get('paper_id', '').strip()
-            if not paper_id:
-                return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
-            result = await get_arxiv_paper_info_by_id(paper_id)
-            return [{
-                "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
-                "kind": "data"
-            }]
-        elif method == 'get_arxiv_paper_markdown':
-            paper_id = params.get('paper_id', '').strip()
-            paper_hash = params.get('paper_hash', '').strip()
-            id = paper_id or paper_hash
-            if not id:
-                return [{"data": {"error": "Missing required field in params: paper_id or paper_hash"}, "kind": "data"}]
-            result = await fetch_arxiv_markdown_by_id_for_analysis(id)
-            return [{
-                "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {id}"},
-                "kind": "data"
-            }]
-        else:
-            return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
-    except Exception as e:
-        return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
 async def query_arxiv_tool(
