@@ -1,11 +1,10 @@
 import asyncio
 import calendar
-import concurrent.futures
 import json
 import re
 
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
-from datetime import date, datetime
+from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional, Union
