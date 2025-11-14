@@ -4,30 +4,16 @@ import json
 import os
 import re
 
-from .agent import send, send_sync
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
-from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.events import EventQueue
-from a2a.utils.message import new_agent_parts_message
-from datetime import date, datetime
+from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
-from typing import Literal, Optional, Union
-from uuid import uuid4
+from typing import Optional, Union
 
 from .shared import (
-    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, parse_request, unaccent,
-    url_exists, download, parse_identifier, get_public_base_url
-)
-
-from a2a.types import (
-    Message,
-    Part,
-    Role,
-    TaskState,
-    TaskStatus,
-    TaskStatusUpdateEvent,
-    TextPart,
+    MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
+    download, parse_identifier, get_public_base_url,
+    template_get_query_cache, template_upsert_query_cache,
 )
 
 from .handler import (
@@ -63,8 +49,6 @@ DEFAULT_RESULTS = 10
 MAX_RESULTS = 20
 RERANK_FACTOR = 1.3
 
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9._-]+)')
-_MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
 def template_filter(
@@ -237,22 +221,7 @@ def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
     return sql, ()
 
 
-def template_upsert_query_cache(query: any, result: any) -> tuple:
-    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
-        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
-    return sql, (pack_query_key(query), json.dumps(result))
-
-
-def template_get_query_cache(query: any) -> tuple:
-    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
-    return sql, (pack_query_key(query),)
-
-
-def pack_query_key(query: any) -> str:
-    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query).strip().lower()}"
-
-
-def get_knowledge_cutoff_date() -> Optional[str]:
+def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
     """Return the latest publication month available in ts_arxiv as a YYYY-MM string."""
     sql = "SELECT MAX(pub_date_year_month) AS cutoff FROM ts_arxiv"
     result = execute_query(sql, ())
@@ -402,7 +371,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
     }
 
 
-async def get_paper_info_by_id(
+async def get_arxiv_paper_info_by_id(
     ids: Union[list[str], list[int], tuple[str], tuple[int], str, int]
 ):
     multiple = isinstance(ids, (list, tuple))
@@ -712,7 +681,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         m_res_intermediate = m_res_intermediate[:min(
             MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
-        papers_res = await get_paper_info_by_id([
+        papers_res = await get_arxiv_paper_info_by_id([
             row['id'] for row in m_res_intermediate
         ])
         papers_map = {row['id']: row for row in papers_res}
@@ -798,7 +767,7 @@ async def check_arxiv_paper_cache(hash: str) -> str:
 async def get_arxiv_markdown_content(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
-    meta = await get_paper_info_by_id(identifier)
+    meta = await get_arxiv_paper_info_by_id(identifier)
     if not meta:
         return None, None
     hash_val = meta.get('hash')
@@ -822,109 +791,10 @@ async def get_arxiv_markdown_content(
     ])
 
 
-async def fetch_arxiv_markdown_by_id_for_analysis(id: str):
-    """Fetch markdown for a given arXiv paper.
-
-    Note:
-        When users only need to view Markdown without analysis, DO NOT use this tool, using `fetch_arxiv_markdown_by_paper_id_or_hash_for_view` to obtain a placeholder and let subsequent post-processing expand the placeholder into the original Markdown text, simply return the placeholder in these cases.
-        ONLY use this tool when you need to analyze the Markdown content.
-
-    Args:
-        paper_id_or_hash: The arXiv identifier or internal hash that locates the
-            stored markdown.
-
-    Returns:
-        The markdown content for the paper.
-    """
-    _, markdown = await get_arxiv_markdown_content(id, force_fetch=True)
-    return markdown
 
 
-async def fetch_arxiv_markdown_by_id_for_view(id: str):
-    """Fetch markdown placeholder for a given arXiv paper.
-
-    Note:
-        When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases. Notify the user that the article content cannot be retrieved when this function returns None.
-
-    Args:
-        paper_id_or_hash: The arXiv identifier or internal hash that locates the
-            stored markdown.
-
-    Returns:
-        The markdown content placeholder for the paper.
-    """
-    res = await get_paper_info_by_id(id)
-    return f'MARKDOWN: {id}' if res else None
 
 
-def expand_markdown_placeholders(text: str) -> str:
-    """Expand arXiv markdown placeholders in the text.
-
-    To access the original content, use the `fetch_arxiv_markdown_by_id_for_analysis` func.
-    MARKDOWN: [string] --> expands to the actual markdown content.
-
-    Example:
-        r".*MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
-        r".*[paper_markdown].*"
-    """
-    if 'MARKDOWN:' not in text:
-        return text
-
-    matches = list(MARKDOWN_PATTERN.finditer(text))
-    if not matches:
-        return text
-
-    # Preserve order without duplicates
-    placeholder_ids: list[str] = []
-    for match in matches:
-        pid = match.group(1).strip()
-        if pid and pid not in placeholder_ids:
-            placeholder_ids.append(pid)
-
-    async def _fetch_markdown(id: str) -> Optional[str]:
-        try:
-            return await (id)
-        except Exception as exc:
-            print(f'⚠️ Failed to fetch ARXIV markdown for {id}: {exc}')
-            return None
-
-    async def _fetch_all() -> Optional[dict[str, str]]:
-        expanded: dict[str, str] = {}
-        for pid in placeholder_ids:
-            content = await _fetch_markdown(pid)
-            print(
-                f'ℹ️ Expanded arXiv markdown for {pid}:', 'Success' if content else 'Failed')
-            if not content:
-                return None
-            expanded[pid] = content
-        return expanded
-
-    def _run_fetch() -> Optional[dict[str, str]]:
-        try:
-            return asyncio.run(_fetch_all())
-        except Exception as exc:
-            print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
-            return None
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        expanded_markdown = _run_fetch()
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            expanded_markdown = executor.submit(_run_fetch).result()
-
-    if not expanded_markdown:
-        return _MARKDOWN_EXPAND_ERROR
-
-    def replace(match: re.Match) -> str:
-        pid = match.group(1).strip()
-        return expanded_markdown.get(pid, _MARKDOWN_EXPAND_ERROR)
-
-    expanded_text = MARKDOWN_PATTERN.sub(replace, text)
-    if _MARKDOWN_EXPAND_ERROR in expanded_text:
-        return _MARKDOWN_EXPAND_ERROR
-    return expanded_text
 
 
 async def handle_data_input(input_data: dict):
@@ -950,7 +820,7 @@ async def handle_data_input(input_data: dict):
             paper_id = params.get('paper_id', '').strip()
             if not paper_id:
                 return [{"data": {"error": "Missing required field in params: paper_id"}, "kind": "data"}]
-            result = await get_arxiv_meta_by_paper_id_or_hash(paper_id)
+            result = await get_arxiv_paper_info_by_id(paper_id)
             return [{
                 "data": {"paper_metadata": result} if result else {"error": f"Paper not found: {paper_id}"},
                 "kind": "data"
@@ -961,7 +831,7 @@ async def handle_data_input(input_data: dict):
             id = paper_id or paper_hash
             if not id:
                 return [{"data": {"error": "Missing required field in params: paper_id or paper_hash"}, "kind": "data"}]
-            result = await fetch_arxiv_markdown_by_paper_id_or_hash_for_view(id)
+            result = await fetch_arxiv_markdown_by_id_for_analysis(id)
             return [{
                 "data": {"paper_markdown": result} if result else {"error": f"Paper not found: {id}"},
                 "kind": "data"
@@ -970,267 +840,6 @@ async def handle_data_input(input_data: dict):
             return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as e:
         return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
-
-
-async def handle_llm_input(
-    input_data: str,
-    streaming: bool = False,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with optional streaming support
-
-    Args:
-        input_data: Input prompt
-        streaming: If True, use streaming mode. If False, use non-streaming mode.
-        session_id: Session ID for maintaining conversation history
-
-    Returns:
-        If streaming=False: List of response messages
-        If streaming=True: AsyncGenerator yielding streaming chunks
-    """
-    if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    else:
-        # Use chat.send_message for non-streaming mode
-        try:
-            # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(
-                session_id,
-                input_data,
-                get_system_instruction(),
-                gemini_token=gemini_token,
-            )
-
-            if text:
-                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-
-            # Note: tool call results are embedded in response.history; keep simple text for now
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-        except Exception as e:
-            print(f'Error in handle_llm_input: {e}')
-            return [{"text": f'Error: {str(e)}', "kind": "text"}]
-
-
-async def handle_llm_input_stream(
-    input_data: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Handle LLM input with streaming support using chat.send_message_stream"""
-    try:
-        # Stream text chunks from the LLM
-        for chunk in send(
-            session_id,
-            input_data,
-            get_system_instruction(),
-            gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
-        ):
-            # print('🤖 STREAM Debug ==================================', chunk)
-            if chunk:
-                yield chunk
-        # Send empty string to signal completion
-        yield ''
-    except Exception as e:
-        print(f'❌ Error in handle_llm_input_stream: {e}')
-        yield f'Error: {str(e)}'
-
-
-async def process_text_sync(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-) -> list:
-    """Process text input in non-streaming mode and return list payload."""
-    return await handle_llm_input(
-        input_text,
-        streaming=False,
-        session_id=session_id,
-        gemini_token=gemini_token,
-    )
-
-
-async def process_data_sync(input_data) -> list:
-    """Process data input in non-streaming mode and return list payload."""
-    return await handle_data_input(input_data)
-
-
-def iter_text_stream(
-    input_text: str,
-    session_id: Optional[str] = None,
-    *,
-    gemini_token: Optional[str] = None,
-):
-    """Return async iterator over streaming chunks for text input."""
-    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
-
-
-# --8<-- [start:ArxivAgent]
-class ArxivAgent:
-    """arXiv Agent."""
-
-    async def invoke(self, context: RequestContext):
-        (
-            input_text,
-            input_data,
-            is_streaming,
-            session_id,
-            gemini_token,
-        ) = parse_request(context)
-
-        if input_data is not None:
-            # Data requests are always non-streaming
-            result = await process_data_sync(input_data)
-            yield result
-            return
-
-        if input_text is not None:
-            if is_streaming:
-                # Use streaming mode for text requests when client requests it
-                async for chunk in iter_text_stream(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                ):
-                    yield chunk
-            else:
-                # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(
-                    input_text,
-                    session_id,
-                    gemini_token=gemini_token,
-                )
-                yield result
-            return
-
-        error_result = [
-            {"data": {"error": "No valid input data found"}, "kind": "data"}]
-        yield error_result
-# --8<-- [end:ArxivAgent]
-
-
-# --8<-- [start:ArxivAgentExecutor_init]
-class ArxivAgentExecutor(AgentExecutor):
-    """arXiv AgentExecutor."""
-
-    def __init__(self):
-        self.agent = ArxivAgent()
-
-    # --8<-- [end:ArxivAgentExecutor_init]
-    # --8<-- [start:ArxivAgentExecutor_execute]
-    async def execute(
-        self,
-        context: RequestContext,
-        event_queue: EventQueue,
-    ) -> None:
-        streamed = False
-        buffered_payload = None
-        task_id = context.task_id
-        context_id = context.context_id
-        stream_message_id = str(uuid4())
-        accumulated_text = ""
-
-        async for chunk in self.agent.invoke(context):
-            if isinstance(chunk, list):
-                # Non-streaming payload (data or text packaged in list form)
-                buffered_payload = chunk
-                continue
-
-            if chunk is None:
-                continue
-
-            chunk_text = chunk if isinstance(chunk, str) else str(chunk)
-            if not chunk_text:
-                continue
-
-            if task_id is None:
-                raise ValueError('Streaming execution requires a task_id')
-            if context_id is None:
-                raise ValueError('Streaming execution requires a context_id')
-
-            streamed = True
-
-            accumulated_text += chunk_text
-            message = Message(
-                role=Role.agent,
-                message_id=stream_message_id,
-                parts=[TextPart(text=chunk_text)],
-                task_id=task_id,
-                context_id=context_id,
-            )
-            status = TaskStatus(
-                state=TaskState.working,
-                message=message,
-            )
-            event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=status,
-                final=False,
-            )
-            await event_queue.enqueue_event(event)
-            await asyncio.sleep(0)
-
-        if streamed:
-            final_message = None
-            if accumulated_text:
-                final_message = Message(
-                    role=Role.agent,
-                    message_id=stream_message_id,
-                    parts=[TextPart(text=accumulated_text)],
-                    task_id=task_id,
-                    context_id=context_id,
-                )
-            final_status = TaskStatus(
-                state=TaskState.completed, message=final_message)
-            final_event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=final_status,
-                final=True,
-            )
-            await event_queue.enqueue_event(final_event)
-            return
-
-        if buffered_payload is None:
-            return
-
-        text_segments = []
-        for entry in buffered_payload:
-            if isinstance(entry, dict):
-                text_value = entry.get('text')
-                if text_value:
-                    text_segments.append(text_value)
-                    continue
-                data_value = entry.get('data')
-                if data_value is not None:
-                    text_segments.append(json.dumps(data_value))
-                    continue
-            elif isinstance(entry, str):
-                text_segments.append(entry)
-            else:
-                text_segments.append(str(entry))
-
-        combined_text = ''.join(text_segments)
-        if not combined_text and buffered_payload:
-            # Preserve previous behaviour of returning at least an empty message
-            combined_text = ''
-
-        part = Part(root=TextPart(kind='text', text=combined_text))
-        message = new_agent_parts_message([part])
-        await event_queue.enqueue_event(message)
-    # --8<-- [end:ArxivAgentExecutor_execute]
-
-    # --8<-- [start:ArxivAgentExecutor_cancel]
-    async def cancel(
-        self, context: RequestContext, event_queue: EventQueue
-    ) -> None:
-        raise Exception('cancel not supported')
-    # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
 async def query_arxiv_tool(

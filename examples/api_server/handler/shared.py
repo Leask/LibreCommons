@@ -1,35 +1,49 @@
 import os
 import re
 import unicodedata
-from collections.abc import Mapping
-from typing import Literal
-
 import httpx
+import json
 
+from uuid import UUID
+from collections.abc import Mapping
+from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
-from fastapi import UploadFile
 
-from . import models
-
-# Shared constants
+CACHE_VERSION = "1.0.7"
 MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10
 
-# Image table name used across handlers
-IMAGE_TABLE_NAME = "is_pd12m"
 
 
 IdentifierSource = Literal['arxiv', 'pubmed']
-IdentifierType = Literal[
-    'id',
-    'hash',
-    'paper_id',
-    'uuid',
-    'pmid',
-    'pmcid',
-    'doi',
-]
+IdentifierType = Literal['id', 'hash', 'paper_id', 'pmid', 'pmcid', 'doi']
+
+
+def template_upsert_query_cache(query: any, result: any) -> tuple:
+    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
+        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
+    return sql, (pack_query_key(query), json.dumps(result))
+
+
+def template_get_query_cache(query: any) -> tuple:
+    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
+    return sql, (pack_query_key(query),)
+
+
+def normalize_identifier(
+        source: IdentifierSource,
+        id_type: IdentifierType,
+        id_value: str
+) -> Union[str, int]:
+    if id_type == 'id':
+        return int(id_value)
+    if (id_type == 'hash' and source == 'arxiv') \
+        or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
+        return str(id_value).strip()
+    if id_type == 'hash' and source == 'pubmed':
+        return UUID(str(id_value))
+    raise ValueError(f"Unsupported id_type: {id_type}")
 
 
 def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType, str]:
@@ -47,14 +61,18 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
     if source == 'arxiv':
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
-        valid_types = ['id', 'pmid', 'pmcid', 'uuid', 'doi']
+        valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
         raise ValueError(
             f'Unsupported identifier type {id_type!r} for source {source!r}'
         )
-    return source, id_type, value
+    return source, id_type, normalize_identifier(source, id_type, value)
+
+
+def pack_query_key(query: any) -> str:
+    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query, sort_keys=True).strip().lower()}"
 
 
 def unaccent(text: str) -> str:
@@ -172,7 +190,7 @@ __all__ = [
     "MAX_DISTANCE",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",
-    "IMAGE_TABLE_NAME",
+    "MARKDOWN_EXPAND_ERROR",
     "parse_identifier",
     "is_valid_uuid",
     "parse_request",
