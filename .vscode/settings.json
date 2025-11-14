@@ -6,7 +6,7 @@
         "editor.formatOnSave": false,
         "editor.defaultFormatter": null,
         "editor.codeActionsOnSave": {
-            "source.organizeImports": false
+            "source.organizeImports": "never"
         }
     },
     "python-envs.defaultEnvManager": "ms-python.python:system"

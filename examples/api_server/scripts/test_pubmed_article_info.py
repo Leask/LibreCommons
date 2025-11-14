@@ -16,12 +16,12 @@ load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from handler._pubmed import get_article_info_by_id  # noqa: E402
+from handler._pubmed import get_pubmed_article_info_by_id  # noqa: E402
 
 
 async def main() -> None:
     article_id = "6142212"
-    info = await get_article_info_by_id(article_id, id_type="article_id")
+    info = await get_pubmed_article_info_by_id(article_id)
     if info is None:
         print(f"No article found for article_id={article_id}")
         return
