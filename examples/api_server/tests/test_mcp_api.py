@@ -114,7 +114,7 @@ async def test_mcp_pubmed_query(api_server):
         },
     }
     result = await _invoke_mcp_tool(
-        api_server, "API_PUBMED_MCP_SERVER_PORT", "query_pubmed", arguments
+        api_server, "API_MCP_SERVER_PORT", "query_pubmed", arguments
     )
     if result.isError:
         message = _extract_message(result)

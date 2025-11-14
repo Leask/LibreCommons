@@ -69,14 +69,14 @@ def _get_agent_card(api_server, port_key: str) -> dict:
 def test_arxiv_a2a_agent_card(api_server):
     api_server.reset_log_cursor()
     card = _get_agent_card(api_server, "API_A2A_SERVER_PORT")
-    assert "Arxiv" in card["name"]
+    assert "arxiv" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
 
 
 def test_pubmed_a2a_agent_card(api_server):
     api_server.reset_log_cursor()
-    card = _get_agent_card(api_server, "API_PUBMED_A2A_SERVER_PORT")
-    assert "PubMed" in card["name"]
+    card = _get_agent_card(api_server, "API_A2A_SERVER_PORT")
+    assert "pubmed" in (card.get("description") or "").lower() or "pubmed" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
 
 
@@ -97,7 +97,7 @@ def test_pubmed_a2a_message_send(api_server):
     api_server.reset_log_cursor()
     response = _post_a2a_message(
         api_server,
-        "API_PUBMED_A2A_SERVER_PORT",
+        "API_A2A_SERVER_PORT",
         "Any new findings about GLP-1 receptor agonists?",
     )
     result = response.get("result")
