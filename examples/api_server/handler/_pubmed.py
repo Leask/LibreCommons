@@ -502,6 +502,7 @@ async def get_pubmed_article_info_by_id(
         id_type = "id"
     else:
         _, id_type, _ = parse_identifier(ids[0])
+    ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
     res = execute_query(sql, values)
     for r in res:
@@ -624,11 +625,6 @@ async def get_pubmed_markdown_content(identifier: str) -> tuple[Optional[str], O
     sections = fetch_pubmed_body_sections(article_id)
     markdown = build_pubmed_markdown(meta, sections)
     return None, markdown
-
-
-
-
-
 
 
 class QueryConfigurationPubMed(BaseModel):
@@ -1093,7 +1089,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         final_results = [ensure_identifier(row.copy())
                          for row in final_results]
     return final_results
-
 
 
 

@@ -259,9 +259,8 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
 
 def assert_id(id: str) -> str:
     id = str(id)
-    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
-        raise ValueError(
-            f"ID must be a valid ID (https://info.arxiv.org/help/arxiv_identifier.html): {id}")
+    if re.match(r'^[a-zA-Z0-9\.\-\_\:]*$', id) is None:
+        raise ValueError(f"Invalid document id: {id}")
     return id
 
 
@@ -380,6 +379,7 @@ async def get_arxiv_paper_info_by_id(
         id_type = "id"
     else:
         _, id_type, _ = parse_identifier(ids[0])
+    ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_arxiv_paper_info(ids, id_type)
     res = execute_query(sql, values)
     org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
@@ -786,12 +786,6 @@ async def get_arxiv_markdown_content(
         f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
         f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
     ])
-
-
-
-
-
-
 
 
 async def query_arxiv_tool(

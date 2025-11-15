@@ -19,7 +19,6 @@ from ._arxiv import (
     get_arxiv_knowledge_cutoff_date,
     get_arxiv_markdown_content,
     query_arxiv_tool,
-    pack_arxiv_meta,
     query_arxiv,
 )
 
@@ -28,7 +27,6 @@ from ._pubmed import (
     get_pubmed_knowledge_cutoff_date,
     get_pubmed_markdown_content,
     query_pubmed_tool,
-    pack_pubmed_meta,
     query_pubmed,
 )
 
@@ -558,13 +556,11 @@ def expand_markdown_placeholders(text: str) -> str:
 
 
 async def get_meta_by_id(identifier: str) -> dict:
-    source, id_type, value = parse_identifier(identifier)
+    source, _, _ = parse_identifier(identifier)
     if source == 'arxiv':
-        raw = await get_arxiv_paper_info_by_id(value, id_type=id_type)
-        record = pack_arxiv_meta(raw) if raw else None
+        record = await get_arxiv_paper_info_by_id(identifier)
     elif source == 'pubmed':
-        raw = await get_pubmed_article_info_by_id(value, id_type)
-        record = pack_pubmed_meta(raw) if raw else None
+        record = await get_pubmed_article_info_by_id(identifier)
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
