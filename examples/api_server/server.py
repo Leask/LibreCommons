@@ -761,6 +761,7 @@ app.add_middleware(
         '/query',
         '/api/messages',
         '/api/query',
+        '/sitemaps',
     ],
     allowed_methods={"POST"},
     env_override="GEMINI_BYPASS_FASTAPI_PATHS",

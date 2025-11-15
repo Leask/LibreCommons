@@ -354,53 +354,36 @@ def apply_base_url(request: Request, absolute_url: str) -> str:
     return f"{base}{path}{query}"
 
 
-def _arxiv_md_url_builder(request: Request, value: str) -> list[str]:
-    target_url = str(request.url_for("get_arxiv_md", id_or_hash=value))
-    return [apply_base_url(request, target_url)]
-
-
-def _pubmed_md_url_builder(request: Request, value: str) -> list[str]:
-    target_url = str(request.url_for("get_pubmed_md", article_id=value))
-    return [apply_base_url(request, target_url)]
-
-
-def _arxiv_paper_url_builder(request: Request, value: str) -> list[str]:
+def pubmed_url_builder(request: Request, value: str) -> list[str]:
     base = get_base_url(request)
-    return [f"{base}/paper/{value}"]
+    return [f"{base}/documents/{value}"]
+
+
+def arxiv_url_builder(request: Request, value: str) -> list[str]:
+    base = get_base_url(request)
+    return [f"{base}/documents/{value}"]
 
 
 DATASETS: dict[str, SitemapDataset] = {
-    "arxiv-md": SitemapDataset(
+    "arxiv": SitemapDataset(
         key="arxiv",
-        table="ts_arxiv",
-        id_column="ts_arxiv.id",
-        value_select="ts_arxiv.hash AS value",
-        allowed_chars=frozenset("0123456789"),
-        url_builder=_arxiv_md_url_builder,
-        value_alias="value",
-        order_expression="ts_arxiv.id",
-        base_filters=("ts_arxiv.ready = TRUE",),
-        lastmod_expression="ts_arxiv.updated_at",
-    ),
-    "arxiv-paper": SitemapDataset(
-        key="arxiv-paper",
         table="ts_arxiv",
         id_column="ts_arxiv.id",
         value_select="ts_arxiv.paper_id AS value",
         allowed_chars=frozenset("0123456789"),
-        url_builder=_arxiv_paper_url_builder,
+        url_builder=arxiv_url_builder,
         value_alias="value",
         order_expression="ts_arxiv.id",
         base_filters=("ts_arxiv.ready = TRUE",),
         lastmod_expression="ts_arxiv.updated_at",
     ),
-    "pubmed-md": SitemapDataset(
-        key="pubmed-md",
+    "pubmed": SitemapDataset(
+        key="pubmed",
         table="pubmed.ts_pubmed_articles",
         id_column="pubmed.ts_pubmed_articles.article_id",
         value_select="(pubmed.ts_pubmed_articles.article_uuid::text) AS value",
         allowed_chars=frozenset("0123456789"),
-        url_builder=_pubmed_md_url_builder,
+        url_builder=pubmed_url_builder,
         value_alias="value",
         order_expression="pubmed.ts_pubmed_articles.article_id",
         base_filters=("pubmed.ts_pubmed_articles.ready = TRUE",),
