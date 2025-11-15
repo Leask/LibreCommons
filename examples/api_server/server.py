@@ -840,7 +840,7 @@ async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""
     if normalized_prefix and values_for_prefix and not truncated:
         url_entries: list[SitemapUrlEntry] = []
         for item in values_for_prefix:
-            for url in dataset_cfg.url_builder(request, item.value):
+            for url in dataset_cfg.url_builder(request, dataset_cfg.key, item.value):
                 url_entries.append(SitemapUrlEntry(
                     loc=url, lastmod=item.lastmod))
         xml = build_urlset(url_entries)
@@ -895,7 +895,7 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
         raise HTTPException(status_code=404, detail="No URLs for prefix.")
     url_entries: list[SitemapUrlEntry] = []
     for item in values:
-        for url in dataset_cfg.url_builder(request, item.value):
+        for url in dataset_cfg.url_builder(request, dataset_cfg.key, item.value):
             url_entries.append(SitemapUrlEntry(loc=url, lastmod=item.lastmod))
     xml = build_urlset(url_entries)
     return Response(content=xml, media_type="application/xml")

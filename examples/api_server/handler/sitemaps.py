@@ -115,7 +115,7 @@ class SitemapDataset:
     id_column: str  # e.g. "ts_arxiv.id"
     value_select: str  # e.g. "ts_arxiv.hash AS value"
     allowed_chars: frozenset[str]
-    url_builder: Callable[[Request, str], list[str]]
+    url_builder: Callable[[Request, str], str, list[str]]
     value_alias: str = "value"
     order_expression: str | None = None
     base_filters: tuple[str, ...] = ()
@@ -354,14 +354,9 @@ def apply_base_url(request: Request, absolute_url: str) -> str:
     return f"{base}{path}{query}"
 
 
-def pubmed_url_builder(request: Request, value: str) -> list[str]:
+def document_url_builder(request: Request, source: str, value: str) -> list[str]:
     base = get_base_url(request)
-    return [f"{base}/documents/{value}"]
-
-
-def arxiv_url_builder(request: Request, value: str) -> list[str]:
-    base = get_base_url(request)
-    return [f"{base}/documents/{value}"]
+    return [f"{base}/documents/{source}:hash:{value}"]
 
 
 DATASETS: dict[str, SitemapDataset] = {
@@ -369,9 +364,9 @@ DATASETS: dict[str, SitemapDataset] = {
         key="arxiv",
         table="ts_arxiv",
         id_column="ts_arxiv.id",
-        value_select="ts_arxiv.paper_id AS value",
+        value_select="ts_arxiv.hash AS value",
         allowed_chars=frozenset("0123456789"),
-        url_builder=arxiv_url_builder,
+        url_builder=document_url_builder,
         value_alias="value",
         order_expression="ts_arxiv.id",
         base_filters=("ts_arxiv.ready = TRUE",),
@@ -383,7 +378,7 @@ DATASETS: dict[str, SitemapDataset] = {
         id_column="pubmed.ts_pubmed_articles.article_id",
         value_select="(pubmed.ts_pubmed_articles.article_uuid::text) AS value",
         allowed_chars=frozenset("0123456789"),
-        url_builder=pubmed_url_builder,
+        url_builder=document_url_builder,
         value_alias="value",
         order_expression="pubmed.ts_pubmed_articles.article_id",
         base_filters=("pubmed.ts_pubmed_articles.ready = TRUE",),
