@@ -157,6 +157,8 @@ def api_server() -> Iterator[APIServerHandle]:
     log_fd, log_path_str = tempfile.mkstemp(prefix="api-server-", suffix=".log")
     os.close(log_fd)
     log_path = Path(log_path_str)
+
+    print("\n[SETUP] Starting API server process...")
     with log_path.open("w", encoding="utf-8") as stdout_file:
         proc = subprocess.Popen(
             ["python3", str(SERVER_ENTRYPOINT)],
@@ -172,17 +174,16 @@ def api_server() -> Iterator[APIServerHandle]:
 
     handle = APIServerHandle(proc, env, log_path, pgid)
     try:
-        _wait_for_port(handle.port, timeout=90, proc=proc, log_path=log_path)
-        for key in (
-            "API_MCP_SERVER_PORT",
-            "API_PUBMED_MCP_SERVER_PORT",
-            "API_A2A_SERVER_PORT",
-            "API_PUBMED_A2A_SERVER_PORT",
-        ):
-            try:
-                _wait_for_port(int(env[key]), timeout=60, proc=proc, log_path=log_path)
-            except Exception:
-                pass
+        ports_to_wait = {
+            "Main API": handle.port,
+            "MCP": int(env["API_MCP_SERVER_PORT"]),
+            "A2A": int(env["API_A2A_SERVER_PORT"]),
+        }
+        for name, port in ports_to_wait.items():
+            print(f"[SETUP] Waiting for {name} port ({port})...")
+            _wait_for_port(port, timeout=60, proc=proc, log_path=log_path)
+            print(f"[SETUP] {name} port is ready!")
+
     except RuntimeError as exc:
         _terminate_process_tree(proc, signal.SIGTERM, pgid)
         try:
@@ -193,10 +194,12 @@ def api_server() -> Iterator[APIServerHandle]:
             proc.wait(timeout=10)
         pytest.skip(f"API server failed to start: {exc}")
 
+    print("[SETUP] Server startup complete. Starting tests...")
     handle.reset_log_cursor()
 
     yield handle
 
+    print("\n[TEARDOWN] Shutting down API server...")
     _terminate_process_tree(proc, signal.SIGTERM, handle.process_group_id)
     try:
         proc.wait(timeout=20)
@@ -204,6 +207,7 @@ def api_server() -> Iterator[APIServerHandle]:
         _terminate_process_tree(proc, signal.SIGKILL, handle.process_group_id)
         proc.kill()
         proc.wait(timeout=10)
+    print("[TEARDOWN] Server shut down complete.")
 
 def pytest_addoption(parser):
     parser.addoption(
@@ -228,17 +232,17 @@ def pytest_runtest_setup(item):
 def pytest_runtest_logreport(report):
     if report.when == "call":
         commands = COMMANDS_BY_TEST.pop(report.nodeid, [])
+        # Print detailed logs for the test first, if any
         for cmd in commands:
-            print(f"[HTTPIE] {cmd}")
-        if report.passed:
-            print(f"[TEST PASS] {report.nodeid}")
-        elif report.failed:
-            print(f"[TEST FAIL] {report.nodeid}")
+            print(f"  [HTTPIE] {cmd}")
+        # Then print the final, single-line status
+        outcome = report.outcome.upper()
+        print(f"{report.nodeid} ... {outcome}")
     elif report.when == "setup" and report.skipped:
         reason = ""
         if report.longrepr is not None:
             reason = str(report.longrepr)
-        print(f"[TEST SKIP] {report.nodeid} {reason}")
+        print(f"{report.nodeid} ... SKIPPED {reason}")
 
 
 def pytest_configure(config):

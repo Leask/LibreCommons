@@ -767,7 +767,7 @@ async def get_arxiv_markdown_content(
     meta = await get_arxiv_paper_info_by_id(identifier)
     if not meta:
         return None, None
-    hash_val = meta.get('hash')
+    hash_val = meta.get('extended', {}).get('hash', '')
     try:
         url = await check_arxiv_paper_cache(hash_val)
         if url:
