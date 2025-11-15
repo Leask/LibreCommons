@@ -345,7 +345,7 @@ class AuthManager:
             )
             return RedirectResponse(url=f"{self.settings.auth_url}?{params}", status_code=302)
 
-        @router.get("/auth/me")
+        @router.get("/api/auth/me")
         async def me(request: Request) -> JSONResponse:
             user = self._require_user(request)
             return JSONResponse(
@@ -358,12 +358,12 @@ class AuthManager:
                 }
             )
 
-        @router.post("/auth/logout")
+        @router.post("/api/auth/logout")
         async def logout(request: Request) -> JSONResponse:
             self._clear_auth_payload(request)
             return JSONResponse({"status": "ok"})
 
-        @router.get("/auth/callback")
+        @router.get("/api/auth/callback")
         async def callback(request: Request, code: Optional[str] = None, state: Optional[str] = None, error: Optional[str] = None) -> JSONResponse:
             if error:
                 raise HTTPException(
@@ -492,7 +492,7 @@ class AuthManager:
                 "record": record,
             })
 
-        @router.post("/auth/refresh")
+        @router.post("/api/auth/refresh")
         async def refresh(request: Request) -> JSONResponse:
             tokens = await self.refresh_tokens_if_needed(request, force=True)
             return JSONResponse(
