@@ -288,6 +288,7 @@ def test_sitemap_arxiv_index(api_server):
     text = response.text
     assert "<sitemapindex" in text
     assert "sitemaps/arxiv-md/index.xml?prefix=" in text
+    assert "prefix=0" not in text
 
 
 def test_sitemap_arxiv_urls(api_server):

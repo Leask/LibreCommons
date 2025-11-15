@@ -136,7 +136,7 @@ class SitemapDataset:
 
 
 def _has_invalid_leading_zero(prefix: str) -> bool:
-    return len(prefix) > 1 and prefix.startswith("0")
+    return bool(prefix) and prefix.startswith("0")
 
 
 async def dataset_exact_lastmod(dataset: SitemapDataset, prefix: str) -> tuple[bool, datetime | date | None]:
