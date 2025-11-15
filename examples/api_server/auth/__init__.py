@@ -71,7 +71,7 @@ class AuthSettings:
             client_id = "auth-disabled"
 
         redirect_uri = os.getenv(
-            "REDIRECT_URI", "http://localhost:8080/api/auth/callback").strip()
+            "REDIRECT_URI", "http://localhost:8081/api/auth/callback").strip()
 
         auth_base = os.getenv(
             "AUTH_BASE", "https://auth-alpha.ii.inc/hydra").rstrip("/")
@@ -324,7 +324,7 @@ class AuthManager:
     def _register_routes(self) -> None:
         router = self.router
 
-        @router.get("/auth/login")
+        @router.get("/api/auth/login")
         async def login(request: Request) -> RedirectResponse:
             state = self.oauth_client.make_state()
             code_verifier, code_challenge = self.oauth_client.make_pkce_pair()
@@ -459,7 +459,7 @@ class AuthManager:
                 request.session.pop(SESSION_STATE_KEY, None)
                 request.session.pop(SESSION_CODE_VERIFIER_KEY, None)
 
-        @router.post("/auth/api-keys")
+        @router.post("/api/auth/api-keys")
         async def create_api_key(request: Request) -> JSONResponse:
             user = self._require_user(request)
             result = await create_api_key_for_user(
@@ -471,7 +471,7 @@ class AuthManager:
                 "record": result["record"],
             })
 
-        @router.get("/auth/api-keys")
+        @router.get("/api/auth/api-keys")
         async def list_api_keys(request: Request) -> JSONResponse:
             user = self._require_user(request)
             data = await list_api_keys_for_user(user["sub"])
@@ -480,7 +480,7 @@ class AuthManager:
                 **data,
             })
 
-        @router.delete("/auth/api-keys/{key_id}")
+        @router.delete("/api/auth/api-keys/{key_id}")
         async def delete_api_key(key_id: str, request: Request) -> JSONResponse:
             user = self._require_user(request)
             record = await revoke_api_key_for_user(user["sub"], key_id)
