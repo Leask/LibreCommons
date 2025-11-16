@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional, Dict, Any
 from .db import execute_query
+from .shared import is_valid_uuid
 
 
 class Session:
@@ -179,6 +180,8 @@ def get_session(session_id: str) -> Optional[Session]:
     Returns:
         Session object or None if not found
     """
+    if not is_valid_uuid(session_id):
+        return None
     # Ensure tables exist
     _ensure_session_table()
     sql = """
