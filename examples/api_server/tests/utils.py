@@ -99,7 +99,6 @@ async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, argument
         url,
         timeout=15,
         sse_read_timeout=20,
-        headers={MCP_SESSION_ID: manual_session_id},
     ) as (read_stream, write_stream, get_session_id):
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
