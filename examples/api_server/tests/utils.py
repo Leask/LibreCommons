@@ -78,6 +78,23 @@ async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, argument
     # Manually generate a standard UUID for the session ID
     manual_session_id = str(uuid.uuid4())
 
+    # Log the command before connection to ensure it's printed even on failure
+    preview_payload = {
+        "jsonrpc": "2.0",
+        "id": str(uuid.uuid4()),
+        "method": "tools/call",
+        "params": {
+            "name": tool_keyword,
+            "arguments": arguments,
+        },
+    }
+    headers = {
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+        MCP_SESSION_ID: manual_session_id,
+    }
+    log_httpie_command("POST", url, headers=headers, json_body=preview_payload)
+
     async with streamablehttp_client(
         url,
         timeout=15,
@@ -90,24 +107,6 @@ async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, argument
             tool = next((t for t in tools.tools if tool_keyword in t.name), None)
             assert tool is not None, f"Tool containing '{tool_keyword}' not found."
             
-            # Use the manually generated session_id for logging
-            session_id = manual_session_id
-            
-            preview_payload = {
-                "jsonrpc": "2.0",
-                "id": str(uuid.uuid4()),
-                "method": "tools/call",
-                "params": {
-                    "name": tool.name,
-                    "arguments": arguments,
-                },
-            }
-            headers = {
-                "Accept": "application/json, text/event-stream",
-                "Content-Type": "application/json",
-                MCP_SESSION_ID: session_id,
-            }
-            log_httpie_command("POST", url, headers=headers, json_body=preview_payload)
             result = await session.call_tool(
                 tool.name,
                 arguments,

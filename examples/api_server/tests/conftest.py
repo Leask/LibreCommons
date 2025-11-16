@@ -19,6 +19,8 @@ SERVER_ENTRYPOINT = PROJECT_ROOT / "server.py"
 dotenv_path = PROJECT_ROOT / ".env"
 load_dotenv(dotenv_path=dotenv_path)
 REAL_API_PORT = os.getenv("API_SERVER_PORT", "8080")
+REAL_MCP_PORT = os.getenv("API_MCP_SERVER_PORT", "8082")
+REAL_A2A_PORT = os.getenv("API_A2A_SERVER_PORT", "8083")
 
 TERMINAL_REPORTER = None
 FULL_REFRESH = False
@@ -42,7 +44,18 @@ def log_httpie_command(
     # Replace the random test port with the real .env port
     try:
         test_port_str = str(url.split(":", 2)[2].split("/")[0])
-        display_url = url.replace(f":{test_port_str}", f":{REAL_API_PORT}")
+        
+        # Determine which real port to use based on the URL path
+        target_port = REAL_API_PORT
+        if "/mcp" in url:
+            target_port = REAL_MCP_PORT
+        else:
+            # Check if path is just '/' (A2A usually runs on root)
+            path_part = url.split(test_port_str, 1)[1]
+            if path_part == "" or path_part == "/":
+                target_port = REAL_A2A_PORT
+
+        display_url = url.replace(f":{test_port_str}", f":{target_port}")
     except IndexError:
         display_url = url  # Fallback if URL format is unexpected
 
