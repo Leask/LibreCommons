@@ -492,6 +492,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
 
 async def get_pubmed_article_info_by_id(
     ids: Union[list[str], list[int], tuple[str], tuple[int], str, int],
+    raw: bool = False
 ):
     multiple = isinstance(ids, (list, tuple))
     if not multiple:
@@ -502,7 +503,7 @@ async def get_pubmed_article_info_by_id(
         id_type = "id"
     else:
         _, id_type, _ = parse_identifier(ids[0])
-    ids = [parse_identifier(id)[2] for id in ids]
+        ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
     res = execute_query(sql, values)
     for r in res:
@@ -527,7 +528,8 @@ async def get_pubmed_article_info_by_id(
             value = r.get(field)
             if isinstance(value, date):
                 r[field] = value.isoformat()
-    res = [pack_pubmed_meta(r) for r in res]
+    if not raw:
+        res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
     return res
 
@@ -1013,9 +1015,9 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         enriched_results = enriched_results[: min(
             MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
-        articles_res = await get_article_info_by_ids([
+        articles_res = await get_pubmed_article_info_by_id([
             row["id"] for row in enriched_results
-        ])
+        ], raw=True)
         articles_map = {row["id"]: row for row in articles_res}
         for row in enriched_results:
             row.update(articles_map[row["id"]])

@@ -74,15 +74,25 @@ async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, argument
     token = gemini_token(api_server)
     port = int(api_server.env[port_key])
     url = f"http://127.0.0.1:{port}{MCP_PATH}?gemini_token={token}"
+
+    # Manually generate a standard UUID for the session ID
+    manual_session_id = str(uuid.uuid4())
+
     async with streamablehttp_client(
-        url, timeout=15, sse_read_timeout=20
+        url,
+        timeout=15,
+        sse_read_timeout=20,
+        headers={MCP_SESSION_ID: manual_session_id},
     ) as (read_stream, write_stream, get_session_id):
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
             tools = await session.list_tools()
             tool = next((t for t in tools.tools if tool_keyword in t.name), None)
             assert tool is not None, f"Tool containing '{tool_keyword}' not found."
-            session_id = get_session_id()
+            
+            # Use the manually generated session_id for logging
+            session_id = manual_session_id
+            
             preview_payload = {
                 "jsonrpc": "2.0",
                 "id": str(uuid.uuid4()),
@@ -95,9 +105,8 @@ async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, argument
             headers = {
                 "Accept": "application/json, text/event-stream",
                 "Content-Type": "application/json",
+                MCP_SESSION_ID: session_id,
             }
-            if session_id:
-                headers[MCP_SESSION_ID] = session_id
             log_httpie_command("POST", url, headers=headers, json_body=preview_payload)
             result = await session.call_tool(
                 tool.name,

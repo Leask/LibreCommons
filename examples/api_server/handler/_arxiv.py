@@ -1,5 +1,4 @@
 import asyncio
-import concurrent.futures
 import json
 import os
 import re
@@ -257,7 +256,7 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     return list(res.keys())
 
 
-def assert_id(id: str) -> str:
+def assert_id(id: Union[str, int]) -> str:
     id = str(id)
     if re.match(r'^[a-zA-Z0-9\.\-\_\:]*$', id) is None:
         raise ValueError(f"Invalid document id: {id}")
@@ -368,7 +367,8 @@ def pack_arxiv_meta(meta: dict) -> dict:
 
 
 async def get_arxiv_paper_info_by_id(
-    ids: Union[list[str], list[int], tuple[str], tuple[int], str, int]
+    ids: Union[list[str], list[int], tuple[str], tuple[int], str, int],
+    raw: bool = False
 ):
     multiple = isinstance(ids, (list, tuple))
     if not multiple:
@@ -379,7 +379,7 @@ async def get_arxiv_paper_info_by_id(
         id_type = "id"
     else:
         _, id_type, _ = parse_identifier(ids[0])
-    ids = [parse_identifier(id)[2] for id in ids]
+        ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_arxiv_paper_info(ids, id_type)
     res = execute_query(sql, values)
     org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
@@ -407,7 +407,8 @@ async def get_arxiv_paper_info_by_id(
             if o in org_nk_map:
                 mapped_orgs.append(org_nk_map[o])
         r['organizations'] = mapped_orgs
-    res = [pack_arxiv_meta(r) for r in res]
+    if not raw:
+        res = [pack_arxiv_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
     return res
 
@@ -680,7 +681,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print("> Enrich results...")
         papers_res = await get_arxiv_paper_info_by_id([
             row['id'] for row in m_res_intermediate
-        ])
+        ], raw=True)
         papers_map = {row['id']: row for row in papers_res}
         for row in m_res_intermediate:
             row.update(papers_map[row['id']])

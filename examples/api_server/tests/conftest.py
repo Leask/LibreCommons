@@ -10,9 +10,15 @@ from pathlib import Path
 from typing import Dict, Iterator
 
 import pytest
+from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SERVER_ENTRYPOINT = PROJECT_ROOT / "server.py"
+
+# Load .env file to get the real port for logging
+dotenv_path = PROJECT_ROOT / ".env"
+load_dotenv(dotenv_path=dotenv_path)
+REAL_API_PORT = os.getenv("API_SERVER_PORT", "8080")
 
 TERMINAL_REPORTER = None
 FULL_REFRESH = False
@@ -21,7 +27,7 @@ COMMANDS_BY_TEST: dict[str, list[str]] = {}
 
 
 def _escape_single_quotes(value: str) -> str:
-    return value.replace("'", "'\"'\"'")
+    return value.replace("'", r"'\\''")
 
 
 def log_httpie_command(
@@ -29,21 +35,43 @@ def log_httpie_command(
     url: str,
     *,
     headers: dict[str, str] | None = None,
+    params: dict[str, str] | None = None,
     json_body: dict | list | None = None,
 ) -> None:
-    parts = ["http", method.upper(), f"'{url}'"]
+    """Formats and prints a copy-pasteable httpie command."""
+    # Replace the random test port with the real .env port
+    try:
+        test_port_str = str(url.split(":", 2)[2].split("/")[0])
+        display_url = url.replace(f":{test_port_str}", f":{REAL_API_PORT}")
+    except IndexError:
+        display_url = url  # Fallback if URL format is unexpected
+
+    parts = []
+    if json_body is not None:
+        # Use echo and pipe for body
+        json_str = json.dumps(json_body, ensure_ascii=False)
+        escaped_json_str = _escape_single_quotes(json_str)
+        parts.append(f"echo '{escaped_json_str}' |")
+
+    parts.append("http")
+    parts.append(method.upper())
+    parts.append(f"'{display_url}'")
+
     if headers:
         for key, value in headers.items():
-            parts.append(f"{key}:{value}")
-    command = " ".join(parts)
-    if json_body is not None:
-        payload = json.dumps(json_body, ensure_ascii=False)
-        command += f" <<< '{_escape_single_quotes(payload)}'"
+            parts.append(f"'{key}:{value}'")
+
+    if params:
+        for key, value in params.items():
+            # Ensure values are strings for the command line
+            parts.append(f"{key}=='{value}'")
+
+    full_command = " ".join(parts)
     global TERMINAL_REPORTER, CURRENT_TEST_ID, COMMANDS_BY_TEST
     if CURRENT_TEST_ID is not None:
-        COMMANDS_BY_TEST.setdefault(CURRENT_TEST_ID, []).append(command)
+        COMMANDS_BY_TEST.setdefault(CURRENT_TEST_ID, []).append(full_command)
     else:
-        COMMANDS_BY_TEST.setdefault("__session__", []).append(command)
+        COMMANDS_BY_TEST.setdefault("__session__", []).append(full_command)
 
 
 def _parse_env_file(path: Path) -> Dict[str, str]:
@@ -230,18 +258,27 @@ def pytest_runtest_setup(item):
 
 
 def pytest_runtest_logreport(report):
-    if report.when == "call":
+    # Handle failures during setup phase (e.g., in fixtures)
+    if report.when == "setup" and report.failed:
         commands = COMMANDS_BY_TEST.pop(report.nodeid, [])
-        # Print detailed logs for the test first, if any
         for cmd in commands:
             print(f"  [HTTPIE] {cmd}")
-        # Then print the final, single-line status
+        print(f"{report.nodeid} ... ERROR")
+
+    # Handle the main execution phase of the test
+    elif report.when == "call":
+        commands = COMMANDS_BY_TEST.pop(report.nodeid, [])
+        for cmd in commands:
+            print(f"  [HTTPIE] {cmd}")
         outcome = report.outcome.upper()
         print(f"{report.nodeid} ... {outcome}")
+
+    # Handle skipped tests during setup
     elif report.when == "setup" and report.skipped:
         reason = ""
-        if report.longrepr is not None:
-            reason = str(report.longrepr)
+        if report.longrepr:
+            # Extract the skip reason message
+            reason = f"({report.longrepr.reprcrash.message})"
         print(f"{report.nodeid} ... SKIPPED {reason}")
 
 
