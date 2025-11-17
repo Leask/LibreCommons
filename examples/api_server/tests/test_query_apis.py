@@ -77,9 +77,9 @@ def arxiv_data(api_server):
     )
     assert response.status_code == 200, response.text
     data = response.json()
-    papers = data.get("papers") or []
-    if not papers:
-        pytest.skip("arXiv query returned no papers; cannot run downstream tests.")
+    documents = data.get("documents") or []
+    if not documents:
+        pytest.skip("arXiv query returned no documents; cannot run downstream tests.")
     return data
 
 
@@ -95,9 +95,9 @@ def pubmed_data(api_server):
     )
     assert response.status_code == 200, response.text
     data = response.json()
-    articles = data.get("articles") or []
-    if not articles:
-        pytest.skip("PubMed query returned no articles; cannot run downstream tests.")
+    documents = data.get("documents") or []
+    if not documents:
+        pytest.skip("PubMed query returned no documents; cannot run downstream tests.")
     return data
 
 @pytest.fixture
@@ -141,12 +141,26 @@ def _post_a2a_message(api_server, port_key: str, query_text: str) -> dict:
 # --- REST Query Tests ---
 
 def test_arxiv_query(arxiv_data):
-    assert "papers" in arxiv_data
-    assert len(arxiv_data["papers"]) > 0
+    documents = arxiv_data.get("documents") or []
+    assert documents, "arXiv response contained no documents."
+    first_paper = documents[0]
+    assert first_paper["id"].startswith("arxiv:")
+    assert isinstance(first_paper.get("url_source"), str)
+    assert isinstance(first_paper.get("url_markdown"), str)
+    extended = first_paper.get("extended") or {}
+    assert isinstance(extended, dict) and extended.get("hash")
+
 
 def test_pubmed_query(pubmed_data):
-    assert "articles" in pubmed_data
-    assert len(pubmed_data["articles"]) > 0
+    documents = pubmed_data.get("documents") or []
+    assert documents, "PubMed response contained no documents."
+    first_article = documents[0]
+    assert first_article["id"].startswith("pubmed:")
+    assert isinstance(first_article.get("url_source"), str)
+    assert isinstance(first_article.get("url_markdown"), str)
+    extended = first_article.get("extended") or {}
+    assert isinstance(extended, dict)
+    assert extended.get("pmid") or extended.get("pmcid")
 
 # --- MCP Query Tests ---
 
@@ -172,8 +186,8 @@ async def test_mcp_arxiv_query(api_server):
             pytest.skip(message or "Quota exceeded")
         pytest.fail(f"MCP tool returned error: {message or result.content}")
     structured = result.structuredContent or {}
-    papers = structured.get("papers")
-    assert isinstance(papers, list) and papers, "No papers returned from MCP arXiv query."
+    documents = structured.get("documents")
+    assert isinstance(documents, list) and documents, "No documents returned from MCP arXiv query."
     warnings = api_server.drain_warnings()
     assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
 
@@ -200,8 +214,8 @@ async def test_mcp_pubmed_query(api_server):
             pytest.skip(message or "Quota exceeded")
         pytest.fail(f"MCP tool returned error: {message or result.content}")
     structured = result.structuredContent or {}
-    articles = structured.get("articles")
-    assert isinstance(articles, list) and articles, "No articles returned from MCP PubMed query."
+    documents = structured.get("documents")
+    assert isinstance(documents, list) and documents, "No documents returned from MCP PubMed query."
     warnings = api_server.drain_warnings()
     assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
 

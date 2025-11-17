@@ -23,7 +23,7 @@ from handler._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPub
 from multiprocessing import Process
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from handler.session import (
@@ -331,15 +331,15 @@ class TextRequestArxiv(BaseModel):
                 "options": {
                     "refine_query": True,
                     "rerank": True,
-                    "refresh": False,
                     "title_bm25_weight": 0.2,
                     "abstract_bm25_weight": 0.1,
-                    "introduction_bm25_weight": 0.1,
                     "abstract_vector_weight": 0.2,
+                    "introduction_bm25_weight": 0.1,
                     "introduction_vector_weight": 0.2,
                     "reference_weight": 0.1,
                     "date_weight": 0.1,
                     "categories": ["cs.AI", "cs.LG"],
+                    "organizations": ["NVIDIA", "Google"],
                     "date_range_start": 198905,
                     "date_range_end": 198907,
                     "refresh": False
@@ -361,113 +361,91 @@ class TextRequestPubMed(BaseModel):
                 "options": {
                     "refine_query": True,
                     "rerank": True,
-                    "refresh": False,
                     "title_bm25_weight": 0.2,
                     "abstract_bm25_weight": 0.1,
-                    "introduction_bm25_weight": 0.1,
                     "abstract_vector_weight": 0.2,
+                    "introduction_bm25_weight": 0.1,
                     "introduction_vector_weight": 0.2,
-                    "reference_weight": 0.1,
                     "date_weight": 0.1,
                     "categories": ["Diabetes", "Metabolism"],
-                    "date_range_start": 201901,
-                    "date_range_end": 202412,
+                    "journal": ["The Lancet"],
+                    "date_range_start": 20190101,
+                    "date_range_end": 20241231,
+                    "refresh": False,
                 },
             }
         }
     )
 
 
-class SearchWikiResultTextItem(BaseModel):
-    score: float
-    url: str
-    title: str
-    text: str
-
-
-class SearchArxivResultTextItem(BaseModel):
-    paper_id: str
-    submitter: List[str]
-    authors: List[str]
-    title: str
-    comments: str
-    journal_ref: str
+class SearchPaperResultItem(BaseModel):
+    id: str
     doi: str
-    report_no: str
-    versions: List[Union[str, Dict]]
-    url: str
-    license: str
-    abstract: str
-    categories: List[str]
-    citation_count: Union[int, None]
-    pub_date_year_month: int
-    introduction: str
-    hash: str
-    title_bm25_score: float
-    abstract_bm25_score: float
-    introduction_bm25_score: float
-    abstract_vector_distance: float
-    abstract_vector_similarity: float
-    introduction_vector_distance: float
-    introduction_vector_similarity: float
-    citation_score: float
-    date_score: float
-    fusion_score: float
-    rank_score: float
-
-
-class ArxivMetaItem(BaseModel):
-    id: int
-    paper_id: str
-    submitter: List[str]
-    authors: List[str]
     title: str
-    comments: str
-    journal_ref: str
-    doi: str
-    report_no: str
-    versions: List[Union[str, Dict]]
-    url: str
-    license: str
     abstract: str
-    categories: List[str]
-    citation_count: Union[int, None]
-    pub_date_year_month: int
     introduction: str
-    hash: str
+    authors: List[str]
+    organizations: List[str]
+    categories: List[str]
+    pub_date: Optional[str]
+    journal: str
+    license: str
+    reference_count: int
+    url_ii: str
+    url_source: str
+    url_markdown: str
+    extended: Dict[str, Any]
 
 
-class SearchWikiResultImageItem(BaseModel):
-    score: float
-    url: str
-    caption: str
-    processed_storage_id: str
-    aspect_ratio: float
-    exif: dict
-    source: List[str]
-    distance: float
-
-
-class SearchResp(BaseModel):
-    results: List[SearchWikiResultTextItem]
-    images: List[SearchWikiResultImageItem]
-
+class SearchDocumentsResp(BaseModel):
+    documents: List[SearchPaperResultItem]
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "results": [
+                "documents": [
                     {
-                        "score": 0.5678,
-                        "url": "http://example.com",
+                        "id": "doc:hash:000002a9e37b68f1fd6ed23d",
+                        "doi": "10.48550/arXiv.2209.XXXXX",
                         "title": "Example Title",
-                        "text": "Example text content related to the query."
-                    }
-                ],
-                "images": [
-                    {
-                        "score": 0.1234,
-                        "url": "http://example.com/image.jpg",
-                        "caption": "Example image caption."
+                        "abstract": "Example abstract describing the paper.",
+                        "introduction": "Example introduction text...",
+                        "authors": [
+                            "Example Author 1",
+                            "Example Author 2"
+                        ],
+                        "organizations": ["Example Lab"],
+                        "categories": ["cs.AI", "cs.LG"],
+                        "pub_date": "2024-05-00",
+                        "journal": "Example Journal",
+                        "license": "http://creativecommons.org/licenses/by/4.0/",
+                        "reference_count": 12,
+                        "url_ii": "https://commons.ii.inc/paper/2209.XXXXX",
+                        "url_source": "https://arxiv.org/abs/2209.XXXXX",
+                        "url_markdown": (
+                            "https://example/api/arxiv/markdown/"
+                            "000002a9e37b68f1fd6ed23d"
+                        ),
+                        "extended": {
+                            "_id": 123456,
+                            "hash": "000002a9e37b68f1fd6ed23d",
+                            "paper_id": "2209.XXXXX",
+                            "submitter": ["Example Submitter"],
+                            "report_no": "",
+                            "versions": ["v1", "v2"],
+                            "url_pdf": "https://arxiv.org/pdf/2209.XXXXX",
+                            "comments": "Example comments",
+                            "title_bm25_score": 0.42,
+                            "abstract_bm25_score": 0.55,
+                            "introduction_bm25_score": 0.37,
+                            "abstract_vector_distance": 0.12,
+                            "abstract_vector_similarity": 0.88,
+                            "introduction_vector_distance": 0.33,
+                            "introduction_vector_similarity": 0.67,
+                            "citation_score": 0.64,
+                            "date_score": 0.91,
+                            "fusion_score": 0.82,
+                            "rank_score": 0.8
+                        }
                     }
                 ]
             }
@@ -487,144 +465,6 @@ def _raise_quota_exception(exc: UsageLimitExceeded) -> None:
     raise HTTPException(status_code=429, detail=str(exc))
 
 
-class SearchRespArxiv(BaseModel):
-    papers: List[SearchArxivResultTextItem]
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "papers": [
-                    {
-                        "paper_id": "2209.XXXXX",
-                        "submitter": ["Example Submitter"],
-                        "authors": ["Example Author 1", "Example Author 2", "Example Author 3"],
-                        "title": "Example Title",
-                        "comments": "Example comments",
-                        "journal_ref": "",
-                        "doi": "",
-                        "report_no": "",
-                        "versions": ["v1", "v2"],
-                        "url": "https://arxiv.org/pdf/2209.XXXXX",
-                        "license": "http://creativecommons.org/licenses/by/4.0/",
-                        "abstract": "Example abstract",
-                        "categories": ["Example Category 1", "Example Category 2", "Example Category 3"],
-                        "citation_count": None,
-                        "introduction": "Example introduction",
-                        "hash": "000002a9e37b68f1fd6ed23ddf6d3ad07bd0d60722c094a6391fb2ba8a6fcf03",
-                        "title_bm25_score": 0.1234,
-                        "abstract_bm25_score": 0.5678,
-                        "introduction_bm25_score": 0.9876,
-                        "abstract_vector_distance": 0.1234,
-                        "abstract_vector_similarity": 0.5678,
-                        "introduction_vector_distance": 0.9876,
-                        "introduction_vector_similarity": 0.9876,
-                        "citation_score": 0.9876,
-                        "date_score": 0.9876,
-                        "fusion_score": 0.9876,
-                        "rank_score": 0.9876,
-                    }
-                ]
-            }
-        }
-    )
-
-
-class SearchPubMedResultItem(BaseModel):
-    id: str
-    pmid: Union[str, None] = None
-    pmcid: Union[str, None] = None
-    doi: Union[str, None] = None
-    hash: Union[str, None] = None
-    title: str
-    abstract: str
-    introduction: str
-    categories: List[str]
-    pub_date_year: int
-    citation_count: Union[int, None]
-    journal: Union[str, None] = None
-    authors: List[str] = []
-    article_id: Union[str, None] = None
-    url: Union[str, None] = None
-    cite_as_url: Union[str, None] = None
-    title_bm25_score: Union[float, None] = None
-    abstract_bm25_score: Union[float, None] = None
-    introduction_bm25_score: Union[float, None] = None
-    abstract_vector_distance: Union[float, None] = None
-    abstract_vector_similarity: Union[float, None] = None
-    introduction_vector_distance: Union[float, None] = None
-    introduction_vector_similarity: Union[float, None] = None
-    citation_score: Union[float, None] = None
-    date_score: Union[float, None] = None
-    fusion_score: Union[float, None] = None
-    rank_score: Union[float, None] = None
-
-
-class SearchRespPubMed(BaseModel):
-    articles: List[SearchPubMedResultItem]
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "articles": [
-                    {
-                        "id": "123456",
-                        "pmid": "12345678",
-                        "pmcid": "PMC1234567",
-                        "doi": "10.1000/example-doi",
-                        "hash": "9f9f8c0d2d7a4e7a8f4b9b88a1b2c3d4",
-                        "title": "Novel approaches to type 2 diabetes management",
-                        "abstract": "Example abstract text...",
-                        "introduction": "Example introduction text...",
-                        "categories": ["Diabetes", "Metabolism"],
-                        "pub_date_year": 2024,
-                        "citation_count": 12,
-                        "url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
-                        "cite_as_url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
-                        "title_bm25_score": 0.1234,
-                        "abstract_bm25_score": 0.5678,
-                        "introduction_bm25_score": 0.2345,
-                        "abstract_vector_distance": 0.3456,
-                        "abstract_vector_similarity": 0.6543,
-                        "introduction_vector_distance": 0.4567,
-                        "introduction_vector_similarity": 0.5432,
-                        "citation_score": 0.321,
-                        "date_score": 0.876,
-                        "fusion_score": 0.712,
-                        "rank_score": 0.701,
-                    }
-                ]
-            }
-        }
-    )
-
-
-class GetRespArxiv(BaseModel):
-    paper: ArxivMetaItem
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "paper": {
-                    "id": 123456,
-                    "paper_id": "2209.XXXXX",
-                    "submitter": ["Example Submitter"],
-                    "authors": ["Example Author 1", "Example Author 2", "Example Author 3"],
-                    "title": "Example Title",
-                    "comments": "Example comments",
-                    "journal_ref": "",
-                    "doi": "",
-                    "report_no": "",
-                    "versions": ["v1", "v2"],
-                    "url": "https://arxiv.org/pdf/2209.XXXXX",
-                    "license": "http://creativecommons.org/licenses/by/4.0/",
-                    "abstract": "Example abstract",
-                    "categories": ["Example Category 1", "Example Category 2", "Example Category 3"],
-                    "citation_count": None,
-                    "introduction": "Example introduction",
-                    "hash": "000002a9e37b68f1fd6ed23ddf6d3ad07bd0d60722c094a6391fb2ba8a6fcf03",
-                }
-            }
-        }
-    )
-
-
 class KnowledgeCutoffResponse(BaseModel):
     arxiv_cutoff_date: str
     pubmed_cutoff_date: str
@@ -642,42 +482,6 @@ class GetMarkdown(BaseModel):
     markdown: str
 
 
-class GetRespPubMed(BaseModel):
-    article: SearchPubMedResultItem
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "article": {
-                    "id": "123456",
-                    "pmid": "12345678",
-                    "pmcid": "PMC1234567",
-                    "doi": "10.1000/example-doi",
-                    "hash": "9f9f8c0d2d7a4e7a8f4b9b88a1b2c3d4",
-                    "title": "Novel approaches to type 2 diabetes management",
-                    "abstract": "Example abstract text...",
-                    "introduction": "Example introduction text...",
-                    "categories": ["Diabetes", "Metabolism"],
-                    "pub_date_year_month": 202403,
-                    "citation_count": 12,
-                    "url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
-                    "cite_as_url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
-                    "title_bm25_score": 0.1234,
-                    "abstract_bm25_score": 0.5678,
-                    "introduction_bm25_score": 0.2345,
-                    "abstract_vector_distance": 0.3456,
-                    "abstract_vector_similarity": 0.6543,
-                    "introduction_vector_distance": 0.4567,
-                    "introduction_vector_similarity": 0.5432,
-                    "citation_score": 0.321,
-                    "date_score": 0.876,
-                    "fusion_score": 0.712,
-                    "rank_score": 0.701,
-                }
-            }
-        }
-    )
-
-
 class ErrorResp(BaseModel):
     error: str
     message: str
@@ -685,27 +489,6 @@ class ErrorResp(BaseModel):
 
 class MetaResponse(BaseModel):
     paper: dict[str, Any]
-
-
-def _string_or_none(value: Any) -> Union[str, None]:
-    if value is None:
-        return None
-    return str(value)
-
-
-def _normalize_pubmed_article(article: dict) -> dict:
-    normalized = dict(article)
-    # Ensure identifier fields are strings for schema validation
-    normalized['id'] = str(article.get('id', ''))
-    normalized['pmid'] = _string_or_none(article.get('pmid'))
-    normalized['pmcid'] = _string_or_none(article.get('pmcid'))
-    normalized['doi'] = _string_or_none(article.get('doi'))
-    normalized['hash'] = _string_or_none(article.get('hash'))
-    normalized['url'] = _string_or_none(article.get('url'))
-    normalized['cite_as_url'] = _string_or_none(article.get('cite_as_url'))
-    categories = article.get('categories') or []
-    normalized['categories'] = [str(cat) for cat in categories]
-    return normalized
 
 
 def _resolve_auth_level(payload: dict) -> AuthLevel:
@@ -903,7 +686,7 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
 
 @app.post(
     "/api/query/arxiv",
-    response_model=SearchRespArxiv,
+    response_model=SearchDocumentsResp,
     tags=["query", "arxiv", "paper", "search", "topic"],
     operation_id="query_arxiv_papers",
 )
@@ -916,7 +699,7 @@ async def query_arxiv(
     Query arXiv papers by topic.
 
     Args:
-        request (TextRequestArxiv): The search request containing topic, max_results and options
+        request: The search request containing topic, max_results and options
 
     Returns:
         dict: Query results containing papers from arXiv
@@ -934,7 +717,11 @@ async def query_arxiv(
                     status_code=401, detail="Missing user identifier")
         else:
             user_sub = None
-        papers = await _query_arxiv(request.query, request.max_results, request.options)
+        papers = await _query_arxiv(
+            request.query,
+            request.max_results,
+            request.options,
+        )
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
             try:
                 await record_search_usage(
@@ -944,7 +731,7 @@ async def query_arxiv(
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
-        return {"papers": papers}
+        return {"documents": papers}
     except HTTPException:
         raise
     except Exception as e:
@@ -957,7 +744,7 @@ async def query_arxiv(
 
 @app.post(
     "/api/query/pubmed",
-    response_model=SearchRespPubMed,
+    response_model=SearchDocumentsResp,
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
 )
@@ -966,8 +753,18 @@ async def query_pubmed(
     auth_user: dict = Depends(
         auth_manager.auth_dependency({"api_key", "gemini_token"})),
 ):
-    """Query PubMed articles by topic."""
+    """
+    Query PubMed articles by topic.
 
+    Args:
+        request: The search request containing topic, max_results and options
+
+    Returns:
+        dict: Query results containing articles from PubMed
+
+    Raises:
+        HTTPException: If services are not initialized or search fails
+    """
     try:
         auth_level = _resolve_auth_level(auth_user)
 
@@ -980,8 +777,6 @@ async def query_pubmed(
             user_sub = None
 
         articles = await _query_pubmed(request.query, request.max_results, request.options)
-        normalized_articles = [_normalize_pubmed_article(
-            article) for article in articles]
 
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
             try:
@@ -993,7 +788,7 @@ async def query_pubmed(
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
 
-        return {"articles": normalized_articles}
+        return {"documents": articles}
 
     except HTTPException:
         raise
@@ -1155,7 +950,7 @@ mcp_app.add_api_route(
     "/query/arxiv",
     query_arxiv,
     methods=["POST"],
-    response_model=SearchRespArxiv,
+    response_model=SearchDocumentsResp,
     tags=["query", "arxiv", "paper", "search", "topic"],
     name="query_arxiv_papers",
 )
@@ -1163,7 +958,7 @@ mcp_app.add_api_route(
     "/query/pubmed",
     query_pubmed,
     methods=["POST"],
-    response_model=SearchRespPubMed,
+    response_model=SearchDocumentsResp,
     tags=["query", "pubmed", "article", "search", "topic"],
     name="query_pubmed_articles",
 )
