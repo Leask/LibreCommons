@@ -16,7 +16,7 @@ from .shared import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank,
+    rerank, pack_resp_for_agent,
 )
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
@@ -672,30 +672,6 @@ def pack_max_score(values):
     return f"{max(numeric_values):.4f}"
 
 
-def pack_resp_for_agent(res):
-    for i in range(len(res)):
-        item = res[i]
-        pmid = item.get("pmid")
-        pmcid = item.get("pmcid")
-        paper_id = pmid or pmcid or f"pubmed:{item['id']}"
-        agent_row = {
-            "article_id": item.get("id"),
-            "title": item.get("title"),
-            "paper_id": paper_id,
-            "authors": item.get("authors"),
-            "journal": item.get("journal"),
-            "url": item.get("url"),
-            "abstract": item.get("abstract"),
-            "categories": item.get("categories"),
-            "hash": item.get("hash"),
-            "pub_date": item.get("pub_date_first_day"),
-            "citation_count": item.get("citation_count"),
-        }
-        agent_row["cite_as_url"] = item.get("cite_as_url")
-        res[i] = agent_row
-    return res
-
-
 def normalize_date_range(date_range, *, is_start: bool) -> int:
     """
     Coerce a user-supplied date filter into a YYYYMMDD integer.
@@ -823,17 +799,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         "config": config.model_dump(),
     }
     del query_cache_key["config"]["refresh"]
-
-    def ensure_identifier(row: dict) -> dict:
-        if row.get("id"):
-            return row
-        for key in ("pmid", "pmcid", "doi", "hash"):
-            value = row.get(key)
-            if value:
-                row["id"] = value
-                break
-        return row
-
     if config.refresh:
         query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
@@ -842,13 +807,9 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         query_cache = execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
-            cache_payload = [ensure_identifier(dict(row)) for row in (
-                query_cache[0]["result"] or [])]
-            if debug:
-                print("[DEBUG] Cached payload:")
-                print(json.dumps(cache_payload, indent=2))
-            cached_copy = [row.copy() for row in cache_payload]
-            return pack_resp_for_agent([row.copy() for row in cached_copy]) if agent_request else cached_copy
+            return pack_resp_for_agent(
+                query_cache[0]['result'], pack_pubmed_meta
+            )
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
     raw_results = []
@@ -1066,31 +1027,18 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 row["url"]) >= 45 else row["url"]
             print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
         print("🔍 Update query cache for: ", query_cache_key)
-        cache_payload = [ensure_identifier(row.copy())
-                         for row in final_results]
         if debug:
             print("[DEBUG] Final results payload:")
             print(json.dumps(final_results, indent=2))
-            print("[DEBUG] Cache payload:")
-            print(json.dumps(cache_payload, indent=2))
-        # # Clean up, Avoid using internally generated AI data to train AI models.
-        # for row in final_results:
-        #     del row['id']
         cache_sql, cache_values = template_upsert_query_cache(
-            query_cache_key, cache_payload)
+            query_cache_key, final_results)
         try:
             execute_query(cache_sql, cache_values)
         except Exception as exc:
             print(f"Error: {exc}")
     else:
         final_results = []
-    if agent_request:
-        final_results = pack_resp_for_agent(
-            [ensure_identifier(row.copy()) for row in final_results])
-    else:
-        final_results = [ensure_identifier(row.copy())
-                         for row in final_results]
-    return final_results
+    return pack_resp_for_agent(final_results, pack_pubmed_meta)
 
 
 

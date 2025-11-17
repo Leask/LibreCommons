@@ -17,7 +17,7 @@ from .shared import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank,
+    rerank, pack_resp_for_agent,
 )
 
 ARXIV_TABLE_NAME = "ts_arxiv"
@@ -463,22 +463,6 @@ def fix_date_range(date_range) -> int:
     return int(date_range)
 
 
-def pack_resp_for_agent(res):
-    # agent_resp = '\n\n'.join([f"## {row['title']}\nAbstract: {row['abstract']}\nIntroduction: {row['introduction']}\nURL: {row['url']}" for row in m_res_final]) if m_res_final else 'No papers matched.'
-    # print(agent_resp)
-    # if agent_request:
-    #     return agent_resp
-    for i in range(len(res)):
-        row = {}
-        for key in res[i]:
-            if key in ['paper_id', 'authors', 'url', 'abstract', 'categories', 'hash', 'citation_count', 'organizations']:
-                row[key] = res[i][key]
-        row['url'] = f"https://commons.ii.inc/paper/{res[i]['paper_id']}"
-        row['cite_as_url'] = f"https://arxiv.org/abs/{res[i]['paper_id']}"
-        res[i] = row
-    return res
-
-
 async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
     print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
@@ -511,8 +495,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         query_cache = execute_query(cache_sql, cache_values)
         if query_cache:
             print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(query_cache[0]['result']) \
-                if agent_request else query_cache[0]['result']
+            return pack_resp_for_agent(
+                query_cache[0]['result'], pack_arxiv_meta
+            )
         else:
             print(f"🔍 Query cache miss: {query_cache_key}")
 
@@ -751,9 +736,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             print(f"Error: {e}")
     else:  # No text results from fusion
         m_res_final = []
-    if agent_request:
-        m_res_final = pack_resp_for_agent(m_res_final)
-    return m_res_final
+    return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
 
 
 async def check_arxiv_paper_cache(hash: str) -> str:

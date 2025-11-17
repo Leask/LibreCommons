@@ -347,6 +347,18 @@ def get_public_base_url() -> str:
     return base.rstrip('/')
 
 
+def pack_resp_for_agent(res, pack_func):
+    for i in range(len(res)):
+        row = pack_func(res[i])
+        for key in res[i]:
+            if key.endswith('_score') \
+                    or key.endswith('_distance') \
+                    or key.endswith('_similarity'):
+                row['extended'][key] = res[i][key]
+        res[i] = row
+    return res
+
+
 __all__ = [
     "ARXIV_QUERY_DIMENSION",
     "MAX_DISTANCE",
@@ -367,6 +379,7 @@ __all__ = [
     "download",
     "unaccent",
     "get_public_base_url",
+    "pack_resp_for_agent",
     "template_upsert_query_cache",
     "template_get_query_cache",
     "MAX_RESULTS",

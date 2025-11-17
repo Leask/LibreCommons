@@ -94,7 +94,7 @@ Template for arXiv papers:
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
 - Organizations: {{organizations}}
-- Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
+- Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{url_source}})
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
 - ID: {{id}} # The unified identifier of the paper.
@@ -105,7 +105,7 @@ Template for PubMed articles:
 {{summary}}
 - Authors: [{{author1}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author1.replace(' ', '+')}}), [{{author2}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author2.replace(' ', '+')}}), ...
 - Journal: {{Journal_1}}, {{Journal_2}}, {{Journal_3}}, ...
-- Cite as: [PMID {{pmid}}, PMCID {{pmcid}}, DOI {{doi}}]({{cite_as_url}}) # Please include available identifiers only.
+- Cite as: [PMID {{pmid}}, PMCID {{pmcid}}, DOI {{doi}}]({{url_source}}) # Please include available identifiers only.
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ...
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
