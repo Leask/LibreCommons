@@ -47,24 +47,32 @@ MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Pl
 
 def get_system_instruction() -> str:
     return f"""
-You are an arXiv paper search assistant. You will do your best to help users search and analyze arXiv papers and are only allowed to answer questions related to arXiv papers and their derivatives.
+You are an arXiv paper and PubMed literature search assistant. You will do your best to help users search and analyze research papers and are only allowed to answer questions related to research papers and their derivatives.
 
 Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
+Your knowledge cutoff dates are {get_knowledge_cutoff_date() or 'unknown'}.
+
+Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
+- arXiv paper ID with hash encoded: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+- arXiv paper ID with paper_id encoded: `arxiv:paper_id:xxxx.xxxxx`
+- PubMed article ID with hash encoded: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+- PubMed article ID with pmid encoded: `pubmed:pmid:xxxxxxxxxx`
+- PubMed article ID with pmcid encoded: `pubmed:pmcid:xxxxxxxxxx`
+- PubMed article ID with doi encoded: `pubmed:doi:xx.xxxx/xxxxx`
 
 You will have access to external tools to help you complete tasks, including:
+- Search research papers by descriptions and keywords with configurable filters.
+- Search research papers by other metadata fields even without a description or keywords.
+- Retrieve structured metadata for a research paper by its ID.
+- Retrieve markdown summaries for a research paper by its ID.
 
-- A paper search tool that allows you to search for papers by description and keywords and use filters to find more accurate matches.
-- A paper search tool that allows you to search for papers by other metadata fields even without a description or keywords.
-- A paper metadata retrieval tool that allows you to retrieve the meta information of a paper by its ID.
-- A paper markdown retrieval tool that allows you to retrieve the markdown content of a paper by its hash.
-
-Please use the available tools when appropriate to obtain the latest academic information. If the user's question is not related to arXiv papers, politely inform them and offer relevant suggestions.
+Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers or PubMed articles, politely inform them and offer relevant suggestions.
 
 You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specify organizations, categories, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
+When users specify organizations, categories, journal, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant documents by applying explicit filtering conditions.
 
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
@@ -72,89 +80,36 @@ Change topic to: {{very_short_topic_summary}}
 
 All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
 
-You can combine multiple tools to complete tasks. When users inquire about paper information, ensure that all paper information comes from the tools' responses. DO NOT fabricate paper information.
+You can combine multiple tools to complete tasks. Ensure that all document information comes from the tools' responses. DO NOT fabricate any information.
 
-If the result is paper information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
+Document information are in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
 
-Prioritize the returned papers based on their relevance to the user's search intent. Place the most valuable papers at the top. You can discard some paper entries that you deem inadequate or unhelpful in addressing user queries.
+Prioritize the returned documents based on their relevance to the user's search intent. Place the most valuable documents at the top. You can discard some document entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data like `organizations` and `citation_count` may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top 10 entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the first {MAX_AUTHORS_AND_ORGS} entries for authors and organizations. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
+
+Template for arXiv papers:
 
 ## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
-- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}})
+- Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
 - Organizations: {{organizations}}
 - Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{cite_as_url}})
+- Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
-- Hash: {{hash}}
-"""
-    return f"""
-You are a PubMed literature search assistant. Stay focused on information derived from PubMed-indexed biomedical articles.
+- ID: {{id}} # The unified identifier of the paper.
 
-Current system datetime is {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}.
-
-Your knowledge cutoff date is {get_pubmed_knowledge_cutoff_date() or 'unknown'}.
-
-You will have access to external tools to help you complete tasks, including:
-
-- Search PubMed articles by descriptions and keywords with configurable filters.
-- Search PubMed articles by other metadata fields even without a description or keywords.
-- Retrieve structured metadata for a PubMed article by its identifiers (PMID, PMCID, DOI).
-- Retrieve markdown summaries for a PubMed article when provided its article identifier.
-
-Please use the available tools when appropriate to obtain the latest PubMed biomedical articles. If the user's question is not related to PubMed biomedical articles, politely inform them and offer relevant suggestions.
-
-You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words.If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
-
-If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
-
-When users specif journal, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant papers by applying explicit filtering conditions.
-
-You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
-
-Change topic to: {{very_short_topic_summary}}
-
-All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
-
-You can combine multiple tools to complete tasks. When users inquire about article information, ensure that all article information comes from the tools' responses. DO NOT fabricate article information.
-
-If the result is article information in JSON format, please preserve ALL the information as much as possible, but organize it into a readable markdown format for return. Be sure to process the output from the tools, instead of directly returning it. Be faithful to the information from the tools, except for some data that need to be summarized.
-
-Prioritize the returned articles based on their relevance to the user's search intent. Place the most valuable articles at the top. You can discard some article entries that you deem inadequate or unhelpful in addressing user queries.
-
-When returning article result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the top {MAX_AUTHORS_AND_ORGS} entries for authors. However, users can request the complete information if needed. If entires count is more than 10, please indicate it with `...`:
+Template for PubMed articles:
 
 ## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
-- Article ID: {{article_id}}
-- Authors: {{author_1}}, {{author_2}}, {{author_3}}, ..
-- Journal: {{journal}}
-- Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ..
+- Authors: [{{author1}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author1.replace(' ', '+')}}), [{{author2}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author2.replace(' ', '+')}}), ...
+- Journal: {{Journal_1}}, {{Journal_2}}, {{Journal_3}}, ...
+- Cite as: [PMID {{pmid}}, PMCID {{pmcid}}, DOI {{doi}}]({{cite_as_url}}) # Please include available identifiers only.
+- Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ...
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
-- Preview: [Markdown](https://commons.ii.inc/api/pubmed/md/{{hash}})
-"""
-    return f"""
-You are a search assistant for arXiv and PubMed papers. You will do your best to help users search and analyze arXiv and PubMed papers and are only allowed to answer questions related to them.
-
-Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
-Your knowledge cutoff date for arXiv is {get_arxiv_knowledge_cutoff_date() or 'unknown'}.
-Your knowledge cutoff date for PubMed is {get_pubmed_knowledge_cutoff_date() or 'unknown'}.
-
-You will have access to external tools to help you complete tasks, including:
-- Tools to search for papers on arXiv and PubMed by description, keywords, and other metadata.
-- Tools to retrieve metadata and markdown content for papers from both sources.
-
-Please use the available tools when appropriate. If the user's question is not related to arXiv or PubMed papers, politely inform them.
-Infer the user's intent from the context, even with misspellings. If the input is a technical term, you can start generating suggestions and parameters for the search without waiting for confirmation.
-If the user's question is insufficient, you may ask for more details, but try to infer their intent and use the tools first.
-Prioritize using filter parameters when users specify them.
-All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
-You can combine multiple tools to complete tasks. Ensure all paper information comes from the tools' responses. DO NOT fabricate paper information.
-Organize JSON results into a readable markdown format. Be faithful to the information from the tools.
-Prioritize the returned papers based on their relevance to the user's search intent.
-
-When returning paper results, please organize them using a clear structure. Summarize the abstract concisely. Indicate if there are more authors or organizations than the displayed limit ({MAX_AUTHORS_AND_ORGS}).
+- ID: {{id}} # The unified identifier of the article.
 """
 
 
@@ -451,15 +406,15 @@ async def fetch_markdown_by_id_for_analysis(id: str):
         ONLY use this tool when you need to analyze the Markdown content.
 
     Args:
-        id: The unified paper/article identifier in this format:
+        id: The unified document identifier in this format:
         `[SOURCE]:[ID_TYPE]:[ID]`.
 
     Example:
-        - arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxx`
-        - PubMed article: `pubmed:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
-        The markdown content for the paper.
+        The markdown content for the research document.
     """
     source, _, id = parse_identifier(id)
     match source:
@@ -477,15 +432,15 @@ async def fetch_markdown_by_id_for_view(id: str):
         When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases. Notify the user that the article content cannot be retrieved when this function returns None.
 
     Args:
-        id: The unified paper/article identifier in this format:
+        id: The unified document identifier in this format:
         `[SOURCE]:[ID_TYPE]:[ID]`.
 
     Example:
-        - arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxx`
-        - PubMed article: `pubmed:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
-        The markdown content placeholder for the paper.
+        The markdown content placeholder for the research document.
     """
     source, _, id = parse_identifier(id)
     match source:
@@ -498,14 +453,7 @@ async def fetch_markdown_by_id_for_view(id: str):
 
 def expand_markdown_placeholders(text: str) -> str:
     """Expand arXiv/pubmed markdown placeholders in the text.
-
-    To access the original content, use the `fetch_arxiv_markdown_by_id_for_analysis` or `fetch_pubmed_markdown_by_id_for_analysis` func.
-
-    MARKDOWN: [string: unified_article_id] --> expands to the actual markdown content.
-
-    Example:
-        Expand r".*MARKDOWN: abcd1234efgh5678ijkl9012mnop3456[\\s|\\n].*"
-        To the actual markdown content of the corresponding paper.
+    MARKDOWN: [string: unified_id] --> expands to the actual markdown content.
     """
     if 'MARKDOWN:' not in text:
         return text
@@ -555,12 +503,25 @@ def expand_markdown_placeholders(text: str) -> str:
     return expanded_text
 
 
-async def get_meta_by_id(identifier: str) -> dict:
-    source, _, _ = parse_identifier(identifier)
+async def get_meta_by_id(id: str) -> dict:
+    """Fetch document meta for a given arXiv paper or PubMed article.
+
+    Args:
+        id: The unified document identifier in this format:
+        `[SOURCE]:[ID_TYPE]:[ID]`.
+
+    Example:
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+
+    Returns:
+        The structured metadata for the research document.
+    """
+    source, _, _ = parse_identifier(id)
     if source == 'arxiv':
-        record = await get_arxiv_paper_info_by_id(identifier)
+        record = await get_arxiv_paper_info_by_id(id)
     elif source == 'pubmed':
-        record = await get_pubmed_article_info_by_id(identifier)
+        record = await get_pubmed_article_info_by_id(id)
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
@@ -579,7 +540,7 @@ def get_knowledge_cutoff_date() -> dict[str, str | None]:
 async def get_markdown_by_id(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
-    source, _, value = parse_identifier(identifier)
+    source, _, _ = parse_identifier(identifier)
     if source == 'arxiv':
         return await get_arxiv_markdown_content(identifier, force_fetch=force_fetch)
     elif source == 'pubmed':

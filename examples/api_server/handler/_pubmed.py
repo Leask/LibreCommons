@@ -1108,7 +1108,7 @@ async def query_pubmed_tool(
         journal: Optional[list[str]] = None,
         date_range_start: int = MIN_DATE_RANGE,
         date_range_end: int = MAX_DATE_RANGE):
-    f"""
+    """
 Query PubMed articles by related `topic_descriptions` and `topic_keywords` or just filter by other conditions.
 
 This function will use embedding vector to match the `topic_descriptions`.
@@ -1119,7 +1119,7 @@ Generate a list of short `topic_descriptions` and `topic_keywords` based on user
 Args:
     - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["heart disease", "type 2 diabetes"]), maximum is 3.
     - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["heart", "diabetes"]), maximum is 3.
-    - max_results: Integer, maximum number of results to return (default: {DEFAULT_RESULTS}, max: {MAX_RESULTS}).
+    - max_results: Integer, maximum number of results to return (default: 10, max: 20).
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
     - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
@@ -1142,7 +1142,7 @@ Returns:
 Example 1:
     - topic_descriptions: ["heart disease", "type 2 diabetes"]
     - topic_keywords: ["heart", "diabetes"]
-    - max_results: {DEFAULT_RESULTS}
+    - max_results: 10,
     - title_bm25_weight: 0.2
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
@@ -1152,7 +1152,7 @@ Example 1:
 Example 2:
     - topic_descriptions: []
     - topic_keywords: ["heart", "diabetes"]
-    - max_results: {DEFAULT_RESULTS}
+    - max_results: 10,
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
     - introduction_bm25_weight: 0.1
