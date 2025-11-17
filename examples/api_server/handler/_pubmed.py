@@ -1191,17 +1191,10 @@ Example 2:
         return []
 
 
-# register_tool(query_pubmed_tool)
-# register_tool(get_article_info_by_id)
-# register_tool(fetch_pubmed_markdown_by_id_for_view)
-# register_tool(fetch_pubmed_markdown_by_id_for_analysis)
-
-
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_pubmed_tool(
-        "type 2 diabetes", date_range_start=20150101))
+    asyncio.run(query_pubmed_tool("type 2 diabetes", date_range_start=20150101))
 
     __all__ = [
         "PUBMED_ARTICLE_TABLE",
