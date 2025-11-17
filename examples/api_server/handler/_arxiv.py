@@ -332,13 +332,14 @@ def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
 
 def pack_arxiv_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
+    id = f'arxiv:hash:{hash_value}' if hash_value else ''
     paper_id = meta.get('paper_id') or ''
     url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
-    url_ii = f"https://commons.ii.inc/paper/{paper_id}" if paper_id else ''
     base_url = get_public_base_url()
-    url_markdown = f"{base_url}/api/arxiv/markdown/{hash_value}" if hash_value else ''
+    url_ii = f"{base_url}/documents/{id}" if id else ''
+    url_markdown = f"{base_url}/api/markdown/plain/{id}" if id else ''
     return {
-        'id': f'arxiv:hash:{hash_value}' if hash_value else '',
+        'id': id,
         'doi': meta.get('doi') or '',
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',

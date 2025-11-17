@@ -461,12 +461,13 @@ def _format_pubmed_pub_date(meta: dict) -> str:
 
 def pack_pubmed_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
+    id = f'pubmed:hash:{hash_value}' if hash_value else ''
     url_source = meta.get('url') or ''
-    url_ii = f"https://commons.ii.inc/article/{hash_value}" if hash_value else ''
     base_url = get_public_base_url()
-    url_markdown = f"{base_url}/api/pubmed/markdown/{hash_value}" if hash_value else ''
+    url_ii = f"{base_url}/documents/{id}" if id else ''
+    url_markdown = f"{base_url}/api/markdown/plain/{id}" if id else ''
     return {
-        'id': f'pubmed:hash:{hash_value}' if hash_value else '',
+        'id': id,
         'doi': meta.get('doi') or '',
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
