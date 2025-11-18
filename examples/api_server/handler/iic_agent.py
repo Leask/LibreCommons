@@ -90,7 +90,7 @@ When returning paper result, please organize it using the following structure wh
 
 Template for arXiv papers:
 
-## {{result_index}}. [{{title}}]({{url}})
+## {{result_index}}. [{{title}}]({{url_ii}})
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
 - Organizations: {{organizations}}
@@ -101,7 +101,7 @@ Template for arXiv papers:
 
 Template for PubMed articles:
 
-## {{result_index}}. [{{title}}]({{url}})
+## {{result_index}}. [{{title}}]({{url_ii}})
 {{summary}}
 - Authors: [{{author1}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author1.replace(' ', '+')}}), [{{author2}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author2.replace(' ', '+')}}), ...
 - Journal: {{Journal_1}}, {{Journal_2}}, {{Journal_3}}, ...
