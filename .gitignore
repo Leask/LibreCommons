@@ -162,7 +162,9 @@ cython_debug/
 #.idea/
 
 # Added by @LeaskH {
+.env
 .history
+*.bak.json
 *.db
 *.db-journal
 *.jsonl
@@ -175,9 +177,9 @@ test.sh
 !/models/.gitkeep
 !/models/*.sh
 !/meta/PD12M/metadata/*.parquet
-/examples/nltk_data/*
-!/examples/nltk_data/.gitkeep
-/examples/TEI_Data/*
-!/examples/TEI_Data/.gitkeep
+/services/models/tei/*
+!/services/models/tei/.gitkeep
+/services/models/nltk/*
+!/services/models/nltk/.gitkeep
 google_credentials.json
 # }
