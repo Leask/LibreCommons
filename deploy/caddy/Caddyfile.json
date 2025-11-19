@@ -227,7 +227,6 @@
                   "host": [
                     "commons-dev.ii.inc",
                     "commons.kalos.art",
-                    "arxiv.kalos.art",
                     "192.168.1.59:8780",
                     "192.168.1.59:80"
                   ]
