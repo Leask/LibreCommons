@@ -66,7 +66,7 @@
               "match": [
                 {
                   "path": [
-                    "/api/agent/a2a*"
+                    "/api/a2a*"
                   ]
                 }
               ],
@@ -88,7 +88,7 @@
                 },
                 {
                   "handler": "rewrite",
-                  "strip_path_prefix": "/api/agent/a2a"
+                  "strip_path_prefix": "/api/a2a"
                 },
                 {
                   "handler": "reverse_proxy",
@@ -99,49 +99,6 @@
                   "upstreams": [
                     {
                       "dial": "api_server:8083"
-                    }
-                  ]
-                }
-              ],
-              "terminal": true
-            },
-            {
-              "match": [
-                {
-                  "path": [
-                    "/api/pubmed/a2a*"
-                  ]
-                }
-              ],
-              "handle": [
-                {
-                  "handler": "rate_limit",
-                  "rate_limits": {
-                    "rl_api": {
-                      "key": "{http.request.remote.host}",
-                      "window": "1s",
-                      "max_events": 50
-                    }
-                  },
-                  "log_key": true,
-                  "distributed": {
-                    "write_interval": "5s",
-                    "read_interval": "5s"
-                  }
-                },
-                {
-                  "handler": "rewrite",
-                  "strip_path_prefix": "/api/pubmed/a2a"
-                },
-                {
-                  "handler": "reverse_proxy",
-                  "load_balancing": {
-                    "try_duration": "15s",
-                    "try_interval": "250ms"
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "api_server:8086"
                     }
                   ]
                 }
