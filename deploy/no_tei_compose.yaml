@@ -16,8 +16,8 @@ services:
     container_name: caddy-gateway
     depends_on:
       - redis
-      - api_server
-      - demosite_arxiv
+      - api
+      - web
     command: [ "caddy", "run", "--config", "/etc/caddy/Caddyfile.json" ]
     ports:
       - "8780:80"
