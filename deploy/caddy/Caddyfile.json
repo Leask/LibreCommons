@@ -66,6 +66,49 @@
               "match": [
                 {
                   "path": [
+                    "/api/mcp*"
+                  ]
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "rate_limit",
+                  "rate_limits": {
+                    "rl_api": {
+                      "key": "{http.request.remote.host}",
+                      "window": "1s",
+                      "max_events": 50
+                    }
+                  },
+                  "log_key": true,
+                  "distributed": {
+                    "write_interval": "5s",
+                    "read_interval": "5s"
+                  }
+                },
+                {
+                  "handler": "rewrite",
+                  "strip_path_prefix": "/api/mcp"
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "15s",
+                    "try_interval": "250ms"
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "api_server:8082"
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [
+                {
+                  "path": [
                     "/api/a2a*"
                   ]
                 }
@@ -109,10 +152,7 @@
               "match": [
                 {
                   "path": [
-                    "/api/session*",
-                    "/api/auth*",
-                    "/api/arxiv*",
-                    "/api/pubmed*"
+                    "/api/query*"
                   ]
                 }
               ],
@@ -151,53 +191,10 @@
               "match": [
                 {
                   "path": [
-                    "/api/v1/arxiv/query*",
-                    "/api/v1/arxiv/pubmed*"
-                  ]
-                }
-              ],
-              "handle": [
-                {
-                  "handler": "rate_limit",
-                  "rate_limits": {
-                    "rl_api": {
-                      "key": "{http.request.remote.host}",
-                      "window": "1s",
-                      "max_events": 50
-                    }
-                  },
-                  "log_key": true,
-                  "distributed": {
-                    "write_interval": "5s",
-                    "read_interval": "5s"
-                  }
-                },
-                {
-                  "handler": "rewrite",
-                  "strip_path_prefix": "/api/v1"
-                },
-                {
-                  "handler": "reverse_proxy",
-                  "load_balancing": {
-                    "try_duration": "15s",
-                    "try_interval": "250ms"
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "api_server:8081"
-                    }
-                  ]
-                }
-              ],
-              "terminal": true
-            },
-            {
-              "match": [
-                {
-                  "path": [
                     "/api/auth*",
+                    "/api/knowledge*",
                     "/api/markdown*",
-                    "/api/query*",
+                    "/api/meta*",
                     "/api/session*",
                     "/docs*",
                     "/openapi.json",
@@ -209,21 +206,6 @@
                 }
               ],
               "handle": [
-                {
-                  "handler": "rate_limit",
-                  "rate_limits": {
-                    "rl_api": {
-                      "key": "{http.request.remote.host}",
-                      "window": "1s",
-                      "max_events": 50
-                    }
-                  },
-                  "log_key": true,
-                  "distributed": {
-                    "write_interval": "5s",
-                    "read_interval": "5s"
-                  }
-                },
                 {
                   "handler": "reverse_proxy",
                   "load_balancing": {
@@ -245,9 +227,9 @@
                   "host": [
                     "commons-dev.ii.inc",
                     "commons.kalos.art",
+                    "arxiv.kalos.art",
                     "192.168.1.59:8780",
-                    "192.168.1.59:80",
-                    "/api/*"
+                    "192.168.1.59:80"
                   ]
                 }
               ],
