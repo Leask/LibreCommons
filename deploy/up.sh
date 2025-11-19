@@ -1,3 +1,3 @@
 #!/bin/bash
-
-docker compose up -d --build --force-recreate
+sudo docker compose stop
+sudo docker compose up -d --build --force-recreate

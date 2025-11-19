@@ -38,12 +38,12 @@ services:
     command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
     restart: unless-stopped
 
-  api_server:
+  api:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${API_SERVER_GIT_HASH}
     build:
-      context: ../examples/api_server
+      context: ../services/api
       dockerfile: Dockerfile
-    container_name: api_server
+    container_name: api
     depends_on:
       - text_embeddings
     extra_hosts:
@@ -58,14 +58,14 @@ services:
       - 100.100.100.100
     restart: unless-stopped
 
-  demosite_arxiv:
+  web:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
     build:
-      context: ../examples/demosite_arxiv
+      context: ../services/web
       dockerfile: Dockerfile
-    container_name: demosite_arxiv
+    container_name: web
     depends_on:
-      - api_server
+      - api
     expose:
       - "3000"
     env_file:
