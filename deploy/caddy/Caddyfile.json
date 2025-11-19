@@ -98,7 +98,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8082"
+                      "dial": "api:8082"
                     }
                   ]
                 }
@@ -141,7 +141,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8083"
+                      "dial": "api:8083"
                     }
                   ]
                 }
@@ -180,7 +180,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8081"
+                      "dial": "api:8081"
                     }
                   ]
                 }
@@ -214,7 +214,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api_server:8081"
+                      "dial": "api:8081"
                     }
                   ]
                 }
@@ -237,7 +237,7 @@
                   "handler": "reverse_proxy",
                   "upstreams": [
                     {
-                      "dial": "demosite_arxiv:3000"
+                      "dial": "web:3000"
                     }
                   ]
                 }
