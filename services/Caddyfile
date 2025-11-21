@@ -2,23 +2,29 @@ http://localhost
 
 
 route {
-    handle_path /api/a2a* {
-        reverse_proxy 100.74.109.118:8083
+    # handle_path /api/a2a* {
+    handle /api/a2a* {
+        reverse_proxy https://commons.kalos.art {
+	  header_up Host {upstream_hostport}
+	}
+        # reverse_proxy 100.74.109.118:8083
         # reverse_proxy localhost:8083
-    }
-
-    handle @api {
-        # uri strip_prefix /api
-        reverse_proxy 100.74.109.118:8081
-        # reverse_proxy localhost:8081
     }
 
     @api {
         path /api/session* /api/auth* /api/arxiv* /api/pubmed*
     }
 
-    handle_path /* {
-        #uri strip_prefix /web
+    handle @api {
+        # uri strip_prefix /api
+        reverse_proxy https://commons.kalos.art {
+	  header_up Host {upstream_hostport}
+	}
+        # reverse_proxy 100.74.109.118:8081
+        # reverse_proxy localhost:8081
+    }
+
+    handle {
         reverse_proxy 100.89.160.53:3000
         # reverse_proxy localhost:3000
     }
