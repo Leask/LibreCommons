@@ -722,18 +722,7 @@ export default observer(({
   }, [store.sessionId, store.activeAgent, addOrUpdateSession])
 
   const send = async (overrideText?: string) => {
-    let a2aEndpoint: string
-    switch (store.activeAgent) {
-      case 'arxiv':
-        a2aEndpoint = api.a2a.agent()
-        break
-      case 'pubmed':
-        a2aEndpoint = api.a2a.pubmed()
-        break
-      default:
-        a2aEndpoint = api.a2a.agent()
-        break
-    }
+    const a2aEndpoint = api.a2a.unified()
 
     const rawText = overrideText ?? store.input
     const text = rawText.trim()

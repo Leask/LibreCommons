@@ -2,15 +2,9 @@ http://localhost
 
 
 route {
-    #arxiv
-    handle_path /api/arxiv/a2a* {
+    handle_path /api/a2a* {
         reverse_proxy 100.74.109.118:8083
         # reverse_proxy localhost:8083
-    }
-
-    handle_path /api/pubmed/a2a* {
-        reverse_proxy 100.74.109.118:8086
-        # reverse_proxy localhost:8085
     }
 
     handle @api {

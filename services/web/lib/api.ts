@@ -40,6 +40,28 @@ async function fetcher(url: string, options?: RequestInit): Promise<Response> {
 }
 
 /**
+ * Encode an identifier while keeping colon separators readable (matches backend tests).
+ */
+const encodeIdentifier = (identifier: string) =>
+  encodeURIComponent(identifier).replace(/%3A/gi, ':')
+
+/**
+ * Build a unified identifier string, choosing the appropriate id type when possible.
+ */
+const buildArxivIdentifier = (rawId: string, kind?: 'paper_id' | 'hash') => {
+  if (rawId.includes(':')) return encodeIdentifier(rawId)
+  const inferredKind = kind
+    // 64-char hex hash
+    ?? (/^[a-f0-9]{64}$/i.test(rawId) ? 'hash' : 'paper_id')
+  return encodeIdentifier(`arxiv:${inferredKind}:${rawId}`)
+}
+
+const buildPubmedIdentifier = (rawId: string, kind: 'uuid' | 'pmid' | 'pmcid' | 'doi' | 'article_id' | 'hash' = 'uuid') => {
+  if (rawId.includes(':')) return encodeIdentifier(rawId)
+  return encodeIdentifier(`pubmed:${kind}:${rawId}`)
+}
+
+/**
  * A typed API client for the application.
  */
 export const api = {
@@ -124,23 +146,14 @@ export const api = {
   },
   arxiv: {
     /**
-     * Searches arXiv.
-     * @param query The search query.
-     * @returns The fetch response.
-     */
-    search: (body: any) => fetcher(`/api/arxiv/search`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(body),
-    }),
-    /**
      * Fetches the markdown for an arXiv paper by its ID.
      * @param id The ID of the paper to fetch.
      * @returns The fetch response.
      */
-    fetchMarkdownById: (id: string) => fetcher(`/api/arxiv/markdown/${encodeURIComponent(id)}`),
+    fetchMarkdownById: (id: string) => {
+      const identifier = buildArxivIdentifier(id, 'paper_id')
+      return fetcher(`/api/markdown/json/${identifier}`)
+    },
     /**
      * Fetches the markdown URL for an arXiv paper by its hash.
      * @param hash The hash of the paper to fetch.
@@ -149,14 +162,27 @@ export const api = {
     /**
      * Returns markdown URL for a paper hash as a relative path.
      */
-    fetchMdUrlByHash: (hash: string) => `/api/arxiv/md/${encodeURIComponent(hash)}`,
+    fetchMdUrlByHash: (hash: string) => `/api/markdown/plain/${buildArxivIdentifier(hash, 'hash')}`,
     /**
      * Fetches arXiv paper metadata by abstract hash.
      * This endpoint returns JSON with `paper` containing authors and other fields.
      * @param hash The internal abstract hash string.
      * @returns The fetch response for the metadata request.
      */
-    fetchMetaByHash: (hash: string) => fetcher(`/api/arxiv/meta/${encodeURIComponent(hash)}`),
+    fetchMetaByHash: (hash: string) => {
+      const identifier = buildArxivIdentifier(hash, 'hash')
+      return fetcher(`/api/meta/${identifier}`)
+    },
+    /**
+     * Optional: unified query endpoint (not currently used by UI).
+     */
+    query: (body: any) => fetcher(`/api/query/arxiv`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body),
+    }),
     /**
      * Builds an arXiv author search URL for a given display name.
      * Spaces will be represented as plus signs to match existing link style.
@@ -170,30 +196,31 @@ export const api = {
   },
   pubmed: {
     /**
-     * Fetches PubMed article by UUID.
+     * Fetches PubMed article metadata by UUID (or unified identifier).
      * The UUID is extracted from preview links like
      * "https://commons.ii.inc/api/pubmed/md/<uuid>".
-     * @param uuid The PubMed article UUID.
+     * @param uuid The PubMed article UUID (or already-prefixed identifier).
      * @returns The fetch response containing article metadata.
      */
-    articleByUuid: (uuid: string) => fetcher(`/api/pubmed/article/${encodeURIComponent(uuid)}?identifier_type=uuid`),
+    articleByUuid: (uuid: string) => {
+      const identifier = buildPubmedIdentifier(uuid, 'uuid')
+      return fetcher(`/api/meta/${identifier}`)
+    },
+    /**
+     * Optional: unified query endpoint (not currently used by UI).
+     */
+    query: (body: any) => fetcher(`/api/query/pubmed`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body),
+    }),
   },
   a2a: {
     /**
-     * The A2A agent endpoint.
-     * @returns The A2A agent URL.
+     * Unified A2A agent endpoint (IIC agent for arXiv + PubMed).
      */
-    /**
-     * Returns A2A agent endpoint as a relative path.
-     */
-    agent: () => `/api/arxiv/a2a`,
-    /**
-     * The PubMed agent endpoint.
-     * @returns The PubMed agent URL.
-     */
-    /**
-     * Returns PubMed agent endpoint as a relative path.
-     */
-    pubmed: () => `/api/pubmed/a2a`,
+    unified: () => `/api/a2a`,
   },
 };
