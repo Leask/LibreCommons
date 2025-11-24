@@ -12,7 +12,7 @@ route {
     }
 
     @api {
-        path /api/session* /api/auth* /api/arxiv* /api/pubmed*
+        path /api/session* /api/auth* /api/arxiv* /api/pubmed* /api/markdown* /api/meta* /api/query*
     }
 
     handle @api {
