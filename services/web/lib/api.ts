@@ -144,12 +144,6 @@ export const api = {
      */
     fetchSessionById: (id: string) => fetcher(`/api/session/${encodeURIComponent(id)}`),
   },
-  meta: {
-    /**
-     * Fetch metadata by unified identifier.
-     */
-    fetchByIdentifier: (identifier: string) => fetcher(`/api/meta/${identifier}`),
-  },
   arxiv: {
     /**
      * Optional: unified query endpoint (not currently used by UI).
@@ -190,6 +184,13 @@ export const api = {
      */
     fetchByIdentifier: (identifier: string) =>
       fetcher(`/api/markdown/json/${encodeIdentifier(identifier)}`),
+  },
+  meta: {
+    /**
+     * Fetch metadata by unified identifier, e.g., "arxiv:hash:..." or "pubmed:uuid:...".
+     */
+    fetchByIdentifier: (identifier: string) =>
+      fetcher(`/api/meta/${encodeIdentifier(identifier)}`),
   },
   a2a: {
     /**
