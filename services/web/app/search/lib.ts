@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ReactNode } from 'react'
-import type { A2APart, GlobalWithCrypto, AgentKind } from './types'
+import type { A2APart, GlobalWithCrypto } from './types'
 import type { LlmProviderId } from '@/lib/llmKeyStore'
 
 /**

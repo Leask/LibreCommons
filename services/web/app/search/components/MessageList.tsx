@@ -7,7 +7,7 @@ import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { FileText, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
 import { extractMarkdownText, extractPaperHash, setMidHashInUrl, extractUuidFromChildren } from '../lib'
-import { api } from '@/lib/api'
+import { api, buildArxivIdentifier, buildPubmedIdentifier } from '@/lib/api'
 
 /**
  * PaperBlockContext
@@ -309,7 +309,8 @@ function AuthorsLine({
     try {
       setLoading(true)
       setError(null)
-      const resp = await api.arxiv.fetchMetaByHash(paperHash)
+      const identifier = buildArxivIdentifier(paperHash, 'hash')
+      const resp = await api.meta.fetchByIdentifier(identifier)
       if (!resp.ok) {
         const body = await resp.text().catch(() => '')
         throw new Error(`Failed to fetch authors (${resp.status}): ${body}`)
@@ -429,7 +430,8 @@ function PubmedAuthorsLine({
     try {
       setLoading(true)
       setError(null)
-      const resp = await api.pubmed.articleByUuid(uuid)
+      const identifier = buildPubmedIdentifier(uuid, 'uuid')
+      const resp = await api.meta.fetchByIdentifier(identifier)
       if (!resp.ok) {
         const body = await resp.text().catch(() => '')
         throw new Error(`Failed to fetch PubMed authors (${resp.status}): ${body}`)

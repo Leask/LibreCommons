@@ -42,13 +42,13 @@ async function fetcher(url: string, options?: RequestInit): Promise<Response> {
 /**
  * Encode an identifier while keeping colon separators readable (matches backend tests).
  */
-const encodeIdentifier = (identifier: string) =>
+export const encodeIdentifier = (identifier: string) =>
   encodeURIComponent(identifier).replace(/%3A/gi, ':')
 
 /**
  * Build a unified identifier string, choosing the appropriate id type when possible.
  */
-const buildArxivIdentifier = (rawId: string, kind?: 'paper_id' | 'hash') => {
+export const buildArxivIdentifier = (rawId: string, kind?: 'paper_id' | 'hash') => {
   if (rawId.includes(':')) return encodeIdentifier(rawId)
   const inferredKind = kind
     // 64-char hex hash
@@ -56,7 +56,7 @@ const buildArxivIdentifier = (rawId: string, kind?: 'paper_id' | 'hash') => {
   return encodeIdentifier(`arxiv:${inferredKind}:${rawId}`)
 }
 
-const buildPubmedIdentifier = (rawId: string, kind: 'uuid' | 'pmid' | 'pmcid' | 'doi' | 'article_id' | 'hash' = 'uuid') => {
+export const buildPubmedIdentifier = (rawId: string, kind: 'uuid' | 'pmid' | 'pmcid' | 'doi' | 'article_id' | 'hash' = 'uuid') => {
   if (rawId.includes(':')) return encodeIdentifier(rawId)
   return encodeIdentifier(`pubmed:${kind}:${rawId}`)
 }
@@ -144,35 +144,13 @@ export const api = {
      */
     fetchSessionById: (id: string) => fetcher(`/api/session/${encodeURIComponent(id)}`),
   },
+  meta: {
+    /**
+     * Fetch metadata by unified identifier.
+     */
+    fetchByIdentifier: (identifier: string) => fetcher(`/api/meta/${identifier}`),
+  },
   arxiv: {
-    /**
-     * Fetches the markdown for an arXiv paper by its ID.
-     * @param id The ID of the paper to fetch.
-     * @returns The fetch response.
-     */
-    fetchMarkdownById: (id: string) => {
-      const identifier = buildArxivIdentifier(id, 'paper_id')
-      return fetcher(`/api/markdown/json/${identifier}`)
-    },
-    /**
-     * Fetches the markdown URL for an arXiv paper by its hash.
-     * @param hash The hash of the paper to fetch.
-     * @returns The markdown URL. 
-     */
-    /**
-     * Returns markdown URL for a paper hash as a relative path.
-     */
-    fetchMdUrlByHash: (hash: string) => `/api/markdown/plain/${buildArxivIdentifier(hash, 'hash')}`,
-    /**
-     * Fetches arXiv paper metadata by abstract hash.
-     * This endpoint returns JSON with `paper` containing authors and other fields.
-     * @param hash The internal abstract hash string.
-     * @returns The fetch response for the metadata request.
-     */
-    fetchMetaByHash: (hash: string) => {
-      const identifier = buildArxivIdentifier(hash, 'hash')
-      return fetcher(`/api/meta/${identifier}`)
-    },
     /**
      * Optional: unified query endpoint (not currently used by UI).
      */
@@ -196,17 +174,6 @@ export const api = {
   },
   pubmed: {
     /**
-     * Fetches PubMed article metadata by UUID (or unified identifier).
-     * The UUID is extracted from preview links like
-     * "https://commons.ii.inc/api/pubmed/md/<uuid>".
-     * @param uuid The PubMed article UUID (or already-prefixed identifier).
-     * @returns The fetch response containing article metadata.
-     */
-    articleByUuid: (uuid: string) => {
-      const identifier = buildPubmedIdentifier(uuid, 'uuid')
-      return fetcher(`/api/meta/${identifier}`)
-    },
-    /**
      * Optional: unified query endpoint (not currently used by UI).
      */
     query: (body: any) => fetcher(`/api/query/pubmed`, {
@@ -216,6 +183,13 @@ export const api = {
       },
       body: JSON.stringify(body),
     }),
+  },
+  markdown: {
+    /**
+     * Fetch markdown (JSON) by unified identifier, e.g., "arxiv:hash:..." or "pubmed:uuid:...".
+     */
+    fetchByIdentifier: (identifier: string) =>
+      fetcher(`/api/markdown/json/${encodeIdentifier(identifier)}`),
   },
   a2a: {
     /**

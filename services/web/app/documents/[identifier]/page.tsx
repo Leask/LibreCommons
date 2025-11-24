@@ -5,44 +5,48 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 
-type PageProps = { params: Promise<{ paper_id: string[] }> }
+type PageProps = { params: Promise<{ identifier: string }> }
 
 export const dynamic = 'force-dynamic'
 
-/**
- * Generate metadata for the paper page.
- * Ensures page has a descriptive title for SEO.
- */
-export async function generateMetadata({ params }: PageProps) {
-  const { paper_id } = await params
-  const id = Array.isArray(paper_id) ? paper_id.join('/') : String(paper_id)
-  return { title: `Paper ${id}` }
+const parseIdentifier = (raw: string) => {
+  const decoded = decodeURIComponent(raw)
+  const [source, idType, value] = decoded.split(':')
+  return {
+    decoded,
+    source: source || 'document',
+    idType: idType || '',
+    value: value || decoded,
+  }
 }
 
 /**
- * Server-side rendered paper page.
- * Fetches markdown on the server so search engines can index content
- * while preserving existing layout and styling.
+ * Generate metadata for the document page.
  */
-export default async function PaperPage({ params }: PageProps) {
-  const { paper_id } = await params
-  const id = Array.isArray(paper_id) ? paper_id.join('/') : String(paper_id)
+export async function generateMetadata({ params }: PageProps) {
+  const { identifier } = await params
+  const { decoded, source } = parseIdentifier(identifier)
+  return { title: `${source} ${decoded}` }
+}
 
-  // Server-side fetch of markdown to ensure content is present in HTML
-  let markdown: string = ''
+/**
+ * Server-side rendered document page.
+ * Fetches markdown on the server using the unified identifier so search engines can index content.
+ */
+export default async function DocumentPage({ params }: PageProps) {
+  const { identifier } = await params
+  const { decoded, source } = parseIdentifier(identifier)
+
+  let markdown = ''
   let error: string | null = null
-  console.log('id', id)
+
   try {
-    const res = await api.arxiv.fetchMarkdownById(id)
-    console.log('res', res)
+    const res = await api.markdown.fetchByIdentifier(decoded)
     if (!res.ok) {
-      error = 'Markdown not available'
+      error = `Markdown not available (${res.status})`
     } else {
-      // Prefer plain text; gracefully handle JSON payloads that wrap markdown
       const raw = await res.text().catch(() => '')
-      if (!raw) {
-        markdown = ''
-      } else {
+      if (raw) {
         try {
           const payload = JSON.parse(raw) as { markdown?: string }
           markdown = typeof payload.markdown === 'string' ? payload.markdown : raw
@@ -61,14 +65,10 @@ export default async function PaperPage({ params }: PageProps) {
       <div className="container mx-auto px-4 py-10">
         <Card className="theme-doc-card">
           <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-foreground">arXiv: { id }</CardTitle>
+            <CardTitle className="text-2xl text-foreground">
+              { source }: { decoded }
+            </CardTitle>
             <div className="flex gap-2">
-              <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                <a href={ `https://arxiv.org/abs/${id}` } target="_blank" rel="noopener noreferrer">Open Origin</a>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                <a href={ `https://arxiv.org/pdf/${id}` } target="_blank" rel="noopener noreferrer">Open PDF</a>
-              </Button>
               <Button asChild variant="ghost" size="sm" className="text-xs px-3 py-1 h-auto">
                 <Link href="/">← Back to search</Link>
               </Button>
@@ -78,7 +78,7 @@ export default async function PaperPage({ params }: PageProps) {
             { error ? (
               <div className="text-muted-foreground dark:text-white/70 text-sm">
                 <p className="mb-2">Unable to load this markdown.</p>
-                <p>Try using the origin or PDF links above.</p>
+                <p className="break-words">Reason: { error }</p>
               </div>
             ) : (
               markdown ? (
@@ -87,7 +87,8 @@ export default async function PaperPage({ params }: PageProps) {
                 </div>
               ) : (
                 <div className="text-muted-foreground dark:text-white/70 text-sm">
-                  <p className="mb-2">Markdown not available. Try the origin or PDF links above.</p>
+                  <p className="mb-2">Markdown not available.</p>
+                  <p className="break-words">Identifier: { decoded }</p>
                 </div>
               )
             ) }
