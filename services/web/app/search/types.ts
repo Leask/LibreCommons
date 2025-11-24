@@ -10,7 +10,7 @@ export type A2APart = {
 /**
  * Supported agent identifiers used across the search client.
  */
-export type AgentKind = 'arxiv' | 'pubmed'
+export type AgentKind = 'iic'
 
 /**
  * Represents a single chat message in the conversation.

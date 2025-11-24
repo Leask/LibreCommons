@@ -18,30 +18,20 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKeyStore, type LlmProviderId, type LlmKeyStore, type StoredLlmKey } from '@/lib/llmKeyStore'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
-import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, extractAgentKindFromSessionPayload, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
+import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
 import type { A2APart, AgentKind, ChatMessage, SessionItem, SessionFetchStatus, StreamResultPayload, StreamPayload, A2AResponse, AgentClientProps } from './types'
 import { MessageList } from './components/MessageList'
 import ConversationHeader from './components/ConversationHeader'
 import SessionsList from './components/SessionsList'
 import SearchInputArea from './components/SearchInputArea'
 
-const PRESET_QUESTIONS: Record<AgentKind, string[]> = {
-  arxiv: [
-    'What are the latest arXiv papers on diffusion models?',
-    'Show me arXiv research on large language models for science.',
-    'Find arXiv papers about graph neural networks for chemistry.',
-  ],
-  pubmed: [
-    'Find PubMed studies about Alzheimer\'s disease biomarkers.',
-    'What are the latest PubMed trials on mRNA vaccines?',
-    'Show PubMed reviews on CRISPR gene editing safety.',
-  ],
-}
-
-const providerByAgent: Record<AgentKind, LlmProviderId> = {
-  arxiv: 'gemini',
-  pubmed: 'gemini',
-}
+const ACTIVE_AGENT: AgentKind = 'iic'
+const PRESET_QUESTIONS: string[] = [
+  'What are the latest arXiv papers on diffusion models?',
+  'Show me arXiv research on large language models for science.',
+  'Find PubMed studies about Alzheimer\'s disease biomarkers.',
+]
+const ACTIVE_PROVIDER: LlmProviderId = 'gemini'
 
 export default observer(({
   sessionStorageKey = 'all-agent-sessions',
@@ -57,7 +47,6 @@ export default observer(({
     sessions: [] as SessionItem[],
     historyLoading: true,
     sessionsLoading: true,
-    activeAgent: 'arxiv' as AgentKind,
     sessionFetchState: new Map<string, SessionFetchStatus>(),
   }))
   const [sessionPendingDelete, setSessionPendingDelete] = useState<string | null>(null)
@@ -117,8 +106,8 @@ export default observer(({
     })
   }, [persistKeyStore])
 
-  const activeProvider = providerByAgent[store.activeAgent]
-  const activeKeyEntry = activeProvider ? keyStore[activeProvider] : undefined
+  const activeProvider = ACTIVE_PROVIDER
+  const activeKeyEntry = keyStore[activeProvider]
   const activeKey = activeKeyEntry?.key?.trim() ?? ''
 
   const {
@@ -291,7 +280,7 @@ export default observer(({
           id: sessionId,
           name: name || '',
           touched_at: now,
-          agent: agent ?? store.activeAgent,
+          agent: agent ?? ACTIVE_AGENT,
         }
         store.sessions.unshift(newSession)
         sessionsModified = true
@@ -329,13 +318,7 @@ export default observer(({
     if (!isValidUuid(sessionId)) return
 
     const existingSession = store.sessions.find(s => s.id === sessionId)
-    let sessionAgent: AgentKind = existingSession?.agent ?? store.activeAgent
-
-    if (existingSession?.agent && existingSession.agent !== store.activeAgent) {
-      runInAction(() => {
-        store.activeAgent = existingSession.agent as AgentKind
-      })
-    }
+    const sessionAgent: AgentKind = ACTIVE_AGENT
 
     const fetchState = store.sessionFetchState.get(sessionId)
     const isFetchInFlight = fetchState === 'loading'
@@ -388,15 +371,6 @@ export default observer(({
           return
         }
         const history = Array.isArray(data.history) ? data.history : []
-        const resolvedAgent = extractAgentKindFromSessionPayload(data.session) ?? sessionAgent
-
-        if (resolvedAgent !== sessionAgent) {
-          sessionAgent = resolvedAgent
-          runInAction(() => {
-            store.activeAgent = resolvedAgent
-          })
-        }
-
         const restored: ChatMessage[] = []
         for (const h of history) {
           const u = (h.user_message || '').trim()
@@ -715,11 +689,11 @@ export default observer(({
   // Handle topic update from assistant messages
   const handleTopicUpdate = useCallback((topic: string) => {
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId, topic, store.activeAgent)
+      addOrUpdateSession(store.sessionId, topic, ACTIVE_AGENT)
       // Reflect topic in URL hash
       setTopicHashInUrl(topic)
     }
-  }, [store.sessionId, store.activeAgent, addOrUpdateSession])
+  }, [store.sessionId, addOrUpdateSession])
 
   const send = async (overrideText?: string) => {
     const a2aEndpoint = api.a2a.unified()
@@ -737,7 +711,7 @@ export default observer(({
       // Prevent the initialization effect from re-loading this fresh session
       // and clearing current in-flight messages.
       lastLoadedSessionRef.current = newSessionId
-      addOrUpdateSession(newSessionId, undefined, store.activeAgent)
+      addOrUpdateSession(newSessionId, undefined, ACTIVE_AGENT)
       const url = new URL(window.location.href)
       url.searchParams.set('sid', newSessionId)
       expectedUrlSessionIdRef.current = newSessionId
@@ -764,7 +738,7 @@ export default observer(({
     }
 
     if (store.sessionId) {
-      addOrUpdateSession(store.sessionId, undefined, store.activeAgent)
+      addOrUpdateSession(store.sessionId, undefined, ACTIVE_AGENT)
     }
 
     const authToken = activeKey
@@ -779,7 +753,7 @@ export default observer(({
       id: createId(),
       role: 'assistant',
       content: 'Processing...',
-      agent: store.activeAgent,
+      agent: ACTIVE_AGENT,
     }
     const assistantMsgId = assistantMsg.id
     let assistantIndex = -1
@@ -1027,9 +1001,7 @@ export default observer(({
     store.messages.length > 0
       ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
       : 'Ready when you are'
-  const activeSessionAgent: AgentKind = store.sessionId
-    ? (store.sessions.find((session) => session.id === store.sessionId)?.agent ?? store.activeAgent)
-    : store.activeAgent
+  const activeSessionAgent: AgentKind = ACTIVE_AGENT
 
   useEffect(() => {
     if (!isEditingTitle) {
@@ -1089,14 +1061,11 @@ export default observer(({
 
   const sessionTitlePlaceholder = 'Rename conversation'
 
-  const placeholderText =
-    store.activeAgent === 'pubmed'
-      ? 'Ask me anything about PubMed literature...'
-      : 'Ask me anything about arXiv papers...'
+  const placeholderText = 'Ask me anything about research papers...'
 
   const isInitialLoading = store.historyLoading && store.messages.length === 0
   const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
-  const activePresetQuestions = PRESET_QUESTIONS[store.activeAgent].slice(0, 3)
+  const activePresetQuestions = PRESET_QUESTIONS.slice(0, 3)
   const showPresetQuestions = showWelcomeScreen && store.input.trim().length === 0
 
   useEffect(() => {
@@ -1135,11 +1104,6 @@ export default observer(({
         input={store.input}
         setInput={(val) => {
           runInAction(() => { store.input = val })
-        }}
-        activeAgent={store.activeAgent}
-        setActiveAgent={(agent) => {
-          runInAction(() => { store.activeAgent = agent })
-          requestAnimationFrame(() => { textareaRef.current?.focus() })
         }}
         loading={store.loading}
         isSageTheme={isSageTheme}

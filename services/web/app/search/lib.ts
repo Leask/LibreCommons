@@ -203,33 +203,7 @@ export function generateUuid(): string {
   })
 }
 
-/**
- * Infers `AgentKind` from a free-form string.
- * Looks for substrings like 'pubmed' or 'arxiv'.
- */
-export const inferAgentKindFromString = (value: string): AgentKind | undefined => {
-  const normalized = value.toLowerCase()
-  if (normalized.includes('pubmed')) return 'pubmed'
-  if (normalized.includes('arxiv')) return 'arxiv'
-  return undefined
-}
 
-/**
- * Extracts an `AgentKind` from loosely typed session payloads.
- * Checks a set of common keys and tries to infer agent kind from strings.
- */
-export const extractAgentKindFromSessionPayload = (session: unknown): AgentKind | undefined => {
-  if (!isRecord(session)) return undefined
-  const candidateKeys = ['agent', 'agent_id', 'agent_type', 'agent_slug', 'agentName', 'source', 'provider']
-  for (const key of candidateKeys) {
-    const raw = (session as Record<string, unknown>)[key]
-    if (typeof raw === 'string') {
-      const inferred = inferAgentKindFromString(raw)
-      if (inferred) return inferred
-    }
-  }
-  return undefined
-}
 
 /**
  * Internal mapping from provider id to auth header builder.

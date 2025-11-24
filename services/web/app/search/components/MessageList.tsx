@@ -4,7 +4,7 @@ import { useCallback, useState, Children, createContext, useContext, type Compon
 import { observer } from 'mobx-react-lite'
 import ReactMarkdown from 'react-markdown'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
-import { FileText, HeartPulse, type LucideIcon } from 'lucide-react'
+import { FileText, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
 import { extractMarkdownText, extractPaperHash, setMidHashInUrl, extractUuidFromChildren } from '../lib'
 import { api } from '@/lib/api'
@@ -64,14 +64,13 @@ function UlWithPaperContext({ children, ...props }: ComponentPropsWithoutRef<'ul
 }
 
 const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
-  arxiv: { label: 'arXiv Agent', Icon: FileText },
-  pubmed: { label: 'PubMed Agent', Icon: HeartPulse },
+  iic: { label: 'Research Agent', Icon: FileText },
 }
 
 export const MessageList = observer(({
   messages,
   isLoading = false,
-  defaultAgent = 'arxiv' as AgentKind,
+  defaultAgent = 'iic' as AgentKind,
 }: {
   messages: ChatMessage[],
   isLoading?: boolean,

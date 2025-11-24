@@ -1,16 +1,11 @@
 import React, { useEffect } from 'react'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { HelpCircle, FileText, HeartPulse } from 'lucide-react'
-
-import type { AgentKind } from '../types'
+import { HelpCircle } from 'lucide-react'
 
 export interface SearchInputAreaProps {
   variant: 'welcome' | 'chat'
   input: string
   setInput: (val: string) => void
-  activeAgent: AgentKind
-  setActiveAgent: (agent: AgentKind) => void
   loading: boolean
   isSageTheme: boolean
   isInputFocused: boolean
@@ -36,8 +31,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     variant,
     input,
     setInput,
-    activeAgent,
-    setActiveAgent,
     loading,
     isSageTheme,
     isInputFocused,
@@ -72,8 +65,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     'w-full resize-none bg-transparent p-4 pb-12 text-sm focus:outline-none focus:ring-0',
     isSageTheme ? 'text-white placeholder:text-white/70' : 'text-foreground placeholder:text-muted-foreground',
   ].join(' ')
-  const tabsBaseTextClass = isSageTheme ? 'text-white' : 'text-muted-foreground'
-  const tabsTriggerTextClass = isSageTheme ? 'text-white hover:text-white' : 'text-muted-foreground'
   const trimmedInput = input.trim()
   const shouldShowPresets = variant === 'welcome' && showPresetQuestions
   const presetTextClass = isSageTheme ? 'text-white' : 'theme-accent-text'
@@ -123,29 +114,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
             }}
           />
 
-          <div className={`absolute bottom-2 left-2 ${tabsBaseTextClass}`}>
-            <Tabs
-              value={activeAgent}
-              onValueChange={(value) => {
-                setActiveAgent(value as AgentKind)
-                requestAnimationFrame(() => {
-                  textareaRef.current?.focus()
-                })
-              }}
-            >
-              <TabsList>
-                <TabsTrigger value="arxiv" className={tabsTriggerTextClass}>
-                  <FileText className={`mr-2 h-4 w-4 ${tabsBaseTextClass}`} />
-                  arXiv
-                </TabsTrigger>
-                <TabsTrigger value="pubmed" className={tabsTriggerTextClass}>
-                  <HeartPulse className={`mr-2 h-4 w-4 ${tabsBaseTextClass}`} />
-                  PubMed
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-
           <Button
             onClick={() => { onSend() }}
             disabled={loading || trimmedInput.length === 0}
@@ -172,7 +140,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
           >
             {activePresetQuestions.map((question, index) => (
               <button
-                key={`${activeAgent}-${index}`}
+                key={`preset-${index}`}
                 type="button"
                 onMouseDown={(event) => { event.preventDefault() }}
                 onClick={() => onPresetQuestionSelect(question)}
