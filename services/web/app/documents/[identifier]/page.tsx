@@ -1,9 +1,6 @@
 import React from 'react'
-import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
+import DocumentView from '@/components/DocumentView'
 
 type PageProps = { params: Promise<{ identifier: string }> }
 type PaperMeta = {
@@ -16,6 +13,9 @@ type PaperMeta = {
     pub_date?: string
     url_source?: string
     url_markdown?: string
+    extended?: {
+      url_pdf?: string
+    }
   }
 }
 
@@ -92,94 +92,22 @@ export default async function DocumentPage({ params }: PageProps) {
     error = e instanceof Error ? e.message : 'Failed to load markdown'
   }
 
-  const paper = meta?.paper || {}
-  const title = paper.title || `${source}: ${decoded}`
-  const authors = Array.isArray(paper.authors) ? paper.authors : []
-  const categories = Array.isArray(paper.categories) ? paper.categories : []
-  const journal = paper.journal
-  const doi = paper.doi
-  const pubDate = paper.pub_date
-  const sourceUrl = paper.url_source
-  const markdownUrl = paper.url_markdown
+  // Calculate logic for PDF display
+  // Requirement: If markdown content < 10 paragraphs and PDF URL exists, use PDF.
+  // We use a simple heuristic for paragraphs: splitting by double newlines.
+  const paragraphCount = markdown.trim().split(/\n\s*\n/).filter(p => p.trim().length > 0).length
+  const pdfUrl = meta?.paper?.extended?.url_pdf
+  const shouldUsePdf = paragraphCount < 10 && !!pdfUrl
 
   return (
-    <div className="theme-page-surface min-h-screen">
-      <div className="container mx-auto px-4 py-10">
-        <Card className="theme-doc-card">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-foreground break-words">{ title }</CardTitle>
-            <div className="flex gap-2">
-              { sourceUrl ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ sourceUrl } target="_blank" rel="noopener noreferrer">Open Source</a>
-                </Button>
-              ) : null }
-              { markdownUrl ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ markdownUrl } target="_blank" rel="noopener noreferrer">Download Markdown</a>
-                </Button>
-              ) : null }
-              { doi ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ `https://doi.org/${doi}` } target="_blank" rel="noopener noreferrer">DOI</a>
-                </Button>
-              ) : null }
-              <Button asChild variant="ghost" size="sm" className="text-xs px-3 py-1 h-auto">
-                <Link href="/">← Back to search</Link>
-              </Button>
-            </div>
-            <div className="space-y-1 text-sm text-muted-foreground">
-              <div className="flex flex-wrap gap-2">
-                <span className="font-semibold text-foreground">ID:</span>
-                <span className="break-all">{ decoded }</span>
-              </div>
-              { authors.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Authors:</span>
-                  <span className="break-words">{ authors.join(', ') }</span>
-                </div>
-              ) }
-              { journal && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Journal:</span>
-                  <span className="break-words">{ journal }</span>
-                </div>
-              ) }
-              { pubDate && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Publish Date:</span>
-                  <span>{ pubDate }</span>
-                </div>
-              ) }
-              { categories.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Categories:</span>
-                  <span className="break-words">{ categories.join(', ') }</span>
-                </div>
-              ) }
-            </div>
-          </CardHeader>
-          <CardContent>
-            { error ? (
-              <div className="text-muted-foreground dark:text-white/70 text-sm">
-                <p className="mb-2">Unable to load this markdown.</p>
-                <p className="break-words">Reason: { error }</p>
-              </div>
-            ) : (
-              markdown ? (
-                <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
-                  <ReactMarkdown>{ markdown }</ReactMarkdown>
-                </div>
-              ) : (
-                <div className="text-muted-foreground dark:text-white/70 text-sm">
-                  <p className="mb-2">Markdown not available.</p>
-                  <p className="break-words">Identifier: { decoded }</p>
-                </div>
-              )
-            ) }
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <DocumentView
+      markdown={markdown}
+      error={error}
+      meta={meta}
+      identifier={decoded}
+      source={source}
+      shouldUsePdf={shouldUsePdf}
+      pdfUrl={pdfUrl}
+    />
   )
 }
