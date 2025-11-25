@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
       canvas: false,
       encoding: false,
     };
+    config.resolve.fallback = {
+      ...(config.resolve.fallback || {}),
+      canvas: false,
+      encoding: false,
+    };
     return config;
   },
   transpilePackages: ['react-pdf', 'pdfjs-dist'],
