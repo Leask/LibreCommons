@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
-import 'react-pdf/dist/Page/TextLayer.css';
-import 'react-pdf/dist/Page/AnnotationLayer.css';
+import 'react-pdf/dist/esm/Page/TextLayer.css';
+import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 
 interface PdfViewerProps {
   url: string;
@@ -18,22 +18,12 @@ interface PdfViewerProps {
 export default function PdfViewer({ url, title, authors, onError }: PdfViewerProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageWidth, setPageWidth] = useState(800);
-  const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
     // Configure worker on client-side after component mounts
-    const workerUrl = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    const workerUrl =
+      `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
-    if (!workerRef.current) {
-      try {
-        const instance = new Worker(workerUrl, { type: 'module' });
-        pdfjs.GlobalWorkerOptions.workerPort = instance;
-        workerRef.current = instance;
-      } catch (error) {
-        console.warn('Failed to start PDF worker:', error);
-      }
-    }
 
     // Simple responsive width handler
     const handleResize = () => {
@@ -45,10 +35,6 @@ export default function PdfViewer({ url, title, authors, onError }: PdfViewerPro
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('resize', handleResize);
-      if (workerRef.current) {
-        workerRef.current.terminate();
-        workerRef.current = null;
-      }
     };
   }, []); // Empty dependency array means this runs once on mount
 
