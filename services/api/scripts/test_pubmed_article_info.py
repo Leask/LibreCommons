@@ -16,8 +16,8 @@ load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from handler._pubmed import get_pubmed_article_info_by_id  # noqa: E402
-from handler import clean_db # noqa: E402
+from lib._pubmed import get_pubmed_article_info_by_id  # noqa: E402
+from lib import clean_db # noqa: E402
 
 async def main() -> None:
     article_id = 6142212

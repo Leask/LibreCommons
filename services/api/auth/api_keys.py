@@ -12,7 +12,7 @@ from typing import Any, Dict, Iterable, Optional
 import bcrypt
 from psycopg.errors import UniqueViolation
 
-from handler.db import get_pool
+from lib.db import get_pool
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32

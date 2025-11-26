@@ -17,25 +17,25 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from fastmcp import FastMCP
-from handler import init, clean
-from handler._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
-from handler._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
+from lib import init, clean
+from lib._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
+from lib._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
 from multiprocessing import Process
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.sessions import SessionMiddleware
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
-from handler.session import (
+from lib.session import (
     get_chat_history as _get_chat_history, get_session as _get_session
 )
 
-from handler.iic_agent import (
+from lib.iic_agent import (
     IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_meta_by_id, get_markdown_by_id,
 )
 
-from handler.sitemaps import (
+from lib.sitemaps import (
     DATASETS,
     SitemapLocation,
     SitemapUrlEntry,

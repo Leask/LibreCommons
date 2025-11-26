@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
-from handler.db import get_pool
+from lib.db import get_pool
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv("USAGE_DEFAULT_SEARCH_REQUEST_LIMIT", "100"))
 DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv("USAGE_DEFAULT_SEARCH_TOKEN_LIMIT", "0"))
