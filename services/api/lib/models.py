@@ -191,8 +191,13 @@ async def ocr(file_path: str, text_only: bool=False) -> dict:
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    x = asyncio.run(ocr('/Users/leask/Desktop/somatosensory.pdf', text_only=True))
-    print(x)
+    # Resolve the path to tests/test.pdf relative to this file
+    test_pdf_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../tests/test.pdf"))
+    if os.path.exists(test_pdf_path):
+        x = asyncio.run(ocr(test_pdf_path, text_only=True))
+        print(x)
+    else:
+        print(f"Test file not found at: {test_pdf_path}")
 
 
 __all__ = [
