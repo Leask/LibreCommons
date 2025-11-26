@@ -1,3 +1,6 @@
+import asyncio
+import base64
+import httpx
 import json
 import os
 import threading
@@ -147,7 +150,53 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     return scores
 
 
+def get_data_url_from_file(file_path: str) -> str:
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"File not found: {file_path}")
+    with open(file_path, "rb") as f:
+        file_content = f.read()
+    base64_content = base64.b64encode(file_content).decode("utf-8")
+    return f"data:application/pdf;base64,{base64_content}"
+
+
+async def ocr(file_path: str, text_only: bool=False) -> dict:
+    api_url = os.getenv("AZURE_OCR_ENDPOINT")
+    api_key = os.getenv("AZURE_API_KEY")
+    if not api_url or not api_key:
+        raise EnvironmentError("AZURE_OCR_ENDPOINT or AZURE_API_KEY environment variable is not set.")
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}"
+    }
+    payload = {
+        "model": "mistral-document-ai-2505",
+        "document": {
+            "type": "document_url",
+            "document_url": get_data_url_from_file(file_path)
+        },
+        "include_image_base64": not text_only
+    }
+    async with httpx.AsyncClient() as client:
+        response = await client.post(api_url, headers=headers, json=payload, timeout=60.0)
+        response.raise_for_status()
+        obj_resp = response.json()
+        if not text_only:
+            return obj_resp
+        markdown = []
+        for page in obj_resp.get("pages", []):
+            markdown.append(page.get('markdown', ''))
+        return "\n\n".join(markdown)
+
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv()
+    x = asyncio.run(ocr('/Users/leask/Desktop/somatosensory.pdf', text_only=True))
+    print(x)
+
+
 __all__ = [
     "refine_query",
     "rerank_documents",
+    "ocr",
 ]
