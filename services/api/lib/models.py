@@ -1,12 +1,15 @@
 import asyncio
 import base64
+import hashlib
 import httpx
 import json
 import os
 import threading
+import re
 
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
+from google.cloud import storage
 from google.genai import types
 from typing import List, Mapping, Optional, Sequence
 
@@ -188,20 +191,101 @@ async def ocr(file_path: str, text_only: bool=False) -> dict:
         return "\n\n".join(markdown)
 
 
+async def ocr_and_pack(file_path: str) -> str:
+    # 1. OCR to get raw data
+    ocr_data = await ocr(file_path, text_only=False)
+
+    # Prepare GCS client
+    storage_client = storage.Client()
+    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
+    if not bucket_name:
+        raise EnvironmentError("GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+    bucket = storage_client.bucket(bucket_name)
+
+    merged_markdown = []
+
+    # Process pages
+    pages = ocr_data.get("pages", [])
+    for page in pages:
+        page_markdown = page.get("markdown", "")
+        images = page.get("images", [])
+
+        for img in images:
+            img_id = img.get("id")
+            img_b64 = img.get("image_base64")
+
+            if not img_id or not img_b64:
+                continue
+
+            # 2. Process image: decode, hash, upload
+            # Remove header if present (e.g., "data:image/jpeg;base64,")
+            if "," in img_b64:
+                header, encoded = img_b64.split(",", 1)
+            else:
+                header, encoded = "", img_b64
+
+            # Determine extension
+            ext = "png" # Default
+            if "image/jpeg" in header:
+                ext = "jpg"
+            elif "image/png" in header:
+                ext = "png"
+            elif "image/webp" in header:
+                ext = "webp"
+            # Fallback to id extension if available
+            elif "." in img_id:
+                ext = img_id.split(".")[-1]
+
+            file_data = base64.b64decode(encoded)
+            sha256_hash = hashlib.sha256(file_data).hexdigest()
+
+            # Path: public/image_cache/ab/cd/abcd....ext
+            blob_path = f"public/image_cache/{sha256_hash[:2]}/{sha256_hash[2:4]}/{sha256_hash}.{ext}"
+
+            blob = bucket.blob(blob_path)
+            # Check if exists to avoid redundant writes? User said "can write... don't worry".
+            # We just upload.
+            blob.upload_from_string(file_data, content_type=f"image/{ext}")
+
+            # 3. Replace in markdown
+            # Construct public URL (assuming standard access or configurable base URL)
+            # User didn't specify base URL, assuming standard storage URL or a public CDN mapping.
+            # Using standard storage URL for now: https://storage.googleapis.com/BUCKET/PATH
+            # Or if the bucket is bound to a domain: https://BUCKET/PATH
+            # The bucket env is "commons-storage.ii.inc". It might be a CNAME.
+            # I will use `https://{bucket_name}/{blob_path}` which is a common pattern for CNAME buckets,
+            # or `https://storage.googleapis.com/{bucket_name}/{blob_path}`.
+            # Given "commons-storage.ii.inc", it looks like a custom domain.
+            # Let's try to use the custom domain format if it looks like a domain, otherwise standard.
+            if "." in bucket_name:
+                 public_url = f"https://{bucket_name}/{blob_path}"
+            else:
+                 public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
+
+            # Replace all occurrences of the image ID in the markdown
+            # Markdown image syntax: ![alt](id) or just id in some contexts.
+            # We simply replace the ID string. To be safe, we might want to replace `(id)` or `[id]`.
+            # But usually the ID in markdown is exactly `img-0.jpeg`.
+            # We will do a string replace.
+            page_markdown = page_markdown.replace(img_id, public_url)
+
+        merged_markdown.append(page_markdown)
+
+    return "\n\n".join(merged_markdown)
+
+
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
     # Resolve the path to tests/test.pdf relative to this file
     test_pdf_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../tests/test.pdf"))
-    if os.path.exists(test_pdf_path):
-        x = asyncio.run(ocr(test_pdf_path, text_only=True))
-        print(x)
-    else:
-        print(f"Test file not found at: {test_pdf_path}")
+    res = asyncio.run(ocr_and_pack(test_pdf_path))
+    print(res)
 
 
 __all__ = [
     "refine_query",
     "rerank_documents",
     "ocr",
+    "ocr_and_pack",
 ]
