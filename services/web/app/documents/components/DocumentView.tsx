@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
@@ -127,7 +128,10 @@ export default function DocumentView({
               </Button>
             ) : null}
             <Button asChild variant="outline" size="sm">
-              <Link href="/">Back to search</Link>
+              <Link href="/">
+                <ArrowLeft className="h-2 w-2" />
+                Back to search
+              </Link>
             </Button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
@@ -93,7 +94,10 @@ export default function PdfViewer({ url, title, authors, pubDate, categories = [
               </Button>
             ) : null}
             <Button asChild variant="outline" size="sm">
-              <Link href="/">Back to search</Link>
+              <Link href="/">
+                <ArrowLeft className="h-2 w-2" />
+                Back to search
+              </Link>
             </Button>
           </div>
         </div>
