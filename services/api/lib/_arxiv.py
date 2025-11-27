@@ -1054,7 +1054,10 @@ Example 2:
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_arxiv_tool("CUDA", organizations=["NVIDIA"]))
+    # asyncio.run(query_arxiv_tool("CUDA", organizations=["NVIDIA"]))
+    asyncio.run(get_arxiv_markdown_content(
+        
+    ))
 
 
 __all__ = [
