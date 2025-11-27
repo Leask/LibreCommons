@@ -96,17 +96,17 @@ export default function DocumentView({
             <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
             {authors.length > 0 && (
               <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
-                <span className="font-semibold text-foreground">Authors:</span> {authors.join(', ')}
+                <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
               </p>
             )}
             {pubDate && (
               <p className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Publish Date:</span> {pubDate}
+                <span className="font-semibold text-foreground">Publish Date:</span> <span className="text-foreground opacity-65">{pubDate}</span>
               </p>
             )}
             {categories.length > 0 && (
               <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
-                <span className="font-semibold text-foreground">Categories:</span> {categories.join(', ')}
+                <span className="font-semibold text-foreground">Categories:</span> <span className="text-foreground opacity-65">{categories.join(', ')}</span> 
               </p>
             )}
           </div>
