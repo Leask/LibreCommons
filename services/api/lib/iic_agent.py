@@ -6,6 +6,8 @@ import json
 import re
 
 from .agent import register_tool, send, send_sync
+from .db import execute_query
+from .text import chunk
 from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
@@ -537,6 +539,56 @@ async def get_markdown_by_id(
     elif source == 'pubmed':
         return await get_pubmed_markdown_content(identifier)
     return None, None
+
+
+async def get_chunks_ready(document_id: str) -> bool:
+    """Ensure document chunks are ready in the database.
+
+    1. Check if chunks exist for the document_id.
+    2. If not, fetch markdown, chunk it, and insert into DB.
+    """
+    # 1. Check if chunks exist
+    sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
+    rows = execute_query(sql_check, (document_id,))
+    if rows:
+        return True
+
+    # 2. Fetch markdown
+    markdown = await fetch_markdown_by_id_for_analysis(document_id)
+    if not markdown:
+        raise Exception("Document analysis failed")
+
+    # 3. Chunk content
+    chunks = chunk(markdown)
+
+    # 4. Insert chunks
+    if not chunks:
+        raise Exception("Document chunking failed: No chunks produced")
+
+    # Prepare batch insert
+    # Table: id (auto), document_id, chunk_id, content
+    # We need to insert (document_id, chunk_id, content)
+
+    # Construct SQL for batch insert
+    # execute_query doesn't support executemany directly usually in this codebase's wrapper?
+    # Let's check lib/db.py if possible, but usually we construct a large VALUES string or loop.
+    # Given execute_query signature `execute_query(sql, values)`, it likely runs one query.
+    # For bulk insert, we can construct one query with multiple values.
+
+    values_list = []
+    placeholders = []
+    for i, content in enumerate(chunks):
+        placeholders.append("(%s, %s, %s)")
+        values_list.extend([document_id, i, content])
+
+    sql_insert = f"""
+        INSERT INTO ts_document_chunks (document_id, chunk_id, content)
+        VALUES {','.join(placeholders)}
+    """
+
+    execute_query(sql_insert, tuple(values_list))
+
+    return True
 
 
 register_tool(query_arxiv_tool)
