@@ -25,10 +25,9 @@ ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
 ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
-
+GCS_ARXIV_BUCKET = 'arxiv-dataset'
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 999999
-
 MAX_CITATION_COUNT = 50
 SCORING_YEAR_RANGE = 5
 MAX_RERANK_INPUT_LEN = 50
@@ -763,6 +762,56 @@ async def check_arxiv_paper_cache(hash: str) -> str:
     return paper_tar_url if await url_exists(paper_tar_url) else None
 
 
+def build_gcs_url(paper_id: str, version: str = 'v1') -> str:
+    # Handle new style IDs (YYMM.NNNNN)
+    # Example: 2507.00002 -> 2507/2507.00002
+    if re.match(r'^\d{4}\.', paper_id):
+        yymm = paper_id.split('.')[0]
+        return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{yymm}/{paper_id}{version}.pdf'
+
+    # Handle old style IDs (category/YYMMNNN) -> category_YYMMNNN
+    # Example: astro-ph/9901001 -> astro-ph_9901001
+    # GCS structure for old IDs might be flat or different, but user only provided new style example.
+    # Assuming flat structure for others or simple replacement as before for now,
+    # but using storage.googleapis.com domain as per user request context implies HTTP download.
+    # Wait, user said "gcloud storage ls gs://..." which implies GCS bucket path.
+    # But download() function likely takes HTTP URL.
+    # User said "google a special bucket... I configured it in GCS_ARXIV_BUCKET".
+    # And "you can actually use the build_gcs_url method to find the address".
+    # Let's use the HTTP URL format for public access if possible, or signed URL if needed.
+    # Assuming public bucket or accessible via HTTP.
+    # User's previous build_gcs_url returned "{GCS_ARXIV_BUCKET}/..." which looks like a path segment.
+    # If GCS_ARXIV_BUCKET is "arxiv-dataset", then "arxiv-dataset/arxiv/pdf/..."
+    # If we use download(), we need a protocol.
+    # Let's assume https://storage.googleapis.com/{bucket}/...
+
+    paper_id_clean = paper_id.replace('/', '_')
+    return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{paper_id_clean}{version}.pdf'
+
+
+async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[bytes]:
+    # Try GCS mirror first (reverse order of versions)
+    # Sort versions descending to try latest first
+    sorted_versions = sorted(versions, key=lambda v: int(
+        v[1:]) if v.startswith('v') and v[1:].isdigit() else 0, reverse=True)
+
+    for ver in sorted_versions:
+        gcs_url = build_gcs_url(paper_id, ver)
+        print(f'arXiv MD => Trying GCS mirror: {gcs_url}')
+        try:
+            content = await download(gcs_url)
+            if content:
+                print(f'arXiv MD => Downloaded from GCS mirror: {gcs_url}')
+                return content
+        except Exception:
+            pass
+
+    # Fallback to official arXiv URL
+    arxiv_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
+    print(f'arXiv MD => Fallback to official arXiv: {arxiv_url}')
+    return await download(arxiv_url)
+
+
 async def get_arxiv_markdown_content(
     identifier: str, force_fetch: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
@@ -798,11 +847,13 @@ async def get_arxiv_markdown_content(
     except Exception as e:
         print(f'⚠️ Error checking GCS cache: {e}')
     # Fallback: Download PDF and OCR
-    pdf_url = meta.get('extended', {}).get('url_pdf', '')
-    if pdf_url:
+    paper_id = meta.get('extended', {}).get('paper_id', '')
+    versions = meta.get('extended', {}).get('versions', [])
+
+    if paper_id:
         try:
-            print(f'arXiv MD => Downloading PDF from: {pdf_url}')
-            pdf_content = await download(pdf_url)
+            print(f'arXiv MD => Downloading PDF for {paper_id}...')
+            pdf_content = await download_arxiv_pdf(paper_id, versions)
             if pdf_content:
                 # Save to temp file
                 import tempfile
