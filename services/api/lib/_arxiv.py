@@ -330,6 +330,22 @@ def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
         return "0000-00-00"
 
 
+def normalized_versions(versions: List[str]) -> List[str]:
+    normalized: List[str] = []
+    for version in versions:
+        if not version:
+            continue
+        version = version.strip()
+        if version.startswith('v'):
+            version = version[1:]
+        if not version.isdigit():
+            continue
+        normalized.append(f'v{version}')
+    if not normalized:
+        normalized.append('v1')
+    return normalized
+
+
 def pack_arxiv_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
     id = f'arxiv:hash:{hash_value}' if hash_value else ''
@@ -360,7 +376,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
             'paper_id': paper_id,
             'submitter': meta.get('submitter') or [],
             'report_no': meta.get('report_no') or '',
-            'versions': meta.get('versions') or [],
+            'versions': normalized_versions(meta.get('versions') or []),
             'url_pdf': meta.get('url') or '',
             'comments': meta.get('comments') or '',
         },
