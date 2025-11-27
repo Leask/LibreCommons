@@ -418,13 +418,7 @@ async def fetch_markdown_by_id_for_analysis(id: str):
     Returns:
         The markdown content for the research document.
     """
-    source, _, id = parse_identifier(id)
-    match source:
-        case 'arxiv':
-            _, markdown = await get_arxiv_markdown_content(id, force_fetch=True)
-        case 'pubmed':
-            _, markdown = await get_pubmed_markdown_content(id)
-    return markdown
+    return await get_markdown_by_id(id, force_fetch=force_fetch)
 
 
 async def fetch_markdown_by_id_for_view(id: str):
@@ -444,13 +438,8 @@ async def fetch_markdown_by_id_for_view(id: str):
     Returns:
         The markdown content placeholder for the research document.
     """
-    source, _, id = parse_identifier(id)
-    match source:
-        case 'arxiv':
-            res = await get_arxiv_paper_info_by_id(id)
-        case 'pubmed':
-            res = await get_pubmed_article_info_by_id(id)
-    return f'MARKDOWN: {id}' if res else None
+    res = await get_meta_by_id(id)
+    return f'MARKDOWN: {res["id"]}' if res else None
 
 
 def expand_markdown_placeholders(text: str) -> str:
