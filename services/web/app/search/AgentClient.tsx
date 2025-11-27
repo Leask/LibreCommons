@@ -14,8 +14,8 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKeyStore, type LlmProviderId, type LlmKeyStore, type StoredLlmKey } from '@/lib/llmKeyStore'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
-import { isRecord, toA2AParts, setTopicHashInUrl, setMidHashInUrl, getMidFromUrl, createId, buildProviderAuthHeaders, isValidUuid, generateUuid } from './lib'
-import type { A2APart, AgentKind, ChatMessage, SessionItem, SessionFetchStatus, StreamResultPayload, StreamPayload, A2AResponse, AgentClientProps } from './types'
+import { setTopicHashInUrl, createId, isValidUuid } from './lib'
+import type { AgentKind, ChatMessage, SessionItem, SessionFetchStatus, AgentClientProps } from './types'
 import { MessageList } from './components/MessageList'
 import ConversationHeader from './components/ConversationHeader'
 import SessionsList from './components/SessionsList'
@@ -24,6 +24,8 @@ import AccessControls from './components/AccessControls'
 import ApiKeyDialog from './components/ApiKeyDialog'
 import AccountSection from './components/AccountSection'
 import InitialLoading from './components/InitialLoading'
+import { useMidAnchorScroll } from './hooks/useMidAnchorScroll'
+import { useA2AStream } from './hooks/useA2AStream'
 
 const ACTIVE_AGENT: AgentKind = 'iic'
 const PRESET_QUESTIONS: string[] = [
@@ -574,94 +576,7 @@ export default observer(({
     }
   }, [loadSession, store.loading])
 
-  const midScrollAttemptRef = useRef<number>(0)
-  const midScrolledRef = useRef<boolean>(false)
-  const midRetryTimeoutRef = useRef<number | null>(null)
-  const midEarlyAttemptTimeoutRef = useRef<number | null>(null)
-
-  // Try to scroll to #mid target, with retries until element exists
-  const attemptScrollToMid = useCallback((): boolean => {
-    try {
-      const mid = getMidFromUrl()
-      if (!mid) return false
-      const el = document.getElementById(`msg-${mid}`)
-      if (el) {
-        el.scrollIntoView({ block: 'start', behavior: 'auto' })
-        midScrolledRef.current = true
-
-        return true
-      }
-      if (midScrollAttemptRef.current < 20) { // retry up to ~1s (20 * 50ms)
-        midScrollAttemptRef.current += 1
-
-        if (midRetryTimeoutRef.current) {
-          clearTimeout(midRetryTimeoutRef.current)
-        }
-        midRetryTimeoutRef.current = window.setTimeout(() => {
-          attemptScrollToMid()
-        }, 50)
-      }
-    } catch { }
-    return false
-  }, [])
-
-  // Listen for mid-scroll requests (e.g., when hash changes after initial render)
-  useEffect(() => {
-    const handler = () => {
-      if (!midScrolledRef.current) {
-        attemptScrollToMid()
-      }
-    }
-    window.addEventListener('mid-scroll-request', handler)
-    return () => window.removeEventListener('mid-scroll-request', handler)
-  }, [attemptScrollToMid])
-
-  // Cleanup any pending mid-related timeouts on unmount
-  useEffect(() => {
-    return () => {
-      if (midRetryTimeoutRef.current) {
-        clearTimeout(midRetryTimeoutRef.current)
-        midRetryTimeoutRef.current = null
-      }
-      if (midEarlyAttemptTimeoutRef.current) {
-        clearTimeout(midEarlyAttemptTimeoutRef.current)
-        midEarlyAttemptTimeoutRef.current = null
-      }
-    }
-  }, [])
-
-  const clearMidAnchor = useCallback(() => {
-    midScrolledRef.current = false
-    try {
-      const currentMid = getMidFromUrl()
-      if (currentMid) {
-        setMidHashInUrl(null)
-      }
-    } catch { }
-  }, [])
-
-  // On mount, if hash already has mid, kick off an early scroll attempt before messages
-  useEffect(() => {
-    const mid = getMidFromUrl()
-    if (mid) {
-      if (midEarlyAttemptTimeoutRef.current) {
-        clearTimeout(midEarlyAttemptTimeoutRef.current)
-      }
-      midEarlyAttemptTimeoutRef.current = window.setTimeout(() => {
-        if (!midScrolledRef.current) attemptScrollToMid()
-      }, 0)
-    }
-  }, [attemptScrollToMid])
-
-  useEffect(() => {
-    if (store.messages.length === 0) return
-    try {
-      const mid = getMidFromUrl()
-      if (mid && !midScrolledRef.current) {
-        void attemptScrollToMid()
-      }
-    } catch { }
-  }, [store.messages.length, attemptScrollToMid])
+  const { clearMidAnchor } = useMidAnchorScroll(store.messages.length)
 
   /**
    * Start a new conversation without immediately creating a session id.
@@ -695,304 +610,19 @@ export default observer(({
     }
   }, [store.sessionId, addOrUpdateSession])
 
-  const send = async (overrideText?: string) => {
-    const a2aEndpoint = api.a2a.unified()
-
-    const rawText = overrideText ?? store.input
-    const text = rawText.trim()
-    if (!text || store.loading) return
-
-    // If there is no session yet, create one now (first send).
-    if (!store.sessionId) {
-      const newSessionId = generateUuid()
-      runInAction(() => {
-        store.sessionId = newSessionId
-      })
-      // Prevent the initialization effect from re-loading this fresh session
-      // and clearing current in-flight messages.
-      lastLoadedSessionRef.current = newSessionId
-      addOrUpdateSession(newSessionId, undefined, ACTIVE_AGENT)
-      const url = new URL(window.location.href)
-      url.searchParams.set('sid', newSessionId)
-      expectedUrlSessionIdRef.current = newSessionId
-      // Update address bar without triggering Next.js navigation
-      try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
-    }
-
-    const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
-    runInAction(() => {
-      store.historyLoading = false
-      store.messages.push(userMsg)
-      store.input = ''
-    })
-    clearMidAnchor()
-    scrollToBottom({ animation: 'smooth' })
-
-    if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        const textarea = textareaRef.current
-        if (textarea) {
-          textarea.style.height = 'auto'
-        }
-      })
-    }
-
-    if (store.sessionId) {
-      addOrUpdateSession(store.sessionId, undefined, ACTIVE_AGENT)
-    }
-
-    const authToken = activeKey
-
-    runInAction(() => {
-      store.loading = true
-    })
-
-    const streamSid = store.sessionId || null
-
-    const assistantMsg: ChatMessage = {
-      id: createId(),
-      role: 'assistant',
-      content: 'Processing...',
-      agent: ACTIVE_AGENT,
-    }
-    const assistantMsgId = assistantMsg.id
-    let assistantIndex = -1
-    runInAction(() => {
-      store.messages.push(assistantMsg)
-      assistantIndex = store.messages.length - 1
-    })
-    clearMidAnchor()
-
-    const updateAssistantContent = (incoming: string, isFinal: boolean) => {
-      if (!incoming) return
-
-      let finalContent = ''
-
-      runInAction(() => {
-        if (streamSid && store.sessionId !== streamSid) {
-          return
-        }
-        let index = store.messages.findIndex(m => m.id === assistantMsgId)
-        if (index === -1) index = assistantIndex
-        if (index < 0 || index >= store.messages.length) {
-          return
-        }
-
-        const target = store.messages[index]
-        if (!target || target.role !== 'assistant') {
-          return
-        }
-
-        const current = target.content
-        let nextContent: string
-        if (isFinal || current === 'Processing...' || incoming.startsWith(current)) {
-          nextContent = incoming
-        } else {
-          nextContent = current + incoming
-        }
-
-        const sanitized = nextContent
-          .replace(/Change topic to:[^\r\n]*/gi, '')
-          .replace(/^\s*-\s*Article ID:[^\r\n]*$/gim, '')
-          .trimStart()
-        finalContent = sanitized.length > 0 ? sanitized : nextContent
-
-        assistantIndex = index
-        store.messages[index] = {
-          ...target,
-          content: finalContent,
-        }
-
-      })
-
-      if (isFinal) {
-        const topicMatch = incoming.match(/Change topic to:\s*([^\r\n]+)/i)
-        if (topicMatch) {
-          const topic = topicMatch[1].trim()
-          if (topic) {
-            handleTopicUpdate(topic)
-          }
-        }
-      }
-    }
-
-    const appendTextFromParts = (parts: A2APart[], isFinal: boolean) => {
-      if (!parts || !parts.length) return
-      const textParts = parts
-        .filter((part: A2APart) => part.kind === 'text')
-        .map((part: A2APart) => part.text)
-        .join('')
-      if (!textParts) return
-      updateAssistantContent(textParts, isFinal)
-    }
-
-    const applyParsedStreamingPayload = (parsed: unknown) => {
-      if (!parsed || !isRecord(parsed)) return
-
-      const payload = parsed as StreamPayload
-      const result = payload.result as StreamResultPayload | undefined
-      const isFinal = Boolean(result?.final)
-
-      const appendFromUnknown = (candidate: unknown): boolean => {
-        if (candidate === undefined || candidate === null) {
-          return false
-        }
-        const parts = toA2AParts(candidate)
-        if (!parts) return false
-        appendTextFromParts(parts, isFinal)
-        return true
-      }
-
-      if (result) {
-        const appended =
-          appendFromUnknown(result.parts) ||
-          appendFromUnknown(result.message?.parts) ||
-          appendFromUnknown(result.status?.message?.parts)
-        if (appended) {
-          return
-        }
-      }
-
-      if (typeof payload.text === 'string' && payload.text) {
-        updateAssistantContent(payload.text, isFinal)
-        return
-      }
-
-    }
-
-    try {
-      // Build full JSON-RPC body per A2A spec
-      const jsonrpcRequest = {
-        jsonrpc: '2.0',
-        method: 'message/stream',
-        params: {
-          message: {
-            kind: 'message',
-            role: 'user',
-            parts: [{ kind: 'text', text }],
-            message_id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
-            context_id: store.sessionId,
-          },
-          configuration: {
-            blocking: false,
-            accepted_output_modes: ['text/plain', 'application/json', 'text/markdown'],
-          },
-        },
-        id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
-      }
-
-      // Call a2a endpoint via our API route (transparent proxy)
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream, application/json',
-        ...buildProviderAuthHeaders(activeProvider, authToken ?? ''),
-      }
-      const resp = await fetch(a2aEndpoint, {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: JSON.stringify(jsonrpcRequest),
-      })
-
-      if (!resp.ok) {
-        const err = (await resp.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error || `Request failed: ${resp.status}`)
-      }
-
-      // Check if response is streaming
-      const contentType = resp.headers.get('content-type')
-      if (contentType?.includes('text/event-stream') || contentType?.includes('application/x-ndjson')) {
-        // Handle streaming response
-        const reader = resp.body?.getReader()
-        if (!reader) {
-          throw new Error('No response body')
-        }
-
-        const decoder = new TextDecoder()
-        let buffer = ''
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read()
-            if (done) break
-
-            buffer += decoder.decode(value, { stream: true })
-            const lines = buffer.split('\n')
-            buffer = lines.pop() || '' // Keep incomplete line in buffer
-
-            for (const line of lines) {
-              const trimmedLine = line.trim()
-              if (!trimmedLine) continue
-
-
-              // Handle different streaming formats
-              if (trimmedLine.startsWith('data: ')) {
-                // Server-Sent Events format
-                const data = trimmedLine.slice(6)
-                if (data === '[DONE]') break
-
-                // Skip empty data lines
-                if (!data) continue
-
-                try {
-                  const parsed = JSON.parse(data)
-
-                  applyParsedStreamingPayload(parsed)
-                } catch (error) {
-                  console.warn('Failed to parse SSE data:', data, 'Error:', error)
-                  // If it's not valid JSON, treat as plain text
-                  if (data && typeof data === 'string') {
-                    updateAssistantContent(data, false)
-                  }
-                }
-              } else if (trimmedLine.startsWith('{')) {
-                // JSON Lines format
-                try {
-                  const parsed = JSON.parse(trimmedLine)
-                  applyParsedStreamingPayload(parsed)
-                } catch (error) {
-                  console.warn('Failed to parse JSON line:', trimmedLine, 'Error:', error)
-                }
-              }
-            }
-          }
-        } finally {
-          reader.releaseLock()
-        }
-      } else {
-        // Handle non-streaming JSON response
-        const responseData = await resp.json() as A2AResponse
-
-        const result = responseData.result as StreamResultPayload | undefined
-        const extractText = (candidate: unknown): string | null => {
-          const parts = toA2AParts(candidate)
-          if (!parts) return null
-          return parts
-            .filter((part: A2APart) => part.kind === 'text')
-            .map((part: A2APart) => part.text)
-            .join('')
-        }
-
-        const textFromResult =
-          extractText(result?.parts) ??
-          extractText(result?.message?.parts) ??
-          extractText(result?.status?.message?.parts)
-
-        runInAction(() => {
-          store.messages[assistantIndex].content = textFromResult || 'No response received'
-        })
-      }
-
-    } catch (e) {
-      runInAction(() => {
-        store.messages[assistantIndex].content = e instanceof Error ? e.message : 'Unknown error'
-      })
-    } finally {
-      runInAction(() => {
-        store.loading = false
-      })
-    }
-  }
+  const { send } = useA2AStream({
+    store,
+    activeProvider,
+    activeKey,
+    addOrUpdateSession,
+    handleTopicUpdate,
+    scrollToBottom,
+    clearMidAnchor,
+    textareaRef,
+    lastLoadedSessionRef,
+    expectedUrlSessionIdRef,
+    activeAgent: ACTIVE_AGENT,
+  })
 
   const activeSession = store.sessions.find((session) => session.id === store.sessionId)
   const activeSessionTitle =
