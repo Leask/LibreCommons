@@ -584,6 +584,8 @@ async def get_chunks_ready(document_id: str) -> bool:
     sql_insert = f"""
         INSERT INTO ts_document_chunks (document_id, chunk_id, content)
         VALUES {','.join(placeholders)}
+        ON CONFLICT (document_id, chunk_id)
+        DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()
     """
 
     execute_query(sql_insert, tuple(values_list))

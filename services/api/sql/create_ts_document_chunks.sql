@@ -12,6 +12,9 @@ ON ts_document_chunks (document_id);
 CREATE INDEX idx_ts_document_chunks_chunk_id
 ON ts_document_chunks (chunk_id);
 
+CREATE UNIQUE INDEX idx_ts_document_chunks_unique_chunk
+ON ts_document_chunks (document_id, chunk_id);
+
 CREATE INDEX idx_ts_document_chunks_updated_at
 ON ts_document_chunks (updated_at);
 

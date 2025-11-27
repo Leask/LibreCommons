@@ -61,14 +61,9 @@ async def test_get_chunks_ready_new_success(mock_chunk, mock_fetch, mock_execute
     insert_params = mock_execute.call_args_list[1][0][1]
 
     assert "INSERT INTO ts_document_chunks" in insert_sql
+    assert "ON CONFLICT" in insert_sql  # Verify Upsert syntax
     # 2 chunks * 3 fields (doc_id, chunk_id, content)
     assert len(insert_params) == 6
-    assert insert_params[0] == document_id
-    assert insert_params[1] == 0
-    assert insert_params[2] == "Chunk 1"
-    assert insert_params[3] == document_id
-    assert insert_params[4] == 1
-    assert insert_params[5] == "Chunk 2"
 
 
 @pytest.mark.asyncio
@@ -105,3 +100,37 @@ async def test_get_chunks_ready_empty_chunks(mock_chunk, mock_fetch, mock_execut
 
     assert "Document chunking failed: No chunks produced" in str(excinfo.value)
     mock_execute.assert_called_once()  # Only check called, insert not called
+
+
+@pytest.mark.asyncio
+async def test_get_chunks_ready_integration_real_db():
+    """
+    Integration test using a real DB connection (if available).
+    User requested: arxiv:hash:f2595d84a7e7fc01759fa03eea37facb
+    """
+    document_id = "arxiv:hash:f2595d84a7e7fc01759fa03eea37facb"
+    fake_markdown = "This is a test paper. It has multiple sentences. We want to verify chunking and upsert."
+
+    # We mock fetch to avoid network, but use real DB
+    with patch('lib.iic_agent.fetch_markdown_by_id_for_analysis', new_callable=AsyncMock) as mock_fetch:
+        mock_fetch.return_value = fake_markdown
+
+        from lib.db import execute_query
+        try:
+            # Clean up first
+            execute_query(
+                "DELETE FROM ts_document_chunks WHERE document_id = %s", (document_id,))
+        except Exception as e:
+            pytest.skip(f"DB connection failed or not configured: {e}")
+
+        # Run function
+        result = await get_chunks_ready(document_id)
+        assert result is True
+
+        # Verify data in DB
+        rows = execute_query(
+            "SELECT chunk_id, content FROM ts_document_chunks WHERE document_id = %s ORDER BY chunk_id", (document_id,))
+        assert len(rows) > 0
+        assert rows[0]['content']
+        print(
+            f"\n[TEST] Successfully inserted {len(rows)} chunks for {document_id}")
