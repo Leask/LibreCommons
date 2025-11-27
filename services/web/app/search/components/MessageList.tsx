@@ -53,15 +53,52 @@ function ListItemRenderer({ children, ...props }: ComponentPropsWithoutRef<'li'>
   const idMatch = text.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
   const identifierInLi = idMatch ? idMatch[2] : null
 
-  if (identifierInLi && /^arxiv:hash:[a-f0-9]{32,64}$/i.test(identifierInLi)) {
+  if (identifierInLi && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifierInLi)) {
     const hash = identifierInLi.split(':')[2]
     return (
-      <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+      <>
+        <li { ...props }>
+          { children }
+        </li>
+        <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+      </>
     )
   }
 
   const isAuthorsLine = /^\s*Authors:\s*/i.test(text)
   const hasEllipsis = text.includes('...')
+  if (isAuthorsLine && !hasEllipsis) {
+    const rest = text.replace(/^\s*Authors:\s*/i, '')
+    const regex = /\[([^\]]+)\]\s*\((https?:\/\/[^\)]+)\)/g
+    const matches = [...rest.matchAll(regex)]
+    if (matches.length > 0) {
+      const parts: React.ReactNode[] = []
+      parts.push(<span className="font-medium" key="authors-label">Authors:</span>, ' ')
+      let lastIndex = 0
+      matches.forEach((m, idx) => {
+        const before = rest.slice(lastIndex, m.index)
+        if (before) parts.push(<span key={`before-${idx}`}>{ before.replace(/^[,\s]+|[,\s]+$/g, '') }</span>)
+        const name = m[1]
+        const url = m[2]
+        parts.push(
+          <a
+            key={`a-${idx}`}
+            href={ url }
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-brand-accent hover:underline"
+          >
+            { name }
+          </a>
+        )
+        if (idx < matches.length - 1) parts.push(', ')
+        lastIndex = m.index + m[0].length
+      })
+      const tail = rest.slice(lastIndex)
+      if (tail) parts.push(<span key="tail">{ tail }</span>)
+      return <li { ...props }>{ parts }</li>
+    }
+  }
   if (isAuthorsLine && hasEllipsis && ctx.enableAuthorsExpand && ctx.identifier) {
     return (
       <UnifiedAuthorsLine
@@ -95,7 +132,7 @@ export const MessageList = observer(({
       .trim()
     const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
     const identifier = idMatch ? idMatch[2] : null
-    if (identifier && /^arxiv:hash:[a-f0-9]{32,64}$/i.test(identifier)) {
+    if (identifier && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifier)) {
       const hash = identifier.split(':')[2]
       return (
         <div>
@@ -295,12 +332,32 @@ function UnifiedAuthorsLine({
     return (
       <li { ...props }>
         <span className="font-medium">Authors:</span>{' '}
-        { authors.map((name, idx) => (
-          <span key={`uauthor-${idx}`}>
-            { name }
-            { idx < authors.length - 1 ? ', ' : '' }
-          </span>
-        )) }
+        { authors.map((name, idx) => {
+          const isArxiv = Boolean(identifier && identifier.startsWith('arxiv:'))
+          const isPubmed = Boolean(identifier && identifier.startsWith('pubmed:'))
+          const link = isArxiv
+            ? api.arxiv.authorSearchUrl(name)
+            : isPubmed
+              ? api.pubmed.authorSearchUrl(name)
+              : null
+          return (
+            <span key={`uauthor-${idx}`}>
+              { link ? (
+                <a
+                  href={ link }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand-accent hover:underline"
+                >
+                  { name }
+                </a>
+              ) : (
+                name
+              ) }
+              { idx < authors.length - 1 ? ', ' : '' }
+            </span>
+          )
+        }) }
       </li>
     )
   }
