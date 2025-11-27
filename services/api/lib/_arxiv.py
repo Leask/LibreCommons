@@ -866,6 +866,7 @@ async def get_arxiv_markdown_content(
         except Exception as e:
             print(f'⚠️ Error downloading or processing PDF: {e}')
     return None, '\n\n'.join([
+        f"**PREVIEW ONLY**",
         f"# {meta.get('title', 'No Title')}",
         f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
         f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
