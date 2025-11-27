@@ -177,6 +177,14 @@ export const api = {
       },
       body: JSON.stringify(body),
     }),
+    /**
+     * Builds a PubMed author search URL for a given display name.
+     * Spaces will be represented as plus signs to match common search style.
+     */
+    authorSearchUrl: (name: string) => {
+      const encoded = encodeURIComponent(name).replace(/%20/g, '+')
+      return `https://pubmed.ncbi.nlm.nih.gov/?term=${encoded}`
+    },
   },
   markdown: {
     /**

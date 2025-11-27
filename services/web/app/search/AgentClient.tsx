@@ -2,16 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { observer, useLocalObservable } from 'mobx-react-lite'
-import { Edit, Trash2, KeyRound, LogOut, Ellipsis, LayoutDashboard, MessageSquare } from 'lucide-react'
+import { Edit, MessageSquare } from 'lucide-react'
 import { runInAction } from 'mobx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Image from 'next/image'
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarFooter, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarInset, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api';
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -24,6 +20,10 @@ import { MessageList } from './components/MessageList'
 import ConversationHeader from './components/ConversationHeader'
 import SessionsList from './components/SessionsList'
 import SearchInputArea from './components/SearchInputArea'
+import AccessControls from './components/AccessControls'
+import ApiKeyDialog from './components/ApiKeyDialog'
+import AccountSection from './components/AccountSection'
+import InitialLoading from './components/InitialLoading'
 
 const ACTIVE_AGENT: AgentKind = 'iic'
 const PRESET_QUESTIONS: string[] = [
@@ -1169,42 +1169,12 @@ export default observer(({
             setSessionPendingDelete={setSessionPendingDelete}
             sessionButtonClass={sessionButtonClass}
           />
-          <SidebarGroup className="mt-auto">
-            <SidebarGroupLabel>Access</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <button
-                      type="button"
-                      className="text-default-base flex w-full items-center gap-2"
-                      onClick={ openApiKeyDialog }
-                    >
-                      <KeyRound className="h-4 w-4 text-default-base" />
-                      <span className="flex-1 truncate text-default-base">Bring your own key</span>
-                    </button>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <button
-                      type="button"
-                      className="text-default-base flex w-full items-center gap-2"
-                      onClick={ handleClearStoredKeys }
-                    >
-                      <Trash2 className="h-4 w-4 text-default-base" />
-                      <span className="flex-1 truncate text-default-base">Clear stored keys</span>
-                    </button>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <AccessControls openApiKeyDialog={openApiKeyDialog} handleClearStoredKeys={handleClearStoredKeys} />
         </SidebarContent>
         <SidebarFooter className={ `px-3 pb-4 ${isAuthenticated ? 'border-t border-border/60 p-2' : ''}` }>
-          <Dialog
-            open={ isApiKeyDialogOpen }
-            onOpenChange={ (open) => {
+          <ApiKeyDialog
+            open={isApiKeyDialogOpen}
+            onOpenChange={(open) => {
               setIsApiKeyDialogOpen(open)
               if (open) {
                 setIsAccountMenuOpen(false)
@@ -1212,182 +1182,35 @@ export default observer(({
               } else {
                 accountMenuTriggerRef.current?.focus()
               }
-            } }
-          >
-            <DialogContent className="border border-border/60 bg-card">
-              <DialogHeader>
-                <DialogTitle>Bring your own key</DialogTitle>
-                <DialogDescription className="dark:text-[#B3B3B3]">
-                  Please paste your Gemini API key here. We will store it only in this browser and ensure it is not shared with anyone.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-2">
-                <label
-                  className="text-xs font-semibold uppercase tracking-wide"
-                  htmlFor="api-key-input"
-                >
-                  Gemini API key
-                </label>
-                <Input
-                  id="api-key-input"
-                  type="password"
-                  value={ apiKeyDraft }
-                  onChange={ (event) => setApiKeyDraft(event.target.value) }
-                  placeholder="Paste your API key"
-                  className="border-border/40 bg-card focus-visible:ring-[hsl(var(--ring))] dark:placeholder:text-[#B3B3B3]"
-                />
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="border border-transparent text-foreground hover:border-border/30 hover:bg-transparent hover:text-foreground/70"
-                  >
-                    Cancel
-                  </Button>
-                </DialogClose>
-                <Button
-                  type="button"
-                  onClick={ handleSaveApiKey }
-                  className="bg-brand-accent text-background hover:bg-brand-accent/90"
-                >
-                  Save
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            }}
+            apiKeyDraft={apiKeyDraft}
+            setApiKeyDraft={setApiKeyDraft}
+            onSave={handleSaveApiKey}
+          />
           { apiKeyError ? (
             <p className="mb-2 text-xs text-red-300">
               { apiKeyError }
             </p>
           ) : null }
-          { authLoading ? (
-            <Skeleton className="h-12 w-full bg-foreground/10" />
-          ) : isAuthenticated ? (
-            <DropdownMenu open={ isAccountMenuOpen } onOpenChange={ setIsAccountMenuOpen }>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="group flex h-12 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-medium text-default-base transition-colors hover:bg-foreground/10 hover:text-default-base"
-                  ref={ accountMenuTriggerRef }
-                >
-                  <span className="flex flex-col text-left">
-                    <span className="text-sm font-semibold text-default-base">{ userDisplayName }</span>
-                    { userSecondaryText ? (
-                      <span className="text-xs text-default-base">{ userSecondaryText }</span>
-                    ) : null }
-                  </span>
-                  <Ellipsis
-                    className="h-4 w-4 text-brand-accent/40 opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:text-default-base group-focus-visible:opacity-100 group-focus-visible:text-default-base"
-                    aria-hidden="true"
-                  />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="end" className="w-56 border border-border/60 bg-card text-default-base">
-                <DropdownMenuItem
-                  onSelect={ (event) => {
-                    event.preventDefault()
-                    setIsAccountMenuOpen(false)
-                    router.push('/dashboard')
-                  } }
-                  className="flex cursor-pointer items-center gap-2 text-sm text-default-base hover:bg-foreground/10 hover:text-default-base focus:bg-foreground/10 focus:text-default-base"
-                >
-                  <LayoutDashboard className="h-4 w-4 text-default-base" />
-                  Dashboard
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={ (event) => {
-                    event.preventDefault()
-                    setIsAccountMenuOpen(false)
-                    void handleSignOut()
-                  } }
-                  disabled={ isSigningOut }
-                  className="flex cursor-pointer items-center gap-2 text-sm text-default-base hover:bg-foreground/10 hover:text-default-base focus:bg-foreground/10 focus:text-default-base disabled:cursor-not-allowed disabled:text-default-base/60"
-                >
-                  <LogOut className="h-4 w-4 text-default-base" />
-                  { isSigningOut ? 'Signing out…' : 'Sign out' }
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <Button
-              className="h-12 w-full justify-center bg-background border border-brand-accent hover:bg-background hover:border-brand-accent/80"
-              onClick={ () => {
-                startLogin()
-              } }
-            >
-              Register / Log in
-            </Button>
-          ) }
+          <AccountSection
+            authLoading={authLoading}
+            isAuthenticated={isAuthenticated}
+            userDisplayName={userDisplayName}
+            userSecondaryText={userSecondaryText}
+            isAccountMenuOpen={isAccountMenuOpen}
+            setIsAccountMenuOpen={setIsAccountMenuOpen}
+            onGoDashboard={() => { router.push('/dashboard') }}
+            onSignOut={() => { void handleSignOut() }}
+            isSigningOut={isSigningOut}
+            onLogin={() => { startLogin() }}
+            accountMenuTriggerRef={accountMenuTriggerRef}
+          />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
       <SidebarInset className={`${isSageTheme ? 'bg-background bg-gradient-hero' : 'bg-background'} text-default-base h-screen`}>
         { isInitialLoading ? (
-          <div className="flex flex-1 min-h-0 flex-col">
-            <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur">
-              <SidebarTrigger className="-ml-1 rounded-lg border border-border/60 text-default-base hover:bg-muted/30 dark:text-[#CFFAFE] dark:hover:text-[#CFFAFE] dark:[&_svg]:text-[#CFFAFE]" />
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-4 w-32 bg-foreground/10" />
-                  <Skeleton className="h-3 w-20 bg-foreground/10" />
-                </div>
-                <Skeleton className="h-8 w-24 bg-foreground/10" />
-              </div>
-            </div>
-            <div className="flex flex-1 min-h-0 flex-col">
-              <div className="flex-1 overflow-hidden px-4 py-6">
-                <div className="mx-auto w-full max-w-4xl space-y-6">
-                  { [0, 1, 2].map((index: number) => {
-                    const isUserPlaceholder = index % 2 === 1
-                    const bubbleWidths = isUserPlaceholder ? ['w-40', 'w-52'] : ['w-32', 'w-60', 'w-48']
-                    return (
-                      <div
-                        key={ `loading-msg-${index}` }
-                        className={ `flex w-full ${isUserPlaceholder ? 'justify-end' : 'justify-start'}` }
-                      >
-                        <div
-                          className={ `flex w-full max-w-3xl flex-col gap-2 ${isUserPlaceholder ? 'items-end text-right' : 'items-start text-left'}` }
-                        >
-                          { !isUserPlaceholder && (
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              <Skeleton className="h-4 w-4 rounded-full bg-foreground/10" />
-                              <Skeleton className="h-3 w-24 bg-foreground/10" />
-                            </div>
-                          ) }
-                          <div
-                            className={ `inline-flex w-fit max-w-full ${isUserPlaceholder ? 'bg-card/80' : 'bg-foreground/5'} rounded-2xl px-4 py-3` }
-                          >
-                            <div className="flex flex-col gap-2">
-                              { bubbleWidths.map((width, lineIdx) => (
-                                <Skeleton
-                                  key={ `loading-msg-${index}-line-${lineIdx}` }
-                                  className={ `h-3 ${isUserPlaceholder ? 'bg-foreground/20' : 'bg-foreground/10'} ${width}` }
-                                />
-                              )) }
-                            </div>
-                          </div>
-                          <Skeleton className="h-3 w-16 bg-foreground/10" />
-                        </div>
-                      </div>
-                    )
-                  }) }
-                </div>
-              </div>
-              <div className={`px-4 pb-4 pt-3`}>
-                <div className="mx-auto w-full max-w-4xl">
-                  <div className="rounded-xl border border-border/60 bg-card/60 p-4">
-                    <Skeleton className="h-20 w-full bg-foreground/10" />
-                    <div className="mt-3 flex items-center justify-between">
-                      <Skeleton className="h-9 w-24 bg-foreground/10" />
-                      <Skeleton className="h-9 w-16 bg-foreground/10" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <InitialLoading />
         ) : showWelcomeScreen ? (
           <div className="flex flex-1 min-h-0 flex-col">
             <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-6 backdrop-blur">
