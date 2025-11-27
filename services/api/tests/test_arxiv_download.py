@@ -42,10 +42,11 @@ async def test_real_download_save_artifacts():
     # 2. New style ID (likely in GCS)
     # 3. ID that might fallback to arXiv (e.g. very new or random)
     test_cases = [
-        ("astro-ph/9901001", ["v1"]),  # Old style
-        ("1706.03762", ["v1"]),       # Attention Is All You Need (New style)
-        # User provided example (Future date? Might fail GCS and hit arXiv)
-        ("2507.00002", ["v1", "v2"]),
+        ("astro-ph/9901001", ["v1"]),  # Old style (GCS)
+        # Attention Is All You Need (New style, GCS)
+        ("1706.03762", ["v1"]),
+        ("2507.00002", ["v1", "v2"]),  # User provided example (GCS)
+        ("2511.00001", ["v1"]),       # Recent paper (Fallback to arXiv)
     ]
 
     # We need to spy on the download to know source, but since we are patching it,
