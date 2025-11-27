@@ -6,25 +6,20 @@ import ReactMarkdown from 'react-markdown'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { FileText, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
-import { extractMarkdownText, extractPaperHash, setMidHashInUrl, extractUuidFromChildren } from '../lib'
-import { api, buildArxivIdentifier, buildPubmedIdentifier } from '@/lib/api'
+import { extractMarkdownText, setMidHashInUrl } from '../lib'
+import { api } from '@/lib/api'
 
 /**
  * PaperBlockContext
  * Carries paper hash and whether authors expansion is enabled for the current list block (UL).
  */
-type PaperBlockSource = 'none' | 'arxiv' | 'pubmed'
 type PaperBlockContextValue = {
-  source: PaperBlockSource
-  paperHash: string | null
-  pubmedUuid: string | null
+  identifier: string | null
   enableAuthorsExpand: boolean
 }
 
 const PaperBlockContext = createContext<PaperBlockContextValue>({
-  source: 'none',
-  paperHash: null,
-  pubmedUuid: null,
+  identifier: null,
   enableAuthorsExpand: false,
 })
 
@@ -36,24 +31,13 @@ const PaperBlockContext = createContext<PaperBlockContextValue>({
  */
 function UlWithPaperContext({ children, ...props }: ComponentPropsWithoutRef<'ul'>) {
   const blockText = extractMarkdownText(children)
-  const hash = extractPaperHash(blockText) || null
   const hasAuthorsEllipsis = /(^|[\n\r])\s*-?\s*Authors:\s*.*\.\.\./i.test(blockText)
-  const uuidFromChildren = extractUuidFromChildren(children)
-  const uuidMatch = blockText.match(/\/md\/([0-9a-fA-F-]{36})|\/md\/([0-9a-fA-F-]{36})/)
-  const uuidFromText = uuidMatch ? (uuidMatch[1] || uuidMatch[2]) : null
-  const pubmedUuid = uuidFromChildren || uuidFromText
+  const idMatch = blockText.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
+  const identifier = idMatch ? idMatch[2] : null
 
-  let value: PaperBlockContextValue = {
-    source: 'none',
-    paperHash: null,
-    pubmedUuid: null,
-    enableAuthorsExpand: false,
-  }
-
-  if (hasAuthorsEllipsis && hash) {
-    value = { source: 'arxiv', paperHash: hash, pubmedUuid: null, enableAuthorsExpand: true }
-  } else if (hasAuthorsEllipsis && pubmedUuid) {
-    value = { source: 'pubmed', paperHash: null, pubmedUuid, enableAuthorsExpand: true }
+  const value: PaperBlockContextValue = {
+    identifier,
+    enableAuthorsExpand: Boolean(hasAuthorsEllipsis && identifier),
   }
 
   return (
@@ -61,6 +45,34 @@ function UlWithPaperContext({ children, ...props }: ComponentPropsWithoutRef<'ul
       <ul { ...props }>{ children }</ul>
     </PaperBlockContext.Provider>
   )
+}
+
+function ListItemRenderer({ children, ...props }: ComponentPropsWithoutRef<'li'>) {
+  const ctx = useContext(PaperBlockContext)
+  const text = extractMarkdownText(children)
+  const idMatch = text.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
+  const identifierInLi = idMatch ? idMatch[2] : null
+
+  if (identifierInLi && /^arxiv:hash:[a-f0-9]{32,64}$/i.test(identifierInLi)) {
+    const hash = identifierInLi.split(':')[2]
+    return (
+      <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+    )
+  }
+
+  const isAuthorsLine = /^\s*Authors:\s*/i.test(text)
+  const hasEllipsis = text.includes('...')
+  if (isAuthorsLine && hasEllipsis && ctx.enableAuthorsExpand && ctx.identifier) {
+    return (
+      <UnifiedAuthorsLine
+        { ...props }
+        originalChildren={ children }
+        identifier={ ctx.identifier }
+      />
+    )
+  }
+
+  return <li { ...props }>{ children }</li>
 }
 
 const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> = {
@@ -81,8 +93,10 @@ export const MessageList = observer(({
       .replace(/Change topic to:[^\n\r]*/gi, '')
       .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
       .trim()
-    const hash = extractPaperHash(cleaned)
-    if (cleaned.includes('Hash:') && hash) {
+    const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
+    const identifier = idMatch ? idMatch[2] : null
+    if (identifier && /^arxiv:hash:[a-f0-9]{32,64}$/i.test(identifier)) {
+      const hash = identifier.split(':')[2]
       return (
         <div>
           <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
@@ -189,46 +203,7 @@ export const MessageList = observer(({
                           const raw = extractMarkdownText(children)
                           return renderParagraph(raw, props)
                         },
-                        li: ({ children, ...props }) => {
-                          const text = extractMarkdownText(children)
-                          const hashInLi = extractPaperHash(text)
-                          // Render thumbnails for any list item that contains a hash.
-                          if (text.includes('Hash:') && hashInLi) {
-                            return (
-                              <ScrollableThumbnails hash={ hashInLi } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-                            )
-                          }
-
-                          // Detect an Authors line that is truncated with an ellipsis and make the ellipsis clickable.
-                          const isAuthorsLine = /^\s*Authors:\s*/i.test(text)
-                          const hasEllipsis = text.includes('...')
-                          const { source, paperHash: hashFromUl, pubmedUuid, enableAuthorsExpand } = (() => {
-                            const ctx = useContext(PaperBlockContext)
-                            return { source: ctx.source, paperHash: ctx.paperHash, pubmedUuid: ctx.pubmedUuid, enableAuthorsExpand: ctx.enableAuthorsExpand }
-                          })()
-                          if (isAuthorsLine && hasEllipsis && enableAuthorsExpand) {
-                            if (source === 'arxiv') {
-                              return (
-                                <AuthorsLine
-                                  { ...props }
-                                  originalChildren={ children }
-                                  paperHash={ hashInLi || hashFromUl }
-                                />
-                              )
-                            }
-                            if (source === 'pubmed' && pubmedUuid) {
-                              return (
-                                <PubmedAuthorsLine
-                                  { ...props }
-                                  originalChildren={ children }
-                                  uuid={ pubmedUuid }
-                                />
-                              )
-                            }
-                          }
-
-                          return <li { ...props }>{ children }</li>
-                        },
+                        li: (props) => <ListItemRenderer { ...props } />,
                       } }
                     >
                       { m.content }
@@ -281,35 +256,25 @@ export const MessageList = observer(({
   )
 })
 
-/**
- * AuthorsLine
- * Renders an "Authors:" list item that contains an ellipsis ("...") as a clickable element.
- * When clicked, it fetches the full list of authors using the paper hash and replaces
- * the truncated authors with a complete list of author links (each linking to arXiv author search).
- */
-function AuthorsLine({
+
+function UnifiedAuthorsLine({
   originalChildren,
-  paperHash,
+  identifier,
   ...props
 }: {
   originalChildren: React.ReactNode
-  paperHash?: string | null
+  identifier?: string | null
 } & ComponentPropsWithoutRef<'li'>) {
   const [expanded, setExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [authors, setAuthors] = useState<string[] | null>(null)
 
-  /**
-   * handleExpand
-   * Fetches paper metadata by hash to obtain the full authors list and switches to the expanded view.
-   */
   const handleExpand = useCallback(async () => {
-    if (!paperHash || loading) return
+    if (!identifier || loading) return
     try {
       setLoading(true)
       setError(null)
-      const identifier = buildArxivIdentifier(paperHash, 'hash')
       const resp = await api.meta.fetchByIdentifier(identifier)
       if (!resp.ok) {
         const body = await resp.text().catch(() => '')
@@ -324,140 +289,14 @@ function AuthorsLine({
     } finally {
       setLoading(false)
     }
-  }, [paperHash, loading])
+  }, [identifier, loading])
 
-  // Expanded view: render complete authors list as links.
   if (expanded && authors && authors.length > 0) {
     return (
       <li { ...props }>
         <span className="font-medium">Authors:</span>{' '}
         { authors.map((name, idx) => (
-          <span key={`author-${idx}`}>
-            <a
-              href={ api.arxiv.authorSearchUrl(name) }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-brand-accent hover:underline"
-            >
-              { name }
-            </a>
-            { idx < authors.length - 1 ? ', ' : '' }
-          </span>
-        )) }
-      </li>
-    )
-  }
-
-  // Loading or error states while keeping original content visible.
-  if (loading) {
-    return (
-      <li { ...props }>
-        { /* Keep the original truncated content, show a subtle loading indicator next to ellipsis */ }
-        { Children.toArray(originalChildren).map((child, i) => (
-          <span key={`orig-${i}`}>{ child }</span>
-        )) }
-        <span className="ml-2 text-xs text-muted-foreground">Loading authors…</span>
-      </li>
-    )
-  }
-
-  if (error) {
-    return (
-      <li { ...props }>
-        { Children.toArray(originalChildren).map((child, i) => (
-          <span key={`orig-${i}`}>{ child }</span>
-        )) }
-        <span className="ml-2 text-xs text-destructive">{ error }</span>
-      </li>
-    )
-  }
-
-  // Default (collapsed) view: replace raw ellipsis "..." with a clickable element.
-  const replaced = Children.toArray(originalChildren).map((child, i) => {
-    if (typeof child === 'string' && child.includes('...')) {
-      const parts = child.split('...')
-      return (
-        <span key={`parts-${i}`}>
-          { parts[0] }
-          <button
-            type="button"
-            onClick={ handleExpand }
-            className="px-1 text-brand-accent hover:underline"
-            title={ paperHash ? 'Show all authors' : 'Paper hash not found' }
-            disabled={ !paperHash }
-          >
-            ...
-          </button>
-          { parts.slice(1).join('...') }
-        </span>
-      )
-    }
-    return <span key={`child-${i}`}>{ child }</span>
-  })
-
-  return (
-    <li { ...props }>
-      { replaced }
-    </li>
-  )
-}
-
-/**
- * PubmedAuthorsLine
- * Renders an "Authors:" list item (with ellipsis) that expands by fetching
- * PubMed article metadata using a UUID. The expanded view shows author names
- * as plain text (no hyperlinks), separated by commas.
- */
-function PubmedAuthorsLine({
-  originalChildren,
-  uuid,
-  ...props
-}: {
-  originalChildren: React.ReactNode
-  uuid?: string | null
-} & ComponentPropsWithoutRef<'li'>) {
-  const [expanded, setExpanded] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [authors, setAuthors] = useState<string[] | null>(null)
-
-  /**
-   * handleExpand
-   * Fetches article metadata from PubMed by UUID and extracts the full authors list.
-   */
-  const handleExpand = useCallback(async () => {
-    if (!uuid || loading) return
-    try {
-      setLoading(true)
-      setError(null)
-      const identifier = buildPubmedIdentifier(uuid, 'uuid')
-      const resp = await api.meta.fetchByIdentifier(identifier)
-      if (!resp.ok) {
-        const body = await resp.text().catch(() => '')
-        throw new Error(`Failed to fetch PubMed authors (${resp.status}): ${body}`)
-      }
-      const data = await resp.json().catch(() => ({})) as any
-      // Try several common shapes to extract authors.
-      const fromPaper = Array.isArray(data?.paper?.authors) ? data.paper.authors : null
-      const fromArticle = Array.isArray(data?.article?.authors) ? data.article.authors : null
-      const fromRoot = Array.isArray(data?.authors) ? data.authors : null
-      const fullAuthors: string[] = fromPaper || fromArticle || fromRoot || []
-      setAuthors(fullAuthors)
-      setExpanded(true)
-    } catch (e: unknown) {
-      setError((e as Error)?.message || 'Unable to load PubMed authors')
-    } finally {
-      setLoading(false)
-    }
-  }, [uuid, loading])
-
-  // Expanded view: render complete authors list as plain text.
-  if (expanded && authors && authors.length > 0) {
-    return (
-      <li { ...props }>
-        <span className="font-medium">Authors:</span>{' '}
-        { authors.map((name, idx) => (
-          <span key={`pm-author-${idx}`}>
+          <span key={`uauthor-${idx}`}>
             { name }
             { idx < authors.length - 1 ? ', ' : '' }
           </span>
@@ -466,12 +305,11 @@ function PubmedAuthorsLine({
     )
   }
 
-  // Loading or error states while keeping original content visible.
   if (loading) {
     return (
       <li { ...props }>
         { Children.toArray(originalChildren).map((child, i) => (
-          <span key={`pm-orig-${i}`}>{ child }</span>
+          <span key={`u-orig-${i}`}>{ child }</span>
         )) }
         <span className="ml-2 text-xs text-muted-foreground">Loading authors…</span>
       </li>
@@ -482,26 +320,25 @@ function PubmedAuthorsLine({
     return (
       <li { ...props }>
         { Children.toArray(originalChildren).map((child, i) => (
-          <span key={`pm-orig-${i}`}>{ child }</span>
+          <span key={`u-orig-${i}`}>{ child }</span>
         )) }
         <span className="ml-2 text-xs text-destructive">{ error }</span>
       </li>
     )
   }
 
-  // Default (collapsed) view: replace raw ellipsis "..." with a clickable element.
   const replaced = Children.toArray(originalChildren).map((child, i) => {
     if (typeof child === 'string' && child.includes('...')) {
       const parts = child.split('...')
       return (
-        <span key={`pm-parts-${i}`}>
+        <span key={`u-parts-${i}`}>
           { parts[0] }
           <button
             type="button"
             onClick={ handleExpand }
             className="px-1 text-brand-accent hover:underline"
-            title={ uuid ? 'Show all authors' : 'Article UUID not found' }
-            disabled={ !uuid }
+            title={ identifier ? 'Show all authors' : 'Identifier not found' }
+            disabled={ !identifier }
           >
             ...
           </button>
@@ -509,7 +346,7 @@ function PubmedAuthorsLine({
         </span>
       )
     }
-    return <span key={`pm-child-${i}`}>{ child }</span>
+    return <span key={`u-child-${i}`}>{ child }</span>
   })
 
   return (
