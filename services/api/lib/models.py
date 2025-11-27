@@ -197,6 +197,34 @@ async def ocr(file_path: str, text_only: bool = False) -> dict:
         return "\n\n".join(markdown)
 
 
+def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: str) -> tuple[str, str]:
+    blob_path = f"{prefix}/{file_hash[:2]}/{file_hash[2:4]}/{file_hash}.{ext}"
+    if "." in bucket_name:
+        public_url = f"https://{bucket_name}/{blob_path}"
+    else:
+        public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
+    return blob_path, public_url
+
+
+async def check_markdown_cache(document_id: str) -> Optional[str]:
+    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
+    if not bucket_name:
+        raise EnvironmentError(
+            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+
+    doc_hash = hashlib.sha256(document_id.encode("utf-8")).hexdigest()
+    blob_path, public_url = _get_gcs_path_and_url(
+        bucket_name, doc_hash, "md", prefix="public/document_cache")
+
+    storage_client = storage.Client()
+    bucket = storage_client.bucket(bucket_name)
+    blob = bucket.blob(blob_path)
+
+    if blob.exists():
+        return public_url
+    return None
+
+
 async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
     # 1. OCR to get raw data
     ocr_data = await ocr(file_path, text_only=False)
@@ -247,7 +275,8 @@ async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
             sha256_hash = hashlib.sha256(file_data).hexdigest()
 
             # Path: public/image_cache/ab/cd/abcd....ext
-            blob_path = f"public/image_cache/{sha256_hash[:2]}/{sha256_hash[2:4]}/{sha256_hash}.{ext}"
+            blob_path, public_url = _get_gcs_path_and_url(
+                bucket_name, sha256_hash, ext, prefix="public/image_cache")
 
             blob = bucket.blob(blob_path)
             # Check if exists to avoid redundant writes? User said "can write... don't worry".
@@ -255,19 +284,6 @@ async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
             blob.upload_from_string(file_data, content_type=f"image/{ext}")
 
             # 3. Replace in markdown
-            # Construct public URL (assuming standard access or configurable base URL)
-            # User didn't specify base URL, assuming standard storage URL or a public CDN mapping.
-            # Using standard storage URL for now: https://storage.googleapis.com/BUCKET/PATH
-            # Or if the bucket is bound to a domain: https://BUCKET/PATH
-            # The bucket env is "commons-storage.ii.inc". It might be a CNAME.
-            # I will use `https://{bucket_name}/{blob_path}` which is a common pattern for CNAME buckets,
-            # or `https://storage.googleapis.com/{bucket_name}/{blob_path}`.
-            # Given "commons-storage.ii.inc", it looks like a custom domain.
-            # Let's try to use the custom domain format if it looks like a domain, otherwise standard.
-            if "." in bucket_name:
-                public_url = f"https://{bucket_name}/{blob_path}"
-            else:
-                public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
 
             # Replace all occurrences of the image ID in the markdown
             # Markdown image syntax: ![alt](id) or just id in some contexts.
@@ -282,22 +298,20 @@ async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
 
     if document_id:
         doc_hash = hashlib.sha256(document_id.encode("utf-8")).hexdigest()
-        base_path = f"public/document_cache/{doc_hash[:2]}/{doc_hash[2:4]}/{doc_hash}"
 
         # Upload PDF
-        pdf_blob = bucket.blob(f"{base_path}.pdf")
+        pdf_path, _ = _get_gcs_path_and_url(
+            bucket_name, doc_hash, "pdf", prefix="public/document_cache")
+        pdf_blob = bucket.blob(pdf_path)
         with open(file_path, "rb") as f:
             pdf_blob.upload_from_file(f, content_type="application/pdf")
 
         # Upload Markdown
-        md_blob = bucket.blob(f"{base_path}.md")
+        md_path, md_url = _get_gcs_path_and_url(
+            bucket_name, doc_hash, "md", prefix="public/document_cache")
+        md_blob = bucket.blob(md_path)
         md_blob.upload_from_string(
             final_markdown, content_type="text/markdown")
-
-        if "." in bucket_name:
-            md_url = f"https://{bucket_name}/{base_path}.md"
-        else:
-            md_url = f"https://storage.googleapis.com/{bucket_name}/{base_path}.md"
 
         return final_markdown, md_url
 
@@ -319,4 +333,5 @@ __all__ = [
     "rerank_documents",
     "ocr",
     "ocr_and_pack",
+    "check_markdown_cache",
 ]

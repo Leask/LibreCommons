@@ -4,6 +4,7 @@ import os
 import re
 
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -766,6 +767,20 @@ async def get_arxiv_markdown_content(
     except Exception as e:
         print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating on the fly...')
+    print(meta)
+    # Check GCS cache
+    try:
+        gcs_url = await check_markdown_cache(meta.get('id'))
+        if gcs_url:
+            print(f'arXiv MD => Found in GCS cache: {gcs_url}')
+            if force_fetch:
+                print(f'arXiv MD => Downloading from GCS: {gcs_url}')
+                file_content = await download(gcs_url)
+                if file_content:
+                    return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
+            return gcs_url, None
+    except Exception as e:
+        print(f'⚠️ Error checking GCS cache: {e}')
     # Fallback: Download PDF and OCR
     pdf_url = meta.get('extended', {}).get('url_pdf', '')
     if pdf_url:
