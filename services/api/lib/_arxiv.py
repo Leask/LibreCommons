@@ -766,7 +766,29 @@ async def get_arxiv_markdown_content(
     except Exception as e:
         print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating on the fly...')
-    print(meta)
+    # Fallback: Download PDF and OCR
+    pdf_url = meta.get('extended', {}).get('url_pdf', '')
+    if pdf_url:
+        try:
+            print(f'arXiv MD => Downloading PDF from: {pdf_url}')
+            pdf_content = await download(pdf_url)
+            if pdf_content:
+                # Save to temp file
+                import tempfile
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_pdf:
+                    tmp_pdf.write(pdf_content)
+                    tmp_pdf_path = tmp_pdf.name
+                try:
+                    print(f'arXiv MD => OCR processing: {tmp_pdf_path}')
+                    ocr_result, ocr_url = await ocr_and_pack(tmp_pdf_path, document_id=meta.get('id'))
+                    if force_fetch:
+                        return None, ocr_result
+                    return ocr_url, None
+                finally:
+                    if os.path.exists(tmp_pdf_path):
+                        os.remove(tmp_pdf_path)
+        except Exception as e:
+            print(f'⚠️ Error downloading or processing PDF: {e}')
     return None, '\n\n'.join([
         f"# {meta.get('title', 'No Title')}",
         f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
