@@ -16,7 +16,7 @@ def chunk_by_sentence(document):
     return nltk.sent_tokenize(document)
 
 
-def chunk(document, size=2048, overlap=1, join=True):
+def chunk(document, size=1024, overlap=1, join=True):
     chunks, maxLen = [], int(size / 3)
     sentences = chunk_by_sentence(document)
     for i in range(len(sentences)):

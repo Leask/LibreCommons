@@ -4,9 +4,10 @@ import asyncio
 import concurrent.futures
 import json
 import re
+from typing import List, Dict, Any
 
 from .agent import register_tool, send, send_sync
-from .db import execute_query
+from .db import execute_query, escape_bm25_query_simple
 from .text import chunk
 from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -592,6 +593,31 @@ async def get_chunks_ready(document_id: str) -> bool:
     execute_query(sql_insert, tuple(values_list))
 
     return True
+
+
+async def query_chunks_in_document(document_id: str, keyword: str, limit: int = 3) -> List[str]:
+    """Query document chunks using BM25 search.
+
+    Args:
+        document_id: The document ID to search within.
+        keyword: The search keyword(s).
+        limit: Max number of chunks to return (default 3).
+
+    Returns:
+        List of chunk contents.
+    """
+    keyword = escape_bm25_query_simple(keyword)
+
+    sql = """
+        SELECT chunk_id, content, paradedb.score(ts_document_chunks.id) as score
+        FROM ts_document_chunks
+        WHERE content @@@ %s AND document_id = %s
+        ORDER BY score DESC
+        LIMIT %s
+    """
+
+    rows = execute_query(sql, (keyword, document_id, limit))
+    return [row['content'] for row in rows]
 
 
 register_tool(query_arxiv_tool)

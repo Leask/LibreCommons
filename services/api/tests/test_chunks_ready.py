@@ -1,8 +1,37 @@
-from lib.iic_agent import get_chunks_ready
-import pytest
-from unittest.mock import patch, MagicMock, AsyncMock
-import sys
 import os
+import sys
+from unittest.mock import patch, MagicMock, AsyncMock
+import pytest
+from lib.iic_agent import get_chunks_ready, query_chunks_in_document
+
+# ... existing imports ...
+
+
+@pytest.mark.asyncio
+async def test_query_chunks_in_documents_integration():
+    """
+    Integration test for querying chunks.
+    Uses the same document ID as the insertion test.
+    """
+    document_id = "arxiv:hash:f2595d84a7e7fc01759fa03eea37facb"
+
+    # Ensure data exists (re-run get_chunks_ready just in case)
+    await get_chunks_ready(document_id)
+
+    # Query
+    keyword = "the"  # Common word
+    results = await query_chunks_in_document(document_id, keyword, limit=3)
+
+    print(f"\n[TEST] Query '{keyword}' returned {len(results)} chunks")
+    for content in results:
+        print(f" - Content: {content[:50]}...")
+
+    assert len(results) <= 3
+    if len(results) > 0:
+        assert isinstance(results[0], str)
+
+# ... existing imports ...
+
 
 # Ensure we can import from lib
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))

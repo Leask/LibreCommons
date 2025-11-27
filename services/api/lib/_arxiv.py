@@ -812,21 +812,6 @@ async def get_arxiv_markdown_content(
     meta = await get_arxiv_paper_info_by_id(identifier)
     if not meta:
         return None, None
-    hash_val = meta.get('extended', {}).get('hash', '')
-    try:
-        url = await check_arxiv_paper_cache(hash_val)
-        if url:
-            if force_fetch:
-                file_content = await download(url)
-                if file_content:
-                    print('arXiv MD => Downloaded from cache:', url)
-                    return None, file_content
-            print('arXiv MD => Use url redirect:', url)
-            return url, None
-    except Exception as e:
-        print(f'⚠️ Error checking or downloading from cache: {e}')
-    print('arXiv MD => Generating on the fly...')
-    print(meta)
     # Check GCS cache
     try:
         gcs_url = await check_markdown_cache(meta.get('id'))
@@ -843,7 +828,6 @@ async def get_arxiv_markdown_content(
     # Fallback: Download PDF and OCR
     paper_id = meta.get('extended', {}).get('paper_id', '')
     versions = meta.get('extended', {}).get('versions', [])
-
     if paper_id:
         try:
             print(f'arXiv MD => Downloading PDF for {paper_id}...')
@@ -865,6 +849,21 @@ async def get_arxiv_markdown_content(
                         os.remove(tmp_pdf_path)
         except Exception as e:
             print(f'⚠️ Error downloading or processing PDF: {e}')
+    # Check arXiv paper cache (from indexing pipeline)
+    hash_val = meta.get('extended', {}).get('hash', '')
+    try:
+        url = await check_arxiv_paper_cache(hash_val)
+        if url:
+            if force_fetch:
+                file_content = await download(url)
+                if file_content:
+                    print('arXiv MD => Downloaded from cache:', url)
+                    return None, file_content
+            print('arXiv MD => Use url redirect:', url)
+            return url, None
+    except Exception as e:
+        print(f'⚠️ Error checking or downloading from cache: {e}')
+    print('arXiv MD => Generating Basic Preview on the fly...')
     return None, '\n\n'.join([
         f"**PREVIEW ONLY**",
         f"# {meta.get('title', 'No Title')}",
