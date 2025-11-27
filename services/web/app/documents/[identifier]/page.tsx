@@ -1,6 +1,6 @@
 import React from 'react'
 import { api } from '@/lib/api'
-import DocumentView from '@/components/DocumentView'
+import DocumentView from '../components/DocumentView'
 
 type PageProps = { params: Promise<{ identifier: string }> }
 type PaperMeta = {
