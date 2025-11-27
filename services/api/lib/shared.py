@@ -184,6 +184,7 @@ def chunk_by_sentence(document):
     init_nltk()
     return nltk.sent_tokenize(document)
 
+
 def template_upsert_query_cache(query: any, result: any) -> tuple:
     sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
         ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
@@ -203,7 +204,7 @@ def normalize_identifier(
     if id_type == 'id':
         return int(id_value)
     if (id_type == 'hash' and source == 'arxiv') \
-        or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
+            or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
         return str(id_value).strip()
     if id_type == 'hash' and source == 'pubmed':
         return UUID(str(id_value))
@@ -238,11 +239,13 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
 def pack_query_key(query: any) -> str:
     return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query, sort_keys=True).strip().lower()}"
 
+
 def unaccent(text: str) -> str:
     # NFD = Canonical Decomposition (把重音符拆出來)
     nfkd_form = unicodedata.normalize("NFD", text or "")
     # 過濾掉類別是「Mn」(Mark, Nonspacing) 的字元 = 各種重音符號
     return "".join(c for c in nfkd_form if unicodedata.category(c) != "Mn")
+
 
 def is_valid_uuid(uuid_string: str) -> bool:
     """Check if a string is a valid UUID format."""
@@ -250,6 +253,7 @@ def is_valid_uuid(uuid_string: str) -> bool:
         return False
     uuid_pattern = r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
     return bool(re.match(uuid_pattern, uuid_string, re.IGNORECASE))
+
 
 def parse_request(context: RequestContext):
     """Parse RequestContext into (input_text, input_data, is_streaming, session_id, gemini_token)."""
@@ -335,10 +339,13 @@ async def url_exists(url: str) -> bool:
             return False
 
 
-async def download(url: str, timeout: float = 30.0) -> str:
+async def download(url: str, timeout: float = 30.0) -> Union[str, bytes]:
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
         resp = await client.get(url)
         resp.raise_for_status()
+        content_type = resp.headers.get("Content-Type", "").lower()
+        if "application/pdf" in content_type or "image/" in content_type or "application/octet-stream" in content_type:
+            return resp.content
         return resp.text
 
 

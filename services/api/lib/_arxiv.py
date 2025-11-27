@@ -8,7 +8,7 @@ from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
-from typing import Optional, Union
+from typing import Optional, Union, List
 
 from .shared import (
     MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
@@ -764,27 +764,21 @@ async def check_arxiv_paper_cache(hash: str) -> str:
 
 def build_gcs_url(paper_id: str, version: str = 'v1') -> str:
     # Handle new style IDs (YYMM.NNNNN)
-    # Example: 2507.00002 -> 2507/2507.00002
+    # Example: 2507.00002 -> arxiv/pdf/2507/2507.00002v1.pdf
     if re.match(r'^\d{4}\.', paper_id):
         yymm = paper_id.split('.')[0]
         return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{yymm}/{paper_id}{version}.pdf'
 
-    # Handle old style IDs (category/YYMMNNN) -> category_YYMMNNN
-    # Example: astro-ph/9901001 -> astro-ph_9901001
-    # GCS structure for old IDs might be flat or different, but user only provided new style example.
-    # Assuming flat structure for others or simple replacement as before for now,
-    # but using storage.googleapis.com domain as per user request context implies HTTP download.
-    # Wait, user said "gcloud storage ls gs://..." which implies GCS bucket path.
-    # But download() function likely takes HTTP URL.
-    # User said "google a special bucket... I configured it in GCS_ARXIV_BUCKET".
-    # And "you can actually use the build_gcs_url method to find the address".
-    # Let's use the HTTP URL format for public access if possible, or signed URL if needed.
-    # Assuming public bucket or accessible via HTTP.
-    # User's previous build_gcs_url returned "{GCS_ARXIV_BUCKET}/..." which looks like a path segment.
-    # If GCS_ARXIV_BUCKET is "arxiv-dataset", then "arxiv-dataset/arxiv/pdf/..."
-    # If we use download(), we need a protocol.
-    # Let's assume https://storage.googleapis.com/{bucket}/...
+    # Handle old style IDs (category/YYMMNNN)
+    # Example: astro-ph/9901001 -> arxiv/astro-ph/pdf/9901/9901001v1.pdf
+    if '/' in paper_id:
+        category, rest = paper_id.split('/', 1)
+        # rest is YYMMNNN, extract YYMM
+        if len(rest) >= 4 and rest[:4].isdigit():
+            yymm = rest[:4]
+            return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/{category}/pdf/{yymm}/{rest}{version}.pdf'
 
+    # Fallback for unknown formats (shouldn't happen for valid IDs)
     paper_id_clean = paper_id.replace('/', '_')
     return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{paper_id_clean}{version}.pdf'
 
