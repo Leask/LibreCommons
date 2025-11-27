@@ -9,12 +9,11 @@ import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarInset, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
 import { useAuth } from '@/hooks/useAuth'
-import { api } from '@/lib/api';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { LLM_KEYS_STORAGE_KEY, normalizeLlmKeyStore, readLlmKeyStore, writeLlmKeyStore, type LlmProviderId, type LlmKeyStore, type StoredLlmKey } from '@/lib/llmKeyStore'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
-import { setTopicHashInUrl, createId, isValidUuid } from './lib'
+import { setTopicHashInUrl } from './lib'
 import type { AgentKind, ChatMessage, SessionItem, SessionFetchStatus, AgentClientProps } from './types'
 import { MessageList } from './components/MessageList'
 import ConversationHeader from './components/ConversationHeader'
@@ -26,6 +25,8 @@ import AccountSection from './components/AccountSection'
 import InitialLoading from './components/InitialLoading'
 import { useMidAnchorScroll } from './hooks/useMidAnchorScroll'
 import { useA2AStream } from './hooks/useA2AStream'
+import { useAgentSessions } from './hooks/useAgentSessions'
+import { useSessionUrlSync } from './hooks/useSessionUrlSync'
 
 const ACTIVE_AGENT: AgentKind = 'iic'
 const PRESET_QUESTIONS: string[] = [
@@ -233,348 +234,23 @@ export default observer(({
     clearAllKeys()
   }, [clearAllKeys])
 
-  // Session management functions
-  const loadSessions = useCallback((): SessionItem[] => {
-    try {
-      const stored = localStorage.getItem(sessionStorageKey)
-      if (!stored) return []
-      const sessions = JSON.parse(stored) as SessionItem[]
-      return sessions
-    } catch {
-      return []
-    }
-  }, [sessionStorageKey])
+  const { addOrUpdateSession, loadSession, selectSession, deleteSession } = useAgentSessions({
+    store,
+    sessionStorageKey,
+    activeAgent: ACTIVE_AGENT,
+    lastLoadedSessionRef,
+    expectedUrlSessionIdRef,
+  })
 
-  const saveSessions = useCallback((sessions: SessionItem[]) => {
-    try {
-      localStorage.setItem(sessionStorageKey, JSON.stringify(sessions))
-    } catch {
-      // Ignore storage errors
-    }
-  }, [sessionStorageKey])
+  useSessionUrlSync({
+    store,
+    searchParams,
+    loadSession,
+    lastLoadedSessionRef,
+    expectedUrlSessionIdRef,
+  })
 
-  const sortSessions = useCallback(() => {
-    store.sessions.sort((a, b) => b.touched_at - a.touched_at)
-  }, [store])
 
-  const addOrUpdateSession = useCallback((sessionId: string, name?: string, agent?: AgentKind) => {
-    const now = Date.now()
-    const existingIndex = store.sessions.findIndex(s => s.id === sessionId)
-
-    let sessionsModified = false
-
-    runInAction(() => {
-      if (existingIndex >= 0) {
-        // Update existing session's timestamp and name if provided
-        const session = store.sessions[existingIndex]
-        session.touched_at = now
-        if (name && session.name !== name) {
-          session.name = name
-          sessionsModified = true
-        }
-        if (agent && session.agent !== agent) {
-          session.agent = agent
-          sessionsModified = true
-        }
-      } else {
-        // Add new session to the top
-        const newSession: SessionItem = {
-          id: sessionId,
-          name: name || '',
-          touched_at: now,
-          agent: agent ?? ACTIVE_AGENT,
-        }
-        store.sessions.unshift(newSession)
-        sessionsModified = true
-      }
-
-      // Trim sessions if over the limit
-      if (store.sessions.length > 50) {
-        const keptSessions = store.sessions.slice(0, 50)
-        const removedSessions = store.sessions.slice(50)
-        store.sessions = keptSessions
-        for (const removed of removedSessions) {
-          store.sessionFetchState.delete(removed.id)
-        }
-        sessionsModified = true
-      }
-    })
-
-    // Save sessions to localStorage if they were modified
-    if (sessionsModified) {
-      saveSessions(store.sessions)
-    }
-  }, [store, saveSessions])
-
-  // Initialize sessions from localStorage
-  useEffect(() => {
-    const storedSessions = loadSessions()
-    runInAction(() => {
-      store.sessions = storedSessions
-      sortSessions()
-      store.sessionsLoading = false
-    })
-  }, [store, loadSessions, sortSessions])
-
-  const loadSession = useCallback(async (sessionId: string) => {
-    if (!isValidUuid(sessionId)) return
-
-    const existingSession = store.sessions.find(s => s.id === sessionId)
-    const sessionAgent: AgentKind = ACTIVE_AGENT
-
-    const fetchState = store.sessionFetchState.get(sessionId)
-    const isFetchInFlight = fetchState === 'loading'
-    // Always re-fetch when switching sessions; no 'loaded' short-circuit state
-    lastLoadedSessionRef.current = sessionId
-    const prevSid = store.sessionId
-    runInAction(() => {
-      store.sessionId = sessionId
-      store.historyLoading = true
-      // No session cache: show loading skeleton while fetching; clear messages
-      store.messages = []
-      // On session switch, mark previous session idle to allow future re-fetches
-      if (prevSid && prevSid !== sessionId) {
-        store.sessionFetchState.set(prevSid, 'idle')
-      }
-    })
-    addOrUpdateSession(sessionId, existingSession?.name, sessionAgent)
-
-    // Avoid duplicate concurrent fetches for the same session
-    if (isFetchInFlight) {
-      return
-    }
-
-    runInAction(() => {
-      store.sessionFetchState.set(sessionId, 'loading')
-    })
-
-    // Keep state 'idle' after fetch to allow future re-fetches as needed
-    let nextFetchState: SessionFetchStatus = 'idle'
-    let nextHistoryLoading = false
-
-    try {
-      const resp = await api.session.fetchSessionById(sessionId);
-      if (lastLoadedSessionRef.current !== sessionId) {
-        nextFetchState = 'idle'
-        nextHistoryLoading = store.historyLoading
-        return
-      }
-
-      if (!resp.ok) {
-        nextFetchState = 'idle'
-      } else {
-        const data = (await resp.json()) as {
-          session?: (Record<string, unknown> & { session_id?: string; topic?: string })
-          history?: Array<{ user_message?: string; agent_message?: string }>
-        }
-        if (lastLoadedSessionRef.current !== sessionId) {
-          nextFetchState = 'idle'
-          nextHistoryLoading = store.historyLoading
-          return
-        }
-        const history = Array.isArray(data.history) ? data.history : []
-        const restored: ChatMessage[] = []
-        for (const h of history) {
-          const u = (h.user_message || '').trim()
-          const a = (h.agent_message || '').trim()
-          if (u) restored.push({ id: createId(), role: 'user', content: u })
-          if (a) restored.push({ id: createId(), role: 'assistant', content: a, agent: sessionAgent })
-        }
-
-        const topicFromResponse = typeof data.session?.topic === 'string' && data.session.topic
-          ? data.session.topic
-          : undefined
-        if (topicFromResponse || sessionAgent !== existingSession?.agent) {
-          addOrUpdateSession(sessionId, topicFromResponse, sessionAgent)
-        }
-
-        runInAction(() => {
-          if (store.historyLoading) {
-            store.messages = restored
-            if (topicFromResponse) {
-              setTopicHashInUrl(topicFromResponse)
-            }
-          }
-        })
-      }
-    } catch {
-      nextFetchState = 'idle'
-    } finally {
-      runInAction(() => {
-        store.historyLoading = nextHistoryLoading;
-        store.sessionFetchState.set(sessionId, nextFetchState)
-      })
-    }
-  }, [store, addOrUpdateSession])
-
-  /**
-   * Select an existing session and push a history entry.
-   * Uses `window.history.pushState` so browser back/forward restores prior sessions
-   * while avoiding Next.js soft navigation and Suspense remounts.
-   */
-  const selectSession = (sessionId: string) => {
-    if (lastLoadedSessionRef.current === sessionId) {
-      return
-    }
-    loadSession(sessionId)
-
-    // Clear input and loading state
-    runInAction(() => {
-      store.input = ''
-      store.loading = false
-    })
-
-    const url = new URL(window.location.href)
-    url.searchParams.set('sid', sessionId)
-    expectedUrlSessionIdRef.current = sessionId
-    // Push a history entry without triggering Next.js navigation
-    try { window.history.pushState(null, '', url.pathname + url.search) } catch { }
-  }
-
-  /**
-   * Delete a conversation from local history.
-   * If the deleted one is active and there are no remaining sessions,
-   * clear session state and remove `sid` from URL to display the welcome screen.
-   */
-  const deleteSession = useCallback((sessionId: string) => {
-    let updatedSessions: SessionItem[] = []
-
-    // Remove from sessions list
-    runInAction(() => {
-      store.sessions = store.sessions.filter(s => s.id !== sessionId)
-      updatedSessions = store.sessions.slice()
-    })
-    saveSessions(updatedSessions)
-
-    runInAction(() => {
-      store.sessionFetchState.delete(sessionId)
-    })
-
-    // If this was the current session, select the most recently used one or create new
-    if (store.sessionId === sessionId) {
-      const remainingSessions = [...updatedSessions].sort((a, b) => b.touched_at - a.touched_at)
-      const mostRecentSession = remainingSessions.length > 0 ? remainingSessions[0] : null
-
-      if (mostRecentSession) {
-        loadSession(mostRecentSession.id)
-
-        runInAction(() => {
-          store.input = ''
-          store.loading = false
-        })
-
-        const url = new URL(window.location.href)
-        url.searchParams.set('sid', mostRecentSession.id)
-        expectedUrlSessionIdRef.current = mostRecentSession.id
-        // Update address bar without triggering Next.js navigation
-        try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
-      } else {
-        // No sessions remain: clear current selection and show welcome state.
-        runInAction(() => {
-          store.sessionId = null
-          store.input = ''
-          store.loading = false
-          store.messages = []
-          store.historyLoading = false
-        })
-
-        const url = new URL(window.location.href)
-        url.searchParams.delete('sid')
-        const newUrl = url.pathname + (url.search || '') + (url.hash || '')
-        try { window.history.replaceState(null, '', newUrl) } catch { }
-        expectedUrlSessionIdRef.current = null
-        // Do not navigate; only update the address bar
-        setTopicHashInUrl('')
-      }
-    }
-  }, [store, loadSession, saveSessions])
-
-  // Initialize session ID from URL or generate new one
-  useEffect(() => {
-    const urlSessionId = searchParams.get('sid')
-
-    if (expectedUrlSessionIdRef.current && urlSessionId !== expectedUrlSessionIdRef.current) {
-      return
-    }
-
-    if (expectedUrlSessionIdRef.current && urlSessionId === expectedUrlSessionIdRef.current) {
-      expectedUrlSessionIdRef.current = null
-    }
-
-    // If URL has a valid sid, only load it when we're not mid-send.
-    if (urlSessionId && isValidUuid(urlSessionId)) {
-      if (store.loading) {
-        // Avoid resetting the UI while a send/stream is in progress.
-        return
-      }
-      if (lastLoadedSessionRef.current !== urlSessionId) {
-        lastLoadedSessionRef.current = urlSessionId
-        loadSession(urlSessionId)
-      }
-      return
-    }
-    // No sid in URL: do NOT auto-create a session.
-    // Simply show the welcome screen by marking history as not loading.
-    if (!store.sessionId && !lastLoadedSessionRef.current) {
-      runInAction(() => {
-        store.historyLoading = false
-        store.sessionId = null
-      })
-      setTopicHashInUrl('')
-    }
-  }, [searchParams, store.sessionId, loadSession])
-
-  // Update URL when session ID changes
-  useEffect(() => {
-    if (store.sessionId) {
-      const url = new URL(window.location.href)
-      const currentSid = url.searchParams.get('sid')
-      if (currentSid !== store.sessionId) {
-        url.searchParams.set('sid', store.sessionId)
-        expectedUrlSessionIdRef.current = store.sessionId
-        // Reflect session id in the address bar without causing navigation
-        try { window.history.replaceState(null, '', url.pathname + url.search) } catch { }
-      }
-    }
-  }, [store.sessionId])
-
-  /**
-   * Handle browser back/forward navigation across sessions.
-   * Reads `sid` from the current URL and loads the session or shows welcome state
-   * without triggering Next.js navigation or Suspense remounts.
-   */
-  useEffect(() => {
-    const onPopState = () => {
-      try {
-        const url = new URL(window.location.href)
-        const urlSid = url.searchParams.get('sid')
-
-        // Avoid resetting UI during in-flight send/stream
-        if (store.loading) {
-          return
-        }
-
-        if (urlSid && isValidUuid(urlSid)) {
-          if (lastLoadedSessionRef.current !== urlSid) {
-            lastLoadedSessionRef.current = urlSid
-            loadSession(urlSid)
-          }
-        } else {
-          // No sid present: show welcome state
-          runInAction(() => {
-            store.historyLoading = false
-            store.sessionId = null
-            store.messages = []
-          })
-          setTopicHashInUrl('')
-        }
-      } catch { }
-    }
-    window.addEventListener('popstate', onPopState)
-    return () => {
-      window.removeEventListener('popstate', onPopState)
-    }
-  }, [loadSession, store.loading])
 
   const { clearMidAnchor } = useMidAnchorScroll(store.messages.length)
 
