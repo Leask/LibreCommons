@@ -420,7 +420,8 @@ async def fetch_markdown_by_id_for_analysis(id: str):
     Returns:
         The markdown content for the research document.
     """
-    return await get_markdown_by_id(id, force_fetch=force_fetch)
+    _, markdown = await get_markdown_by_id(id, force_fetch=True)
+    return markdown
 
 
 async def fetch_markdown_by_id_for_view(id: str):
