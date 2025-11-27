@@ -19,6 +19,7 @@ MAX_IMAGE_SIZE = (384, 384)
 
 _state_lock = threading.Lock()
 
+
 class _ModelState:
     google_rank_client: Optional[discoveryengine.RankServiceClient] = None
     google_ranking_config_path: Optional[str] = None
@@ -41,16 +42,19 @@ def _ensure_initialized() -> None:
 def _init_google_rerank_client() -> None:
     project_id = os.getenv("GOOGLE_RERANK_PROJECT_ID")
     if not project_id:
-        raise EnvironmentError("GOOGLE_RERANK_PROJECT_ID environment variable is not set.")
+        raise EnvironmentError(
+            "GOOGLE_RERANK_PROJECT_ID environment variable is not set.")
     location = os.getenv("GOOGLE_RERANK_LOCATION", "global")
-    ranking_config = os.getenv("GOOGLE_RERANK_CONFIG_ID", "default_ranking_config")
+    ranking_config = os.getenv(
+        "GOOGLE_RERANK_CONFIG_ID", "default_ranking_config")
     client_options = None
     if location and location != "global":
         client_options = {
             "api_endpoint": f"{location}-discoveryengine.googleapis.com",
         }
     if client_options:
-        client = discoveryengine.RankServiceClient(client_options=client_options)
+        client = discoveryengine.RankServiceClient(
+            client_options=client_options)
     else:
         client = discoveryengine.RankServiceClient()
     _STATE.google_rank_client = client
@@ -132,7 +136,8 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     }
     if top_n:
         request_kwargs["top_n"] = min(int(top_n), len(records))
-    model_override = os.getenv("GOOGLE_RERANK_MODEL", "semantic-ranker-default@latest").strip()
+    model_override = os.getenv(
+        "GOOGLE_RERANK_MODEL", "semantic-ranker-default@latest").strip()
     if model_override.lower() != "none" and model_override:
         request_kwargs["model"] = model_override
     request = discoveryengine.RankRequest(**request_kwargs)
@@ -162,11 +167,12 @@ def get_data_url_from_file(file_path: str) -> str:
     return f"data:application/pdf;base64,{base64_content}"
 
 
-async def ocr(file_path: str, text_only: bool=False) -> dict:
+async def ocr(file_path: str, text_only: bool = False) -> dict:
     api_url = os.getenv("AZURE_OCR_ENDPOINT")
     api_key = os.getenv("AZURE_API_KEY")
     if not api_url or not api_key:
-        raise EnvironmentError("AZURE_OCR_ENDPOINT or AZURE_API_KEY environment variable is not set.")
+        raise EnvironmentError(
+            "AZURE_OCR_ENDPOINT or AZURE_API_KEY environment variable is not set.")
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}"
@@ -191,7 +197,7 @@ async def ocr(file_path: str, text_only: bool=False) -> dict:
         return "\n\n".join(markdown)
 
 
-async def ocr_and_pack(file_path: str) -> str:
+async def ocr_and_pack(file_path: str, document_id: Optional[str] = None) -> str:
     # 1. OCR to get raw data
     ocr_data = await ocr(file_path, text_only=False)
 
@@ -199,7 +205,8 @@ async def ocr_and_pack(file_path: str) -> str:
     storage_client = storage.Client()
     bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
     if not bucket_name:
-        raise EnvironmentError("GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+        raise EnvironmentError(
+            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
     bucket = storage_client.bucket(bucket_name)
 
     merged_markdown = []
@@ -225,7 +232,7 @@ async def ocr_and_pack(file_path: str) -> str:
                 header, encoded = "", img_b64
 
             # Determine extension
-            ext = "png" # Default
+            ext = "png"  # Default
             if "image/jpeg" in header:
                 ext = "jpg"
             elif "image/png" in header:
@@ -258,9 +265,9 @@ async def ocr_and_pack(file_path: str) -> str:
             # Given "commons-storage.ii.inc", it looks like a custom domain.
             # Let's try to use the custom domain format if it looks like a domain, otherwise standard.
             if "." in bucket_name:
-                 public_url = f"https://{bucket_name}/{blob_path}"
+                public_url = f"https://{bucket_name}/{blob_path}"
             else:
-                 public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
+                public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
 
             # Replace all occurrences of the image ID in the markdown
             # Markdown image syntax: ![alt](id) or just id in some contexts.
@@ -271,14 +278,31 @@ async def ocr_and_pack(file_path: str) -> str:
 
         merged_markdown.append(page_markdown)
 
-    return "\n\n".join(merged_markdown)
+    final_markdown = "\n\n".join(merged_markdown)
+
+    if document_id:
+        doc_hash = hashlib.sha256(document_id.encode("utf-8")).hexdigest()
+        base_path = f"public/document_cache/{doc_hash[:2]}/{doc_hash[2:4]}/{doc_hash}"
+
+        # Upload PDF
+        pdf_blob = bucket.blob(f"{base_path}.pdf")
+        with open(file_path, "rb") as f:
+            pdf_blob.upload_from_file(f, content_type="application/pdf")
+
+        # Upload Markdown
+        md_blob = bucket.blob(f"{base_path}.md")
+        md_blob.upload_from_string(
+            final_markdown, content_type="text/markdown")
+
+    return final_markdown
 
 
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
     # Resolve the path to tests/test.pdf relative to this file
-    test_pdf_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../tests/test.pdf"))
+    test_pdf_path = os.path.abspath(os.path.join(
+        os.path.dirname(__file__), "../tests/test.pdf"))
     res = asyncio.run(ocr_and_pack(test_pdf_path))
     print(res)
 
