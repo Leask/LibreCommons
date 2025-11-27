@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
 
@@ -64,106 +63,98 @@ export default function DocumentView({
   const canRenderPdf = showPdf && pdfUrl && !pdfError;
 
   if (canRenderPdf && pdfUrl) {
+    const categories = Array.isArray(meta?.paper?.categories) ? meta?.paper?.categories : [];
+    const pubDate = meta?.paper?.pub_date;
+    const doi = meta?.paper?.doi;
+    const sourceUrl = meta?.paper?.url_source;
+    const markdownUrl = meta?.paper?.url_markdown;
     return (
       <PdfViewer
         url={pdfUrl}
         title={title}
         authors={authors}
+        pubDate={pubDate}
+        categories={categories}
+        doi={doi}
+        sourceUrl={sourceUrl}
+        markdownUrl={markdownUrl}
         onError={() => setPdfError('Unable to load PDF')}
       />
     );
   }
 
-  // Standard Markdown View
   const categories = Array.isArray(paper.categories) ? paper.categories : [];
-  const journal = paper.journal;
   const doi = paper.doi;
   const pubDate = paper.pub_date;
   const sourceUrl = paper.url_source;
-  const markdownUrl = paper.url_markdown;
 
   return (
-    <div className="theme-page-surface min-h-screen">
-      <div className="container mx-auto px-4 py-10">
-        <Card className="theme-doc-card">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-foreground break-words">{ title }</CardTitle>
-            <div className="flex gap-2">
-              { sourceUrl ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ sourceUrl } target="_blank" rel="noopener noreferrer">Open Source</a>
-                </Button>
-              ) : null }
-              { markdownUrl ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ markdownUrl } target="_blank" rel="noopener noreferrer">Download Markdown</a>
-                </Button>
-              ) : null }
-              { doi ? (
-                <Button asChild variant="outline" size="sm" className="text-xs px-3 py-1 h-auto">
-                  <a href={ `https://doi.org/${doi}` } target="_blank" rel="noopener noreferrer">DOI</a>
-                </Button>
-              ) : null }
-              <Button asChild variant="ghost" size="sm" className="text-xs px-3 py-1 h-auto">
-                <Link href="/">← Back to search</Link>
+    <div className="flex flex-col min-h-screen bg-background">
+      <div className="sticky top-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b py-6 px-4 shadow-sm">
+        <div className="container mx-auto flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+            {authors.length > 0 && (
+              <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
+                <span className="font-semibold text-foreground">Authors:</span> {authors.join(', ')}
+              </p>
+            )}
+            {pubDate && (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Publish Date:</span> {pubDate}
+              </p>
+            )}
+            {categories.length > 0 && (
+              <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
+                <span className="font-semibold text-foreground">Categories:</span> {categories.join(', ')}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {sourceUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open Origin</a>
               </Button>
+            ) : null}
+            {pdfUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              </Button>
+            ) : null}
+            {doi ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer">DOI</a>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" size="sm">
+              <Link href="/">Back to search</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="flex-1 container mx-auto p-4">
+        {pdfError ? (
+          <div className="mb-4 text-sm text-muted-foreground">
+            Unable to load PDF, showing markdown instead.
+          </div>
+        ) : null}
+        {error ? (
+          <div className="text-muted-foreground dark:text-white/70 text-sm">
+            <p className="mb-2">Unable to load this markdown.</p>
+            <p className="break-words">Reason: {error}</p>
+          </div>
+        ) : (
+          markdown ? (
+            <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
+              <ReactMarkdown>{markdown}</ReactMarkdown>
             </div>
-            <div className="space-y-1 text-sm text-muted-foreground">
-              <div className="flex flex-wrap gap-2">
-                <span className="font-semibold text-foreground">ID:</span>
-                <span className="break-all">{ identifier }</span>
-              </div>
-              { authors.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Authors:</span>
-                  <span className="break-words">{ authors.join(', ') }</span>
-                </div>
-              ) }
-              { journal && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Journal:</span>
-                  <span className="break-words">{ journal }</span>
-                </div>
-              ) }
-              { pubDate && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Publish Date:</span>
-                  <span>{ pubDate }</span>
-                </div>
-              ) }
-              { categories.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="font-semibold text-foreground">Categories:</span>
-                  <span className="break-words">{ categories.join(', ') }</span>
-                </div>
-              ) }
+          ) : (
+            <div className="text-muted-foreground dark:text-white/70 text-sm">
+              <p className="mb-2">Markdown not available.</p>
+              <p className="break-words">Identifier: {identifier}</p>
             </div>
-          </CardHeader>
-          <CardContent>
-            { pdfError ? (
-              <div className="mb-4 text-sm text-muted-foreground">
-                Unable to load PDF, showing markdown instead.
-              </div>
-            ) : null }
-            { error ? (
-              <div className="text-muted-foreground dark:text-white/70 text-sm">
-                <p className="mb-2">Unable to load this markdown.</p>
-                <p className="break-words">Reason: { error }</p>
-              </div>
-            ) : (
-              markdown ? (
-                <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
-                  <ReactMarkdown>{ markdown }</ReactMarkdown>
-                </div>
-              ) : (
-                <div className="text-muted-foreground dark:text-white/70 text-sm">
-                  <p className="mb-2">Markdown not available.</p>
-                  <p className="break-words">Identifier: { identifier }</p>
-                </div>
-              )
-            ) }
-          </CardContent>
-        </Card>
+          )
+        )}
       </div>
     </div>
   );

@@ -12,10 +12,15 @@ interface PdfViewerProps {
   url: string;
   title: string;
   authors: string[];
+  pubDate?: string;
+  categories?: string[];
+  doi?: string;
+  sourceUrl?: string;
+  markdownUrl?: string;
   onError?: (error: Error) => void;
 }
 
-export default function PdfViewer({ url, title, authors, onError }: PdfViewerProps) {
+export default function PdfViewer({ url, title, authors, pubDate, categories = [], doi, sourceUrl, markdownUrl, onError }: PdfViewerProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageWidth, setPageWidth] = useState(800);
 
@@ -51,19 +56,46 @@ export default function PdfViewer({ url, title, authors, onError }: PdfViewerPro
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Sticky Header */}
-      <div className="sticky top-0 z-50 w-full bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b p-4 shadow-sm">
-        <div className="container mx-auto flex items-center justify-between gap-4">
-           <div className="flex-1 min-w-0">
-             <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
-             {authors.length > 0 && (
-               <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
-                 {authors.join(', ')}
-               </p>
-             )}
-           </div>
-           <Button asChild variant="outline" size="sm">
-             <Link href="/">Back to search</Link>
-           </Button>
+      <div className="sticky top-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b py-6 px-4 shadow-sm">
+        <div className="container mx-auto flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+            {authors.length > 0 && (
+              <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
+                <span className="font-semibold text-foreground">Authors:</span> {authors.join(', ')}
+              </p>
+            )}
+            {pubDate && (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Publish Date:</span> {pubDate}
+              </p>
+            )}
+            {Array.isArray(categories) && categories.length > 0 && (
+              <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
+                <span className="font-semibold text-foreground">Categories:</span> {categories.join(', ')}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {sourceUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open Origin</a>
+              </Button>
+            ) : null}
+            {markdownUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={markdownUrl} target="_blank" rel="noopener noreferrer">Open Markdown</a>
+              </Button>
+            ) : null}
+            {doi ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer">DOI</a>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" size="sm">
+              <Link href="/">Back to search</Link>
+            </Button>
+          </div>
         </div>
       </div>
 
