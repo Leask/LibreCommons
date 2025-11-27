@@ -197,7 +197,7 @@ async def ocr(file_path: str, text_only: bool = False) -> dict:
         return "\n\n".join(markdown)
 
 
-async def ocr_and_pack(file_path: str, document_id: Optional[str] = None) -> str:
+async def ocr_and_pack(file_path: str, document_id: Optional[str] = None) -> dict:
     # 1. OCR to get raw data
     ocr_data = await ocr(file_path, text_only=False)
 
@@ -294,7 +294,19 @@ async def ocr_and_pack(file_path: str, document_id: Optional[str] = None) -> str
         md_blob.upload_from_string(
             final_markdown, content_type="text/markdown")
 
-    return final_markdown
+        if "." in bucket_name:
+            md_url = f"https://{bucket_name}/{base_path}.md"
+        else:
+            md_url = f"https://storage.googleapis.com/{bucket_name}/{base_path}.md"
+
+        return {
+            "markdown": final_markdown,
+            "url": md_url
+        }
+
+    return {
+        "markdown": final_markdown
+    }
 
 
 if __name__ == "__main__":

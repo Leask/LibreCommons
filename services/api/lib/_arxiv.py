@@ -46,7 +46,6 @@ DEFAULT_RESULTS = 10
 RERANK_FACTOR = 1.3
 
 
-
 def template_filter(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -413,6 +412,7 @@ async def get_arxiv_paper_info_by_id(
     res = res if multiple else (res[0] if res else None)
     return res
 
+
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
@@ -766,6 +766,7 @@ async def get_arxiv_markdown_content(
     except Exception as e:
         print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating on the fly...')
+    print(meta)
     return None, '\n\n'.join([
         f"# {meta.get('title', 'No Title')}",
         f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
@@ -1056,8 +1057,7 @@ if __name__ == "__main__":
     load_dotenv()
     # asyncio.run(query_arxiv_tool("CUDA", organizations=["NVIDIA"]))
     asyncio.run(get_arxiv_markdown_content(
-        
-    ))
+        'arxiv:hash:19f6f9b02834a78c8ef0af5422105d9fc8ae0e9b0bc45d5fdf3a6729ee1aca41'))
 
 
 __all__ = [
