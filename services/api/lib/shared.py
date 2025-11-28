@@ -22,8 +22,6 @@ MAX_DISTANCE = 2
 MAX_SCORE = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_RESULTS = 20
-
-ARXIV_QUERY_DIMENSION = 256
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
 
 nltk_initialized = False
@@ -72,7 +70,7 @@ async def refine_query(query: str) -> dict:
         return {}
 
 
-async def text_encode(input: list, is_arxiv=False) -> list:
+async def text_encode(input: list) -> list:
     if not TEI_API:
         raise EnvironmentError(
             "TEI_API must be configured; local embedding models are no longer supported."
@@ -84,9 +82,9 @@ async def text_encode(input: list, is_arxiv=False) -> list:
         async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
             if response.status == 200:
                 result = await response.json()
-                if is_arxiv:
-                    for i in range(len(result)):
-                        result[i] = result[i][:ARXIV_QUERY_DIMENSION]
+                # trim to 256 dimensions by default
+                for i in range(len(result)):
+                    result[i] = result[i][:256]
                 return result
             print("Error:", response.status, await response.text())
             return []
@@ -94,11 +92,11 @@ async def text_encode(input: list, is_arxiv=False) -> list:
 
 @timeit
 async def perform_embedding_search(
-    tp_resp, v_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+    tp_resp, v_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
-    eb_resp = await text_encode(tp_resp["sentences"], is_arxiv)
+    eb_resp = await text_encode(tp_resp["sentences"])
     tasks = []
     if not eb_resp:  # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
@@ -135,7 +133,7 @@ async def perform_embedding_search(
 
 @timeit
 async def perform_bm25_search(
-    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={}, is_arxiv=False
+    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs BM25 search asynchronously."""
     print("> BM25 search...")
@@ -367,7 +365,6 @@ def pack_resp_for_agent(res, pack_func):
 
 
 __all__ = [
-    "ARXIV_QUERY_DIMENSION",
     "MAX_DISTANCE",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_SCORE",

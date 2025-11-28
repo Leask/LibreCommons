@@ -919,33 +919,31 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             print("[DEBUG] Scheduling title BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
             search_topic, template_bm25_search_pubmed_title,
-            PUBMED_ARTICLE_TABLE, is_arxiv=False, ext_args=search_filter_args)))
+            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling abstract BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_pubmed_abstract,
-            PUBMED_ABSTRACT_VIEW, is_arxiv=False, ext_args=search_filter_args)))
+            PUBMED_ABSTRACT_VIEW, ext_args=search_filter_args)))
     if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling introduction BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_pubmed_introduction,
-            PUBMED_INTRO_VIEW, is_arxiv=False, ext_args=search_filter_args)))
+            PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
     if config.abstract_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
             print("[DEBUG] Scheduling abstract embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_pubmed_abstract,
-            PUBMED_ABSTRACT_EMBED_TABLE, is_arxiv=True,
-            ext_args=search_filter_args)))
+            PUBMED_ABSTRACT_EMBED_TABLE, ext_args=search_filter_args)))
     if config.introduction_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
             print("[DEBUG] Scheduling introduction embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_pubmed_introduction,
-            PUBMED_SECTION_EMBED_TABLE, is_arxiv=True,
-            ext_args=search_filter_args)))
+            PUBMED_SECTION_EMBED_TABLE, ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)
         for rs in task_results:

@@ -564,29 +564,27 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             search_topic, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+            ARXIV_TABLE_NAME, ext_args=search_filter_args
         )))
     if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+            ARXIV_TABLE_NAME, ext_args=search_filter_args
         )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, is_arxiv=True, ext_args=search_filter_args
+            ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
         )))
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, is_arxiv=True,
-            ext_args=search_filter_args
+            ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
     if config.introduction_vector_weight > 0 and tp_resp['sentences']:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
             tp_resp, template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, is_arxiv=True,
-            ext_args=search_filter_args
+            ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
 
     if tasks_to_run:
