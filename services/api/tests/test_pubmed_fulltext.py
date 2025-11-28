@@ -1,5 +1,5 @@
 import pytest
-from lib.xml_converter import jats_to_markdown
+from lib.jats import jats_to_markdown
 from lib._pubmed import resolve_pmid_to_pmcid, fetch_pmc_xml, fetch_pmc_pdf_url, get_pubmed_markdown_content
 
 # Real Open Access Article

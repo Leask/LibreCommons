@@ -4,7 +4,7 @@ import json
 import re
 import httpx
 
-from .xml_converter import jats_to_markdown
+from .jats import jats_to_markdown
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
