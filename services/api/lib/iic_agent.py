@@ -1,6 +1,7 @@
 import asyncio
 import concurrent.futures
 import json
+import random
 import re
 from typing import List, Dict, Any
 
@@ -552,6 +553,10 @@ async def get_chunks_ready(document_id: str) -> bool:
     1. Check if chunks exist for the document_id.
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
+    # 1% chance to clean up old chunks (older than 3 years)
+    if random.random() < 0.01:
+        execute_query("DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '3 years'")
+
     parse_identifier(document_id)
     # 1. Check if chunks exist
     sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
