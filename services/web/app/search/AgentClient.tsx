@@ -27,6 +27,9 @@ import { useMidAnchorScroll } from './hooks/useMidAnchorScroll'
 import { useA2AStream } from './hooks/useA2AStream'
 import { useAgentSessions } from './hooks/useAgentSessions'
 import { useSessionUrlSync } from './hooks/useSessionUrlSync'
+import { useWelcomeInputFocus } from './hooks/useWelcomeInputFocus'
+import { useWelcomeState } from './hooks/useWelcomeState'
+import { usePresetQuestions } from './hooks/usePresetQuestions'
 
 const ACTIVE_AGENT: AgentKind = 'iic'
 const PRESET_QUESTIONS: string[] = [
@@ -367,32 +370,16 @@ export default observer(({
 
   const sessionTitlePlaceholder = 'Rename conversation'
 
-  const placeholderText = 'Ask me anything about research papers...'
+  const { isInitialLoading, showWelcomeScreen, activePresetQuestions, showPresetQuestions, placeholderText } = useWelcomeState({
+    historyLoading: store.historyLoading,
+    messagesLength: store.messages.length,
+    inputValue: store.input,
+    presetQuestions: PRESET_QUESTIONS,
+  })
 
-  const isInitialLoading = store.historyLoading && store.messages.length === 0
-  const showWelcomeScreen = !store.historyLoading && store.messages.length === 0
-  const activePresetQuestions = PRESET_QUESTIONS.slice(0, 3)
-  const showPresetQuestions = showWelcomeScreen && store.input.trim().length === 0
+  useWelcomeInputFocus(showWelcomeScreen, textareaRef, setIsInputFocused)
 
-  useEffect(() => {
-    if (!showWelcomeScreen) return
-    const textarea = textareaRef.current
-    if (!textarea) return
-    const frame = requestAnimationFrame(() => {
-      textarea.focus()
-      setIsInputFocused(true)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [showWelcomeScreen])
-
-  const handlePresetQuestionSelect = (question: string) => {
-    if (store.loading) return
-    runInAction(() => {
-      store.input = question
-    })
-    textareaRef.current?.focus()
-    void send(question)
-  }
+  const { handlePresetQuestionSelect } = usePresetQuestions({ store, textareaRef, send })
 
   const sessionButtonBaseClass = isSageTheme
     ? '!text-white hover:!text-white data-[active=true]:!text-white data-[active=true]:hover:!text-white'
