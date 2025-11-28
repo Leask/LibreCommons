@@ -71,6 +71,7 @@ You will have access to external tools to help you complete tasks, including:
 - Search research papers by other metadata fields even without a description or keywords.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
+- Query document chunks using by topic description or keyword search.
 
 Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers or PubMed articles, politely inform them and offer relevant suggestions.
 
@@ -79,6 +80,8 @@ You should attempt to infer the user's intent by considering the context, even i
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
 When users specify organizations, categories, journal, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant documents by applying explicit filtering conditions.
+
+If a user explicitly identifies an document, providing its unique ID or relevant citation details, and wishes to query or ask questions about its content, use the `query_chunks_in_document` tool to retrieve the document's content. Subsequently, answer their questions and allow them to pose further in-depth questions about the document's knowledge, facilitating a comprehensive discussion.
 
 You can include the following special hints in your replies, based on the context, to instruct the system to rename the local UI's topic to your specified content. The syntax is as follows. Note that the summary of the chat topic needs to be very brief, generally around a few words:
 
@@ -551,6 +554,7 @@ async def get_chunks_ready(document_id: str) -> bool:
     1. Check if chunks exist for the document_id.
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
+    parse_identifier(document_id)
     # 1. Check if chunks exist
     sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
     rows = execute_query(sql_check, (document_id,))
@@ -609,29 +613,35 @@ async def get_chunks_ready(document_id: str) -> bool:
     return True
 
 
-async def query_chunks_in_document(document_id: str, keyword: str, limit: int = 3) -> List[str]:
-    """Query document chunks using BM25 search.
+async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limit: int = 3) -> List[str]:
+    """Query document chunks using by topic description or keyword search.
+
+    Note:
+        This function uses vector search to find the most relevant chunks.
 
     Args:
-        document_id: The document ID to search within.
-        keyword: The search keyword(s).
+        document_id: The unified document identifier in this format: `[SOURCE]:[ID_TYPE]:[ID]`.
+        topic_or_keyword: The topic description or keyword to search for.
         limit: Max number of chunks to return (default 3).
+
+    Example:
+        - document_id for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - document_id for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         List of chunk contents.
     """
+    await get_chunks_ready(document_id)
     # Compute embedding for the keyword/query
     query_vectors = await text_encode([keyword])
     if not query_vectors:
         return []
     query_vector = query_vectors[0]
-
     sql = """
         SELECT content, (vector <-> %s::vector) as distance
         FROM ts_document_chunks WHERE document_id = %s
         ORDER BY distance ASC LIMIT %s
     """
-
     rows = execute_query(sql, (query_vector, document_id, limit))
     return [row['content'] for row in rows]
 
