@@ -116,8 +116,8 @@ def jats_to_markdown(xml_content: str) -> str:
         # Strip namespaces to avoid ElementTree complexity
         # 1. Remove xmlns declarations
         xml_content = re.sub(r' xmlns(:[a-z0-9]+)?="[^"]+"', '', xml_content)
-        # 2. Remove common prefixes like xlink: and mml:
-        xml_content = re.sub(r'(xlink|mml):', '', xml_content)
+        # 2. Remove all namespace prefixes (e.g. xlink:href -> href, <ali:license> -> <license>)
+        xml_content = re.sub(r'(<|/| )[a-z0-9]+:', r'\1', xml_content)
 
         root = ET.fromstring(xml_content)
 
