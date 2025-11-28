@@ -3,7 +3,7 @@ CREATE TABLE ts_document_chunks (
     document_id TEXT NOT NULL,
     chunk_id INTEGER NOT NULL,
     content TEXT,
-    vector halfvec(768),
+    vector halfvec(256),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
