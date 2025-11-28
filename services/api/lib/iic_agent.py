@@ -539,7 +539,7 @@ async def get_markdown_by_id(
     if source == 'arxiv':
         return await get_arxiv_markdown_content(identifier, force_fetch=force_fetch)
     elif source == 'pubmed':
-        return await get_pubmed_markdown_content(identifier)
+        return await get_pubmed_markdown_content(identifier, force_fetch=force_fetch)
     return None, None
 
 

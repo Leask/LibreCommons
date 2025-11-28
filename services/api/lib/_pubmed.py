@@ -4,6 +4,7 @@ import json
 import re
 
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -17,7 +18,11 @@ from .shared import (
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
     rerank, pack_resp_for_agent,
+    download,
 )
+
+from .pubmed_client import resolve_pmid_to_pmcid, fetch_pmc_xml, fetch_pmc_pdf_url
+from .xml_converter import jats_to_markdown
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
@@ -620,10 +625,76 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
     return "\n\n".join(block for block in assembled if block)
 
 
-async def get_pubmed_markdown_content(identifier: str) -> tuple[Optional[str], Optional[str]]:
+async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False) -> tuple[Optional[str], Optional[str]]:
     meta = await get_pubmed_article_info_by_id(identifier)
     if not meta:
         return None, None
+
+    # Try to get full text
+    # 1. Check for PMCID
+    pmcid = meta.get('extended', {}).get('pmcid')
+    pmid = meta.get('extended', {}).get('pmid')
+
+    if not pmcid and pmid:
+        # Try to resolve PMID to PMCID
+        print(f"PubMed MD => Resolving PMCID for PMID: {pmid}")
+        pmcid = await resolve_pmid_to_pmcid(pmid)
+
+    if pmcid:
+        print(f"PubMed MD => Found PMCID: {pmcid}")
+        # 2. Try XML
+        print(f"PubMed MD => Fetching XML for {pmcid}...")
+        xml_content = await fetch_pmc_xml(pmcid)
+        if xml_content:
+            try:
+                markdown = jats_to_markdown(xml_content)
+                if markdown:
+                    print(f"PubMed MD => Successfully converted XML to Markdown")
+                    # Prepend metadata
+                    header = f"# {meta.get('title', 'No Title')}\n\n"
+                    # We could add more metadata here if jats_to_markdown doesn't cover it all
+                    # But jats_to_markdown handles title/authors/abstract.
+                    # Let's ensure we have the standard header we want.
+                    # Actually jats_to_markdown adds title.
+                    return None, markdown
+            except Exception as e:
+                print(f"PubMed MD => Error converting XML: {e}")
+
+        # 3. Try PDF
+        print(f"PubMed MD => XML failed/unavailable. Checking for PDF...")
+        pdf_url = await fetch_pmc_pdf_url(pmcid)
+        if pdf_url:
+            print(f"PubMed MD => Found PDF URL: {pdf_url}")
+            try:
+                # Use ocr_and_pack logic
+                # We need to download the PDF first
+                pdf_bytes = await download(pdf_url)
+                if pdf_bytes:
+                    print(
+                        f"PubMed MD => Downloaded PDF ({len(pdf_bytes)} bytes)")
+                    # We need to pass document_id to ocr_and_pack if we want it to cache properly?
+                    # ocr_and_pack(file_content, document_id=...)
+                    # The identifier passed to this function is likely the one we want to use.
+                    # But ocr_and_pack expects 'file_content' as bytes.
+                    # It returns (markdown, url)
+
+                    # We need to import ocr_and_pack from .models if not already imported?
+                    # It is imported in line 7: from .models import ocr_and_pack, check_markdown_cache
+
+                    # Wait, ocr_and_pack is synchronous or async?
+                    # In lib/models.py: async def ocr_and_pack(...)
+
+                    # We need to ensure we have the right ID for caching.
+                    # The identifier passed in is like 'pubmed:hash:...' or 'pubmed:id:...'
+
+                    res = await ocr_and_pack(pdf_bytes, document_id=identifier)
+                    if res:
+                        return res.get('url'), res.get('markdown')
+            except Exception as e:
+                print(f"PubMed MD => Error processing PDF: {e}")
+
+    # 4. Fallback to Abstract
+    print("PubMed MD => Fallback to Abstract")
     article_id = meta.get('id')
     sections = fetch_pubmed_body_sections(article_id)
     markdown = build_pubmed_markdown(meta, sections)
@@ -1042,7 +1113,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     return pack_resp_for_agent(final_results, pack_pubmed_meta)
 
 
-
 async def query_pubmed_tool(
         topic_descriptions: Optional[list[str]] = None,
         topic_keywords: Optional[list[str]] = None,
@@ -1143,7 +1213,8 @@ Example 2:
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-    asyncio.run(query_pubmed_tool("type 2 diabetes", date_range_start=20150101))
+    asyncio.run(query_pubmed_tool(
+        "type 2 diabetes", date_range_start=20150101))
 
     __all__ = [
         "PUBMED_ARTICLE_TABLE",
