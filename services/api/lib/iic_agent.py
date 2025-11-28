@@ -647,13 +647,12 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     rows = execute_query(sql, (query_vector, document_id, limit))
     return [row['content'] for row in rows]
 
-
 register_tool(query_arxiv_tool)
 register_tool(query_pubmed_tool)
+register_tool(query_chunks_in_document)
 register_tool(get_meta_by_id)
 register_tool(fetch_markdown_by_id_for_view)
 register_tool(fetch_markdown_by_id_for_analysis)
-register_tool(query_chunks_in_document)
 
 __all__ = [
     'get_meta_by_id',
