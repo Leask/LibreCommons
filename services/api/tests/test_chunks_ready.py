@@ -161,3 +161,35 @@ async def test_get_chunks_ready_integration_real_db():
     assert rows[0]['content']
     print(
         f"\n[TEST] Successfully inserted {len(rows)} chunks for {document_id}")
+
+
+@pytest.mark.asyncio
+async def test_get_chunks_ready_integration_real_db_pubmed():
+    """
+    Integration test using a real DB connection and real fetch for PubMed.
+    User requested: pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c
+    """
+    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
+
+    # We DO NOT mock fetch_markdown_by_id_for_analysis.
+    # We use the real function to ensure full pipeline correctness.
+
+    from lib.db import execute_query
+    try:
+        # Clean up first
+        execute_query(
+            "DELETE FROM ts_document_chunks WHERE document_id = %s", (document_id,))
+    except Exception as e:
+        pytest.skip(f"DB connection failed or not configured: {e}")
+
+    # Run function
+    result = await get_chunks_ready(document_id)
+    assert result is True
+
+    # Verify data in DB
+    rows = execute_query(
+        "SELECT chunk_id, content FROM ts_document_chunks WHERE document_id = %s ORDER BY chunk_id", (document_id,))
+    assert len(rows) > 0
+    assert rows[0]['content']
+    print(
+        f"\n[TEST] Successfully inserted {len(rows)} chunks for {document_id}")
