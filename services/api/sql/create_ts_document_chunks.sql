@@ -3,6 +3,7 @@ CREATE TABLE ts_document_chunks (
     document_id TEXT NOT NULL,
     chunk_id INTEGER NOT NULL,
     content TEXT,
+    vector halfvec(768),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -18,7 +19,13 @@ ON ts_document_chunks (document_id, chunk_id);
 CREATE INDEX idx_ts_document_chunks_updated_at
 ON ts_document_chunks (updated_at);
 
-CREATE INDEX idx_ts_document_chunks_bm25
+CREATE INDEX idx_ts_document_chunks_vector
 ON ts_document_chunks
-USING bm25 (id, document_id, chunk_id, content)
-WITH (key_field='id');
+USING vchordrq (vector halfvec_l2_ops)
+WITH (options='
+    residual_quantization = true
+    [build.internal]
+    lists = [6500]
+    build_threads = 4
+    spherical_centroids = false
+');
