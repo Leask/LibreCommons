@@ -614,7 +614,7 @@ async def get_chunks_ready(document_id: str) -> bool:
 
 
 async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limit: int = 3) -> List[str]:
-    """Query document chunks using by topic description or keyword search.
+    """Query document (arXiv paper or PubMed article) chunks using by topic description or keyword search.
 
     Note:
         This function uses vector search to find the most relevant chunks.
@@ -633,7 +633,7 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     """
     await get_chunks_ready(document_id)
     # Compute embedding for the keyword/query
-    query_vectors = await text_encode([keyword])
+    query_vectors = await text_encode([topic_or_keyword])
     if not query_vectors:
         return []
     query_vector = query_vectors[0]
