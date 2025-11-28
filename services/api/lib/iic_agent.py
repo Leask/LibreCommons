@@ -627,11 +627,9 @@ async def query_chunks_in_document(document_id: str, keyword: str, limit: int = 
     query_vector = query_vectors[0]
 
     sql = """
-        SELECT chunk_id, content, (vector <-> %s::vector) as distance
-        FROM ts_document_chunks
-        WHERE document_id = %s
-        ORDER BY distance ASC
-        LIMIT %s
+        SELECT content, (vector <-> %s::vector) as distance
+        FROM ts_document_chunks WHERE document_id = %s
+        ORDER BY distance ASC LIMIT %s
     """
 
     rows = execute_query(sql, (query_vector, document_id, limit))
@@ -643,6 +641,7 @@ register_tool(query_pubmed_tool)
 register_tool(get_meta_by_id)
 register_tool(fetch_markdown_by_id_for_view)
 register_tool(fetch_markdown_by_id_for_analysis)
+register_tool(query_chunks_in_document)
 
 __all__ = [
     'get_meta_by_id',
