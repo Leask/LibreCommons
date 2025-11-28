@@ -45,7 +45,7 @@ async def test_get_chunks_ready_exists(mock_chunk, mock_fetch, mock_execute):
     # Setup: DB returns a row, indicating chunks exist
     mock_execute.return_value = [{"1": 1}]
 
-    document_id = "test_doc_id"
+    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
     result = await get_chunks_ready(document_id)
 
     assert result is True
@@ -79,7 +79,7 @@ async def test_get_chunks_ready_new_success(mock_chunk, mock_fetch, mock_execute
         mock_encode.return_value = [[0.1]*768,
                                     [0.2]*768]  # Return list of vectors
 
-        document_id = "test_doc_id"
+        document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
         result = await get_chunks_ready(document_id)
 
         assert result is True
@@ -111,7 +111,7 @@ async def test_get_chunks_ready_fetch_fail(mock_fetch, mock_execute):
     mock_execute.return_value = []
     mock_fetch.return_value = None
 
-    document_id = "test_doc_id"
+    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
 
     with pytest.raises(Exception) as excinfo:
         await get_chunks_ready(document_id)
@@ -130,7 +130,7 @@ async def test_get_chunks_ready_empty_chunks(mock_chunk, mock_fetch, mock_execut
     mock_fetch.return_value = "Some content"
     mock_chunk.return_value = []
 
-    document_id = "test_doc_id"
+    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
 
     with pytest.raises(Exception) as excinfo:
         await get_chunks_ready(document_id)

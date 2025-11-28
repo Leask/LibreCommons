@@ -69,9 +69,9 @@ Documents in the system are uniquely indexed using a unified, encoded ID format:
 You will have access to external tools to help you complete tasks, including:
 - Search research papers by descriptions and keywords with configurable filters.
 - Search research papers by other metadata fields even without a description or keywords.
+- Query document chunks using by topic description or keyword search.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
-- Query document chunks using by topic description or keyword search.
 
 Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers or PubMed articles, politely inform them and offer relevant suggestions.
 
@@ -622,7 +622,7 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     Args:
         document_id: The unified document identifier in this format: `[SOURCE]:[ID_TYPE]:[ID]`.
         topic_or_keyword: The topic description or keyword to search for.
-        limit: Max number of chunks to return (default 3).
+        limit: Max number of chunks to return (optional, default 3).
 
     Example:
         - document_id for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
@@ -631,11 +631,13 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     Returns:
         List of chunk contents.
     """
-    await get_chunks_ready(document_id)
+    resp = await get_chunks_ready(document_id)
+    if not resp:
+        raise Exception("Error analyzing document.")
     # Compute embedding for the keyword/query
     query_vectors = await text_encode([topic_or_keyword])
-    if not query_vectors:
-        return []
+    if not query_vectors or len(query_vectors) == 0:
+        raise Exception("Error querying document.")
     query_vector = query_vectors[0]
     sql = """
         SELECT content, (vector <-> %s::vector) as distance
