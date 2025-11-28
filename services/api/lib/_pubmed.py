@@ -628,17 +628,27 @@ async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False
     meta = await get_pubmed_article_info_by_id(identifier)
     if not meta:
         return None, None
-
+    # Check GCS cache
+    try:
+        gcs_url = await check_markdown_cache(meta.get('id'))
+        if gcs_url:
+            print(f'PubMed MD => Found in GCS cache: {gcs_url}')
+            if force_fetch:
+                print(f'PubMed MD => Downloading from GCS: {gcs_url}')
+                file_content = await download(gcs_url)
+                if file_content:
+                    return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
+            return gcs_url, None
+    except Exception as e:
+        print(f'⚠️ Error checking GCS cache: {e}')
     # Try to get full text
     # 1. Check for PMCID
     pmcid = meta.get('extended', {}).get('pmcid')
     pmid = meta.get('extended', {}).get('pmid')
-
     if not pmcid and pmid:
         # Try to resolve PMID to PMCID
         print(f"PubMed MD => Resolving PMCID for PMID: {pmid}")
         pmcid = await resolve_pmid_to_pmcid(pmid)
-
     if pmcid:
         print(f"PubMed MD => Found PMCID: {pmcid}")
         # 2. Try XML
@@ -649,16 +659,9 @@ async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False
                 markdown = jats_to_markdown(xml_content)
                 if markdown:
                     print(f"PubMed MD => Successfully converted XML to Markdown")
-                    # Prepend metadata
-                    header = f"# {meta.get('title', 'No Title')}\n\n"
-                    # We could add more metadata here if jats_to_markdown doesn't cover it all
-                    # But jats_to_markdown handles title/authors/abstract.
-                    # Let's ensure we have the standard header we want.
-                    # Actually jats_to_markdown adds title.
                     return None, markdown
             except Exception as e:
                 print(f"PubMed MD => Error converting XML: {e}")
-
         # 3. Try PDF
         print(f"PubMed MD => XML failed/unavailable. Checking for PDF...")
         pdf_url = await fetch_pmc_pdf_url(pmcid)
@@ -669,31 +672,19 @@ async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False
                 # We need to download the PDF first
                 pdf_bytes = await download(pdf_url)
                 if pdf_bytes:
-                    print(
-                        f"PubMed MD => Downloaded PDF ({len(pdf_bytes)} bytes)")
-                    # We need to pass document_id to ocr_and_pack if we want it to cache properly?
-                    # ocr_and_pack(file_content, document_id=...)
-                    # The identifier passed to this function is likely the one we want to use.
-                    # But ocr_and_pack expects 'file_content' as bytes.
-                    # It returns (markdown, url)
-
-                    # We need to import ocr_and_pack from .models if not already imported?
-                    # It is imported in line 7: from .models import ocr_and_pack, check_markdown_cache
-
-                    # Wait, ocr_and_pack is synchronous or async?
-                    # In lib/models.py: async def ocr_and_pack(...)
-
-                    # We need to ensure we have the right ID for caching.
-                    # The identifier passed in is like 'pubmed:hash:...' or 'pubmed:id:...'
-
-                    res = await ocr_and_pack(pdf_bytes, document_id=identifier)
-                    if res:
-                        return res.get('url'), res.get('markdown')
+                    try:
+                        print(
+                            f'PubMed MD => OCR processing PDF bytes for {pmcid}')
+                        markdown, url = await ocr_and_pack(pdf_bytes, document_id=meta.get('id'))
+                        if force_fetch:
+                            return None, markdown
+                        return url, None
+                    except Exception as e:
+                        print(f'⚠️ Error processing PDF bytes: {e}')
             except Exception as e:
                 print(f"PubMed MD => Error processing PDF: {e}")
-
-    # 4. Fallback to Abstract
-    print("PubMed MD => Fallback to Abstract")
+    # 4. Fallback to Preview
+    print("PubMed MD => Generating Basic Preview on the fly...")
     article_id = meta.get('id')
     sections = fetch_pubmed_body_sections(article_id)
     markdown = build_pubmed_markdown(meta, sections)

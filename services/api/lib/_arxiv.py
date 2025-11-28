@@ -831,22 +831,17 @@ async def get_arxiv_markdown_content(
     if paper_id:
         try:
             print(f'arXiv MD => Downloading PDF for {paper_id}...')
-            pdf_content = await download_arxiv_pdf(paper_id, versions)
-            if pdf_content:
-                # Save to temp file
-                import tempfile
-                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_pdf:
-                    tmp_pdf.write(pdf_content)
-                    tmp_pdf_path = tmp_pdf.name
+            pdf_bytes = await download_arxiv_pdf(paper_id, versions)
+            if pdf_bytes:
                 try:
-                    print(f'arXiv MD => OCR processing: {tmp_pdf_path}')
-                    ocr_result, ocr_url = await ocr_and_pack(tmp_pdf_path, document_id=meta.get('id'))
+                    print(
+                        f'arXiv MD => OCR processing PDF bytes for {paper_id}')
+                    markdown, url = await ocr_and_pack(pdf_bytes, document_id=meta.get('id'))
                     if force_fetch:
-                        return None, ocr_result
-                    return ocr_url, None
-                finally:
-                    if os.path.exists(tmp_pdf_path):
-                        os.remove(tmp_pdf_path)
+                        return None, markdown
+                    return url, None
+                except Exception as e:
+                    print(f'⚠️ Error processing PDF bytes: {e}')
         except Exception as e:
             print(f'⚠️ Error downloading or processing PDF: {e}')
     # Check arXiv paper cache (from indexing pipeline)
@@ -864,6 +859,7 @@ async def get_arxiv_markdown_content(
     except Exception as e:
         print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating Basic Preview on the fly...')
+    # Fallback to Preview
     return None, '\n\n'.join([
         f"**PREVIEW ONLY**",
         f"# {meta.get('title', 'No Title')}",
