@@ -1,7 +1,6 @@
 import pytest
 from lib.xml_converter import jats_to_markdown
-from lib.pubmed_client import resolve_pmid_to_pmcid, fetch_pmc_xml, fetch_pmc_pdf_url
-from lib._pubmed import get_pubmed_markdown_content
+from lib._pubmed import resolve_pmid_to_pmcid, fetch_pmc_xml, fetch_pmc_pdf_url, get_pubmed_markdown_content
 
 # Real Open Access Article
 # Title: "The impact of COVID-19 on the management of patients with cancer" (or similar)
