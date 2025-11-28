@@ -11,7 +11,7 @@ from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.cloud import storage
 from google.genai import types
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Union
 
 REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
 KEY_WORDS_COUNT = 3
@@ -158,16 +158,20 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     return scores
 
 
-def get_data_url_from_file(file_path: str) -> str:
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"File not found: {file_path}")
-    with open(file_path, "rb") as f:
-        file_content = f.read()
+def get_data_url(file_input: Union[str, bytes]) -> str:
+    if isinstance(file_input, str):
+        if not os.path.exists(file_input):
+            raise FileNotFoundError(f"File not found: {file_input}")
+        with open(file_input, "rb") as f:
+            file_content = f.read()
+    else:
+        file_content = file_input
+
     base64_content = base64.b64encode(file_content).decode("utf-8")
     return f"data:application/pdf;base64,{base64_content}"
 
 
-async def ocr(file_path: str, text_only: bool = False) -> dict:
+async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> dict:
     api_url = os.getenv("AZURE_OCR_ENDPOINT")
     api_key = os.getenv("AZURE_API_KEY")
     if not api_url or not api_key:
@@ -181,7 +185,7 @@ async def ocr(file_path: str, text_only: bool = False) -> dict:
         "model": "mistral-document-ai-2505",
         "document": {
             "type": "document_url",
-            "document_url": get_data_url_from_file(file_path)
+            "document_url": get_data_url(file_input)
         },
         "include_image_base64": not text_only
     }
@@ -225,9 +229,9 @@ async def check_markdown_cache(document_id: str) -> Optional[str]:
     return None
 
 
-async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
+async def ocr_and_pack(file_input: Union[str, bytes], document_id: Optional[str] = None):
     # 1. OCR to get raw data
-    ocr_data = await ocr(file_path, text_only=False)
+    ocr_data = await ocr(file_input, text_only=False)
 
     # Prepare GCS client
     storage_client = storage.Client()
@@ -303,8 +307,13 @@ async def ocr_and_pack(file_path: str, document_id: Optional[str] = None):
         pdf_path, _ = _get_gcs_path_and_url(
             bucket_name, doc_hash, "pdf", prefix="public/document_cache")
         pdf_blob = bucket.blob(pdf_path)
-        with open(file_path, "rb") as f:
-            pdf_blob.upload_from_file(f, content_type="application/pdf")
+
+        if isinstance(file_input, str):
+            with open(file_input, "rb") as f:
+                pdf_blob.upload_from_file(f, content_type="application/pdf")
+        else:
+            pdf_blob.upload_from_string(
+                file_input, content_type="application/pdf")
 
         # Upload Markdown
         md_path, md_url = _get_gcs_path_and_url(
