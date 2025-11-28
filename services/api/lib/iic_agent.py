@@ -38,6 +38,7 @@ from .shared import (
     MAX_AUTHORS_AND_ORGS,
     parse_identifier,
     parse_request,
+    text_encode,
 )
 
 from a2a.types import (
@@ -479,6 +480,7 @@ def expand_markdown_placeholders(text: str) -> str:
         except Exception as exc:
             print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
             return None
+
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -567,27 +569,39 @@ async def get_chunks_ready(document_id: str) -> bool:
     if not chunks:
         raise Exception("Document chunking failed: No chunks produced")
 
-    # Prepare batch insert
-    # Table: id (auto), document_id, chunk_id, content
-    # We need to insert (document_id, chunk_id, content)
+    # 5. Compute embeddings
 
-    # Construct SQL for batch insert
-    # execute_query doesn't support executemany directly usually in this codebase's wrapper?
-    # Let's check lib/db.py if possible, but usually we construct a large VALUES string or loop.
-    # Given execute_query signature `execute_query(sql, values)`, it likely runs one query.
-    # For bulk insert, we can construct one query with multiple values.
+    # Batch processing for embeddings
+    BATCH_SIZE = 3
+    embeddings = []
 
+    for i in range(0, len(chunks), BATCH_SIZE):
+        batch = chunks[i:i + BATCH_SIZE]
+        batch_embeddings = await text_encode(batch)
+        if not batch_embeddings:
+            raise Exception(f"Failed to compute embeddings for batch {i}")
+        embeddings.extend(batch_embeddings)
+
+    if len(embeddings) != len(chunks):
+        raise Exception(
+            f"Embedding count mismatch: {len(embeddings)} vs {len(chunks)}")
+
+    # 6. Prepare batch insert
+    # Table: id (auto), document_id, chunk_id, content, vector
     values_list = []
     placeholders = []
-    for i, content in enumerate(chunks):
-        placeholders.append("(%s, %s, %s)")
-        values_list.extend([document_id, i, content])
+    for i, (content, vector) in enumerate(zip(chunks, embeddings)):
+        placeholders.append("(%s, %s, %s, %s)")
+        # Convert vector to list/string format compatible with pgvector/halfvec if needed
+        # psycopg2 usually handles lists for array types, but for halfvec we might need to check
+        # Assuming the driver handles list -> vector conversion
+        values_list.extend([document_id, i, content, vector])
 
     sql_insert = f"""
-        INSERT INTO ts_document_chunks (document_id, chunk_id, content)
+        INSERT INTO ts_document_chunks (document_id, chunk_id, content, vector)
         VALUES {','.join(placeholders)}
         ON CONFLICT (document_id, chunk_id)
-        DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()
+        DO UPDATE SET content = EXCLUDED.content, vector = EXCLUDED.vector, updated_at = NOW()
     """
 
     execute_query(sql_insert, tuple(values_list))
@@ -606,17 +620,21 @@ async def query_chunks_in_document(document_id: str, keyword: str, limit: int = 
     Returns:
         List of chunk contents.
     """
-    keyword = escape_bm25_query_simple(keyword)
+    # Compute embedding for the keyword/query
+    query_vectors = await text_encode([keyword])
+    if not query_vectors:
+        return []
+    query_vector = query_vectors[0]
 
     sql = """
-        SELECT chunk_id, content, paradedb.score(ts_document_chunks.id) as score
+        SELECT chunk_id, content, (vector <-> %s::vector) as distance
         FROM ts_document_chunks
-        WHERE content @@@ %s AND document_id = %s
-        ORDER BY score DESC
+        WHERE document_id = %s
+        ORDER BY distance ASC
         LIMIT %s
     """
 
-    rows = execute_query(sql, (keyword, document_id, limit))
+    rows = execute_query(sql, (query_vector, document_id, limit))
     return [row['content'] for row in rows]
 
 

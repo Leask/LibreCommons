@@ -74,25 +74,33 @@ async def test_get_chunks_ready_new_success(mock_chunk, mock_fetch, mock_execute
     mock_fetch.return_value = "Markdown content"
     mock_chunk.return_value = ["Chunk 1", "Chunk 2"]
 
-    document_id = "test_doc_id"
-    result = await get_chunks_ready(document_id)
+    # Mock text_encode to return dummy embeddings
+    with patch('lib.iic_agent.text_encode', new_callable=AsyncMock) as mock_encode:
+        mock_encode.return_value = [[0.1]*768,
+                                    [0.2]*768]  # Return list of vectors
 
-    assert result is True
+        document_id = "test_doc_id"
+        result = await get_chunks_ready(document_id)
 
-    # Verify calls
-    assert mock_execute.call_count == 2
+        assert result is True
 
-    # Check 1: Select
-    assert "SELECT 1 FROM ts_document_chunks" in mock_execute.call_args_list[0][0][0]
+        # Verify calls
+        assert mock_execute.call_count == 2
 
-    # Check 2: Insert
-    insert_sql = mock_execute.call_args_list[1][0][0]
-    insert_params = mock_execute.call_args_list[1][0][1]
+        # Verify encode called
+        mock_encode.assert_called()
 
-    assert "INSERT INTO ts_document_chunks" in insert_sql
-    assert "ON CONFLICT" in insert_sql  # Verify Upsert syntax
-    # 2 chunks * 3 fields (doc_id, chunk_id, content)
-    assert len(insert_params) == 6
+        # Check 1: Select
+        assert "SELECT 1 FROM ts_document_chunks" in mock_execute.call_args_list[0][0][0]
+
+        # Check 2: Insert
+        insert_sql = mock_execute.call_args_list[1][0][0]
+        insert_params = mock_execute.call_args_list[1][0][1]
+
+        assert "INSERT INTO ts_document_chunks" in insert_sql
+        assert "ON CONFLICT" in insert_sql
+        # 2 chunks * 4 fields (doc_id, chunk_id, content, vector)
+        assert len(insert_params) == 8
 
 
 @pytest.mark.asyncio
