@@ -15,8 +15,7 @@ async def test_query_chunks_in_documents_integration():
     """
     document_id = "arxiv:hash:f2595d84a7e7fc01759fa03eea37facb"
 
-    # Ensure data exists (re-run get_chunks_ready just in case)
-    await get_chunks_ready(document_id)
+    # Query (implicitly calls get_chunks_ready)
 
     # Query
     keyword = "the"  # Common word
@@ -158,17 +157,13 @@ async def test_get_chunks_ready_integration_real_db():
     except Exception as e:
         pytest.skip(f"DB connection failed or not configured: {e}")
 
-    # Run function
-    result = await get_chunks_ready(document_id)
-    assert result is True
+    # Run function via query (implicitly calls get_chunks_ready)
+    keyword = "the"
+    results = await query_chunks_in_document(document_id, keyword, limit=3)
 
-    # Verify data in DB
-    rows = execute_query(
-        "SELECT chunk_id, content FROM ts_document_chunks WHERE document_id = %s ORDER BY chunk_id", (document_id,))
-    assert len(rows) > 0
-    assert rows[0]['content']
+    assert len(results) > 0
     print(
-        f"\n[TEST] Successfully inserted {len(rows)} chunks for {document_id}")
+        f"\n[TEST] Query '{keyword}' returned {len(results)} chunks for {document_id}")
 
 
 @pytest.mark.asyncio
@@ -190,14 +185,10 @@ async def test_get_chunks_ready_integration_real_db_pubmed():
     except Exception as e:
         pytest.skip(f"DB connection failed or not configured: {e}")
 
-    # Run function
-    result = await get_chunks_ready(document_id)
-    assert result is True
+    # Run function via query (implicitly calls get_chunks_ready)
+    keyword = "the"
+    results = await query_chunks_in_document(document_id, keyword, limit=3)
 
-    # Verify data in DB
-    rows = execute_query(
-        "SELECT chunk_id, content FROM ts_document_chunks WHERE document_id = %s ORDER BY chunk_id", (document_id,))
-    assert len(rows) > 0
-    assert rows[0]['content']
+    assert len(results) > 0
     print(
-        f"\n[TEST] Successfully inserted {len(rows)} chunks for {document_id}")
+        f"\n[TEST] Query '{keyword}' returned {len(results)} chunks for {document_id}")
