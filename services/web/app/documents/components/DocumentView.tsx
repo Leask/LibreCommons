@@ -68,8 +68,7 @@ export default function DocumentView({
   const canRenderPdf = showPdf && pdfUrl && !pdfError;
 
   const processedMarkdown = markdown ? markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner: string) => {
-    const replaced = (inner as string).replace(/( )\\( )/g, '$1\\\\$2');
-    return `$$\n${replaced.trim()}\n$$`;
+    return `$$\n${(inner as string).trim()}\n$$`;
   }) : markdown;
 
   if (canRenderPdf && pdfUrl) {
