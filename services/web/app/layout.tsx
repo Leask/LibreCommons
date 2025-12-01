@@ -3,6 +3,7 @@ import { Montserrat, Nunito_Sans, Poppins } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+import "katex/dist/katex.min.css";
 import { Suspense } from "react";
 import clsx from "clsx";
 import LoadingSpinner from "@/components/layout/LoadingSpinner";

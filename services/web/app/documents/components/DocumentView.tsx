@@ -4,6 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
+import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
 
@@ -63,6 +67,10 @@ export default function DocumentView({
 
   const canRenderPdf = showPdf && pdfUrl && !pdfError;
 
+  const processedMarkdown = markdown ? markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner: string) => {
+    return `$$\n${(inner as string).trim()}\n$$`;
+  }) : markdown;
+
   if (canRenderPdf && pdfUrl) {
     const categories = Array.isArray(meta?.paper?.categories) ? meta?.paper?.categories : [];
     const pubDate = meta?.paper?.pub_date;
@@ -88,6 +96,7 @@ export default function DocumentView({
   const doi = paper.doi;
   const pubDate = paper.pub_date;
   const sourceUrl = paper.url_source;
+
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -148,9 +157,17 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : (
-          markdown ? (
+          processedMarkdown ? (
             <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
-              <ReactMarkdown>{markdown}</ReactMarkdown>
+              <ReactMarkdown
+                remarkPlugins={[remarkMath, remarkGfm]}
+                rehypePlugins={[
+                  rehypeRaw,
+                  rehypeKatex,
+                ]}
+              >
+                {processedMarkdown}
+              </ReactMarkdown>
             </div>
           ) : (
             <div className="text-muted-foreground dark:text-white/70 text-sm">

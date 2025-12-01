@@ -73,7 +73,7 @@ export default async function DocumentPage({ params }: PageProps) {
     if (metaRes.ok) {
       meta = await metaRes.json().catch(() => null)
     }
-
+    
     if (!mdRes.ok) {
       error = `Markdown not available (${mdRes.status})`
     } else {
