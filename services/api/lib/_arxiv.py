@@ -444,12 +444,12 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
             title_attr = link.attrib.get('title')
             rel_attr = link.attrib.get('rel')
             href_attr = link.attrib.get('href')
-
+            
             if title_attr == 'pdf' and rel_attr == 'related':
                 pdf_url = href_attr
             elif title_attr == 'license':
                 license_url = href_attr
-
+        
         if not pdf_url:
             pdf_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
 
@@ -470,11 +470,21 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
             'submitter': [],
             'report_no': '',
             'versions': [],
-            'url': pdf_url,
+            'url': pdf_url, 
             'comments': comments
         }
-
-        return pack_arxiv_meta(meta)
+        
+        packed_meta = pack_arxiv_meta(meta)
+        
+        # Override fields to match system conventions for API-sourced items
+        base_url = get_public_base_url()
+        unified_id = f"arxiv:paper_id:{paper_id}"
+        
+        packed_meta['id'] = unified_id
+        packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
+        packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
+        
+        return packed_meta
 
     except Exception as e:
         print(f"Error parsing arXiv API response: {e}")

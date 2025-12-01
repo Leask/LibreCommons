@@ -23,6 +23,13 @@ def test_get_arxiv_meta_by_api_id():
         assert 'extended' in meta
         assert meta['extended']['paper_id'] == paper_id
 
+        # Verify ID format and URLs for API-sourced items
+        expected_id = f"arxiv:paper_id:{paper_id}"
+        assert meta['id'] == expected_id
+        assert meta['url_ii'].endswith(f"/documents/{expected_id}")
+        assert meta['url_markdown'].endswith(
+            f"/api/markdown/plain/{expected_id}")
+
         print(f"\nSuccessfully fetched meta for {paper_id}")
         print(meta)
 
