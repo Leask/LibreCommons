@@ -1,7 +1,6 @@
 import React from 'react'
 import { api } from '@/lib/api'
 import DocumentView from '../components/DocumentView'
-import fs from 'fs/promises'
 
 type PageProps = { params: Promise<{ identifier: string }> }
 type PaperMeta = {
@@ -66,28 +65,25 @@ export default async function DocumentPage({ params }: PageProps) {
   let meta: PaperMeta | null = null
 
   try {
-    const metaRes = await api.meta.fetchByIdentifier(decoded)
+    const [metaRes, mdRes] = await Promise.all([
+      api.meta.fetchByIdentifier(decoded),
+      api.markdown.fetchByIdentifier(decoded),
+    ])
+
     if (metaRes.ok) {
       meta = await metaRes.json().catch(() => null)
     }
-    const localMdPath = 'D:/coding/ii/II-Commons-dev/new-markdown.md'
-    const localMd = await fs.readFile(localMdPath, 'utf8').catch(() => '')
-    if (localMd && localMd.trim().length > 0) {
-      markdown = localMd
-      error = null
+    
+    if (!mdRes.ok) {
+      error = `Markdown not available (${mdRes.status})`
     } else {
-      const mdRes = await api.markdown.fetchByIdentifier(decoded)
-      if (!mdRes.ok) {
-        error = `Markdown not available (${mdRes.status})`
-      } else {
-        const raw = await mdRes.text().catch(() => '')
-        if (raw) {
-          try {
-            const payload = JSON.parse(raw) as { markdown?: string }
-            markdown = typeof payload.markdown === 'string' ? payload.markdown : raw
-          } catch {
-            markdown = raw
-          }
+      const raw = await mdRes.text().catch(() => '')
+      if (raw) {
+        try {
+          const payload = JSON.parse(raw) as { markdown?: string }
+          markdown = typeof payload.markdown === 'string' ? payload.markdown : raw
+        } catch {
+          markdown = raw
         }
       }
     }
