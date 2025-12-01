@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
-import rehypeMathjax from 'rehype-mathjax/chtml';
+import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
@@ -67,6 +67,11 @@ export default function DocumentView({
 
   const canRenderPdf = showPdf && pdfUrl && !pdfError;
 
+  const processedMarkdown = markdown ? markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner: string) => {
+    const replaced = (inner as string).replace(/( )\\( )/g, '$1\\\\$2');
+    return `$$\n${replaced.trim()}\n$$`;
+  }) : markdown;
+
   if (canRenderPdf && pdfUrl) {
     const categories = Array.isArray(meta?.paper?.categories) ? meta?.paper?.categories : [];
     const pubDate = meta?.paper?.pub_date;
@@ -92,6 +97,7 @@ export default function DocumentView({
   const doi = paper.doi;
   const pubDate = paper.pub_date;
   const sourceUrl = paper.url_source;
+
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -152,22 +158,16 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : (
-          markdown ? (
+          processedMarkdown ? (
             <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
               <ReactMarkdown
                 remarkPlugins={[remarkMath, remarkGfm]}
                 rehypePlugins={[
                   rehypeRaw,
-                  [rehypeMathjax, {
-                    tex: { tags: 'ams' },
-                    chtml: {
-                      fontURL: 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/output/chtml/fonts/woff-v2'
-                    },
-                    enableMenu: false
-                  }],
+                  rehypeKatex,
                 ]}
               >
-                {markdown}
+                {processedMarkdown}
               </ReactMarkdown>
             </div>
           ) : (
