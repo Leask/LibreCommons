@@ -3,6 +3,7 @@ import calendar
 import json
 import re
 import httpx
+import xml.etree.ElementTree as ET
 
 from .jats import jats_to_markdown
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
@@ -493,6 +494,120 @@ def pack_pubmed_meta(meta: dict) -> dict:
             'pmcid': meta.get('pmcid') or '',
         },
     }
+
+
+async def get_pubmed_meta_by_api_id(pmid: str) -> Optional[dict]:
+    """
+    Fetch PubMed article metadata using NCBI E-utilities (efetch).
+    """
+    url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={pmid}&retmode=xml"
+    print(f"Fetching PubMed meta from API: {url}")
+    xml_data = await download(url)
+    if not xml_data:
+        return None
+
+    try:
+        if isinstance(xml_data, bytes):
+            xml_data = xml_data.decode('utf-8')
+        
+        root = ET.fromstring(xml_data)
+        article = root.find('.//PubmedArticle')
+        if article is None:
+            print(f"No PubmedArticle found for pmid: {pmid}")
+            return None
+            
+        citation = article.find('.//MedlineCitation')
+        article_data = citation.find('.//Article')
+        
+        title = article_data.findtext('ArticleTitle', default="").replace('\n', ' ')
+        
+        abstract_text = ""
+        abstract = article_data.find('Abstract')
+        if abstract is not None:
+            texts = abstract.findall('AbstractText')
+            abstract_text = "\n".join([t.text for t in texts if t.text])
+        
+        authors = []
+        author_list = article_data.find('AuthorList')
+        if author_list is not None:
+            for author in author_list.findall('Author'):
+                last = author.findtext('LastName', "")
+                fore = author.findtext('ForeName', "")
+                if last or fore:
+                    authors.append(f"{fore} {last}".strip())
+                    
+        journal = article_data.findtext('Journal/Title', default="")
+        
+        doi = ""
+        pmcid = ""
+        
+        pubmed_data = article.find('.//PubmedData')
+        if pubmed_data is not None:
+            id_list = pubmed_data.find('ArticleIdList')
+            if id_list is not None:
+                for aid in id_list.findall('ArticleId'):
+                    id_type = aid.attrib.get('IdType')
+                    if id_type == 'doi':
+                        doi = aid.text
+                    elif id_type == 'pmc':
+                        pmcid = aid.text
+        
+        # Date parsing could be complex, simplifying for now
+        pub_date_year = 0
+        pub_date_year_month = 0
+        
+        pub_date = article_data.find('.//PubDate')
+        if pub_date is not None:
+            year = pub_date.findtext('Year')
+            if year and year.isdigit():
+                pub_date_year = int(year)
+                month = pub_date.findtext('Month')
+                # Month can be 'Jan', 'Feb', etc or digits
+                month_num = 0
+                if month:
+                    if month.isdigit():
+                        month_num = int(month)
+                    else:
+                        # Simple mapping, or ignore for now as it's just meta
+                        pass
+                if month_num:
+                    pub_date_year_month = pub_date_year * 100 + month_num
+        
+        meta = {
+            'hash': '',
+            'pmid': pmid,
+            'pmcid': pmcid,
+            'doi': doi,
+            'title': title,
+            'abstract': abstract_text,
+            'introduction': '',
+            'authors': authors,
+            'categories': [], # Mesh terms could be here but keeping simple
+            'pub_date_year': pub_date_year,
+            'pub_date_year_month': pub_date_year_month,
+            'journal': journal,
+            'citation_count': 0,
+            'url': f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
+            'license': '',
+        }
+        
+        packed_meta = pack_pubmed_meta(meta)
+        
+        # Override fields
+        base_url = get_public_base_url()
+        unified_id = f"pubmed:pmid:{pmid}"
+        
+        packed_meta['id'] = unified_id
+        packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
+        packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
+        
+        return packed_meta
+
+    except Exception as e:
+        print(f"Error parsing PubMed API response: {e}")
+        import traceback
+        traceback.print_exc()
+        return None
 
 
 async def get_pubmed_article_info_by_id(
@@ -1230,11 +1345,11 @@ if __name__ == "__main__":
         "DATE_WEIGHT",
         "query_pubmed",
         "query_pubmed_tool",
-        "QueryConfigurationPubMed",
-        "get_article_info_by_id",
-        "fetch_pubmed_markdown_by_id_for_view",
-        "fetch_pubmed_markdown_by_id_for_analysis",
-        "expand_markdown_placeholders",
+            "QueryConfigurationPubMed",
+            "get_article_info_by_id",
+            "get_pubmed_meta_by_api_id",
+            "fetch_pubmed_markdown_by_id_for_view",
+            "fetch_pubmed_markdown_by_id_for_analysis",        "expand_markdown_placeholders",
         "PubMedAgentExecutor",
         "get_pubmed_knowledge_cutoff_date",
     ]
