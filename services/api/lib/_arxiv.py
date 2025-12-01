@@ -2,10 +2,11 @@ import asyncio
 import json
 import os
 import re
+import xml.etree.ElementTree as ET
 
 from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
 from .models import ocr_and_pack, check_markdown_cache
-from datetime import date
+from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Optional, Union, List
@@ -380,6 +381,106 @@ def pack_arxiv_meta(meta: dict) -> dict:
             'comments': meta.get('comments') or '',
         },
     }
+
+
+async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
+    """
+    Fetch arXiv paper metadata using the official arXiv API (http://export.arxiv.org/api/query).
+    """
+    url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
+    print(f"Fetching arXiv meta from API: {url}")
+    xml_data = await download(url)
+    if not xml_data:
+        return None
+
+    try:
+        if isinstance(xml_data, bytes):
+            xml_data = xml_data.decode('utf-8')
+
+        ns = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
+
+        root = ET.fromstring(xml_data)
+        entry = root.find('atom:entry', ns)
+
+        if entry is None:
+            print(f"No entry found for paper_id: {paper_id}")
+            return None
+
+        def get_text(elem_name, default=""):
+            node = entry.find(elem_name, ns)
+            return node.text.strip() if node is not None and node.text else default
+
+        title = get_text('atom:title').replace('\n', ' ')
+        summary = get_text('atom:summary').replace('\n', ' ')
+        published = get_text('atom:published')
+
+        authors = []
+        for author in entry.findall('atom:author', ns):
+            name = author.find('atom:name', ns)
+            if name is not None and name.text:
+                authors.append(name.text.strip())
+
+        journal_ref = get_text('arxiv:journal_ref')
+        doi = get_text('arxiv:doi')
+        comments = get_text('arxiv:comment')
+
+        categories = []
+        for cat in entry.findall('atom:category', ns):
+            term = cat.attrib.get('term')
+            if term:
+                categories.append(term)
+
+        pub_date_year_month = 0
+        if published:
+            try:
+                dt = datetime.fromisoformat(published.replace('Z', '+00:00'))
+                pub_date_year_month = dt.year * 100 + dt.month
+            except Exception as e:
+                print(f"Error parsing date {published}: {e}")
+
+        pdf_url = ""
+        license_url = ""
+        for link in entry.findall('atom:link', ns):
+            title_attr = link.attrib.get('title')
+            rel_attr = link.attrib.get('rel')
+            href_attr = link.attrib.get('href')
+
+            if title_attr == 'pdf' and rel_attr == 'related':
+                pdf_url = href_attr
+            elif title_attr == 'license':
+                license_url = href_attr
+
+        if not pdf_url:
+            pdf_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
+
+        meta = {
+            'hash': '',
+            'paper_id': paper_id,
+            'doi': doi,
+            'title': title,
+            'abstract': summary,
+            'introduction': '',
+            'authors': authors,
+            'organizations': [],
+            'categories': categories,
+            'pub_date_year_month': pub_date_year_month,
+            'journal_ref': journal_ref,
+            'license': license_url,
+            'citation_count': 0,
+            'submitter': [],
+            'report_no': '',
+            'versions': [],
+            'url': pdf_url,
+            'comments': comments
+        }
+
+        return pack_arxiv_meta(meta)
+
+    except Exception as e:
+        print(f"Error parsing arXiv API response: {e}")
+        import traceback
+        traceback.print_exc()
+        return None
 
 
 async def get_arxiv_paper_info_by_id(
@@ -1176,6 +1277,7 @@ __all__ = [
     "query_pubmed_tool",
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
+    "get_arxiv_meta_by_api_id",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
     "expand_markdown_placeholders",
     "ArxivAgentExecutor",
