@@ -4,6 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
+import rehypeMathjax from 'rehype-mathjax/chtml';
+import rehypeRaw from 'rehype-raw';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
 
@@ -150,7 +154,21 @@ export default function DocumentView({
         ) : (
           markdown ? (
             <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
-              <ReactMarkdown>{markdown}</ReactMarkdown>
+              <ReactMarkdown
+                remarkPlugins={[remarkMath, remarkGfm]}
+                rehypePlugins={[
+                  rehypeRaw,
+                  [rehypeMathjax, {
+                    tex: { tags: 'ams' },
+                    chtml: {
+                      fontURL: 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/output/chtml/fonts/woff-v2'
+                    },
+                    enableMenu: false
+                  }],
+                ]}
+              >
+                {markdown}
+              </ReactMarkdown>
             </div>
           ) : (
             <div className="text-muted-foreground dark:text-white/70 text-sm">
