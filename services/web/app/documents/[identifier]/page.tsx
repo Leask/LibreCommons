@@ -93,11 +93,10 @@ export default async function DocumentPage({ params }: PageProps) {
   }
 
   // Calculate logic for PDF display
-  // Requirement: If markdown content < 10 paragraphs and PDF URL exists, use PDF.
-  // We use a simple heuristic for paragraphs: splitting by double newlines.
-  const paragraphCount = markdown.trim().split(/\n\s*\n/).filter(p => p.trim().length > 0).length
+  // Requirement: Use PDF if the first line is "**PREVIEW ONLY**" and a PDF URL exists.
+  const firstLine = markdown.split('\n')[0]?.trim() ?? ''
   const pdfUrl = meta?.paper?.extended?.url_pdf
-  const shouldUsePdf = paragraphCount < 10 && !!pdfUrl
+  const shouldUsePdf = (firstLine === '**PREVIEW ONLY**') && !!pdfUrl
 
   return (
     <DocumentView
