@@ -1,0 +1,31 @@
+{
+    "manifest_version": 3,
+    "name": "ArXiv & PubMed Messenger",
+    "version": "1.0",
+    "description": "Floating window to send messages from ArXiv and PubMed pages.",
+    "content_scripts": [
+        {
+            "matches": [
+                "*://arxiv.org/*",
+                "*://pubmed.ncbi.nlm.nih.gov/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "css": [
+                "styles.css"
+            ]
+        }
+    ],
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "styles.css"
+            ],
+            "matches": [
+                "<all_urls>"
+            ]
+        }
+    ],
+    "permissions": []
+}

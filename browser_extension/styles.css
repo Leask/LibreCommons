@@ -1,0 +1,76 @@
+/* Host styles to position the container */
+:host {
+  all: initial; /* Reset inherited styles */
+  position: fixed;
+  bottom: 20px;
+  right: 20px; /* Or center? Requirement says "below the page", usually means bottom center or bottom right. Let's do bottom center for visibility. */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999999;
+  font-family: sans-serif;
+}
+
+.floating-window {
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+  width: 300px;
+  height: 50px; /* Initial compact height */
+  overflow: hidden;
+}
+
+.floating-window.expanded {
+  width: 500px;
+  height: 120px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+  align-items: flex-start; /* Align to top when expanded */
+  flex-direction: column;
+}
+
+.message-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+  color: #333;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
+}
+
+.floating-window.expanded .message-input {
+  margin-bottom: 10px;
+}
+
+.send-btn {
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.send-btn:hover {
+  background: #0056b3;
+}
+
+/* Hide button in compact mode if we want it to look just like a bar?
+   Or keep it visible. Requirement: "After getting focus... enlarge... then has text box and send button".
+   This implies in compact mode it might just be a text box or a small bar.
+   Let's keep the button visible but maybe smaller or just standard.
+*/
