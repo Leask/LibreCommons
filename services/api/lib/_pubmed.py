@@ -496,7 +496,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
     }
 
 
-async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
+async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
     Supports unified identifiers: pubmed:pmid:xxx, pubmed:pmcid:xxx, pubmed:doi:xxx.
@@ -1361,10 +1361,10 @@ if __name__ == "__main__":
         "INTRODUCTION_VECTOR_WEIGHT",
         "DATE_WEIGHT",
         "query_pubmed",
-        "query_pubmed_tool",
+            "query_pubmed_tool",
             "QueryConfigurationPubMed",
             "get_article_info_by_id",
-            "get_pubmed_meta_by_api_id",
+            "get_pubmed_source_meta_by_id",
             "fetch_pubmed_markdown_by_id_for_view",
             "fetch_pubmed_markdown_by_id_for_analysis",        "expand_markdown_placeholders",
         "PubMedAgentExecutor",

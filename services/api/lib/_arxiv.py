@@ -383,10 +383,22 @@ def pack_arxiv_meta(meta: dict) -> dict:
     }
 
 
-async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
+async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch arXiv paper metadata using the official arXiv API (http://export.arxiv.org/api/query).
+    Supports unified identifiers: arxiv:paper_id:xxxx, arxiv:id:xxxx.
     """
+    try:
+        source, id_type, id_value = parse_identifier(identifier)
+        if source != 'arxiv':
+            print(f"Invalid source for arXiv fetch: {source}")
+            return None
+    except ValueError as e:
+        print(f"Identifier parsing error: {e}")
+        return None
+
+    paper_id = str(id_value)
+    
     url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
     print(f"Fetching arXiv meta from API: {url}")
     xml_data = await download(url)
@@ -398,10 +410,10 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
             xml_data = xml_data.decode('utf-8')
 
         ns = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
-
+        
         root = ET.fromstring(xml_data)
         entry = root.find('atom:entry', ns)
-
+        
         if entry is None:
             print(f"No entry found for paper_id: {paper_id}")
             return None
@@ -413,7 +425,7 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
         title = get_text('atom:title').replace('\n', ' ')
         summary = get_text('atom:summary').replace('\n', ' ')
         published = get_text('atom:published')
-
+        
         authors = []
         for author in entry.findall('atom:author', ns):
             name = author.find('atom:name', ns)
@@ -423,13 +435,13 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
         journal_ref = get_text('arxiv:journal_ref')
         doi = get_text('arxiv:doi')
         comments = get_text('arxiv:comment')
-
+        
         categories = []
         for cat in entry.findall('atom:category', ns):
             term = cat.attrib.get('term')
             if term:
                 categories.append(term)
-
+        
         pub_date_year_month = 0
         if published:
             try:
@@ -491,7 +503,6 @@ async def get_arxiv_meta_by_api_id(paper_id: str) -> Optional[dict]:
         import traceback
         traceback.print_exc()
         return None
-
 
 async def get_arxiv_paper_info_by_id(
     ids: Union[list[str], list[int], tuple[str], tuple[int], str, int],
@@ -1287,7 +1298,7 @@ __all__ = [
     "query_pubmed_tool",
     "QueryConfigurationArxiv",
     "get_arxiv_meta_by_paper_id_or_hash",
-    "get_arxiv_meta_by_api_id",
+    "get_arxiv_source_meta_by_id",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
     "expand_markdown_placeholders",
     "ArxivAgentExecutor",
