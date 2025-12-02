@@ -496,10 +496,58 @@ def pack_pubmed_meta(meta: dict) -> dict:
     }
 
 
-async def get_pubmed_meta_by_api_id(pmid: str) -> Optional[dict]:
+async def resolve_to_pmid(id_type: str, id_value: str) -> Optional[str]:
+    """
+    Resolve PMCID or DOI to PMID using the ID Converter API.
+    """
+    if id_type == 'pmid':
+        return id_value
+    
+    # Map our internal types to API parameters if needed
+    # API supports 'pmcid', 'doi' automatically in the 'ids' field
+    
+    params = {
+        "tool": TOOL_NAME,
+        "email": EMAIL,
+        "ids": id_value,
+        "format": "json"
+    }
+    
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        try:
+            response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
+            response.raise_for_status()
+            data = response.json()
+            
+            if "records" in data and len(data["records"]) > 0:
+                record = data["records"][0]
+                return record.get("pmid")
+        except Exception as e:
+            print(f"Error resolving {id_type} {id_value} to PMID: {e}")
+            return None
+    return None
+
+async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
+    Supports unified identifiers: pubmed:pmid:xxx, pubmed:pmcid:xxx, pubmed:doi:xxx.
     """
+    try:
+        source, id_type, id_value = parse_identifier(identifier)
+        if source != 'pubmed':
+            print(f"Invalid source for PubMed fetch: {source}")
+            return None
+    except ValueError as e:
+        print(f"Identifier parsing error: {e}")
+        return None
+
+    # Resolve to PMID if necessary
+    pmid = await resolve_to_pmid(id_type, str(id_value))
+    
+    if not pmid:
+        print(f"Could not resolve identifier to PMID: {identifier}")
+        return None
+
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={pmid}&retmode=xml"
     print(f"Fetching PubMed meta from API: {url}")
     xml_data = await download(url)
@@ -546,10 +594,10 @@ async def get_pubmed_meta_by_api_id(pmid: str) -> Optional[dict]:
             id_list = pubmed_data.find('ArticleIdList')
             if id_list is not None:
                 for aid in id_list.findall('ArticleId'):
-                    id_type = aid.attrib.get('IdType')
-                    if id_type == 'doi':
+                    aid_type = aid.attrib.get('IdType')
+                    if aid_type == 'doi':
                         doi = aid.text
-                    elif id_type == 'pmc':
+                    elif aid_type == 'pmc':
                         pmcid = aid.text
         
         # Date parsing could be complex, simplifying for now
