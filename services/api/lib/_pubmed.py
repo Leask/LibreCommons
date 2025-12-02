@@ -512,7 +512,7 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
 
     # Resolve to PMID if necessary
     pmid = await resolve_to_pmid(id_type, str(id_value))
-    
+
     if not pmid:
         print(f"Could not resolve identifier to PMID: {identifier}")
         return None
@@ -526,24 +526,24 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
     try:
         if isinstance(xml_data, bytes):
             xml_data = xml_data.decode('utf-8')
-        
+
         root = ET.fromstring(xml_data)
         article = root.find('.//PubmedArticle')
         if article is None:
             print(f"No PubmedArticle found for pmid: {pmid}")
             return None
-            
+
         citation = article.find('.//MedlineCitation')
         article_data = citation.find('.//Article')
-        
+
         title = article_data.findtext('ArticleTitle', default="").replace('\n', ' ')
-        
+
         abstract_text = ""
         abstract = article_data.find('Abstract')
         if abstract is not None:
             texts = abstract.findall('AbstractText')
             abstract_text = "\n".join([t.text for t in texts if t.text])
-        
+
         authors = []
         author_list = article_data.find('AuthorList')
         if author_list is not None:
@@ -552,12 +552,12 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
                 fore = author.findtext('ForeName', "")
                 if last or fore:
                     authors.append(f"{fore} {last}".strip())
-                    
+
         journal = article_data.findtext('Journal/Title', default="")
-        
+
         doi = ""
         pmcid = ""
-        
+
         pubmed_data = article.find('.//PubmedData')
         if pubmed_data is not None:
             id_list = pubmed_data.find('ArticleIdList')
@@ -568,11 +568,11 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
                         doi = aid.text
                     elif aid_type == 'pmc':
                         pmcid = aid.text
-        
+
         # Date parsing could be complex, simplifying for now
         pub_date_year = 0
         pub_date_year_month = 0
-        
+
         pub_date = article_data.find('.//PubDate')
         if pub_date is not None:
             year = pub_date.findtext('Year')
@@ -589,7 +589,7 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
                         pass
                 if month_num:
                     pub_date_year_month = pub_date_year * 100 + month_num
-        
+
         meta = {
             'hash': '',
             'pmid': pmid,
@@ -607,17 +607,17 @@ async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
             'url': f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
             'license': '',
         }
-        
+
         packed_meta = pack_pubmed_meta(meta)
-        
+
         # Override fields
         base_url = get_public_base_url()
         unified_id = f"pubmed:pmid:{pmid}"
-        
+
         packed_meta['id'] = unified_id
         packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
-        
+
         return packed_meta
 
     except Exception as e:
@@ -1396,13 +1396,13 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
         "ids": ids,
         "format": "json"
     }
-    
+
     async with httpx.AsyncClient(follow_redirects=True) as client:
         try:
             response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
             response.raise_for_status()
             data = response.json()
-            
+
             if "records" in data and len(data["records"]) > 0:
                 return data["records"][0]
         except Exception as e:
@@ -1418,7 +1418,7 @@ async def resolve_pmid_to_pmcid(pmid: str) -> Optional[str]:
     pmid = str(pmid).strip()
     if pmid.lower().startswith('pmid:'):
         pmid = pmid[5:]
-    
+
     record = await fetch_id_conversion(pmid)
     return record.get("pmcid") if record else None
 
@@ -1429,7 +1429,7 @@ async def resolve_to_pmid(id_type: str, id_value: str) -> Optional[str]:
     """
     if id_type == 'pmid':
         return id_value
-    
+
     record = await fetch_id_conversion(id_value)
     return record.get("pmid") if record else None
 
