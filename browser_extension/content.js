@@ -17,13 +17,28 @@ const wrapper = document.createElement('div');
 wrapper.classList.add('floating-window');
 shadow.appendChild(wrapper);
 
-// Create the input area
+// Header section
+const header = document.createElement('div');
+header.classList.add('header');
+wrapper.appendChild(header);
+
+const title = document.createElement('div');
+title.classList.add('title');
+title.textContent = 'II-Commons';
+header.appendChild(title);
+
+const subtitle = document.createElement('div');
+subtitle.classList.add('subtitle');
+subtitle.textContent = 'read Markdown version or chat with this paper.';
+header.appendChild(subtitle);
+
+// Input area
 const input = document.createElement('textarea');
 input.placeholder = 'Type your message...';
 input.classList.add('message-input');
 wrapper.appendChild(input);
 
-// Create the send button
+// Send button
 const sendBtn = document.createElement('button');
 sendBtn.textContent = 'Send';
 sendBtn.classList.add('send-btn');
@@ -42,7 +57,7 @@ input.addEventListener('focus', () => {
 input.addEventListener('blur', (e) => {
   // Check if the related target is the send button
   if (e.relatedTarget !== sendBtn) {
-     wrapper.classList.remove('expanded');
+    wrapper.classList.remove('expanded');
   }
 });
 
