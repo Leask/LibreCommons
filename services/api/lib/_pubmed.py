@@ -536,7 +536,8 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
         citation = article.find('.//MedlineCitation')
         article_data = citation.find('.//Article')
 
-        title = article_data.findtext('ArticleTitle', default="").replace('\n', ' ')
+        title = article_data.findtext(
+            'ArticleTitle', default="").replace('\n', ' ')
 
         abstract_text = ""
         abstract = article_data.find('Abstract')
@@ -599,7 +600,7 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
             'abstract': abstract_text,
             'introduction': '',
             'authors': authors,
-            'categories': [], # Mesh terms could be here but keeping simple
+            'categories': [],  # Mesh terms could be here but keeping simple
             'pub_date_year': pub_date_year,
             'pub_date_year_month': pub_date_year_month,
             'journal': journal,
@@ -609,15 +610,16 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
         }
 
         packed_meta = pack_pubmed_meta(meta)
-        
+
         # Override fields
         base_url = get_public_base_url()
         unified_id = f"{source}:{id_type}:{id_value}"
-        
+
         packed_meta['id'] = unified_id
         packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
-        
+
+        print(f'✈️ OTF PubMed Meta fetched: {unified_id}')
         return packed_meta
     except Exception as e:
         print(f"Error parsing PubMed API response: {e}")
@@ -667,6 +669,8 @@ async def get_pubmed_article_info_by_id(
     if not raw:
         res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
+    if res == None and not multiple and id_type in ("pmcid", "pmid", "doi"):
+        res = await get_pubmed_source_meta_by_id(f"pubmed:{id_type}:{ids[0]}")
     return res
 
 
@@ -1329,47 +1333,6 @@ Example 2:
         return []
 
 
-if __name__ == "__main__":
-    from dotenv import load_dotenv
-    load_dotenv()
-    asyncio.run(query_pubmed_tool(
-        "type 2 diabetes", date_range_start=20150101))
-
-    __all__ = [
-        "PUBMED_ARTICLE_TABLE",
-        "PUBMED_ABSTRACT_VIEW",
-        "PUBMED_INTRO_VIEW",
-        "PUBMED_CATEGORY_VIEW",
-        "PUBMED_PUBDATE_VIEW",
-        "PUBMED_ABSTRACT_EMBED_TABLE",
-        "PUBMED_SECTION_EMBED_TABLE",
-        "PUBMED_BODY_SECTION_TABLE",
-        "PUBMED_AUTHORS_TABLE",
-        "DEFAULT_DATE_RANGE_START",
-        "DEFAULT_DATE_RANGE_END",
-        "MAX_REFERENCE_COUNT",
-        "SCORING_YEAR_RANGE",
-        "MAX_RERANK_INPUT_LEN",
-        "MAX_SUBQUERY_COUNT",
-        "MIN_DATE_RANGE",
-        "MAX_DATE_RANGE",
-        "TITLE_BM25_WEIGHT",
-        "ABSTRACT_BM25_WEIGHT",
-        "ABSTRACT_VECTOR_WEIGHT",
-        "INTRODUCTION_BM25_WEIGHT",
-        "INTRODUCTION_VECTOR_WEIGHT",
-        "DATE_WEIGHT",
-        "query_pubmed",
-            "query_pubmed_tool",
-            "QueryConfigurationPubMed",
-            "get_article_info_by_id",
-            "get_pubmed_source_meta_by_id",
-            "fetch_pubmed_markdown_by_id_for_view",
-            "fetch_pubmed_markdown_by_id_for_analysis",        "expand_markdown_placeholders",
-        "PubMedAgentExecutor",
-        "get_pubmed_knowledge_cutoff_date",
-    ]
-
 # -----------------------------------------------------------------------------
 # PubMed Open Access Client Logic Start
 # -----------------------------------------------------------------------------
@@ -1495,3 +1458,45 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
 # -----------------------------------------------------------------------------
 # PubMed Open Access Client Logic End
 # -----------------------------------------------------------------------------
+
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv()
+    asyncio.run(query_pubmed_tool(
+        "type 2 diabetes", date_range_start=20150101))
+
+__all__ = [
+    "PUBMED_ARTICLE_TABLE",
+    "PUBMED_ABSTRACT_VIEW",
+    "PUBMED_INTRO_VIEW",
+    "PUBMED_CATEGORY_VIEW",
+    "PUBMED_PUBDATE_VIEW",
+    "PUBMED_ABSTRACT_EMBED_TABLE",
+    "PUBMED_SECTION_EMBED_TABLE",
+    "PUBMED_BODY_SECTION_TABLE",
+    "PUBMED_AUTHORS_TABLE",
+    "DEFAULT_DATE_RANGE_START",
+    "DEFAULT_DATE_RANGE_END",
+    "MAX_REFERENCE_COUNT",
+    "SCORING_YEAR_RANGE",
+    "MAX_RERANK_INPUT_LEN",
+    "MAX_SUBQUERY_COUNT",
+    "MIN_DATE_RANGE",
+    "MAX_DATE_RANGE",
+    "TITLE_BM25_WEIGHT",
+    "ABSTRACT_BM25_WEIGHT",
+    "ABSTRACT_VECTOR_WEIGHT",
+    "INTRODUCTION_BM25_WEIGHT",
+    "INTRODUCTION_VECTOR_WEIGHT",
+    "DATE_WEIGHT",
+    "query_pubmed",
+    "query_pubmed_tool",
+    "QueryConfigurationPubMed",
+    "get_pubmed_article_info_by_id",
+    "get_pubmed_source_meta_by_id",
+    "fetch_pubmed_markdown_by_id_for_view",
+    "fetch_pubmed_markdown_by_id_for_analysis",
+    "expand_markdown_placeholders",
+    "get_pubmed_knowledge_cutoff_date",
+]

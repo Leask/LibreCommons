@@ -398,7 +398,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         return None
 
     paper_id = str(id_value)
-    
+
     url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
     print(f"Fetching arXiv meta from API: {url}")
     xml_data = await download(url)
@@ -409,11 +409,12 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         if isinstance(xml_data, bytes):
             xml_data = xml_data.decode('utf-8')
 
-        ns = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
-        
+        ns = {'atom': 'http://www.w3.org/2005/Atom',
+              'arxiv': 'http://arxiv.org/schemas/atom'}
+
         root = ET.fromstring(xml_data)
         entry = root.find('atom:entry', ns)
-        
+
         if entry is None:
             print(f"No entry found for paper_id: {paper_id}")
             return None
@@ -425,7 +426,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         title = get_text('atom:title').replace('\n', ' ')
         summary = get_text('atom:summary').replace('\n', ' ')
         published = get_text('atom:published')
-        
+
         authors = []
         for author in entry.findall('atom:author', ns):
             name = author.find('atom:name', ns)
@@ -435,13 +436,13 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         journal_ref = get_text('arxiv:journal_ref')
         doi = get_text('arxiv:doi')
         comments = get_text('arxiv:comment')
-        
+
         categories = []
         for cat in entry.findall('atom:category', ns):
             term = cat.attrib.get('term')
             if term:
                 categories.append(term)
-        
+
         pub_date_year_month = 0
         if published:
             try:
@@ -456,12 +457,12 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
             title_attr = link.attrib.get('title')
             rel_attr = link.attrib.get('rel')
             href_attr = link.attrib.get('href')
-            
+
             if title_attr == 'pdf' and rel_attr == 'related':
                 pdf_url = href_attr
             elif title_attr == 'license':
                 license_url = href_attr
-        
+
         if not pdf_url:
             pdf_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
 
@@ -482,20 +483,21 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
             'submitter': [],
             'report_no': '',
             'versions': [],
-            'url': pdf_url, 
+            'url': pdf_url,
             'comments': comments
         }
-        
+
         packed_meta = pack_arxiv_meta(meta)
-        
+
         # Override fields to match system conventions for API-sourced items
         base_url = get_public_base_url()
         unified_id = f"arxiv:paper_id:{paper_id}"
-        
+
         packed_meta['id'] = unified_id
         packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
-        
+
+        print(f'✈️ OTF arXiv Meta fetched: {unified_id}')
         return packed_meta
 
     except Exception as e:
@@ -503,6 +505,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         import traceback
         traceback.print_exc()
         return None
+
 
 async def get_arxiv_paper_info_by_id(
     ids: Union[list[str], list[int], tuple[str], tuple[int], str, int],
@@ -548,6 +551,8 @@ async def get_arxiv_paper_info_by_id(
     if not raw:
         res = [pack_arxiv_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
+    if res == None and not multiple and id_type in ("paper_id"):
+        res = await get_arxiv_source_meta_by_id(f"arxiv:{id_type}:{ids[0]}")
     return res
 
 
@@ -1295,12 +1300,10 @@ __all__ = [
     "REFERENCE_WEIGHT",
     "DATE_WEIGHT",
     "query_arxiv",
-    "query_pubmed_tool",
     "QueryConfigurationArxiv",
-    "get_arxiv_meta_by_paper_id_or_hash",
+    "get_arxiv_paper_info_by_id",
     "get_arxiv_source_meta_by_id",
     "fetch_arxiv_markdown_by_paper_id_or_hash_for_view",
     "expand_markdown_placeholders",
-    "ArxivAgentExecutor",
-    "get_knowledge_cutoff_date",
+    "get_arxiv_knowledge_cutoff_date",
 ]

@@ -1,16 +1,16 @@
 import pytest
 import asyncio
-from lib._arxiv import get_arxiv_source_meta_by_id
-from lib._pubmed import get_pubmed_source_meta_by_id
+from lib._arxiv import get_arxiv_paper_info_by_id
+from lib._pubmed import get_pubmed_article_info_by_id
 
 
 def test_arxiv_api_fetch():
     async def async_test():
         # Using a stable, well-known paper ID
-        arxiv_id = "2312.05230"
+        arxiv_id = "2512.01863"
         print(f"Testing arXiv ID: {arxiv_id}")
 
-        arxiv_meta = await get_arxiv_source_meta_by_id(f"arxiv:paper_id:{arxiv_id}")
+        arxiv_meta = await get_arxiv_paper_info_by_id(f"arxiv:paper_id:{arxiv_id}")
 
         assert arxiv_meta is not None, "arXiv Metadata should not be None"
 
@@ -44,7 +44,7 @@ def test_pubmed_api_fetch():
         pmid = "25533501"
         print(f"\nTesting PubMed ID: {pmid}")
 
-        pubmed_meta = await get_pubmed_source_meta_by_id(f"pubmed:pmid:{pmid}")
+        pubmed_meta = await get_pubmed_article_info_by_id(f"pubmed:pmid:{pmid}")
 
         assert pubmed_meta is not None, "PubMed Metadata (PMID) should not be None"
         assert pubmed_meta['title'], "PubMed Title should not be empty"
@@ -75,7 +75,7 @@ def test_pubmed_api_fetch():
         pmcid = "PMC4299949"
         print(f"\nTesting PubMed PMCID: {pmcid}")
         unified_pmcid = f"pubmed:pmcid:{pmcid}"
-        pubmed_meta_pmc = await get_pubmed_source_meta_by_id(unified_pmcid)
+        pubmed_meta_pmc = await get_pubmed_article_info_by_id(unified_pmcid)
 
         assert pubmed_meta_pmc is not None, "PubMed Metadata (PMCID) should not be None"
         # The API seems to resolve this PMCID to 25599453, not 25533501 (double check online if needed, but adapt to API response for now if it's a valid resolution)
