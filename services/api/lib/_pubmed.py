@@ -609,17 +609,16 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
         }
 
         packed_meta = pack_pubmed_meta(meta)
-
+        
         # Override fields
         base_url = get_public_base_url()
-        unified_id = f"pubmed:pmid:{pmid}"
-
+        unified_id = f"{source}:{id_type}:{id_value}"
+        
         packed_meta['id'] = unified_id
         packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
-
+        
         return packed_meta
-
     except Exception as e:
         print(f"Error parsing PubMed API response: {e}")
         import traceback

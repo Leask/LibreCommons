@@ -74,7 +74,8 @@ def test_pubmed_api_fetch():
 
         pmcid = "PMC4299949"
         print(f"\nTesting PubMed PMCID: {pmcid}")
-        pubmed_meta_pmc = await get_pubmed_source_meta_by_id(f"pubmed:pmcid:{pmcid}")
+        unified_pmcid = f"pubmed:pmcid:{pmcid}"
+        pubmed_meta_pmc = await get_pubmed_source_meta_by_id(unified_pmcid)
 
         assert pubmed_meta_pmc is not None, "PubMed Metadata (PMCID) should not be None"
         # The API seems to resolve this PMCID to 25599453, not 25533501 (double check online if needed, but adapt to API response for now if it's a valid resolution)
@@ -85,6 +86,11 @@ def test_pubmed_api_fetch():
         # Let's update the test expectation to what the API returns.
         assert str(pubmed_meta_pmc['extended']['pmid']) == "25599453"
         assert pubmed_meta_pmc['extended']['pmcid'] == "PMC4299949" or pubmed_meta_pmc['extended']['pmcid'] == "4299949"
+
+        # Verify the returned ID matches the requested PMCID format
+        assert pubmed_meta_pmc['id'] == unified_pmcid
+        assert pubmed_meta_pmc['url_ii'].endswith(
+            f"/documents/{unified_pmcid}")
 
         print(
             f"✅ PubMed (PMCID) Success: Resolved to PMID {pubmed_meta_pmc['extended']['pmid']}")
