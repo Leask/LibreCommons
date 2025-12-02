@@ -11,17 +11,14 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-.floating-window {
+.kalos-floating-window {
   background: rgba(30, 30, 30, 0.85);
-  /* Dark background */
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  /* Lighter border for contrast */
   border-radius: 16px;
   padding: 16px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-  /* Stronger shadow */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -32,44 +29,40 @@
   box-sizing: border-box;
 }
 
-.floating-window.expanded {
+.kalos-floating-window.kalos-expanded {
   width: 600px;
   min-height: 250px;
   background: rgba(30, 30, 30, 0.95);
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
 }
 
-.header {
+.kalos-header {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.title {
+.kalos-title {
   font-size: 16px;
   font-weight: 700;
   color: #f0f0f0;
-  /* Light text */
 }
 
-.subtitle {
+.kalos-subtitle {
   font-size: 12px;
   color: #aaaaaa;
-  /* Muted light text */
   font-weight: 400;
 }
 
-.message-input {
+.kalos-message-input {
   flex: 1;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.3);
-  /* Darker input background */
   padding: 8px;
   outline: none;
   font-size: 14px;
   color: #e0e0e0;
-  /* Light text in input */
   resize: none;
   width: 100%;
   min-height: 40px;
@@ -78,20 +71,20 @@
   box-sizing: border-box;
 }
 
-.message-input:focus {
+.kalos-message-input:focus {
   background: rgba(0, 0, 0, 0.5);
   border-color: #007bff;
 }
 
-.message-input::placeholder {
+.kalos-message-input::placeholder {
   color: #777;
 }
 
-.floating-window.expanded .message-input {
+.kalos-floating-window.kalos-expanded .kalos-message-input {
   min-height: 100px;
 }
 
-.send-btn {
+.kalos-send-btn {
   align-self: flex-end;
   background: #007bff;
   color: white;
@@ -104,10 +97,10 @@
   transition: background 0.2s, transform 0.1s;
 }
 
-.send-btn:hover {
+.kalos-send-btn:hover {
   background: #0056b3;
 }
 
-.send-btn:active {
+.kalos-send-btn:active {
   transform: scale(0.98);
 }

@@ -14,41 +14,41 @@ shadow.appendChild(styleLink);
 
 // Create the main wrapper
 const wrapper = document.createElement('div');
-wrapper.classList.add('floating-window');
+wrapper.classList.add('kalos-floating-window');
 shadow.appendChild(wrapper);
 
 // Header section
 const header = document.createElement('div');
-header.classList.add('header');
+header.classList.add('kalos-header');
 wrapper.appendChild(header);
 
 const title = document.createElement('div');
-title.classList.add('title');
+title.classList.add('kalos-title');
 title.textContent = 'II-Commons';
 header.appendChild(title);
 
 const subtitle = document.createElement('div');
-subtitle.classList.add('subtitle');
+subtitle.classList.add('kalos-subtitle');
 subtitle.textContent = 'read Markdown version or chat with this paper.';
 header.appendChild(subtitle);
 
 // Input area
 const input = document.createElement('textarea');
 input.placeholder = 'Type your message...';
-input.classList.add('message-input');
+input.classList.add('kalos-message-input');
 wrapper.appendChild(input);
 
 // Send button
 const sendBtn = document.createElement('button');
 sendBtn.textContent = 'Send';
-sendBtn.classList.add('send-btn');
+sendBtn.classList.add('kalos-send-btn');
 wrapper.appendChild(sendBtn);
 
 // Event Listeners
 
 // Expand on focus
 input.addEventListener('focus', () => {
-  wrapper.classList.add('expanded');
+  wrapper.classList.add('kalos-expanded');
 });
 
 // Shrink on blur (if empty? or just blur? Requirement says "after gaining focus can slightly enlarge".
@@ -57,7 +57,7 @@ input.addEventListener('focus', () => {
 input.addEventListener('blur', (e) => {
   // Check if the related target is the send button
   if (e.relatedTarget !== sendBtn) {
-    wrapper.classList.remove('expanded');
+    wrapper.classList.remove('kalos-expanded');
   }
 });
 
