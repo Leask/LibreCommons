@@ -79,6 +79,7 @@ export default observer(({
   const apiKeyProvisionPromiseRef = useRef<Promise<string> | null>(null)
   const apiKeyProvisionProviderRef = useRef<LlmProviderId | null>(null)
   const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const hasProcessedQRef = useRef(false)
 
   const scrollToBottom = useCallback((options?: Parameters<StickToBottomContext['scrollToBottom']>[0]) => {
     const context = conversationContextRef.current
@@ -311,6 +312,21 @@ export default observer(({
       ? `${store.messages.length} ${store.messages.length === 1 ? 'message' : 'messages'}`
       : 'Ready when you are'
   const activeSessionAgent: AgentKind = ACTIVE_AGENT
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (!q || hasProcessedQRef.current) return
+    hasProcessedQRef.current = true
+    const text = q.trim()
+    if (!text) return
+    runInAction(() => { store.input = text })
+    void send(text)
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('q')
+      window.history.replaceState(null, '', url.pathname + url.search)
+    } catch {}
+  }, [searchParams, send])
 
   useEffect(() => {
     if (!isEditingTitle) {

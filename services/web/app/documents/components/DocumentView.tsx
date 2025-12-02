@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -10,6 +10,8 @@ import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import { Button } from '@/components/ui/button';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import SearchInputArea from '../../search/components/SearchInputArea';
 
 // Dynamically import PdfViewer to disable SSR for it
 const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false });
@@ -49,8 +51,13 @@ export default function DocumentView({
   shouldUsePdf,
   pdfUrl,
 }: DocumentViewProps) {
+  const router = useRouter();
   const [showPdf, setShowPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [input, setInput] = useState('');
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const isComposingRef = useRef(false);
 
   useEffect(() => {
     if (shouldUsePdf && pdfUrl) {
@@ -71,26 +78,7 @@ export default function DocumentView({
     return `$$\n${(inner as string).trim()}\n$$`;
   }) : markdown;
 
-  if (canRenderPdf && pdfUrl) {
-    const categories = Array.isArray(meta?.paper?.categories) ? meta?.paper?.categories : [];
-    const pubDate = meta?.paper?.pub_date;
-    const doi = meta?.paper?.doi;
-    const sourceUrl = meta?.paper?.url_source;
-    const markdownUrl = meta?.paper?.url_markdown;
-    return (
-      <PdfViewer
-        url={pdfUrl}
-        title={title}
-        authors={authors}
-        pubDate={pubDate}
-        categories={categories}
-        doi={doi}
-        sourceUrl={sourceUrl}
-        markdownUrl={markdownUrl}
-        onError={() => setPdfError('Unable to load PDF')}
-      />
-    );
-  }
+  const markdownUrl = meta?.paper?.url_markdown;
 
   const categories = Array.isArray(paper.categories) ? paper.categories : [];
   const doi = paper.doi;
@@ -126,6 +114,11 @@ export default function DocumentView({
                 <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open Origin</a>
               </Button>
             ) : null}
+            {markdownUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={markdownUrl} target="_blank" rel="noopener noreferrer">Open Markdown</a>
+              </Button>
+            ) : null}
             {pdfUrl ? (
               <Button asChild variant="outline" size="sm">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">Open PDF</a>
@@ -145,38 +138,59 @@ export default function DocumentView({
           </div>
         </div>
       </div>
-      <div className="flex-1 container mx-auto p-4">
-        {pdfError ? (
-          <div className="mb-4 text-sm text-muted-foreground">
-            Unable to load PDF, showing markdown instead.
-          </div>
-        ) : null}
-        {error ? (
+      <div className="flex-1 container mx-auto p-4 pb-40">
+        {canRenderPdf && pdfUrl ? (
+          <PdfViewer
+            url={pdfUrl}
+            onError={() => setPdfError('Unable to load PDF')}
+          />
+        ) : error ? (
           <div className="text-muted-foreground dark:text-white/70 text-sm">
             <p className="mb-2">Unable to load this markdown.</p>
             <p className="break-words">Reason: {error}</p>
           </div>
+        ) : processedMarkdown ? (
+          <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
+            <ReactMarkdown
+              remarkPlugins={[remarkMath, remarkGfm]}
+              rehypePlugins={[
+                rehypeRaw,
+                rehypeKatex,
+              ]}
+            >
+              {processedMarkdown}
+            </ReactMarkdown>
+          </div>
         ) : (
-          processedMarkdown ? (
-            <div className="prose prose-sm w-full max-w-[1000px] mx-auto text-foreground dark:text-white prose-p:text-foreground dark:prose-p:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white">
-              <ReactMarkdown
-                remarkPlugins={[remarkMath, remarkGfm]}
-                rehypePlugins={[
-                  rehypeRaw,
-                  rehypeKatex,
-                ]}
-              >
-                {processedMarkdown}
-              </ReactMarkdown>
-            </div>
-          ) : (
-            <div className="text-muted-foreground dark:text-white/70 text-sm">
-              <p className="mb-2">Markdown not available.</p>
-              <p className="break-words">Identifier: {identifier}</p>
-            </div>
-          )
+          <div className="text-muted-foreground dark:text-white/70 text-sm">
+            <p className="mb-2">Markdown not available.</p>
+            <p className="break-words">Identifier: {identifier}</p>
+          </div>
         )}
       </div>
+      <SearchInputArea
+        variant="chat"
+        input={input}
+        setInput={setInput}
+        loading={false}
+        isSageTheme={false}
+        isInputFocused={isInputFocused}
+        setIsInputFocused={setIsInputFocused}
+        textareaRef={textareaRef}
+        isComposingRef={isComposingRef}
+        placeholderText={"Ask about this document"}
+        showPresetQuestions={false}
+        activePresetQuestions={[]}
+        chatBrandName={"II-Commons"}
+        onPresetQuestionSelect={() => {}}
+        onSend={(overrideText) => {
+          const text = (overrideText ?? input).trim();
+          if (!text) return;
+          const q = `${identifier} ${text}`;
+          router.push(`/?q=${encodeURIComponent(q)}`);
+        }}
+        containerClassName={"sticky bottom-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t py-4 px-4 shadow-sm"}
+      />
     </div>
   );
 }
