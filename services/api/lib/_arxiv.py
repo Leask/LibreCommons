@@ -964,6 +964,7 @@ async def get_arxiv_markdown_content(
                     markdown, url = await ocr_and_pack(pdf_bytes, document_id=meta.get('id'))
                     if force_fetch:
                         return None, markdown
+                    print('arXiv MD => Use url redirect:', url)
                     return url, None
                 except Exception as e:
                     print(f'⚠️ Error processing PDF bytes: {e}')
@@ -974,13 +975,10 @@ async def get_arxiv_markdown_content(
     try:
         url = await check_arxiv_paper_cache(hash_val)
         if url:
-            if force_fetch:
-                file_content = await download(url)
-                if file_content:
-                    print('arXiv MD => Downloaded from cache:', url)
-                    return None, file_content
-            print('arXiv MD => Use url redirect:', url)
-            return url, None
+            file_content = await download(url)
+            if file_content:
+                print('arXiv MD => Downloaded from cache:', url)
+                return None, f"**PREVIEW ONLY**'\n\n'" + file_content
     except Exception as e:
         print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating Basic Preview on the fly...')

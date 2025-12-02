@@ -823,7 +823,7 @@ async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False
     article_id = meta.get('id')
     sections = fetch_pubmed_body_sections(article_id)
     markdown = build_pubmed_markdown(meta, sections)
-    return None, markdown
+    return None, f"**PREVIEW ONLY**\n\n" + markdown
 
 
 class QueryConfigurationPubMed(BaseModel):
