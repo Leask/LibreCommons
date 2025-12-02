@@ -5,8 +5,6 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  left: auto;
-  /* Changed from centered to right aligned or maybe keep centered? User didn't specify position change, just UI. Let's keep it centered for now as per previous, or maybe bottom right is better for a "chat" feel? Let's stick to bottom center as established, but maybe slightly larger. */
   left: 50%;
   transform: translateX(-50%);
   z-index: 999999;
@@ -14,34 +12,31 @@
 }
 
 .floating-window {
-  background: rgba(255, 255, 255, 0.75);
-  /* Slightly more opaque for better readability of text */
+  background: rgba(30, 30, 30, 0.85);
+  /* Dark background */
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  /* Lighter border for contrast */
   border-radius: 16px;
   padding: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  /* Stronger shadow */
   display: flex;
   flex-direction: column;
-  /* Always column now */
   gap: 12px;
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   width: 320px;
-  /* Base width */
   height: auto;
   min-height: 140px;
-  /* Accommodate title/subtitle */
   box-sizing: border-box;
 }
 
 .floating-window.expanded {
   width: 600px;
-  /* Larger expanded width */
   min-height: 250px;
-  /* Larger expanded height */
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+  background: rgba(30, 30, 30, 0.95);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
 }
 
 .header {
@@ -53,24 +48,28 @@
 .title {
   font-size: 16px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #f0f0f0;
+  /* Light text */
 }
 
 .subtitle {
   font-size: 12px;
-  color: #666;
+  color: #aaaaaa;
+  /* Muted light text */
   font-weight: 400;
 }
 
 .message-input {
   flex: 1;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(0, 0, 0, 0.3);
+  /* Darker input background */
   padding: 8px;
   outline: none;
   font-size: 14px;
-  color: #333;
+  color: #e0e0e0;
+  /* Light text in input */
   resize: none;
   width: 100%;
   min-height: 40px;
@@ -80,18 +79,20 @@
 }
 
 .message-input:focus {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.5);
   border-color: #007bff;
+}
+
+.message-input::placeholder {
+  color: #777;
 }
 
 .floating-window.expanded .message-input {
   min-height: 100px;
-  /* Larger input area when expanded */
 }
 
 .send-btn {
   align-self: flex-end;
-  /* Align to right */
   background: #007bff;
   color: white;
   border: none;

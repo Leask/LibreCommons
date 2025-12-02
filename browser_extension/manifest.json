@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
-    "name": "ArXiv & PubMed Messenger",
+    "name": "II-Commons",
     "version": "1.0",
-    "description": "Floating window to send messages from ArXiv and PubMed pages.",
+    "description": "Read Markdown version or chat with this paper.",
     "content_scripts": [
         {
             "matches": [
