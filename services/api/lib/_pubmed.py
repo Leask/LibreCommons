@@ -496,37 +496,6 @@ def pack_pubmed_meta(meta: dict) -> dict:
     }
 
 
-async def resolve_to_pmid(id_type: str, id_value: str) -> Optional[str]:
-    """
-    Resolve PMCID or DOI to PMID using the ID Converter API.
-    """
-    if id_type == 'pmid':
-        return id_value
-    
-    # Map our internal types to API parameters if needed
-    # API supports 'pmcid', 'doi' automatically in the 'ids' field
-    
-    params = {
-        "tool": TOOL_NAME,
-        "email": EMAIL,
-        "ids": id_value,
-        "format": "json"
-    }
-    
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        try:
-            response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
-            response.raise_for_status()
-            data = response.json()
-            
-            if "records" in data and len(data["records"]) > 0:
-                record = data["records"][0]
-                return record.get("pmid")
-        except Exception as e:
-            print(f"Error resolving {id_type} {id_value} to PMID: {e}")
-            return None
-    return None
-
 async def get_pubmed_meta_by_api_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
@@ -1416,6 +1385,32 @@ TOOL_NAME = "ii-commons-agent"
 EMAIL = "agent@ii.inc"  # Replace with actual email if available in env
 
 
+async def fetch_id_conversion(ids: str) -> Optional[dict]:
+    """
+    Call NCBI ID Converter API to convert between PMID, PMCID, and DOI.
+    Returns the first record from the response.
+    """
+    params = {
+        "tool": TOOL_NAME,
+        "email": EMAIL,
+        "ids": ids,
+        "format": "json"
+    }
+    
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        try:
+            response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
+            response.raise_for_status()
+            data = response.json()
+            
+            if "records" in data and len(data["records"]) > 0:
+                return data["records"][0]
+        except Exception as e:
+            print(f"Error converting ID {ids}: {e}")
+            return None
+    return None
+
+
 async def resolve_pmid_to_pmcid(pmid: str) -> Optional[str]:
     """
     Resolve a PubMed ID (PMID) to a PubMed Central ID (PMCID).
@@ -1423,27 +1418,20 @@ async def resolve_pmid_to_pmcid(pmid: str) -> Optional[str]:
     pmid = str(pmid).strip()
     if pmid.lower().startswith('pmid:'):
         pmid = pmid[5:]
+    
+    record = await fetch_id_conversion(pmid)
+    return record.get("pmcid") if record else None
 
-    params = {
-        "tool": TOOL_NAME,
-        "email": EMAIL,
-        "ids": pmid,
-        "format": "json"
-    }
 
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        try:
-            response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
-            response.raise_for_status()
-            data = response.json()
-
-            if "records" in data and len(data["records"]) > 0:
-                record = data["records"][0]
-                return record.get("pmcid")
-        except Exception as e:
-            print(f"Error resolving PMID {pmid}: {e}")
-            return None
-    return None
+async def resolve_to_pmid(id_type: str, id_value: str) -> Optional[str]:
+    """
+    Resolve PMCID or DOI to PMID using the ID Converter API.
+    """
+    if id_type == 'pmid':
+        return id_value
+    
+    record = await fetch_id_conversion(id_value)
+    return record.get("pmid") if record else None
 
 
 async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
