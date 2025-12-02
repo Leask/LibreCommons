@@ -59,11 +59,13 @@ Your knowledge cutoff dates are {get_knowledge_cutoff_date() or 'unknown'}.
 
 Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
 - arXiv paper ID with hash encoded: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-- arXiv paper ID with paper_id encoded: `arxiv:paper_id:xxxx.xxxxx`
+- arXiv paper ID with official paper_id encoded: `arxiv:paper_id:xxxx.xxxxx`
 - PubMed article ID with hash encoded: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 - PubMed article ID with pmid encoded: `pubmed:pmid:xxxxxxxxxx`
 - PubMed article ID with pmcid encoded: `pubmed:pmcid:xxxxxxxxxx`
 - PubMed article ID with doi encoded: `pubmed:doi:xx.xxxx/xxxxx`
+
+If the user's input does not conform to our unified ID format, you need to reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
 You will have access to external tools to help you complete tasks, including:
 - Search research papers by descriptions and keywords with configurable filters.
@@ -555,7 +557,8 @@ async def get_chunks_ready(document_id: str) -> bool:
     """
     # 1% chance to clean up old chunks (older than 3 years)
     if random.random() < 0.01:
-        execute_query("DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '3 years'")
+        execute_query(
+            "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '3 years'")
 
     parse_identifier(document_id)
     # 1. Check if chunks exist
