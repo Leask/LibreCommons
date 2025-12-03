@@ -100,7 +100,6 @@ async def perform_embedding_search(
     vector, v_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs embedding search asynchronously."""
-    print("> Embedding vector search...")
     if not vector:  # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
         return []
