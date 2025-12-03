@@ -566,6 +566,10 @@ export default observer(({
                       messages={ store.messages }
                       isLoading={ store.historyLoading }
                       defaultAgent={ activeSessionAgent }
+                      onAppendToInput={ (text) => {
+                        runInAction(() => { store.input = `${store.input}${text}` })
+                        textareaRef.current?.focus()
+                      } }
                     />
                   ) }
                 </ConversationContent>

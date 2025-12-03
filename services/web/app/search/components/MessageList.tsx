@@ -4,10 +4,11 @@ import { useCallback, useState, Children, createContext, useContext, type Compon
 import { observer } from 'mobx-react-lite'
 import ReactMarkdown from 'react-markdown'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
-import { FileText, type LucideIcon } from 'lucide-react'
+import { FileText, MessageSquarePlus, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
 import { extractMarkdownText, setMidHashInUrl } from '../lib'
 import { api } from '@/lib/api'
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 
 /**
  * PaperBlockContext
@@ -120,10 +121,12 @@ export const MessageList = observer(({
   messages,
   isLoading = false,
   defaultAgent = 'iic' as AgentKind,
+  onAppendToInput,
 }: {
   messages: ChatMessage[],
   isLoading?: boolean,
   defaultAgent?: AgentKind,
+  onAppendToInput?: (text: string) => void,
 }) => {
   const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
     const cleaned = raw
@@ -225,6 +228,38 @@ export const MessageList = observer(({
                     <ReactMarkdown
                       components={ {
                         ul: (props) => <UlWithPaperContext { ...props } />,
+                        h2: ({ children, ...props }) => {
+                          const arr = Children.toArray(children)
+                          const anchor = arr.find((child) => {
+                            return typeof child === 'object' && child !== null && (child as any).type?.name === 'a'
+                          }) as any
+                          const anchorText = extractMarkdownText(anchor?.props?.children ?? [])
+                          const href = anchor?.props?.href as string | undefined
+                          const linkMarkdown = href && anchorText ? `[${anchorText}](${href})` : null
+                          return (
+                            <h2 { ...props }>
+                              { children }
+                              { linkMarkdown && onAppendToInput ? (
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        type="button"
+                                        onClick={ () => { onAppendToInput(linkMarkdown + '\n') } }
+                                        className="ml-2 inline-flex items-center justify-center rounded-md p-1"
+                                      >
+                                        <MessageSquarePlus className="h-4 w-4" />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="bg-white text-black">
+                                      Add to Chat
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              ) : null }
+                            </h2>
+                          )
+                        },
                         a: ({ href, children, className, ...props }) => (
                           <a
                             href={ href }
