@@ -71,13 +71,17 @@ async def refine_query(query: str) -> dict:
         return {}
 
 
-async def text_encode(input: list) -> list:
+async def text_encode(input: Union[str, list]) -> Union[list, None]:
     if not TEI_API:
         raise EnvironmentError(
             "TEI_API must be configured; local embedding models are no longer supported."
         )
     headers = {"Content-Type": "application/json"}
     print("> Using TEI API for text encoding...")
+    multi_input = True
+    if isinstance(input, str):
+        multi_input = False
+        input = [input]
     data = {"inputs": input}
     async with aiohttp.ClientSession() as session:
         async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
@@ -86,50 +90,22 @@ async def text_encode(input: list) -> list:
                 # trim to 256 dimensions by default
                 for i in range(len(result)):
                     result[i] = result[i][:256]
-                return result
+                return result if multi_input else result[0]
             print("Error:", response.status, await response.text())
-            return []
+            return [] if multi_input else None
 
 
 @timeit
 async def perform_embedding_search(
-    tp_resp, v_search_tmpl_builder, table_name, ext_args={},
+    vector, v_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs embedding search asynchronously."""
     print("> Embedding vector search...")
-    eb_resp = await text_encode(tp_resp["sentences"])
-    tasks = []
-    if not eb_resp:  # Handle empty response from text_encode
+    if not vector:  # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
         return []
-    for e in eb_resp:
-        sql, values = v_search_tmpl_builder(table_name, e, **ext_args)
-        tasks.append(
-            asyncio.create_task(
-                asyncio.to_thread(
-                    execute_query, sql, values, access_mode='read'
-                )
-            )
-        )
-    e_res = await asyncio.gather(*tasks)
-    # Unique embedding phrases search results
-    key = None
-    unique_e_res = {}
-    for result_set in e_res:
-        for row in result_set:
-            if key is None:
-                for k in row.keys():
-                    if k.endswith('distance'):
-                        key = k
-                        break
-            if key is None:
-                raise ValueError(
-                    "No distance key found in embedding search results.")
-            result_id = row['id']
-            result_distance = row[key]
-            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][key]:
-                unique_e_res[result_id] = row
-    return sorted(list(unique_e_res.values()), key=lambda x: x[key])
+    sql, values = v_search_tmpl_builder(table_name, vector, **ext_args)
+    return execute_query(sql, values, access_mode='read')
 
 
 @timeit

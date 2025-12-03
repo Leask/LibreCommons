@@ -17,11 +17,10 @@ from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, unaccent, normalize_identifier,
     template_upsert_query_cache, template_get_query_cache, parse_identifier,
     get_public_base_url, MAX_RESULTS,
-    refine_query,
+    refine_query, download, text_encode,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
     rerank, pack_resp_for_agent, query_cache, upsert_cache,
-    download,
 )
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
@@ -1042,6 +1041,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print("Parsed query: ", tp_resp)
+    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]))) \
+        if tp_resp["sentences"] else None
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
@@ -1074,17 +1075,17 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp["keywords"], template_bm25_search_pubmed_introduction,
             PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
-    if config.abstract_vector_weight > 0 and tp_resp["sentences"]:
+    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
         if debug:
             print("[DEBUG] Scheduling abstract embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_pubmed_abstract,
+            tp_resp["vector"], template_vector_search_pubmed_abstract,
             PUBMED_ABSTRACT_EMBED_TABLE, ext_args=search_filter_args)))
-    if config.introduction_vector_weight > 0 and tp_resp["sentences"]:
+    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
         if debug:
             print("[DEBUG] Scheduling introduction embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_pubmed_introduction,
+            tp_resp["vector"], template_vector_search_pubmed_introduction,
             PUBMED_SECTION_EMBED_TABLE, ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)

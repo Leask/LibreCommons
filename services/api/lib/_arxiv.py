@@ -16,7 +16,7 @@ from .shared import (
     download, parse_identifier, get_public_base_url, refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent, query_cache, upsert_cache,
+    rerank, pack_resp_for_agent, query_cache, upsert_cache, text_encode
 )
 
 ARXIV_TABLE_NAME = "ts_arxiv"
@@ -662,7 +662,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
-
+    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]))) \
+        if tp_resp["sentences"] else None
     tasks_to_run = []
     search_filter_args = {
         "categories": config.categories,
@@ -688,14 +689,14 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             tp_resp['keywords'], template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
         )))
-    if config.abstract_vector_weight > 0 and tp_resp['sentences']:
+    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_ts_arxiv_abstract,
+            tp_resp["vector"], template_vector_search_ts_arxiv_abstract,
             ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
-    if config.introduction_vector_weight > 0 and tp_resp['sentences']:
+    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_ts_arxiv_introduction,
+            tp_resp["vector"], template_vector_search_ts_arxiv_introduction,
             ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
 
