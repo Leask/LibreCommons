@@ -20,7 +20,7 @@ from .shared import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent, query_cache,
+    rerank, pack_resp_for_agent, query_cache, upsert_cache,
     download,
 )
 
@@ -1214,16 +1214,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             url = f"{row['url'][:42]}..." if len(
                 row["url"]) >= 45 else row["url"]
             print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
-        print("🔍 Update query cache for: ", query_cache_key)
-        if debug:
-            print("[DEBUG] Final results payload:")
-            print(json.dumps(final_results, indent=2))
-        cache_sql, cache_values = template_upsert_query_cache(
-            query_cache_key, final_results)
-        try:
-            execute_query(cache_sql, cache_values)
-        except Exception as exc:
-            print(f"Error: {exc}")
+        # Update query cache
+        upsert_cache(query_cache_key, final_results)
     else:
         final_results = []
     return pack_resp_for_agent(final_results, pack_pubmed_meta)

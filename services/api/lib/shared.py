@@ -208,6 +208,18 @@ def query_cache(query_key: dict, pack_func=None):
         return None
 
 
+def upsert_cache(query_key: dict, result: any):
+    print("🔍 Update query cache for: ", query_key)
+    if debug:
+        print("[DEBUG] Final results payload:")
+        print(json.dumps(result, indent=2))
+    cache_sql, cache_values = template_upsert_query_cache(query_key, result)
+    try:
+        execute_query(cache_sql, cache_values)
+    except Exception as e:
+        print(f"Error: {e}")
+
+
 def normalize_identifier(
         source: IdentifierSource,
         id_type: IdentifierType,
@@ -401,5 +413,6 @@ __all__ = [
     "template_upsert_query_cache",
     "template_get_query_cache",
     "query_cache",
+    "upsert_cache",
     "MAX_RESULTS",
 ]

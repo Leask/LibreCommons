@@ -12,14 +12,11 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional, Union, List
 
 from .shared import (
-    MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
-    download, parse_identifier, get_public_base_url,
-    template_get_query_cache, template_upsert_query_cache,
-    MAX_RESULTS,
-    refine_query,
+    MAX_RESULTS,  MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
+    download, parse_identifier, get_public_base_url, refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent, query_cache,
+    rerank, pack_resp_for_agent, query_cache, upsert_cache,
 )
 
 ARXIV_TABLE_NAME = "ts_arxiv"
@@ -859,17 +856,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 text) > 47 else text
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
-        # Clean up
-        for row in m_res_final:
-            del row['id']
         # Update query cache
-        print("🔍 Update query cache for: ", query_cache_key)
-        cache_sql, cache_values = template_upsert_query_cache(
-            query_cache_key, m_res_final)
-        try:
-            execute_query(cache_sql, cache_values)
-        except Exception as e:
-            print(f"Error: {e}")
+        upsert_cache(query_cache_key, m_res_final)
     else:  # No text results from fusion
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
