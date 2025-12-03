@@ -17,11 +17,10 @@ from .shared import (
     MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, unaccent, normalize_identifier,
     template_upsert_query_cache, template_get_query_cache, parse_identifier,
     get_public_base_url, MAX_RESULTS,
-    refine_query,
+    refine_query, download, text_encode,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent,
-    download,
+    rerank, pack_resp_for_agent, query_cache, upsert_cache,
 )
 
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
@@ -244,9 +243,14 @@ def template_bm25_search_pubmed_title(
             ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = [*filter_values, 0, SUB_QUERY_COUNT]
         return sql, tuple(values)
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["art.title @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
         FROM {table_name} AS art
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
@@ -276,9 +280,14 @@ def template_bm25_search_pubmed_abstract(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["abs.abstract_text @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT abs.article_id AS id,
         paradedb.score(abs.article_id) AS abstract_bm25_score
         FROM {table_name} AS abs
@@ -309,9 +318,14 @@ def template_bm25_search_pubmed_introduction(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["intro.introduction_text @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
         FROM {table_name} AS intro
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
@@ -997,18 +1011,11 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     }
     del query_cache_key["config"]["refresh"]
     if config.refresh:
-        query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cache_sql, cache_values = template_get_query_cache(query_cache_key)
-        query_cache = execute_query(cache_sql, cache_values)
-        if query_cache:
-            print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(
-                query_cache[0]['result'], pack_pubmed_meta
-            )
-        else:
-            print(f"🔍 Query cache miss: {query_cache_key}")
+        cached_result = query_cache(query_cache_key, pack_pubmed_meta)
+        if cached_result:
+            return cached_result
     raw_results = []
     tp_resp = None
     if isinstance(topic, dict) and ("sentences" in topic or "keywords" in topic):
@@ -1034,6 +1041,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print("Parsed query: ", tp_resp)
+    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]))) \
+        if tp_resp["sentences"] else None
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
@@ -1048,36 +1057,35 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     tasks = []
     if config.title_bm25_weight > 0 and tp_resp["keywords"] or \
             (not tp_resp['keywords'] and not tp_resp['sentences']):
-        # fixed topic for empty topic query
-        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         if debug:
             print("[DEBUG] Scheduling title BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            search_topic, template_bm25_search_pubmed_title,
+            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
+            template_bm25_search_pubmed_title,
             PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling abstract BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_pubmed_abstract,
+            tp_resp["keywords"], template_bm25_search_pubmed_abstract,
             PUBMED_ABSTRACT_VIEW, ext_args=search_filter_args)))
     if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling introduction BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_pubmed_introduction,
+            tp_resp["keywords"], template_bm25_search_pubmed_introduction,
             PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
-    if config.abstract_vector_weight > 0 and tp_resp["sentences"]:
+    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
         if debug:
             print("[DEBUG] Scheduling abstract embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_pubmed_abstract,
+            tp_resp["vector"], template_vector_search_pubmed_abstract,
             PUBMED_ABSTRACT_EMBED_TABLE, ext_args=search_filter_args)))
-    if config.introduction_vector_weight > 0 and tp_resp["sentences"]:
+    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
         if debug:
             print("[DEBUG] Scheduling introduction embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_pubmed_introduction,
+            tp_resp["vector"], template_vector_search_pubmed_introduction,
             PUBMED_SECTION_EMBED_TABLE, ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)
@@ -1221,16 +1229,8 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             url = f"{row['url'][:42]}..." if len(
                 row["url"]) >= 45 else row["url"]
             print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
-        print("🔍 Update query cache for: ", query_cache_key)
-        if debug:
-            print("[DEBUG] Final results payload:")
-            print(json.dumps(final_results, indent=2))
-        cache_sql, cache_values = template_upsert_query_cache(
-            query_cache_key, final_results)
-        try:
-            execute_query(cache_sql, cache_values)
-        except Exception as exc:
-            print(f"Error: {exc}")
+        # Update query cache
+        upsert_cache(query_cache_key, final_results, debug=debug)
     else:
         final_results = []
     return pack_resp_for_agent(final_results, pack_pubmed_meta)

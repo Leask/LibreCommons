@@ -12,14 +12,11 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional, Union, List
 
 from .shared import (
-    MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
-    download, parse_identifier, get_public_base_url,
-    template_get_query_cache, template_upsert_query_cache,
-    MAX_RESULTS,
-    refine_query,
+    MAX_RESULTS,  MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
+    download, parse_identifier, get_public_base_url, refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent,
+    rerank, pack_resp_for_agent, query_cache, upsert_cache, text_encode
 )
 
 ARXIV_TABLE_NAME = "ts_arxiv"
@@ -42,7 +39,6 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-CACHE_VERSION = '3.3.1'
 DEFAULT_RESULTS = 10
 RERANK_FACTOR = 1.3
 
@@ -116,12 +112,14 @@ def template_vector_search_ts_arxiv_introduction(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_title(
+def template_bm25_search_ts_arxiv_title_abstract(
     table_name: str, b: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
+    date_range_end: int = MAX_DATE_RANGE,
+    title_bm25_weight: float = TITLE_BM25_WEIGHT,
+    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -135,38 +133,25 @@ def template_bm25_search_ts_arxiv_title(
             WHERE {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
-    b = escape_bm25_query_simple(b)
+    weights = {}
+    if title_bm25_weight:
+        weights['title'] = title_bm25_weight + 1
+    if abstract_bm25_weight:
+        weights['abstract'] = abstract_bm25_weight + 1
+    bs = []
+    for k, r in weights.items():
+        for i in range(len(b)):
+            bs.append(
+                f'{k}:"{escape_bm25_query_simple(b[i])}"^'
+                + str(int((1 + (len(b) - 1 - i) / 10) * r * 100) / 100)
+            )
     sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
         SELECT {table_name}.id,
         paradedb.score({table_name}.id) AS title_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.title @@@ %s
         ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
-    return sql, values
-
-
-def template_bm25_search_ts_arxiv_abstract(
-    table_name: str, b: any,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end
-    )
-    b = escape_bm25_query_simple(b)
-    sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
-        SELECT {table_name}.id,
-        paradedb.score({table_name}.id) as abstract_bm25_score
-        FROM {table_name} JOIN cand USING (id)
-        WHERE {table_name}.abstract @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    values = (*filter_values, ' '.join(bs), 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -175,7 +160,8 @@ def template_bm25_search_ts_arxiv_introduction(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
+    date_range_end: int = MAX_DATE_RANGE,
+    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -183,13 +169,18 @@ def template_bm25_search_ts_arxiv_introduction(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * introduction_bm25_weight * 100) / 100)
+        for b, i in zb
+    ]
     sql = f"""WITH cand AS (SELECT id FROM ts_arxiv WHERE {filter_sql})
         SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.introduction_text @@@ %s
         ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    values = (*filter_values, ' '.join(b), 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -609,7 +600,7 @@ def fix_date_range(date_range) -> int:
     return int(date_range)
 
 
-async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
+async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False, debug=False):
     print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
 
@@ -634,18 +625,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     # avoid refresh value in query cache key
     del query_cache_key['config']['refresh']
     if config.refresh:
-        query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cache_sql, cache_values = template_get_query_cache(query_cache_key)
-        query_cache = execute_query(cache_sql, cache_values)
-        if query_cache:
-            print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(
-                query_cache[0]['result'], pack_arxiv_meta
-            )
-        else:
-            print(f"🔍 Query cache miss: {query_cache_key}")
+        cached_result = query_cache(query_cache_key, pack_arxiv_meta)
+        if cached_result:
+            return cached_result
 
     m_res_final = []  # Initialize final results lists
     raw_res_final = []  # Intermediate data storage for search results
@@ -678,7 +662,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
-
+    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]))) \
+        if tp_resp["sentences"] else None
     tasks_to_run = []
     search_filter_args = {
         "categories": config.categories,
@@ -687,32 +672,31 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         "date_range_end": config.date_range_end
     }
 
-    if config.title_bm25_weight > 0 and tp_resp['keywords'] or \
+    if (config.title_bm25_weight > 0 or config.abstract_bm25_weight > 0) \
+            and tp_resp['keywords'] or \
             (not tp_resp['keywords'] and not tp_resp['sentences']):
-        # fixed topic for empty topic query
-        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            search_topic, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
-        )))
-    if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
-        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
+            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
+            template_bm25_search_ts_arxiv_title_abstract,
+            ARXIV_TABLE_NAME, ext_args={
+                **search_filter_args,
+                "title_bm25_weight": config.title_bm25_weight,
+                "abstract_bm25_weight": config.abstract_bm25_weight,
+            }
         )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_ts_arxiv_introduction,
+            tp_resp['keywords'], template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
         )))
-    if config.abstract_vector_weight > 0 and tp_resp['sentences']:
+    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_ts_arxiv_abstract,
+            tp_resp["vector"], template_vector_search_ts_arxiv_abstract,
             ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
-    if config.introduction_vector_weight > 0 and tp_resp['sentences']:
+    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp, template_vector_search_ts_arxiv_introduction,
+            tp_resp["vector"], template_vector_search_ts_arxiv_introduction,
             ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=search_filter_args
         )))
 
@@ -867,17 +851,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 text) > 47 else text
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
-        # Clean up
-        for row in m_res_final:
-            del row['id']
         # Update query cache
-        print("🔍 Update query cache for: ", query_cache_key)
-        cache_sql, cache_values = template_upsert_query_cache(
-            query_cache_key, m_res_final)
-        try:
-            execute_query(cache_sql, cache_values)
-        except Exception as e:
-            print(f"Error: {e}")
+        upsert_cache(query_cache_key, m_res_final, debug=debug)
     else:  # No text results from fusion
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)

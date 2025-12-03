@@ -8,6 +8,7 @@ import re
 import unicodedata
 import httpx
 import json
+import inspect
 
 from uuid import UUID
 from collections.abc import Mapping
@@ -44,7 +45,7 @@ def timeit(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         start_time = time.perf_counter()
-        if asyncio.iscoroutinefunction(func):
+        if inspect.iscoroutinefunction(func):
             async def async_wrapper():
                 result = await func(*args, **kwargs)
                 end_time = time.perf_counter()
@@ -70,13 +71,17 @@ async def refine_query(query: str) -> dict:
         return {}
 
 
-async def text_encode(input: list) -> list:
+async def text_encode(input: Union[str, list]) -> Union[list, None]:
     if not TEI_API:
         raise EnvironmentError(
             "TEI_API must be configured; local embedding models are no longer supported."
         )
     headers = {"Content-Type": "application/json"}
     print("> Using TEI API for text encoding...")
+    multi_input = True
+    if isinstance(input, str):
+        multi_input = False
+        input = [input]
     data = {"inputs": input}
     async with aiohttp.ClientSession() as session:
         async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
@@ -85,88 +90,31 @@ async def text_encode(input: list) -> list:
                 # trim to 256 dimensions by default
                 for i in range(len(result)):
                     result[i] = result[i][:256]
-                return result
+                return result if multi_input else result[0]
             print("Error:", response.status, await response.text())
-            return []
+            return [] if multi_input else None
 
 
 @timeit
 async def perform_embedding_search(
-    tp_resp, v_search_tmpl_builder, table_name, ext_args={},
+    vector, v_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs embedding search asynchronously."""
-    print("> Embedding vector search...")
-    eb_resp = await text_encode(tp_resp["sentences"])
-    tasks = []
-    if not eb_resp:  # Handle empty response from text_encode
+    if not vector:  # Handle empty response from text_encode
         print("Warning: Embedding response was empty.")
         return []
-    for e in eb_resp:
-        sql, values = v_search_tmpl_builder(table_name, e, **ext_args)
-        tasks.append(
-            asyncio.create_task(
-                asyncio.to_thread(
-                    execute_query, sql, values, access_mode='read'
-                )
-            )
-        )
-    e_res = await asyncio.gather(*tasks)
-    # Unique embedding phrases search results
-    key = None
-    unique_e_res = {}
-    for result_set in e_res:
-        for row in result_set:
-            if key is None:
-                for k in row.keys():
-                    if k.endswith('distance'):
-                        key = k
-                        break
-            if key is None:
-                raise ValueError(
-                    "No distance key found in embedding search results.")
-            result_id = row['id']
-            result_distance = row[key]
-            if result_id not in unique_e_res or result_distance < unique_e_res[result_id][key]:
-                unique_e_res[result_id] = row
-    return sorted(list(unique_e_res.values()), key=lambda x: x[key])
+    sql, values = v_search_tmpl_builder(table_name, vector, **ext_args)
+    return execute_query(sql, values, access_mode='read')
 
 
 @timeit
 async def perform_bm25_search(
-    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={},
+    keywords, bm25_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs BM25 search asynchronously."""
-    print("> BM25 search...")
-    bm25_tasks = []
-    for b in tp_resp['keywords']:
-        sql, values = bm25_search_tmpl_builder(table_name, b, **ext_args)
-        bm25_tasks.append(
-            asyncio.create_task(
-                asyncio.to_thread(
-                    execute_query, sql, values, access_mode='read'
-                )
-            )
-        )
-    b_res = await asyncio.gather(*bm25_tasks)
-    # Unique BM25 search results
-    key = None
-    unique_b_res = {}
-    for result_set in b_res:
-        for row in result_set:
-            if key is None:
-                for k in row.keys():
-                    if k.endswith('score'):
-                        key = k
-                        break
-            if key is None:
-                raise ValueError("No score key found in BM25 search results.")
-            result_id = row['id']
-            result_score = row[key]
-            if result_id not in unique_b_res or result_score > unique_b_res[result_id][key]:
-                unique_b_res[result_id] = row
-    return sorted(
-        list(unique_b_res.values()), key=lambda x: x[key], reverse=True
-    )
+    sql, values = bm25_search_tmpl_builder(
+        table_name, keywords, **ext_args)
+    return execute_query(sql, values, access_mode='read')
 
 
 @timeit
@@ -192,6 +140,32 @@ def template_upsert_query_cache(query: any, result: any) -> tuple:
 def template_get_query_cache(query: any) -> tuple:
     sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
     return sql, (pack_query_key(query),)
+
+
+def query_cache(query_key: dict, pack_func=None):
+    cache_sql, cache_values = template_get_query_cache(query_key)
+    result = execute_query(cache_sql, cache_values)
+    if result:
+        print(f"🔍 Query cache hit: {query_key}")
+        data = result[0]['result']
+        if pack_func:
+            return pack_resp_for_agent(data, pack_func)
+        return data
+    else:
+        print(f"🔍 Query cache miss: {query_key}")
+        return None
+
+
+def upsert_cache(query_key: dict, result: any, debug=False):
+    print("🔍 Update query cache for: ", query_key)
+    if debug:
+        print("[DEBUG] Final results payload:")
+        print(json.dumps(result, indent=2))
+    cache_sql, cache_values = template_upsert_query_cache(query_key, result)
+    try:
+        execute_query(cache_sql, cache_values)
+    except Exception as e:
+        print(f"Error: {e}")
 
 
 def normalize_identifier(
@@ -386,5 +360,7 @@ __all__ = [
     "pack_resp_for_agent",
     "template_upsert_query_cache",
     "template_get_query_cache",
+    "query_cache",
+    "upsert_cache",
     "MAX_RESULTS",
 ]
