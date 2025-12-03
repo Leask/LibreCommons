@@ -30,8 +30,23 @@ export default function PdfViewer({ url, onError }: PdfViewerProps) {
 
     handleResize(); // Initial call
     window.addEventListener('resize', handleResize);
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason: any = event.reason;
+      const name = typeof reason === 'object' && reason ? (reason.name || '') : '';
+      const message = typeof reason === 'object' && reason ? (reason.message || '') : String(reason || '');
+      if (
+        name === 'AbortException' ||
+        /AbortException|TextLayer task cancelled|Worker was terminated/i.test(message)
+      ) {
+        event.preventDefault();
+        return;
+      }
+    };
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
     return () => {
       window.removeEventListener('resize', handleResize);
+       window.removeEventListener('unhandledrejection', handleUnhandledRejection);
     };
   }, []); // Empty dependency array means this runs once on mount
 
@@ -40,6 +55,17 @@ export default function PdfViewer({ url, onError }: PdfViewerProps) {
   }
 
   function onDocumentError(error: Error) {
+    if (onError) {
+      onError(error);
+    }
+  }
+
+  function onPageRenderError(error: Error) {
+    const name = (error as any)?.name || '';
+    const message = (error as any)?.message || '';
+    if (name === 'AbortException' || /AbortException|TextLayer task cancelled|Worker was terminated/i.test(message)) {
+      return;
+    }
     if (onError) {
       onError(error);
     }
@@ -64,6 +90,7 @@ export default function PdfViewer({ url, onError }: PdfViewerProps) {
             className="shadow-md bg-white" // PDF pages usually look better on white
             renderTextLayer={true}
             renderAnnotationLayer={true}
+            onRenderError={onPageRenderError}
           />
         ))}
       </Document>

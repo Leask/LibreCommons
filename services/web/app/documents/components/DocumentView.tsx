@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft, ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import SearchInputArea from '../../search/components/SearchInputArea';
@@ -58,6 +59,15 @@ export default function DocumentView({
   const [isInputFocused, setIsInputFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const isComposingRef = useRef(false);
+  const [copiedOpen, setCopiedOpen] = useState(false);
+  const handleCopyLink = () => {
+    const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+    if (currentUrl) {
+      try { navigator.clipboard?.writeText(currentUrl); } catch {}
+      setCopiedOpen(true);
+      window.setTimeout(() => setCopiedOpen(false), 1800);
+    }
+  };
 
   useEffect(() => {
     if (shouldUsePdf && pdfUrl) {
@@ -78,12 +88,10 @@ export default function DocumentView({
     return `$$\n${(inner as string).trim()}\n$$`;
   }) : markdown;
 
-  const markdownUrl = meta?.paper?.url_markdown;
 
   const categories = Array.isArray(paper.categories) ? paper.categories : [];
   const doi = paper.doi;
   const pubDate = paper.pub_date;
-  const sourceUrl = paper.url_source;
 
 
   return (
@@ -91,7 +99,14 @@ export default function DocumentView({
       <div className="sticky top-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b py-6 px-4 shadow-sm">
         <div className="container mx-auto flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+            <div className="flex items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/">
+                  <ChevronLeft className="h-4 w-4" />
+                </Link>
+              </Button>
+              <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+            </div>
             {authors.length > 0 && (
               <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
                 <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
@@ -107,34 +122,57 @@ export default function DocumentView({
                 <span className="font-semibold text-foreground">Categories:</span> <span className="text-foreground opacity-65">{categories.join(', ')}</span> 
               </p>
             )}
+            {doi && (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Doi:</span> <span className="text-foreground opacity-65">{doi}</span>
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            {sourceUrl ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open Origin</a>
-              </Button>
-            ) : null}
-            {markdownUrl ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={markdownUrl} target="_blank" rel="noopener noreferrer">Open Markdown</a>
-              </Button>
-            ) : null}
+          <div className="flex items-center gap-3">
             {pdfUrl ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">Open PDF</a>
-              </Button>
-            ) : null}
-            {doi ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer">DOI</a>
-              </Button>
-            ) : null}
-            <Button asChild variant="outline" size="sm">
-              <Link href="/">
-                <ArrowLeft className="h-2 w-2" />
-                Back to search
-              </Link>
-            </Button>
+              <div className="relative flex items-center rounded-md border border-input bg-background shadow-sm overflow-hidden">
+                <span className={`absolute inset-y-0 w-1/2 rounded-md bg-secondary transition-all duration-200 ${showPdf ? 'left-1/2' : 'left-0'}`}></span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`relative z-10 rounded-none rounded-l-md w-28 justify-center ${showPdf ? 'text-muted-foreground' : 'text-foreground'} hover:bg-transparent hover:text-foreground`}
+                  onClick={() => setShowPdf(false)}
+                >
+                  Markdown
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`relative z-10 rounded-none rounded-r-md w-28 justify-center ${showPdf ? 'text-foreground' : 'text-muted-foreground'} hover:bg-transparent hover:text-foreground`}
+                  onClick={() => { setPdfError(null); setShowPdf(true); }}
+                >
+                  PDF
+                </Button>
+              </div>
+            ) : (
+              <div className="relative flex items-center rounded-md border border-input bg-background shadow-sm overflow-hidden">
+                <span className="absolute inset-y-0 left-0 right-0 rounded-md bg-secondary"></span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="relative z-10 rounded-none w-28 justify-center text-foreground hover:bg-transparent hover:text-foreground"
+                  onClick={() => setShowPdf(false)}
+                >
+                  Markdown
+                </Button>
+              </div>
+            )}
+            <TooltipProvider>
+              <Tooltip open={copiedOpen}>
+                <TooltipTrigger asChild>
+                  <Button variant="secondary" size="sm" className="border border-input" onClick={handleCopyLink}>
+                    Power By II-Commons
+                    <ExternalLink className="h-4 w-4 ml-1" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white text-black border border-input">Page link copied</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
       </div>
