@@ -96,37 +96,17 @@ export default function DocumentView({
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
-      <div className="sticky top-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b py-6 px-4 shadow-sm">
-        <div className="container mx-auto flex items-start justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
+      <div className="sticky top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
+        <div className="container mx-auto flex items-center justify-between gap-4">
+          <div className="relative flex-1 min-w-0">
+            <div className='absolute top-1/2 -translate-y-1/2 -left-12'>
               <Button asChild variant="outline" size="sm">
                 <Link href="/">
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
               </Button>
-              <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
             </div>
-            {authors.length > 0 && (
-              <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
-                <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
-              </p>
-            )}
-            {pubDate && (
-              <p className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Publish Date:</span> <span className="text-foreground opacity-65">{pubDate}</span>
-              </p>
-            )}
-            {categories.length > 0 && (
-              <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
-                <span className="font-semibold text-foreground">Categories:</span> <span className="text-foreground opacity-65">{categories.join(', ')}</span> 
-              </p>
-            )}
-            {doi && (
-              <p className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Doi:</span> <span className="text-foreground opacity-65">{doi}</span>
-              </p>
-            )}
+            <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
           </div>
           <div className="flex items-center gap-3">
             {!!pdfUrl && (
@@ -135,7 +115,7 @@ export default function DocumentView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-l-md w-28 justify-center ${showPdf ? 'text-muted-foreground' : 'text-background'} hover:bg-transparent hover:text-muted-foreground`}
+                  className={`relative z-10 rounded-none rounded-l-md w-24 justify-center ${showPdf ? 'text-muted-foreground' : 'text-background'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => setShowPdf(false)}
                 >
                   Markdown
@@ -143,7 +123,7 @@ export default function DocumentView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-r-md w-28 justify-center ${showPdf ? 'text-background' : 'text-muted-foreground'} hover:bg-transparent hover:text-muted-foreground`}
+                  className={`relative z-10 rounded-none rounded-r-md w-24 justify-center ${showPdf ? 'text-background' : 'text-muted-foreground'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => { setPdfError(null); setShowPdf(true); }}
                 >
                   PDF
@@ -162,6 +142,31 @@ export default function DocumentView({
               </Tooltip>
             </TooltipProvider>
           </div>
+        </div>
+      </div>
+      <div className="fixed top-0 h-[56px] z-30 w-full border-b bg-background" />
+      <div className="relative z-40 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background border-b px-4 pb-3 shadow-sm">
+        <div className="container mx-auto">
+          {authors.length > 0 && (
+            <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
+              <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
+            </p>
+          )}
+          {pubDate && (
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Publish Date:</span> <span className="text-foreground opacity-65">{pubDate}</span>
+            </p>
+          )}
+          {categories.length > 0 && (
+            <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
+              <span className="font-semibold text-foreground">Categories:</span> <span className="text-foreground opacity-65">{categories.join(', ')}</span>
+            </p>
+          )}
+          {doi && (
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Doi:</span> <span className="text-foreground opacity-65">{doi}</span>
+            </p>
+          )}
         </div>
       </div>
       <div className="flex-1 container mx-auto p-4 pb-40">
