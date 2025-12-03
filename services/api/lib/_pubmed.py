@@ -1447,6 +1447,15 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
     if not pmcid.upper().startswith("PMC"):
         pmcid = f"PMC{pmcid}"
 
+    query_cache_key = {
+        "dataset": "source:pubmed_pdf_url",
+        "query": pmcid,
+    }
+
+    cached_result = query_cache(query_cache_key)
+    if cached_result:
+        return cached_result
+
     url = f"{EUROPE_PMC_BASE_URL}/search"
     params = {
         "query": f"PMCID:{pmcid}",
@@ -1465,11 +1474,15 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
                 result = result_list[0]
                 if "fullTextUrlList" in result:
                     for link in result["fullTextUrlList"].get("fullTextUrl", []):
+                        pdf_url = None
                         if link.get("documentStyle") == "pdf" and link.get("availability") == "Open access":
-                            return link.get("url")
+                            pdf_url = link.get("url")
                         # Fallback: check for any PDF
                         if link.get("documentStyle") == "pdf":
-                            return link.get("url")
+                            pdf_url = link.get("url")
+                        if pdf_url:
+                            upsert_cache(query_cache_key, pdf_url)
+                            return pdf_url
 
         except Exception as e:
             print(f"Error fetching PDF URL for {pmcid}: {e}")
