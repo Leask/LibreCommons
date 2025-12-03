@@ -1414,6 +1414,15 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
     if not pmcid.upper().startswith("PMC"):
         pmcid = f"PMC{pmcid}"
 
+    query_cache_key = {
+        "dataset": "source:pubmed_xml",
+        "query": pmcid,
+    }
+
+    cached_result = query_cache(query_cache_key)
+    if cached_result:
+        return cached_result
+
     url = f"{EUROPE_PMC_BASE_URL}/{pmcid}/fullTextXML"
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
@@ -1423,6 +1432,7 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
             content = response.text
             # Basic check if it's valid XML
             if "<article" in content or "<pmc-articleset>" in content:
+                upsert_cache(query_cache_key, content)
                 return content
         except Exception as e:
             print(f"Error fetching XML for {pmcid}: {e}")
