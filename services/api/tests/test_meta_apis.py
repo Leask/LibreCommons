@@ -99,6 +99,46 @@ def test_pubmed_api_fetch():
     asyncio.run(async_test())
 
 
+def test_arxiv_batch_ids():
+    async def async_test():
+        ids = [
+            "1340504", "6093805", "2636280", "1642635",
+            "1895382", "5655087", "2856592", "3332444", "5663256",
+            "880900", "3297584", "2578303", "2252445", "3396682",
+            "3162816", "1812649", "3364628", "1559746", "2893806",
+            "1938456"
+        ]
+
+        print(f"\nTesting batch of {len(ids)} arXiv IDs...")
+
+        success_count = 0
+        failure_count = 0
+
+        for paper_id in ids:
+            unified_id = f"arxiv:id:{paper_id}"
+            try:
+                print(f"Fetching {unified_id}...")
+                meta = await get_arxiv_paper_info_by_id(unified_id)
+
+                if meta:
+                    print(
+                        f"✅ Success: {unified_id} -> {meta.get('title', 'No Title')[:50]}...")
+                    success_count += 1
+                else:
+                    print(f"❌ Failed: {unified_id} (Returned None)")
+                    failure_count += 1
+            except Exception as e:
+                print(f"❌ Error: {unified_id} -> {e}")
+                failure_count += 1
+
+        print(
+            f"\nBatch Test Complete. Success: {success_count}, Failures: {failure_count}")
+        # We don't assert failure_count == 0 as per user request, just reporting.
+
+    asyncio.run(async_test())
+
+
 if __name__ == "__main__":
     test_arxiv_api_fetch()
     test_pubmed_api_fetch()
+    test_arxiv_batch_ids()

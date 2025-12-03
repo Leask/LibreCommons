@@ -335,6 +335,8 @@ def normalized_versions(versions: List[str]) -> List[str]:
     for version in versions:
         if not version:
             continue
+        if isinstance(version, dict):
+            version = version.get('version') or ''
         version = version.strip()
         if version.startswith('v'):
             version = version[1:]
