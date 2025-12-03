@@ -96,7 +96,7 @@ Document information are in JSON format, please preserve ALL the information as 
 
 Prioritize the returned documents based on their relevance to the user's search intent. Place the most valuable documents at the top. You can discard some document entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, you only need to output the first {MAX_AUTHORS_AND_ORGS} entries for `authors` and `organizations`. However, users can request the complete information if needed. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {MAX_AUTHORS_AND_ORGS} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {MAX_AUTHORS_AND_ORGS}, please indicate it with `...`:
 
 Template for arXiv papers:
 
@@ -120,6 +120,8 @@ Template for PubMed articles:
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
 - ID: {{id}} # The unified identifier of the article.
+
+Subsequently, if you need to output research paper search results, please adhere strictly to this template. When re-referencing the basic information of a paper for subsequent outputs, ensure accuracy and strict consistency of details without any modifications.
 """
 
 
