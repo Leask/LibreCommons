@@ -208,7 +208,7 @@ def query_cache(query_key: dict, pack_func=None):
         return None
 
 
-def upsert_cache(query_key: dict, result: any):
+def upsert_cache(query_key: dict, result: any, debug=False):
     print("🔍 Update query cache for: ", query_key)
     if debug:
         print("[DEBUG] Final results payload:")

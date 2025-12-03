@@ -605,7 +605,7 @@ def fix_date_range(date_range) -> int:
     return int(date_range)
 
 
-async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False):
+async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False, debug=False):
     print("QUERY ARXIV: Input ================================================")
     print(topic, max_results, config)
 
@@ -857,7 +857,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
         # Update query cache
-        upsert_cache(query_cache_key, m_res_final)
+        upsert_cache(query_cache_key, m_res_final, debug=debug)
     else:  # No text results from fusion
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
