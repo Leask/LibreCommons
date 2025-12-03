@@ -1352,6 +1352,15 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
     Call NCBI ID Converter API to convert between PMID, PMCID, and DOI.
     Returns the first record from the response.
     """
+    query_cache_key = {
+        "dataset": "source:pubmed_id_conversion",
+        "query": ids,
+    }
+
+    cached_result = query_cache(query_cache_key)
+    if cached_result:
+        return cached_result
+
     params = {
         "tool": TOOL_NAME,
         "email": EMAIL,
@@ -1366,7 +1375,9 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
             data = response.json()
 
             if "records" in data and len(data["records"]) > 0:
-                return data["records"][0]
+                record = data["records"][0]
+                upsert_cache(query_cache_key, record)
+                return record
         except Exception as e:
             print(f"Error converting ID {ids}: {e}")
             return None
@@ -1375,7 +1386,7 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
 
 async def resolve_pmid_to_pmcid(pmid: str) -> Optional[str]:
     """
-    Resolve a PubMed ID (PMID) to a PubMed Central ID (PMCID).
+    Resolve a PubMed ID(PMID) to a PubMed Central ID(PMCID).
     """
     pmid = str(pmid).strip()
     if pmid.lower().startswith('pmid:'):
