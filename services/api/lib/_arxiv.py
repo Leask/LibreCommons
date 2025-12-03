@@ -129,7 +129,7 @@ def template_bm25_search_ts_arxiv_title_abstract(
     )
     if not b:
         # special case for empty topic with filter
-        sql = f"""SELECT id, 0 as title_bm25_score FROM {table_name}
+        sql = f"""SELECT id, 0 as title_abstract_bm25_score FROM {table_name}
             WHERE {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
@@ -147,10 +147,10 @@ def template_bm25_search_ts_arxiv_title_abstract(
             )
     sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
         SELECT {table_name}.id,
-        paradedb.score({table_name}.id) AS title_bm25_score
+        paradedb.score({table_name}.id) AS title_abstract_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.title @@@ %s
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        ORDER BY title_abstract_bm25_score DESC OFFSET %s LIMIT %s"""
     values = (*filter_values, ' '.join(bs), 0, SUB_QUERY_COUNT)
     return sql, values
 
@@ -172,7 +172,7 @@ def template_bm25_search_ts_arxiv_introduction(
     c, zb = len(b) - 1, zip(b, range(len(b)))
     b = [
         f'"{escape_bm25_query_simple(b)}"^'
-        + str(int((1 + (c - i) / 10) * introduction_bm25_weight * 100) / 100)
+        + str(int((1 + (c - i) / 10) * (introduction_bm25_weight + 1) * 100) / 100)
         for b, i in zb
     ]
     sql = f"""WITH cand AS (SELECT id FROM ts_arxiv WHERE {filter_sql})
@@ -275,25 +275,21 @@ def fusion_sort_key(
     reference_weight=REFERENCE_WEIGHT,
     date_weight=DATE_WEIGHT
 ):
-    title_bm25_score = result['title_bm25_score'] if result.get(
-        'title_bm25_score') is not None else 0
-    abstract_bm25_score = result['abstract_bm25_score'] if result.get(
-        'abstract_bm25_score') is not None else 0
+    title_abstract_bm25_score = result['title_abstract_bm25_score'] if result.get(
+        'title_abstract_bm25_score') is not None else 0
     introduction_bm25_score = result['introduction_bm25_score'] if result.get(
         'introduction_bm25_score') is not None else 0
     abstract_vector_distance = result['abstract_vector_distance'] if result.get(
         'abstract_vector_distance') is not None else MAX_DISTANCE
     introduction_vector_distance = result['introduction_vector_distance'] if result.get(
         'introduction_vector_distance') is not None else MAX_DISTANCE
-    normalized_title_bm25_score = title_bm25_score / MAX_SCORE
-    normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
+    normalized_title_abstract_bm25_score = title_abstract_bm25_score / MAX_SCORE
     normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
     normalized_abstract_vector_distance = 1 - \
         (abstract_vector_distance / MAX_DISTANCE)
     normalized_introduction_vector_distance = 1 - \
         (introduction_vector_distance / MAX_DISTANCE)
-    fusion_score = title_bm25_weight * normalized_title_bm25_score \
-        + abstract_bm25_weight * normalized_abstract_bm25_score \
+    fusion_score = (title_bm25_weight + abstract_bm25_weight) * normalized_title_abstract_bm25_score \
         + introduction_bm25_weight * normalized_introduction_bm25_score \
         + abstract_vector_weight * normalized_abstract_vector_distance \
         + introduction_vector_weight * normalized_introduction_vector_distance \
@@ -711,8 +707,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     for row in raw_res_final:
         id = row['id']
         row = {
-            'title_bm25_score': 0,
-            'abstract_bm25_score': 0,
+            'title_abstract_bm25_score': 0,
             'introduction_bm25_score': 0,
             'abstract_vector_distance': MAX_DISTANCE,
             'abstract_vector_similarity': 0,
@@ -725,13 +720,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         else:
             merged_text_results[id] = {
                 **row,
-                'title_bm25_score': min(MAX_SCORE, max(
-                    merged_text_results[id]['title_bm25_score'],
-                    row['title_bm25_score']
-                )),
-                'abstract_bm25_score': min(MAX_SCORE, max(
-                    merged_text_results[id]['abstract_bm25_score'],
-                    row['abstract_bm25_score']
+                'title_abstract_bm25_score': min(MAX_SCORE, max(
+                    merged_text_results[id]['title_abstract_bm25_score'],
+                    row['title_abstract_bm25_score']
                 )),
                 'introduction_bm25_score': min(MAX_SCORE, max(
                     merged_text_results[id]['introduction_bm25_score'],
@@ -832,8 +823,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 row['introduction_vector_distance']
             ))
             bm25_score = pack_max_score((
-                row['title_bm25_score'],
-                row['abstract_bm25_score'],
+                row['title_abstract_bm25_score'],
                 row['introduction_bm25_score']
             ))
             citation_score = pack_max_score((row['citation_score'],))
