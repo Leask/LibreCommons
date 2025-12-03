@@ -129,13 +129,13 @@ export default function DocumentView({
             )}
           </div>
           <div className="flex items-center gap-3">
-            {pdfUrl ? (
-              <div className="relative flex items-center rounded-md border border-input bg-background shadow-sm overflow-hidden">
-                <span className={`absolute inset-y-0 w-1/2 rounded-md bg-secondary transition-all duration-200 ${showPdf ? 'left-1/2' : 'left-0'}`}></span>
+            {!!pdfUrl && (
+              <div className="relative flex items-center rounded-md border border-muted-foreground bg-secondary shadow-sm overflow-hidden">
+                <span className={`absolute inset-y-0 w-1/2 border border-2 bg-foreground rounded-md transition-all duration-200 ${showPdf ? 'left-1/2' : 'left-0'}`}></span>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-l-md w-28 justify-center ${showPdf ? 'text-muted-foreground' : 'text-foreground'} hover:bg-transparent hover:text-foreground`}
+                  className={`relative z-10 rounded-none rounded-l-md w-28 justify-center ${showPdf ? 'text-muted-foreground' : 'text-background'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => setShowPdf(false)}
                 >
                   Markdown
@@ -143,29 +143,17 @@ export default function DocumentView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-r-md w-28 justify-center ${showPdf ? 'text-foreground' : 'text-muted-foreground'} hover:bg-transparent hover:text-foreground`}
+                  className={`relative z-10 rounded-none rounded-r-md w-28 justify-center ${showPdf ? 'text-background' : 'text-muted-foreground'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => { setPdfError(null); setShowPdf(true); }}
                 >
                   PDF
-                </Button>
-              </div>
-            ) : (
-              <div className="relative flex items-center rounded-md border border-input bg-background shadow-sm overflow-hidden">
-                <span className="absolute inset-y-0 left-0 right-0 rounded-md bg-secondary"></span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="relative z-10 rounded-none w-28 justify-center text-foreground hover:bg-transparent hover:text-foreground"
-                  onClick={() => setShowPdf(false)}
-                >
-                  Markdown
                 </Button>
               </div>
             )}
             <TooltipProvider>
               <Tooltip open={copiedOpen}>
                 <TooltipTrigger asChild>
-                  <Button variant="secondary" size="sm" className="border border-input" onClick={handleCopyLink}>
+                  <Button variant="secondary" size="sm" className="border border-muted-foreground" onClick={handleCopyLink}>
                     Power By II-Commons
                     <ExternalLink className="h-4 w-4 ml-1" />
                   </Button>
