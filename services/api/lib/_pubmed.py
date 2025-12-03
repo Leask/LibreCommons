@@ -20,7 +20,7 @@ from .shared import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent,
+    rerank, pack_resp_for_agent, query_cache,
     download,
 )
 
@@ -997,18 +997,11 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     }
     del query_cache_key["config"]["refresh"]
     if config.refresh:
-        query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cache_sql, cache_values = template_get_query_cache(query_cache_key)
-        query_cache = execute_query(cache_sql, cache_values)
-        if query_cache:
-            print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(
-                query_cache[0]['result'], pack_pubmed_meta
-            )
-        else:
-            print(f"🔍 Query cache miss: {query_cache_key}")
+        cached_result = query_cache(query_cache_key, pack_pubmed_meta)
+        if cached_result:
+            return cached_result
     raw_results = []
     tp_resp = None
     if isinstance(topic, dict) and ("sentences" in topic or "keywords" in topic):
