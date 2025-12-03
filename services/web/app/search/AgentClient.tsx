@@ -478,9 +478,9 @@ export default observer(({
             setSessionPendingDelete={setSessionPendingDelete}
             sessionButtonClass={sessionButtonClass}
           />
-          <AccessControls openApiKeyDialog={openApiKeyDialog} handleClearStoredKeys={handleClearStoredKeys} />
         </SidebarContent>
         <SidebarFooter className={ `px-3 pb-4 ${isAuthenticated ? 'border-t border-border/60 p-2' : ''}` }>
+          <AccessControls openApiKeyDialog={openApiKeyDialog} handleClearStoredKeys={handleClearStoredKeys} />
           <ApiKeyDialog
             open={isApiKeyDialogOpen}
             onOpenChange={(open) => {

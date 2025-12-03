@@ -76,6 +76,26 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
   return (
     <div className={outerClass}>
       <div className={widthClass}>
+        {variant === 'welcome' ? (
+          <div
+            className={`mb-4 space-y-2 transition-opacity duration-200 visible opacity-100 ${shouldShowPresets ? '' : 'hidden'}`}
+            aria-hidden={!shouldShowPresets}
+          >
+            {activePresetQuestions.map((question, index) => (
+              <button
+                key={`preset-${index}`}
+                type="button"
+                onMouseDown={(event) => { event.preventDefault() }}
+                onClick={() => onPresetQuestionSelect(question)}
+                className={`flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm transition hover:border-border/40 hover:bg-muted/40 ${presetTextClass}`}
+              >
+                <HelpCircle className={`h-4 w-4 ${presetTextClass}`} />
+                <span className="flex-1">{question}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <div className={`relative w-full rounded-xl border ${borderClass} bg-card/60 shadow-lg shadow-black/10`}>
           <textarea
             ref={textareaRef}
@@ -136,26 +156,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
         <div className="mt-1 text-center text-xs text-default-hint">
           By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
         </div>
-
-        {variant === 'welcome' ? (
-          <div
-            className={`mt-4 space-y-2 transition-opacity duration-200 ${shouldShowPresets ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'}`}
-            aria-hidden={!shouldShowPresets}
-          >
-            {activePresetQuestions.map((question, index) => (
-              <button
-                key={`preset-${index}`}
-                type="button"
-                onMouseDown={(event) => { event.preventDefault() }}
-                onClick={() => onPresetQuestionSelect(question)}
-                className={`flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm transition hover:border-border/40 hover:bg-muted/40 ${presetTextClass}`}
-              >
-                <HelpCircle className={`h-4 w-4 ${presetTextClass}`} />
-                <span className="flex-1">{question}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
       </div>
     </div>
   )

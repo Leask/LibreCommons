@@ -186,7 +186,8 @@ export default function DocumentView({
         onSend={(overrideText) => {
           const text = (overrideText ?? input).trim();
           if (!text) return;
-          const q = `${identifier} ${text}`;
+          const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+          const q = `[${title || identifier}](${currentUrl}) ${text}`;
           router.push(`/?q=${encodeURIComponent(q)}`);
         }}
         containerClassName={"sticky bottom-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t py-4 px-4 shadow-sm"}
