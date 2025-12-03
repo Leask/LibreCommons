@@ -36,11 +36,11 @@ export default function SessionsList(props: SessionsListProps) {
   } = props
 
   return (
-    <SidebarGroup>
+    <SidebarGroup className="min-h-0">
       {label ? (
         <SidebarGroupLabel className="text-default-subtle">{label}</SidebarGroupLabel>
       ) : null}
-      <SidebarGroupContent>
+      <SidebarGroupContent className='overflow-auto'>
         {sessionsLoading ? (
           <div className="space-y-2.5">
             {[0, 1, 2].map(index => (
