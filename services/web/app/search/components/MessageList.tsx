@@ -221,7 +221,7 @@ export const MessageList = observer(({
                   </div>
                 )
                 : (
-                  <div className="prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
+                  <div className="break-all prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
                     <ReactMarkdown
                       components={ {
                         ul: (props) => <UlWithPaperContext { ...props } />,
@@ -247,7 +247,9 @@ export const MessageList = observer(({
                     </ReactMarkdown>
                   </div>
                 )
-              : <div className="whitespace-pre-wrap">{ m.content }</div>
+              : <div className="break-all prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
+                  <ReactMarkdown>{ m.content }</ReactMarkdown>
+                </div>
 
           const alignmentClass = isUser ? 'self-end text-right' : 'self-start text-left'
 
