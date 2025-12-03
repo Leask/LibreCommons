@@ -134,11 +134,11 @@ async def perform_embedding_search(
 
 @timeit
 async def perform_bm25_search(
-    tp_resp, bm25_search_tmpl_builder, table_name, ext_args={},
+    keywords, bm25_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs BM25 search asynchronously."""
     sql, values = bm25_search_tmpl_builder(
-        table_name, tp_resp['keywords'], **ext_args)
+        table_name, keywords, **ext_args)
     return execute_query(sql, values, access_mode='read')
 
 

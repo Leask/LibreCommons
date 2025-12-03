@@ -674,10 +674,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     if (config.title_bm25_weight > 0 or config.abstract_bm25_weight > 0) \
             and tp_resp['keywords'] or \
             (not tp_resp['keywords'] and not tp_resp['sentences']):
-        # fixed topic for empty topic query
-        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            search_topic, template_bm25_search_ts_arxiv_title_abstract,
+            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
+            template_bm25_search_ts_arxiv_title_abstract,
             ARXIV_TABLE_NAME, ext_args={
                 **search_filter_args,
                 "title_bm25_weight": config.title_bm25_weight,
@@ -686,7 +685,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_ts_arxiv_introduction,
+            tp_resp['keywords'], template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
         )))
     if config.abstract_vector_weight > 0 and tp_resp['sentences']:

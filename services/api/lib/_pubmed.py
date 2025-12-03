@@ -1056,24 +1056,23 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     tasks = []
     if config.title_bm25_weight > 0 and tp_resp["keywords"] or \
             (not tp_resp['keywords'] and not tp_resp['sentences']):
-        # fixed topic for empty topic query
-        search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         if debug:
             print("[DEBUG] Scheduling title BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            search_topic, template_bm25_search_pubmed_title,
+            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
+            template_bm25_search_pubmed_title,
             PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling abstract BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_pubmed_abstract,
+            tp_resp["keywords"], template_bm25_search_pubmed_abstract,
             PUBMED_ABSTRACT_VIEW, ext_args=search_filter_args)))
     if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling introduction BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_pubmed_introduction,
+            tp_resp["keywords"], template_bm25_search_pubmed_introduction,
             PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
     if config.abstract_vector_weight > 0 and tp_resp["sentences"]:
         if debug:
