@@ -194,6 +194,20 @@ def template_get_query_cache(query: any) -> tuple:
     return sql, (pack_query_key(query),)
 
 
+def query_cache(query_key: dict, pack_func=None):
+    cache_sql, cache_values = template_get_query_cache(query_key)
+    result = execute_query(cache_sql, cache_values)
+    if result:
+        print(f"🔍 Query cache hit: {query_key}")
+        data = result[0]['result']
+        if pack_func:
+            return pack_resp_for_agent(data, pack_func)
+        return data
+    else:
+        print(f"🔍 Query cache miss: {query_key}")
+        return None
+
+
 def normalize_identifier(
         source: IdentifierSource,
         id_type: IdentifierType,
@@ -386,5 +400,6 @@ __all__ = [
     "pack_resp_for_agent",
     "template_upsert_query_cache",
     "template_get_query_cache",
+    "query_cache",
     "MAX_RESULTS",
 ]

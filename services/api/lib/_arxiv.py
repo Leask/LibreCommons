@@ -19,7 +19,7 @@ from .shared import (
     refine_query,
     perform_embedding_search as _perform_embedding_search,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent,
+    rerank, pack_resp_for_agent, query_cache,
 )
 
 ARXIV_TABLE_NAME = "ts_arxiv"
@@ -633,18 +633,11 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     # avoid refresh value in query cache key
     del query_cache_key['config']['refresh']
     if config.refresh:
-        query_cache = None
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cache_sql, cache_values = template_get_query_cache(query_cache_key)
-        query_cache = execute_query(cache_sql, cache_values)
-        if query_cache:
-            print(f"🔍 Query cache hit: {query_cache_key}")
-            return pack_resp_for_agent(
-                query_cache[0]['result'], pack_arxiv_meta
-            )
-        else:
-            print(f"🔍 Query cache miss: {query_cache_key}")
+        cached_result = query_cache(query_cache_key, pack_arxiv_meta)
+        if cached_result:
+            return cached_result
 
     m_res_final = []  # Initialize final results lists
     raw_res_final = []  # Intermediate data storage for search results
