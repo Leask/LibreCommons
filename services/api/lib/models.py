@@ -3,9 +3,15 @@ import base64
 import hashlib
 import httpx
 import json
+import hashlib
+import httpx
+import json
 import os
 import threading
 import re
+import io
+import pypdf
+
 
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
@@ -158,6 +164,22 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     return scores
 
 
+def trim_pdf(file_input: bytes, max_pages: int = 30) -> bytes:
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(file_input))
+        max_pages = min(max_pages, 30)  # limitation of mistral ocr model
+        if len(reader.pages) > max_pages:
+            writer = pypdf.PdfWriter()
+            for i in range(max_pages):
+                writer.add_page(reader.pages[i])
+            output_stream = io.BytesIO()
+            writer.write(output_stream)
+            return output_stream.getvalue()
+    except Exception as e:
+        print(f"Error trimming PDF: {e}")
+    return file_input
+
+
 def get_data_url(file_input: Union[str, bytes]) -> str:
     if isinstance(file_input, str):
         if not os.path.exists(file_input):
@@ -166,7 +188,7 @@ def get_data_url(file_input: Union[str, bytes]) -> str:
             file_content = f.read()
     else:
         file_content = file_input
-
+    file_content = trim_pdf(file_content)
     base64_content = base64.b64encode(file_content).decode("utf-8")
     return f"data:application/pdf;base64,{base64_content}"
 
@@ -191,6 +213,8 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> dict:
     }
     async with httpx.AsyncClient() as client:
         response = await client.post(api_url, headers=headers, json=payload, timeout=60.0)
+        if response.status_code != 200:
+            print(f"OCR Error: {response.text}")
         response.raise_for_status()
         obj_resp = response.json()
         if not text_only:
