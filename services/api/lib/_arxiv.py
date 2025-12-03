@@ -155,31 +155,6 @@ def template_bm25_search_ts_arxiv_title_abstract(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_abstract(
-    table_name: str, b: any,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end
-    )
-    c, zb = len(b) - 1, zip(b, range(len(b)))
-    b = [f'"{escape_bm25_query_simple(b)}"^1.{c-i}' for b, i in zb]
-    sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
-        SELECT {table_name}.id,
-        paradedb.score({table_name}.id) as abstract_bm25_score
-        FROM {table_name} JOIN cand USING (id)
-        WHERE {table_name}.abstract @@@ %s
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, ' '.join(b), 0, SUB_QUERY_COUNT)
-    return sql, values
-
-
 def template_bm25_search_ts_arxiv_introduction(
     table_name: str, b: any,
     categories: Optional[list[str]] = None,
@@ -709,11 +684,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 "abstract_bm25_weight": config.abstract_bm25_weight,
             }
         )))
-    # if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
-    #     tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-    #         tp_resp, template_bm25_search_ts_arxiv_abstract,
-    #         ARXIV_TABLE_NAME, ext_args=search_filter_args
-    #     )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,
