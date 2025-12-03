@@ -387,6 +387,14 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         return None
 
     paper_id = str(id_value)
+    query_cache_key = {
+        "dataset": "source:arxiv",
+        "query": f"arxiv:paper_id:{paper_id}",
+    }
+
+    cached_result = query_cache(query_cache_key)
+    if cached_result:
+        return cached_result
 
     url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
     print(f"Fetching arXiv meta from API: {url}")
@@ -487,6 +495,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
 
         print(f'✈️ OTF arXiv Meta fetched: {unified_id}')
+        upsert_cache(query_cache_key, packed_meta)
         return packed_meta
 
     except Exception as e:
