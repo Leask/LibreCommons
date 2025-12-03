@@ -244,9 +244,14 @@ def template_bm25_search_pubmed_title(
             ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = [*filter_values, 0, SUB_QUERY_COUNT]
         return sql, tuple(values)
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["art.title @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
         FROM {table_name} AS art
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
@@ -276,9 +281,14 @@ def template_bm25_search_pubmed_abstract(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["abs.abstract_text @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT abs.article_id AS id,
         paradedb.score(abs.article_id) AS abstract_bm25_score
         FROM {table_name} AS abs
@@ -309,9 +319,14 @@ def template_bm25_search_pubmed_introduction(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * 100) / 100)
+        for b, i in zb
+    ]
     where_clauses = ["intro.introduction_text @@@ %s", filter_sql]
-    values = [b, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
         FROM {table_name} AS intro
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
