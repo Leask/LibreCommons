@@ -112,12 +112,14 @@ def template_vector_search_ts_arxiv_introduction(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_title(
+def template_bm25_search_ts_arxiv_title_abstract(
     table_name: str, b: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
+    date_range_end: int = MAX_DATE_RANGE,
+    title_bm25_weight: float = TITLE_BM25_WEIGHT,
+    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -131,14 +133,25 @@ def template_bm25_search_ts_arxiv_title(
             WHERE {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
-    b = escape_bm25_query_simple(b)
+    weights = {}
+    if title_bm25_weight:
+        weights['title'] = title_bm25_weight + 1
+    if abstract_bm25_weight:
+        weights['abstract'] = abstract_bm25_weight + 1
+    bs = []
+    for k, r in weights.items():
+        for i in range(len(b)):
+            bs.append(
+                f'{k}:"{escape_bm25_query_simple(b[i])}"^'
+                + str(int((1 + (len(b) - 1 - i) / 10) * r * 100) / 100)
+            )
     sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
         SELECT {table_name}.id,
         paradedb.score({table_name}.id) AS title_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.title @@@ %s
         ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    values = (*filter_values, ' '.join(bs), 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -155,14 +168,15 @@ def template_bm25_search_ts_arxiv_abstract(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [f'"{escape_bm25_query_simple(b)}"^1.{c-i}' for b, i in zb]
     sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
         SELECT {table_name}.id,
         paradedb.score({table_name}.id) as abstract_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.abstract @@@ %s
         ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    values = (*filter_values, ' '.join(b), 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -171,7 +185,8 @@ def template_bm25_search_ts_arxiv_introduction(
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
+    date_range_end: int = MAX_DATE_RANGE,
+    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -179,13 +194,18 @@ def template_bm25_search_ts_arxiv_introduction(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
-    b = escape_bm25_query_simple(b)
+    c, zb = len(b) - 1, zip(b, range(len(b)))
+    b = [
+        f'"{escape_bm25_query_simple(b)}"^'
+        + str(int((1 + (c - i) / 10) * introduction_bm25_weight * 100) / 100)
+        for b, i in zb
+    ]
     sql = f"""WITH cand AS (SELECT id FROM ts_arxiv WHERE {filter_sql})
         SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.introduction_text @@@ %s
         ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, b, 0, SUB_QUERY_COUNT)
+    values = (*filter_values, ' '.join(b), 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -676,19 +696,24 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         "date_range_end": config.date_range_end
     }
 
-    if config.title_bm25_weight > 0 and tp_resp['keywords'] or \
+    if (config.title_bm25_weight > 0 or config.abstract_bm25_weight > 0) \
+            and tp_resp['keywords'] or \
             (not tp_resp['keywords'] and not tp_resp['sentences']):
         # fixed topic for empty topic query
         search_topic = tp_resp if tp_resp['keywords'] else {"keywords": ['']}
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            search_topic, template_bm25_search_ts_arxiv_title,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
+            search_topic, template_bm25_search_ts_arxiv_title_abstract,
+            ARXIV_TABLE_NAME, ext_args={
+                **search_filter_args,
+                "title_bm25_weight": config.title_bm25_weight,
+                "abstract_bm25_weight": config.abstract_bm25_weight,
+            }
         )))
-    if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
-        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp, template_bm25_search_ts_arxiv_abstract,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
-        )))
+    # if config.abstract_bm25_weight > 0 and tp_resp['keywords']:
+    #     tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
+    #         tp_resp, template_bm25_search_ts_arxiv_abstract,
+    #         ARXIV_TABLE_NAME, ext_args=search_filter_args
+    #     )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp, template_bm25_search_ts_arxiv_introduction,

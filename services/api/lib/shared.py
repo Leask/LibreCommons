@@ -8,6 +8,7 @@ import re
 import unicodedata
 import httpx
 import json
+import inspect
 
 from uuid import UUID
 from collections.abc import Mapping
@@ -44,7 +45,7 @@ def timeit(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         start_time = time.perf_counter()
-        if asyncio.iscoroutinefunction(func):
+        if inspect.iscoroutinefunction(func):
             async def async_wrapper():
                 result = await func(*args, **kwargs)
                 end_time = time.perf_counter()
@@ -136,37 +137,9 @@ async def perform_bm25_search(
     tp_resp, bm25_search_tmpl_builder, table_name, ext_args={},
 ):
     """Performs BM25 search asynchronously."""
-    print("> BM25 search...")
-    bm25_tasks = []
-    for b in tp_resp['keywords']:
-        sql, values = bm25_search_tmpl_builder(table_name, b, **ext_args)
-        bm25_tasks.append(
-            asyncio.create_task(
-                asyncio.to_thread(
-                    execute_query, sql, values, access_mode='read'
-                )
-            )
-        )
-    b_res = await asyncio.gather(*bm25_tasks)
-    # Unique BM25 search results
-    key = None
-    unique_b_res = {}
-    for result_set in b_res:
-        for row in result_set:
-            if key is None:
-                for k in row.keys():
-                    if k.endswith('score'):
-                        key = k
-                        break
-            if key is None:
-                raise ValueError("No score key found in BM25 search results.")
-            result_id = row['id']
-            result_score = row[key]
-            if result_id not in unique_b_res or result_score > unique_b_res[result_id][key]:
-                unique_b_res[result_id] = row
-    return sorted(
-        list(unique_b_res.values()), key=lambda x: x[key], reverse=True
-    )
+    sql, values = bm25_search_tmpl_builder(
+        table_name, tp_resp['keywords'], **ext_args)
+    return execute_query(sql, values, access_mode='read')
 
 
 @timeit
