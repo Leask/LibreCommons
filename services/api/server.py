@@ -301,7 +301,7 @@ def _build_robots_lines() -> list[str]:
         "Allow: /api",
         "Allow: /docs",
         "Allow: /redoc",
-        "Allow: /paper",
+        "Allow: /documents/",
         "Allow: /openapi.json",
         "Allow: /sitemaps",
         "Allow: /sitemaps-index.xml",

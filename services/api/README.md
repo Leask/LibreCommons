@@ -89,7 +89,7 @@ Allow: /redoc
 Allow: /openapi.json
 Allow: /api/pubmed/md/
 Allow: /api/arxiv/md/
-Allow: /paper/
+Allow: /documents/
 ```
 
 This keeps the API surface private while allowing crawlers to fetch the root landing page, documentation (`/docs`, `/redoc`, `/openapi.json`), PubMed markdown, arXiv markdown, and canonical paper URLs without enumerating individual hashes. If you need broader coverage, serve additional URLs via sitemap files rather than modifying the robots output.

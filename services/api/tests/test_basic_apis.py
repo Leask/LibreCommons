@@ -45,7 +45,7 @@ def test_robots_txt(api_server):
         "Allow: /$",
         "Allow: /api",
         "Allow: /openapi.json",
-        "Allow: /paper",
+        "Allow: /documents",
     ]
     for snippet in expected_lines:
         assert snippet in body
