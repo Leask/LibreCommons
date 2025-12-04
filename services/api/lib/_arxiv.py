@@ -908,24 +908,25 @@ async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[byt
 
 
 async def get_arxiv_markdown_content(
-    identifier: str, force_fetch: bool = False
+    identifier: str, force_fetch: bool = False, refresh: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
     meta = await get_arxiv_paper_info_by_id(identifier)
     if not meta:
         return None, None
     # Check GCS cache
-    try:
-        gcs_url = await check_markdown_cache(meta.get('id'))
-        if gcs_url:
-            print(f'arXiv MD => Found in GCS cache: {gcs_url}')
-            if force_fetch:
-                print(f'arXiv MD => Downloading from GCS: {gcs_url}')
-                file_content = await download(gcs_url)
-                if file_content:
-                    return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
-            return gcs_url, None
-    except Exception as e:
-        print(f'⚠️ Error checking GCS cache: {e}')
+    if not refresh:
+        try:
+            gcs_url = await check_markdown_cache(meta.get('id'))
+            if gcs_url:
+                print(f'arXiv MD => Found in GCS cache: {gcs_url}')
+                if force_fetch:
+                    print(f'arXiv MD => Downloading from GCS: {gcs_url}')
+                    file_content = await download(gcs_url)
+                    if file_content:
+                        return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
+                return gcs_url, None
+        except Exception as e:
+            print(f'⚠️ Error checking GCS cache: {e}')
     # Fallback: Download PDF and OCR
     paper_id = meta.get('extended', {}).get('paper_id', '')
     versions = meta.get('extended', {}).get('versions', [])

@@ -164,23 +164,28 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     return scores
 
 
-def trim_pdf(file_input: bytes, max_pages: int = 30) -> bytes:
+def split_pdf(file_input: bytes, max_pages: int = 30) -> List[bytes]:
     try:
         reader = pypdf.PdfReader(io.BytesIO(file_input))
-        max_pages = min(max_pages, 30)  # limitation of mistral ocr model
-        if len(reader.pages) > max_pages:
+        total_pages = len(reader.pages)
+        if total_pages <= max_pages:
+            return [file_input]
+        chunks = []
+        for i in range(0, total_pages, max_pages):
             writer = pypdf.PdfWriter()
-            for i in range(max_pages):
-                writer.add_page(reader.pages[i])
+            end_page = min(i + max_pages, total_pages)
+            for j in range(i, end_page):
+                writer.add_page(reader.pages[j])
             output_stream = io.BytesIO()
             writer.write(output_stream)
-            return output_stream.getvalue()
+            chunks.append(output_stream.getvalue())
+        return chunks
     except Exception as e:
-        print(f"Error trimming PDF: {e}")
-    return file_input
+        print(f"Error splitting PDF: {e}")
+        return [file_input]
 
 
-def get_data_url(file_input: Union[str, bytes]) -> str:
+def get_data_urls(file_input: Union[str, bytes]) -> List[str]:
     if isinstance(file_input, str):
         if not os.path.exists(file_input):
             raise FileNotFoundError(f"File not found: {file_input}")
@@ -188,12 +193,15 @@ def get_data_url(file_input: Union[str, bytes]) -> str:
             file_content = f.read()
     else:
         file_content = file_input
-    file_content = trim_pdf(file_content)
-    base64_content = base64.b64encode(file_content).decode("utf-8")
-    return f"data:application/pdf;base64,{base64_content}"
+    pdf_chunks = split_pdf(file_content)
+    data_urls = []
+    for chunk in pdf_chunks:
+        base64_content = base64.b64encode(chunk).decode("utf-8")
+        data_urls.append(f"data:application/pdf;base64,{base64_content}")
+    return data_urls
 
 
-async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> dict:
+async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> Union[dict, str]:
     api_url = os.getenv("AZURE_OCR_ENDPOINT")
     api_key = os.getenv("AZURE_API_KEY")
     if not api_url or not api_key:
@@ -203,26 +211,46 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> dict:
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}"
     }
-    payload = {
-        "model": "mistral-document-ai-2505",
-        "document": {
-            "type": "document_url",
-            "document_url": get_data_url(file_input)
-        },
-        "include_image_base64": not text_only
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.post(api_url, headers=headers, json=payload, timeout=60.0)
-        if response.status_code != 200:
-            print(f"OCR Error: {response.text}")
-        response.raise_for_status()
-        obj_resp = response.json()
-        if not text_only:
-            return obj_resp
-        markdown = []
-        for page in obj_resp.get("pages", []):
-            markdown.append(page.get('markdown', ''))
-        return "\n\n".join(markdown)
+    data_urls = get_data_urls(file_input)
+    # print(f"DEBUG: PDF split into {len(data_urls)} chunks")
+
+    async def process_chunk(url):
+        payload = {
+            "model": "mistral-document-ai-2505",
+            "document": {
+                "type": "document_url",
+                "document_url": url
+            },
+            "include_image_base64": not text_only
+        }
+        async with httpx.AsyncClient() as client:
+            response = await client.post(api_url, headers=headers, json=payload, timeout=60.0)
+            if response.status_code != 200:
+                print(f"OCR error: {response.text}")
+                response.raise_for_status()
+            return response.json()
+
+    try:
+        results = await asyncio.gather(*(process_chunk(url) for url in data_urls))
+    except Exception as e:
+        print(f"OCR failed: {e}")
+        raise e
+
+    # Merge results
+    if text_only:
+        markdowns = []
+        for res in results:
+            for page in res.get("pages", []):
+                markdowns.append(page.get('markdown', ''))
+        return "\n\n".join(markdowns)
+    else:
+        if not results:
+            raise ValueError("OCR failed: No results")
+        merged_resp = results[0]
+        for i in range(1, len(results)):
+            res = results[i]
+            merged_resp.setdefault("pages", []).extend(res.get("pages", []))
+        return merged_resp
 
 
 def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: str) -> tuple[str, str]:
