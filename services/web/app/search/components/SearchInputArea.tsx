@@ -18,7 +18,6 @@ export interface SearchInputAreaProps {
   chatBrandName: string
   onPresetQuestionSelect: (question: string) => void
   onSend: (overrideText?: string) => void
-  containerClassName?: string
 }
 
 /**
@@ -44,7 +43,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     chatBrandName,
     onPresetQuestionSelect,
     onSend,
-    containerClassName,
   } = props
 
   // Preserve focus behavior used on welcome screen
@@ -58,9 +56,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     return () => cancelAnimationFrame(frame)
   }, [variant, textareaRef])
 
-  const outerClass = variant === 'chat'
-    ? (containerClassName?.trim() ? containerClassName! : 'sticky bottom-0 z-20 pb-4 px-4 backdrop-blur')
-    : 'w-full mt-8'
+  const outerClass = variant === 'chat' ? 'sticky bottom-0 z-20 pb-4 px-4 backdrop-blur' : 'w-full mt-8'
   const widthClass = variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
   const borderClass = isInputFocused
     ? (isSageTheme ? 'border-white' : 'border-brand-accent')

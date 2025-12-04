@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import SearchInputArea from '../../search/components/SearchInputArea';
+import SearchInputArea from './SearchInputArea';
 
 // Dynamically import PdfViewer to disable SSR for it
 const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false });
