@@ -94,6 +94,7 @@ export default function DocumentView({
   const categories = Array.isArray(paper.categories) ? paper.categories : [];
   const doi = paper.doi;
   const pubDate = paper.pub_date;
+  const hasValidPubDate = typeof pubDate === 'string' && pubDate.trim().length > 0 && !/^0{4}-0{2}-0{2}$/.test(pubDate) && !isNaN(Date.parse(pubDate));
 
 
   return (
@@ -108,7 +109,27 @@ export default function DocumentView({
                 </Link>
               </Button>
             </div>
-            <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold truncate text-foreground" title={title}>{title}</h1>
+              {paper.url_source && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <a
+                        href={paper.url_source}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-foreground"
+                        aria-label="View original"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    </TooltipTrigger>
+                    <TooltipContent className="bg-white text-black border border-input">View original</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-3">
             {!!pdfUrl && (
@@ -154,7 +175,7 @@ export default function DocumentView({
               <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
             </p>
           )}
-          {pubDate && (
+          {hasValidPubDate && (
             <p className="text-xs text-muted-foreground">
               <span className="font-semibold text-foreground">Publish Date:</span> <span className="text-foreground opacity-65">{pubDate}</span>
             </p>
@@ -166,7 +187,15 @@ export default function DocumentView({
           )}
           {doi && (
             <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">Doi:</span> <span className="text-foreground opacity-65">{doi}</span>
+              <span className="font-semibold text-foreground">Doi:</span>{' '}
+              <a
+                href={doi.startsWith('http') ? doi : `https://doi.org/${doi}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-accent hover:underline"
+              >
+                {doi}
+              </a>
             </p>
           )}
         </div>
@@ -183,7 +212,7 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : processedMarkdown ? (
-          <div className="prose prose-sm w-full max-w-[1000px] mx-auto bg-white text-black px-16 py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black">
+          <div className="prose prose-sm w-full max-w-[1000px] mx-auto bg-white text-black px-16 py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
             <ReactMarkdown
               remarkPlugins={[remarkMath, remarkGfm]}
               rehypePlugins={[

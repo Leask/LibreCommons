@@ -45,11 +45,21 @@ export async function generateMetadata({ params }: PageProps) {
       const meta = await res.json().catch(() => null) as PaperMeta | null
       const paperTitle = meta?.paper?.title
       if (paperTitle && paperTitle.trim()) {
-        return { title: paperTitle.trim() }
+        const t = paperTitle.trim()
+        return {
+          title: t,
+          openGraph: { title: t },
+          twitter: { title: t },
+        }
       }
     }
   } catch { /* ignore */ }
-  return { title: `${source} ${decoded}` }
+  const fallback = `${source} ${decoded}`
+  return {
+    title: fallback,
+    openGraph: { title: fallback },
+    twitter: { title: fallback },
+  }
 }
 
 /**
