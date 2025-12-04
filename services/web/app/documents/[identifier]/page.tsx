@@ -1,6 +1,7 @@
 import React from 'react'
 import { api } from '@/lib/api'
 import DocumentView from '../components/DocumentView'
+import { resolveThemeAndMode } from '@/components/theme/themes'
 
 type PageProps = { params: Promise<{ identifier: string }> }
 type PaperMeta = {
@@ -13,11 +14,17 @@ type PaperMeta = {
     pub_date?: string
     url_source?: string
     url_markdown?: string
+    abstract?: string
+    introduction?: string
     extended?: {
       url_pdf?: string
     }
   }
 }
+
+const resolvedThemeConfig = resolveThemeAndMode(process.env.NEXT_PUBLIC_DEMOSITE_THEME)
+const themeBrandName = resolvedThemeConfig.theme.id === 'sage' ? 'SAGE' : 'II-Commons'
+const ogImage = 'https://webstatics.ii.inc/OGImage-final.png'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,10 +53,28 @@ export async function generateMetadata({ params }: PageProps) {
       const paperTitle = meta?.paper?.title
       if (paperTitle && paperTitle.trim()) {
         const t = paperTitle.trim()
+        const rawDesc = meta?.paper?.abstract ?? meta?.paper?.introduction ?? ''
+        const desc1 = rawDesc.replace(/\{TABLE:[^}]+\}/g, ' ').replace(/\[[0-9]+(?:-[0-9]+)?\]/g, ' ').replace(/[\n\r]+/g, ' ').replace(/\s+/g, ' ').trim()
+        const maxLen = 300
+        const desc = desc1.length > maxLen ? (desc1.slice(0, maxLen).replace(/\s+\S*$/, '') + '…') : desc1
         return {
           title: t,
-          openGraph: { title: t },
-          twitter: { title: t },
+          description: desc,
+          openGraph: {
+            title: t,
+            description: desc,
+            url: '/',
+            siteName: themeBrandName,
+            locale: 'en_US',
+            type: 'website',
+            images: [ogImage],
+          },
+          twitter: {
+            card: 'summary_large_image',
+            title: t,
+            description: desc,
+            images: [ogImage],
+          },
         }
       }
     }
@@ -57,8 +82,21 @@ export async function generateMetadata({ params }: PageProps) {
   const fallback = `${source} ${decoded}`
   return {
     title: fallback,
-    openGraph: { title: fallback },
-    twitter: { title: fallback },
+    openGraph: {
+      title: fallback,
+      description: '',
+      url: '/',
+      siteName: themeBrandName,
+      locale: 'en_US',
+      type: 'website',
+      images: [ogImage],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: fallback,
+      description: '',
+      images: [ogImage],
+    },
   }
 }
 
