@@ -221,7 +221,6 @@ export default function DocumentView({
           const q = `[${title || identifier}](${currentUrl}) ${text}`;
           router.push(`/?q=${encodeURIComponent(q)}`);
         }}
-        containerClassName={"sticky bottom-0 z-50 w-full bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t py-4 px-4 shadow-sm"}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { HelpCircle } from 'lucide-react'
+import { HelpCircle, ArrowUpIcon } from 'lucide-react'
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from '@/components/ai-elements/prompt-input'
 
 export interface SearchInputAreaProps {
@@ -138,9 +138,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
                 className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-brand-accent text-background hover:bg-brand-accent/85"
                 aria-label="Send message"
               >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
-                </svg>
+                <ArrowUpIcon className="h-5 w-5" />
               </PromptInputSubmit>
           </PromptInput>
         </div>

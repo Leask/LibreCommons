@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
-import { Button } from '@/components/ui/button'
-import { HelpCircle } from 'lucide-react'
+import { HelpCircle, ArrowUpIcon } from 'lucide-react'
+import { PromptInput, PromptInputTextarea, PromptInputSubmit } from '@/components/ai-elements/prompt-input'
 
 export interface SearchInputAreaProps {
   variant: 'welcome' | 'chat'
@@ -37,7 +37,6 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     isInputFocused,
     setIsInputFocused,
     textareaRef,
-    isComposingRef,
     placeholderText,
     showPresetQuestions,
     activePresetQuestions,
@@ -46,6 +45,17 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     onSend,
     containerClassName,
   } = props
+
+  const containerRef = React.useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = containerRef.current?.querySelector(
+      'textarea[name="message"]'
+    ) as HTMLTextAreaElement | null
+    if (el) {
+      ;(textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = el
+    }
+  }, [textareaRef, variant])
 
   // Preserve focus behavior used on welcome screen
   useEffect(() => {
@@ -58,15 +68,27 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     return () => cancelAnimationFrame(frame)
   }, [variant, textareaRef])
 
+  useEffect(() => {
+    if (!isInputFocused) {
+      const el = textareaRef.current
+      if (el) {
+        el.style.height = 'auto'
+      }
+    }
+  }, [isInputFocused, textareaRef])
+
   const outerClass = variant === 'chat'
-    ? (containerClassName?.trim() ? containerClassName! : 'sticky bottom-0 z-20 pb-4 px-4 backdrop-blur')
+    ? (containerClassName?.trim() ? containerClassName! : 'sticky bottom-0 z-50 pb-4 px-4')
     : 'w-full mt-8'
-  const widthClass = variant === 'chat' ? 'mx-auto w-full max-w-4xl' : 'w-full max-w-3xl'
-  const borderClass = isInputFocused
-    ? (isSageTheme ? 'border-white' : 'border-brand-accent')
-    : (isSageTheme ? 'border-white/40' : 'border-border/60')
+  const collapsedWidth = 'max-w-sm'
+  const expandedWidth = 'max-w-lg'
+  const widthClass = variant === 'chat' ? `mx-auto w-full ${isInputFocused ? expandedWidth : collapsedWidth}` : 'w-full max-w-3xl'
+  const inputGroupBorderClass = isInputFocused
+    ? (isSageTheme ? '[&_[data-slot=input-group]]:border-white' : '[&_[data-slot=input-group]]:border-brand-accent')
+    : (isSageTheme ? '[&_[data-slot=input-group]]:border-white/40' : '[&_[data-slot=input-group]]:border-border/60')
   const textareaClassName = [
-    'w-full resize-none bg-transparent p-4 pb-12 text-sm focus:outline-none focus:ring-0',
+    `w-full resize-none bg-transparent px-4 py-3 text-sm focus:outline-none focus:ring-0`,
+    isInputFocused ? 'min-h-16' : 'min-h-8',
     isSageTheme ? 'text-white placeholder:text-white/70' : 'text-foreground placeholder:text-muted-foreground',
   ].join(' ')
   const trimmedInput = input.trim()
@@ -75,7 +97,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
 
   return (
     <div className={outerClass}>
-      <div className={widthClass}>
+      <div className={`${widthClass} transition-all duration-300 ease-in-out`}>
         {variant === 'welcome' ? (
           <div
             className={`mb-4 space-y-2 transition-opacity duration-200 visible opacity-100 ${shouldShowPresets ? '' : 'hidden'}`}
@@ -95,66 +117,55 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
             ))}
           </div>
         ) : null}
-
-        <div className={`relative w-full rounded-xl border ${borderClass} bg-card/60 shadow-lg shadow-black/10`}>
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
+        <div className={`relative w-full rounded-2xl border bg-card shadow-lg shadow-black/10 transition-all duration-300 ease-in-out`} ref={containerRef}>
+          <PromptInput
+            onSubmit={({ text }) => {
+              onSend(text)
             }}
-            placeholder={placeholderText}
-            className={textareaClassName}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                const nativeEvent = e.nativeEvent as unknown as { isComposing?: boolean; keyCode?: number }
-                if (nativeEvent.isComposing || nativeEvent.keyCode === 229 || isComposingRef.current) {
+            className={`[&_[data-slot=input-group]]:rounded-xl [&_[data-slot=input-group]]:border ${inputGroupBorderClass} [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:shadow-lg [&_[data-slot=input-group]]:shadow-black/10 [&_[data-slot=input-group]]:h-auto`}
+          >
+            <PromptInputTextarea
+              value={input}
+              onChange={(e) => {
+                setInput(e.currentTarget.value)
+              }}
+              rows={isInputFocused ? 4 : 1}
+              placeholder={placeholderText}
+              className={textareaClassName}
+              onInput={(e) => {
+                const target = e.currentTarget
+                target.style.height = 'auto'
+                target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+              }}
+              onFocus={() => {
+                setIsInputFocused(true)
+              }}
+              onBlur={(event) => {
+                const related = event.relatedTarget as HTMLElement | null
+                if (related && (event.currentTarget as HTMLElement).contains(related)) {
                   return
                 }
-                e.preventDefault()
-                onSend()
-              }
-            }}
-            onCompositionStart={() => {
-              isComposingRef.current = true
-            }}
-            onCompositionEnd={() => {
-              isComposingRef.current = false
-            }}
-            onInput={(e) => {
-              const target = e.target as HTMLTextAreaElement
-              target.style.height = 'auto'
-              target.style.height = Math.min(target.scrollHeight, 200) + 'px'
-            }}
-            onFocus={() => {
-              setIsInputFocused(true)
-            }}
-            onBlur={(event) => {
-              const related = event.relatedTarget as HTMLElement | null
-              if (related && event.currentTarget.contains(related)) {
-                return
-              }
-              setIsInputFocused(false)
-            }}
-          />
+                setIsInputFocused(false)
+              }}
+            />
+            <PromptInputSubmit
+              onClick={(e) => { e.preventDefault(); onSend() }}
+              disabled={loading || trimmedInput.length === 0}
+              className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-brand-accent text-background hover:bg-brand-accent/85"
+              aria-label="Send message"
+            >
+              <ArrowUpIcon className="h-4 w-4" />
+            </PromptInputSubmit>
+          </PromptInput>
 
-          <Button
-            onClick={() => { onSend() }}
-            disabled={loading || trimmedInput.length === 0}
-            className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-brand-accent text-background hover:bg-brand-accent/85"
-            aria-label="Send message"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12l7-7m0 0l7 7m-7-7v14" />
-            </svg>
-          </Button>
-        </div>
-
-        <div className="mt-2 text-center text-xs text-default-hint">
-          AI may make mistakes, so double-check outputs
-        </div>
-        <div className="mt-1 text-center text-xs text-default-hint">
-          By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
+          <div className="px-3 pb-3 pt-2">
+            <div className="text-center text-xs text-default-hint">
+              AI may make mistakes, so double-check outputs
+            </div>
+            <div className="mt-1 text-center text-xs text-default-hint">
+              By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
+            </div>
+          </div>
         </div>
       </div>
     </div>
