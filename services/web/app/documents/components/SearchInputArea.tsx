@@ -1,9 +1,8 @@
 import React, { useEffect } from 'react'
-import { HelpCircle, ArrowUpIcon } from 'lucide-react'
+import { ArrowUpIcon } from 'lucide-react'
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from '@/components/ai-elements/prompt-input'
 
 export interface SearchInputAreaProps {
-  variant: 'welcome' | 'chat'
   input: string
   setInput: (val: string) => void
   loading: boolean
@@ -11,14 +10,9 @@ export interface SearchInputAreaProps {
   isInputFocused: boolean
   setIsInputFocused: (val: boolean) => void
   textareaRef: React.RefObject<HTMLTextAreaElement>
-  isComposingRef: React.MutableRefObject<boolean>
   placeholderText: string
-  showPresetQuestions: boolean
-  activePresetQuestions: string[]
   chatBrandName: string
-  onPresetQuestionSelect: (question: string) => void
   onSend: (overrideText?: string) => void
-  containerClassName?: string
 }
 
 /**
@@ -29,7 +23,6 @@ export interface SearchInputAreaProps {
  */
 export default function SearchInputArea(props: SearchInputAreaProps) {
   const {
-    variant,
     input,
     setInput,
     loading,
@@ -38,12 +31,8 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     setIsInputFocused,
     textareaRef,
     placeholderText,
-    showPresetQuestions,
-    activePresetQuestions,
     chatBrandName,
-    onPresetQuestionSelect,
     onSend,
-    containerClassName,
   } = props
 
   const containerRef = React.useRef<HTMLDivElement>(null)
@@ -55,18 +44,9 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     if (el) {
       ;(textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = el
     }
-  }, [textareaRef, variant])
+  }, [textareaRef])
 
-  // Preserve focus behavior used on welcome screen
-  useEffect(() => {
-    if (variant !== 'welcome') return
-    const textarea = textareaRef.current
-    if (!textarea) return
-    const frame = requestAnimationFrame(() => {
-      textarea.focus()
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [variant, textareaRef])
+  
 
   useEffect(() => {
     if (!isInputFocused) {
@@ -77,12 +57,10 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     }
   }, [isInputFocused, textareaRef])
 
-  const outerClass = variant === 'chat'
-    ? (containerClassName?.trim() ? containerClassName! : 'sticky bottom-0 z-50 pb-4 px-4')
-    : 'w-full mt-8'
+  const outerClass = 'sticky bottom-0 z-50 pb-4 px-4'
   const collapsedWidth = 'max-w-sm'
   const expandedWidth = 'max-w-lg'
-  const widthClass = variant === 'chat' ? `mx-auto w-full ${isInputFocused ? expandedWidth : collapsedWidth}` : 'w-full max-w-3xl'
+  const widthClass = `mx-auto w-full ${isInputFocused ? expandedWidth : collapsedWidth}`
   const inputGroupBorderClass = isInputFocused
     ? (isSageTheme ? '[&_[data-slot=input-group]]:border-white' : '[&_[data-slot=input-group]]:border-brand-accent')
     : (isSageTheme ? '[&_[data-slot=input-group]]:border-white/40' : '[&_[data-slot=input-group]]:border-border/60')
@@ -92,31 +70,11 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     isSageTheme ? 'text-white placeholder:text-white/70' : 'text-foreground placeholder:text-muted-foreground',
   ].join(' ')
   const trimmedInput = input.trim()
-  const shouldShowPresets = variant === 'welcome' && showPresetQuestions
-  const presetTextClass = isSageTheme ? 'text-white' : 'theme-accent-text'
 
   return (
     <div className={outerClass}>
       <div className={`${widthClass} transition-all duration-300 ease-in-out`}>
-        {variant === 'welcome' ? (
-          <div
-            className={`mb-4 space-y-2 transition-opacity duration-200 visible opacity-100 ${shouldShowPresets ? '' : 'hidden'}`}
-            aria-hidden={!shouldShowPresets}
-          >
-            {activePresetQuestions.map((question, index) => (
-              <button
-                key={`preset-${index}`}
-                type="button"
-                onMouseDown={(event) => { event.preventDefault() }}
-                onClick={() => onPresetQuestionSelect(question)}
-                className={`flex w-full items-center gap-3 rounded-lg border border-border/60 bg-card/80 px-4 py-3 text-left text-sm transition hover:border-border/40 hover:bg-muted/40 ${presetTextClass}`}
-              >
-                <HelpCircle className={`h-4 w-4 ${presetTextClass}`} />
-                <span className="flex-1">{question}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
+        
         <div className={`relative w-full rounded-2xl border bg-card shadow-lg shadow-black/10 transition-all duration-300 ease-in-out`} ref={containerRef}>
           <PromptInput
             onSubmit={({ text }) => {

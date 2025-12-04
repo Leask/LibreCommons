@@ -13,6 +13,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import SearchInputArea from './SearchInputArea';
+import { useTheme } from '@/components/theme/ThemeProvider';
 
 // Dynamically import PdfViewer to disable SSR for it
 const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false });
@@ -53,12 +54,13 @@ export default function DocumentView({
   pdfUrl,
 }: DocumentViewProps) {
   const router = useRouter();
+  const { themeId } = useTheme();
+  const themeBrandName = themeId === 'sage' ? 'SAGE' : 'II-Commons';
   const [showPdf, setShowPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [isInputFocused, setIsInputFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const isComposingRef = useRef(false);
   const [copiedOpen, setCopiedOpen] = useState(false);
   const handleCopyLink = () => {
     const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
@@ -134,7 +136,7 @@ export default function DocumentView({
               <Tooltip open={copiedOpen}>
                 <TooltipTrigger asChild>
                   <Button variant="secondary" size="sm" className="border border-muted-foreground" onClick={handleCopyLink}>
-                    Power By II-Commons
+                    Power By {themeBrandName}
                     <ExternalLink className="h-4 w-4 ml-1" />
                   </Button>
                 </TooltipTrigger>
@@ -200,20 +202,15 @@ export default function DocumentView({
         )}
       </div>
       <SearchInputArea
-        variant="chat"
         input={input}
         setInput={setInput}
         loading={false}
-        isSageTheme={false}
+        isSageTheme={themeId === 'sage'}
         isInputFocused={isInputFocused}
         setIsInputFocused={setIsInputFocused}
         textareaRef={textareaRef}
-        isComposingRef={isComposingRef}
         placeholderText={"Ask about this document"}
-        showPresetQuestions={false}
-        activePresetQuestions={[]}
         chatBrandName={"II-Commons"}
-        onPresetQuestionSelect={() => {}}
         onSend={(overrideText) => {
           const text = (overrideText ?? input).trim();
           if (!text) return;
