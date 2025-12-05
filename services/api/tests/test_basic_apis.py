@@ -73,7 +73,8 @@ def test_static_sitemap(api_server):
 
 
 def test_sitemap_arxiv_index(api_server):
-    response = request(api_server, "get", root_path("/sitemaps/arxiv/index.xml"))
+    response = request(api_server, "get", root_path(
+        "/sitemaps/arxiv/index.xml"))
     assert response.status_code == 200, response.text
     text = response.text
     assert "<sitemapindex" in text
@@ -144,7 +145,8 @@ def test_sitemap_pubmed_urls(api_server):
     if "<urlset" in index_text:
         # Only check for the UUID in the response if it exists on the article.
         if article_uuid:
-            assert f"/documents/pubmed:hash:{article_uuid}".lower() in index_text.lower()
+            assert f"/documents/pubmed:hash:{article_uuid}".lower(
+            ) in index_text.lower()
     else:
         assert "<sitemapindex" in index_text
         assert f"/sitemaps/pubmed/urls.xml?prefix={article_numeric_id}" in index_text
@@ -192,18 +194,19 @@ def test_pubmed_article_meta(api_server):
     # A non-empty title is a good enough signal that the article was found.
     assert isinstance(article.get("title"), str) and article.get("title")
 
+
 def test_pubmed_markdown_plain(api_server):
-    # We need to resolve the identifier to one that works for markdown if needed, 
+    # We need to resolve the identifier to one that works for markdown if needed,
     # but PUBMED_PMC_IDENTIFIER should work if it's a valid ID.
     # However, the original test used `pubmed_article_by_pmcid.get("id")`.
     # Let's fetch meta first to be safe.
     meta_resp = request(api_server, "get", meta_path(PUBMED_PMC_IDENTIFIER))
     if meta_resp.status_code != 200:
         pytest.skip("PubMed article not found")
-    
+
     article = meta_resp.json().get("paper", {})
     identifier = article.get("id") or PUBMED_PMC_IDENTIFIER
-    
+
     response = request(api_server, "get", md_plain_path(identifier))
     assert response.status_code in (200, 302), response.text
     if response.status_code == 200:
@@ -214,7 +217,7 @@ def test_pubmed_markdown_json(api_server):
     meta_resp = request(api_server, "get", meta_path(PUBMED_PMC_IDENTIFIER))
     if meta_resp.status_code != 200:
         pytest.skip("PubMed article not found")
-    
+
     article = meta_resp.json().get("paper", {})
     identifier = article.get("id") or PUBMED_PMC_IDENTIFIER
 
@@ -226,7 +229,8 @@ def test_pubmed_markdown_json(api_server):
 
 def test_session_get_404(api_server):
     # Test getting a non-existent session
-    response = request(api_server, "get", api_path("/session/nonexistent-session-id"))
+    response = request(api_server, "get", api_path(
+        "/session/nonexistent-session-id"))
     assert response.status_code == 404
 
 
@@ -237,10 +241,29 @@ def test_arxiv_a2a_agent_card(api_server):
     assert card.get("capabilities", {}).get("streaming") is True
 
 
+def test_api_preview_document(api_server):
+    # Test preview API with redirect
+    # We use allow_redirects=False to verify the 307/302 response directly
+    response = request(
+        api_server,
+        "get",
+        api_path(f"/preview/{ARXIV_IDENTIFIER}"),
+        allow_redirects=False
+    )
+    assert response.status_code in (
+        302, 307, 303), f"Expected redirect, got {response.status_code}: {response.text}"
+    location = response.headers.get("location")
+    assert location, "Location header missing"
+    assert location.startswith("http"), f"Invalid location: {location}"
+    # Verify it points to GCS or Fallback
+    assert "storage.googleapis.com" in location or "webstatics.ii.inc" in location, f"Unexpected redirect location: {location}"
+
+
 def test_pubmed_a2a_agent_card(api_server):
     api_server.reset_log_cursor()
     card = _get_agent_card(api_server, "API_A2A_SERVER_PORT")
-    assert "pubmed" in (card.get("description") or "").lower() or "pubmed" in card["name"].lower()
+    assert "pubmed" in (card.get("description") or "").lower(
+    ) or "pubmed" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
 
 
@@ -260,7 +283,7 @@ async def test_mcp_knowledge_cutoff(api_server):
     if result.isError:
         message = extract_message(result)
         pytest.fail(f"MCP tool returned error: {message or result.content}")
-    
+
     structured = result.structuredContent or {}
     assert "arxiv_cutoff_date" in structured
     assert "pubmed_cutoff_date" in structured

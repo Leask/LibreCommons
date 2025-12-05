@@ -1,40 +1,3 @@
-from dotenv import load_dotenv
-load_dotenv()
-
-import json
-import os
-import signal
-import traceback
-import uvicorn
-import warnings
-
-from auth import AuthLevel, AuthManager, setup_auth
-from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
-from auth.gemini import GeminiTokenBypassMiddleware
-from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from auth.usage import UsageLimitExceeded, record_search_usage
-from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import PlainTextResponse
-from fastmcp import FastMCP
-from lib import init, clean
-from lib._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
-from lib._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
-from multiprocessing import Process
-from pydantic import BaseModel, ConfigDict
-from starlette.middleware.sessions import SessionMiddleware
-from typing import Any, Dict, List, Optional
-from uuid import uuid4
-
-from lib.session import (
-    get_chat_history as _get_chat_history, get_session as _get_session
-)
-
-from lib.iic_agent import (
-    IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
-    get_meta_by_id, get_markdown_by_id,
-)
-
 from lib.sitemaps import (
     DATASETS,
     SitemapLocation,
@@ -49,6 +12,38 @@ from lib.sitemaps import (
     get_base_url,
     get_dataset,
 )
+from lib.iic_agent import (
+    IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
+    get_meta_by_id, get_markdown_by_id, get_preview_by_id,
+)
+from lib.session import (
+    get_chat_history as _get_chat_history, get_session as _get_session
+)
+from uuid import uuid4
+from typing import Any, Dict, List, Optional
+from starlette.middleware.sessions import SessionMiddleware
+from pydantic import BaseModel, ConfigDict
+from multiprocessing import Process
+from lib._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
+from lib._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
+from lib import init, clean
+from fastmcp import FastMCP
+from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from contextlib import asynccontextmanager
+from auth.usage import UsageLimitExceeded, record_search_usage
+from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
+from auth.gemini import GeminiTokenBypassMiddleware
+from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
+from auth import AuthLevel, AuthManager, setup_auth
+import warnings
+import uvicorn
+import traceback
+import signal
+import os
+import json
+from dotenv import load_dotenv
+load_dotenv()
 
 
 def _configure_warning_filters() -> None:
@@ -684,6 +679,20 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
     return Response(content=xml, media_type="application/xml")
 
 
+@app.get(
+    "/api/preview/{document_id}",
+    include_in_schema=True,
+    tags=["preview", "document"],
+)
+async def preview_document(document_id: str, refresh: bool = False):
+    """
+    Get a preview image for a document.
+    Redirects to the generated image URL.
+    """
+    url = await get_preview_by_id(document_id, refresh=refresh)
+    return RedirectResponse(url)
+
+
 @app.post(
     "/api/query/arxiv",
     response_model=SearchDocumentsResp,
@@ -873,7 +882,8 @@ async def get_md_plain(identifier: str):
             return PlainTextResponse(content=f"Content URL: {url}", status_code=302, headers={"Location": url})
         if markdown:
             return render_markdown(markdown)
-        raise HTTPException(status_code=404, detail=f"Content not found for identifier: {identifier}")
+        raise HTTPException(
+            status_code=404, detail=f"Content not found for identifier: {identifier}")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
@@ -881,7 +891,8 @@ async def get_md_plain(identifier: str):
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
 
 @app.get(
@@ -899,7 +910,8 @@ async def get_md_json(identifier: str):
     try:
         _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
         if markdown is None:
-            raise HTTPException(status_code=404, detail=f"Content not found for identifier: {identifier}")
+            raise HTTPException(
+                status_code=404, detail=f"Content not found for identifier: {identifier}")
         return {"markdown": markdown}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -908,7 +920,8 @@ async def get_md_json(identifier: str):
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
             print(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"Failed to get markdown: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
 
 # Session read endpoints
@@ -1011,7 +1024,7 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         name="arXiv papers / PubMed articles query skill",
         description="Query arXiv papers / PubMed articles, get document metadata, and markdown content.",
         tags=["arxiv", "paper", "scientific",
-            "pubmed", "article", "biomedical"],
+              "pubmed", "article", "biomedical"],
         examples=["What is the latest paper on CUDA?"],
         input_modes=["text/plain"],
     )
@@ -1021,7 +1034,8 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        default_output_modes=["text/plain",
+                              "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
         skills=[document_query_skill],
         securitySchemes=security_schemes,
