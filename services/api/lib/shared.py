@@ -420,7 +420,7 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
     # Add Background Overlay
     try:
         bg_overlay_path = os.path.join(os.path.dirname(
-            os.path.dirname(__file__)), 'resources', 'preview_bg.webp')
+            os.path.dirname(__file__)), 'resources', 'preview_bg.png')
         if os.path.exists(bg_overlay_path):
             bg_overlay = Image.open(bg_overlay_path)
             # Resize to cover the entire image if needed
