@@ -196,6 +196,7 @@
                     "/api/markdown*",
                     "/api/meta*",
                     "/api/session*",
+                    "/api/preview*",
                     "/docs*",
                     "/openapi.json",
                     "/redoc*",
