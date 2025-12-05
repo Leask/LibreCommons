@@ -355,7 +355,7 @@ def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: st
     return blob_path, public_url
 
 
-def generate_markdown_preview(markdown_text: str) -> str:
+def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
     """
     Generates a PNG preview of the given markdown text.
     The image is 1200x628, with content centered in a 628x628 square.
@@ -369,7 +369,7 @@ def generate_markdown_preview(markdown_text: str) -> str:
 
     # Calculate Hash for Caching
     # format: preview + markdown_text
-    hash_input = f"preview{markdown_text}"
+    hash_input = f"preview: {markdown_text}"
     sha256_hash = hashlib.sha256(hash_input.encode('utf-8')).hexdigest()
 
     # Check GCS Cache
@@ -379,7 +379,7 @@ def generate_markdown_preview(markdown_text: str) -> str:
         bucket_name, sha256_hash, "png", prefix="public/image_cache")
     blob = bucket.blob(blob_path)
 
-    if blob.exists():
+    if not refresh and blob.exists():
         print(f"🔍 Preview cache hit: {public_url}")
         return public_url
 
