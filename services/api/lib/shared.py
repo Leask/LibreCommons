@@ -9,6 +9,8 @@ import unicodedata
 import httpx
 import json
 import inspect
+import textwrap
+from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
 from collections.abc import Mapping
@@ -363,4 +365,155 @@ __all__ = [
     "query_cache",
     "upsert_cache",
     "MAX_RESULTS",
+    "generate_markdown_preview",
 ]
+
+
+def generate_markdown_preview(markdown_text: str) -> str:
+    """
+    Generates a PNG preview of the given markdown text.
+    The image is 1200x628, with content centered in a 628x628 square.
+    The background is dark, and the content area is white (document style).
+    Returns the path to the generated file in /tmp.
+    """
+    IMG_W, IMG_H = 1200, 628
+    CONTENT_SIZE = 628
+    PADDING = 40
+
+    # Default Colors
+    BG_COLOR = (30, 30, 30)   # Dark Gray
+    DOC_COLOR = (255, 255, 255)  # White
+    TEXT_COLOR = (0, 0, 0)      # Black
+
+    # Load Logo and determine BG color
+    logo = None
+    try:
+        logo_path = os.path.join(os.path.dirname(os.path.dirname(
+            __file__)), 'resources', 'preview_logo_bar.png')
+        if os.path.exists(logo_path):
+            logo = Image.open(logo_path)
+            # Get the color of the first pixel for the background
+            # Ensure we are getting RGB values (ignore alpha for bg color if possible, or handle RGBA)
+            pixel_color = logo.getpixel((0, 0))
+            if isinstance(pixel_color, int):  # Grayscale
+                BG_COLOR = (pixel_color, pixel_color, pixel_color)
+            elif len(pixel_color) >= 3:
+                BG_COLOR = pixel_color[:3]
+    except Exception as e:
+        print(f"Warning: Failed to load logo for color sampling: {e}")
+
+    # Calculate box position (centered)
+    BOX_X = (IMG_W - CONTENT_SIZE) // 2
+    BOX_Y = (IMG_H - CONTENT_SIZE) // 2
+
+    # Create background
+    img = Image.new('RGB', (IMG_W, IMG_H), color=BG_COLOR)
+
+    # Add Background Overlay
+    try:
+        bg_overlay_path = os.path.join(os.path.dirname(
+            os.path.dirname(__file__)), 'resources', 'preview_bg.webp')
+        if os.path.exists(bg_overlay_path):
+            bg_overlay = Image.open(bg_overlay_path)
+            # Resize to cover the entire image if needed
+            if bg_overlay.width != IMG_W or bg_overlay.height != IMG_H:
+                bg_overlay = bg_overlay.resize(
+                    (IMG_W, IMG_H), Image.Resampling.LANCZOS)
+
+            if bg_overlay.mode == 'RGBA':
+                img.paste(bg_overlay, (0, 0), bg_overlay)
+            else:
+                img.paste(bg_overlay, (0, 0))
+    except Exception as e:
+        print(f"Warning: Failed to add background overlay: {e}")
+
+    draw = ImageDraw.Draw(img)
+
+    # Draw white document box
+    draw.rectangle(
+        [(BOX_X, BOX_Y), (BOX_X + CONTENT_SIZE, BOX_Y + CONTENT_SIZE)],
+        fill=DOC_COLOR
+    )
+
+    # Font loading logic
+    font_size = 24
+    font_path = os.path.join(os.path.dirname(
+        __file__), 'fonts', 'LiberationSerif-Regular.ttf')
+
+    try:
+        font = ImageFont.truetype(font_path, font_size)
+    except IOError:
+        # Fallback to default if font is missing (should not happen if setup is correct)
+        print(
+            f"Warning: Could not load font at {font_path}, falling back to default.")
+        font = ImageFont.load_default()
+
+    # Text wrapping logic
+    max_line_width = CONTENT_SIZE - (2 * PADDING)
+
+    lines = []
+    for paragraph in markdown_text.split('\n'):
+        # Simple wrapping
+        words = paragraph.split()
+        if not words:
+            lines.append("")
+            continue
+
+        current_line = []
+        for word in words:
+            test_line = ' '.join(current_line + [word])
+            # Check width
+            try:
+                width = font.getlength(test_line)
+            except AttributeError:
+                # Fallback for older Pillow
+                width = draw.textlength(test_line, font=font)
+
+            if width <= max_line_width:
+                current_line.append(word)
+            else:
+                if current_line:
+                    lines.append(' '.join(current_line))
+                    current_line = [word]
+                else:
+                    # Word is too long, force split or just add it (will overflow)
+                    lines.append(word)
+                    current_line = []
+        if current_line:
+            lines.append(' '.join(current_line))
+
+    # Draw text
+    current_y = BOX_Y + PADDING
+    # Estimate line height
+    try:
+        ascent, descent = font.getmetrics()
+        line_height = ascent + descent + 8  # Add some spacing
+    except AttributeError:
+        line_height = font_size * 1.5
+
+    for line in lines:
+        if current_y + line_height > BOX_Y + CONTENT_SIZE - PADDING - 40:  # Leave space for logo
+            break  # Truncate
+
+        draw.text((BOX_X + PADDING, current_y),
+                  line, font=font, fill=TEXT_COLOR)
+        current_y += line_height
+
+    # Add Logo Bar if loaded
+    if logo:
+        try:
+            # Center at bottom with NO padding
+            logo_x = (IMG_W - logo.width) // 2
+            logo_y = IMG_H - logo.height
+
+            # If the logo has transparency, use alpha_composite or paste with mask
+            if logo.mode == 'RGBA':
+                img.paste(logo, (logo_x, logo_y), logo)
+            else:
+                img.paste(logo, (logo_x, logo_y))
+        except Exception as e:
+            print(f"Warning: Failed to add logo bar: {e}")
+
+    filename = f"/tmp/preview_{int(time.time())}_{os.getpid()}.png"
+    img.save(filename)
+    return filename
