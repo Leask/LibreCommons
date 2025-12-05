@@ -908,9 +908,16 @@ async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[byt
 
 
 async def get_arxiv_markdown_content(
-    identifier: str, force_fetch: bool = False, refresh: bool = False
+    identifier: str, force_fetch: bool = False,
+    refresh: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
     meta = await get_arxiv_paper_info_by_id(identifier)
+    if fast:
+        return None, '\n\n'.join([
+            f"{meta.get('title', 'No Title')}",
+            f"Abstract\n{meta.get('abstract', 'No abstract available.')}",
+            f"Introduction\n{meta.get('introduction', 'No introduction available.')}",
+        ])
     if not meta:
         return None, None
     # Check GCS cache

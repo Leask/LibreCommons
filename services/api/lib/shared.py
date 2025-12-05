@@ -340,35 +340,6 @@ def pack_resp_for_agent(res, pack_func):
     return res
 
 
-__all__ = [
-    "MAX_DISTANCE",
-    "MAX_AUTHORS_AND_ORGS",
-    "MAX_SCORE",
-    "MARKDOWN_EXPAND_ERROR",
-    "TEI_API",
-    "chunk_by_sentence",
-    "perform_bm25_search",
-    "perform_embedding_search",
-    "refine_query",
-    "rerank",
-    "text_encode",
-    "parse_identifier",
-    "is_valid_uuid",
-    "parse_request",
-    "url_exists",
-    "download",
-    "unaccent",
-    "get_public_base_url",
-    "pack_resp_for_agent",
-    "template_upsert_query_cache",
-    "template_get_query_cache",
-    "query_cache",
-    "upsert_cache",
-    "MAX_RESULTS",
-    "generate_markdown_preview",
-]
-
-
 def generate_markdown_preview(markdown_text: str) -> str:
     """
     Generates a PNG preview of the given markdown text.
@@ -517,3 +488,32 @@ def generate_markdown_preview(markdown_text: str) -> str:
     filename = f"/tmp/preview_{int(time.time())}_{os.getpid()}.png"
     img.save(filename)
     return filename
+
+
+__all__ = [
+    "MAX_DISTANCE",
+    "MAX_AUTHORS_AND_ORGS",
+    "MAX_SCORE",
+    "MARKDOWN_EXPAND_ERROR",
+    "TEI_API",
+    "chunk_by_sentence",
+    "perform_bm25_search",
+    "perform_embedding_search",
+    "refine_query",
+    "rerank",
+    "text_encode",
+    "parse_identifier",
+    "is_valid_uuid",
+    "parse_request",
+    "url_exists",
+    "download",
+    "unaccent",
+    "get_public_base_url",
+    "pack_resp_for_agent",
+    "template_upsert_query_cache",
+    "template_get_query_cache",
+    "query_cache",
+    "upsert_cache",
+    "MAX_RESULTS",
+    "generate_markdown_preview",
+]

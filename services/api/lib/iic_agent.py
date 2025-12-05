@@ -38,6 +38,7 @@ from .shared import (
     parse_identifier,
     parse_request,
     text_encode,
+    generate_markdown_preview,
 )
 
 from a2a.types import (
@@ -541,14 +542,21 @@ def get_knowledge_cutoff_date() -> dict[str, str | None]:
 
 
 async def get_markdown_by_id(
-    identifier: str, force_fetch: bool = False
+    identifier: str, force_fetch: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
     source, _, _ = parse_identifier(identifier)
     if source == 'arxiv':
-        return await get_arxiv_markdown_content(identifier, force_fetch=force_fetch)
+        return await get_arxiv_markdown_content(
+            identifier, force_fetch=force_fetch, fast=fast)
     elif source == 'pubmed':
-        return await get_pubmed_markdown_content(identifier, force_fetch=force_fetch)
+        return await get_pubmed_markdown_content(
+            identifier, force_fetch=force_fetch, fast=fast)
     return None, None
+
+
+async def get_preview_by_id(identifier: str) -> Optional[str]:
+    _, markdown = await get_markdown_by_id(identifier, fast=True)
+    return generate_markdown_preview(markdown)
 
 
 async def get_chunks_ready(document_id: str) -> bool:

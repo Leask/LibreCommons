@@ -773,8 +773,16 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
     return "\n\n".join(block for block in assembled if block)
 
 
-async def get_pubmed_markdown_content(identifier: str, force_fetch: bool = False) -> tuple[Optional[str], Optional[str]]:
+async def get_pubmed_markdown_content(
+    identifier: str, force_fetch: bool = False, fast: bool = False
+) -> tuple[Optional[str], Optional[str]]:
     meta = await get_pubmed_article_info_by_id(identifier)
+    if fast:
+        return None, '\n\n'.join([
+            f"{meta.get('title', 'No Title')}",
+            f"Abstract\n{meta.get('abstract', 'No abstract available.')}",
+            f"Introduction\n{meta.get('introduction', 'No introduction available.')}",
+        ])
     if not meta:
         return None, None
     # Check GCS cache

@@ -1,35 +1,30 @@
 import os
 import pytest
+import asyncio
 from PIL import Image
-from lib.shared import generate_markdown_preview
+from lib.iic_agent import get_preview_by_id
 
 
-def test_generate_markdown_preview():
-    markdown = """# Hello World
+def test_get_preview_by_id():
+    async def async_test():
+        # Using a stable, well-known paper ID
+        arxiv_id = "arxiv:paper_id:2512.01863"
+        print(f"Testing ID: {arxiv_id}")
 
-    This is a test markdown.
-    It has multiple lines.
-    And some *formatting* (which might not be rendered fully but text should be there).
+        path = await get_preview_by_id(arxiv_id)
 
-    - Item 1
-    - Item 2
-    """
+        print(f"Generated preview at: {path}")
 
-    path = generate_markdown_preview(markdown)
+        assert path is not None
+        assert os.path.exists(path)
+        assert path.endswith(".png")
 
-    print(f"Generated preview at: {path}")
+        # Check image dimensions
+        with Image.open(path) as img:
+            assert img.size == (1200, 628)
 
-    assert os.path.exists(path)
-    assert path.endswith(".png")
-
-    # Check image dimensions
-    with Image.open(path) as img:
-        assert img.size == (1200, 628)
-
-    # Clean up
-    # if os.path.exists(path):
-    #     os.remove(path)
+    asyncio.run(async_test())
 
 
 if __name__ == "__main__":
-    test_generate_markdown_preview()
+    test_get_preview_by_id()
