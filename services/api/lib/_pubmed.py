@@ -780,8 +780,8 @@ async def get_pubmed_markdown_content(
     if fast:
         return None, '\n\n'.join([
             f"{meta.get('title', 'No Title')}",
-            f"Abstract\n{meta.get('abstract', 'No abstract available.')}",
-            f"Introduction\n{meta.get('introduction', 'No introduction available.')}",
+            f"Abstract\n{meta.get('abstract', 'No abstract available.').replace('\n', ' ')}",
+            f"Introduction\n{meta.get('introduction', 'No introduction available.').replace('\n', ' ')}",
         ])
     if not meta:
         return None, None
