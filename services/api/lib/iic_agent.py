@@ -555,8 +555,14 @@ async def get_markdown_by_id(
 
 
 async def get_preview_by_id(identifier: str) -> Optional[str]:
-    _, markdown = await get_markdown_by_id(identifier, fast=True)
-    return generate_markdown_preview(markdown)
+    try:
+        _, markdown = await get_markdown_by_id(identifier, fast=True)
+        if not markdown:
+            raise ValueError(f"Markdown not found for {identifier}")
+        return generate_markdown_preview(markdown)
+    except Exception as e:
+        print(f"Error generating preview for {identifier}: {e}")
+        return 'https://webstatics.ii.inc/OGImage-final.png'
 
 
 async def get_chunks_ready(document_id: str) -> bool:
