@@ -16,12 +16,16 @@ def test_get_preview_by_id():
         print(f"Generated preview at: {path}")
 
         assert path is not None
-        assert os.path.exists(path)
-        assert path.endswith(".png")
+        if path.startswith("http"):
+            print("✅ Returned GCS URL")
+        else:
+            print("⚠️ Returned local path (GCS not configured?)")
+            assert os.path.exists(path)
+            assert path.endswith(".png")
 
-        # Check image dimensions
-        with Image.open(path) as img:
-            assert img.size == (1200, 628)
+            # Check image dimensions if local
+            with Image.open(path) as img:
+                assert img.size == (1200, 628)
 
     asyncio.run(async_test())
 

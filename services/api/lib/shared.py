@@ -1,3 +1,6 @@
+from google.cloud import storage
+import io
+import hashlib
 import asyncio
 import functools
 import nltk
@@ -340,13 +343,47 @@ def pack_resp_for_agent(res, pack_func):
     return res
 
 
+# Add missing imports for GCS and hashing
+
+
+def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: str) -> tuple[str, str]:
+    blob_path = f"{prefix}/{file_hash[:2]}/{file_hash[2:4]}/{file_hash}.{ext}"
+    if "." in bucket_name:
+        public_url = f"https://{bucket_name}/{blob_path}"
+    else:
+        public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
+    return blob_path, public_url
+
+
 def generate_markdown_preview(markdown_text: str) -> str:
     """
     Generates a PNG preview of the given markdown text.
     The image is 1200x628, with content centered in a 628x628 square.
     The background is dark, and the content area is white (document style).
-    Returns the path to the generated file in /tmp.
+    Returns the google storage public url of the generated file.
     """
+    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
+    if not bucket_name:
+        raise EnvironmentError(
+            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+
+    # Calculate Hash for Caching
+    # format: preview + markdown_text
+    hash_input = f"preview{markdown_text}"
+    sha256_hash = hashlib.sha256(hash_input.encode('utf-8')).hexdigest()
+
+    # Check GCS Cache
+    storage_client = storage.Client()
+    bucket = storage_client.bucket(bucket_name)
+    blob_path, public_url = _get_gcs_path_and_url(
+        bucket_name, sha256_hash, "png", prefix="public/image_cache")
+    blob = bucket.blob(blob_path)
+
+    if blob.exists():
+        print(f"🔍 Preview cache hit: {public_url}")
+        return public_url
+
+    # Proceed with generation
     IMG_W, IMG_H = 1200, 628
     CONTENT_SIZE = 628
     PADDING = 40
@@ -407,27 +444,46 @@ def generate_markdown_preview(markdown_text: str) -> str:
     )
 
     # Font loading logic
-    font_size = 24
-    font_path = os.path.join(os.path.dirname(
-        __file__), 'fonts', 'LiberationSerif-Regular.ttf')
+    title_font_size = 24
+    body_font_size = 18  # Smaller body font
+
+    regular_font_path = os.path.join(os.path.dirname(os.path.dirname(
+        __file__)), 'resources', 'fonts', 'LiberationSerif-Regular.ttf')
+    bold_font_path = os.path.join(os.path.dirname(os.path.dirname(
+        __file__)), 'resources', 'fonts', 'LiberationSerif-Bold.ttf')
 
     try:
-        font = ImageFont.truetype(font_path, font_size)
+        title_font = ImageFont.truetype(bold_font_path, title_font_size)
     except IOError:
-        # Fallback to default if font is missing (should not happen if setup is correct)
         print(
-            f"Warning: Could not load font at {font_path}, falling back to default.")
-        font = ImageFont.load_default()
+            f"Warning: Could not load bold font at {bold_font_path}, falling back to default.")
+        title_font = ImageFont.load_default()
+
+    try:
+        body_font = ImageFont.truetype(regular_font_path, body_font_size)
+    except IOError:
+        print(
+            f"Warning: Could not load regular font at {regular_font_path}, falling back to default.")
+        body_font = ImageFont.load_default()
 
     # Text wrapping logic
     max_line_width = CONTENT_SIZE - (2 * PADDING)
 
-    lines = []
-    for paragraph in markdown_text.split('\n'):
+    raw_lines = markdown_text.split('\n')
+    rendered_lines = []  # Tuple (text, font)
+
+    for i, paragraph in enumerate(raw_lines):
+        # Determine font for this paragraph
+        # First line is Title (Bold, Larger/Same), others Body (Regular, Smaller)
+        if i == 0:
+            current_font = title_font
+        else:
+            current_font = body_font
+
         # Simple wrapping
         words = paragraph.split()
         if not words:
-            lines.append("")
+            rendered_lines.append(("", current_font))
             continue
 
         current_line = []
@@ -435,39 +491,44 @@ def generate_markdown_preview(markdown_text: str) -> str:
             test_line = ' '.join(current_line + [word])
             # Check width
             try:
-                width = font.getlength(test_line)
+                width = current_font.getlength(test_line)
             except AttributeError:
                 # Fallback for older Pillow
-                width = draw.textlength(test_line, font=font)
+                width = draw.textlength(test_line, font=current_font)
 
             if width <= max_line_width:
                 current_line.append(word)
             else:
                 if current_line:
-                    lines.append(' '.join(current_line))
+                    rendered_lines.append(
+                        (' '.join(current_line), current_font))
                     current_line = [word]
                 else:
-                    # Word is too long, force split or just add it (will overflow)
-                    lines.append(word)
+                    # Word is too long
+                    rendered_lines.append((word, current_font))
                     current_line = []
         if current_line:
-            lines.append(' '.join(current_line))
+            rendered_lines.append((' '.join(current_line), current_font))
 
     # Draw text
     current_y = BOX_Y + PADDING
-    # Estimate line height
-    try:
-        ascent, descent = font.getmetrics()
-        line_height = ascent + descent + 8  # Add some spacing
-    except AttributeError:
-        line_height = font_size * 1.5
 
-    for line in lines:
+    text_color = (0, 0, 0)
+
+    for line_text, font_to_use in rendered_lines:
+        # Estimate line height
+        try:
+            ascent, descent = font_to_use.getmetrics()
+            line_height = ascent + descent + 8
+        except AttributeError:
+            line_height = font_to_use.size * \
+                1.5 if hasattr(font_to_use, 'size') else 20
+
         if current_y + line_height > BOX_Y + CONTENT_SIZE - PADDING - 40:  # Leave space for logo
             break  # Truncate
 
-        draw.text((BOX_X + PADDING, current_y),
-                  line, font=font, fill=TEXT_COLOR)
+        draw.text((BOX_X + PADDING, current_y), line_text,
+                  font=font_to_use, fill=text_color)
         current_y += line_height
 
     # Add Logo Bar if loaded
@@ -485,9 +546,18 @@ def generate_markdown_preview(markdown_text: str) -> str:
         except Exception as e:
             print(f"Warning: Failed to add logo bar: {e}")
 
-    filename = f"/tmp/preview_{int(time.time())}_{os.getpid()}.png"
-    img.save(filename)
-    return filename
+    # Save to BytesIO instead of file
+    img_byte_arr = io.BytesIO()
+    img.save(img_byte_arr, format='PNG')
+    img_byte_arr.seek(0)
+    file_data = img_byte_arr.getvalue()
+
+    # Upload to GCS
+    try:
+        blob.upload_from_string(file_data, content_type="image/png")
+        return public_url
+    except Exception as e:
+        raise Exception(f"Error uploading to GCS: {e}") from e
 
 
 __all__ = [
