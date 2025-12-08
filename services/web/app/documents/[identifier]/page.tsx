@@ -24,7 +24,6 @@ type PaperMeta = {
 
 const resolvedThemeConfig = resolveThemeAndMode(process.env.NEXT_PUBLIC_DEMOSITE_THEME)
 const themeBrandName = resolvedThemeConfig.theme.id === 'sage' ? 'SAGE' : 'II-Commons'
-const ogImage = 'https://webstatics.ii.inc/OGImage-final.png'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +44,7 @@ const parseIdentifier = (raw: string) => {
 export async function generateMetadata({ params }: PageProps) {
   const { identifier } = await params
   const { decoded, source } = parseIdentifier(identifier)
+  const ogImageUrl = api.preview.imageUrl(decoded)
   // Attempt to hydrate title from meta for better SEO/snippets
   try {
     const res = await api.meta.fetchByIdentifier(decoded)
@@ -67,13 +67,13 @@ export async function generateMetadata({ params }: PageProps) {
             siteName: themeBrandName,
             locale: 'en_US',
             type: 'website',
-            images: [ogImage],
+            images: [ogImageUrl],
           },
           twitter: {
             card: 'summary_large_image',
             title: t,
             description: desc,
-            images: [ogImage],
+            images: [ogImageUrl],
           },
         }
       }
@@ -89,13 +89,13 @@ export async function generateMetadata({ params }: PageProps) {
       siteName: themeBrandName,
       locale: 'en_US',
       type: 'website',
-      images: [ogImage],
+      images: [ogImageUrl],
     },
     twitter: {
       card: 'summary_large_image',
       title: fallback,
       description: '',
-      images: [ogImage],
+      images: [ogImageUrl],
     },
   }
 }

@@ -200,6 +200,9 @@ export const api = {
     fetchByIdentifier: (identifier: string) =>
       fetcher(`/api/meta/${encodeIdentifier(identifier)}`),
   },
+  preview: {
+    imageUrl: (identifier: string) => `/api/preview/${encodeIdentifier(identifier)}`,
+  },
   a2a: {
     /**
      * Unified A2A agent endpoint (IIC agent for arXiv + PubMed).
