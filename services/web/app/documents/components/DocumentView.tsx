@@ -100,9 +100,9 @@ export default function DocumentView({
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <div className="sticky top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
-        <div className="container mx-auto flex items-center justify-between gap-4">
-          <div className="relative flex-1 min-w-0">
-            <div className='absolute top-1/2 -translate-y-1/2 -left-12'>
+        <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+          <div className="order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
+            <div className='absolute top-1/2 -translate-y-1/2 -left-4'>
               <Button asChild variant="outline" size="sm">
                 <Link href="/">
                   <ChevronLeft className="h-4 w-4" />
@@ -131,7 +131,7 @@ export default function DocumentView({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="order-0 sm:order-1 flex items-center gap-3">
             {!!pdfUrl && (
               <div className="relative flex items-center rounded-md border border-muted-foreground bg-secondary shadow-sm overflow-hidden">
                 <span className={`absolute inset-y-0 w-1/2 border border-2 bg-foreground rounded-md transition-all duration-200 ${showPdf ? 'left-1/2' : 'left-0'}`}></span>
@@ -167,9 +167,9 @@ export default function DocumentView({
           </div>
         </div>
       </div>
-      <div className="fixed top-0 h-[56px] z-30 w-full border-b bg-background" />
+      <div className="fixed top-0 h-[90px] sm:h-[56px] z-30 w-full border-b bg-background" />
       <div className="relative z-40 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background border-b px-4 pb-3 shadow-sm">
-        <div className="container mx-auto">
+        <div className="container mx-auto pl-8">
           {authors.length > 0 && (
             <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
               <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
@@ -200,7 +200,7 @@ export default function DocumentView({
           )}
         </div>
       </div>
-      <div className="flex-1 container mx-auto p-4 pb-40">
+      <div className="flex-1 container mx-auto p-4 pb-20">
         {canRenderPdf && pdfUrl ? (
           <PdfViewer
             url={pdfUrl}
@@ -212,7 +212,7 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : processedMarkdown ? (
-          <div className="prose prose-sm w-full max-w-[1000px] mx-auto bg-white text-black px-16 py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
+          <div className="prose prose-sm w-full max-w-[1000px] mx-auto bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
             <ReactMarkdown
               remarkPlugins={[remarkMath, remarkGfm]}
               rehypePlugins={[
