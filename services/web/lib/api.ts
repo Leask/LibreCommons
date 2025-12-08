@@ -201,7 +201,11 @@ export const api = {
       fetcher(`/api/meta/${encodeIdentifier(identifier)}`),
   },
   preview: {
-    imageUrl: (identifier: string) => `/api/preview/${encodeIdentifier(identifier)}`,
+    imageUrl: (identifier: string) => {
+      const base = process.env.NEXT_PUBLIC_BASE_URL?.trim()
+      const path = `/api/preview/${encodeIdentifier(identifier)}`
+      return base ? `${base.replace(/\/+$/, '')}${path}` : path
+    },
   },
   a2a: {
     /**

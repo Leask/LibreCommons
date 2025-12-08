@@ -56,6 +56,7 @@ const themeBrandName =
   resolvedThemeConfig.theme.id === "sage" ? "SAGE" : "II-Commons";
 
 export const metadata: Metadata = {
+  metadataBase: process.env.NEXT_PUBLIC_BASE_URL ? new URL(process.env.NEXT_PUBLIC_BASE_URL) : undefined,
   title: {
     template: `%s | ${themeBrandName}`,
     default: themeBrandName,
