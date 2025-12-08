@@ -75,7 +75,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     <div className={outerClass}>
       <div className={`${widthClass} transition-all duration-300 ease-in-out`}>
         
-        <div className={`relative w-full rounded-2xl border bg-card shadow-lg shadow-black/10 transition-all duration-300 ease-in-out`} ref={containerRef}>
+        <div className={`relative w-full p-2 rounded-2xl border bg-card/75 shadow-lg shadow-black/10 transition-all duration-300 ease-in-out`} ref={containerRef}>
           <PromptInput
             onSubmit={({ text }) => {
               onSend(text)
