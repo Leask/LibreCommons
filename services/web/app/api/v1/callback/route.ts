@@ -3,8 +3,10 @@ import { api } from '@/lib/api'
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const incomingUrl = new URL(request.url)
+  console.log('incomingUrl:', incomingUrl)
   // Use bracket notation to prevent build-time inlining of NEXT_PUBLIC_ variables
   const envPublicBase = process.env['NEXT_PUBLIC_BASE_URL'] || process.env.BASE_URL || ''
+  console.log('NEXT_PUBLIC_BASE_URL:', envPublicBase)
   const publicBase = envPublicBase.trim()
   const apiBaseUrl = (process.env.SEARCH_API_URL ?? 'http://localhost:8081').trim()
   const targetUrl = new URL(api.auth.callback(), apiBaseUrl)
@@ -21,6 +23,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const xfProto = request.headers.get('x-forwarded-proto')
     const xfHost = request.headers.get('x-forwarded-host')
+    console.log('x-forwarded-proto:', xfProto)
+    console.log('x-forwarded-host:', xfHost)
     // Fallback to host header if x-forwarded-host is missing, but prefer x-forwarded-host
     const effectiveHost = xfHost || request.headers.get('host')
     
@@ -28,6 +32,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (effectiveHost) {
       const proto = xfProto || (process.env.NODE_ENV === 'production' ? 'https' : 'http')
       forwardedOrigin = `${proto}://${effectiveHost}`
+      console.log('forwardedOrigin:', forwardedOrigin)
     }
 
     // Priority: 1. Configured Public URL, 2. Forwarded Headers, 3. Request URL (container fallback)
