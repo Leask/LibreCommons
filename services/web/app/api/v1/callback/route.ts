@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { api } from '@/lib/api'
 
-const API_BASE_URL = (process.env.SEARCH_API_URL ?? 'http://localhost:8081').trim()
-const NEXT_PUBLIC_BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL ?? '').trim()
+const API_BASE_URL = process.env.SEARCH_API_URL ?? 'http://localhost:8081'
+const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? API_BASE_URL
 
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -19,10 +19,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       redirect: 'manual',
     })
 
-    const xfProto = request.headers.get('x-forwarded-proto') || ''
-    const xfHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || ''
-    const forwardedOrigin = xfHost ? `${(xfProto || 'http')}://${xfHost}` : ''
-    const origin = NEXT_PUBLIC_BASE_URL || forwardedOrigin || new URL(request.url).origin
+    const origin = NEXT_PUBLIC_BASE_URL || new URL(request.url).origin
     const redirectTarget = new URL('/', origin)
     if (!backendResponse.ok) {
       const errorBody = await backendResponse.text()
