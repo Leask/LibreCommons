@@ -173,8 +173,8 @@ def template_vector_search_pubmed_abstract(
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
         WHERE emb.vector IS NOT NULL
         AND {filter_sql}
-        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = [e, *filter_values, 0, SUB_QUERY_COUNT]
+        ORDER BY (emb.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
@@ -205,8 +205,8 @@ def template_vector_search_pubmed_introduction(
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
         WHERE emb.introduction_vector IS NOT NULL
         AND {filter_sql}
-        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = [e, *filter_values, 0, SUB_QUERY_COUNT]
+        ORDER BY (emb.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
