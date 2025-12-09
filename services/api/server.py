@@ -1,3 +1,11 @@
+# isort: skip_file
+# ruff: noqa: I001
+# flake8: noqa
+# pylint: skip-file
+# fmt: off
+from dotenv import load_dotenv
+load_dotenv()
+
 from lib.sitemaps import (
     DATASETS,
     SitemapLocation,
@@ -12,13 +20,16 @@ from lib.sitemaps import (
     get_base_url,
     get_dataset,
 )
+
 from lib.iic_agent import (
     IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_meta_by_id, get_markdown_by_id, get_preview_by_id,
 )
+
 from lib.session import (
     get_chat_history as _get_chat_history, get_session as _get_session
 )
+
 from uuid import uuid4
 from typing import Any, Dict, List, Optional
 from starlette.middleware.sessions import SessionMiddleware
@@ -36,14 +47,13 @@ from auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from auth.gemini import GeminiTokenBypassMiddleware
 from auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from auth import AuthLevel, AuthManager, setup_auth
+
 import warnings
 import uvicorn
 import traceback
 import signal
 import os
 import json
-from dotenv import load_dotenv
-load_dotenv()
 
 
 def _configure_warning_filters() -> None:

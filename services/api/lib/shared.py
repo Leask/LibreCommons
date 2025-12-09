@@ -5,6 +5,7 @@ import asyncio
 import functools
 import nltk
 import os
+import math
 import time
 import aiohttp
 import re
@@ -24,17 +25,28 @@ from . import models
 from .db import execute_query
 
 CACHE_VERSION = "1.0.7"
-MAX_DISTANCE = 2
-MAX_SCORE = 10
+DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
+MAX_DISTANCE = 2
+MAX_RERANK_INPUT_LEN = 50
 MAX_RESULTS = 20
+MAX_SCORE = 10
+MAX_SUBQUERY_COUNT = 3
+RERANK_FACTOR = 1.3
+SCORING_YEAR_RANGE = 5
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
+QUERY_PREFIX = "query: "
 
 nltk_initialized = False
-
-
 IdentifierSource = Literal['arxiv', 'pubmed']
 IdentifierType = Literal['id', 'hash', 'paper_id', 'pmid', 'pmcid', 'doi']
+
+# # Initialize vector search:
+# MIN_COSINE_SIMILARITY = 0.65
+# # 1. Cosine Distance = 1 - Similarity:
+# COSINE_DISTANCE_THRESHOLD = 1 - MIN_COSINE_SIMILARITY
+# # 2. get Euclidean Distance (L2 = sqrt(2 * Cosine_Distance)):
+# MAX_L2_DISTANCE = round((math.sqrt(2 * COSINE_DISTANCE_THRESHOLD)) * 100) / 100
 
 
 def init_nltk():
@@ -70,13 +82,26 @@ def timeit(func):
 @timeit
 async def refine_query(query: str) -> dict:
     try:
-        return await models.refine_query(query)
+        refined_resp = await models.refine_query(query)
+        print("ℹ️ Refined query: ", refined_resp)
+        return refined_resp
     except Exception as exc:
-        print("Error refining query:", exc)
+        print("⚠️ Error refining query:", exc)
         return {}
 
 
-async def text_encode(input: Union[str, list]) -> Union[list, None]:
+def truncate_normalization(vector: list) -> list:
+    # trim to 256 dimensions by default
+    vector = vector[:256]
+    # L2 normalize
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm > 0:
+        inv = 1.0 / norm
+        vector = [x * inv for x in vector]
+    return vector
+
+
+async def text_encode(input: Union[str, list], query: bool = False) -> Union[list, None]:
     if not TEI_API:
         raise EnvironmentError(
             "TEI_API must be configured; local embedding models are no longer supported."
@@ -87,14 +112,13 @@ async def text_encode(input: Union[str, list]) -> Union[list, None]:
     if isinstance(input, str):
         multi_input = False
         input = [input]
-    data = {"inputs": input}
+    data = {"inputs": [QUERY_PREFIX + x for x in input] if query else input}
     async with aiohttp.ClientSession() as session:
         async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
             if response.status == 200:
                 result = await response.json()
-                # trim to 256 dimensions by default
                 for i in range(len(result)):
-                    result[i] = result[i][:256]
+                    result[i] = truncate_normalization(result[i])
                 return result if multi_input else result[0]
             print("Error:", response.status, await response.text())
             return [] if multi_input else None
@@ -561,29 +585,34 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
 
 
 __all__ = [
-    "MAX_DISTANCE",
+    "DEFAULT_RESULTS",
     "MAX_AUTHORS_AND_ORGS",
+    "MAX_DISTANCE",
+    # "MAX_L2_DISTANCE",
+    "MAX_RERANK_INPUT_LEN",
+    "MAX_RESULTS",
     "MAX_SCORE",
-    "MARKDOWN_EXPAND_ERROR",
+    "MAX_SUBQUERY_COUNT",
+    "RERANK_FACTOR",
+    "SCORING_YEAR_RANGE",
     "TEI_API",
     "chunk_by_sentence",
+    "download",
+    "generate_markdown_preview",
+    "get_public_base_url",
+    "is_valid_uuid",
+    "pack_resp_for_agent",
+    "parse_identifier",
+    "parse_request",
     "perform_bm25_search",
     "perform_embedding_search",
+    "query_cache",
     "refine_query",
     "rerank",
-    "text_encode",
-    "parse_identifier",
-    "is_valid_uuid",
-    "parse_request",
-    "url_exists",
-    "download",
-    "unaccent",
-    "get_public_base_url",
-    "pack_resp_for_agent",
-    "template_upsert_query_cache",
     "template_get_query_cache",
-    "query_cache",
+    "template_upsert_query_cache",
+    "text_encode",
+    "unaccent",
     "upsert_cache",
-    "MAX_RESULTS",
-    "generate_markdown_preview",
+    "url_exists",
 ]

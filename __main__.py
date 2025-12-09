@@ -10,7 +10,7 @@ from typing import Optional
 from workflows.analyse import run_worker as run_analyse_worker
 from workflows.feed import run_worker as run_feed_worker
 from workflows.oai import run_worker as run_oai_worker
-from workflows.dump import run_worker as run_dump_worker
+# from workflows.dump import run_worker as run_dump_worker
 from workflows.embed_image import run_worker as run_embed_image_worker
 from workflows.embed_text import run_worker as run_embed_text_worker
 from workflows.fetch import run_worker as run_fetch_worker
@@ -66,11 +66,11 @@ def run_workflow(
             run_embed_image_worker(dataset_name)
         case 'validate':
             run_validate_worker(dataset_name)
-        case 'dump':
-            run_dump_worker(
-                dataset_name, path, category, source,
-                dimension, quantize, limit, force,
-            )
+        # case 'dump':
+        #     run_dump_worker(
+        #         dataset_name, path, category, source,
+        #         dimension, quantize, limit, force,
+        #     )
         case 'feed':
             run_feed_worker(dataset_name)
         case 'oai':

@@ -1,3 +1,4 @@
+import math
 from lib.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
@@ -466,6 +467,10 @@ def arxiv_parse_vector_abstract(ds, ds_target, limit):
     while len(jobs) > 0:
         for job in jobs:
             job['vector'] = job['vector'].to_numpy()[:ARXIV_DIMENSION]
+            norm = math.sqrt(sum(x * x for x in job['vector']))
+            # L2 normalize
+            if norm > 0:
+                job['vector'] = [x / norm for x in job['vector']]
         result = batch_insert(sql, [(x['id'], x['vector']) for x in jobs])
         pbar.update(len(jobs))
         jobs = arxiv_get_unprocessed_vector_abstract(ds, ds_target)
@@ -483,6 +488,10 @@ def arxiv_parse_vector_sections(ds, ds_target, limit):
     while len(jobs) > 0:
         for job in jobs:
             job['introduction_vector'] = job['introduction_vector'].to_numpy()[:ARXIV_DIMENSION]
+            norm = math.sqrt(sum(x * x for x in job['introduction_vector']))
+            # L2 normalize
+            if norm > 0:
+                job['introduction_vector'] = [x / norm for x in job['introduction_vector']]
         result = batch_insert(sql, [
             (x['id'], x['introduction_vector']) for x in jobs
         ])

@@ -14,15 +14,16 @@ from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional, Union
 
 from .shared import (
-    MAX_DISTANCE, MAX_SCORE, MAX_AUTHORS_AND_ORGS, unaccent, normalize_identifier,
-    template_upsert_query_cache, template_get_query_cache, parse_identifier,
-    get_public_base_url, MAX_RESULTS,
-    refine_query, download, text_encode,
-    perform_embedding_search as _perform_embedding_search,
+    DEFAULT_RESULTS, MAX_AUTHORS_AND_ORGS, MAX_DISTANCE, MAX_RERANK_INPUT_LEN,
+    MAX_RESULTS, MAX_SCORE, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
+    SCORING_YEAR_RANGE, download, get_public_base_url,
+    normalize_identifier, pack_resp_for_agent, parse_identifier,
     perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent, query_cache, upsert_cache,
+    perform_embedding_search as _perform_embedding_search,
+    query_cache, refine_query, rerank, text_encode, unaccent, upsert_cache,
 )
 
+# table names
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
 PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
 PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
@@ -35,24 +36,21 @@ PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
 PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
 PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
 
+# data features
+PUBMED = 'pubmed'
+MAX_REFERENCE_COUNT = 200
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 0
-
-MAX_REFERENCE_COUNT = 200
-SCORING_YEAR_RANGE = 5
-MAX_RERANK_INPUT_LEN = 50
-MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 99991231
+
+# default weights
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.2
 INTRODUCTION_BM25_WEIGHT = 0.1
 ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
-DEFAULT_RESULTS = 10
-RERANK_FACTOR = 1.3
-PUBMED = 'pubmed'
 
 
 def template_filter(
@@ -168,7 +166,6 @@ def template_vector_search_pubmed_abstract(
     )
     sql = f"""SELECT emb.article_id AS id,
         (emb.vector <-> %s::vector) AS abstract_vector_distance,
-        (1 / (1 + (emb.vector <-> %s::vector))) AS abstract_vector_similarity
         FROM {table_name} AS emb
         JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
@@ -177,7 +174,7 @@ def template_vector_search_pubmed_abstract(
         WHERE emb.vector IS NOT NULL
         AND {filter_sql}
         ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
@@ -201,7 +198,6 @@ def template_vector_search_pubmed_introduction(
     )
     sql = f"""SELECT emb.article_id AS id,
         (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance,
-        (1 / (1 + (emb.introduction_vector <-> %s::vector))) AS introduction_vector_similarity
         FROM {table_name} AS emb
         JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
@@ -210,7 +206,7 @@ def template_vector_search_pubmed_introduction(
         WHERE emb.introduction_vector IS NOT NULL
         AND {filter_sql}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = [e, e, *filter_values, 0, SUB_QUERY_COUNT]
+    values = [e, *filter_values, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 
 
@@ -1114,9 +1110,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             "abstract_bm25_score": 0,
             "introduction_bm25_score": 0,
             "abstract_vector_distance": MAX_DISTANCE,
-            "abstract_vector_similarity": 0,
             "introduction_vector_distance": MAX_DISTANCE,
-            "introduction_vector_similarity": 0,
             **row,
         }
         if identifier not in merged_results:
@@ -1140,17 +1134,9 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                     merged_results[identifier]["abstract_vector_distance"],
                     row["abstract_vector_distance"]
                 ),
-                'abstract_vector_similarity': max(
-                    merged_results[identifier]["abstract_vector_similarity"],
-                    row["abstract_vector_similarity"]
-                ),
                 'introduction_vector_distance': min(
                     merged_results[identifier]["introduction_vector_distance"],
                     row["introduction_vector_distance"]
-                ),
-                'introduction_vector_similarity': max(
-                    merged_results[identifier]["introduction_vector_similarity"],
-                    row["introduction_vector_similarity"]
                 ),
             }
 
@@ -1509,36 +1495,36 @@ if __name__ == "__main__":
         "type 2 diabetes", date_range_start=20150101))
 
 __all__ = [
-    "PUBMED_ARTICLE_TABLE",
-    "PUBMED_ABSTRACT_VIEW",
-    "PUBMED_INTRO_VIEW",
-    "PUBMED_CATEGORY_VIEW",
-    "PUBMED_PUBDATE_VIEW",
-    "PUBMED_ABSTRACT_EMBED_TABLE",
-    "PUBMED_SECTION_EMBED_TABLE",
-    "PUBMED_BODY_SECTION_TABLE",
-    "PUBMED_AUTHORS_TABLE",
-    "DEFAULT_DATE_RANGE_START",
+    "ABSTRACT_BM25_WEIGHT",
+    "ABSTRACT_VECTOR_WEIGHT",
+    "DATE_WEIGHT",
     "DEFAULT_DATE_RANGE_END",
+    "DEFAULT_DATE_RANGE_START",
+    "INTRODUCTION_BM25_WEIGHT",
+    "INTRODUCTION_VECTOR_WEIGHT",
+    "MAX_DATE_RANGE",
     "MAX_REFERENCE_COUNT",
-    "SCORING_YEAR_RANGE",
     "MAX_RERANK_INPUT_LEN",
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
-    "MAX_DATE_RANGE",
+    "PUBMED_ABSTRACT_EMBED_TABLE",
+    "PUBMED_ABSTRACT_VIEW",
+    "PUBMED_ARTICLE_TABLE",
+    "PUBMED_AUTHORS_TABLE",
+    "PUBMED_BODY_SECTION_TABLE",
+    "PUBMED_CATEGORY_VIEW",
+    "PUBMED_INTRO_VIEW",
+    "PUBMED_PUBDATE_VIEW",
+    "PUBMED_SECTION_EMBED_TABLE",
+    "SCORING_YEAR_RANGE",
     "TITLE_BM25_WEIGHT",
-    "ABSTRACT_BM25_WEIGHT",
-    "ABSTRACT_VECTOR_WEIGHT",
-    "INTRODUCTION_BM25_WEIGHT",
-    "INTRODUCTION_VECTOR_WEIGHT",
-    "DATE_WEIGHT",
-    "query_pubmed",
-    "query_pubmed_tool",
-    "QueryConfigurationPubMed",
-    "get_pubmed_article_info_by_id",
-    "get_pubmed_source_meta_by_id",
-    "fetch_pubmed_markdown_by_id_for_view",
-    "fetch_pubmed_markdown_by_id_for_analysis",
     "expand_markdown_placeholders",
+    "fetch_pubmed_markdown_by_id_for_analysis",
+    "fetch_pubmed_markdown_by_id_for_view",
+    "get_pubmed_article_info_by_id",
     "get_pubmed_knowledge_cutoff_date",
+    "get_pubmed_source_meta_by_id",
+    "query_pubmed_tool",
+    "query_pubmed",
+    "QueryConfigurationPubMed",
 ]

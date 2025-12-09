@@ -7,6 +7,7 @@ from psycopg_pool import ConnectionPool
 from typing import Dict, List, Optional, Tuple
 from uuid import uuid4
 
+
 def _env_flag(*names: str, default: str = "false") -> bool:
     for name in names:
         value = os.getenv(name)
@@ -15,7 +16,8 @@ def _env_flag(*names: str, default: str = "false") -> bool:
     return default.lower() == "true"
 
 
-ENABLE_DB_REPLAY_LOGGING = _env_flag("REPLAY_DB_LOGGING", "ENABLE_DB_REPLAY_LOGGING")
+ENABLE_DB_REPLAY_LOGGING = _env_flag(
+    "REPLAY_DB_LOGGING", "ENABLE_DB_REPLAY_LOGGING")
 
 SUB_QUERY_COUNT = 30
 
@@ -52,7 +54,8 @@ def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
     host = os.getenv("POSTGRES_HOST")
     port = os.getenv("POSTGRES_PORT")
     if not host or not port:
-        raise EnvironmentError("No PostgreSQL hosts configured. Set POSTGRES_HOST/POSTGRES_PORT or POSTGRES_NODES.")
+        raise EnvironmentError(
+            "No PostgreSQL hosts configured. Set POSTGRES_HOST/POSTGRES_PORT or POSTGRES_NODES.")
     return [(host.strip(), port.strip())]
 
 
@@ -67,7 +70,8 @@ def _ensure_pools() -> None:
     postgres_port = os.getenv("POSTGRES_PORT")
 
     if not all([postgres_user, postgres_password, postgres_db]):
-        raise EnvironmentError("One or more required PostgreSQL environment variables are missing.")
+        raise EnvironmentError(
+            "One or more required PostgreSQL environment variables are missing.")
 
     nodes = _parse_nodes(postgres_port)
     pools: List[ConnectionPool] = []
@@ -203,7 +207,8 @@ def _log_db_replay(
 
 
 def execute_query(sql, values=None, *, access_mode: str = "auto"):
-    pool = _get_random_read_pool() if _should_use_read_pool(sql, access_mode) else get_pool()
+    pool = _get_random_read_pool() if _should_use_read_pool(
+        sql, access_mode) else get_pool()
     role = "primary" if pool is _primary_pool else "read"
     node_label = _pool_labels.get(id(pool), "unknown")
     requested_access = access_mode
@@ -241,13 +246,15 @@ def query_db(cur, sql=None, values=None, *, query_meta=None, **kwargs):
             columns = [desc[0] for desc in cursor.description]
             results = cursor.fetchall()
             if ENABLE_DB_REPLAY_LOGGING:
-                print(f"[REPLAY DB {query_id}] rows={len(results)}", flush=True)
+                print(
+                    f"[REPLAY DB {query_id}] rows={len(results)}", flush=True)
             return [dict(zip(columns, row)) for row in results]
         else:
             # This is an INSERT/UPDATE/DELETE query, no results to return
             if ENABLE_DB_REPLAY_LOGGING:
                 rowcount = cursor.rowcount if cursor.rowcount is not None else "unknown"
-                print(f"[REPLAY DB {query_id}] rowcount={rowcount}", flush=True)
+                print(
+                    f"[REPLAY DB {query_id}] rowcount={rowcount}", flush=True)
             return []
     except Exception as e:
         if ENABLE_DB_REPLAY_LOGGING:

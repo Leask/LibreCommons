@@ -121,7 +121,9 @@ async def refine_query(query: str) -> Mapping[str, List[str]]:
         json_text = await _refine_question_gemini(f"{prompt} {query}", as_json=True)
         data = json.loads(json_text)
         return data
-    except Exception:
+    except Exception as e:
+        print("Failed to refine query, using original topic.")
+        print(e)
         return {"sentences": [query], "keywords": [query]}
 
 

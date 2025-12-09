@@ -12,26 +12,29 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional, Union, List
 
 from .shared import (
-    MAX_RESULTS,  MAX_DISTANCE, MAX_SCORE, unaccent, url_exists,
-    download, parse_identifier, get_public_base_url, refine_query,
-    perform_embedding_search as _perform_embedding_search,
-    perform_bm25_search as _perform_bm25_search,
-    rerank, pack_resp_for_agent, query_cache, upsert_cache, text_encode
+    DEFAULT_RESULTS, MAX_DISTANCE, MAX_RERANK_INPUT_LEN, MAX_RESULTS, MAX_SCORE,
+    MAX_SUBQUERY_COUNT, RERANK_FACTOR, SCORING_YEAR_RANGE,
+    download, get_public_base_url, pack_resp_for_agent,
+    parse_identifier, perform_bm25_search as _perform_bm25_search,
+    perform_embedding_search as _perform_embedding_search, query_cache,
+    refine_query, rerank, text_encode, unaccent, upsert_cache, url_exists,
 )
 
+# table names
 ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
 ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
+
+# data features
 GCS_ARXIV_BUCKET = 'arxiv-dataset'
+MAX_CITATION_COUNT = 50
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 999999
-MAX_CITATION_COUNT = 50
-SCORING_YEAR_RANGE = 5
-MAX_RERANK_INPUT_LEN = 50
-MAX_SUBQUERY_COUNT = 3
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
+
+# default weights
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.1
 INTRODUCTION_BM25_WEIGHT = 0.1
@@ -39,8 +42,6 @@ ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
 DATE_WEIGHT = 0.1
-DEFAULT_RESULTS = 10
-RERANK_FACTOR = 1.3
 
 
 def template_filter(
@@ -80,12 +81,11 @@ def template_vector_search_ts_arxiv_abstract(
         date_range_end=date_range_end
     )
     sql = f"""SELECT {table_name}.id,
-        ({table_name}.vector <-> %s::vector) as abstract_vector_distance,
-        (1 / (1 + ({table_name}.vector <-> %s::vector))) as abstract_vector_similarity
+        ({table_name}.vector <-> %s::vector) as abstract_vector_distance
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
         AND {filter_sql}
-        ORDER BY abstract_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
+        ORDER BY ({table_name}.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+    values = (e, *filter_values, e, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -103,12 +103,11 @@ def template_vector_search_ts_arxiv_introduction(
         date_range_end=date_range_end
     )
     sql = f"""SELECT {table_name}.id,
-        ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance,
-        (1 / (1 + ({table_name}.introduction_vector <-> %s::vector))) as introduction_vector_similarity
+        ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
         AND {filter_sql}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
-    values = (e, e, *filter_values, 0, SUB_QUERY_COUNT)
+    values = (e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -719,9 +718,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             'title_abstract_bm25_score': 0,
             'introduction_bm25_score': 0,
             'abstract_vector_distance': MAX_DISTANCE,
-            'abstract_vector_similarity': 0,
             'introduction_vector_distance': MAX_DISTANCE,
-            'introduction_vector_similarity': 0,
             **row,
         }
         if id not in merged_text_results:
@@ -741,17 +738,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                     merged_text_results[id]['abstract_vector_distance'],
                     row['abstract_vector_distance']
                 ),
-                'abstract_vector_similarity': max(
-                    merged_text_results[id]['abstract_vector_similarity'],
-                    row['abstract_vector_similarity']
-                ),
                 'introduction_vector_distance': min(
                     merged_text_results[id]['introduction_vector_distance'],
                     row['introduction_vector_distance']
-                ),
-                'introduction_vector_similarity': max(
-                    merged_text_results[id]['introduction_vector_similarity'],
-                    row['introduction_vector_similarity']
                 ),
             }
 
