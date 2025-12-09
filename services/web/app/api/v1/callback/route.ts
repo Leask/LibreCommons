@@ -9,7 +9,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   console.log('NEXT_PUBLIC_BASE_URL:', envPublicBase)
   const publicBase = envPublicBase.trim()
   const apiBaseUrl = (process.env.SEARCH_API_URL ?? 'http://localhost:8081').trim()
+  console.log('SEARCH_API_URL:', apiBaseUrl)
   const targetUrl = new URL(api.auth.callback(), apiBaseUrl)
+  console.log('targetUrl:', targetUrl)
   targetUrl.search = incomingUrl.search
 
   try {
