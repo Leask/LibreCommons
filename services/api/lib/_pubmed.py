@@ -165,7 +165,7 @@ def template_vector_search_pubmed_abstract(
         date_range_end_precision=date_range_end_precision,
     )
     sql = f"""SELECT emb.article_id AS id,
-        (emb.vector <-> %s::vector) AS abstract_vector_distance,
+        (emb.vector <-> %s::vector) AS abstract_vector_distance
         FROM {table_name} AS emb
         JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
@@ -197,7 +197,7 @@ def template_vector_search_pubmed_introduction(
         date_range_end_precision=date_range_end_precision,
     )
     sql = f"""SELECT emb.article_id AS id,
-        (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance,
+        (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance
         FROM {table_name} AS emb
         JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
