@@ -69,7 +69,7 @@ services:
     expose:
       - "3000"
     env_file:
-      - .env
+      - .env.frontend
     restart: unless-stopped
 
 networks:
