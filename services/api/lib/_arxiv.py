@@ -666,7 +666,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
     tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
-    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]))) \
+    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]), query=True)) \
         if tp_resp["sentences"] else None
     tasks_to_run = []
     search_filter_args = {
