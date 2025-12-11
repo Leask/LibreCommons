@@ -14,6 +14,17 @@ import { extractMarkdownText, setMidHashInUrl } from '../lib'
 import { api } from '@/lib/api'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 
+function toLocalTimeString(createdAt?: string): string {
+  if (!createdAt) return ''
+  let s = createdAt.trim()
+  if (!s) return ''
+  s = s.replace(/\.(\d{3})\d+$/, '.$1')
+  const hasTz = /[Zz]|[+-]\d{2}:\d{2}$/.test(s)
+  const d = new Date(hasTz ? s : s + 'Z')
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString()
+}
+
 /**
  * PaperBlockContext
  * Carries paper hash and whether authors expansion is enabled for the current list block (UL).
@@ -57,6 +68,23 @@ function ListItemRenderer({ children, ...props }: ComponentPropsWithoutRef<'li'>
   const text = extractMarkdownText(children)
   const idMatch = text.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
   const identifierInLi = idMatch ? idMatch[2] : null
+
+  const isPublishDateLine = /^\s*Publish\s*Date:\s*/i.test(text)
+  if (isPublishDateLine) {
+    const rest = text.replace(/^\s*Publish\s*Date:\s*/i, '')
+    const m = rest.match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/) as RegExpMatchArray | null
+    if (m) {
+      const year = m[1]
+      const month = m[2]
+      const day = m[3]
+      let formatted = year
+      if (month && month !== '00') formatted += `-${month}`
+      if (day && day !== '00' && month && month !== '00') formatted += `-${day}`
+      const tail = rest.slice(m[0].length)
+      return <li { ...props }>Publish Date: { formatted }{ tail ? ` ${tail}` : '' }</li>
+    }
+    return <li { ...props }>{ children }</li>
+  }
 
   if (identifierInLi && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifierInLi)) {
     const hash = identifierInLi.split(':')[2]
@@ -334,7 +362,7 @@ export const MessageList = observer(({
                   onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
                   title="Copy link to this message"
                 >
-                  { new Date().toLocaleTimeString() }
+                  { toLocalTimeString(m.created_at) }
                 </div>
               </div>
             </div>
