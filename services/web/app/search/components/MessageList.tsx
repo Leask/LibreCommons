@@ -14,6 +14,17 @@ import { extractMarkdownText, setMidHashInUrl } from '../lib'
 import { api } from '@/lib/api'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 
+function toLocalTimeString(createdAt?: string): string {
+  if (!createdAt) return ''
+  let s = createdAt.trim()
+  if (!s) return ''
+  s = s.replace(/\.(\d{3})\d+$/, '.$1')
+  const hasTz = /[Zz]|[+-]\d{2}:\d{2}$/.test(s)
+  const d = new Date(hasTz ? s : s + 'Z')
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString()
+}
+
 /**
  * PaperBlockContext
  * Carries paper hash and whether authors expansion is enabled for the current list block (UL).
@@ -334,7 +345,7 @@ export const MessageList = observer(({
                   onClick={ () => { setMidHashInUrl(String(messageNumber)) } }
                   title="Copy link to this message"
                 >
-                  { new Date().toLocaleTimeString() }
+                  { toLocalTimeString(m.created_at) }
                 </div>
               </div>
             </div>

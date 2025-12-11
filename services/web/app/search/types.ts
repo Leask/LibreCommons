@@ -21,6 +21,7 @@ export type ChatMessage = {
   content: string
   agent?: AgentKind
   kind?: 'loginPrompt'
+  created_at?: string
 }
 
 /**

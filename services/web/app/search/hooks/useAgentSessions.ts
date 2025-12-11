@@ -123,7 +123,7 @@ export function useAgentSessions(params: {
       } else {
         const data = (await resp.json()) as {
           session?: (Record<string, unknown> & { session_id?: string; topic?: string })
-          history?: Array<{ user_message?: string; agent_message?: string }>
+          history?: Array<{ user_message?: string; agent_message?: string; created_at?: string }>
         }
         if (lastLoadedSessionRef.current !== sessionId) {
           nextFetchState = 'idle'
@@ -135,8 +135,9 @@ export function useAgentSessions(params: {
         for (const h of history) {
           const u = (h.user_message || '').trim()
           const a = (h.agent_message || '').trim()
-          if (u) restored.push({ id: createId(), role: 'user', content: u })
-          if (a) restored.push({ id: createId(), role: 'assistant', content: a, agent: sessionAgent })
+          const createdAt = h.created_at
+          if (u) restored.push({ id: createId(), role: 'user', content: u, created_at: createdAt })
+          if (a) restored.push({ id: createId(), role: 'assistant', content: a, agent: sessionAgent, created_at: createdAt })
         }
         const topicFromResponse = typeof data.session?.topic === 'string' && data.session.topic
           ? data.session.topic
@@ -230,4 +231,3 @@ export function useAgentSessions(params: {
 
   return { addOrUpdateSession, loadSession, selectSession, deleteSession }
 }
-

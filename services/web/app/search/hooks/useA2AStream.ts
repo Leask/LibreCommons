@@ -59,7 +59,7 @@ export function useA2AStream(params: {
       try { window.history.replaceState(null, '', url.pathname + url.search) } catch {}
     }
 
-    const userMsg: ChatMessage = { id: createId(), role: 'user', content: text }
+    const userMsg: ChatMessage = { id: createId(), role: 'user', content: text, created_at: new Date().toISOString() }
     runInAction(() => {
       store.historyLoading = false
       store.messages.push(userMsg)
@@ -94,6 +94,7 @@ export function useA2AStream(params: {
       role: 'assistant',
       content: 'Processing...',
       agent: activeAgent,
+      created_at: new Date().toISOString(),
     }
     const assistantMsgId = assistantMsg.id
     let assistantIndex = -1
