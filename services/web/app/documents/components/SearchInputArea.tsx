@@ -57,7 +57,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     }
   }, [isInputFocused, textareaRef])
 
-  const outerClass = 'sticky bottom-0 z-50 pb-4 px-4'
+  const outerClass = 'fixed left-0 right-0 bottom-0 z-50 pb-4 px-4'
   const collapsedWidth = 'max-w-sm'
   const expandedWidth = 'sm:max-w-lg max-w-sm'
   const widthClass = `mx-auto w-full ${isInputFocused ? expandedWidth : collapsedWidth}`

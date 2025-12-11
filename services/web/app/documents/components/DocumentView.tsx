@@ -98,7 +98,7 @@ export default function DocumentView({
 
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <div className="sticky top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
         <div className="w-full container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
           <div className="w-full order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
@@ -138,7 +138,7 @@ export default function DocumentView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-l-md w-24 justify-center ${showPdf ? 'text-muted-foreground' : 'text-background'} hover:bg-transparent hover:text-muted-foreground`}
+                  className={`relative z-10 rounded-none rounded-l-md w-20 sm:w-24 justify-center ${showPdf ? 'text-muted-foreground' : 'text-background'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => setShowPdf(false)}
                 >
                   Markdown
@@ -146,7 +146,7 @@ export default function DocumentView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`relative z-10 rounded-none rounded-r-md w-24 justify-center ${showPdf ? 'text-background' : 'text-muted-foreground'} hover:bg-transparent hover:text-muted-foreground`}
+                  className={`relative z-10 rounded-none rounded-r-md w-20 sm:w-24 justify-center ${showPdf ? 'text-background' : 'text-muted-foreground'} hover:bg-transparent hover:text-muted-foreground`}
                   onClick={() => { setPdfError(null); setShowPdf(true); }}
                 >
                   PDF
@@ -167,7 +167,7 @@ export default function DocumentView({
           </div>
         </div>
       </div>
-      <div className="fixed top-0 h-[90px] sm:h-[56px] z-30 w-full border-b bg-background" />
+      <div className="fixed top-0 left-0 right-0 h-[90px] sm:h-[56px] z-30 border-b bg-background" />
       <div className="relative z-40 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background border-b px-4 pb-3 shadow-sm">
         <div className="container mx-auto pl-8">
           {authors.length > 0 && (
@@ -200,7 +200,7 @@ export default function DocumentView({
           )}
         </div>
       </div>
-      <div className="flex-1 container mx-auto p-4 pb-20">
+      <div className="flex-1 container mx-auto p-4 pb-60">
         {canRenderPdf && pdfUrl ? (
           <PdfViewer
             url={pdfUrl}
@@ -212,7 +212,7 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : processedMarkdown ? (
-          <div className="prose prose-sm w-full max-w-[1000px] mx-auto bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
+          <div className="w-full max-w-[1000px] mx-auto break-words prose prose-sm bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
             <ReactMarkdown
               remarkPlugins={[remarkMath, remarkGfm]}
               rehypePlugins={[
