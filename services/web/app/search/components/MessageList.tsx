@@ -69,6 +69,23 @@ function ListItemRenderer({ children, ...props }: ComponentPropsWithoutRef<'li'>
   const idMatch = text.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
   const identifierInLi = idMatch ? idMatch[2] : null
 
+  const isPublishDateLine = /^\s*Publish\s*Date:\s*/i.test(text)
+  if (isPublishDateLine) {
+    const rest = text.replace(/^\s*Publish\s*Date:\s*/i, '')
+    const m = rest.match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/) as RegExpMatchArray | null
+    if (m) {
+      const year = m[1]
+      const month = m[2]
+      const day = m[3]
+      let formatted = year
+      if (month && month !== '00') formatted += `-${month}`
+      if (day && day !== '00' && month && month !== '00') formatted += `-${day}`
+      const tail = rest.slice(m[0].length)
+      return <li { ...props }>Publish Date: { formatted }{ tail ? ` ${tail}` : '' }</li>
+    }
+    return <li { ...props }>{ children }</li>
+  }
+
   if (identifierInLi && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifierInLi)) {
     const hash = identifierInLi.split(':')[2]
     return (
