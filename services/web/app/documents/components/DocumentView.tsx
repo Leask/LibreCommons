@@ -100,8 +100,8 @@ export default function DocumentView({
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <div className="sticky top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
-        <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
-          <div className="order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
+        <div className="w-full container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+          <div className="w-full order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
             <div className='absolute top-1/2 -translate-y-1/2 -left-4'>
               <Button asChild variant="outline" size="sm">
                 <Link href="/">
