@@ -461,15 +461,6 @@ html[data-app-theme="sage"] .theme-hero-stripes {
   }
 }
 
-@layer components {
-  .prose :where(table) {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-}
-
 @layer base {
   * {
     @apply border-border;

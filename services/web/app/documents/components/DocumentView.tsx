@@ -96,10 +96,9 @@ export default function DocumentView({
   const pubDate = paper.pub_date;
   const hasValidPubDate = typeof pubDate === 'string' && pubDate.trim().length > 0 && !/^0{4}-0{2}-0{2}$/.test(pubDate) && !isNaN(Date.parse(pubDate));
 
-
   return (
     <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
+      <div className="fixed top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
         <div className="w-full container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
           <div className="w-full order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
             <div className='absolute top-1/2 -translate-y-1/2 -left-4'>
@@ -168,7 +167,7 @@ export default function DocumentView({
         </div>
       </div>
       <div className="fixed top-0 left-0 right-0 h-[90px] sm:h-[56px] z-30 border-b bg-background" />
-      <div className="relative z-40 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background border-b px-4 pb-3 shadow-sm">
+      <div className="pt-[90px] sm:pt-[56px] relative z-40 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background border-b px-4 pb-3 shadow-sm">
         <div className="container mx-auto pl-8">
           {authors.length > 0 && (
             <p className="text-sm text-muted-foreground truncate" title={authors.join(', ')}>
@@ -200,7 +199,7 @@ export default function DocumentView({
           )}
         </div>
       </div>
-      <div className="flex-1 container mx-auto p-4 pb-60">
+      <div className="container mx-auto p-4 pb-60">
         {canRenderPdf && pdfUrl ? (
           <PdfViewer
             url={pdfUrl}
@@ -219,6 +218,22 @@ export default function DocumentView({
                 rehypeRaw,
                 rehypeKatex,
               ]}
+              components={{
+                table: ({ node, ...props }) => (
+                  <div 
+                    className="my-4 overflow-x-auto rounded-sm border border-gray-200"
+                  >
+                    <table className="w-full table-fixed divide-y divide-gray-300" {...props} />
+                  </div>
+                ),
+                thead: ({ node, ...props }) => <thead className="" {...props} />,
+                th: ({ node, ...props }) => (
+                  <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words" {...props} />
+                ),
+                td: ({ node, ...props }) => (
+                  <td className="px-3 py-4 text-sm text-gray-500 break-words" {...props} />
+                ),
+              }}
             >
               {processedMarkdown}
             </ReactMarkdown>
