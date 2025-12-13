@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import type { Components } from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
@@ -17,6 +18,40 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 
 // Dynamically import PdfViewer to disable SSR for it
 const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false });
+
+const remarkPluginsConst = [remarkMath, remarkGfm];
+const rehypePluginsConst = [rehypeRaw, rehypeKatex];
+const markdownComponentsConst: Components = {
+  table: ({ node, ...props }) => (
+    <div 
+      className="my-4 overflow-x-auto rounded-sm border border-gray-200"
+    >
+      <table className="w-full table-fixed md:table-auto divide-y divide-gray-300" {...props} />
+    </div>
+  ),
+  thead: ({ node, ...props }) => <thead className="" {...props} />,
+  th: ({ node, ...props }) => (
+    <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words" {...props} />
+  ),
+  td: ({ node, ...props }) => (
+    <td className="px-3 py-4 text-sm text-gray-500 break-words" {...props} />
+  ),
+};
+
+const MarkdownRenderer = React.memo(
+  function MarkdownRenderer({ content }: { content: string }) {
+    return (
+      <ReactMarkdown
+        remarkPlugins={remarkPluginsConst}
+        rehypePlugins={rehypePluginsConst}
+        components={markdownComponentsConst}
+      >
+        {content}
+      </ReactMarkdown>
+    );
+  },
+  (prev, next) => prev.content === next.content
+);
 
 type PaperMeta = {
   paper?: {
@@ -86,9 +121,13 @@ export default function DocumentView({
 
   const canRenderPdf = showPdf && pdfUrl && !pdfError;
 
-  const processedMarkdown = markdown ? markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner: string) => {
-    return `$$\n${(inner as string).trim()}\n$$`;
-  }) : markdown;
+  const processedMarkdown = React.useMemo(() => {
+    return markdown
+      ? markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner: string) => {
+          return `$$\n${(inner as string).trim()}\n$$`;
+        })
+      : markdown;
+  }, [markdown]);
 
 
   const categories = Array.isArray(paper.categories) ? paper.categories : [];
@@ -211,32 +250,8 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : processedMarkdown ? (
-          <div className="w-full max-w-[1000px] mx-auto break-words prose prose-sm bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm">
-            <ReactMarkdown
-              remarkPlugins={[remarkMath, remarkGfm]}
-              rehypePlugins={[
-                rehypeRaw,
-                rehypeKatex,
-              ]}
-              components={{
-                table: ({ node, ...props }) => (
-                  <div 
-                    className="my-4 overflow-x-auto rounded-sm border border-gray-200"
-                  >
-                    <table className="w-full table-fixed md:table-auto divide-y divide-gray-300" {...props} />
-                  </div>
-                ),
-                thead: ({ node, ...props }) => <thead className="" {...props} />,
-                th: ({ node, ...props }) => (
-                  <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words" {...props} />
-                ),
-                td: ({ node, ...props }) => (
-                  <td className="px-3 py-4 text-sm text-gray-500 break-words" {...props} />
-                ),
-              }}
-            >
-              {processedMarkdown}
-            </ReactMarkdown>
+          <div className="w-full max-w-[1000px] mx-auto break-words prose prose-sm bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm [content-visibility:auto] [contain-intrinsic-size:50px]">
+            <MarkdownRenderer content={processedMarkdown} />
           </div>
         ) : (
           <div className="text-muted-foreground dark:text-white/70 text-sm">
