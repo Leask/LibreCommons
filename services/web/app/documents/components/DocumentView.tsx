@@ -228,10 +228,10 @@ export default function DocumentView({
                 ),
                 thead: ({ node, ...props }) => <thead className="" {...props} />,
                 th: ({ node, ...props }) => (
-                  <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words md:whitespace-nowrap" {...props} />
+                  <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words" {...props} />
                 ),
                 td: ({ node, ...props }) => (
-                  <td className="px-3 py-4 text-sm text-gray-500 break-words md:whitespace-nowrap" {...props} />
+                  <td className="px-3 py-4 text-sm text-gray-500 break-words" {...props} />
                 ),
               }}
             >
