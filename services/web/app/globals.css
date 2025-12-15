@@ -435,6 +435,13 @@ html[data-app-theme="sage"] .theme-hero-stripes {
   }
 }
 
+/* Ensure KaTeX MathML accessibility layer does not affect layout */
+.katex .katex-mathml {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
 @layer utilities {
   .scrollbar-custom {
     scrollbar-width: thin;
