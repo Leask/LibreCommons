@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, Children, createContext, useContext, type ComponentPropsWithoutRef } from 'react'
+import { useCallback, useState, Children, createContext, useContext, memo, type ComponentPropsWithoutRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
@@ -13,6 +13,9 @@ import type { ChatMessage, AgentKind } from '../types'
 import { extractMarkdownText, setMidHashInUrl } from '../lib'
 import { api } from '@/lib/api'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+
+const remarkPluginsConst = [remarkMath, remarkGfm]
+const rehypePluginsConst = [rehypeRaw, rehypeKatex]
 
 function toLocalTimeString(createdAt?: string): string {
   if (!createdAt) return ''
@@ -149,6 +152,117 @@ const agentDisplayMeta: Record<AgentKind, { label: string; Icon: LucideIcon }> =
   iic: { label: 'Research Agent', Icon: FileText },
 }
 
+const AssistantMarkdown = memo(
+  function AssistantMarkdown({
+    content,
+    onAppendToInput,
+  }: {
+    content: string
+    onAppendToInput?: (text: string) => void
+  }) {
+    const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
+      const cleaned = raw
+        .replace(/Change topic to:[^\n\r]*/gi, '')
+        .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
+        .trim()
+      const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
+      const identifier = idMatch ? idMatch[2] : null
+      if (identifier && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifier)) {
+        const hash = identifier.split(':')[2]
+        return (
+          <div>
+            <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+          </div>
+        )
+      }
+
+      if (!cleaned) return null
+      return <p { ...props }>{ cleaned }</p>
+    }, [])
+
+    return (
+      <ReactMarkdown
+        remarkPlugins={remarkPluginsConst}
+        rehypePlugins={rehypePluginsConst}
+        components={ {
+          ul: (props) => <UlWithPaperContext { ...props } />,
+          h2: ({ children, ...props }) => {
+            const arr = Children.toArray(children)
+            const anchor = arr.find((child) => {
+              return typeof child === 'object' && child !== null && (child as any).type?.name === 'a'
+            }) as any
+            const anchorText = extractMarkdownText(anchor?.props?.children ?? [])
+            const href = anchor?.props?.href as string | undefined
+            const linkMarkdown = href && anchorText ? `[${anchorText}](${href})` : null
+            return (
+              <h2 { ...props }>
+                { children }
+                { linkMarkdown && onAppendToInput ? (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={ () => { onAppendToInput(linkMarkdown + '\n') } }
+                          className="ml-2 inline-flex items-center justify-center rounded-md p-1"
+                        >
+                          <MessageSquarePlus className="h-4 w-4" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent className="bg-white text-black">
+                        Add to Chat
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : null }
+              </h2>
+            )
+          },
+          a: ({ href, children, className, ...props }) => (
+            <a
+              href={ href }
+              target="_blank"
+              rel="noopener noreferrer"
+              className={ `${className ? className + ' ' : ''}text-brand-accent hover:underline` }
+              { ...props }
+            >
+              { children }
+            </a>
+          ),
+          p: ({ children, ...props }) => {
+            const raw = extractMarkdownText(children)
+            return renderParagraph(raw, props)
+          },
+          li: (props) => <ListItemRenderer { ...props } />,
+        } }
+      >
+        { content }
+      </ReactMarkdown>
+    )
+  },
+  (prev, next) =>
+    prev.content === next.content &&
+    prev.onAppendToInput === next.onAppendToInput,
+)
+
+const UserMarkdown = memo(
+  function UserMarkdown({
+    content,
+  }: {
+    content: string
+  }) {
+    return (
+      <ReactMarkdown
+        remarkPlugins={remarkPluginsConst}
+        rehypePlugins={rehypePluginsConst}
+      >
+        { content }
+      </ReactMarkdown>
+    )
+  },
+  (prev, next) => prev.content === next.content,
+)
+
 export const MessageList = observer(({
   messages,
   isLoading = false,
@@ -160,26 +274,6 @@ export const MessageList = observer(({
   defaultAgent?: AgentKind,
   onAppendToInput?: (text: string) => void,
 }) => {
-  const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
-    const cleaned = raw
-      .replace(/Change topic to:[^\n\r]*/gi, '')
-      .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
-      .trim()
-    const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
-    const identifier = idMatch ? idMatch[2] : null
-    if (identifier && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifier)) {
-      const hash = identifier.split(':')[2]
-      return (
-        <div>
-          <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-        </div>
-      )
-    }
-
-    if (!cleaned) return null
-    return <p { ...props }>{ cleaned }</p>
-  }, [])
-
   const showLoadingSkeleton = isLoading && messages.length === 0
   const showLoadingBanner = isLoading && messages.length > 0
 
@@ -257,76 +351,11 @@ export const MessageList = observer(({
                 )
                 : (
                   <div className="break-all prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkMath, remarkGfm]}
-                      rehypePlugins={[
-                        rehypeRaw,
-                        rehypeKatex,
-                      ]}
-                      components={ {
-                        ul: (props) => <UlWithPaperContext { ...props } />,
-                        h2: ({ children, ...props }) => {
-                          const arr = Children.toArray(children)
-                          const anchor = arr.find((child) => {
-                            return typeof child === 'object' && child !== null && (child as any).type?.name === 'a'
-                          }) as any
-                          const anchorText = extractMarkdownText(anchor?.props?.children ?? [])
-                          const href = anchor?.props?.href as string | undefined
-                          const linkMarkdown = href && anchorText ? `[${anchorText}](${href})` : null
-                          return (
-                            <h2 { ...props }>
-                              { children }
-                              { linkMarkdown && onAppendToInput ? (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <button
-                                        type="button"
-                                        onClick={ () => { onAppendToInput(linkMarkdown + '\n') } }
-                                        className="ml-2 inline-flex items-center justify-center rounded-md p-1"
-                                      >
-                                        <MessageSquarePlus className="h-4 w-4" />
-                                      </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent className="bg-white text-black">
-                                      Add to Chat
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              ) : null }
-                            </h2>
-                          )
-                        },
-                        a: ({ href, children, className, ...props }) => (
-                          <a
-                            href={ href }
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={ `${className ? className + ' ' : ''}text-brand-accent hover:underline` }
-                            { ...props }
-                          >
-                            { children }
-                          </a>
-                        ),
-                        p: ({ children, ...props }) => {
-                          const raw = extractMarkdownText(children)
-                          return renderParagraph(raw, props)
-                        },
-                        li: (props) => <ListItemRenderer { ...props } />,
-                      } }
-                    >
-                      { m.content }
-                    </ReactMarkdown>
+                    <AssistantMarkdown content={ m.content } onAppendToInput={ onAppendToInput } />
                   </div>
                 )
               : <div className="break-all prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkMath, remarkGfm]}
-                    rehypePlugins={[
-                      rehypeRaw,
-                      rehypeKatex,
-                    ]}
-                  >{ m.content }</ReactMarkdown>
+                  <UserMarkdown content={ m.content } />
                 </div>
 
           const alignmentClass = isUser ? 'self-end text-right' : 'self-start text-left'
