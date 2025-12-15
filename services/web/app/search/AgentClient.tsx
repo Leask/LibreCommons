@@ -430,6 +430,11 @@ export default observer(({
     )
   }
 
+  const appendToInput = useCallback((text: string) => {
+    runInAction(() => { store.input = `${store.input}${text}` })
+    textareaRef.current?.focus()
+  }, [store, textareaRef])
+
   return (
     <>
       <Sidebar className={`border-r border-border/60 text-default-base ${isSageTheme ? 'bg-brand-surface-primary' : 'bg-card'}`}>
@@ -549,9 +554,9 @@ export default observer(({
               titleInputRef={titleInputRef}
               titleInputSizerRef={titleInputSizerRef}
             />
-            <div className="flex flex-1 h-[calc(100%-64px)] flex-col">
+            <div className="flex h-[calc(100%-64px)] flex-col">
               <Conversation
-                className="px-4 py-6 scrollbar-custom"
+                className="flex-1 px-4 py-6 scrollbar-custom"
                 contextRef={ conversationContextRef }
               >
                 <ConversationContent className="mx-auto w-full max-w-4xl">
@@ -566,10 +571,7 @@ export default observer(({
                       messages={ store.messages }
                       isLoading={ store.historyLoading }
                       defaultAgent={ activeSessionAgent }
-                      onAppendToInput={ (text) => {
-                        runInAction(() => { store.input = `${store.input}${text}` })
-                        textareaRef.current?.focus()
-                      } }
+                      onAppendToInput={ appendToInput }
                     />
                   ) }
                 </ConversationContent>
