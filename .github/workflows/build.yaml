@@ -21,14 +21,11 @@ jobs:
       matrix:
         include:
           - name: frontend
-            image: ii-commons-frontend-server
-            context: ./examples/demosite_arxiv
+            image: ii-commons-frontend
+            context: ./services/web
           - name: backend
-            image: ii-commons-api-server
-            context: ./examples/api_server
-          - name: model
-            image: ii-commons-model-server
-            context: ./examples/model_server
+            image: ii-commons-api
+            context: ./services/api
 
     steps:
       - name: Checkout

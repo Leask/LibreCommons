@@ -657,7 +657,7 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     if not resp:
         raise Exception("Error analyzing document.")
     # Compute embedding for the keyword/query
-    query_vectors = await text_encode([topic_or_keyword])
+    query_vectors = await text_encode([topic_or_keyword], query=True)
     if not query_vectors or len(query_vectors) == 0:
         raise Exception("Error querying document.")
     query_vector = query_vectors[0]

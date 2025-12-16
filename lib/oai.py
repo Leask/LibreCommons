@@ -335,6 +335,12 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     # --- harvesting core ------------------------------------------------
 
     def build_oai_params(self, task: HarvestTask) -> dict:
+        if task.resumption_token:
+            return {
+                'verb': 'ListRecords',
+                'resumptionToken': task.resumption_token,
+            }
+
         day = task.harvest_date.isoformat()
         params = {
             'verb': 'ListRecords',
@@ -343,8 +349,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         }
         if self.metadata_prefix:
             params['metadataPrefix'] = self.metadata_prefix
-        if task.resumption_token:
-            params['resumptionToken'] = task.resumption_token
         return params
 
     def fetch_oai_response(self, task: HarvestTask) -> str:
