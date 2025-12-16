@@ -13,7 +13,7 @@ from google.genai import types
 from typing import Callable, Optional, Dict  # Dict is in use
 
 # MODEL_GEMINI = "gemini-2.5-flash"
-MODEL_GEMINI = "skyhawk"
+MODEL_GEMINI = "fiercefalcon"
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 
