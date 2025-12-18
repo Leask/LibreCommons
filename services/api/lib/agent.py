@@ -1,8 +1,10 @@
 import asyncio
 import concurrent.futures
 import functools
-import inspect
 import os
+import re
+import json
+import inspect
 import traceback
 import uuid
 
@@ -13,6 +15,7 @@ from google.genai import types
 from typing import Callable, Optional, Dict  # Dict is in use
 
 MODEL_GEMINI = os.environ.get("MODEL_GEMINI", "gemini-3-flash-preview")
+DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
 
@@ -250,127 +253,130 @@ def send(
     # Map tools for manual execution
     tool_map = {t.__name__: t for t in tools}
 
-    config_params = {
+    config = types.GenerateContentConfig(
         **DEFAULT_SAMPLING,
-        "tools": tools if tools else None,
-    }
-
-    # If tools provided, use functional calling mode 'AUTO' to let model decide
-    if tools:
-        config_params["tool_config"] = types.ToolConfig(
-            function_calling_config=types.FunctionCallingConfig(mode="AUTO")
-        )
-
-    if system_instruction:
-        config_params["system_instruction"] = system_instruction
-
-    config = types.GenerateContentConfig(**config_params)
+        tools=tools if tools else None,
+        tool_config=types.ToolConfig(
+            function_calling_config=types.FunctionCallingConfig(
+                mode="AUTO",
+            )
+        ) if tools else None,
+        system_instruction=system_instruction,
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)
+    )
 
     # 5. Process streaming response with manual loop for tool calls
     response_text = ""
     session_tokens_usage = 0
 
-    # We loop to handle multiple turns of tool calling if needed
-    while True:
-        thinking_open = False
-        usage_metadata = None
-        line_buffer = ""
-        function_calls_this_turn = []
-
-        try:
+    try:
+        iturn = 0
+        while True:
+            iturn += 1
+            thinking_open = False
+            usage_metadata = None
+            line_buffer = ""
             current_turn_parts = []
+            function_calls_this_turn = []
+
+            if DEBUG:
+                print(f"\n[Agent send] Iteration {iturn}, contents turns: {len(contents)}")
+                for i, c in enumerate(contents):
+                    p_types = [list(p.model_fields_set)[0] if p.model_fields_set else "empty" for p in c.parts]
+                    print(f"  Turn {i}: {c.role}, parts: {p_types}")
+
             for chunk in _client.models.generate_content_stream(
-                model=MODEL_GEMINI, contents=contents, config=config
+                model=MODEL_GEMINI,
+                contents=contents,
+                config=config,
             ):
                 usage = getattr(chunk, "usage_metadata", None)
                 if usage is not None:
                     usage_metadata = usage
 
-                # Check for candidates and parts
                 cands = getattr(chunk, 'candidates', None)
                 if isinstance(cands, list) and cands:
                     for cand in cands:
                         content = getattr(cand, 'content', None)
-                        parts = getattr(content, 'parts', None) if content is not None else None
+                        parts = getattr(content, 'parts', None)
+                        if not parts:
+                            continue
 
-                        if isinstance(parts, list) and parts:
-                            for p in parts:
-                                # Preserve ALL parts for history (important for thought signatures)
-                                current_turn_parts.append(p)
+                        for p in parts:
+                            current_turn_parts.append(p)
 
-                                # Handle Text
-                                p_text = getattr(p, 'text', None)
-                                p_thought = getattr(p, 'thought', False)
+                            p_text = getattr(p, 'text', None)
 
-                                # Handle Function Calls
-                                p_fn_call = getattr(p, 'function_call', None)
-                                if p_fn_call:
-                                    function_calls_this_turn.append(p_fn_call)
-                                    continue
+                            p_thought = getattr(p, 'thought', False)
+                            p_fn_call = getattr(p, 'function_call', None)
 
-                                if not p_text:
-                                    continue
+                            if p_fn_call:
+                                function_calls_this_turn.append(p_fn_call)
+                                continue
 
-                                if yield_thinking and p_thought and not thinking_open:
-                                    yield "\n<think>\n"
-                                    thinking_open = True
-                                elif not p_thought:
-                                    if yield_thinking and thinking_open:
-                                        yield "\n</think>\n\n"
-                                        thinking_open = False
-                                    response_text += p_text
-                                    line_buffer += p_text
-                                    while True:
-                                        newline_index = line_buffer.find("\n")
-                                        if newline_index == -1:
-                                            break
-                                        yield template_expender(line_buffer[:newline_index + 1]) \
-                                            if template_expender else line_buffer[:newline_index + 1]
-                                        line_buffer = line_buffer[newline_index + 1:]
-                                    # break # Don't break here, might have more parts? Actually, standard stream usually one part per chunk or so.
+                            if not p_text:
+                                continue
 
-                                if p_thought:
+                            if p_thought:
+                                if yield_thinking:
+                                    if not thinking_open:
+                                        yield "\n<think>\n"
+                                        thinking_open = True
                                     yield p_text
-                                    # break
+                                continue
+
+                            if thinking_open:
+                                yield "\n</think>\n\n"
+                                thinking_open = False
+
+                            response_text += p_text
+                            line_buffer += p_text
+
+                            # Stream responsiveness: yield on newline
+                            if "\n" in line_buffer:
+                                while True:
+                                    newline_index = line_buffer.find("\n")
+                                    if newline_index == -1:
+                                        break
+                                    to_yield = line_buffer[:newline_index + 1]
+                                    yield template_expender(to_yield) if template_expender else to_yield
+                                    line_buffer = line_buffer[newline_index + 1:]
+                            elif len(line_buffer) > 100:
+                                # Stream long lines cautiously
+                                if "MARKDOWN:" not in line_buffer[-20:]:
+                                    yield template_expender(line_buffer) if template_expender else line_buffer
+                                    line_buffer = ""
+
+            # End of stream iteration
+            if thinking_open:
+                yield "\n</think>\n\n"
+                thinking_open = False
 
             if line_buffer:
                 yield template_expender(line_buffer) if template_expender else line_buffer
+                line_buffer = ""
+
+            if DEBUG:
+                print(f"[Agent send] Turn {iturn} finished. Parts: {len(current_turn_parts)}, FCs: {len(function_calls_this_turn)}")
 
             if usage_metadata:
                 session_tokens_usage = usage_metadata.total_token_count
 
-            # If we collected function calls, we need to execute them and recurse
             if function_calls_this_turn:
-                # 1. Add the model's response (with ALL parts) to history
+                # 1. Add model's FC turn to history
                 contents.append(types.Content(role="model", parts=current_turn_parts))
 
                 # 2. Execute tools and build responses
                 fn_response_parts = []
-
-                if yield_tools:
+                if yield_tools and DEBUG:
                      yield "\n<tools>\n"
 
                 for fc in function_calls_this_turn:
                     fn_name = fc.name
                     fn_args = fc.args
-                    fn_id = getattr(fc, 'id', None) # Get IDs if available (Gemini 3)
+                    fn_id = getattr(fc, 'id', None)
 
-                    # Gemini 3 signature support
-                    # The signature is likely on the FunctionCall object part of the chunk or candidate.
-                    # We might need to inspect where signature lives.
-                    # Based on research, it might be in metadata or top level.
-                    # However, typical SDK usage for `Part` includes it if it was in the response.
-                    # Let's assume `fc` (FunctionCall object) or `p` (Part) holds it.
-                    # As of now, passing `Part` back (implied by contents append) is key.
-                    # But we need to verify if we need to extract it explicitly for the response.
-                    # The requirement says "return signature".
-                    # Usually, if we append the *received* part back to history, we are good.
-                    # But wait, we need to send the *execution result* (FunctionResponse).
-                    # Does FunctionResponse need the signature? No, FunctionResponse needs the ID.
-                    # The *request* containing the FunctionResponse must follow the *response* containing the signature.
-                    # So adding the model's turn to `contents` is the critical step.
-
-                    if yield_tools:
+                    if yield_tools and DEBUG:
                         tools_str = f"ƒ {fn_name}"
                         for arg_key, arg_val in fn_args.items():
                             tools_str += f"\n- {arg_key}: {arg_val}"
@@ -379,18 +385,20 @@ def send(
                     # Execute
                     if fn_name in tool_map:
                         try:
-                            # func = tool_map[fn_name]
-                            # result = func(**fn_args)
-                            # We need to match the signature of the tool function.
-                            # The args are a dict.
-                             result = tool_map[fn_name](**fn_args)
+                            func = tool_map[fn_name]
+                            if inspect.iscoroutinefunction(func):
+                                result = _run_async_in_sync(func(**fn_args))
+                            else:
+                                result = func(**fn_args)
                         except Exception as e:
                             result = f"Error executing tool {fn_name}: {e}"
                             print(f"Tool execution error: {e}")
                     else:
                         result = f"Error: Tool {fn_name} not found."
 
-                    # Build Response Part correctly using types.FunctionResponse to allow ID
+                    if yield_tools and DEBUG:
+                        yield f"= {result}\n"
+
                     fn_response_parts.append(types.Part(
                         function_response=types.FunctionResponse(
                             name=fn_name,
@@ -399,22 +407,19 @@ def send(
                         )
                     ))
 
-                if yield_tools:
+                if yield_tools and DEBUG:
                      yield "</tools>\n"
 
-                # 3. Add function response turn to contents
+                # 3. Add tool response turn to history
                 contents.append(types.Content(role="user", parts=fn_response_parts))
-
-                # 4. Loop continues
                 continue
 
-            # If no function calls, we are done with this turn
+            # No more function calls, exit loop
             break
-
-        except Exception as e:
-            yield f"Error: {str(e)}"
-            traceback.print_exc()
-            break
+    except Exception as e:
+        print(f"Error in send: {e}")
+        print(f"Traceback: {traceback.format_exc()}")
+        yield f"Error in agent: {e}"
 
     if usage_metadata is not None:
         print(
