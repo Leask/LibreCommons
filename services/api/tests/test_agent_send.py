@@ -24,11 +24,11 @@ def test_real_send_with_arxiv():
     import lib.agent
     lib.agent.DEBUG = True
 
-    chunks = list(send(session_id=session_id, message=message, yield_tools=True))
-    full_output = "".join(chunks)
-
-    print("\n--- Full AI Output ---")
-    print(full_output)
+    print("\n--- AI Output (Streaming) ---")
+    full_output = ""
+    for chunk in send(session_id=session_id, message=message, yield_tools=True):
+        print(chunk, end="", flush=True)
+        full_output += chunk
     print("\n--- End of AI Output ---")
 
     # Basic assertions to ensure we got SOME response
@@ -48,11 +48,11 @@ def test_real_send_multi_tool():
     import lib.agent
     lib.agent.DEBUG = True
 
-    chunks = list(send(session_id=session_id, message=message, yield_tools=True))
-    full_output = "".join(chunks)
-
-    print("\n--- Full AI Output ---")
-    print(full_output)
+    print("\n--- AI Output (Streaming) ---")
+    full_output = ""
+    for chunk in send(session_id=session_id, message=message, yield_tools=True):
+        print(chunk, end="", flush=True)
+        full_output += chunk
     print("\n--- End of AI Output ---")
 
     assert "579" in full_output
