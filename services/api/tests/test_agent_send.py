@@ -56,3 +56,26 @@ def test_real_send_multi_tool():
     print("\n--- End of AI Output ---")
 
     assert "579" in full_output
+
+@pytest.mark.skipif(not os.environ.get("GEMINI_API_KEY") and not os.environ.get("GOOGLE_API_KEY"), reason="API key not set")
+def test_real_send_grounding():
+    """Observe flow with Google Search grounding and compare with specialized tools."""
+    session_id = str(uuid.uuid4())
+    # Align prompt with ArXiv test to compare how Google Search handles it
+    message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
+
+    print(f"\n--- Starting Real Grounding Comparison Test (Session: {session_id}) ---")
+
+    import lib.agent
+    lib.agent.DEBUG = True
+
+    print("\n--- AI Output (Streaming) ---")
+    full_output = ""
+    for chunk in send(session_id=session_id, message=message, yield_tools=True):
+        print(chunk, end="", flush=True)
+        full_output += chunk
+    print("\n--- End of AI Output ---")
+
+    # Lowered assertion for comparison: ensure we got a summary
+    assert len(full_output) > 20
+    assert "CUDA" in full_output.upper()

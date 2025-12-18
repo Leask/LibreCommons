@@ -250,12 +250,22 @@ def send(
     # 4. Send message with tools
     _client = get_client(gemini_token)
 
+    # Collect all tools (functions + built-in)
+    all_tools = []
+    if tools:
+        all_tools.extend(tools)
+    else:
+        # Add Google Search grounding by default ONLY if no other tools are provided.
+        # Note: Current Gemini API (v1beta) does NOT support mixing
+        # google_search grounding with custom function declarations.
+        all_tools.append(types.Tool(google_search=types.GoogleSearch()))
+
     # Map tools for manual execution
-    tool_map = {t.__name__: t for t in tools}
+    tool_map = {t.__name__: t for t in tools if hasattr(t, "__name__")}
 
     config = types.GenerateContentConfig(
         **DEFAULT_SAMPLING,
-        tools=tools if tools else None,
+        tools=all_tools,
         tool_config=types.ToolConfig(
             function_calling_config=types.FunctionCallingConfig(
                 mode="AUTO",
