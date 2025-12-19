@@ -250,7 +250,7 @@ export default function DocumentView({
             <p className="break-words">Reason: {error}</p>
           </div>
         ) : processedMarkdown ? (
-          <div className="w-full max-w-[1000px] mx-auto break-words prose prose-sm bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm [content-visibility:auto] [contain-intrinsic-size:50px]">
+          <div className="w-full max-w-[1000px] mx-auto hyphens-auto break-words prose prose-sm bg-white text-black px-4 py-6 sm:px-16 sm:py-24 prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:bg-white prose-pre:text-black prose-pre:border prose-pre:border-input prose-pre:rounded-md prose-pre:shadow-sm [content-visibility:auto] [contain-intrinsic-size:50px]">
             <MarkdownRenderer content={processedMarkdown} />
           </div>
         ) : (
