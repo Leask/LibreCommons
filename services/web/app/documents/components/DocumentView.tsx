@@ -26,15 +26,15 @@ const markdownComponentsConst: Components = {
     <div 
       className="my-4 overflow-x-auto rounded-sm border border-gray-200"
     >
-      <table className="w-full table-fixed md:table-auto divide-y divide-gray-300" {...props} />
+      <table className="w-max divide-y divide-gray-300" {...props} />
     </div>
   ),
   thead: ({ node, ...props }) => <thead className="" {...props} />,
   th: ({ node, ...props }) => (
-    <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 break-words" {...props} />
+    <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 whitespace-nowrap" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-3 py-4 text-sm text-gray-500 break-words" {...props} />
+    <td className="px-3 py-4 text-sm text-gray-500 whitespace-nowrap" {...props} />
   ),
 };
 
