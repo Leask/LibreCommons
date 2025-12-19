@@ -764,9 +764,9 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'abstract': record.abstract,
     }
     if record.created:
-        payload['created'] = record.created.isoformat()
+        payload['created_at'] = record.created.isoformat()
     if record.updated:
-        payload['updated'] = record.updated.isoformat()
+        payload['updated_at'] = record.updated.isoformat()
     pub_ym = infer_pub_date_year_month(record.paper_id)
     if pub_ym is not None:
         payload['pub_date_year_month'] = pub_ym

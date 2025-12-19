@@ -44,7 +44,7 @@ def log_httpie_command(
     # Replace the random test port with the real .env port
     try:
         test_port_str = str(url.split(":", 2)[2].split("/")[0])
-        
+
         # Determine which real port to use based on the URL path
         target_port = REAL_API_PORT
         if "/mcp" in url:
@@ -290,8 +290,13 @@ def pytest_runtest_logreport(report):
     elif report.when == "setup" and report.skipped:
         reason = ""
         if report.longrepr:
-            # Extract the skip reason message
-            reason = f"({report.longrepr.reprcrash.message})"
+            # Extract the skip reason message safely
+            if hasattr(report.longrepr, "reprcrash"):
+                reason = f"({report.longrepr.reprcrash.message})"
+            elif isinstance(report.longrepr, tuple):
+                reason = f"({report.longrepr[2]})"
+            else:
+                reason = f"({str(report.longrepr)})"
         print(f"{report.nodeid} ... SKIPPED {reason}")
 
 
