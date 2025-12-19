@@ -26,7 +26,7 @@ const markdownComponentsConst: Components = {
     <div 
       className="my-4 overflow-x-auto rounded-sm border border-gray-200"
     >
-      <table className="w-max divide-y divide-gray-300" {...props} />
+      <table className="w-full min-w-max divide-y divide-gray-300" {...props} />
     </div>
   ),
   thead: ({ node, ...props }) => <thead className="" {...props} />,
