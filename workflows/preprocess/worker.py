@@ -22,11 +22,11 @@ class PreprocessWorker:
         self.ds = init(self.dataset_name)
 
     def get_unprocessed(self) -> List[dict]:
-        # Fetch items with PDF (origin_storage_id) but no section in ts_arxiv_sections
+        # Fetch items with PDF (origin_storage_id) but no section in ts_arxiv_embed_abstract_srv
         # This matches the logic: if sections are extracted, it's processed (or skipped/failed but handled).
         query = (
             f"SELECT t.* FROM {self.ds.get_table_name()} t "
-            "LEFT JOIN ts_arxiv_sections s ON t.id = s.id "
+            "LEFT JOIN ts_arxiv_embed_abstract_srv s ON t.id = s.id "
             "WHERE t.origin_storage_id IS NOT NULL AND t.origin_storage_id != '' "
             "AND s.id IS NULL "
             "ORDER BY t.id DESC LIMIT %s"

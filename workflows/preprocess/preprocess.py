@@ -19,7 +19,7 @@ async def get_document_ready(document_id: str) -> bool:
 
     # 1. Fetch paper info (Abstract) check
     # If we can't get paper info, we should probably fail early as requested
-    paper_info =  await get_meta_by_id(document_id)
+    paper_info = await get_meta_by_id(document_id)
     if not paper_info:
         raise Exception(f"Could not fetch paper info for {document_id}")
 
@@ -33,63 +33,79 @@ async def get_document_ready(document_id: str) -> bool:
     if not markdown:
         raise Exception(f"Markdown not found for {document_id} during extraction")
 
-
     sections = extract_key_sections(markdown)
     introduction = sections.get('introduction') or ""
     conclusion = sections.get('conclusion') or ""
     print(f"Extracted sections for {document_id}: intro len={len(introduction)}, conc len={len(conclusion)}")
 
     if source == 'arxiv':
-        intro_vector = None
+        # Prepare texts for encoding
+        texts_to_encode = []
+        abstract = paper_info.get('abstract', '') or ""
+
+        # We will map index to type for handling results
+        encode_map = {}
+        idx = 0
+
         if introduction:
-            intro_vector = await text_encode(introduction)
-            if not intro_vector:
-                raise Exception(f"Empty embedding returned for {document_id}")
-            print(f"Generated embedding for introduction of {document_id}")
+            texts_to_encode.append(introduction)
+            encode_map[idx] = 'introduction'
+            idx += 1
 
+        if abstract:
+            texts_to_encode.append(abstract)
+            encode_map[idx] = 'abstract'
+            idx += 1
 
-        # Upsert into ts_arxiv_sections
-        sql_upsert = """
-            INSERT INTO ts_arxiv_sections (id, introduction, conclusion)
-            VALUES (%s, %s, %s)
+        abstract_vector = None
+        intro_vector = None
+
+        if texts_to_encode:
+            vectors = await text_encode(texts_to_encode)
+            if not vectors or len(vectors) != len(texts_to_encode):
+                 raise Exception(f"Failed to encode texts for {document_id}")
+
+            for i, vector in enumerate(vectors):
+                type_ = encode_map.get(i)
+                if type_ == 'introduction':
+                    intro_vector = vector
+                elif type_ == 'abstract':
+                    abstract_vector = vector
+
+        if introduction and not intro_vector:
+            raise Exception(f"Empty embedding returned for introduction of {document_id}")
+
+        if abstract and not abstract_vector:
+            raise Exception(f"Empty embedding returned for abstract of {document_id}")
+
+        # Batch write to DB
+        # 1. Sections
+        # Schema: id, introduction_text
+        sql_upsert_sections = """
+            INSERT INTO ts_arxiv_sections (id, introduction_text)
+            VALUES (%s, %s)
             ON CONFLICT (id) DO UPDATE SET
-                introduction = EXCLUDED.introduction,
-                conclusion = EXCLUDED.conclusion
+                introduction_text = EXCLUDED.introduction_text
         """
-        execute(sql_upsert, (doc_pk, introduction, conclusion))
+        execute(sql_upsert_sections, (doc_pk, introduction))
 
-        # Upsert embedding if it exists
+        # 2. Helper for vector updates
         if intro_vector:
-            sql_upsert_embed = """
+            sql_upsert_intro_embed = """
                 INSERT INTO ts_arxiv_embed_section_text_srv (id, introduction_vector)
                 VALUES (%s, %s)
                 ON CONFLICT (id) DO UPDATE SET
                     introduction_vector = EXCLUDED.introduction_vector
             """
-            execute(sql_upsert_embed, (doc_pk, intro_vector))
+            execute(sql_upsert_intro_embed, (doc_pk, intro_vector))
             print(f"Upserted introduction vector for {document_id}")
 
-        # 4. Handle Abstract Embedding using the already fetched paper_info
-        try:
-            if paper_info:
-                abstract = paper_info.get('abstract', '')
-                if abstract:
-                    abstract_vector = await text_encode(abstract)
-                    if abstract_vector:
-                            sql_upsert_abstract_embed = """
-                            INSERT INTO ts_arxiv_embed_abstract_srv (id, vector)
-                            VALUES (%s, %s)
-                            ON CONFLICT (id) DO UPDATE SET
-                                vector = EXCLUDED.vector
-                        """
-                            execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
-                            print(f"Upserted abstract vector for {document_id}")
-                    else:
-                            print(f"Warning: Empty embedding returned for abstract of {document_id}")
-                else:
-                    print(f"Warning: No abstract found for {document_id}")
-        except Exception as e:
-                print(f"Failed to process abstract embedding for {document_id}: {e}")
-                return True
-
-    return True
+        if abstract_vector:
+            sql_upsert_abstract_embed = """
+                INSERT INTO ts_arxiv_embed_abstract_srv (id, vector)
+                VALUES (%s, %s)
+                ON CONFLICT (id) DO UPDATE SET
+                    vector = EXCLUDED.vector
+            """
+            execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
+            print(f"Upserted abstract vector for {document_id}")
