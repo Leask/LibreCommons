@@ -25,12 +25,13 @@ class ArxivSectionExtractor:
         self.ds = init(self.dataset_name)
 
     def get_unprocessed(self) -> List[dict]:
-        # Fetch items with PDF (origin_storage_id) but no introduction
+        # Fetch items with PDF (origin_storage_id) but no section in ts_arxiv_sections
         query = (
-            f"SELECT * FROM {self.ds.get_table_name()} "
-            "WHERE origin_storage_id IS NOT NULL AND origin_storage_id != '' "
-            "AND introduction IS NULL "
-            "ORDER BY id DESC LIMIT %s"
+            f"SELECT t.* FROM {self.ds.get_table_name()} t "
+            "LEFT JOIN ts_arxiv_sections s ON t.id = s.id "
+            "WHERE t.origin_storage_id IS NOT NULL AND t.origin_storage_id != '' "
+            "AND s.id IS NULL "
+            "ORDER BY t.id DESC LIMIT %s"
         )
         return self.ds.query(query, (self.batch_size,))
 
@@ -105,7 +106,15 @@ class ArxivSectionExtractor:
             if update_data['conclusion'] is None:
                 update_data['conclusion'] = ""
 
-            self.ds.update_by_id(item['id'], update_data)
+            # Insert into separate sections table
+            insert_sql = """
+                INSERT INTO ts_arxiv_sections (id, introduction, conclusion)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (id) DO UPDATE SET
+                    introduction = EXCLUDED.introduction,
+                    conclusion = EXCLUDED.conclusion;
+            """
+            self.ds.query(insert_sql, (item['id'], update_data['introduction'], update_data['conclusion']))
             logger.info(f"Updated paper {paper_id} with sections.")
 
 def run():
