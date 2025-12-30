@@ -577,7 +577,7 @@ async def get_chunks_ready(document_id: str) -> bool:
     # 1% chance to clean up old chunks (older than 3 years)
     if random.random() < 0.01:
         execute_query(
-            "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '3 years'")
+            "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '5 years'")
 
     parse_identifier(document_id)
     # 1. Check if chunks exist

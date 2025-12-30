@@ -12,7 +12,7 @@ from typing import List, Optional, Dict
 from lib.dataset import init
 from lib.s3 import download_file
 from services.api.lib.models import ocr
-from workflows.embedding.extract_sections import extract_key_sections
+from services.api.lib.extract_sections import extract_key_sections
 
 logger = logging.getLogger(__name__)
 
