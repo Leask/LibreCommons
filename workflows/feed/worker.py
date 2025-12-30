@@ -255,11 +255,11 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
             workers.append(MedpubOAIHarvester())
             include_pubmed_tar_fetcher = True
 
-    if include_arxiv_pdf_fetcher:
-        workers.append(ArxivPDFFetcher())
+    # if include_arxiv_pdf_fetcher:
+    #     workers.append(ArxivPDFFetcher())
 
-    if include_pubmed_tar_fetcher:
-        workers.append(PubMedTarFetcher())
+    # if include_pubmed_tar_fetcher:
+    #     workers.append(PubMedTarFetcher())
 
     if not workers:
         raise ValueError('Feed workflow requires at least one supported dataset.')
