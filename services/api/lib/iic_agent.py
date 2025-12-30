@@ -568,14 +568,14 @@ async def get_preview_by_id(identifier: str, refresh: bool = False) -> Optional[
         return 'https://webstatics.ii.inc/OGImage-final.png'
 
 
-async def get_chunks_ready(document_id: str) -> bool:
+async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
     """Ensure document chunks are ready in the database.
 
     1. Check if chunks exist for the document_id.
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
     # 1% chance to clean up old chunks (older than 3 years)
-    if random.random() < 0.01:
+    if random.random() < 0.01 and not dry_run:
         execute_query(
             "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '5 years'")
 
@@ -583,7 +583,7 @@ async def get_chunks_ready(document_id: str) -> bool:
     # 1. Check if chunks exist
     sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
     rows = execute_query(sql_check, (document_id,))
-    if rows:
+    if rows and not dry_run:
         return True
 
     # 2. Fetch markdown
@@ -633,7 +633,11 @@ async def get_chunks_ready(document_id: str) -> bool:
         DO UPDATE SET content = EXCLUDED.content, vector = EXCLUDED.vector, updated_at = NOW()
     """
 
-    execute_query(sql_insert, tuple(values_list))
+    if dry_run:
+        print(f"[DRY RUN] Plan to execute SQL check: {sql_check} with params {(document_id,)}")
+        print(f"[DRY RUN] Plan to execute SQL insert: {sql_insert[:200]}... (truncated) with {len(values_list)} values")
+    else:
+        execute_query(sql_insert, tuple(values_list))
 
     return True
 

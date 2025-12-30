@@ -4,7 +4,7 @@ from services.api.lib.extraction import extract_key_sections
 from services.api.lib.iic_agent import get_chunks_ready, fetch_markdown_by_id_for_analysis, get_meta_by_id
 
 
-async def get_document_ready(document_id: str) -> bool:
+async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     """Ensure document is fully processed: chunks, sections, and embeddings.
 
     1. Call get_chunks_ready to ensure chunks exist.
@@ -24,7 +24,7 @@ async def get_document_ready(document_id: str) -> bool:
         raise Exception(f"Could not fetch paper info for {document_id}")
 
     # 2. Ensure chunks are ready
-    await get_chunks_ready(document_id)
+    await get_chunks_ready(document_id, dry_run=dry_run)
 
     # 3. Extract sections (Introduction/Conclusion)
     # Fetch markdown for extraction (get_chunks_ready might have fetched it, but we need the content)
@@ -87,9 +87,10 @@ async def get_document_ready(document_id: str) -> bool:
             ON CONFLICT (id) DO UPDATE SET
                 introduction_text = EXCLUDED.introduction_text
         """
-        execute(sql_upsert_sections, (doc_pk, introduction))
 
         # 2. Helper for vector updates
+        sql_upsert_intro_embed = None
+        intro_embed_params = None
         if intro_vector:
             sql_upsert_intro_embed = """
                 INSERT INTO ts_arxiv_embed_section_text_srv (id, introduction_vector)
@@ -97,9 +98,10 @@ async def get_document_ready(document_id: str) -> bool:
                 ON CONFLICT (id) DO UPDATE SET
                     introduction_vector = EXCLUDED.introduction_vector
             """
-            execute(sql_upsert_intro_embed, (doc_pk, intro_vector))
-            print(f"Upserted introduction vector for {document_id}")
+            intro_embed_params = (doc_pk, intro_vector)
 
+        sql_upsert_abstract_embed = None
+        abstract_embed_params = None
         if abstract_vector:
             sql_upsert_abstract_embed = """
                 INSERT INTO ts_arxiv_embed_abstract_srv (id, vector)
@@ -107,5 +109,22 @@ async def get_document_ready(document_id: str) -> bool:
                 ON CONFLICT (id) DO UPDATE SET
                     vector = EXCLUDED.vector
             """
-            execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
-            print(f"Upserted abstract vector for {document_id}")
+            abstract_embed_params = (doc_pk, abstract_vector)
+
+        if dry_run:
+            print(f"[DRY RUN] Plan for {document_id}:")
+            print(f"  SQL Sections: {sql_upsert_sections.strip()} params len={(len(introduction),)}")
+            if sql_upsert_intro_embed:
+                print(f"  SQL Intro Embed: {sql_upsert_intro_embed.strip()} vector len={len(intro_vector) if intro_vector else 0}")
+            if sql_upsert_abstract_embed:
+                print(f"  SQL Abstract Embed: {sql_upsert_abstract_embed.strip()} vector len={len(abstract_vector) if abstract_vector else 0}")
+        else:
+            execute(sql_upsert_sections, (doc_pk, introduction))
+            if sql_upsert_intro_embed:
+                execute(sql_upsert_intro_embed, intro_embed_params)
+                print(f"Upserted introduction vector for {document_id}")
+            if sql_upsert_abstract_embed:
+                execute(sql_upsert_abstract_embed, abstract_embed_params)
+                print(f"Upserted abstract vector for {document_id}")
+
+    return True
