@@ -8,6 +8,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 
 @dataclass
 class SectionContent:
+    abstract: Optional[str] = None
     introduction: Optional[str] = None
     conclusion: Optional[str] = None
     # Add other sections here if needed in the future
@@ -21,6 +22,7 @@ class HeadingExtractor:
     def __init__(self):
         # Basic patterns for identifying section headers
         # Only looking for top-level headers (lines starting with # or ##)
+        self.abstract_pattern = re.compile(r'^#+\s*Abstract\s*$', re.IGNORECASE | re.MULTILINE)
         self.intro_pattern = re.compile(r'^#+\s*(?:1\.?|I\.?)?\s*Introduction\s*$', re.IGNORECASE | re.MULTILINE)
         self.conclusion_pattern = re.compile(r'^#+\s*(?:\d+\.?|[IVX]+\.?)?\s*(?:Conclusion|Conclusions|Discussion\s*(?:and|&)\s*Conclusion|Summary|Concluding\s*Remarks)\s*$', re.IGNORECASE | re.MULTILINE)
 
@@ -36,8 +38,10 @@ class HeadingExtractor:
 
         intro_text = self._extract_specific_section(markdown_text, self.intro_pattern)
         conclusion_text = self._extract_specific_section(markdown_text, self.conclusion_pattern)
+        abstract_text = self._extract_specific_section(markdown_text, self.abstract_pattern)
 
         return SectionContent(
+            abstract=abstract_text,
             introduction=intro_text,
             conclusion=conclusion_text
         )
@@ -74,6 +78,7 @@ def extract_key_sections(markdown_text: str) -> Dict[str, Optional[str]]:
     sections = extractor.extract_sections(markdown_text)
 
     return {
+        "abstract": sections.abstract,
         "introduction": sections.introduction,
         "conclusion": sections.conclusion
     }
@@ -101,6 +106,8 @@ This is the conclusion. We found significant results.
 """
     result = extract_key_sections(sample_markdown)
     print("Extracted Sections:")
+    print(f"Abstract: {result['abstract']}")
+    print("-" * 20)
     print(f"Introduction: {result['introduction']}")
     print("-" * 20)
     print(f"Conclusion: {result['conclusion']}")

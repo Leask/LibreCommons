@@ -34,6 +34,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         raise Exception(f"Markdown not found for {document_id} during extraction")
 
     sections = extract_key_sections(markdown)
+    abstract_new = sections.get('abstract') or ""
     introduction = sections.get('introduction') or ""
     conclusion = sections.get('conclusion') or ""
     print(f"Extracted sections for {document_id}: intro len={len(introduction)}, conc len={len(conclusion)}")
@@ -128,3 +129,16 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 print(f"Upserted abstract vector for {document_id}")
 
     return True
+
+
+# pubmed.ts_pubmed_articles
+# pubmed.mv_pubmed_article_abstracts
+# pubmed.mv_pubmed_article_introductions
+# pubmed.mv_pubmed_article_categories
+# pubmed.mv_pubmed_article_pub_date
+# pubmed.ts_pubmed_article_counts
+# pubmed.ts_pubmed_embed_abstract_srv
+# pubmed.ts_pubmed_embed_body_sections_srv
+# pubmed.ts_pubmed_journals
+# pubmed.ts_pubmed_article_body_sections
+# pubmed.ts_pubmed_article_authors_raw
