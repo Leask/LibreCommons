@@ -372,6 +372,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             headers=HEADERS,
             timeout=self.request_timeout,
         )
+        if response.status_code == 404 and 'noRecordsMatch' in response.text:
+            return response.text
         response.raise_for_status()
         return response.text
 
