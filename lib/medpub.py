@@ -1657,6 +1657,16 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                                 """
                                 execute(sql_auth, author_values, batch=True)
 
+                            # Upsert Abstract
+                            if record.abstract:
+                                sql_abstract = """
+                                INSERT INTO pubmed.mv_pubmed_article_abstracts (article_id, abstract_text)
+                                VALUES (%s, %s)
+                                ON CONFLICT (article_id) DO UPDATE SET
+                                    abstract_text = EXCLUDED.abstract_text
+                                """
+                                execute(sql_abstract, (article_id, record.abstract))
+
                 existing_pmcids.add(pmcid)
                 if pmid:
                     existing_pmids.add(pmid)

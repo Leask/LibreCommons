@@ -155,20 +155,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                  print(f"Warning: Empty embedding returned for abstract of {document_id}")
 
         # Batch write to DB (PubMed)
-        # 1. Abstract Text (mv_pubmed_article_abstracts - materialized view acting as cache)
-        if abstract:
-            sql_upsert_abstract_text = """
-                INSERT INTO pubmed.mv_pubmed_article_abstracts (article_id, abstract_text)
-                VALUES (%s, %s)
-                ON CONFLICT (article_id) DO UPDATE SET
-                    abstract_text = EXCLUDED.abstract_text
-            """
-
-            if dry_run:
-                 print(f"  SQL Abstract Text: {sql_upsert_abstract_text.strip()} params len={(len(abstract),)}")
-            else:
-                execute(sql_upsert_abstract_text, (doc_pk, abstract))
-                print(f"Upserted abstract text for {document_id}")
 
         # 2. Introduction Text (mv_pubmed_article_introductions)
         if introduction:
@@ -308,4 +294,3 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 # pubmed.mv_pubmed_article_pub_date
 # pubmed.ts_pubmed_article_counts
 # pubmed.ts_pubmed_journals
-# pubmed.ts_pubmed_article_authors_raw
