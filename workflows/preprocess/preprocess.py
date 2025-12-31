@@ -43,43 +43,19 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     if source == 'arxiv':
         # Prepare texts for encoding
-        texts_to_encode = []
         abstract = paper_info.get('abstract', '') or ""
-
-        # We will map index to type for handling results
-        encode_map = {}
-        idx = 0
-
+        intro_vector = None
         if introduction:
-            texts_to_encode.append(introduction)
-            encode_map[idx] = 'introduction'
-            idx += 1
-
-        if abstract:
-            texts_to_encode.append(abstract)
-            encode_map[idx] = 'abstract'
-            idx += 1
+            intro_vector = await text_encode(introduction)
+            if not intro_vector:
+                raise Exception(f"Empty embedding returned for introduction of {document_id}")
 
         abstract_vector = None
-        intro_vector = None
+        if abstract:
+            abstract_vector = await text_encode(abstract)
+            if not abstract_vector:
+                raise Exception(f"Empty embedding returned for abstract of {document_id}")
 
-        if texts_to_encode:
-            vectors = await text_encode(texts_to_encode)
-            if not vectors or len(vectors) != len(texts_to_encode):
-                 raise Exception(f"Failed to encode texts for {document_id}")
-
-            for i, vector in enumerate(vectors):
-                type_ = encode_map.get(i)
-                if type_ == 'introduction':
-                    intro_vector = vector
-                elif type_ == 'abstract':
-                    abstract_vector = vector
-
-        if introduction and not intro_vector:
-            raise Exception(f"Empty embedding returned for introduction of {document_id}")
-
-        if abstract and not abstract_vector:
-            raise Exception(f"Empty embedding returned for abstract of {document_id}")
 
         # Batch write to DB
         # 1. Sections
