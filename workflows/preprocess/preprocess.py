@@ -37,27 +37,39 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     abstract_new = sections.get('abstract') or ""
     introduction = sections.get('introduction') or ""
     methods = sections.get('methods') or ""
+    results = sections.get('results') or ""
     discussion = sections.get('discussion') or ""
     conclusion = sections.get('conclusion') or ""
-    print(f"Extracted sections for {document_id}: intro={len(introduction)}, methods={len(methods)}, discussion={len(discussion)}, conc={len(conclusion)}")
+    print(f"Extracted sections for {document_id}: intro={len(introduction)}, methods={len(methods)}, results={len(results)}, discussion={len(discussion)}, conc={len(conclusion)}")
+
+    intro_vector = None
+    methods_vector = None
+    results_vector = None
+    discussion_vector = None
+    conclusion_vector = None
+    abstract_vector = None
 
     if source == 'arxiv':
         # Prepare texts for encoding
         abstract = paper_info.get('abstract', '') or ""
-        intro_vector = None
+
         if introduction:
             intro_vector = await text_encode(introduction)
             if not intro_vector:
                 raise Exception(f"Empty embedding returned for introduction of {document_id}")
 
-        abstract_vector = None
         if abstract:
             abstract_vector = await text_encode(abstract)
             if not abstract_vector:
                 raise Exception(f"Empty embedding returned for abstract of {document_id}")
 
+        if introduction and not intro_vector:
+            raise Exception(f"Empty embedding returned for introduction of {document_id}")
 
-        # Batch write to DB
+        if abstract and not abstract_vector:
+            raise Exception(f"Empty embedding returned for abstract of {document_id}")
+
+        # Batch write to DB (ArXiv)
         # 1. Sections
         # Schema: id, introduction_text
         sql_upsert_sections = """
@@ -105,6 +117,49 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             if sql_upsert_abstract_embed:
                 execute(sql_upsert_abstract_embed, abstract_embed_params)
                 print(f"Upserted abstract vector for {document_id}")
+
+    elif source == 'pubmed':
+        # PubMed processing
+        # Preferred abstract from metadata, fallback to extracted
+        abstract = paper_info.get('abstract', '') or abstract_new or ""
+
+        # Encode sections individually
+        if introduction:
+            intro_vector = await text_encode(introduction)
+            if not intro_vector:
+                print(f"Warning: Empty embedding returned for introduction of {document_id}")
+
+        if methods:
+            methods_vector = await text_encode(methods)
+            if not methods_vector:
+                 print(f"Warning: Empty embedding returned for methods of {document_id}")
+
+        if results:
+            results_vector = await text_encode(results)
+            if not results_vector:
+                 print(f"Warning: Empty embedding returned for results of {document_id}")
+
+        if discussion:
+            discussion_vector = await text_encode(discussion)
+            if not discussion_vector:
+                 print(f"Warning: Empty embedding returned for discussion of {document_id}")
+
+        if conclusion:
+            conclusion_vector = await text_encode(conclusion)
+            if not conclusion_vector:
+                 print(f"Warning: Empty embedding returned for conclusion of {document_id}")
+
+        if abstract:
+            abstract_vector = await text_encode(abstract)
+            if not abstract_vector:
+                 print(f"Warning: Empty embedding returned for abstract of {document_id}")
+
+        # Database writing pending instructions
+        if dry_run:
+             print(f"[DRY RUN] PubMed {document_id}: Encoded vectors present: "
+                  f"intro={bool(intro_vector)}, methods={bool(methods_vector)}, "
+                  f"results={bool(results_vector)}, discussion={bool(discussion_vector)}, "
+                  f"conclusion={bool(conclusion_vector)}, abstract={bool(abstract_vector)}")
 
     return True
 
