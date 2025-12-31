@@ -651,7 +651,28 @@ class MedpubRecord:
     processing_meta: Dict[str, str] = field(default_factory=dict)
     authors_raw: List[dict] = field(default_factory=list)
     categories: List[str] = field(default_factory=list)
+    counts: Dict[str, int] = field(default_factory=dict)
     pub_dates: Dict[str, str] = field(default_factory=dict)
+
+
+def _collect_counts(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, int]:
+    counts = {}
+    counts_node = article_meta.find('j:counts', ns)
+    if counts_node is not None:
+        mapping = {
+            'j:page-count': 'page_cnt',
+            'j:fig-count': 'fig_cnt',
+            'j:table-count': 'table_cnt',
+            'j:equation-count': 'eq_cnt',
+            'j:ref-count': 'ref_cnt'
+        }
+        for tag, key in mapping.items():
+            node = counts_node.find(tag, ns)
+            if node is not None:
+                val = node.get('count')
+                if val and val.isdigit():
+                    counts[key] = int(val)
+    return counts
 
 
 def _collect_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, str]:
@@ -1510,6 +1531,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             permissions = _collect_permissions(article_meta, ns)
             supplementary = _collect_supplementary_materials(article, ns)
             categories = _collect_categories(article_meta, ns)
+            counts = _collect_counts(article_meta, ns)
             pub_date = _collect_pub_date(article_meta, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
@@ -1540,6 +1562,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 processing_meta=processing_meta,
                 authors_raw=authors_raw,
                 categories=categories,
+                counts=counts,
                 pub_dates=pub_date,
             ))
 
@@ -1708,6 +1731,28 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                                     text = EXCLUDED.text
                                 """
                                 execute(sql_abs_sec, (article_id, record.abstract))
+
+                            # Upsert Counts
+                            if record.counts:
+                                sql_counts = """
+                                INSERT INTO pubmed.ts_pubmed_article_counts
+                                (article_id, page_cnt, fig_cnt, table_cnt, ref_cnt, eq_cnt)
+                                VALUES (%s, %s, %s, %s, %s, %s)
+                                ON CONFLICT (article_id) DO UPDATE SET
+                                    page_cnt = EXCLUDED.page_cnt,
+                                    fig_cnt = EXCLUDED.fig_cnt,
+                                    table_cnt = EXCLUDED.table_cnt,
+                                    ref_cnt = EXCLUDED.ref_cnt,
+                                    eq_cnt = EXCLUDED.eq_cnt
+                                """
+                                execute(sql_counts, (
+                                    article_id,
+                                    record.counts.get('page_cnt'),
+                                    record.counts.get('fig_cnt'),
+                                    record.counts.get('table_cnt'),
+                                    record.counts.get('ref_cnt'),
+                                    record.counts.get('eq_cnt')
+                                ))
 
                 existing_pmcids.add(pmcid)
                 if pmid:
