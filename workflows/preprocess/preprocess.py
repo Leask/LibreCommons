@@ -201,6 +201,105 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
                 print(f"Upserted abstract embedding for {document_id}")
 
+
+        # 4. Body Sections Embeddings (ts_pubmed_embed_body_sections_srv)
+        # Schema: article_id, introduction_vector, methods_vector, results_vector, discussion_vector, conclusion_vector
+        if any([intro_vector, methods_vector, results_vector, discussion_vector, conclusion_vector]):
+            sql_upsert_body_embed = """
+                INSERT INTO pubmed.ts_pubmed_embed_body_sections_srv (
+                    article_id,
+                    introduction_vector,
+                    methods_vector,
+                    results_vector,
+                    discussion_vector,
+                    conclusion_vector
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (article_id) DO UPDATE SET
+                    introduction_vector = COALESCE(EXCLUDED.introduction_vector, pubmed.ts_pubmed_embed_body_sections_srv.introduction_vector),
+                    methods_vector = COALESCE(EXCLUDED.methods_vector, pubmed.ts_pubmed_embed_body_sections_srv.methods_vector),
+                    results_vector = COALESCE(EXCLUDED.results_vector, pubmed.ts_pubmed_embed_body_sections_srv.results_vector),
+                    discussion_vector = COALESCE(EXCLUDED.discussion_vector, pubmed.ts_pubmed_embed_body_sections_srv.discussion_vector),
+                    conclusion_vector = COALESCE(EXCLUDED.conclusion_vector, pubmed.ts_pubmed_embed_body_sections_srv.conclusion_vector)
+            """
+
+            body_embed_params = (
+                doc_pk,
+                intro_vector,
+                methods_vector,
+                results_vector,
+                discussion_vector,
+                conclusion_vector
+            )
+
+            if dry_run:
+                 print(f"  SQL Body Embed: {sql_upsert_body_embed.strip()} params vectors present="
+                       f"{(bool(intro_vector), bool(methods_vector), bool(results_vector), bool(discussion_vector), bool(conclusion_vector))}")
+            else:
+                execute(sql_upsert_body_embed, body_embed_params)
+                print(f"Upserted body sections embeddings for {document_id}")
+
+        # 5. Body Sections Text (ts_pubmed_article_body_sections)
+        # Schema: section_id (auto), article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin, created_at
+        sections_data = [
+            ('introduction', introduction),
+            ('methods', methods),
+            ('results', results),
+            ('discussion', discussion),
+            ('conclusion', conclusion)
+        ]
+
+        valid_sections = [(name, content) for name, content in sections_data if content]
+
+        if valid_sections:
+            # First, delete existing sections to avoid duplicates/stale data (assuming full refresh)
+            sql_delete_sections = "DELETE FROM pubmed.ts_pubmed_article_body_sections WHERE article_id = %s"
+
+            # Prepare Insert Values
+            insert_values = []
+            for idx, (name, content) in enumerate(valid_sections, start=1):
+                # Mapping:
+                # sec_class = name
+                # sec_type = name
+                # sec_id = str(idx) # Using string as per schema character varying
+                # title = name.capitalize()
+                # text = content
+                # depth = 0
+                # order_no = idx
+                # path = '0'
+                # origin = content
+                insert_values.append((
+                    doc_pk,
+                    name,
+                    name,
+                    str(idx),
+                    name.capitalize(),
+                    content,
+                    0,
+                    idx,
+                    '0',
+                    content
+                ))
+
+            sql_insert_sections = """
+                INSERT INTO pubmed.ts_pubmed_article_body_sections
+                (article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """
+
+            if dry_run:
+                print(f"  SQL Delete Sections: {sql_delete_sections.strip()} params={(doc_pk,)}")
+                print(f"  SQL Insert Sections: {sql_insert_sections.strip()} count={len(insert_values)}")
+                # Print first one as sample
+                if insert_values:
+                    print(f"  Sample Insert Params: {insert_values[0][:5]}...")
+            else:
+                execute(sql_delete_sections, (doc_pk,))
+                # Batch insert
+                # The execute function in lib.psql supports batch=True if values is a list of tuples
+                execute(sql_insert_sections, insert_values, batch=True)
+                print(f"Inserted {len(insert_values)} body sections for {document_id}")
+
     return True
 
 
@@ -208,7 +307,5 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 # pubmed.mv_pubmed_article_categories
 # pubmed.mv_pubmed_article_pub_date
 # pubmed.ts_pubmed_article_counts
-# pubmed.ts_pubmed_embed_body_sections_srv
 # pubmed.ts_pubmed_journals
-# pubmed.ts_pubmed_article_body_sections
 # pubmed.ts_pubmed_article_authors_raw
