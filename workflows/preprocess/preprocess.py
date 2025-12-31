@@ -273,6 +273,3 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 print(f"Inserted {len(insert_values)} body sections for {document_id}")
 
     return True
-
-# pubmed.ts_pubmed_article_counts
-# pubmed.ts_pubmed_journals

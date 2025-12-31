@@ -652,7 +652,42 @@ class MedpubRecord:
     authors_raw: List[dict] = field(default_factory=list)
     categories: List[str] = field(default_factory=list)
     counts: Dict[str, int] = field(default_factory=dict)
+    journal_meta: Dict[str, Any] = field(default_factory=dict)
     pub_dates: Dict[str, str] = field(default_factory=dict)
+
+
+def _collect_journal_meta(front: ET.Element, ns: Dict[str, str]) -> Dict[str, Any]:
+    meta = {}
+    jm = front.find('j:journal-meta', ns)
+    if jm is None:
+        return meta
+
+    nlm_ta = None
+    for jid in jm.findall('j:journal-id', ns):
+        jid_type = jid.get('journal-id-type')
+        if jid_type == 'nlm-ta':
+            nlm_ta = _extract_text(jid)
+            break
+        elif jid_type == 'iso-abbrev' and not nlm_ta:
+            nlm_ta = _extract_text(jid)
+    if nlm_ta:
+        meta['nlm_ta'] = nlm_ta
+
+    meta['title'] = _extract_text(jm.find('j:journal-title-group/j:journal-title', ns))
+
+    for issn in jm.findall('j:issn', ns):
+        pub_type = issn.get('pub-type')
+        val = _extract_text(issn)
+        if pub_type == 'epub':
+            meta['issn_epub'] = val
+        elif pub_type == 'ppub':
+            meta['issn_ppub'] = val
+
+    pid_node = jm.find('j:journal-id[@journal-id-type="publisher-id"]', ns)
+    if pid_node is not None:
+        meta['publisher_id'] = _extract_text(pid_node)
+
+    return meta
 
 
 def _collect_counts(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, int]:
@@ -1532,6 +1567,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             supplementary = _collect_supplementary_materials(article, ns)
             categories = _collect_categories(article_meta, ns)
             counts = _collect_counts(article_meta, ns)
+            journal_meta = _collect_journal_meta(front, ns)
             pub_date = _collect_pub_date(article_meta, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
@@ -1563,6 +1599,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 authors_raw=authors_raw,
                 categories=categories,
                 counts=counts,
+                journal_meta=journal_meta,
                 pub_dates=pub_date,
             ))
 
