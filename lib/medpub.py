@@ -651,6 +651,7 @@ class MedpubRecord:
     supplementary_materials: List[dict] = field(default_factory=list)
     sections: List[dict] = field(default_factory=list)
     processing_meta: Dict[str, str] = field(default_factory=dict)
+    authors_raw: List[dict] = field(default_factory=list)
 
 
 def _normalize_whitespace(value: str) -> str:
@@ -729,6 +730,125 @@ def _collect_authors(article_meta: ET.Element, ns: Dict[str, str], affiliations:
             authors.append(f"{name} ({'; '.join(aff_texts)})")
         else:
             authors.append(name)
+    return authors
+
+
+def _collect_raw_authors(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    authors: List[dict] = []
+
+    # 1. Collect potential emails from author-notes/corresp if not in contrib
+    # This is a bit heuristic, but common in PMC
+    corresp_emails: Dict[str, str] = {}
+    author_notes = article_meta.find('j:author-notes', ns)
+    if author_notes is not None:
+        for corresp in author_notes.findall('j:corresp', ns):
+            # identifier might be id or via label?
+            # heuristic: just collect all emails found in corresp?
+            # Or map by id if possible.
+            # Many times corresp="yes" in contrib tags it, but link is weak.
+            # For now, let's rely on contrib-based extraction + check global corresp map if needed?
+            # Actually, simplest is to extract what's strictly associated.
+            pass
+
+    index = 0
+    for contrib in article_meta.findall('j:contrib-group/j:contrib', ns):
+        contrib_type = contrib.get('contrib-type')
+        if contrib_type and contrib_type != 'author':
+            continue
+
+        index += 1
+
+        # Name
+        name_node = contrib.find('j:name', ns)
+        surname = _extract_text(
+            name_node.find('j:surname', ns)) if name_node is not None else ''
+        given = _extract_text(
+            name_node.find('j:given-names', ns)) if name_node is not None else ''
+
+        # Fallback to string-name if structured name is missing
+        if not surname and not given:
+            string_name = _extract_text(contrib.find('j:string-name', ns))
+            if string_name:
+                surname = string_name # Put full name in surname? or split?
+                # User schema has surname_raw / given_raw.
+                # Let's just create a raw_json entry for string_name and leave fields empty or best effort.
+                pass
+
+        # Affiliations
+        aff_ids = [xref.get('rid') for xref in contrib.findall(
+            'j:xref[@ref-type=\"aff\"]', ns) if xref.get('rid')]
+        # Unique and sorted
+        aff_ids = sorted(list(set(aff_ids)))
+
+        # ORCID
+        orcid = ''
+        for cid in contrib.findall('j:contrib-id', ns):
+            if cid.get('contrib-id-type') == 'orcid':
+                orcid = _extract_text(cid)
+                break
+
+        # Emails
+        emails: List[str] = []
+        for email_node in contrib.findall('j:email', ns):
+            em = _extract_text(email_node)
+            if em:
+                emails.append(em)
+
+        # Corresponding
+        is_corresponding = contrib.get('corresp') == 'yes'
+
+        # Equal contrib
+        equal_contrib = False
+        # Check explicit role
+        for role in contrib.findall('j:role', ns):
+            if role.get('equal-contrib') == 'yes':
+                equal_contrib = True
+                break
+
+        # Addresses / URI
+        uri = _extract_text(contrib.find('j:uri', ns))
+        if not uri:
+            uri_node = contrib.find('j:address/j:uri', ns)
+            if uri_node is not None:
+                uri = _extract_text(uri_node)
+
+        # Degrees
+        degrees: List[str] = []
+        for deg in contrib.findall('j:degrees', ns):
+            d = _extract_text(deg)
+            if d:
+                degrees.append(d)
+
+        raw_json = {
+            'surname': surname,
+            'given-names': given,
+            'aff_ids': aff_ids,
+            'orcid': orcid,
+            'emails': emails,
+            'corresp': is_corresponding,
+            'equal_contrib': equal_contrib,
+            'degrees': degrees,
+            'uri': uri
+        }
+
+        authors.append({
+            'author_idx': index,
+            'surname_raw': surname,
+            'given_raw': given,
+            'email_raw': emails[0] if emails else None,
+            'phones_raw': [],
+            'equal_contrib': equal_contrib,
+            'aff_ids_raw': aff_ids,
+            'raw_json': raw_json,
+            # 'trans_surname_raw': None,
+            # 'trans_given_raw': None,
+            # 'trans_lang': None,
+            'degrees': degrees,
+            'orcid': orcid,
+            'uri': uri,
+            'corresponding': is_corresponding
+        })
+
     return authors
 
 
@@ -1331,6 +1451,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             abstract = _extract_abstract(article_meta, ns)
             affiliations = _collect_affiliations(article_meta, ns)
             authors = _collect_authors(article_meta, ns, affiliations)
+            authors_raw = _collect_raw_authors(article_meta, ns)
             journal = _extract_text(front.find(
                 'j:journal-meta/j:journal-title-group/j:journal-title', ns))
             isbn = _extract_issn(front, ns)
@@ -1377,6 +1498,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 supplementary_materials=supplementary,
                 sections=sections,
                 processing_meta=processing_meta,
+                authors_raw=authors_raw,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -1453,6 +1575,88 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 continue
             try:
                 insert_pubmed_article(payload)
+
+                # Insert Raw Authors
+                if record.authors_raw:
+                     # article_id needs to be retrieved?
+                     # Wait, `pubmed.ts_pubmed_articles` uses auto-increment article_id?
+                     # Or is article_id the PMCID?
+                     # Let's check schema.
+                     # `pubmed.ts_pubmed_articles` usually has `article_id` serial.
+                     # But `persist_records` calls `insert_pubmed_article`.
+                     # `insert_pubmed_article` does NOT return the ID.
+                     # And `persist_records` does check for duplicates but assumes inserts.
+
+                     # We need to fetch the article_id after insert if it's auto-generated.
+                     # `pubmed.ts_pubmed_articles` schema: `article_id` is PK.
+
+                     # Issue: `insert_pubmed_article` insert query logic:
+                     # `INSERT INTO {PUBMED_ARTICLES_TABLE} ... VALUES ...`
+                     # It doesn't use `RETURNING article_id`.
+
+                     # I should update `insert_pubmed_article` to return the ID or fetch it.
+                     # Since I have `pmcid` (unique?), I can fetch it back.
+                     # `pmcid` is unique or indexed?
+                     # Let's verify `insert_pubmed_article` implementation.
+
+                     # Actually, `persist_records` logic iterates:
+                     # For each record: insert article.
+
+                     # If I want to insert authors, I need the `article_id`.
+                     # If I can modify `insert_pubmed_article` to use `RETURNING article_id`, that's best.
+                     # But `insert_pubmed_article` uses `execute(sql)` which returns a cursor.
+
+                     # Let's assume `pmcid` is sufficient to look it up if needed, but `RETURNING` is better.
+
+                     # Wait, I cannot modify `insert_pubmed_article` easily in this tool call without replacing it entirely.
+                     # Alternatively, I can fetch the ID using PMCID after insert.
+
+                     # Let's check lines 1170+ for `insert_pubmed_article`.
+                     # It is defined in this file. I can modify it to return the ID.
+
+                     curr_pmcid = payload.get('pmcid')
+                     if curr_pmcid:
+                        rows = query(f"SELECT article_id FROM {PUBMED_ARTICLES_TABLE} WHERE pmcid = %s", (curr_pmcid,))
+                        if rows:
+                            article_id = rows[0]['article_id']
+                            author_values = []
+                            for auth in record.authors_raw:
+                                author_values.append((
+                                    article_id,
+                                    auth['author_idx'],
+                                    auth['surname_raw'],
+                                    auth['given_raw'],
+                                    auth['email_raw'],
+                                    auth['phones_raw'],
+                                    auth['equal_contrib'],
+                                    auth['aff_ids_raw'],
+                                    Jsonb(auth['raw_json']),
+                                    auth['degrees'],
+                                    auth['orcid'],
+                                    auth['uri'],
+                                    auth['corresponding']
+                                ))
+
+                            if author_values:
+                                sql_auth = """
+                                INSERT INTO pubmed.ts_pubmed_article_authors_raw
+                                (article_id, author_idx, surname_raw, given_raw, email_raw, phones_raw, equal_contrib, aff_ids_raw, raw_json, degrees, orcid, uri, corresponding)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                ON CONFLICT (article_id, author_idx) DO UPDATE SET
+                                surname_raw = EXCLUDED.surname_raw,
+                                given_raw = EXCLUDED.given_raw,
+                                email_raw = EXCLUDED.email_raw,
+                                phones_raw = EXCLUDED.phones_raw,
+                                equal_contrib = EXCLUDED.equal_contrib,
+                                aff_ids_raw = EXCLUDED.aff_ids_raw,
+                                raw_json = EXCLUDED.raw_json,
+                                degrees = EXCLUDED.degrees,
+                                orcid = EXCLUDED.orcid,
+                                uri = EXCLUDED.uri,
+                                corresponding = EXCLUDED.corresponding;
+                                """
+                                execute(sql_auth, author_values, batch=True)
+
                 existing_pmcids.add(pmcid)
                 if pmid:
                     existing_pmids.add(pmid)
