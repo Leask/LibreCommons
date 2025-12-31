@@ -10,8 +10,6 @@ import shutil
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import date
-import calendar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from xml.etree import ElementTree as ET
 
@@ -653,37 +651,29 @@ class MedpubRecord:
     processing_meta: Dict[str, str] = field(default_factory=dict)
     authors_raw: List[dict] = field(default_factory=list)
     categories: List[str] = field(default_factory=list)
-    pub_date: Dict[str, Any] = field(default_factory=dict)
+    pub_dates: Dict[str, str] = field(default_factory=dict)
 
 
-def _collect_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, Any]:
-    dates = []
+def _collect_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, str]:
+    dates = {}
     for pd in article_meta.findall('j:pub-date', ns):
         pub_type = pd.get('pub-type')
+        if not pub_type:
+            continue
+
         year = _extract_text(pd.find('j:year', ns))
         month = _extract_text(pd.find('j:month', ns))
         day = _extract_text(pd.find('j:day', ns))
 
         if year and year.isdigit():
-            dates.append({
-                'source': pub_type,
-                'year': int(year),
-                'month': int(month) if month and month.isdigit() else None,
-                'day': int(day) if day and day.isdigit() else None
-            })
+            parts = [year]
+            if month:
+                parts.append(month.zfill(2) if month.isdigit() else month)
+                if day:
+                    parts.append(day.zfill(2) if day.isdigit() else day)
+            dates[pub_type] = "-".join(parts)
 
-    if not dates:
-        return {}
-
-    def rank(d):
-        t = d.get('source')
-        if t == 'ppub': return 0
-        if t == 'epub': return 1
-        if t == 'collection': return 2
-        return 3
-
-    dates.sort(key=rank)
-    return dates[0]
+    return dates
 
 
 def _collect_categories(article_meta: ET.Element, ns: Dict[str, str]) -> List[str]:
@@ -1100,12 +1090,14 @@ def extract_identifiers(record: MedpubRecord) -> Tuple[str, Optional[str]]:
     return pmcid, pmid
 
 
-def build_dates_json(history: List[dict]) -> Optional[Dict[str, str]]:
+def build_dates_json(record: MedpubRecord) -> Optional[Dict[str, str]]:
     result = {
         entry['type']: entry['value']
-        for entry in history
+        for entry in record.history
         if entry.get('type') and entry.get('value')
     }
+    if record.pub_dates:
+        result.update(record.pub_dates)
     return result or None
 
 
@@ -1119,6 +1111,8 @@ def build_subjects_json(record: MedpubRecord) -> Optional[Dict[str, list]]:
         subjects['publication_types'] = record.publication_types
     if record.chemicals:
         subjects['chemicals'] = record.chemicals
+    if record.categories:
+        subjects['heading'] = record.categories
     return subjects or None
 
 
@@ -1173,7 +1167,9 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
     article_type_raw = record.processing_meta.get(
         'article_type') if record.processing_meta else None
     keywords = build_keywords(record)
-    dates_json = build_dates_json(record.history)
+    keywords = build_keywords(record)
+    dates_json = build_dates_json(record)
+    subjects_json = build_subjects_json(record)
     subjects_json = build_subjects_json(record)
     funding_statements, funders_json = build_funding(record)
     (
@@ -1544,7 +1540,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 processing_meta=processing_meta,
                 authors_raw=authors_raw,
                 categories=categories,
-                pub_date=pub_date,
+                pub_dates=pub_date,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -1703,71 +1699,15 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                                 """
                                 execute(sql_auth, author_values, batch=True)
 
-                            # Upsert Abstract
+                            # Upsert Abstract Sections
                             if record.abstract:
-                                sql_abstract = """
-                                INSERT INTO pubmed.mv_pubmed_article_abstracts (article_id, abstract_text)
-                                VALUES (%s, %s)
-                                ON CONFLICT (article_id) DO UPDATE SET
-                                    abstract_text = EXCLUDED.abstract_text
+                                sql_abs_sec = """
+                                INSERT INTO pubmed.ts_pubmed_article_abstract_sections (article_id, order_no, text, lang)
+                                VALUES (%s, 1, %s, 'en')
+                                ON CONFLICT (article_id, lang, order_no) DO UPDATE SET
+                                    text = EXCLUDED.text
                                 """
-                                execute(sql_abstract, (article_id, record.abstract))
-
-                            # Upsert Categories
-                            if record.categories:
-                                sql_cats = """
-                                INSERT INTO pubmed.mv_pubmed_article_categories (article_id, categories_flat)
-                                VALUES (%s, %s)
-                                ON CONFLICT (article_id) DO UPDATE SET
-                                    categories_flat = EXCLUDED.categories_flat
-                                """
-                                execute(sql_cats, (article_id, record.categories))
-
-                            # Upsert Pub Date
-                            if record.pub_date:
-                                p_year = record.pub_date['year']
-                                p_month = record.pub_date['month'] or 1
-                                p_day = record.pub_date['day'] or 1
-
-                                p_yyyymm = p_year * 100 + p_month
-                                p_yyyymmdd = p_year * 10000 + p_month * 100 + p_day
-
-                                try:
-                                    first_day = date(p_year, p_month, 1)
-                                    if record.pub_date['day']:
-                                        last_day = date(p_year, p_month, record.pub_date['day'])
-                                    else:
-                                        _, last = calendar.monthrange(p_year, p_month)
-                                        last_day = date(p_year, p_month, last)
-                                except ValueError:
-                                    first_day = date(p_year, 1, 1)
-                                    last_day = date(p_year, 1, 1)
-
-                                sql_date = """
-                                INSERT INTO pubmed.mv_pubmed_article_pub_date
-                                (article_id, pub_date_source, pub_date_year, pub_date_year_month, pub_date_yyyymmdd, pub_date_first_day, pub_date_last_day, date_month, date_day)
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                                ON CONFLICT (article_id) DO UPDATE SET
-                                    pub_date_source = EXCLUDED.pub_date_source,
-                                    pub_date_year = EXCLUDED.pub_date_year,
-                                    pub_date_year_month = EXCLUDED.pub_date_year_month,
-                                    pub_date_yyyymmdd = EXCLUDED.pub_date_yyyymmdd,
-                                    pub_date_first_day = EXCLUDED.pub_date_first_day,
-                                    pub_date_last_day = EXCLUDED.pub_date_last_day,
-                                    date_month = EXCLUDED.date_month,
-                                    date_day = EXCLUDED.date_day
-                                """
-                                execute(sql_date, (
-                                    article_id,
-                                    record.pub_date.get('source'),
-                                    p_year,
-                                    p_yyyymm,
-                                    p_yyyymmdd,
-                                    first_day,
-                                    last_day,
-                                    record.pub_date['month'],
-                                    record.pub_date['day']
-                                ))
+                                execute(sql_abs_sec, (article_id, record.abstract))
 
                 existing_pmcids.add(pmcid)
                 if pmid:

@@ -156,20 +156,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
         # Batch write to DB (PubMed)
 
-        # 2. Introduction Text (mv_pubmed_article_introductions)
-        if introduction:
-            sql_upsert_intro_text = """
-                INSERT INTO pubmed.mv_pubmed_article_introductions (article_id, introduction_text)
-                VALUES (%s, %s)
-                ON CONFLICT (article_id) DO UPDATE SET
-                    introduction_text = EXCLUDED.introduction_text
-            """
-
-            if dry_run:
-                 print(f"  SQL Intro Text: {sql_upsert_intro_text.strip()} params len={(len(introduction),)}")
-            else:
-                execute(sql_upsert_intro_text, (doc_pk, introduction))
-                print(f"Upserted introduction text for {document_id}")
 
         # 3. Abstract Embedding (ts_pubmed_embed_abstract_srv)
         # Schema: article_id, vector
@@ -288,8 +274,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     return True
 
-
-# pubmed.ts_pubmed_articles
-# pubmed.mv_pubmed_article_pub_date
+# PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
 # pubmed.ts_pubmed_article_counts
 # pubmed.ts_pubmed_journals
