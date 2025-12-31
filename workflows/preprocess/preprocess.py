@@ -274,6 +274,5 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     return True
 
-# PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
 # pubmed.ts_pubmed_article_counts
 # pubmed.ts_pubmed_journals
