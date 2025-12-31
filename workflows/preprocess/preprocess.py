@@ -185,6 +185,22 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 execute(sql_upsert_intro_text, (doc_pk, introduction))
                 print(f"Upserted introduction text for {document_id}")
 
+        # 3. Abstract Embedding (ts_pubmed_embed_abstract_srv)
+        # Schema: article_id, vector
+        if abstract_vector:
+            sql_upsert_abstract_embed = """
+                INSERT INTO pubmed.ts_pubmed_embed_abstract_srv (article_id, vector)
+                VALUES (%s, %s)
+                ON CONFLICT (article_id) DO UPDATE SET
+                    vector = EXCLUDED.vector
+            """
+
+            if dry_run:
+                 print(f"  SQL Abstract Embed: {sql_upsert_abstract_embed.strip()} vector len={len(abstract_vector)}")
+            else:
+                execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
+                print(f"Upserted abstract embedding for {document_id}")
+
     return True
 
 
@@ -192,7 +208,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 # pubmed.mv_pubmed_article_categories
 # pubmed.mv_pubmed_article_pub_date
 # pubmed.ts_pubmed_article_counts
-# pubmed.ts_pubmed_embed_abstract_srv
 # pubmed.ts_pubmed_embed_body_sections_srv
 # pubmed.ts_pubmed_journals
 # pubmed.ts_pubmed_article_body_sections
