@@ -36,8 +36,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     sections = extract_key_sections(markdown)
     abstract_new = sections.get('abstract') or ""
     introduction = sections.get('introduction') or ""
+    methods = sections.get('methods') or ""
+    discussion = sections.get('discussion') or ""
     conclusion = sections.get('conclusion') or ""
-    print(f"Extracted sections for {document_id}: intro len={len(introduction)}, conc len={len(conclusion)}")
+    print(f"Extracted sections for {document_id}: intro={len(introduction)}, methods={len(methods)}, discussion={len(discussion)}, conc={len(conclusion)}")
 
     if source == 'arxiv':
         # Prepare texts for encoding

@@ -10,6 +10,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 class SectionContent:
     abstract: Optional[str] = None
     introduction: Optional[str] = None
+    methods: Optional[str] = None
+    discussion: Optional[str] = None
     conclusion: Optional[str] = None
     # Add other sections here if needed in the future
 
@@ -24,6 +26,8 @@ class HeadingExtractor:
         # Only looking for top-level headers (lines starting with # or ##)
         self.abstract_pattern = re.compile(r'^#+\s*Abstract\s*$', re.IGNORECASE | re.MULTILINE)
         self.intro_pattern = re.compile(r'^#+\s*(?:1\.?|I\.?)?\s*Introduction\s*$', re.IGNORECASE | re.MULTILINE)
+        self.methods_pattern = re.compile(r'^#+\s*(?:\d+\.?|[IVX]+\.?)?\s*(?:Methods?|Methodology|Materials?\s*(?:and|&)\s*Methods?|Experimental)\s*$', re.IGNORECASE | re.MULTILINE)
+        self.discussion_pattern = re.compile(r'^#+\s*(?:\d+\.?|[IVX]+\.?)?\s*(?:Discussion|Results?\s*(?:and|&)\s*Discussion)\s*$', re.IGNORECASE | re.MULTILINE)
         self.conclusion_pattern = re.compile(r'^#+\s*(?:\d+\.?|[IVX]+\.?)?\s*(?:Conclusion|Conclusions|Discussion\s*(?:and|&)\s*Conclusion|Summary|Concluding\s*Remarks)\s*$', re.IGNORECASE | re.MULTILINE)
 
         # Pattern to find any header, used to determine where a section ends
@@ -37,12 +41,16 @@ class HeadingExtractor:
             return SectionContent()
 
         intro_text = self._extract_specific_section(markdown_text, self.intro_pattern)
+        methods_text = self._extract_specific_section(markdown_text, self.methods_pattern)
+        discussion_text = self._extract_specific_section(markdown_text, self.discussion_pattern)
         conclusion_text = self._extract_specific_section(markdown_text, self.conclusion_pattern)
         abstract_text = self._extract_specific_section(markdown_text, self.abstract_pattern)
 
         return SectionContent(
             abstract=abstract_text,
             introduction=intro_text,
+            methods=methods_text,
+            discussion=discussion_text,
             conclusion=conclusion_text
         )
 
@@ -80,6 +88,8 @@ def extract_key_sections(markdown_text: str) -> Dict[str, Optional[str]]:
     return {
         "abstract": sections.abstract,
         "introduction": sections.introduction,
+        "methods": sections.methods,
+        "discussion": sections.discussion,
         "conclusion": sections.conclusion
     }
 
@@ -98,6 +108,9 @@ It has multiple lines.
 ## 2. Methodology
 We did some cool stuff.
 
+## 3. Discussion
+This is the discussion of the results.
+
 ## 5. Conclusion
 This is the conclusion. We found significant results.
 
@@ -109,5 +122,9 @@ This is the conclusion. We found significant results.
     print(f"Abstract: {result['abstract']}")
     print("-" * 20)
     print(f"Introduction: {result['introduction']}")
+    print("-" * 20)
+    print(f"Methods: {result['methods']}")
+    print("-" * 20)
+    print(f"Discussion: {result['discussion']}")
     print("-" * 20)
     print(f"Conclusion: {result['conclusion']}")
