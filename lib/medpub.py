@@ -11,6 +11,7 @@ import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import date
+import calendar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from xml.etree import ElementTree as ET
 
@@ -635,7 +636,6 @@ class MedpubRecord:
     journal: str
     authors: List[str]
     isbn: str
-    pub_date: str
     pub_date_year: Optional[int]
     language: str
     country: str
@@ -652,6 +652,49 @@ class MedpubRecord:
     sections: List[dict] = field(default_factory=list)
     processing_meta: Dict[str, str] = field(default_factory=dict)
     authors_raw: List[dict] = field(default_factory=list)
+    categories: List[str] = field(default_factory=list)
+    pub_date: Dict[str, Any] = field(default_factory=dict)
+
+
+def _collect_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, Any]:
+    dates = []
+    for pd in article_meta.findall('j:pub-date', ns):
+        pub_type = pd.get('pub-type')
+        year = _extract_text(pd.find('j:year', ns))
+        month = _extract_text(pd.find('j:month', ns))
+        day = _extract_text(pd.find('j:day', ns))
+
+        if year and year.isdigit():
+            dates.append({
+                'source': pub_type,
+                'year': int(year),
+                'month': int(month) if month and month.isdigit() else None,
+                'day': int(day) if day and day.isdigit() else None
+            })
+
+    if not dates:
+        return {}
+
+    def rank(d):
+        t = d.get('source')
+        if t == 'ppub': return 0
+        if t == 'epub': return 1
+        if t == 'collection': return 2
+        return 3
+
+    dates.sort(key=rank)
+    return dates[0]
+
+
+def _collect_categories(article_meta: ET.Element, ns: Dict[str, str]) -> List[str]:
+    categories: List[str] = []
+    for subj_group in article_meta.findall('j:article-categories/j:subj-group', ns):
+        if subj_group.get('subj-group-type') == 'heading':
+            for subject in subj_group.findall('j:subject', ns):
+                text = _extract_text(subject)
+                if text:
+                    categories.append(text)
+    return categories
 
 
 def _normalize_whitespace(value: str) -> str:
@@ -1470,6 +1513,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             funding = _collect_funding_info(article_meta, ns)
             permissions = _collect_permissions(article_meta, ns)
             supplementary = _collect_supplementary_materials(article, ns)
+            categories = _collect_categories(article_meta, ns)
+            pub_date = _collect_pub_date(article_meta, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
             processing_meta = _collect_processing_meta(
@@ -1482,7 +1527,6 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 journal=journal,
                 authors=authors,
                 isbn=isbn,
-                pub_date=pub_date,
                 pub_date_year=pub_date_year,
                 language=language,
                 country=country,
@@ -1499,6 +1543,8 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 sections=sections,
                 processing_meta=processing_meta,
                 authors_raw=authors_raw,
+                categories=categories,
+                pub_date=pub_date,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -1666,6 +1712,62 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                                     abstract_text = EXCLUDED.abstract_text
                                 """
                                 execute(sql_abstract, (article_id, record.abstract))
+
+                            # Upsert Categories
+                            if record.categories:
+                                sql_cats = """
+                                INSERT INTO pubmed.mv_pubmed_article_categories (article_id, categories_flat)
+                                VALUES (%s, %s)
+                                ON CONFLICT (article_id) DO UPDATE SET
+                                    categories_flat = EXCLUDED.categories_flat
+                                """
+                                execute(sql_cats, (article_id, record.categories))
+
+                            # Upsert Pub Date
+                            if record.pub_date:
+                                p_year = record.pub_date['year']
+                                p_month = record.pub_date['month'] or 1
+                                p_day = record.pub_date['day'] or 1
+
+                                p_yyyymm = p_year * 100 + p_month
+                                p_yyyymmdd = p_year * 10000 + p_month * 100 + p_day
+
+                                try:
+                                    first_day = date(p_year, p_month, 1)
+                                    if record.pub_date['day']:
+                                        last_day = date(p_year, p_month, record.pub_date['day'])
+                                    else:
+                                        _, last = calendar.monthrange(p_year, p_month)
+                                        last_day = date(p_year, p_month, last)
+                                except ValueError:
+                                    first_day = date(p_year, 1, 1)
+                                    last_day = date(p_year, 1, 1)
+
+                                sql_date = """
+                                INSERT INTO pubmed.mv_pubmed_article_pub_date
+                                (article_id, pub_date_source, pub_date_year, pub_date_year_month, pub_date_yyyymmdd, pub_date_first_day, pub_date_last_day, date_month, date_day)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                ON CONFLICT (article_id) DO UPDATE SET
+                                    pub_date_source = EXCLUDED.pub_date_source,
+                                    pub_date_year = EXCLUDED.pub_date_year,
+                                    pub_date_year_month = EXCLUDED.pub_date_year_month,
+                                    pub_date_yyyymmdd = EXCLUDED.pub_date_yyyymmdd,
+                                    pub_date_first_day = EXCLUDED.pub_date_first_day,
+                                    pub_date_last_day = EXCLUDED.pub_date_last_day,
+                                    date_month = EXCLUDED.date_month,
+                                    date_day = EXCLUDED.date_day
+                                """
+                                execute(sql_date, (
+                                    article_id,
+                                    record.pub_date.get('source'),
+                                    p_year,
+                                    p_yyyymm,
+                                    p_yyyymmdd,
+                                    first_day,
+                                    last_day,
+                                    record.pub_date['month'],
+                                    record.pub_date['day']
+                                ))
 
                 existing_pmcids.add(pmcid)
                 if pmid:

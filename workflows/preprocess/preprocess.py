@@ -290,7 +290,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
 
 # pubmed.ts_pubmed_articles
-# pubmed.mv_pubmed_article_categories
 # pubmed.mv_pubmed_article_pub_date
 # pubmed.ts_pubmed_article_counts
 # pubmed.ts_pubmed_journals
