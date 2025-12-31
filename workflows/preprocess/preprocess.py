@@ -154,12 +154,25 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             if not abstract_vector:
                  print(f"Warning: Empty embedding returned for abstract of {document_id}")
 
-        # Database writing pending instructions
+        # Batch write to DB (PubMed)
+        # 1. Abstract Text (mv_pubmed_article_abstracts - materialized view acting as cache)
+        # Schema: article_id, abstract_text
+        sql_upsert_abstract_text = """
+            INSERT INTO pubmed.mv_pubmed_article_abstracts (article_id, abstract_text)
+            VALUES (%s, %s)
+            ON CONFLICT (article_id) DO UPDATE SET
+                abstract_text = EXCLUDED.abstract_text
+        """
+
         if dry_run:
-             print(f"[DRY RUN] PubMed {document_id}: Encoded vectors present: "
-                  f"intro={bool(intro_vector)}, methods={bool(methods_vector)}, "
+             print(f"[DRY RUN] PubMed {document_id}:")
+             print(f"  Vectors present: intro={bool(intro_vector)}, methods={bool(methods_vector)}, "
                   f"results={bool(results_vector)}, discussion={bool(discussion_vector)}, "
                   f"conclusion={bool(conclusion_vector)}, abstract={bool(abstract_vector)}")
+             print(f"  SQL Abstract Text: {sql_upsert_abstract_text.strip()} params len={(len(abstract),)}")
+        else:
+            execute(sql_upsert_abstract_text, (doc_pk, abstract))
+            print(f"Upserted abstract text for {document_id}")
 
     return True
 
