@@ -1652,6 +1652,48 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
         existing_pmcids, existing_pmids = fetch_existing_identifiers(
             pmcid_list, pmid_list)
 
+        # Identify unique journals in this batch
+        unique_journals = {}
+        for record in records:
+            if record.journal_meta:
+                 key = record.journal_meta.get('nlm_ta') or record.journal_meta.get('title')
+                 if key:
+                     unique_journals[key] = record.journal_meta
+
+        # Resolve Journal IDs
+        journal_id_map = {}
+        for key, meta in unique_journals.items():
+            nlm_ta = meta.get('nlm_ta')
+            if not nlm_ta:
+                continue
+
+            rows = execute("SELECT journal_id FROM pubmed.ts_pubmed_journals WHERE nlm_ta = %s", (nlm_ta,))
+            if rows:
+                journal_id_map[nlm_ta] = rows[0][0]
+            else:
+                sql_journal = """
+                INSERT INTO pubmed.ts_pubmed_journals (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (nlm_ta) DO UPDATE SET
+                    title = EXCLUDED.title,
+                    issn_epub = EXCLUDED.issn_epub,
+                    issn_ppub = EXCLUDED.issn_ppub,
+                    publisher_id = EXCLUDED.publisher_id
+                RETURNING journal_id
+                """
+                try:
+                    res = execute(sql_journal, (
+                        nlm_ta,
+                        meta.get('title'),
+                        meta.get('issn_epub'),
+                        meta.get('issn_ppub'),
+                        meta.get('publisher_id')
+                    ))
+                    if res:
+                        journal_id_map[nlm_ta] = res[0][0]
+                except Exception as e:
+                    logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
+
         inserted = 0
         skipped = 0
         for (pmcid, pmid), record in zip(extracted, records):
@@ -1663,133 +1705,142 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         entry['pmid'] = pmid
                     operations.append(entry)
                 continue
-            payload = build_article_payload(record)
-            if GlobalConfig.DRYRUN:
-                print('[Dryrun] Prepared payload',
-                      json.dumps(payload, ensure_ascii=False))
-                if operations is not None:
-                    operations.append(
-                        {'action': 'insert_ts_medpub', 'payload': payload})
-                existing_pmcids.add(pmcid)
-                if pmid:
-                    existing_pmids.add(pmid)
-                inserted += 1
-                continue
+
             try:
-                insert_pubmed_article(payload)
+                payload = build_article_payload(record)
 
-                # Insert Raw Authors
+                journal_id = None
+                if record.journal_meta:
+                    nta = record.journal_meta.get('nlm_ta')
+                    if nta:
+                        journal_id = journal_id_map.get(nta)
+
+                if GlobalConfig.DRYRUN:
+                    print('[Dryrun] Would insert article', pmcid)
+                    if operations is not None:
+                        operations.append({'action': 'insert', 'payload': payload})
+                    existing_pmcids.add(pmcid)
+                    if pmid:
+                        existing_pmids.add(pmid)
+                    inserted += 1
+                    continue
+
+                sql_article = """
+                INSERT INTO pubmed.ts_pubmed_articles
+                (pmcid, pmid, title, abstract, journal, journal_id, authors_json, article_authors,
+                 isbn, pub_year, language, country, pub_type, mesh_headings,
+                 chemicals, article_ids_json, keywords, history_json, funding_map,
+                 permissions_json, subjects_json, dates_json, raw_record_xml)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (article_id) DO NOTHING
+                RETURNING article_id
+                """
+
+                res = execute(sql_article, (
+                    payload['pmcid'],
+                    payload['pmid'],
+                    payload['title'],
+                    payload['abstract'],
+                    payload['journal'],
+                    journal_id,
+                    Jsonb(payload['authors_json']),
+                    Jsonb(payload['article_authors']),
+                    payload['isbn'],
+                    payload['pub_year'],
+                    payload['language'],
+                    payload['country'],
+                    payload['pub_type'],
+                    payload['mesh_headings'],
+                    payload['chemicals'],
+                    Jsonb(payload['article_ids_json']),
+                    payload['keywords'],
+                    Jsonb(payload['history_json']),
+                    Jsonb(payload['funding_map']),
+                    Jsonb(payload['permissions_json']),
+                    Jsonb(payload['subjects_json']),
+                    Jsonb(payload['dates_json']),
+                    payload['raw_record_xml']
+                ))
+
+                article_id = None
+                if res:
+                    article_id = res[0][0]
+                else:
+                    chk = execute("SELECT article_id FROM pubmed.ts_pubmed_articles WHERE pmcid = %s", (pmcid,))
+                    if chk:
+                        article_id = chk[0][0]
+
+                if not article_id:
+                    logger.warning(f"Could not resolve article_id for {pmcid}")
+                    continue
+
                 if record.authors_raw:
-                     # article_id needs to be retrieved?
-                     # Wait, `pubmed.ts_pubmed_articles` uses auto-increment article_id?
-                     # Or is article_id the PMCID?
-                     # Let's check schema.
-                     # `pubmed.ts_pubmed_articles` usually has `article_id` serial.
-                     # But `persist_records` calls `insert_pubmed_article`.
-                     # `insert_pubmed_article` does NOT return the ID.
-                     # And `persist_records` does check for duplicates but assumes inserts.
+                    author_values = []
+                    for auth in record.authors_raw:
+                        author_values.append((
+                            article_id,
+                            auth['author_idx'],
+                            auth['surname_raw'],
+                            auth['given_raw'],
+                            auth['email_raw'],
+                            auth['phones_raw'],
+                            auth['equal_contrib'],
+                            auth['aff_ids_raw'],
+                            Jsonb(auth['raw_json']),
+                            auth['degrees'],
+                            auth['orcid'],
+                            auth['uri'],
+                            auth['corresponding']
+                        ))
+                    if author_values:
+                        sql_auth = """
+                        INSERT INTO pubmed.ts_pubmed_article_authors_raw
+                        (article_id, author_idx, surname_raw, given_raw, email_raw, phones_raw, equal_contrib, aff_ids_raw, raw_json, degrees, orcid, uri, corresponding)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (article_id, author_idx) DO UPDATE SET
+                        surname_raw = EXCLUDED.surname_raw,
+                        given_raw = EXCLUDED.given_raw,
+                        email_raw = EXCLUDED.email_raw,
+                        phones_raw = EXCLUDED.phones_raw,
+                        equal_contrib = EXCLUDED.equal_contrib,
+                        aff_ids_raw = EXCLUDED.aff_ids_raw,
+                        raw_json = EXCLUDED.raw_json,
+                        degrees = EXCLUDED.degrees,
+                        orcid = EXCLUDED.orcid,
+                        uri = EXCLUDED.uri,
+                        corresponding = EXCLUDED.corresponding;
+                        """
+                        execute(sql_auth, author_values, batch=True)
 
-                     # We need to fetch the article_id after insert if it's auto-generated.
-                     # `pubmed.ts_pubmed_articles` schema: `article_id` is PK.
+                if record.abstract:
+                    sql_abs_sec = """
+                    INSERT INTO pubmed.ts_pubmed_article_abstract_sections (article_id, order_no, text, lang)
+                    VALUES (%s, 1, %s, 'en')
+                    ON CONFLICT (article_id, lang, order_no) DO UPDATE SET
+                        text = EXCLUDED.text
+                    """
+                    execute(sql_abs_sec, (article_id, record.abstract))
 
-                     # Issue: `insert_pubmed_article` insert query logic:
-                     # `INSERT INTO {PUBMED_ARTICLES_TABLE} ... VALUES ...`
-                     # It doesn't use `RETURNING article_id`.
-
-                     # I should update `insert_pubmed_article` to return the ID or fetch it.
-                     # Since I have `pmcid` (unique?), I can fetch it back.
-                     # `pmcid` is unique or indexed?
-                     # Let's verify `insert_pubmed_article` implementation.
-
-                     # Actually, `persist_records` logic iterates:
-                     # For each record: insert article.
-
-                     # If I want to insert authors, I need the `article_id`.
-                     # If I can modify `insert_pubmed_article` to use `RETURNING article_id`, that's best.
-                     # But `insert_pubmed_article` uses `execute(sql)` which returns a cursor.
-
-                     # Let's assume `pmcid` is sufficient to look it up if needed, but `RETURNING` is better.
-
-                     # Wait, I cannot modify `insert_pubmed_article` easily in this tool call without replacing it entirely.
-                     # Alternatively, I can fetch the ID using PMCID after insert.
-
-                     # Let's check lines 1170+ for `insert_pubmed_article`.
-                     # It is defined in this file. I can modify it to return the ID.
-
-                     curr_pmcid = payload.get('pmcid')
-                     if curr_pmcid:
-                        rows = query(f"SELECT article_id FROM {PUBMED_ARTICLES_TABLE} WHERE pmcid = %s", (curr_pmcid,))
-                        if rows:
-                            article_id = rows[0]['article_id']
-                            author_values = []
-                            for auth in record.authors_raw:
-                                author_values.append((
-                                    article_id,
-                                    auth['author_idx'],
-                                    auth['surname_raw'],
-                                    auth['given_raw'],
-                                    auth['email_raw'],
-                                    auth['phones_raw'],
-                                    auth['equal_contrib'],
-                                    auth['aff_ids_raw'],
-                                    Jsonb(auth['raw_json']),
-                                    auth['degrees'],
-                                    auth['orcid'],
-                                    auth['uri'],
-                                    auth['corresponding']
-                                ))
-
-                            if author_values:
-                                sql_auth = """
-                                INSERT INTO pubmed.ts_pubmed_article_authors_raw
-                                (article_id, author_idx, surname_raw, given_raw, email_raw, phones_raw, equal_contrib, aff_ids_raw, raw_json, degrees, orcid, uri, corresponding)
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                                ON CONFLICT (article_id, author_idx) DO UPDATE SET
-                                surname_raw = EXCLUDED.surname_raw,
-                                given_raw = EXCLUDED.given_raw,
-                                email_raw = EXCLUDED.email_raw,
-                                phones_raw = EXCLUDED.phones_raw,
-                                equal_contrib = EXCLUDED.equal_contrib,
-                                aff_ids_raw = EXCLUDED.aff_ids_raw,
-                                raw_json = EXCLUDED.raw_json,
-                                degrees = EXCLUDED.degrees,
-                                orcid = EXCLUDED.orcid,
-                                uri = EXCLUDED.uri,
-                                corresponding = EXCLUDED.corresponding;
-                                """
-                                execute(sql_auth, author_values, batch=True)
-
-                            # Upsert Abstract Sections
-                            if record.abstract:
-                                sql_abs_sec = """
-                                INSERT INTO pubmed.ts_pubmed_article_abstract_sections (article_id, order_no, text, lang)
-                                VALUES (%s, 1, %s, 'en')
-                                ON CONFLICT (article_id, lang, order_no) DO UPDATE SET
-                                    text = EXCLUDED.text
-                                """
-                                execute(sql_abs_sec, (article_id, record.abstract))
-
-                            # Upsert Counts
-                            if record.counts:
-                                sql_counts = """
-                                INSERT INTO pubmed.ts_pubmed_article_counts
-                                (article_id, page_cnt, fig_cnt, table_cnt, ref_cnt, eq_cnt)
-                                VALUES (%s, %s, %s, %s, %s, %s)
-                                ON CONFLICT (article_id) DO UPDATE SET
-                                    page_cnt = EXCLUDED.page_cnt,
-                                    fig_cnt = EXCLUDED.fig_cnt,
-                                    table_cnt = EXCLUDED.table_cnt,
-                                    ref_cnt = EXCLUDED.ref_cnt,
-                                    eq_cnt = EXCLUDED.eq_cnt
-                                """
-                                execute(sql_counts, (
-                                    article_id,
-                                    record.counts.get('page_cnt'),
-                                    record.counts.get('fig_cnt'),
-                                    record.counts.get('table_cnt'),
-                                    record.counts.get('ref_cnt'),
-                                    record.counts.get('eq_cnt')
-                                ))
+                if record.counts:
+                    sql_counts = """
+                    INSERT INTO pubmed.ts_pubmed_article_counts
+                    (article_id, page_cnt, fig_cnt, table_cnt, ref_cnt, eq_cnt)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (article_id) DO UPDATE SET
+                        page_cnt = EXCLUDED.page_cnt,
+                        fig_cnt = EXCLUDED.fig_cnt,
+                        table_cnt = EXCLUDED.table_cnt,
+                        ref_cnt = EXCLUDED.ref_cnt,
+                        eq_cnt = EXCLUDED.eq_cnt
+                    """
+                    execute(sql_counts, (
+                        article_id,
+                        record.counts.get('page_cnt'),
+                        record.counts.get('fig_cnt'),
+                        record.counts.get('table_cnt'),
+                        record.counts.get('ref_cnt'),
+                        record.counts.get('eq_cnt')
+                    ))
 
                 existing_pmcids.add(pmcid)
                 if pmid:
