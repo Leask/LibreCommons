@@ -1748,14 +1748,14 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
 
                 sql_article = """
                 INSERT INTO pubmed.ts_pubmed_articles
-                (pmcid, pmid, title, journal_id,
+                (pmcid, pmid, title, journal_id, isbn,
                  dates_json, subjects_json, keywords,
                  funding_statements, funders_json,
                  license_text, license_href, license_type,
                  copyright_statement, copyright_year, holder,
                  permissions_extras,
                  stored_files_json, self_uris_json, supplementary_json)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (article_id) DO NOTHING
                 RETURNING article_id
                 """
@@ -1765,6 +1765,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     payload['pmid'],
                     payload['title'],
                     payload['journal_id'] if 'journal_id' in payload else journal_id,
+                    payload['isbn'],
                     Jsonb(payload['dates_json']),
                     Jsonb(payload['subjects_json']),
                     payload['keywords'],
