@@ -250,7 +250,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                     0,
                     idx,
                     '0',
-                    content
+                    'none'
                 ))
 
             sql_insert_sections = """
@@ -264,7 +264,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 print(f"  SQL Insert Sections: {sql_insert_sections.strip()} count={len(insert_values)}")
                 # Print first one as sample
                 if insert_values:
-                    print(f"  Sample Insert Params: {insert_values[0][:5]}...")
+                    for v in insert_values:
+                        print(f"  Insert Params: {v}")
             else:
                 execute(sql_delete_sections, (doc_pk,))
                 # Batch insert
