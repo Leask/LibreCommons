@@ -1224,9 +1224,12 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
     article_type_raw = record.processing_meta.get(
         'article_type') if record.processing_meta else None
     keywords = build_keywords(record)
-    keywords = build_keywords(record)
+    if record.chemicals:
+        for chem in record.chemicals:
+            if chem.get('Name'):
+                keywords.append(chem['Name'])
+
     dates_json = build_dates_json(record)
-    subjects_json = build_subjects_json(record)
     subjects_json = build_subjects_json(record)
     funding_statements, funders_json = build_funding(record)
     (
