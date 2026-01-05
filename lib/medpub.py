@@ -1861,6 +1861,58 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         record.counts.get('eq_cnt')
                     ))
 
+                if record.mesh_headings:
+                    # Ensure table exists
+                    execute("""
+                    CREATE TABLE IF NOT EXISTS pubmed.ts_pubmed_mesh_headings (
+                        id BIGSERIAL PRIMARY KEY,
+                        article_id BIGINT NOT NULL,
+                        DescriptorName VARCHAR NOT NULL,
+                        DescriptorUI VARCHAR NOT NULL,
+                        DescriptorMajor BOOLEAN NOT NULL,
+                        QualifierName VARCHAR DEFAULT NULL,
+                        QualifierUI VARCHAR DEFAULT NULL,
+                        QualifierMajor BOOLEAN DEFAULT NULL,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_article_id_index ON pubmed.ts_pubmed_mesh_headings (article_id);
+                    CREATE UNIQUE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_unique ON pubmed.ts_pubmed_mesh_headings
+                        (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor);
+                    """)
+
+                    mesh_values = []
+                    for desc in record.mesh_headings:
+                        qualifiers = desc.get('Qualifiers', [])
+                        if not qualifiers:
+                            qualifiers = [{'QualifierName': None, 'QualifierUI': None, 'MajorTopicYN': None}]
+
+                        d_major = True if desc.get('MajorTopicYN') == 'Y' else False
+
+                        for qual in qualifiers:
+                            q_major = None
+                            if qual.get('MajorTopicYN') is not None:
+                                q_major = True if qual.get('MajorTopicYN') == 'Y' else False
+
+                            mesh_values.append((
+                                article_id,
+                                desc['DescriptorName'],
+                                desc['DescriptorUI'],
+                                d_major,
+                                qual.get('QualifierName'),
+                                qual.get('QualifierUI'),
+                                q_major
+                            ))
+
+                    if mesh_values:
+                        sql_mesh = """
+                        INSERT INTO pubmed.ts_pubmed_mesh_headings
+                        (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor) DO NOTHING
+                        """
+                        execute(sql_mesh, mesh_values, batch=True)
+
                 existing_pmcids.add(pmcid)
                 if pmid:
                     existing_pmids.add(pmid)
