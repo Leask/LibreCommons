@@ -1251,8 +1251,14 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
         'article_type_raw': article_type_raw,
         'title': record.title,
         'journal': record.journal,
-        'pub_date': record.pub_date,
+        'abstract': record.abstract,
+        'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',
+        'pub_year': record.pub_date_year,
         'dates_json': dates_json,
+        'language': record.language,
+        'country': record.country,
+        'isbn': record.isbn,
+        'pub_type': record.publication_types,
         'subjects_json': subjects_json,
         'keywords': keywords,
         'funding_statements': funding_statements,
@@ -1267,6 +1273,15 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
         'supplementary_json': supplementary_json,
         'stored_files_json': stored_files_json,
         'self_uris_json': self_uris_json,
+        'authors_json': record.authors,
+        'article_authors': record.authors_raw,
+        'mesh_headings': record.mesh_headings,
+        'chemicals': record.chemicals,
+        'article_ids_json': record.article_ids,
+        'history_json': record.history,
+        'funding_map': record.funding,
+        'permissions_json': record.permissions,
+        'raw_record_xml': '',  # Placeholder as raw XML is not currently in MedpubRecord
     }
 
 
@@ -1551,7 +1566,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             journal = _extract_text(front.find(
                 'j:journal-meta/j:journal-title-group/j:journal-title', ns))
             isbn = _extract_issn(front, ns)
-            pub_date = _extract_pub_date(article_meta, ns)
+            pub_date_str = _extract_pub_date(article_meta, ns)
             language = _collect_language(article_meta)
             country = _extract_country(
                 article_meta, ns) or _collect_country_from_affiliations(affiliations)
@@ -1560,7 +1575,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             chemicals = _collect_chemicals(article_meta, ns)
             article_ids, article_ids_flat = _collect_article_ids(
                 article_meta, ns)
-            pub_date_year = _collect_pub_date_year(pub_date)
+            pub_date_year = _collect_pub_date_year(pub_date_str)
             keywords = _collect_keywords(article_meta, ns)
             history = _collect_history_dates(article_meta, ns)
             funding = _collect_funding_info(article_meta, ns)
@@ -1569,7 +1584,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             categories = _collect_categories(article_meta, ns)
             counts = _collect_counts(article_meta, ns)
             journal_meta = _collect_journal_meta(front, ns)
-            pub_date = _collect_pub_date(article_meta, ns)
+            pub_dates_map = _collect_pub_date(article_meta, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
             processing_meta = _collect_processing_meta(
@@ -1601,7 +1616,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 categories=categories,
                 counts=counts,
                 journal_meta=journal_meta,
-                pub_dates=pub_date,
+                pub_dates=pub_dates_map,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -1669,8 +1684,9 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 continue
 
             rows = execute("SELECT journal_id FROM pubmed.ts_pubmed_journals WHERE nlm_ta = %s", (nlm_ta,))
-            if rows:
-                journal_id_map[nlm_ta] = rows[0][0]
+            row = rows.fetchone()
+            if row:
+                journal_id_map[nlm_ta] = row[0]
             else:
                 sql_journal = """
                 INSERT INTO pubmed.ts_pubmed_journals (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
@@ -1690,8 +1706,9 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         meta.get('issn_ppub'),
                         meta.get('publisher_id')
                     ))
-                    if res:
-                        journal_id_map[nlm_ta] = res[0][0]
+                    row = res.fetchone()
+                    if row:
+                        journal_id_map[nlm_ta] = row[0]
                 except Exception as e:
                     logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
 
@@ -1743,7 +1760,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     payload['title'],
                     payload['abstract'],
                     payload['journal'],
-                    journal_id,
+                    payload['journal_id'] if 'journal_id' in payload else journal_id,
                     Jsonb(payload['authors_json']),
                     Jsonb(payload['article_authors']),
                     payload['isbn'],
@@ -1764,12 +1781,14 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 ))
 
                 article_id = None
-                if res:
-                    article_id = res[0][0]
+                row = res.fetchone()
+                if row:
+                    article_id = row[0]
                 else:
                     chk = execute("SELECT article_id FROM pubmed.ts_pubmed_articles WHERE pmcid = %s", (pmcid,))
-                    if chk:
-                        article_id = chk[0][0]
+                    row = chk.fetchone()
+                    if row:
+                        article_id = row[0]
 
                 if not article_id:
                     logger.warning(f"Could not resolve article_id for {pmcid}")
