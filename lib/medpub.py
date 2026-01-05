@@ -1745,11 +1745,14 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
 
                 sql_article = """
                 INSERT INTO pubmed.ts_pubmed_articles
-                (pmcid, pmid, title, abstract, journal, journal_id, authors_json, article_authors,
-                 isbn, pub_year, language, country, pub_type, mesh_headings,
-                 chemicals, article_ids_json, keywords, history_json, funding_map,
-                 permissions_json, subjects_json, dates_json, raw_record_xml)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                (pmcid, pmid, title, journal_id,
+                 dates_json, subjects_json, keywords,
+                 funding_statements, funders_json,
+                 license_text, license_href, license_type,
+                 copyright_statement, copyright_year, holder,
+                 permissions_extras,
+                 stored_files_json, self_uris_json, supplementary_json)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (article_id) DO NOTHING
                 RETURNING article_id
                 """
@@ -1758,26 +1761,22 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     payload['pmcid'],
                     payload['pmid'],
                     payload['title'],
-                    payload['abstract'],
-                    payload['journal'],
                     payload['journal_id'] if 'journal_id' in payload else journal_id,
-                    Jsonb(payload['authors_json']),
-                    Jsonb(payload['article_authors']),
-                    payload['isbn'],
-                    payload['pub_year'],
-                    payload['language'],
-                    payload['country'],
-                    payload['pub_type'],
-                    payload['mesh_headings'],
-                    payload['chemicals'],
-                    Jsonb(payload['article_ids_json']),
-                    payload['keywords'],
-                    Jsonb(payload['history_json']),
-                    Jsonb(payload['funding_map']),
-                    Jsonb(payload['permissions_json']),
-                    Jsonb(payload['subjects_json']),
                     Jsonb(payload['dates_json']),
-                    payload['raw_record_xml']
+                    Jsonb(payload['subjects_json']),
+                    payload['keywords'],
+                    payload['funding_statements'],
+                    Jsonb(payload['funders_json']),
+                    payload['license_text'],
+                    payload['license_href'],
+                    payload['license_type'],
+                    payload['copyright_statement'],
+                    payload['copyright_year'],
+                    payload['holder'],
+                    Jsonb(payload['permissions_extras']),
+                    Jsonb(payload['stored_files_json']),
+                    Jsonb(payload['self_uris_json']),
+                    Jsonb(payload['supplementary_json'])
                 ))
 
                 article_id = None
