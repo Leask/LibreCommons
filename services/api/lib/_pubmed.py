@@ -25,10 +25,10 @@ from .shared import (
 
 # table names
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
-PUBMED_ABSTRACT_VIEW = "pubmed.mv_pubmed_article_abstracts"
-PUBMED_INTRO_VIEW = "pubmed.mv_pubmed_article_introductions"
-PUBMED_CATEGORY_VIEW = "pubmed.mv_pubmed_article_categories"
-PUBMED_PUBDATE_VIEW = "pubmed.mv_pubmed_article_pub_date"
+PUBMED_ABSTRACT_VIEW = "pubmed.ts_pubmed_article_abstracts"
+PUBMED_INTRO_VIEW = "pubmed.ts_pubmed_article_introductions"
+PUBMED_CATEGORY_VIEW = "pubmed.ts_pubmed_article_categories"
+PUBMED_PUBDATE_VIEW = "pubmed.ts_pubmed_article_pub_date"
 PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
 PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
 PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"

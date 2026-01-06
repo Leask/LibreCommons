@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 class PreprocessWorker:
     dataset_name = 'arxiv'
-    batch_size = 1
+    batch_size = 100
     sleep_seconds = 1
 
     def __init__(self):
@@ -28,7 +28,8 @@ class PreprocessWorker:
             "WHERE ready = FALSE "
             "ORDER BY id DESC LIMIT %s"
         )
-        return self.ds.query(query, (self.batch_size,))
+        items = self.ds.query(query, (self.batch_size,))
+        return items
 
     def run_cycle(self, sleep: bool = True) -> Optional[Dict]:
         items = self.get_unprocessed()
