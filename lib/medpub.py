@@ -7,6 +7,7 @@ import os
 import random
 import re
 import shutil
+import calendar
 import tempfile
 import time
 from datetime import date
@@ -1449,6 +1450,80 @@ def _collect_supplementary_materials(article: ET.Element, ns: Dict[str, str]) ->
     return materials
 
 
+def _get_best_pub_date(pub_dates: Dict[str, str]) -> Optional[dict]:
+    if not pub_dates:
+        return None
+
+    # Priority: pub, epub, others
+    priority = {'pub': 1, 'epub': 2}
+
+    candidates = []
+    for dtype, dstr in pub_dates.items():
+        if not dstr:
+            continue
+        prio = priority.get(dtype, 3)
+        candidates.append((prio, dtype, dstr))
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda x: x[0])
+    best = candidates[0]
+    dtype, dstr = best[1], best[2]
+
+    # Parse YYYY-MM-DD
+    parts = dstr.split('-')
+    year, month, day = 0, 0, 0
+    if len(parts) >= 1 and parts[0].isdigit():
+        year = int(parts[0])
+    if len(parts) >= 2 and parts[1].isdigit():
+        month = int(parts[1])
+    if len(parts) >= 3 and parts[2].isdigit():
+        day = int(parts[2])
+
+    # Calculate derived fields
+    yyyymmdd = 0
+    year_month = 0
+    first_day = None
+    last_day = None
+
+    if year > 0:
+        if month > 0:
+             year_month = year * 100 + month
+             if day > 0:
+                 yyyymmdd = year_month * 100 + day
+                 try:
+                    first_day = date(year, month, day)
+                    last_day = first_day
+                 except ValueError:
+                    pass
+             else:
+                 # Month precision
+                 try:
+                    first_day = date(year, month, 1)
+                    last_day = date(year, month, calendar.monthrange(year, month)[1])
+                 except ValueError:
+                    pass
+        else:
+            # Year precision
+            try:
+                first_day = date(year, 1, 1)
+                last_day = date(year, 12, 31)
+            except ValueError:
+                pass
+
+    return {
+        'pub_date_source': dtype,
+        'pub_date_year': year,
+        'pub_date_year_month': year_month,
+        'pub_date_yyyymmdd': yyyymmdd,
+        'pub_date_first_day': first_day,
+        'pub_date_last_day': last_day,
+        'date_month': month,
+        'date_day': day
+    }
+
+
 def _collect_sections(body: Optional[ET.Element], ns: Dict[str, str]) -> List[dict]:
     sections: List[dict] = []
     if body is None:
@@ -1843,6 +1918,61 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         text = EXCLUDED.text
                     """
                     execute(sql_abs_sec, (article_id, record.abstract))
+
+                    # [NEW] ts_pubmed_article_abstracts
+                    execute("""
+                    INSERT INTO pubmed.ts_pubmed_article_abstracts (article_id, abstract_text)
+                    VALUES (%s, %s)
+                    ON CONFLICT (article_id) DO UPDATE SET abstract_text = EXCLUDED.abstract_text
+                    """, (article_id, record.abstract))
+
+                # [NEW] ts_pubmed_article_categories
+                all_cats = set(record.categories or [])
+                if record.mesh_headings:
+                    for mesh in record.mesh_headings:
+                        if 'descriptor_name' in mesh:
+                            all_cats.add(mesh['descriptor_name'])
+                        if 'qualifier_name' in mesh:
+                            all_cats.add(mesh['qualifier_name'])
+                if record.keywords:
+                    for grp in record.keywords:
+                            for kw in grp.get('keywords', []):
+                                all_cats.add(kw)
+                if all_cats:
+                    execute("""
+                    INSERT INTO pubmed.ts_pubmed_article_categories (article_id, categories_flat)
+                    VALUES (%s, %s)
+                    ON CONFLICT (article_id) DO UPDATE SET categories_flat = EXCLUDED.categories_flat
+                    """, (article_id, list(all_cats)))
+
+                # [NEW] ts_pubmed_article_pub_date
+                best_date = _get_best_pub_date(record.pub_dates)
+                if best_date:
+                    execute("""
+                    INSERT INTO pubmed.ts_pubmed_article_pub_date
+                    (article_id, pub_date_source, pub_date_year, pub_date_year_month, pub_date_yyyymmdd,
+                        pub_date_first_day, pub_date_last_day, date_month, date_day)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (article_id) DO UPDATE SET
+                        pub_date_source = EXCLUDED.pub_date_source,
+                        pub_date_year = EXCLUDED.pub_date_year,
+                        pub_date_year_month = EXCLUDED.pub_date_year_month,
+                        pub_date_yyyymmdd = EXCLUDED.pub_date_yyyymmdd,
+                        pub_date_first_day = EXCLUDED.pub_date_first_day,
+                        pub_date_last_day = EXCLUDED.pub_date_last_day,
+                        date_month = EXCLUDED.date_month,
+                        date_day = EXCLUDED.date_day
+                    """, (
+                        article_id,
+                        best_date['pub_date_source'],
+                        best_date['pub_date_year'],
+                        best_date['pub_date_year_month'],
+                        best_date['pub_date_yyyymmdd'],
+                        best_date['pub_date_first_day'],
+                        best_date['pub_date_last_day'],
+                        best_date['date_month'],
+                        best_date['date_day']
+                    ))
 
                 if record.counts:
                     sql_counts = """

@@ -275,4 +275,17 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 execute(sql_insert_sections, insert_values, batch=True)
                 print(f"Inserted {len(insert_values)} body sections for {document_id}")
 
+            # [NEW] ts_pubmed_article_introductions
+            if introduction:
+                sql_intro = """
+                INSERT INTO pubmed.ts_pubmed_article_introductions (article_id, introduction_text)
+                VALUES (%s, %s)
+                ON CONFLICT (article_id) DO UPDATE SET introduction_text = EXCLUDED.introduction_text
+                """
+                if dry_run:
+                    print(f"  SQL Insert Introduction: {sql_intro.strip()} len={len(introduction)}")
+                else:
+                    execute(sql_intro, (doc_pk, introduction))
+                    print(f"Upserted introduction for {document_id}")
+
     return True
