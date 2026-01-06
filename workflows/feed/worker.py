@@ -1,11 +1,20 @@
 import json
 import logging
 import time
+import sys
+import os
 from typing import List, Optional, Sequence
+
+# Ensure imports from root are possible
+sys.path.append(os.getcwd())
+# Ensure imports from services/api are possible (for auth, etc.)
+sys.path.append(os.path.join(os.getcwd(), 'services/api'))
+
 
 from lib.config import GlobalConfig
 from lib.arxiv import ArxivOAIHarvester, ArxivPDFFetcher
 from lib.medpub import MedpubOAIHarvester, PubMedTarFetcher
+from workflows.preprocess.worker import PreprocessWorker, DATASETS
 
 
 logger = logging.getLogger(__name__)
@@ -245,21 +254,22 @@ def _log_cycle(worker, result: dict, summary: Optional[dict]) -> None:
 def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for CLI compatibility
     dataset_names = _select_datasets(name)
     workers: List = []
-    include_arxiv_pdf_fetcher = False
-    include_pubmed_tar_fetcher = False
+
+    # Preload configurations
+    arxiv_config = next((cfg for cfg in DATASETS if cfg.name == 'arxiv'), None)
+    pubmed_config = next((cfg for cfg in DATASETS if cfg.name == 'pubmed'), None)
+
     for dataset in dataset_names:
         if dataset == 'arxiv':
             workers.append(ArxivOAIHarvester())
-            include_arxiv_pdf_fetcher = True
+            # Add PreprocessWorker for Arxiv
+            if arxiv_config:
+                workers.append(PreprocessWorker(arxiv_config))
         elif dataset == 'medpub':
             workers.append(MedpubOAIHarvester())
-            include_pubmed_tar_fetcher = True
-
-    # if include_arxiv_pdf_fetcher:
-    #     workers.append(ArxivPDFFetcher())
-
-    # if include_pubmed_tar_fetcher:
-    #     workers.append(PubMedTarFetcher())
+            # Add PreprocessWorker for PubMed
+            if pubmed_config:
+                workers.append(PreprocessWorker(pubmed_config))
 
     if not workers:
         raise ValueError('Feed workflow requires at least one supported dataset.')
