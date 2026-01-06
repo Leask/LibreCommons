@@ -191,9 +191,15 @@ def split_pdf(file_input: bytes, max_pages: int = 30, max_bytes: int = 5 * 1024 
                 current_bytes = out_stream.getvalue()
 
                 # Check constraints
-                if len(current_bytes) <= max_bytes or current_batch_end == start_idx + 1:
-                    # Fits constraint OR is a single page (must accept)
+                if len(current_bytes) <= max_bytes:
+                    # Fits constraint
                     chunks.append(current_bytes)
+                    start_idx = current_batch_end
+                    break
+                elif current_batch_end == start_idx + 1:
+                    # Single page but too big -> SKIP as per user request
+                    print(f"⚠️ Warning: Single page {start_idx} (size {len(current_bytes)}) exceeds limit {max_bytes}. Skipping.")
+                    # Do NOT append to chunks
                     start_idx = current_batch_end
                     break
                 else:
