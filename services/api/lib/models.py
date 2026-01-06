@@ -166,21 +166,42 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     return scores
 
 
-def split_pdf(file_input: bytes, max_pages: int = 30) -> List[bytes]:
+def split_pdf(file_input: bytes, max_pages: int = 30, max_bytes: int = 5 * 1024 * 1024) -> List[bytes]:
     try:
         reader = pypdf.PdfReader(io.BytesIO(file_input))
         total_pages = len(reader.pages)
-        if total_pages <= max_pages:
-            return [file_input]
         chunks = []
-        for i in range(0, total_pages, max_pages):
-            writer = pypdf.PdfWriter()
-            end_page = min(i + max_pages, total_pages)
-            for j in range(i, end_page):
-                writer.add_page(reader.pages[j])
-            output_stream = io.BytesIO()
-            writer.write(output_stream)
-            chunks.append(output_stream.getvalue())
+
+        start_idx = 0
+        while start_idx < total_pages:
+            # Try to grab chunks of size max_pages
+            end_idx = min(start_idx + max_pages, total_pages)
+            current_batch_end = end_idx
+
+            while True:
+                # Construct chunk from start_idx to current_batch_end
+                out_stream = io.BytesIO()
+                writer = pypdf.PdfWriter()
+
+                # Add pages - using standard indexing like original code to avoid object issues
+                for i in range(start_idx, current_batch_end):
+                    writer.add_page(reader.pages[i])
+
+                writer.write(out_stream)
+                current_bytes = out_stream.getvalue()
+
+                # Check constraints
+                if len(current_bytes) <= max_bytes or current_batch_end == start_idx + 1:
+                    # Fits constraint OR is a single page (must accept)
+                    chunks.append(current_bytes)
+                    start_idx = current_batch_end
+                    break
+                else:
+                    # Too big, remove last page from batch and retry
+                    current_batch_end -= 1
+                    if current_batch_end <= start_idx:
+                        break # Should not happen due to single page check
+
         return chunks
     except Exception as e:
         print(f"Error splitting PDF: {e}")
