@@ -35,6 +35,7 @@ MAX_SUBQUERY_COUNT = 3
 RERANK_FACTOR = 1.3
 SCORING_YEAR_RANGE = 5
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
+TEI_TOKEN_LIMIT = 8192
 QUERY_PREFIX = "query: "
 
 nltk_initialized = False
@@ -101,6 +102,85 @@ def truncate_normalization(vector: list) -> list:
     return vector
 
 
+def count_tokens(input_str: Union[str, bytes]) -> int:
+    if not input_str:
+        return 0
+    if isinstance(input_str, bytes):
+        input_str = input_str.decode('utf-8', errors='ignore')
+    input_str = str(input_str)
+
+    WEIGHT_ASCII = 0.5
+    # worst case for codes
+    WEIGHT_CJK = 1.3
+    # worst case for claude
+    SAFE_RATIO = 1.1
+    # safety margin
+
+    count = 0.0
+    for char in input_str:
+        if ord(char) < 128:
+            count += WEIGHT_ASCII
+        else:
+            count += WEIGHT_CJK
+
+    return math.ceil(count * SAFE_RATIO)
+
+
+def trim_tokens(text: str, limit: int = TEI_TOKEN_LIMIT, trim_beginning: bool = False) -> str:
+    text = str(text).strip()
+    if not text:
+        return ""
+    ELLIPSIS = "..."
+
+    trimmed = False
+
+    # Fast path: check if already within limit (without ellipsis)
+    if count_tokens(text) <= limit:
+        return text
+
+    # Optimization: Estimate how much to cut
+    # We need to fit (text + ELLIPSIS) into limit.
+    # New target = limit - count_tokens(ELLIPSIS)
+
+    # Calculate safely
+    while True:
+        # Determine current decoration
+        prefix = ELLIPSIS if (trimmed and trim_beginning) else ""
+        suffix = ELLIPSIS if (trimmed and not trim_beginning) else ""
+
+        current_check = prefix + text + suffix
+        ct = count_tokens(current_check)
+
+        if ct <= limit:
+            break
+
+        trimmed = True
+        excess = ct - limit
+
+        # Heuristic: Remove characters roughly proportional to excess
+        # Minimum weight is 0.5 * 1.1 = 0.55 per char.
+        # Maximum weight is 1.3 * 1.1 = 1.43 per char.
+        # We want to be careful not to over-trim but also not loop 1000 times.
+        # Let's remove at least 1, and at most excess / 0.55
+
+        remove_count = max(1, int(excess))
+
+        if trim_beginning:
+            text = text[remove_count:]
+        else:
+            text = text[:-remove_count]
+
+        if not text:
+            break
+
+    if trimmed:
+        if trim_beginning:
+            return ELLIPSIS + text
+        else:
+            return text + ELLIPSIS
+    return text
+
+
 async def text_encode(input: Union[str, list], query: bool = False) -> Union[list, None]:
     if not TEI_API:
         raise EnvironmentError(
@@ -112,7 +192,19 @@ async def text_encode(input: Union[str, list], query: bool = False) -> Union[lis
     if isinstance(input, str):
         multi_input = False
         input = [input]
-    data = {"inputs": [QUERY_PREFIX + x for x in input] if query else input}
+
+    # Process inputs: Add prefix if query, then trim tokens to limit
+    processed_inputs = []
+    for x in input:
+        text = str(x)
+        if query:
+            text = QUERY_PREFIX + text
+
+        # Enforce token limit
+        text = trim_tokens(text, limit=TEI_TOKEN_LIMIT)
+        processed_inputs.append(text)
+
+    data = {"inputs": processed_inputs}
     async with aiohttp.ClientSession() as session:
         async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
             if response.status == 200:
@@ -597,6 +689,7 @@ __all__ = [
     "SCORING_YEAR_RANGE",
     "TEI_API",
     "chunk_by_sentence",
+    "count_tokens",
     "download",
     "generate_markdown_preview",
     "get_public_base_url",
@@ -612,6 +705,7 @@ __all__ = [
     "template_get_query_cache",
     "template_upsert_query_cache",
     "text_encode",
+    "trim_tokens",
     "unaccent",
     "upsert_cache",
     "url_exists",
