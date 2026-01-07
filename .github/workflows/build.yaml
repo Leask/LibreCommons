@@ -23,11 +23,11 @@ jobs:
           - name: frontend
             image: ii-commons-frontend
             context: ./services/web
-            dockerfile: Dockerfile
+            dockerfile: ./services/web/Dockerfile
           - name: backend
             image: ii-commons-api
             context: ./services/api
-            dockerfile: Dockerfile
+            dockerfile: ./services/api/Dockerfile
           - name: feed
             image: ii-commons-feed-worker
             context: .
