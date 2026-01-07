@@ -1,4 +1,4 @@
-from huggingface_hub import paper_info
+# from huggingface_hub import paper_info
 from .medpub import load as load_medpub
 from .wikipedia import load as load_wikipedia
 from lib.config import GlobalConfig
