@@ -46,7 +46,7 @@ class PreprocessWorker:
     def get_unprocessed(self) -> List[dict]:
         sql = (
             f"SELECT {self.config.pk_field} as id FROM {self.config.table_name} "
-            "WHERE ready = FALSE "
+            "WHERE stage = 0 "
             f"ORDER BY {self.config.pk_field} DESC LIMIT %s"
         )
         items = query(sql, (self.batch_size,))
@@ -69,14 +69,16 @@ class PreprocessWorker:
                 # Run the async get_document_ready logic
                 asyncio.run(get_document_ready(document_id))
 
-                # Mark as ready
-                execute(f"UPDATE {self.config.table_name} SET ready = TRUE WHERE {self.config.pk_field} = %s", (pk_val,))
+                # Mark as success (stage = 1)
+                execute(f"UPDATE {self.config.table_name} SET stage = 1 WHERE {self.config.pk_field} = %s", (pk_val,))
 
                 stats['success'] += 1
                 logger.info(f"Successfully processed {document_id}")
             except Exception as e:
                 logger.error(f"Error processing item {pk_val} in {self.config.name}: {e}")
                 stats['errors'] += 1
+                # Mark as failure (stage = -1)
+                execute(f"UPDATE {self.config.table_name} SET stage = -1 WHERE {self.config.pk_field} = %s", (pk_val,))
 
         logger.info(f"Cycle finished ({self.config.name}): {stats}")
         return {'stats': stats}

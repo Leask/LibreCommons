@@ -369,7 +369,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=document_url_builder,
         value_alias="value",
         order_expression="ts_arxiv.id",
-        base_filters=("ts_arxiv.ready = TRUE",),
+        base_filters=("ts_arxiv.stage > 0",),
         lastmod_expression="ts_arxiv.updated_at",
     ),
     "pubmed": SitemapDataset(
@@ -381,7 +381,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=document_url_builder,
         value_alias="value",
         order_expression="pubmed.ts_pubmed_articles.article_id",
-        base_filters=("pubmed.ts_pubmed_articles.ready = TRUE",),
+        base_filters=("pubmed.ts_pubmed_articles.stage > 0",),
         lastmod_expression="pubmed.ts_pubmed_articles.ingest_ts",
     ),
 }

@@ -22,8 +22,8 @@ def run_reset():
     logger.info("Cleaning Arxiv...")
 
     # Delete unready articles
-    logger.info("Deleting unready records from ts_arxiv...")
-    execute("DELETE FROM ts_arxiv WHERE ready = FALSE")
+    logger.info("Deleting stage=0 (pending) and stage=-1 (failed) from ts_arxiv...")
+    execute("DELETE FROM ts_arxiv WHERE stage <= 0")
 
     # Reset OAI progress
     logger.info("Resetting ts_arxiv_oai_progress...")
@@ -33,8 +33,8 @@ def run_reset():
     logger.info("Cleaning Medpub...")
 
     # Delete unready articles
-    logger.info("Deleting unready records from pubmed.ts_pubmed_articles...")
-    execute("DELETE FROM pubmed.ts_pubmed_articles WHERE ready = FALSE")
+    logger.info("Deleting stage=0 and stage=-1 from pubmed.ts_pubmed_articles...")
+    execute("DELETE FROM pubmed.ts_pubmed_articles WHERE stage <= 0")
 
     # Reset OAI progress
     logger.info("Resetting ts_medpub_oai_progress...")
@@ -48,7 +48,3 @@ if __name__ == "__main__":
         run_reset()
     else:
         print("Operation cancelled.")
-
-
-# todo: run this production!
-# CREATE INDEX IF NOT EXISTS idx_ts_pubmed_article_fs_map_pmcid ON pubmed.ts_pubmed_article_fs_map(pmcid)

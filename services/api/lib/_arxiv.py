@@ -50,7 +50,7 @@ def template_filter(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    str_sql, values = ["ts_arxiv.ready = TRUE"], []
+    str_sql, values = [], []  # ? sql: "ts_arxiv.stage > 0"
     categories = assert_categories(categories)
     organizations = assert_organizations(organizations)
     if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
