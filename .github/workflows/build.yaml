@@ -23,10 +23,15 @@ jobs:
           - name: frontend
             image: ii-commons-frontend
             context: ./services/web
+            dockerfile: Dockerfile
           - name: backend
             image: ii-commons-api
             context: ./services/api
-
+            dockerfile: Dockerfile
+          - name: feed
+            image: ii-commons-feed-worker
+            context: .
+            dockerfile: ./Dockerfile_feed
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,6 +54,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
