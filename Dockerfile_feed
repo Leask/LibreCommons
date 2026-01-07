@@ -23,10 +23,9 @@ RUN DEBIAN_FRONTEND=noninteractive \
 RUN mkdir -p /app/tmp && chmod 777 /app/tmp
 ENV TMPDIR=/app/tmp
 
-# Pre-download NLTK data to a globally accessible location
-ENV NLTK_DATA=/usr/share/nltk_data
-RUN mkdir -p /usr/share/nltk_data && chmod 777 /usr/share/nltk_data
-RUN python3 -m nltk.downloader -d /usr/share/nltk_data punkt_tab
+# Configure NLTK to use a local writable directory (for volume mapping or runtime download)
+ENV NLTK_DATA=/app/nltk_data
+RUN mkdir -p /app/nltk_data && chmod 777 /app/nltk_data
 
 # ---- application files -----------------------------------------------------
 WORKDIR /app
