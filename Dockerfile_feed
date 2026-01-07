@@ -1,8 +1,8 @@
 # ---------------------------------------------------------------------------
-#   Use stable Python 3.11 on Debian Bookworm
+#   Use stable Python 3.12 on Debian Bookworm
 #   (Fixes asyncio socketpair PermissionError on Python 3.13/debian:latest)
 # ---------------------------------------------------------------------------
-FROM python:3.11-slim-bookworm
+FROM python:3.12-slim-bookworm
 EXPOSE 22
 
 # ---- base system packages --------------------------------------------------
