@@ -1,11 +1,10 @@
-import torch
-from transformers import AutoModel
-
 MODEL_NAME = 'jinaai/jina-reranker-m0'
 model = None
 
 
 def init():
+    # import torch
+    # from transformers import AutoModel
     global model
     if not model:
         if torch.cuda.is_available():
