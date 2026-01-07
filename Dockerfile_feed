@@ -1,7 +1,8 @@
 # ---------------------------------------------------------------------------
-#   Use standard Debian latest image
+#   Use stable Python 3.11 on Debian Bookworm
+#   (Fixes asyncio socketpair PermissionError on Python 3.13/debian:latest)
 # ---------------------------------------------------------------------------
-FROM debian:latest
+FROM python:3.11-slim-bookworm
 EXPOSE 22
 
 # ---- base system packages --------------------------------------------------
@@ -9,8 +10,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     apt-get install -y --no-install-recommends \
     wget git mediainfo build-essential \
     libgl1 libglib2.0-0 \
-    openssh-server sudo \
-    python3 python3-pip python-is-python3 && \
+    openssh-server sudo && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # rest of stack (no --pre, ordinary indexes)
