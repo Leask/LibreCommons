@@ -1,11 +1,9 @@
 from lib.config import DIMENSION
 from lib.utilitas import reshape_image
 from PIL import Image
-from transformers import AutoProcessor, AutoTokenizer, AutoModel
 import numpy
 import os
 import time
-import torch
 
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 
@@ -54,6 +52,9 @@ def normalize(features):
     return torch.nn.functional.normalize(tensor, p=2, dim=1).cpu().numpy()
 
 def init(model_name=MODEL_NAME):
+    # from transformers import AutoProcessor, AutoTokenizer, AutoModel
+    # import torch
+
     global model
     global processor
     global tokenizer
