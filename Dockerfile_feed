@@ -16,8 +16,6 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 # rest of stack (no --pre, ordinary indexes)
 COPY requirements.txt /tmp/requirements.txt
 RUN DEBIAN_FRONTEND=noninteractive \
-    python3 -m pip install --break-system-packages --upgrade pip && \
-    python3 -m pip install --break-system-packages --upgrade packaging && \
     python3 -m pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt
 
 # ---- application files -----------------------------------------------------
