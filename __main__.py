@@ -11,8 +11,8 @@ from workflows.analyse import run_worker as run_analyse_worker
 from workflows.feed import run_worker as run_feed_worker
 from workflows.oai import run_worker as run_oai_worker
 # from workflows.dump import run_worker as run_dump_worker
-from workflows.embed_image import run_worker as run_embed_image_worker
-from workflows.embed_text import run_worker as run_embed_text_worker
+# from workflows.embed_image import run_worker as run_embed_image_worker
+# from workflows.embed_text import run_worker as run_embed_text_worker
 from workflows.fetch import run_worker as run_fetch_worker
 from workflows.load import run_worker as run_load_worker
 from workflows.pack import run_worker as run_pack_worker
@@ -61,8 +61,10 @@ def run_workflow(
         case 'fetch':
             run_fetch_worker(dataset_name, path, source)
         case 'embed_text':
+            from workflows.embed_text import run_worker as run_embed_text_worker
             run_embed_text_worker(dataset_name)
         case 'embed_image':
+            from workflows.embed_image import run_worker as run_embed_image_worker
             run_embed_image_worker(dataset_name)
         case 'validate':
             run_validate_worker(dataset_name)

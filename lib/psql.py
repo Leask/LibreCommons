@@ -1,5 +1,4 @@
-from lib.config import GlobalConfig
-from lib.embedding import DIMENSION
+from lib.config import GlobalConfig, DIMENSION
 from lib.utilitas import Empty
 from lib.s3 import get_url_by_key
 from lib import logger

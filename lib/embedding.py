@@ -1,3 +1,4 @@
+from lib.config import DIMENSION
 from lib.utilitas import reshape_image
 from PIL import Image
 from transformers import AutoProcessor, AutoTokenizer, AutoModel
@@ -12,9 +13,9 @@ os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 # pip install git+https://github.com/huggingface/transformers.git
 MODEL_NAME = 'google/siglip2-so400m-patch16-naflex'
 BATCH_SIZE = 30
+
 MAX_SIZE = 384
 MAX_IMAGE_SIZE = (MAX_SIZE, MAX_SIZE)
-DIMENSION = 768
 
 model, processor, tokenizer, device = None, None, None, None
 

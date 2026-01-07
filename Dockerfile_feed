@@ -18,6 +18,16 @@ COPY requirements.txt /tmp/requirements.txt
 RUN DEBIAN_FRONTEND=noninteractive \
     python3 -m pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt
 
+# ---- NLTK & Filesystem Setup -----------------------------------------------
+# Create a writable temp directory for the application
+RUN mkdir -p /app/tmp && chmod 777 /app/tmp
+ENV TMPDIR=/app/tmp
+
+# Pre-download NLTK data to a globally accessible location
+ENV NLTK_DATA=/usr/share/nltk_data
+RUN mkdir -p /usr/share/nltk_data && chmod 777 /usr/share/nltk_data
+RUN python3 -m nltk.downloader -d /usr/share/nltk_data punkt_tab
+
 # ---- application files -----------------------------------------------------
 WORKDIR /app
 COPY ./bin /app/bin
