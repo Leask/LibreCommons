@@ -311,7 +311,7 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
         has_work = any(result.get('active') for _, result in cycle_results)
         consecutive_idle = 0 if has_work else consecutive_idle + 1
 
-        sleep_seconds = 30  # Rest a full 30 seconds between cycles.
+        sleep_seconds = 3  # Rest a full 3 seconds between cycles.
 
         if GlobalConfig.DRYRUN and not cycle_results:
             print("[Feed] No datasets emitted work this cycle.")
