@@ -16,7 +16,10 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 # rest of stack (no --pre, ordinary indexes)
 COPY requirements.txt /tmp/requirements.txt
 RUN DEBIAN_FRONTEND=noninteractive \
-    python3 -m pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt
+    python3 -m pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt && \
+    python3 -m pip install --break-system-packages --no-cache-dir \
+      --index-url https://download.pytorch.org/whl/cpu \
+      torch torchvision
 
 # ---- application files -----------------------------------------------------
 WORKDIR /app
