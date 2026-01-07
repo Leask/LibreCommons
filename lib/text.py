@@ -1,4 +1,3 @@
-from sentence_transformers import SentenceTransformer
 import nltk
 import re
 
@@ -13,8 +12,9 @@ def init():
     if not nltkReady:
         nltk.download('punkt_tab')
         nltkReady = True
-    if not model:
-        model = SentenceTransformer(MODEL, trust_remote_code=True)
+    # if not model:
+    #     from sentence_transformers import SentenceTransformer
+    #     model = SentenceTransformer(MODEL, trust_remote_code=True)
 
 
 def chunk_by_sentence(document):
