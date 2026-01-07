@@ -75,7 +75,7 @@ class PreprocessWorker:
                 stats['success'] += 1
                 logger.info(f"Successfully processed {document_id}")
             except Exception as e:
-                logger.error(f"Error processing item {pk_val} in {self.config.name}: {e}")
+                logger.error(f"Error processing item {pk_val} in {self.config.name}: {e}", exc_info=True)
                 stats['errors'] += 1
                 # Mark as failure (stage = -1)
                 execute(f"UPDATE {self.config.table_name} SET stage = -1 WHERE {self.config.pk_field} = %s", (pk_val,))
