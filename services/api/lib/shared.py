@@ -24,7 +24,7 @@ from a2a.server.agent_execution import RequestContext
 from . import models
 from .db import execute_query
 
-CACHE_VERSION = "1.0.7"
+CACHE_VERSION = "1.0.8"
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_DISTANCE = 2
@@ -37,10 +37,20 @@ SCORING_YEAR_RANGE = 5
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
 TEI_TOKEN_LIMIT = 8192
 QUERY_PREFIX = "query: "
+DEFAULT_EMBEDDING_MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 
 nltk_initialized = False
-IdentifierSource = Literal['arxiv', 'pubmed']
-IdentifierType = Literal['id', 'hash', 'paper_id', 'pmid', 'pmcid', 'doi']
+IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
+IdentifierType = Literal[
+    'id',
+    'hash',
+    'paper_id',
+    'pmid',
+    'pmcid',
+    'doi',
+    'doc_text_id',
+    'chunk_id',
+]
 
 # # Initialize vector search:
 # MIN_COSINE_SIMILARITY = 0.65
@@ -299,6 +309,8 @@ def normalize_identifier(
     if (id_type == 'hash' and source == 'arxiv') \
             or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
         return str(id_value).strip()
+    if source == 'policy_ca' and id_type in ('doc_text_id', 'chunk_id'):
+        return str(UUID(str(id_value)))
     if id_type == 'hash' and source == 'pubmed':
         return UUID(str(id_value))
     raise ValueError(f"Unsupported id_type: {id_type}")
@@ -320,6 +332,8 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
         valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
+    elif source == 'policy_ca':
+        valid_types = ['doc_text_id', 'chunk_id']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
@@ -677,6 +691,7 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
 
 
 __all__ = [
+    "DEFAULT_EMBEDDING_MODEL",
     "DEFAULT_RESULTS",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_DISTANCE",

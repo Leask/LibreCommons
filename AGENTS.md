@@ -1,23 +1,129 @@
 # AGENTS.md
 
-## Strategy
+This document gives future AI agents project context for `II-Commons`,
+especially the search-agent/API workstream. It captures architecture intent,
+development expectations, and integration patterns.
 
-- Adhere to best practices, widely supported standards, and conventions. Choose reliable, stable, and secure third-party libraries.
-- Write clean, maintainable, and well-documented code. Ensure the code is easy to understand, follow, and test.
-- After modifying the code, run the relevant tests to ensure that the changes have not introduced new errors and that new features function correctly.
-- Before you start coding a complex or unclear requirement, clarify any uncertainties by asking questions and confirming details. You can refer back to the design documents and execution plan for discussion and revision before implementation.
+## 1. What This Project Is
 
-## Code style
+`II-Commons` is a knowledge infrastructure project for:
+- data ingestion and preprocessing
+- embedding and indexing (vector + BM25)
+- retrieval services for downstream RAG/agent use
 
-- All programming languages should adhere to a strict mode.
-- For all code files, aim to keep line lengths under 80 characters. In some cases, lengths up to 120 characters are acceptable. Longer lines are allowed only if a clear justification is provided.
-For all documentation files, line length limits are not required.
-- Use spaces for indentation in all code files, tabs are not allowed.
-- Use `4 spaces` per indentation level, inclouding in languages that typically use 2 spaces. For example, `.js` and `.ts` files.
-- If you're working on an existing project rather than starting a new one, adhere to the project's existing code style. Please disregard the 4-space rule in such cases.
-- Use UTF-8 encoding for all text files.
-- User single quotes for strings unless double quotes are necessary.
+In this repository, a key production surface is the API agent service
+(`services/api`) that exposes:
+- REST query and document endpoints
+- MCP tools
+- A2A agent interface
 
-### Python
+Current search-oriented sources include:
+- `arxiv` (research papers)
+- `pubmed` (biomedical literature)
+- `policy_ca` (California policy/legal documents)
 
-- Follow PEP 8 style guidelines.
+## 2. Core Architecture Principles
+
+### 2.1 Source integration pattern
+
+New search sources should be integrated through **function-level bridge
+modules**, not external HTTP bridges.
+
+In `services/api`, follow the existing pattern:
+- source bridge modules in `lib/_*.py`
+- source-specific query configuration model
+- shared dispatch in `lib/iic_agent.py` and `server.py`
+
+### 2.2 Unified retrieval contract
+
+All sources should conform to a common retrieval contract:
+- accept standardized query/options payloads
+- return normalized result structures
+- support metadata and markdown retrieval by unified identifier
+
+### 2.3 Identifier protocol
+
+IDs are first-class integration boundaries. Use source-prefixed unified IDs,
+for example:
+- `arxiv:...`
+- `pubmed:...`
+- `policy_ca:doc_text_id:<uuid>`
+- `policy_ca:chunk_id:<uuid>`
+
+Update shared identifier parsing and downstream dispatch whenever adding a new
+identifier type.
+
+### 2.4 Retrieval control model
+
+Do not force a rigid "mode switch" API. Keep the existing wrapper approach:
+- expose retrieval controls (lexical/vector weights, hybrid strategy,
+  filters, etc.) to the agent/tool layer
+- let the LLM choose retrieval behavior per query
+
+### 2.5 Infrastructure reuse first
+
+If a new source uses the same embedding/rerank stack as existing sources, reuse
+global infrastructure and avoid source-specific duplication.
+
+## 3. Development Guidelines for New Data Sources
+
+When integrating a new source, follow this sequence:
+
+1. Validate database/schema/index readiness and filter dimensions.
+2. Implement source bridge functions in `services/api/lib/_<source>.py`.
+3. Add API + MCP + A2A dispatch paths in `server.py` / `iic_agent.py`.
+4. Add ID parsing and source dispatch for:
+   - `get_meta_by_id`
+   - `get_markdown_by_id`
+   - in-document chunk search (if source supports chunk-level retrieval)
+5. Update agent-facing descriptions/prompts so model routing is explicit.
+6. Add real integration tests and run regressions.
+
+## 4. Testing and Validation Policy
+
+For source integration paths, prefer **real integration tests**:
+- no mock-only validation for core retrieval behavior
+- tests should hit real DB/index/embedding dependencies
+- verify REST, MCP, and A2A paths for parity
+
+Each major integration should include:
+- query-path tests (vector/BM25/hybrid + filters)
+- unified ID parse/lookup tests
+- metadata/markdown tests
+- in-document chunk retrieval tests (when applicable)
+
+## 5. Prompt and Tooling Guidance
+
+When updating tool/function descriptions, focus on:
+- what the function does
+- what input it needs
+- what output it returns
+
+Avoid exposing low-level index implementation details in tool descriptions
+unless operationally necessary.
+
+System prompts should include clear source-scope guidance so the model can route
+queries to the most relevant corpus.
+
+## 6. Code Quality and Style
+
+- Follow established project style in each submodule.
+- Keep code maintainable, explicit, and testable.
+- Use UTF-8 encoding.
+- Prefer single quotes unless double quotes are required.
+- Python code should follow PEP 8.
+- Run relevant tests after code changes.
+
+## 7. Documentation Policy
+
+- Project documentation should be written in English.
+- For major features/integrations, keep a dedicated plan/spec document and keep
+  it updated as implementation evolves.
+- Keep docs focused on architecture, behavior contracts, and operational usage.
+
+## 8. Ongoing Priorities (Roadmap-Level)
+
+- Continue expanding high-value data sources via the same bridge pattern.
+- Maintain behavior parity across REST/MCP/A2A interfaces.
+- Strengthen observability for retrieval planning and result composition.
+- Keep unified ID and dispatch contracts stable as source count grows.

@@ -158,6 +158,7 @@ def test_knowledge_cutoff(api_server):
     data = response.json()
     assert data.get("arxiv_cutoff_date")
     assert data.get("pubmed_cutoff_date")
+    assert "policy_ca_cutoff_date" in data
 
 
 def test_arxiv_meta_by_hash(api_server):
@@ -256,7 +257,14 @@ def test_api_preview_document(api_server):
     assert location, "Location header missing"
     assert location.startswith("http"), f"Invalid location: {location}"
     # Verify it points to GCS or Fallback
-    assert "storage.googleapis.com" in location or "webstatics.ii.inc" in location, f"Unexpected redirect location: {location}"
+    allowed_hosts = (
+        "storage.googleapis.com",
+        "commons-storage.ii.inc",
+        "webstatics.ii.inc",
+    )
+    assert any(host in location for host in allowed_hosts), (
+        f"Unexpected redirect location: {location}"
+    )
 
 
 def test_pubmed_a2a_agent_card(api_server):

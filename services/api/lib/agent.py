@@ -152,8 +152,20 @@ def register_tool(func: Callable):
             _sync_wrapper.__annotations__ = getattr(async_func, "__annotations__", {})
         except Exception:
             pass
+        # Keep tool registry unique by function name to avoid duplicate
+        # declarations in Gemini function-calling config.
+        func_name = getattr(_sync_wrapper, '__name__', None)
+        if func_name:
+            tools[:] = [
+                t for t in tools if getattr(t, '__name__', None) != func_name
+            ]
         tools.append(_sync_wrapper)
     else:
+        func_name = getattr(func, '__name__', None)
+        if func_name:
+            tools[:] = [
+                t for t in tools if getattr(t, '__name__', None) != func_name
+            ]
         tools.append(func)
     return tools
 

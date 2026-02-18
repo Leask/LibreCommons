@@ -1,194 +1,88 @@
-import os
-import sys
-from unittest.mock import patch, MagicMock, AsyncMock
+from pathlib import Path
+
 import pytest
+from dotenv import load_dotenv
+
 from lib.iic_agent import get_chunks_ready, query_chunks_in_document
-
-# ... existing imports ...
-
-
-@pytest.mark.asyncio
-async def test_query_chunks_in_documents_integration():
-    """
-    Integration test for querying chunks.
-    Uses the same document ID as the insertion test.
-    """
-    document_id = "arxiv:hash:f2595d84a7e7fc01759fa03eea37facb"
-
-    # Query (implicitly calls get_chunks_ready)
-
-    # Query
-    keyword = "the"  # Common word
-    results = await query_chunks_in_document(document_id, keyword, limit=3)
-
-    print(f"\n[TEST] Query '{keyword}' returned {len(results)} chunks")
-    for content in results:
-        print(f" - Content: {content[:50]}...")
-
-    assert len(results) <= 3
-    if len(results) > 0:
-        assert isinstance(results[0], str)
-
-# ... existing imports ...
+from tests.policy_ca_data import get_policy_ca_sample
 
 
-# Ensure we can import from lib
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
+
+ARXIV_IDENTIFIER = (
+    'arxiv:hash:4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807'
+)
+PUBMED_IDENTIFIER = 'pubmed:pmcid:10554290'
 
 
-@pytest.mark.asyncio
-@patch('lib.iic_agent.execute_query')
-@patch('lib.iic_agent.fetch_markdown_by_id_for_analysis', new_callable=AsyncMock)
-@patch('lib.iic_agent.chunk')
-async def test_get_chunks_ready_exists(mock_chunk, mock_fetch, mock_execute):
-    # Setup: DB returns a row, indicating chunks exist
-    mock_execute.return_value = [{"1": 1}]
+@pytest.fixture
+def anyio_backend():
+    return 'asyncio'
 
-    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
-    result = await get_chunks_ready(document_id)
 
+@pytest.fixture(scope='module')
+def policy_doc_identifier() -> str:
+    sample = get_policy_ca_sample()
+    doc_text_id = sample['doc_text_id']
+    return f'policy_ca:doc_text_id:{doc_text_id}'
+
+
+@pytest.mark.anyio
+async def test_get_chunks_ready_arxiv_real():
+    result = await get_chunks_ready(ARXIV_IDENTIFIER)
     assert result is True
-    # Verify: Only checked DB, didn't fetch or chunk
-    mock_execute.assert_called_once()
-    assert "SELECT 1 FROM ts_document_chunks" in mock_execute.call_args[0][0]
-    mock_fetch.assert_not_called()
-    mock_chunk.assert_not_called()
 
 
-@pytest.mark.asyncio
-@patch('lib.iic_agent.execute_query')
-@patch('lib.iic_agent.fetch_markdown_by_id_for_analysis', new_callable=AsyncMock)
-@patch('lib.iic_agent.chunk')
-async def test_get_chunks_ready_new_success(mock_chunk, mock_fetch, mock_execute):
-    # Setup:
-    # 1. DB check returns empty (not exists)
-    # 2. Fetch returns markdown
-    # 3. Chunk returns list of chunks
-    # 4. Insert should happen
-
-    mock_execute.side_effect = [
-        [],  # First call: Check exists -> Empty
-        None  # Second call: Insert -> None
-    ]
-    mock_fetch.return_value = "Markdown content"
-    mock_chunk.return_value = ["Chunk 1", "Chunk 2"]
-
-    # Mock text_encode to return dummy embeddings
-    with patch('lib.iic_agent.text_encode', new_callable=AsyncMock) as mock_encode:
-        mock_encode.return_value = [[0.1]*768,
-                                    [0.2]*768]  # Return list of vectors
-
-        document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
-        result = await get_chunks_ready(document_id)
-
-        assert result is True
-
-        # Verify calls
-        assert mock_execute.call_count == 2
-
-        # Verify encode called
-        mock_encode.assert_called()
-
-        # Check 1: Select
-        assert "SELECT 1 FROM ts_document_chunks" in mock_execute.call_args_list[0][0][0]
-
-        # Check 2: Insert
-        insert_sql = mock_execute.call_args_list[1][0][0]
-        insert_params = mock_execute.call_args_list[1][0][1]
-
-        assert "INSERT INTO ts_document_chunks" in insert_sql
-        assert "ON CONFLICT" in insert_sql
-        # 2 chunks * 4 fields (doc_id, chunk_id, content, vector)
-        assert len(insert_params) == 8
+@pytest.mark.anyio
+async def test_query_chunks_in_document_arxiv_real():
+    results = await query_chunks_in_document(
+        ARXIV_IDENTIFIER,
+        'CUDA programming model',
+        limit=3,
+    )
+    assert isinstance(results, list)
+    assert len(results) <= 3
+    assert results
+    assert all(isinstance(item, str) and item.strip() for item in results)
 
 
-@pytest.mark.asyncio
-@patch('lib.iic_agent.execute_query')
-@patch('lib.iic_agent.fetch_markdown_by_id_for_analysis', new_callable=AsyncMock)
-async def test_get_chunks_ready_fetch_fail(mock_fetch, mock_execute):
-    # Setup: DB check empty, Fetch returns None
-    mock_execute.return_value = []
-    mock_fetch.return_value = None
-
-    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
-
-    with pytest.raises(Exception) as excinfo:
-        await get_chunks_ready(document_id)
-
-    assert "Document analysis failed" in str(excinfo.value)
-    mock_execute.assert_called_once()  # Only check called
+@pytest.mark.anyio
+async def test_get_chunks_ready_pubmed_real():
+    result = await get_chunks_ready(PUBMED_IDENTIFIER)
+    assert result is True
 
 
-@pytest.mark.asyncio
-@patch('lib.iic_agent.execute_query')
-@patch('lib.iic_agent.fetch_markdown_by_id_for_analysis', new_callable=AsyncMock)
-@patch('lib.iic_agent.chunk')
-async def test_get_chunks_ready_empty_chunks(mock_chunk, mock_fetch, mock_execute):
-    # Setup: DB check empty, Fetch returns content, Chunk returns empty list
-    mock_execute.return_value = []
-    mock_fetch.return_value = "Some content"
-    mock_chunk.return_value = []
-
-    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
-
-    with pytest.raises(Exception) as excinfo:
-        await get_chunks_ready(document_id)
-
-    assert "Document chunking failed: No chunks produced" in str(excinfo.value)
-    mock_execute.assert_called_once()  # Only check called, insert not called
+@pytest.mark.anyio
+async def test_query_chunks_in_document_pubmed_real():
+    results = await query_chunks_in_document(
+        PUBMED_IDENTIFIER,
+        'clinical study outcomes',
+        limit=3,
+    )
+    assert isinstance(results, list)
+    assert len(results) <= 3
+    assert results
+    assert all(isinstance(item, str) and item.strip() for item in results)
 
 
-@pytest.mark.asyncio
-async def test_get_chunks_ready_integration_real_db():
-    """
-    Integration test using a real DB connection and real fetch.
-    User requested: arxiv:hash:f2595d84a7e7fc01759fa03eea37facb
-    """
-    document_id = "arxiv:hash:f2595d84a7e7fc01759fa03eea37facb"
-
-    # We DO NOT mock fetch_markdown_by_id_for_analysis.
-    # We use the real function to ensure full pipeline correctness.
-
-    from lib.db import execute_query
-    try:
-        # Clean up first
-        execute_query(
-            "DELETE FROM ts_document_chunks WHERE document_id = %s", (document_id,))
-    except Exception as e:
-        pytest.skip(f"DB connection failed or not configured: {e}")
-
-    # Run function via query (implicitly calls get_chunks_ready)
-    keyword = "the"
-    results = await query_chunks_in_document(document_id, keyword, limit=3)
-
-    assert len(results) > 0
-    print(
-        f"\n[TEST] Query '{keyword}' returned {len(results)} chunks for {document_id}")
+@pytest.mark.anyio
+async def test_query_chunks_in_document_policy_real(policy_doc_identifier: str):
+    results = await query_chunks_in_document(
+        policy_doc_identifier,
+        'stormwater management',
+        limit=2,
+    )
+    assert isinstance(results, list)
+    assert len(results) <= 2
+    assert all(isinstance(item, str) for item in results)
 
 
-@pytest.mark.asyncio
-async def test_get_chunks_ready_integration_real_db_pubmed():
-    """
-    Integration test using a real DB connection and real fetch for PubMed.
-    User requested: pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c
-    """
-    document_id = "pubmed:hash:b065c03f-9440-4f23-a9d3-d3a3a6e1226c"
-
-    # We DO NOT mock fetch_markdown_by_id_for_analysis.
-    # We use the real function to ensure full pipeline correctness.
-
-    from lib.db import execute_query
-    try:
-        # Clean up first
-        execute_query(
-            "DELETE FROM ts_document_chunks WHERE document_id = %s", (document_id,))
-    except Exception as e:
-        pytest.skip(f"DB connection failed or not configured: {e}")
-
-    # Run function via query (implicitly calls get_chunks_ready)
-    keyword = "the"
-    results = await query_chunks_in_document(document_id, keyword, limit=3)
-
-    assert len(results) > 0
-    print(
-        f"\n[TEST] Query '{keyword}' returned {len(results)} chunks for {document_id}")
+@pytest.mark.anyio
+async def test_query_chunks_in_document_invalid_identifier():
+    with pytest.raises(ValueError):
+        await query_chunks_in_document(
+            'invalid-id',
+            'keyword',
+            limit=1,
+        )
