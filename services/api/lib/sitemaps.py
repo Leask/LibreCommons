@@ -2,7 +2,7 @@ import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Callable, Iterable, Sequence
+from typing import Callable, Iterable, Literal, Sequence
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
@@ -25,7 +25,9 @@ def _format_lastmod(value: datetime | date | None) -> str | None:
     return value.isoformat()
 
 
-def _is_newer(candidate: datetime | date | None, current: datetime | date | None) -> bool:
+def _is_newer(
+    candidate: datetime | date | None, current: datetime | date | None
+) -> bool:
     if candidate is None:
         return False
     if current is None:
@@ -40,11 +42,11 @@ def _build_where_clause(dataset: "SitemapDataset", *clauses: str) -> str:
 
 
 async def _get_max_digits(dataset: "SitemapDataset") -> int:
+    if dataset.prefix_mode == "hex_uuid":
+        return dataset.prefix_length or 32
+
     where_clause = _build_where_clause(dataset)
-    sql = (
-        f"SELECT MAX({dataset.id_column}) AS max_identifier "
-        f"FROM {dataset.table}"
-    )
+    sql = f"SELECT MAX({dataset.id_column}) AS max_identifier FROM {dataset.table}"
     if where_clause != "1=1":
         sql += f" WHERE {where_clause}"
     rows = await _run_query(sql, [])
@@ -54,6 +56,21 @@ async def _get_max_digits(dataset: "SitemapDataset") -> int:
     if max_identifier is None:
         return 0
     return len(str(int(max_identifier)))
+
+
+def _format_uuid_from_hex(hex_value: str) -> str:
+    return (
+        f"{hex_value[0:8]}-{hex_value[8:12]}-{hex_value[12:16]}-"
+        f"{hex_value[16:20]}-{hex_value[20:32]}"
+    )
+
+
+def _uuid_bounds_for_hex_prefix(prefix: str) -> tuple[str, str] | None:
+    if not prefix or len(prefix) > 32:
+        return None
+    lower_hex = prefix + ("0" * (32 - len(prefix)))
+    upper_hex = prefix + ("f" * (32 - len(prefix)))
+    return _format_uuid_from_hex(lower_hex), _format_uuid_from_hex(upper_hex)
 
 
 def _compute_prefix_ranges(prefix: str, max_digits: int) -> list[tuple[int, int]]:
@@ -73,7 +90,9 @@ def _compute_prefix_ranges(prefix: str, max_digits: int) -> list[tuple[int, int]
     return ranges
 
 
-def _build_range_clause(dataset: "SitemapDataset", ranges: Sequence[tuple[int, int]]) -> tuple[str, list[int]]:
+def _build_range_clause(
+    dataset: "SitemapDataset", ranges: Sequence[tuple[int, int]]
+) -> tuple[str, list[int]]:
     if not ranges:
         return "0=1", []
     parts: list[str] = []
@@ -115,12 +134,14 @@ class SitemapDataset:
     id_column: str  # e.g. "ts_arxiv.id"
     value_select: str  # e.g. "ts_arxiv.hash AS value"
     allowed_chars: frozenset[str]
-    url_builder: Callable[[Request, str], str, list[str]]
+    url_builder: Callable[[Request, str, str], list[str]]
     value_alias: str = "value"
     order_expression: str | None = None
     base_filters: tuple[str, ...] = ()
     lastmod_expression: str | None = None
     lastmod_alias: str = "lastmod"
+    prefix_mode: Literal["numeric", "hex_uuid"] = "numeric"
+    prefix_length: int | None = None
 
     def normalize_prefix(self, raw_prefix: str | None) -> str:
         if raw_prefix is None:
@@ -135,16 +156,27 @@ class SitemapDataset:
         return prefix
 
 
-def _has_invalid_leading_zero(prefix: str) -> bool:
-    return bool(prefix) and prefix.startswith("0")
+def _has_invalid_leading_zero(dataset: SitemapDataset, prefix: str) -> bool:
+    return dataset.prefix_mode == "numeric" and bool(prefix) and prefix.startswith("0")
 
 
-async def dataset_exact_lastmod(dataset: SitemapDataset, prefix: str) -> tuple[bool, datetime | date | None]:
-    if not prefix or _has_invalid_leading_zero(prefix):
+async def dataset_exact_lastmod(
+    dataset: SitemapDataset, prefix: str
+) -> tuple[bool, datetime | date | None]:
+    if not prefix or _has_invalid_leading_zero(dataset, prefix):
         return False, None
-    prefix_int = int(prefix)
-    where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
-    values: list[int] = [prefix_int]
+
+    values: list[str | int]
+    if dataset.prefix_mode == "numeric":
+        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
+        values = [int(prefix)]
+    else:
+        max_digits = await _get_max_digits(dataset)
+        if len(prefix) != max_digits:
+            return False, None
+        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s::uuid")
+        values = [_format_uuid_from_hex(prefix)]
+
     if dataset.lastmod_expression:
         sql = (
             f"SELECT {dataset.lastmod_expression} AS {dataset.lastmod_alias} "
@@ -154,10 +186,7 @@ async def dataset_exact_lastmod(dataset: SitemapDataset, prefix: str) -> tuple[b
         )
     else:
         sql = (
-            "SELECT 1 AS exists_flag "
-            f"FROM {dataset.table} "
-            f"WHERE {where_clause} "
-            "LIMIT 1"
+            f"SELECT 1 AS exists_flag FROM {dataset.table} WHERE {where_clause} LIMIT 1"
         )
     rows = await _run_query(sql, values)
     if not rows:
@@ -166,19 +195,33 @@ async def dataset_exact_lastmod(dataset: SitemapDataset, prefix: str) -> tuple[b
     return True, lastmod
 
 
-async def dataset_child_characters(dataset: SitemapDataset, prefix: str) -> list[SitemapChild]:
+async def dataset_child_characters(
+    dataset: SitemapDataset, prefix: str
+) -> list[SitemapChild]:
     max_digits = await _get_max_digits(dataset)
     if max_digits == 0:
         return []
     result: list[SitemapChild] = []
     for char in sorted(dataset.allowed_chars):
         child_prefix = prefix + char
-        if _has_invalid_leading_zero(child_prefix):
+        if len(child_prefix) > max_digits:
             continue
-        ranges = _compute_prefix_ranges(child_prefix, max_digits)
-        if not ranges:
+        if _has_invalid_leading_zero(dataset, child_prefix):
             continue
-        range_clause, params = _build_range_clause(dataset, ranges)
+
+        if dataset.prefix_mode == "numeric":
+            ranges = _compute_prefix_ranges(child_prefix, max_digits)
+            if not ranges:
+                continue
+            range_clause, params = _build_range_clause(dataset, ranges)
+        else:
+            uuid_bounds = _uuid_bounds_for_hex_prefix(child_prefix)
+            if not uuid_bounds:
+                continue
+            lower_uuid, upper_uuid = uuid_bounds
+            range_clause = f"({dataset.id_column} BETWEEN %s::uuid AND %s::uuid)"
+            params = [lower_uuid, upper_uuid]
+
         where_clause = _build_where_clause(dataset, range_clause)
         if dataset.lastmod_expression:
             sql = (
@@ -198,23 +241,39 @@ async def dataset_child_characters(dataset: SitemapDataset, prefix: str) -> list
             continue
         count = rows[0].get("row_count") or 0
         if count:
-            lastmod = rows[0].get(dataset.lastmod_alias) if dataset.lastmod_expression else None
+            lastmod = (
+                rows[0].get(dataset.lastmod_alias)
+                if dataset.lastmod_expression
+                else None
+            )
             result.append(SitemapChild(char=char, lastmod=lastmod))
     return result
 
 
 async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapValue]:
     if not prefix:
-        raise HTTPException(status_code=400, detail="Prefix is required for URL sitemap.")
+        raise HTTPException(
+            status_code=400, detail="Prefix is required for URL sitemap."
+        )
 
     order_expr = dataset.order_expression or dataset.value_alias
-    if _has_invalid_leading_zero(prefix):
+    if _has_invalid_leading_zero(dataset, prefix):
         return []
-    prefix_int = int(prefix)
+
+    values: list[str | int]
+    if dataset.prefix_mode == "numeric":
+        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
+        values = [int(prefix)]
+    else:
+        max_digits = await _get_max_digits(dataset)
+        if len(prefix) != max_digits:
+            return []
+        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s::uuid")
+        values = [_format_uuid_from_hex(prefix)]
+
     lastmod_select = ""
     if dataset.lastmod_expression:
         lastmod_select = f", {dataset.lastmod_expression} AS {dataset.lastmod_alias}"
-    where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
     sql = (
         f"SELECT {dataset.value_select} "
         f"{lastmod_select} "
@@ -223,7 +282,7 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapVa
         f"ORDER BY {order_expr} "
         f"LIMIT {MAX_URLS_PER_SITEMAP + 1}"
     )
-    rows = await _run_query(sql, [prefix_int])
+    rows = await _run_query(sql, values)
     if len(rows) > MAX_URLS_PER_SITEMAP:
         raise HTTPException(
             status_code=409,
@@ -241,14 +300,28 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapVa
     return values
 
 
-async def dataset_prefix_values(dataset: SitemapDataset, prefix: str) -> tuple[list[SitemapValue], bool]:
-    if _has_invalid_leading_zero(prefix):
+async def dataset_prefix_values(
+    dataset: SitemapDataset, prefix: str
+) -> tuple[list[SitemapValue], bool]:
+    if _has_invalid_leading_zero(dataset, prefix):
         return [], False
     max_digits = await _get_max_digits(dataset)
-    ranges = _compute_prefix_ranges(prefix, max_digits)
-    if not ranges:
-        return [], False
-    range_clause, params = _build_range_clause(dataset, ranges)
+
+    if dataset.prefix_mode == "numeric":
+        ranges = _compute_prefix_ranges(prefix, max_digits)
+        if not ranges:
+            return [], False
+        range_clause, params = _build_range_clause(dataset, ranges)
+    else:
+        if not prefix or len(prefix) > max_digits:
+            return [], False
+        uuid_bounds = _uuid_bounds_for_hex_prefix(prefix)
+        if not uuid_bounds:
+            return [], False
+        lower_uuid, upper_uuid = uuid_bounds
+        range_clause = f"({dataset.id_column} BETWEEN %s::uuid AND %s::uuid)"
+        params = [lower_uuid, upper_uuid]
+
     order_expr = dataset.order_expression or dataset.value_alias
     lastmod_select = ""
     if dataset.lastmod_expression:
@@ -359,6 +432,12 @@ def document_url_builder(request: Request, source: str, value: str) -> list[str]
     return [f"{base}/documents/{source}:hash:{value}"]
 
 
+def policy_document_url_builder(request: Request, source: str, value: str) -> list[str]:
+    del source
+    base = get_base_url(request)
+    return [f"{base}/documents/policy_ca:doc_text_id:{value}"]
+
+
 DATASETS: dict[str, SitemapDataset] = {
     "arxiv": SitemapDataset(
         key="arxiv",
@@ -384,11 +463,26 @@ DATASETS: dict[str, SitemapDataset] = {
         base_filters=("pubmed.ts_pubmed_articles.stage > 0",),
         lastmod_expression="pubmed.ts_pubmed_articles.ingest_ts",
     ),
+    "policy_ca": SitemapDataset(
+        key="policy_ca",
+        table="sage_us_ca.doc_text",
+        id_column="sage_us_ca.doc_text.id",
+        value_select="(sage_us_ca.doc_text.id::text) AS value",
+        allowed_chars=frozenset("0123456789abcdef"),
+        url_builder=policy_document_url_builder,
+        value_alias="value",
+        order_expression="sage_us_ca.doc_text.id",
+        lastmod_expression="sage_us_ca.doc_text.extracted_at",
+        prefix_mode="hex_uuid",
+        prefix_length=32,
+    ),
 }
 
 
 def get_dataset(dataset_key: str) -> SitemapDataset:
     dataset = DATASETS.get(dataset_key)
     if not dataset:
-        raise HTTPException(status_code=404, detail=f"Unknown sitemap dataset '{dataset_key}'.")
+        raise HTTPException(
+            status_code=404, detail=f"Unknown sitemap dataset '{dataset_key}'."
+        )
     return dataset
