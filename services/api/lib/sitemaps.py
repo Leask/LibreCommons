@@ -201,53 +201,97 @@ async def dataset_child_characters(
     max_digits = await _get_max_digits(dataset)
     if max_digits == 0:
         return []
-    result: list[SitemapChild] = []
-    for char in sorted(dataset.allowed_chars):
-        child_prefix = prefix + char
-        if len(child_prefix) > max_digits:
-            continue
-        if _has_invalid_leading_zero(dataset, child_prefix):
-            continue
+    if len(prefix) >= max_digits:
+        return []
 
-        if dataset.prefix_mode == "numeric":
-            ranges = _compute_prefix_ranges(child_prefix, max_digits)
+    allowed_child_chars = [
+        char
+        for char in sorted(dataset.allowed_chars)
+        if not _has_invalid_leading_zero(dataset, prefix + char)
+    ]
+    if not allowed_child_chars:
+        return []
+
+    where_clauses: list[str] = []
+    where_params: list[str | int] = []
+
+    if dataset.prefix_mode == "numeric":
+        if prefix:
+            ranges = _compute_prefix_ranges(prefix, max_digits)
             if not ranges:
-                continue
-            range_clause, params = _build_range_clause(dataset, ranges)
-        else:
-            uuid_bounds = _uuid_bounds_for_hex_prefix(child_prefix)
+                return []
+            range_clause, range_params = _build_range_clause(dataset, ranges)
+            where_clauses.append(range_clause)
+            where_params.extend(range_params)
+        char_expression = (
+            f"SUBSTRING(CAST({dataset.id_column} AS text) FROM %s FOR 1)"
+        )
+        length_expression = f"CHAR_LENGTH(CAST({dataset.id_column} AS text))"
+    else:
+        if prefix:
+            uuid_bounds = _uuid_bounds_for_hex_prefix(prefix)
             if not uuid_bounds:
-                continue
+                return []
             lower_uuid, upper_uuid = uuid_bounds
             range_clause = f"({dataset.id_column} BETWEEN %s::uuid AND %s::uuid)"
-            params = [lower_uuid, upper_uuid]
+            where_clauses.append(range_clause)
+            where_params.extend([lower_uuid, upper_uuid])
+        hex_text = f"REPLACE(CAST({dataset.id_column} AS text), '-', '')"
+        char_expression = f"SUBSTRING({hex_text} FROM %s FOR 1)"
+        length_expression = f"CHAR_LENGTH({hex_text})"
 
-        where_clause = _build_where_clause(dataset, range_clause)
-        if dataset.lastmod_expression:
-            sql = (
-                "SELECT COUNT(*) AS row_count, "
-                f"MAX({dataset.lastmod_expression}) AS {dataset.lastmod_alias} "
-                f"FROM {dataset.table} "
-                f"WHERE {where_clause}"
-            )
-        else:
-            sql = (
-                "SELECT COUNT(*) AS row_count "
-                f"FROM {dataset.table} "
-                f"WHERE {where_clause}"
-            )
+    where_clause = _build_where_clause(dataset, *where_clauses)
+    allowed_placeholders = ", ".join(["%s"] * len(allowed_child_chars))
+    child_position = len(prefix) + 1
+    min_length = len(prefix)
+
+    if dataset.lastmod_expression:
+        sql = (
+            "SELECT child_char, MAX(lastmod_value) AS "
+            f"{dataset.lastmod_alias} "
+            "FROM ("
+            f"SELECT {char_expression} AS child_char, "
+            f"{dataset.lastmod_expression} AS lastmod_value "
+            f"FROM {dataset.table} "
+            f"WHERE {where_clause} "
+            f"AND {length_expression} > %s"
+            ") AS child_rows "
+            f"WHERE child_char IN ({allowed_placeholders}) "
+            "GROUP BY child_char "
+            "ORDER BY child_char"
+        )
+        params: list[str | int] = [child_position]
+        params.extend(where_params)
+        params.append(min_length)
+        params.extend(allowed_child_chars)
         rows = await _run_query(sql, params)
-        if not rows:
-            continue
-        count = rows[0].get("row_count") or 0
-        if count:
-            lastmod = (
-                rows[0].get(dataset.lastmod_alias)
-                if dataset.lastmod_expression
-                else None
-            )
-            result.append(SitemapChild(char=char, lastmod=lastmod))
-    return result
+        return [
+            SitemapChild(char=row["child_char"], lastmod=row.get(dataset.lastmod_alias))
+            for row in rows
+            if row.get("child_char")
+        ]
+
+    sql = (
+        "SELECT DISTINCT child_char "
+        "FROM ("
+        f"SELECT {char_expression} AS child_char "
+        f"FROM {dataset.table} "
+        f"WHERE {where_clause} "
+        f"AND {length_expression} > %s"
+        ") AS child_rows "
+        f"WHERE child_char IN ({allowed_placeholders}) "
+        "ORDER BY child_char"
+    )
+    params = [child_position]
+    params.extend(where_params)
+    params.append(min_length)
+    params.extend(allowed_child_chars)
+    rows = await _run_query(sql, params)
+    return [
+        SitemapChild(char=row["child_char"], lastmod=None)
+        for row in rows
+        if row.get("child_char")
+    ]
 
 
 async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapValue]:
