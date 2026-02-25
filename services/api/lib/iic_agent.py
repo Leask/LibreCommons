@@ -7,6 +7,7 @@ from typing import List, Dict, Any
 
 from .agent import register_tool, send, send_sync
 from .db import execute_query, escape_bm25_query_simple
+from .nonblocking_stream import iter_sync_generator_nonblocking
 from .text import chunk
 from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -293,7 +294,8 @@ async def handle_llm_input(
         # Use chat.send_message for non-streaming mode
         try:
             # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(
+            text = await asyncio.to_thread(
+                send_sync,
                 session_id,
                 input_data,
                 get_system_instruction(),
@@ -309,14 +311,13 @@ async def handle_llm_input(
             return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
-async def handle_llm_input_stream(
+async def iter_llm_chunks_nonblocking(
     input_data: str,
     session_id: Optional[str] = None,
     *,
     gemini_token: Optional[str] = None,
 ):
-    try:
-        # Stream text chunks from the LLM
+    def stream_factory(stop_event):
         for chunk in send(
             session_id,
             input_data,
@@ -324,7 +325,30 @@ async def handle_llm_input_stream(
             gemini_token=gemini_token,
             template_expender=expand_markdown_placeholders,
         ):
-            # print('🤖 STREAM Debug ==================================', chunk)
+            if stop_event.is_set():
+                break
+            yield chunk
+
+    async for chunk in iter_sync_generator_nonblocking(
+        stream_factory,
+        thread_name='iic-agent-send-stream',
+    ):
+        yield chunk
+
+
+async def handle_llm_input_stream(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    try:
+        # Stream text chunks from the LLM in a background thread.
+        async for chunk in iter_llm_chunks_nonblocking(
+            input_data,
+            session_id=session_id,
+            gemini_token=gemini_token,
+        ):
             if chunk:
                 yield chunk
         # Send empty string to signal completion
