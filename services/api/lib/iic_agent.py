@@ -3,6 +3,7 @@ import concurrent.futures
 import json
 import random
 import re
+import threading
 from typing import List, Dict, Any
 
 from .agent import register_tool, send, send_sync
@@ -293,7 +294,8 @@ async def handle_llm_input(
         # Use chat.send_message for non-streaming mode
         try:
             # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(
+            text = await asyncio.to_thread(
+                send_sync,
                 session_id,
                 input_data,
                 get_system_instruction(),
@@ -309,6 +311,71 @@ async def handle_llm_input(
             return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
+async def iter_llm_chunks_nonblocking(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    """Bridge sync `send(...)` into async iteration without blocking event loop."""
+    loop = asyncio.get_running_loop()
+    stream_queue: asyncio.Queue[tuple[str, Optional[str], Optional[Exception]]] = (
+        asyncio.Queue()
+    )
+    stop_event = threading.Event()
+
+    def enqueue_item(kind: str, payload: Optional[str], error: Optional[Exception] = None):
+        def put_item():
+            stream_queue.put_nowait((kind, payload, error))
+        try:
+            loop.call_soon_threadsafe(put_item)
+        except RuntimeError:
+            # Event loop may already be closed during shutdown/cancellation.
+            return
+
+    def worker():
+        try:
+            for chunk in send(
+                session_id,
+                input_data,
+                get_system_instruction(),
+                gemini_token=gemini_token,
+                template_expender=expand_markdown_placeholders,
+            ):
+                if stop_event.is_set():
+                    break
+                enqueue_item('chunk', chunk)
+        except Exception as exc:
+            enqueue_item('error', None, exc)
+        finally:
+            enqueue_item('done', None)
+
+    worker_thread = threading.Thread(
+        target=worker,
+        name='iic-agent-send-stream',
+        daemon=True,
+    )
+    worker_thread.start()
+
+    try:
+        while True:
+            item_type, item_payload, item_error = await stream_queue.get()
+            if item_type == 'chunk':
+                if item_payload:
+                    yield item_payload
+                continue
+            if item_type == 'error' and item_error is not None:
+                raise item_error
+            if item_type == 'done':
+                break
+    except asyncio.CancelledError:
+        stop_event.set()
+        raise
+    finally:
+        stop_event.set()
+        await asyncio.to_thread(worker_thread.join, 1.0)
+
+
 async def handle_llm_input_stream(
     input_data: str,
     session_id: Optional[str] = None,
@@ -316,15 +383,12 @@ async def handle_llm_input_stream(
     gemini_token: Optional[str] = None,
 ):
     try:
-        # Stream text chunks from the LLM
-        for chunk in send(
-            session_id,
+        # Stream text chunks from the LLM in a background thread.
+        async for chunk in iter_llm_chunks_nonblocking(
             input_data,
-            get_system_instruction(),
+            session_id=session_id,
             gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
         ):
-            # print('🤖 STREAM Debug ==================================', chunk)
             if chunk:
                 yield chunk
         # Send empty string to signal completion
