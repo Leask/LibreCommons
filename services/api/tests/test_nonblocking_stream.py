@@ -18,6 +18,18 @@ iter_sync_generator_nonblocking = MODULE.iter_sync_generator_nonblocking
 
 
 class NonblockingStreamTests(unittest.IsolatedAsyncioTestCase):
+    async def test_bounded_queue_backpressure_keeps_order(self):
+        def factory():
+            for idx in range(20):
+                yield str(idx)
+
+        received = []
+        async for item in iter_sync_generator_nonblocking(factory, queue_maxsize=1):
+            received.append(item)
+            await asyncio.sleep(0.001)
+
+        self.assertEqual(received, [str(idx) for idx in range(20)])
+
     async def test_yields_items_in_order(self):
         def factory():
             yield "a"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import inspect
 import threading
 from collections.abc import AsyncIterator, Callable, Iterable
@@ -46,21 +47,37 @@ async def iter_sync_generator_nonblocking(
     *,
     thread_name: str = "sync-stream-bridge",
     join_timeout: float = 1.0,
+    queue_maxsize: int = 128,
 ) -> AsyncIterator[Any]:
     """Bridge a sync iterator into async iteration without blocking event loop."""
+    if queue_maxsize <= 0:
+        raise ValueError("queue_maxsize must be greater than 0")
+
     loop = asyncio.get_running_loop()
-    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+    event_queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=queue_maxsize)
     stop_event = threading.Event()
 
-    def enqueue(kind: str, payload: Any = None) -> None:
-        def put_item() -> None:
-            queue.put_nowait((kind, payload))
+    def enqueue(kind: str, payload: Any = None) -> bool:
+        while not stop_event.is_set():
+            try:
+                future = asyncio.run_coroutine_threadsafe(
+                    event_queue.put((kind, payload)),
+                    loop,
+                )
+            except RuntimeError:
+                # Loop might already be closed during shutdown.
+                return False
 
-        try:
-            loop.call_soon_threadsafe(put_item)
-        except RuntimeError:
-            # Loop might already be closed during shutdown.
-            return
+            try:
+                future.result(timeout=0.1)
+                return True
+            except concurrent.futures.TimeoutError:
+                # Backpressure: wait for queue capacity or cancellation.
+                future.cancel()
+                continue
+            except RuntimeError:
+                return False
+        return False
 
     def worker() -> None:
         try:
@@ -68,7 +85,8 @@ async def iter_sync_generator_nonblocking(
             for item in iterable:
                 if stop_event.is_set():
                     break
-                enqueue("item", item)
+                if not enqueue("item", item):
+                    break
         except Exception as exc:  # noqa: BLE001
             enqueue("error", exc)
         finally:
@@ -79,7 +97,7 @@ async def iter_sync_generator_nonblocking(
 
     try:
         while True:
-            kind, payload = await queue.get()
+            kind, payload = await event_queue.get()
             if kind == "item":
                 yield payload
                 continue
@@ -94,4 +112,4 @@ async def iter_sync_generator_nonblocking(
         raise
     finally:
         stop_event.set()
-        await asyncio.to_thread(thread.join, join_timeout)
+        await asyncio.shield(asyncio.to_thread(thread.join, join_timeout))
