@@ -19,7 +19,7 @@ from google.cloud import storage
 from google.genai import types
 from typing import List, Mapping, Optional, Sequence, Union
 
-REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
+REFINE_QUERY_MODEL = "gemini-3.1-flash-lite-preview"
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
