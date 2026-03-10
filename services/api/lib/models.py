@@ -245,7 +245,7 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> Union[d
 
     async def process_chunk(url):
         payload = {
-            "model": "mistral-document-ai-2505",
+            "model": "mistral-document-ai-2512",
             "document": {
                 "type": "document_url",
                 "document_url": url
