@@ -80,10 +80,11 @@ def template_vector_search_ts_arxiv_abstract(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
+    filter_sql = f"AND {filter_sql}" if filter_sql else ""
     sql = f"""SELECT {table_name}.id,
         ({table_name}.vector <-> %s::vector) as abstract_vector_distance
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
-        AND {filter_sql}
+        {filter_sql}
         ORDER BY ({table_name}.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
     values = (e, *filter_values, e, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -102,10 +103,11 @@ def template_vector_search_ts_arxiv_introduction(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
+    filter_sql = f"AND {filter_sql}" if filter_sql else ""
     sql = f"""SELECT {table_name}.id,
         ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance
         FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
-        AND {filter_sql}
+        {filter_sql}
         ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
     values = (e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -126,10 +128,11 @@ def template_bm25_search_ts_arxiv_title_abstract(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
+    filter_sql = f"WHERE {filter_sql}" if filter_sql else ""
     if not b:
         # special case for empty topic with filter
         sql = f"""SELECT id, 0 as title_abstract_bm25_score FROM {table_name}
-            WHERE {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
+            {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
     weights = {}
@@ -144,7 +147,7 @@ def template_bm25_search_ts_arxiv_title_abstract(
                 f'{k}:"{escape_bm25_query_simple(b[i])}"^'
                 + str(int((1 + (len(b) - 1 - i) / 10) * r * 100) / 100)
             )
-    sql = f"""WITH cand AS (SELECT id FROM {table_name} WHERE {filter_sql})
+    sql = f"""WITH cand AS (SELECT id FROM {table_name} {filter_sql})
         SELECT {table_name}.id,
         paradedb.score({table_name}.id) AS title_abstract_bm25_score
         FROM {table_name} JOIN cand USING (id)
@@ -168,13 +171,14 @@ def template_bm25_search_ts_arxiv_introduction(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
+    filter_sql = f"WHERE {filter_sql}" if filter_sql else ""
     c, zb = len(b) - 1, zip(b, range(len(b)))
     b = [
         f'"{escape_bm25_query_simple(b)}"^'
         + str(int((1 + (c - i) / 10) * (introduction_bm25_weight + 1) * 100) / 100)
         for b, i in zb
     ]
-    sql = f"""WITH cand AS (SELECT id FROM ts_arxiv WHERE {filter_sql})
+    sql = f"""WITH cand AS (SELECT id FROM ts_arxiv {filter_sql})
         SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
         FROM {table_name} JOIN cand USING (id)
         WHERE {table_name}.introduction_text @@@ %s

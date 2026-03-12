@@ -58,6 +58,44 @@ def _build_arxiv_payload():
     return payload
 
 
+def _build_arxiv_no_filter_bm25_payload():
+    return {
+        "max_results": 3,
+        "options": {
+            "refine_query": False,
+            "rerank": False,
+            "refresh": full_refresh_enabled(),
+            "title_bm25_weight": 0.2,
+            "abstract_bm25_weight": 0.1,
+            "introduction_bm25_weight": 0.0,
+            "abstract_vector_weight": 0.0,
+            "introduction_vector_weight": 0.0,
+            "reference_weight": 0.1,
+            "date_weight": 0.1,
+        },
+        "query": "cuda",
+    }
+
+
+def _build_arxiv_no_filter_vector_payload():
+    return {
+        "max_results": 3,
+        "options": {
+            "refine_query": False,
+            "rerank": False,
+            "refresh": full_refresh_enabled(),
+            "title_bm25_weight": 0.0,
+            "abstract_bm25_weight": 0.0,
+            "introduction_bm25_weight": 0.0,
+            "abstract_vector_weight": 0.2,
+            "introduction_vector_weight": 0.0,
+            "reference_weight": 0.1,
+            "date_weight": 0.1,
+        },
+        "query": "cuda",
+    }
+
+
 def _build_pubmed_payload():
     payload = copy.deepcopy(BASE_PUBMED_QUERY_PAYLOAD)
     payload["options"]["refresh"] = full_refresh_enabled()
@@ -149,6 +187,40 @@ def test_arxiv_query(arxiv_data):
     assert isinstance(first_paper.get("url_markdown"), str)
     extended = first_paper.get("extended") or {}
     assert isinstance(extended, dict) and extended.get("hash")
+
+
+def test_arxiv_query_without_filters_bm25_only(api_server):
+    api_server.reset_log_cursor()
+    token = gemini_token(api_server)
+    response = request(
+        api_server,
+        "post",
+        api_path("/query/arxiv"),
+        params={"gemini_token": token},
+        json=_build_arxiv_no_filter_bm25_payload(),
+    )
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
+    assert response.status_code == 200, response.text
+    documents = response.json().get("documents") or []
+    assert documents, "No documents returned from no-filter BM25 arXiv query."
+
+
+def test_arxiv_query_without_filters_vector_only(api_server):
+    api_server.reset_log_cursor()
+    token = gemini_token(api_server)
+    response = request(
+        api_server,
+        "post",
+        api_path("/query/arxiv"),
+        params={"gemini_token": token},
+        json=_build_arxiv_no_filter_vector_payload(),
+    )
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
+    assert response.status_code == 200, response.text
+    documents = response.json().get("documents") or []
+    assert documents, "No documents returned from no-filter vector arXiv query."
 
 
 def test_pubmed_query(pubmed_data):
