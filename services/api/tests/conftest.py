@@ -21,6 +21,9 @@ load_dotenv(dotenv_path=dotenv_path)
 REAL_API_PORT = os.getenv("API_SERVER_PORT", "8080")
 REAL_MCP_PORT = os.getenv("API_MCP_SERVER_PORT", "8082")
 REAL_A2A_PORT = os.getenv("API_A2A_SERVER_PORT", "8083")
+STARTUP_TIMEOUT_SECONDS = float(
+    os.getenv("API_TEST_SERVER_STARTUP_TIMEOUT", "120")
+)
 
 TERMINAL_REPORTER = None
 FULL_REFRESH = False
@@ -222,7 +225,12 @@ def api_server() -> Iterator[APIServerHandle]:
         }
         for name, port in ports_to_wait.items():
             print(f"[SETUP] Waiting for {name} port ({port})...")
-            _wait_for_port(port, timeout=60, proc=proc, log_path=log_path)
+            _wait_for_port(
+                port,
+                timeout=STARTUP_TIMEOUT_SECONDS,
+                proc=proc,
+                log_path=log_path,
+            )
             print(f"[SETUP] {name} port is ready!")
 
     except RuntimeError as exc:
@@ -233,7 +241,7 @@ def api_server() -> Iterator[APIServerHandle]:
             _terminate_process_tree(proc, signal.SIGKILL, pgid)
             proc.kill()
             proc.wait(timeout=10)
-        pytest.skip(f"API server failed to start: {exc}")
+        pytest.exit(f"API server failed to start: {exc}")
 
     print("[SETUP] Server startup complete. Starting tests...")
     handle.reset_log_cursor()
