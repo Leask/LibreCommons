@@ -178,7 +178,7 @@ class IICAgent:
         ) = parse_request(context)
         if input_data is not None:
             # Data requests are always non-streaming
-            result = await process_data_sync(input_data)
+            result = await process_data_request(input_data)
             yield result
             return
         if input_text is not None:
@@ -192,7 +192,7 @@ class IICAgent:
                     yield chunk
             else:
                 # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(
+                result = await process_text_request(
                     input_text,
                     session_id,
                     gemini_token=gemini_token,
@@ -479,7 +479,7 @@ async def handle_data_input(input_data: dict):
         return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
-async def process_text_sync(
+async def process_text_request(
     input_text: str,
     session_id: Optional[str] = None,
     *,
@@ -493,7 +493,7 @@ async def process_text_sync(
     )
 
 
-async def process_data_sync(input_data) -> list:
+async def process_data_request(input_data) -> list:
     return await handle_data_input(input_data)
 
 
