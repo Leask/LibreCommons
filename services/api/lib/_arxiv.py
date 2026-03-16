@@ -4,7 +4,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
 from .models import ocr_and_pack, check_markdown_cache
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
@@ -16,8 +16,9 @@ from .shared import (
     MAX_SUBQUERY_COUNT, RERANK_FACTOR, SCORING_YEAR_RANGE,
     download, get_public_base_url, pack_resp_for_agent,
     parse_identifier, perform_bm25_search as _perform_bm25_search,
-    perform_embedding_search as _perform_embedding_search, query_cache,
-    refine_query, rerank, text_encode, unaccent, upsert_cache, url_exists,
+    perform_embedding_search as _perform_embedding_search,
+    query_cache_async, refine_query, rerank, text_encode, unaccent,
+    upsert_cache_async, url_exists,
 )
 
 # table names
@@ -211,10 +212,10 @@ def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
     return sql, ()
 
 
-def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
+async def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
     """Return the latest publication month available in ts_arxiv as a YYYY-MM string."""
     sql = "SELECT MAX(pub_date_year_month) AS cutoff FROM ts_arxiv"
-    result = execute_query(sql, ())
+    result = await execute_query_async(sql, ())
     cutoff_value = result[0]['cutoff'] if result else None
     if not cutoff_value:
         return None
@@ -301,11 +302,11 @@ def fusion_sort_key(
     return fusion_score
 
 
-def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
+async def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
     sql = f"""SELECT * FROM ts_arxiv_orgs
         WHERE rorid IN ('{"','".join(ror_ids)}')
         OR nkid IN ('{"','".join(nk_ids)}')"""
-    return execute_query(sql, ())
+    return await execute_query_async(sql, ())
 
 
 def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
@@ -395,7 +396,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         "query": f"arxiv:paper_id:{paper_id}",
     }
 
-    cached_result = query_cache(query_cache_key)
+    cached_result = await query_cache_async(query_cache_key)
     if cached_result:
         return cached_result
 
@@ -498,7 +499,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
 
         print(f'✈️ OTF arXiv Meta fetched: {unified_id}')
-        upsert_cache(query_cache_key, packed_meta)
+        await upsert_cache_async(query_cache_key, packed_meta)
         return packed_meta
 
     except Exception as e:
@@ -523,7 +524,7 @@ async def get_arxiv_paper_info_by_id(
         _, id_type, _ = parse_identifier(ids[0])
         ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_arxiv_paper_info(ids, id_type)
-    res = execute_query(sql, values)
+    res = await execute_query_async(sql, values)
     org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
     for r in res:
         r['categories'] = [r['categories']] if isinstance(
@@ -536,7 +537,7 @@ async def get_arxiv_paper_info_by_id(
             org_ror_ids.add(o)
         for o in r['orgs_nk']:
             org_nk_ids.add(o)
-    orgs = query_orgs(list(org_ror_ids), list(org_nk_ids))
+    orgs = await query_orgs(list(org_ror_ids), list(org_nk_ids))
     for o in orgs:
         org_ror_map[o['rorid']] = o['name']
         org_nk_map[o['nkid']] = o['name']
@@ -635,7 +636,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     if config.refresh:
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cached_result = query_cache(query_cache_key, pack_arxiv_meta)
+        cached_result = await query_cache_async(query_cache_key, pack_arxiv_meta)
         if cached_result:
             return cached_result
 
@@ -753,7 +754,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         sql, values = template_get_sorting_meta(
             [row['id'] for row in merged_text_results.values()]
         )
-        filtered_res = execute_query(sql, values)
+        filtered_res = await execute_query_async(sql, values)
         filtered_map = {row['id']: row for row in filtered_res}
         new_merged_text_results = {}
         for key in merged_text_results:
@@ -844,7 +845,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             print(
                 f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
         # Update query cache
-        upsert_cache(query_cache_key, m_res_final, debug=debug)
+        await upsert_cache_async(query_cache_key, m_res_final, debug=debug)
     else:  # No text results from fusion
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)

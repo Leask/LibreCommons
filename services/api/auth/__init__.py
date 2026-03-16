@@ -550,7 +550,7 @@ class AuthManager:
 
             # API key authentication
             if token and (allowed_normalized is None or "api_key" in allowed_normalized):
-                record = await asyncio.to_thread(verify_api_key_token, token)
+                record = await verify_api_key_token(token)
                 if record:
                     return _ensure_allowed({
                         "sub": record.user_sub,
@@ -623,7 +623,7 @@ class AuthManager:
                 raise HTTPException(
                     status_code=401, detail="Missing Bearer token")
 
-            record = await asyncio.to_thread(verify_api_key_token, token)
+            record = await verify_api_key_token(token)
             if not record:
                 raise HTTPException(
                     status_code=401, detail="Invalid or revoked API key")

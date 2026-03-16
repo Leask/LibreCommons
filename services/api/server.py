@@ -27,7 +27,8 @@ from lib.iic_agent import (
 )
 
 from lib.session import (
-    get_chat_history as _get_chat_history, get_session as _get_session
+    get_chat_history_async as _get_chat_history,
+    get_session_async as _get_session,
 )
 
 from uuid import uuid4
@@ -313,7 +314,7 @@ def _build_robots_lines() -> list[str]:
         "Allow: /documents",
         "Allow: /openapi.json",
         "Allow: /sitemaps",
-        "Allow: /sitemaps-index.xml",
+        "Allow: /sitemap-index.xml",
     ]
 
 
@@ -543,12 +544,12 @@ def _resolve_auth_level(payload: dict) -> AuthLevel:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        init()
+        await init()
     except Exception as e:
         print(f"Failed to initialize services: {str(e)}")
         raise e
     yield
-    clean()
+    await clean()
 
 
 def render_markdown(content: str):
@@ -942,7 +943,7 @@ async def get_unified_meta(identifier: str):
 async def get_knowledge_cutoff():
     """Get the latest knowledge cutoff dates for all supported corpora."""
     try:
-        cutoffs = _get_knowledge_cutoff_dates()
+        cutoffs = await _get_knowledge_cutoff_dates()
         arxiv_cutoff = cutoffs.get("arxiv_cutoff_date")
         pubmed_cutoff = cutoffs.get("pubmed_cutoff_date")
         policy_ca_cutoff = cutoffs.get("policy_ca_cutoff_date")
@@ -1038,10 +1039,10 @@ async def get_md_json(identifier: str):
 @app.get("/api/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
 async def get_session_with_history(session_id: str, limit: int = 300):
     try:
-        session = _get_session(session_id)
+        session = await _get_session(session_id)
         if session is None:
             raise HTTPException(status_code=404, detail="session not found")
-        history = _get_chat_history(session_id, limit=min(limit, 300))
+        history = await _get_chat_history(session_id, limit=min(limit, 300))
         return {
             "session": session.to_dict(),
             "history": [h.to_dict() for h in history],

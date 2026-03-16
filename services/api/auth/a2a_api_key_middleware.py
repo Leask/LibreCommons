@@ -52,7 +52,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         authorization = request.headers.get("authorization")
         token = self._extract_bearer_token(authorization)
         if token:
-            record = await asyncio.to_thread(verify_api_key_token, token)
+            record = await verify_api_key_token(token)
             if record is None:
                 return self._unauthorized("Invalid or revoked API key")
 

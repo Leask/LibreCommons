@@ -1,22 +1,21 @@
-from .db import get_pool, clean_db
+from .db import clean_db_async, init_db
 from .shared import init_nltk
 
 
-def init():
-    # Initialize shared resources (DB pool, NLTK, etc.)
+async def init():
     print('> Initializing NLTK resources...', flush=True)
     init_nltk()
-    print('> Initializing PostgreSQL connection pool...', flush=True)
-    get_pool()
+    print('> Initializing PostgreSQL connection pools...', flush=True)
+    await init_db()
     print('> Shared resources ready.', flush=True)
 
 
-def clean():
+async def clean():
     print('> Shutting down shared resources...', flush=True)
-    clean_db()
+    await clean_db_async()
 
 
 __all__ = [
-    "init",
-    "clean",
+    'init',
+    'clean',
 ]

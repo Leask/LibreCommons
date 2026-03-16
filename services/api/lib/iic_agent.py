@@ -6,7 +6,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from .agent import register_tool, send, send_sync
-from .db import execute_query, escape_bm25_query_simple
+from .db import execute_query_async, escape_bm25_query_simple
 from .nonblocking_stream import iter_sync_generator_nonblocking
 from .text import chunk
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -57,7 +57,7 @@ MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:]+)')
 MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
-def get_system_instruction() -> str:
+def _build_system_instruction(cutoff_dates: dict[str, str | None]) -> str:
     return f"""
 You are an arXiv, PubMed, and policy-document search assistant. You will do your best to help users search and analyze documents and are only allowed to answer questions related to these corpora and their derivatives.
 You can address user inquiries regarding arXiv papers, PubMed articles, and policy/legal documents. When users ask about specific document content, attempt to retrieve markdown or relevant chunks, analyze and organize them, extract useful information, and use that information to answer their questions.。
@@ -72,7 +72,7 @@ Policy corpus profile and routing guidance:
 - When users mention a known California agency, program, or document family, apply policy filters (especially `source_slugs`, jurisdiction, issuing body, status, and date range) to narrow scope before broad semantic expansion.
 
 Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
-Your knowledge cutoff dates are {get_knowledge_cutoff_date() or 'unknown'}.
+Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
 
 Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
 - arXiv paper ID with hash encoded: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
@@ -158,6 +158,10 @@ Subsequently, if you need to output document search results, please adhere stric
 
 When you obtain a paper's URL or a specific ID from an external source, you should encode it into our unified ID format. If you find supplementary paper information through `google_search`, you should also organize the data according to the format defined above.
 """
+
+
+async def get_system_instruction() -> str:
+    return _build_system_instruction(await get_knowledge_cutoff_date())
 
 
 # --8<-- [start:ArxivAgent]
@@ -323,12 +327,12 @@ async def handle_llm_input(
     else:
         # Use chat.send_message for non-streaming mode
         try:
-            # print('🤖 SYNC Debug =================================', response)
+            system_instruction = await get_system_instruction()
             text = await asyncio.to_thread(
                 send_sync,
                 session_id,
                 input_data,
-                get_system_instruction(),
+                system_instruction,
                 gemini_token=gemini_token,
             )
 
@@ -347,11 +351,13 @@ async def iter_llm_chunks_nonblocking(
     *,
     gemini_token: Optional[str] = None,
 ):
+    system_instruction = await get_system_instruction()
+
     def stream_factory(stop_event):
         for chunk in send(
             session_id,
             input_data,
-            get_system_instruction(),
+            system_instruction,
             gemini_token=gemini_token,
             template_expender=expand_markdown_placeholders,
         ):
@@ -640,12 +646,17 @@ async def get_meta_by_id(id: str) -> dict:
     return record
 
 
-def get_knowledge_cutoff_date() -> dict[str, str | None]:
+async def get_knowledge_cutoff_date() -> dict[str, str | None]:
     """Return the latest cutoff dates for all supported sources."""
+    arxiv_cutoff, pubmed_cutoff, policy_cutoff = await asyncio.gather(
+        get_arxiv_knowledge_cutoff_date(),
+        get_pubmed_knowledge_cutoff_date(),
+        get_policy_ca_knowledge_cutoff_date(),
+    )
     return {
-        'arxiv_cutoff_date': get_arxiv_knowledge_cutoff_date(),
-        'pubmed_cutoff_date': get_pubmed_knowledge_cutoff_date(),
-        'policy_ca_cutoff_date': get_policy_ca_knowledge_cutoff_date(),
+        'arxiv_cutoff_date': arxiv_cutoff,
+        'pubmed_cutoff_date': pubmed_cutoff,
+        'policy_ca_cutoff_date': policy_cutoff,
     }
 
 
@@ -684,13 +695,13 @@ async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
     """
     # 1% chance to clean up old chunks (older than 3 years)
     if random.random() < 0.01 and not dry_run:
-        execute_query(
+        await execute_query_async(
             "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '5 years'")
 
     parse_identifier(document_id)
     # 1. Check if chunks exist
     sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
-    rows = execute_query(sql_check, (document_id,))
+    rows = await execute_query_async(sql_check, (document_id,))
     if rows and not dry_run:
         return True
 
@@ -747,7 +758,7 @@ async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
         print(
             f"[DRY RUN] Plan to execute SQL insert: {sql_insert[:200]}... (truncated) with {len(values_list)} values")
     else:
-        execute_query(sql_insert, tuple(values_list))
+        await execute_query_async(sql_insert, tuple(values_list))
 
     return True
 
@@ -797,7 +808,7 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
         FROM ts_document_chunks WHERE document_id = %s
         ORDER BY distance ASC LIMIT %s
     """
-    rows = execute_query(sql, (query_vector, document_id, limit))
+    rows = await execute_query_async(sql, (query_vector, document_id, limit))
     return [row['content'] for row in rows]
 
 register_tool(query_arxiv_tool)

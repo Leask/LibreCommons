@@ -1,16 +1,18 @@
+import asyncio
 import re
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-from lib.db import execute_query
+from lib.db import execute_query_async
 from lib.shared import DEFAULT_EMBEDDING_MODEL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
 
-def get_policy_ca_sample() -> dict:
+
+async def _get_policy_ca_sample_async() -> dict:
     sql = """
         SELECT c.doc_text_id::text AS doc_text_id,
                c.id::text AS chunk_id,
@@ -44,7 +46,11 @@ def get_policy_ca_sample() -> dict:
         ORDER BY c.id DESC
         LIMIT 1
     """
-    rows = execute_query(sql, (DEFAULT_EMBEDDING_MODEL,), access_mode='read')
+    rows = await execute_query_async(
+        sql,
+        (DEFAULT_EMBEDDING_MODEL,),
+        access_mode='read',
+    )
     if not rows:
         raise AssertionError('No policy_ca sample row with embedding found.')
     row = rows[0]
@@ -52,7 +58,8 @@ def get_policy_ca_sample() -> dict:
     chunk_id = (row.get('chunk_id') or '').strip()
     source_slug = (row.get('source_slug') or '').strip()
     if not doc_text_id or not chunk_id or not source_slug:
-        raise AssertionError('policy_ca sample row is missing required fields.')
+        raise AssertionError(
+            'policy_ca sample row is missing required fields.')
     return {
         'doc_text_id': doc_text_id,
         'chunk_id': chunk_id,
@@ -66,6 +73,10 @@ def get_policy_ca_sample() -> dict:
         'jurisdiction_code': (row.get('jurisdiction_code') or '').strip(),
         'issuing_body': (row.get('issuing_body') or '').strip(),
     }
+
+
+def get_policy_ca_sample() -> dict:
+    return asyncio.run(_get_policy_ca_sample_async())
 
 
 def build_topic_from_content(content: str) -> str:

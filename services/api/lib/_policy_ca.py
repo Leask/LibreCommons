@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
 from .shared import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_RESULTS,
@@ -20,11 +20,11 @@ from .shared import (
     parse_identifier,
     perform_bm25_search as _perform_bm25_search,
     perform_embedding_search as _perform_embedding_search,
-    query_cache,
+    query_cache_async,
     refine_query,
     rerank,
     text_encode,
-    upsert_cache,
+    upsert_cache_async,
 )
 
 POLICY_CA = 'policy_ca'
@@ -539,7 +539,7 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
+async def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
     source, id_type, id_value = parse_identifier(identifier)
     if source != POLICY_CA:
         raise ValueError(f'Unsupported identifier source: {source}')
@@ -551,7 +551,7 @@ def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
             WHERE id = %s::uuid
             LIMIT 1
         """
-        rows = execute_query(sql, (str(id_value),), access_mode='read')
+        rows = await execute_query_async(sql, (str(id_value),), access_mode='read')
         if not rows:
             return None
         return rows[0].get('doc_text_id')
@@ -562,17 +562,13 @@ def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
         WHERE id = %s::uuid
         LIMIT 1
     """
-    rows = execute_query(sql, (str(id_value),), access_mode='read')
+    rows = await execute_query_async(sql, (str(id_value),), access_mode='read')
     if not rows:
         return None
     return rows[0].get('doc_text_id')
 
 
-def resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
-    return _resolve_policy_ca_doc_text_id(identifier)
-
-
-def _fetch_policy_ca_document(
+async def _fetch_policy_ca_document(
     doc_text_id: str,
     *,
     include_text_content: bool = False,
@@ -634,11 +630,11 @@ def _fetch_policy_ca_document(
         WHERE dt.id = %s::uuid
         LIMIT 1
     """
-    rows = execute_query(sql, (doc_text_id,), access_mode='read')
+    rows = await execute_query_async(sql, (doc_text_id,), access_mode='read')
     return rows[0] if rows else None
 
 
-def _fetch_policy_ca_chunks(
+async def _fetch_policy_ca_chunks(
     doc_text_id: str,
     *,
     limit: Optional[int] = None,
@@ -659,10 +655,10 @@ def _fetch_policy_ca_chunks(
     if limit and limit > 0:
         sql += ' LIMIT %s'
         values.append(limit)
-    return execute_query(sql, tuple(values), access_mode='read')
+    return await execute_query_async(sql, tuple(values), access_mode='read')
 
 
-def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
+async def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
     sql = f"""
         SELECT c.id::text AS chunk_id,
                c.doc_text_id::text AS doc_text_id,
@@ -676,7 +672,7 @@ def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
         WHERE c.id = %s::uuid
         LIMIT 1
     """
-    rows = execute_query(sql, (chunk_id,), access_mode='read')
+    rows = await execute_query_async(sql, (chunk_id,), access_mode='read')
     return rows[0] if rows else None
 
 
@@ -733,7 +729,7 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     doc_text_id = str(id_value)
     target_chunk: Optional[dict[str, Any]] = None
     if id_type == 'chunk_id':
-        target_chunk = _fetch_policy_ca_chunk(str(id_value))
+        target_chunk = await _fetch_policy_ca_chunk(str(id_value))
         doc_text_id = (
             str(target_chunk.get('doc_text_id'))
             if target_chunk and target_chunk.get('doc_text_id')
@@ -742,7 +738,7 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     if not doc_text_id:
         return None
 
-    raw = _fetch_policy_ca_document(doc_text_id, include_text_content=False)
+    raw = await _fetch_policy_ca_document(doc_text_id, include_text_content=False)
     if not raw:
         return None
 
@@ -773,11 +769,11 @@ async def get_policy_ca_markdown_content(
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
     del force_fetch
-    doc_text_id = _resolve_policy_ca_doc_text_id(identifier)
+    doc_text_id = await _resolve_policy_ca_doc_text_id(identifier)
     if not doc_text_id:
         return None, None
 
-    document = _fetch_policy_ca_document(
+    document = await _fetch_policy_ca_document(
         doc_text_id,
         include_text_content=not fast,
     )
@@ -787,7 +783,7 @@ async def get_policy_ca_markdown_content(
     chunks: list[dict[str, Any]] = []
     if not document.get('text_content'):
         chunk_limit = 20 if fast else None
-        chunks = _fetch_policy_ca_chunks(doc_text_id, limit=chunk_limit)
+        chunks = await _fetch_policy_ca_chunks(doc_text_id, limit=chunk_limit)
 
     markdown = build_policy_ca_markdown(document, chunks)
     if fast and len(markdown) > 12000:
@@ -795,14 +791,14 @@ async def get_policy_ca_markdown_content(
     return None, markdown
 
 
-def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
+async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
     sql = f"""
         SELECT MAX(
             coalesce(as_of_date, effective_from, published_at, authored_at)
         ) AS cutoff
         FROM {POLICY_CA_DOC_VERSION_TABLE}
     """
-    rows = execute_query(sql, (), access_mode='read')
+    rows = await execute_query_async(sql, (), access_mode='read')
     if not rows:
         return None
     return _to_iso(rows[0].get('cutoff'))
@@ -888,7 +884,7 @@ async def query_policy_ca(
     if config.refresh:
         print(f'🔍 Skipping query cache: {query_cache_key}')
     else:
-        cached_result = query_cache(query_cache_key, pack_policy_ca_meta)
+        cached_result = await query_cache_async(query_cache_key, pack_policy_ca_meta)
         if cached_result:
             return cached_result
 
@@ -1211,7 +1207,7 @@ async def query_policy_ca(
     )
 
     if final_results and not degraded_to_bm25:
-        upsert_cache(query_cache_key, final_results, debug=debug)
+        await upsert_cache_async(query_cache_key, final_results, debug=debug)
     elif final_results and degraded_to_bm25:
         print(
             '⚠️ policy_ca skipped cache update because retrieval was '
@@ -1312,7 +1308,7 @@ async def query_policy_ca_chunks_in_document(
         '> policy_ca chunk search: '
         f'document_id={document_id}, limit={limit}'
     )
-    doc_text_id = _resolve_policy_ca_doc_text_id(document_id)
+    doc_text_id = await _resolve_policy_ca_doc_text_id(document_id)
     if not doc_text_id:
         print('> policy_ca chunk search: document not found')
         raise LookupError('Document not found')
@@ -1339,7 +1335,7 @@ async def query_policy_ca_chunks_in_document(
             AND c.doc_text_id = %s::uuid
             ORDER BY distance ASC LIMIT %s
         """
-        rows = execute_query(
+        rows = await execute_query_async(
             sql,
             (query_vector, DEFAULT_EMBEDDING_MODEL, doc_text_id, limit),
             access_mode='read',
@@ -1363,7 +1359,7 @@ async def query_policy_ca_chunks_in_document(
         AND c.content @@@ %s
         ORDER BY bm25_score DESC LIMIT %s
     """
-    rows = execute_query(
+    rows = await execute_query_async(
         sql,
         (doc_text_id, bm25_query, limit),
         access_mode='read',
@@ -1384,7 +1380,6 @@ __all__ = [
     'query_policy_ca',
     'query_policy_ca_chunks_in_document',
     'query_policy_ca_tool',
-    'resolve_policy_ca_doc_text_id',
     'template_bm25_search_policy_ca',
     'template_vector_search_policy_ca',
 ]

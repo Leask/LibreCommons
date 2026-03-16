@@ -17,7 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from lib._pubmed import get_pubmed_article_info_by_id  # noqa: E402
-from lib import clean_db # noqa: E402
+from lib import clean  # noqa: E402
 
 async def main() -> None:
     article_id = 6142212
@@ -29,5 +29,7 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
-    clean_db()
+    try:
+        asyncio.run(main())
+    finally:
+        asyncio.run(clean())

@@ -9,6 +9,27 @@ ON pubmed.ts_pubmed_articles (article_id)
 INCLUDE (ingest_ts)
 WHERE stage > 0;
 
+CREATE INDEX IF NOT EXISTS idx_ts_pubmed_articles_stage_prefix1_ingest_ts_desc
+ON pubmed.ts_pubmed_articles (
+    (SUBSTRING(CAST(article_id AS text) FROM 1 FOR 1)),
+    ingest_ts DESC
+)
+WHERE stage > 0;
+
+CREATE INDEX IF NOT EXISTS idx_ts_pubmed_articles_stage_prefix2_ingest_ts_desc
+ON pubmed.ts_pubmed_articles (
+    (SUBSTRING(CAST(article_id AS text) FROM 1 FOR 2)),
+    ingest_ts DESC
+)
+WHERE stage > 0;
+
+CREATE INDEX IF NOT EXISTS idx_ts_pubmed_articles_stage_prefix3_ingest_ts_desc
+ON pubmed.ts_pubmed_articles (
+    (SUBSTRING(CAST(article_id AS text) FROM 1 FOR 3)),
+    ingest_ts DESC
+)
+WHERE stage > 0;
+
 ANALYZE pubmed.ts_pubmed_articles;
 
 COMMIT;

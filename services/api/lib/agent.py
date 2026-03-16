@@ -8,7 +8,11 @@ import inspect
 import traceback
 import uuid
 
-from .session import get_or_create_session, get_chat_history, add_chat_history
+from .session import (
+    add_chat_history_async,
+    get_chat_history_async,
+    get_or_create_session_async,
+)
 from auth.gemini import current_gemini_token
 from google import genai
 from google.genai import types
@@ -214,12 +218,12 @@ def send(
         Generator of response chunks
     """
     # 1. Get or create session
-    session = get_or_create_session(session_id)
+    session = _run_async_in_sync(get_or_create_session_async(session_id))
     if not session:
         raise Exception("Unable to get or create session")
 
     # 2. Get chat history
-    history = get_chat_history(session_id)
+    history = _run_async_in_sync(get_chat_history_async(session_id))
 
     # 3. Calculate tokens and prepare context
     current_message_tokens = estimate_tokens(message)
@@ -453,11 +457,13 @@ def send(
         )
         # Save conversation to history
         if response_text:
-            add_chat_history(
-                session_id=session_id,
-                user_message=message,
-                agent_message=response_text,
-                token=session_tokens_usage
+            _run_async_in_sync(
+                add_chat_history_async(
+                    session_id=session_id,
+                    user_message=message,
+                    agent_message=response_text,
+                    token=session_tokens_usage,
+                )
             )
 
 

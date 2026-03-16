@@ -1,4 +1,3 @@
-import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -7,14 +6,14 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from lib.db import execute_query
+from lib.db import execute_query_async
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
 
 
 async def _run_query(sql: str, values: list) -> list[dict]:
-    return await asyncio.to_thread(execute_query, sql, values)
+    return await execute_query_async(sql, values)
 
 
 def _format_lastmod(value: datetime | date | None) -> str | None:
@@ -142,6 +141,10 @@ class SitemapDataset:
     lastmod_alias: str = "lastmod"
     prefix_mode: Literal["numeric", "hex_uuid"] = "numeric"
     prefix_length: int | None = None
+    child_discovery_mode: Literal["aggregate", "probe_each_child"] = (
+        "aggregate"
+    )
+    child_lastmod_probe_max_prefix_length: int | None = None
 
     def normalize_prefix(self, raw_prefix: str | None) -> str:
         if raw_prefix is None:
@@ -195,6 +198,65 @@ async def dataset_exact_lastmod(
     return True, lastmod
 
 
+async def _prefix_has_matches(
+    dataset: SitemapDataset, prefix: str, max_digits: int
+) -> bool:
+    if _has_invalid_leading_zero(dataset, prefix):
+        return False
+
+    if dataset.prefix_mode == 'numeric':
+        ranges = _compute_prefix_ranges(prefix, max_digits)
+        if not ranges:
+            return False
+        range_clause, params = _build_range_clause(dataset, ranges)
+    else:
+        if not prefix or len(prefix) > max_digits:
+            return False
+        uuid_bounds = _uuid_bounds_for_hex_prefix(prefix)
+        if not uuid_bounds:
+            return False
+        lower_uuid, upper_uuid = uuid_bounds
+        range_clause = f'({dataset.id_column} BETWEEN %s::uuid AND %s::uuid)'
+        params = [lower_uuid, upper_uuid]
+
+    where_clause = _build_where_clause(dataset, range_clause)
+    sql = (
+        'SELECT 1 '
+        f'FROM {dataset.table} '
+        f'WHERE {where_clause} '
+        'LIMIT 1'
+    )
+    rows = await _run_query(sql, params)
+    return bool(rows)
+
+
+async def _prefix_latest_lastmod(
+    dataset: SitemapDataset, prefix: str
+) -> datetime | date | None:
+    if not dataset.lastmod_expression or dataset.prefix_mode != 'numeric':
+        return None
+    if _has_invalid_leading_zero(dataset, prefix):
+        return None
+
+    prefix_length = len(prefix)
+    if prefix_length == 0:
+        return None
+
+    prefix_expression = (
+        f'SUBSTRING(CAST({dataset.id_column} AS text) FROM 1 FOR {prefix_length})'
+    )
+    where_clause = _build_where_clause(dataset, f'{prefix_expression} = %s')
+    sql = (
+        f'SELECT MAX({dataset.lastmod_expression}) AS {dataset.lastmod_alias} '
+        f'FROM {dataset.table} '
+        f'WHERE {where_clause}'
+    )
+    rows = await _run_query(sql, [prefix])
+    if not rows:
+        return None
+    return rows[0].get(dataset.lastmod_alias)
+
+
 async def dataset_child_characters(
     dataset: SitemapDataset, prefix: str
 ) -> list[SitemapChild]:
@@ -239,6 +301,27 @@ async def dataset_child_characters(
         hex_text = f"REPLACE(CAST({dataset.id_column} AS text), '-', '')"
         char_expression = f"SUBSTRING({hex_text} FROM %s FOR 1)"
         length_expression = f"CHAR_LENGTH({hex_text})"
+
+    child_prefix_length = len(prefix) + 1
+    use_probe_each_child = (
+        dataset.child_discovery_mode == 'probe_each_child'
+        and (
+            dataset.child_lastmod_probe_max_prefix_length is None
+            or child_prefix_length <= dataset.child_lastmod_probe_max_prefix_length
+        )
+    )
+    if use_probe_each_child:
+        children: list[SitemapChild] = []
+        for char in allowed_child_chars:
+            child_prefix = prefix + char
+            if dataset.lastmod_expression:
+                lastmod = await _prefix_latest_lastmod(dataset, child_prefix)
+                if lastmod is not None:
+                    children.append(SitemapChild(char=char, lastmod=lastmod))
+                continue
+            if await _prefix_has_matches(dataset, child_prefix, max_digits):
+                children.append(SitemapChild(char=char, lastmod=None))
+        return children
 
     where_clause = _build_where_clause(dataset, *where_clauses)
     allowed_placeholders = ", ".join(["%s"] * len(allowed_child_chars))
@@ -367,10 +450,22 @@ async def dataset_prefix_values(
         params = [lower_uuid, upper_uuid]
 
     order_expr = dataset.order_expression or dataset.value_alias
-    lastmod_select = ""
-    if dataset.lastmod_expression:
-        lastmod_select = f", {dataset.lastmod_expression} AS {dataset.lastmod_alias}"
     where_clause = _build_where_clause(dataset, range_clause)
+    probe_sql = (
+        'SELECT 1 '
+        f'FROM {dataset.table} '
+        f'WHERE {where_clause} '
+        f'LIMIT {MAX_URLS_PER_SITEMAP + 1}'
+    )
+    probe_rows = await _run_query(probe_sql, params)
+    if len(probe_rows) > MAX_URLS_PER_SITEMAP:
+        return [], True
+
+    lastmod_select = ''
+    if dataset.lastmod_expression:
+        lastmod_select = (
+            f', {dataset.lastmod_expression} AS {dataset.lastmod_alias}'
+        )
     sql = (
         f"SELECT {dataset.value_select} "
         f"{lastmod_select} "
@@ -506,6 +601,8 @@ DATASETS: dict[str, SitemapDataset] = {
         order_expression="pubmed.ts_pubmed_articles.article_id",
         base_filters=("pubmed.ts_pubmed_articles.stage > 0",),
         lastmod_expression="pubmed.ts_pubmed_articles.ingest_ts",
+        child_discovery_mode="probe_each_child",
+        child_lastmod_probe_max_prefix_length=3,
     ),
     "policy_ca": SitemapDataset(
         key="policy_ca",
