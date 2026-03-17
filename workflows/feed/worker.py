@@ -12,7 +12,11 @@ sys.path.append(os.path.join(os.getcwd(), 'services/api'))
 
 
 from lib.config import GlobalConfig
-from lib.arxiv import ArxivOAIHarvester, ArxivPDFFetcher
+from lib.arxiv import (
+    ArxivDerivedFieldsBackfillWorker,
+    ArxivOAIHarvester,
+    ArxivPDFFetcher,
+)
 from lib.medpub import MedpubOAIHarvester, PubMedTarFetcher
 from workflows.preprocess.worker import PreprocessWorker, DATASETS
 
@@ -38,6 +42,7 @@ def _sanitize_payload(action: str, payload: dict) -> dict:
         keep_keys = [
             'pmcid',
             'pmid',
+            'doi',
             'publisher_id_raw',
             'article_type_raw',
             'title',
@@ -63,6 +68,7 @@ def _sanitize_payload(action: str, payload: dict) -> dict:
             'authors',
             'abstract',
             'categories',
+            'categories_flat',
             'license',
             'url',
             'versions',
@@ -262,6 +268,7 @@ def run(name: Optional[str], page_size: int = 0) -> None:  # page_size kept for 
     for dataset in dataset_names:
         if dataset == 'arxiv':
             workers.append(ArxivOAIHarvester())
+            workers.append(ArxivDerivedFieldsBackfillWorker())
             # Add PreprocessWorker for Arxiv
             if arxiv_config:
                 workers.append(PreprocessWorker(arxiv_config))

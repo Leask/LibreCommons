@@ -1289,6 +1289,60 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
     }
 
 
+PUBMED_ARTICLE_SQL_COLUMNS = [
+    'pmcid',
+    'pmid',
+    'doi',
+    'title',
+    'journal_id',
+    'isbn',
+    'dates_json',
+    'subjects_json',
+    'keywords',
+    'funding_statements',
+    'funders_json',
+    'license_text',
+    'license_href',
+    'license_type',
+    'copyright_statement',
+    'copyright_year',
+    'holder',
+    'permissions_extras',
+    'stored_files_json',
+    'self_uris_json',
+    'supplementary_json',
+]
+
+
+def build_ts_pubmed_article_insert_values(
+    payload: Dict[str, Any],
+    journal_id: Optional[int],
+) -> tuple:
+    return (
+        payload.get('pmcid'),
+        payload.get('pmid'),
+        payload.get('doi'),
+        payload.get('title'),
+        payload.get('journal_id') if 'journal_id' in payload else journal_id,
+        payload.get('isbn'),
+        Jsonb(payload.get('dates_json')),
+        Jsonb(payload.get('subjects_json')),
+        payload.get('keywords'),
+        payload.get('funding_statements'),
+        Jsonb(payload.get('funders_json')),
+        payload.get('license_text'),
+        payload.get('license_href'),
+        payload.get('license_type'),
+        payload.get('copyright_statement'),
+        payload.get('copyright_year'),
+        payload.get('holder'),
+        Jsonb(payload.get('permissions_extras')),
+        Jsonb(payload.get('stored_files_json')),
+        Jsonb(payload.get('self_uris_json')),
+        Jsonb(payload.get('supplementary_json')),
+    )
+
+
 def insert_pubmed_article(payload: Dict[str, Any]) -> None:
     columns = [
         'pmid',
@@ -1821,42 +1875,22 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     inserted += 1
                     continue
 
-                sql_article = """
+                article_columns = ', '.join(PUBMED_ARTICLE_SQL_COLUMNS)
+                article_placeholders = ', '.join(
+                    ['%s'] * len(PUBMED_ARTICLE_SQL_COLUMNS)
+                )
+                sql_article = f'''
                 INSERT INTO pubmed.ts_pubmed_articles
-                (pmcid, pmid, title, journal_id, isbn,
-                 dates_json, subjects_json, keywords,
-                 funding_statements, funders_json,
-                 license_text, license_href, license_type,
-                 copyright_statement, copyright_year, holder,
-                 permissions_extras,
-                 stored_files_json, self_uris_json, supplementary_json)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ({article_columns})
+                VALUES ({article_placeholders})
                 ON CONFLICT (article_id) DO NOTHING
                 RETURNING article_id
-                """
+                '''
 
-                res = execute(sql_article, (
-                    payload['pmcid'],
-                    payload['pmid'],
-                    payload['title'],
-                    payload['journal_id'] if 'journal_id' in payload else journal_id,
-                    payload['isbn'],
-                    Jsonb(payload['dates_json']),
-                    Jsonb(payload['subjects_json']),
-                    payload['keywords'],
-                    payload['funding_statements'],
-                    Jsonb(payload['funders_json']),
-                    payload['license_text'],
-                    payload['license_href'],
-                    payload['license_type'],
-                    payload['copyright_statement'],
-                    payload['copyright_year'],
-                    payload['holder'],
-                    Jsonb(payload['permissions_extras']),
-                    Jsonb(payload['stored_files_json']),
-                    Jsonb(payload['self_uris_json']),
-                    Jsonb(payload['supplementary_json'])
-                ))
+                res = execute(
+                    sql_article,
+                    build_ts_pubmed_article_insert_values(payload, journal_id),
+                )
 
                 article_id = None
                 row = res.fetchone()

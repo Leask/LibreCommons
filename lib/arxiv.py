@@ -4,9 +4,11 @@ import json
 import logging
 import os
 import random
+import re
 import sys
 import tempfile
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -591,6 +593,43 @@ SLEEP_SECONDS = 10
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
 
+ACADEMIC_ORG_KEYWORDS = (
+    'academy',
+    'center',
+    'centre',
+    'clinic',
+    'cluster',
+    'college',
+    'department',
+    'faculty',
+    'hospital',
+    'institute',
+    'institut',
+    'laboratory',
+    'laboratoire',
+    'observatory',
+    'polytechnic',
+    'research',
+    'school',
+    'universite',
+    'universitat',
+    'university',
+)
+
+CORPORATE_ORG_TOKENS = {
+    'ag',
+    'co',
+    'company',
+    'corp',
+    'corporation',
+    'gmbh',
+    'holdings',
+    'inc',
+    'llc',
+    'ltd',
+    'plc',
+}
+
 
 @dataclass
 class ArxivRecord:
@@ -735,6 +774,82 @@ def normalize_authors(authors: List[str]) -> List[str]:
     return [name for name in normalized if name]
 
 
+
+def normalize_categories_flat(categories: Sequence[str]) -> Optional[List[str]]:
+    flat_categories: set[str] = set()
+    for raw_category in categories or []:
+        if not raw_category:
+            continue
+        for category in str(raw_category).split():
+            normalized = category.strip()
+            if normalized:
+                flat_categories.add(normalized)
+    if not flat_categories:
+        return None
+    return sorted(flat_categories)
+
+
+def _normalize_org_name(value: str) -> str:
+    nfkd_form = unicodedata.normalize('NFD', value or '')
+    without_marks = ''.join(
+        char for char in nfkd_form
+        if unicodedata.category(char) != 'Mn'
+    )
+    return ' '.join(without_marks.lower().split()).strip()
+
+
+def is_research_organization_name(value: str) -> bool:
+    normalized = _normalize_org_name(value)
+    if not normalized:
+        return False
+    tokens = {
+        token for token in re.split(r'[^a-z0-9]+', normalized)
+        if token
+    }
+    if tokens & CORPORATE_ORG_TOKENS:
+        return False
+    return any(keyword in normalized for keyword in ACADEMIC_ORG_KEYWORDS)
+
+
+def format_organizations(names: Sequence[str]) -> Optional[str]:
+    organizations: List[str] = []
+    seen: set[str] = set()
+    for name in names or []:
+        normalized = _normalize_org_name(name)
+        if not normalized or normalized in seen:
+            continue
+        if not is_research_organization_name(name):
+            continue
+        seen.add(normalized)
+        organizations.append(normalized)
+    if not organizations:
+        return None
+    return ' '.join(organizations)
+
+
+def fetch_arxiv_organization_names(
+    ds,
+    orgs_ror: Sequence[str],
+    orgs_nk: Sequence[str],
+) -> List[str]:
+    clauses: List[str] = []
+    values: List[Sequence[str]] = []
+    if orgs_ror:
+        clauses.append('rorid = ANY(%s)')
+        values.append(list(orgs_ror))
+    if orgs_nk:
+        clauses.append('nkid = ANY(%s)')
+        values.append(list(orgs_nk))
+    if not clauses:
+        return []
+    sql = (
+        'SELECT name FROM ts_arxiv_orgs '
+        f"WHERE {' OR '.join(clauses)}"
+    )
+    rows = ds.query(sql, tuple(values))
+    return [row['name'] for row in rows if row.get('name')]
+
+
 def fetch_existing_ids(ds, paper_ids: Sequence[str]) -> set:
     if not paper_ids:
         return set()
@@ -747,6 +862,7 @@ def fetch_existing_ids(ds, paper_ids: Sequence[str]) -> set:
 
 
 def build_record_payload(record: ArxivRecord) -> dict:
+    categories_flat = normalize_categories_flat(record.categories)
     payload = {
         'paper_id': record.paper_id,
         'submitter': [],
@@ -757,6 +873,7 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'doi': record.doi,
         'report_no': record.report_no,
         'categories': record.categories,
+        'categories_flat': categories_flat,
         'versions': record.versions,
         'hash': build_fingerprint(record),
         'url': f'https://arxiv.org/pdf/{record.paper_id}',
@@ -771,6 +888,115 @@ def build_record_payload(record: ArxivRecord) -> dict:
     if pub_ym is not None:
         payload['pub_date_year_month'] = pub_ym
     return payload
+
+
+
+class ArxivDerivedFieldsBackfillWorker:
+    dataset_name = 'arxiv'
+    sleep_seconds = 1
+
+    def __init__(
+        self,
+        *,
+        batch_size: int = 100,
+        include_organizations: bool = False,
+    ) -> None:
+        self.batch_size = batch_size
+        self.include_organizations = include_organizations
+        self._ds = None
+        self._prepared = False
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        self._ds = init(self.dataset_name)
+        self._prepared = True
+
+    def _get_missing_categories(self) -> List[dict]:
+        return self._ds.query(
+            f'''
+            SELECT id, categories
+            FROM {self._ds.get_table_name()}
+            WHERE categories_flat IS NULL
+              AND categories IS NOT NULL
+            ORDER BY id DESC
+            LIMIT %s
+            ''',
+            (self.batch_size,),
+        )
+
+    def _get_missing_organizations(self) -> List[dict]:
+        return self._ds.query(
+            f'''
+            SELECT id, orgs_ror, orgs_nk
+            FROM {self._ds.get_table_name()}
+            WHERE organizations IS NULL
+              AND (
+                COALESCE(jsonb_array_length(orgs_ror), 0) > 0
+                OR COALESCE(jsonb_array_length(orgs_nk), 0) > 0
+              )
+            ORDER BY id DESC
+            LIMIT %s
+            ''',
+            (self.batch_size,),
+        )
+
+    def _backfill_categories(self) -> Tuple[int, int]:
+        rows = self._get_missing_categories()
+        updated = 0
+        for row in rows:
+            categories_flat = normalize_categories_flat(row['categories'] or [])
+            if not categories_flat:
+                continue
+            self._ds.update_by_id(
+                row['id'],
+                {'categories_flat': categories_flat},
+            )
+            updated += 1
+        return len(rows), updated
+
+    def _backfill_organizations(self) -> Tuple[int, int]:
+        rows = self._get_missing_organizations()
+        updated = 0
+        for row in rows:
+            names = fetch_arxiv_organization_names(
+                self._ds,
+                row.get('orgs_ror') or [],
+                row.get('orgs_nk') or [],
+            )
+            organizations = format_organizations(names)
+            if not organizations:
+                continue
+            self._ds.update_by_id(
+                row['id'],
+                {'organizations': organizations},
+            )
+            updated += 1
+        return len(rows), updated
+
+    def run_cycle(self, *, sleep: bool = True) -> Dict[str, object]:
+        self._prepare()
+        cat_processed, cat_updated = self._backfill_categories()
+        org_processed = 0
+        org_updated = 0
+        if self.include_organizations:
+            org_processed, org_updated = self._backfill_organizations()
+        stats = {
+            'processed': cat_processed + org_processed,
+            'updated': cat_updated + org_updated,
+            'categories_processed': cat_processed,
+            'categories_updated': cat_updated,
+            'organizations_processed': org_processed,
+            'organizations_updated': org_updated,
+        }
+        if sleep:
+            time.sleep(self.sleep_seconds)
+        return {
+            'dataset': self.dataset_name,
+            'stats': stats,
+            'operations': [],
+            'active': bool(stats['processed'] or stats['updated']),
+        }
 
 
 class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
@@ -930,11 +1156,15 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 
 
 __all__ = [
+    'ArxivDerivedFieldsBackfillWorker',
     'ArxivOAIHarvester',
     'ArxivPDFFetcher',
     'ArxivRecord',
     'DatasetFetchWorkflow',
     'ERR_NO_CANDIDATE',
     'HARVEST_START_DATE',
+    'fetch_arxiv_organization_names',
+    'format_organizations',
+    'normalize_categories_flat',
     'run_fetch_workflow',
 ]
