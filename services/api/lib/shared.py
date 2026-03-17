@@ -22,9 +22,9 @@ from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
 from . import models
-from .db import execute_query
+from .db import execute_query_async
 
-CACHE_VERSION = "1.0.7"
+CACHE_VERSION = "1.0.8"
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_DISTANCE = 2
@@ -37,10 +37,20 @@ SCORING_YEAR_RANGE = 5
 TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
 TEI_TOKEN_LIMIT = 8192
 QUERY_PREFIX = "query: "
+DEFAULT_EMBEDDING_MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 
 nltk_initialized = False
-IdentifierSource = Literal['arxiv', 'pubmed']
-IdentifierType = Literal['id', 'hash', 'paper_id', 'pmid', 'pmcid', 'doi']
+IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
+IdentifierType = Literal[
+    'id',
+    'hash',
+    'paper_id',
+    'pmid',
+    'pmcid',
+    'doi',
+    'doc_text_id',
+    'chunk_id',
+]
 
 # # Initialize vector search:
 # MIN_COSINE_SIMILARITY = 0.65
@@ -225,7 +235,7 @@ async def perform_embedding_search(
         print("Warning: Embedding response was empty.")
         return []
     sql, values = v_search_tmpl_builder(table_name, vector, **ext_args)
-    return execute_query(sql, values, access_mode='read')
+    return await execute_query_async(sql, values, access_mode='read')
 
 
 @timeit
@@ -235,7 +245,7 @@ async def perform_bm25_search(
     """Performs BM25 search asynchronously."""
     sql, values = bm25_search_tmpl_builder(
         table_name, keywords, **ext_args)
-    return execute_query(sql, values, access_mode='read')
+    return await execute_query_async(sql, values, access_mode='read')
 
 
 @timeit
@@ -263,28 +273,31 @@ def template_get_query_cache(query: any) -> tuple:
     return sql, (pack_query_key(query),)
 
 
-def query_cache(query_key: dict, pack_func=None):
-    cache_sql, cache_values = template_get_query_cache(query_key)
-    result = execute_query(cache_sql, cache_values)
+def _pack_cached_result(result, query_key: dict, pack_func=None):
     if result:
         print(f"🔍 Query cache hit: {query_key}")
         data = result[0]['result']
         if pack_func:
             return pack_resp_for_agent(data, pack_func)
         return data
-    else:
-        print(f"🔍 Query cache miss: {query_key}")
-        return None
+    print(f"🔍 Query cache miss: {query_key}")
+    return None
 
 
-def upsert_cache(query_key: dict, result: any, debug=False):
+async def query_cache_async(query_key: dict, pack_func=None):
+    cache_sql, cache_values = template_get_query_cache(query_key)
+    result = await execute_query_async(cache_sql, cache_values)
+    return _pack_cached_result(result, query_key, pack_func)
+
+
+async def upsert_cache_async(query_key: dict, result: any, debug=False):
     print("🔍 Update query cache for: ", query_key)
     if debug:
         print("[DEBUG] Final results payload:")
         print(json.dumps(result, indent=2))
     cache_sql, cache_values = template_upsert_query_cache(query_key, result)
     try:
-        execute_query(cache_sql, cache_values)
+        await execute_query_async(cache_sql, cache_values)
     except Exception as e:
         print(f"Error: {e}")
 
@@ -299,6 +312,8 @@ def normalize_identifier(
     if (id_type == 'hash' and source == 'arxiv') \
             or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
         return str(id_value).strip()
+    if source == 'policy_ca' and id_type in ('doc_text_id', 'chunk_id'):
+        return str(UUID(str(id_value)))
     if id_type == 'hash' and source == 'pubmed':
         return UUID(str(id_value))
     raise ValueError(f"Unsupported id_type: {id_type}")
@@ -320,6 +335,8 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         valid_types = ['hash', 'id', 'paper_id']
     elif source == 'pubmed':
         valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
+    elif source == 'policy_ca':
+        valid_types = ['doc_text_id', 'chunk_id']
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if id_type not in valid_types:
@@ -677,6 +694,7 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
 
 
 __all__ = [
+    "DEFAULT_EMBEDDING_MODEL",
     "DEFAULT_RESULTS",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_DISTANCE",
@@ -699,7 +717,6 @@ __all__ = [
     "parse_request",
     "perform_bm25_search",
     "perform_embedding_search",
-    "query_cache",
     "refine_query",
     "rerank",
     "template_get_query_cache",
@@ -707,6 +724,5 @@ __all__ = [
     "text_encode",
     "trim_tokens",
     "unaccent",
-    "upsert_cache",
     "url_exists",
 ]

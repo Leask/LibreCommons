@@ -19,7 +19,7 @@ from google.cloud import storage
 from google.genai import types
 from typing import List, Mapping, Optional, Sequence, Union
 
-REFINE_QUERY_MODEL = "gemini-2.5-flash-lite"
+REFINE_QUERY_MODEL = "gemini-3.1-flash-lite-preview"
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
@@ -75,10 +75,10 @@ async def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
     proxy = os.getenv("GEMINI_PROXY")
     if proxy:
         os.environ["ALL_PROXY"] = proxy
-    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+    client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY'))
     contents = [
         types.Content(
-            role="user",
+            role='user',
             parts=[types.Part.from_text(text=prompt)],
         )
     ]
@@ -87,9 +87,9 @@ async def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
         top_p=0.95,
         top_k=64,
         max_output_tokens=8192,
-        response_mime_type="application/json" if as_json else "text/plain",
+        response_mime_type='application/json' if as_json else 'text/plain',
     )
-    response = client.models.generate_content(
+    response = await client.aio.models.generate_content(
         model=REFINE_QUERY_MODEL,
         contents=contents,
         config=generate_content_config,
@@ -245,7 +245,7 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> Union[d
 
     async def process_chunk(url):
         payload = {
-            "model": "mistral-document-ai-2505",
+            "model": "mistral-document-ai-2512",
             "document": {
                 "type": "document_url",
                 "document_url": url

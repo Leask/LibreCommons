@@ -6,7 +6,7 @@ import httpx
 import xml.etree.ElementTree as ET
 
 from .jats import jats_to_markdown
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query
+from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
 from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
@@ -20,7 +20,8 @@ from .shared import (
     normalize_identifier, pack_resp_for_agent, parse_identifier,
     perform_bm25_search as _perform_bm25_search,
     perform_embedding_search as _perform_embedding_search,
-    query_cache, refine_query, rerank, text_encode, unaccent, upsert_cache,
+    query_cache_async, refine_query, rerank, text_encode,
+    unaccent, upsert_cache_async,
 )
 
 # table names
@@ -361,7 +362,7 @@ def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
     return normalized
 
 
-def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
+async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
     """Return the latest publication date available in PubMed data as an ISO string."""
     sql = f"""SELECT
         MAX(pub_date_last_day) AS cutoff_last_day,
@@ -369,7 +370,7 @@ def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
         MAX(pub_date_year_month) AS cutoff_year_month,
         MAX(pub_date_year) AS cutoff_year
         FROM {PUBMED_PUBDATE_VIEW}"""
-    result = execute_query(sql, ())
+    result = await execute_query_async(sql, ())
     if not result:
         return None
     row = result[0]
@@ -653,7 +654,7 @@ async def get_pubmed_article_info_by_id(
         _, id_type, _ = parse_identifier(ids[0])
         ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
-    res = execute_query(sql, values)
+    res = await execute_query_async(sql, values)
     for r in res:
         r["categories"] = r.get("categories") or []
         authors = r.get("authors") or []
@@ -684,12 +685,12 @@ async def get_pubmed_article_info_by_id(
     return res
 
 
-def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
+async def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
     sql = f"""SELECT title AS section_title, text AS section_text
         FROM {PUBMED_BODY_SECTION_TABLE}
         WHERE article_id = %s"""
     try:
-        return execute_query(sql, (int(article_id),))
+        return await execute_query_async(sql, (int(article_id),))
     except (ValueError, TypeError):
         return []
 
@@ -839,7 +840,7 @@ async def get_pubmed_markdown_content(
     # 4. Fallback to Preview
     print("PubMed MD => Generating Basic Preview on the fly...")
     article_id = meta.get('id')
-    sections = fetch_pubmed_body_sections(article_id)
+    sections = await fetch_pubmed_body_sections(article_id)
     markdown = build_pubmed_markdown(meta, sections)
     return None, f"**PREVIEW ONLY**\n\n" + markdown
 
@@ -1017,7 +1018,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     if config.refresh:
         print(f"🔍 Skipping query cache: {query_cache_key}")
     else:
-        cached_result = query_cache(query_cache_key, pack_pubmed_meta)
+        cached_result = await query_cache_async(query_cache_key, pack_pubmed_meta)
         if cached_result:
             return cached_result
     raw_results = []
@@ -1145,7 +1146,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         sql, values = get_sorting_meta(
             [row["id"] for row in merged_results.values()]
         )
-        filtered_res = execute_query(sql, values)
+        filtered_res = await execute_query_async(sql, values)
         filtered_map = {row["id"]: row for row in filtered_res}
         new_merged_results = {}
         for key in merged_results:
@@ -1224,7 +1225,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 row["url"]) >= 45 else row["url"]
             print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
         # Update query cache
-        upsert_cache(query_cache_key, final_results, debug=debug)
+        await upsert_cache_async(query_cache_key, final_results, debug=debug)
     else:
         final_results = []
     return pack_resp_for_agent(final_results, pack_pubmed_meta)
@@ -1351,7 +1352,7 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
         "query": ids,
     }
 
-    cached_result = query_cache(query_cache_key)
+    cached_result = await query_cache_async(query_cache_key)
     if cached_result:
         return cached_result
 
@@ -1370,7 +1371,7 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
 
             if "records" in data and len(data["records"]) > 0:
                 record = data["records"][0]
-                upsert_cache(query_cache_key, record)
+                await upsert_cache_async(query_cache_key, record)
                 return record
         except Exception as e:
             print(f"Error converting ID {ids}: {e}")
@@ -1413,7 +1414,7 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
         "query": pmcid,
     }
 
-    cached_result = query_cache(query_cache_key)
+    cached_result = await query_cache_async(query_cache_key)
     if cached_result:
         return cached_result
 
@@ -1426,7 +1427,7 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
             content = response.text
             # Basic check if it's valid XML
             if "<article" in content or "<pmc-articleset>" in content:
-                upsert_cache(query_cache_key, content)
+                await upsert_cache_async(query_cache_key, content)
                 return content
         except Exception as e:
             print(f"Error fetching XML for {pmcid}: {e}")
@@ -1446,7 +1447,7 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
         "query": pmcid,
     }
 
-    cached_result = query_cache(query_cache_key)
+    cached_result = await query_cache_async(query_cache_key)
     if cached_result:
         return cached_result
 
@@ -1475,7 +1476,7 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
                         if link.get("documentStyle") == "pdf":
                             pdf_url = link.get("url")
                         if pdf_url:
-                            upsert_cache(query_cache_key, pdf_url)
+                            await upsert_cache_async(query_cache_key, pdf_url)
                             return pdf_url
 
         except Exception as e:

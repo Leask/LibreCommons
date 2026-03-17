@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
-from lib.db import get_pool
+from lib.db import get_pool_async
 
-DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv("USAGE_DEFAULT_SEARCH_REQUEST_LIMIT", "100"))
-DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv("USAGE_DEFAULT_SEARCH_TOKEN_LIMIT", "0"))
-DEFAULT_A2A_MESSAGE_LIMIT = int(os.getenv("USAGE_DEFAULT_A2A_MESSAGE_LIMIT", "100"))
-DEFAULT_A2A_TOKEN_LIMIT = int(os.getenv("USAGE_DEFAULT_A2A_TOKEN_LIMIT", "0"))
+DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '100'))
+DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0'))
+DEFAULT_A2A_MESSAGE_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '100'))
+DEFAULT_A2A_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0'))
 
 
 @dataclass(frozen=True)
@@ -41,13 +40,13 @@ class UsageIncrements:
 
     def __post_init__(self) -> None:
         for field_name, value in (
-            ("search_requests", self.search_requests),
-            ("search_tokens", self.search_tokens),
-            ("a2a_messages", self.a2a_messages),
-            ("a2a_tokens", self.a2a_tokens),
+            ('search_requests', self.search_requests),
+            ('search_tokens', self.search_tokens),
+            ('a2a_messages', self.a2a_messages),
+            ('a2a_tokens', self.a2a_tokens),
         ):
             if value < 0:
-                raise ValueError(f"{field_name} must be non-negative")
+                raise ValueError(f'{field_name} must be non-negative')
 
     def is_noop(self) -> bool:
         return (
@@ -63,9 +62,9 @@ class UsageLimitExceeded(Exception):
 
     def __init__(self, quota_type: str, limit: Optional[int], attempted_total: int) -> None:
         message = (
-            f"Quota exceeded for {quota_type}: current total {attempted_total} exceeds limit {limit}."
+            f'Quota exceeded for {quota_type}: current total {attempted_total} exceeds limit {limit}.'
             if limit is not None
-            else f"Quota exceeded for {quota_type}."
+            else f'Quota exceeded for {quota_type}.'
         )
         super().__init__(message)
         self.quota_type = quota_type
@@ -78,8 +77,8 @@ def _current_period_start(now: Optional[datetime] = None) -> date:
     return date(ts.year, ts.month, 1)
 
 
-def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
-    cur.execute(
+async def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
+    await cur.execute(
         """
         SELECT search_request_limit, search_token_limit, a2a_message_limit, a2a_token_limit
         FROM user_usage_limits
@@ -87,7 +86,7 @@ def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
         """,
         (user_sub,),
     )
-    row = cur.fetchone()
+    row = await cur.fetchone()
     if row:
         return UsagePlan(*row)
     return UsagePlan(
@@ -104,8 +103,8 @@ def _coerce_limit(value: int) -> Optional[int]:
     return value
 
 
-def _fetch_usage(cur, user_sub: str, period_start: date) -> UsageTotals:
-    cur.execute(
+async def _fetch_usage(cur, user_sub: str, period_start: date) -> UsageTotals:
+    await cur.execute(
         """
         SELECT search_requests, search_tokens, a2a_messages, a2a_tokens
         FROM user_usage
@@ -113,18 +112,21 @@ def _fetch_usage(cur, user_sub: str, period_start: date) -> UsageTotals:
         """,
         (user_sub, period_start),
     )
-    row = cur.fetchone()
+    row = await cur.fetchone()
     if row:
         return UsageTotals(*row)
     return UsageTotals(0, 0, 0, 0)
 
 
-def _apply_limits(plan: UsagePlan, totals: UsageTotals) -> Tuple[bool, Optional[str], Optional[int], Optional[int]]:
+def _apply_limits(
+    plan: UsagePlan,
+    totals: UsageTotals,
+) -> Tuple[bool, Optional[str], Optional[int], Optional[int]]:
     checks = (
-        ("search_requests", plan.search_request_limit, totals.search_requests),
-        ("search_tokens", plan.search_token_limit, totals.search_tokens),
-        ("a2a_messages", plan.a2a_message_limit, totals.a2a_messages),
-        ("a2a_tokens", plan.a2a_token_limit, totals.a2a_tokens),
+        ('search_requests', plan.search_request_limit, totals.search_requests),
+        ('search_tokens', plan.search_token_limit, totals.search_tokens),
+        ('a2a_messages', plan.a2a_message_limit, totals.a2a_messages),
+        ('a2a_tokens', plan.a2a_token_limit, totals.a2a_tokens),
     )
     for quota_type, limit, observed in checks:
         if limit is not None and observed > limit:
@@ -132,20 +134,16 @@ def _apply_limits(plan: UsagePlan, totals: UsageTotals) -> Tuple[bool, Optional[
     return False, None, None, None
 
 
-def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
-    if increments.is_noop():
-        pool = get_pool()
-        with pool.connection() as conn:
-            with conn.cursor() as cur:
-                period_start = _current_period_start()
-                return _fetch_usage(cur, user_sub, period_start)
-
-    pool = get_pool()
-    with pool.connection() as conn:
-        with conn.cursor() as cur:
+async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
+    pool = await get_pool_async()
+    async with pool.connection() as conn:
+        async with conn.cursor() as cur:
             period_start = _current_period_start()
-            plan = _get_usage_plan(cur, user_sub)
-            cur.execute(
+            if increments.is_noop():
+                return await _fetch_usage(cur, user_sub, period_start)
+
+            plan = await _get_usage_plan(cur, user_sub)
+            await cur.execute(
                 """
                 INSERT INTO user_usage (
                     user_sub,
@@ -173,41 +171,56 @@ def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
                     increments.a2a_tokens,
                 ),
             )
-            totals_row = cur.fetchone()
+            totals_row = await cur.fetchone()
             totals = UsageTotals(*totals_row)
             exceeded, quota_type, limit, observed = _apply_limits(plan, totals)
             if exceeded:
-                conn.rollback()
-                raise UsageLimitExceeded(quota_type or "usage", limit, observed or 0)
-            conn.commit()
+                await conn.rollback()
+                raise UsageLimitExceeded(quota_type or 'usage', limit, observed or 0)
             return totals
 
 
-async def record_search_usage(user_sub: str, *, request_count: int = 1, token_count: int = 0) -> UsageTotals:
-    increments = UsageIncrements(search_requests=request_count, search_tokens=token_count)
-    return await asyncio.to_thread(_increment_usage, user_sub, increments)
+async def record_search_usage(
+    user_sub: str,
+    *,
+    request_count: int = 1,
+    token_count: int = 0,
+) -> UsageTotals:
+    increments = UsageIncrements(
+        search_requests=request_count,
+        search_tokens=token_count,
+    )
+    return await _increment_usage(user_sub, increments)
 
 
-async def record_a2a_usage(user_sub: str, *, message_count: int = 1, token_count: int = 0) -> UsageTotals:
-    increments = UsageIncrements(a2a_messages=message_count, a2a_tokens=token_count)
-    return await asyncio.to_thread(_increment_usage, user_sub, increments)
+async def record_a2a_usage(
+    user_sub: str,
+    *,
+    message_count: int = 1,
+    token_count: int = 0,
+) -> UsageTotals:
+    increments = UsageIncrements(
+        a2a_messages=message_count,
+        a2a_tokens=token_count,
+    )
+    return await _increment_usage(user_sub, increments)
 
 
 async def record_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
-    return await asyncio.to_thread(_increment_usage, user_sub, increments)
+    return await _increment_usage(user_sub, increments)
 
 
 async def get_current_usage(user_sub: str) -> UsageTotals:
-    return await asyncio.to_thread(_increment_usage, user_sub, UsageIncrements())
+    return await _increment_usage(user_sub, UsageIncrements())
 
 
 __all__ = [
-    "UsagePlan",
-    "UsageTotals",
-    "UsageIncrements",
-    "UsageLimitExceeded",
-    "record_search_usage",
-    "record_a2a_usage",
-    "record_usage",
-    "get_current_usage",
+    'UsagePlan',
+    'UsageTotals',
+    'UsageIncrements',
+    'UsageLimitExceeded',
+    'record_search_usage',
+    'record_a2a_usage',
+    'record_usage',
+    'get_current_usage',
 ]

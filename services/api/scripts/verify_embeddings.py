@@ -23,13 +23,13 @@ lib.shared.TEI_API = os.getenv("TEI_API", "http://192.168.1.204:8084")
 print(f"DEBUG: TEI_API set to {lib.shared.TEI_API}")
 
 from lib.shared import text_encode
-from lib.db import execute_query
+from lib.db import execute_query_async
 
 
 async def main():
     print("Fetching top 10 arXiv papers...")
     sql = "SELECT id, abstract FROM ts_arxiv ORDER BY id ASC LIMIT 10"
-    rows = execute_query(sql, ())
+    rows = await execute_query_async(sql, ())
 
     print(f"Found {len(rows)} papers.")
 
@@ -51,7 +51,7 @@ async def main():
         # Fetch stored vector
         print("  Fetching stored vector...")
         sql_vec = "SELECT vector FROM ts_arxiv_embed_abstract WHERE id = %s"
-        vec_rows = execute_query(sql_vec, (paper_id,))
+        vec_rows = await execute_query_async(sql_vec, (paper_id,))
 
         if not vec_rows:
             print("  ERROR: No stored vector found in ts_arxiv_embed_abstract.")

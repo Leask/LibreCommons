@@ -27,7 +27,8 @@ from lib.iic_agent import (
 )
 
 from lib.session import (
-    get_chat_history as _get_chat_history, get_session as _get_session
+    get_chat_history_async as _get_chat_history,
+    get_session_async as _get_session,
 )
 
 from uuid import uuid4
@@ -37,6 +38,10 @@ from pydantic import BaseModel, ConfigDict
 from multiprocessing import Process
 from lib._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
 from lib._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
+from lib._policy_ca import (
+    query_policy_ca as _query_policy_ca,
+    QueryConfigurationPolicyCA,
+)
 from lib import init, clean
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -309,7 +314,7 @@ def _build_robots_lines() -> list[str]:
         "Allow: /documents",
         "Allow: /openapi.json",
         "Allow: /sitemaps",
-        "Allow: /sitemaps-index.xml",
+        "Allow: /sitemap-index.xml",
     ]
 
 
@@ -377,6 +382,36 @@ class TextRequestPubMed(BaseModel):
                     "date_range_start": 20190101,
                     "date_range_end": 20241231,
                     "refresh": False,
+                },
+            }
+        }
+    )
+
+
+class TextRequestPolicyCA(BaseModel):
+    query: str
+    max_results: int = 20
+    options: QueryConfigurationPolicyCA = QueryConfigurationPolicyCA()
+    model_config = ConfigDict(
+        json_schema_extra={
+            'example': {
+                'query': 'California overtime rule for agricultural workers',
+                'max_results': 20,
+                'options': {
+                    'refine_query': True,
+                    'rerank': True,
+                    'bm25_weight': 0.8,
+                    'vector_weight': 0.2,
+                    'hybrid_strategy': 'rrf',
+                    'hybrid_rrf_k': 60,
+                    'source_slugs': ['ca_dir_iwc_wage_orders'],
+                    'instrument_types': ['regulation'],
+                    'bindingness': ['binding'],
+                    'doc_status': ['effective'],
+                    'jurisdiction_codes': ['US-CA'],
+                    'date_range_start': None,
+                    'date_range_end': None,
+                    'refresh': False,
                 },
             }
         }
@@ -473,11 +508,13 @@ def _raise_quota_exception(exc: UsageLimitExceeded) -> None:
 class KnowledgeCutoffResponse(BaseModel):
     arxiv_cutoff_date: str
     pubmed_cutoff_date: str
+    policy_ca_cutoff_date: Optional[str]
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "arxiv_cutoff_date": "2024-01",
                 "pubmed_cutoff_date": "2024-03-15",
+                "policy_ca_cutoff_date": "2026-01-01",
             }
         }
     )
@@ -507,12 +544,12 @@ def _resolve_auth_level(payload: dict) -> AuthLevel:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        init()
+        await init()
     except Exception as e:
         print(f"Failed to initialize services: {str(e)}")
         raise e
     yield
-    clean()
+    await clean()
 
 
 def render_markdown(content: str):
@@ -524,7 +561,7 @@ app = FastAPI(
     title="Research query service",
     description=(
         "Restful, MCP, and A2A services for querying research corpora. "
-        "Supports arXiv and PubMed queries, document metadata retrieval."
+        "Supports arXiv, PubMed, and policy queries plus metadata retrieval."
     ),
     version="1.1.0",
     docs_url="/docs",
@@ -819,6 +856,68 @@ async def query_pubmed(
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
+@app.post(
+    "/api/query/policy-ca",
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    operation_id="query_policy_ca_documents",
+)
+async def query_policy_ca(
+    request: TextRequestPolicyCA,
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency({"api_key", "gemini_token"})),
+):
+    """
+    Query policy_ca documents by topic.
+
+    Args:
+        request: The search request containing topic, max_results and options
+
+    Returns:
+        dict: Query results containing policy documents
+
+    Raises:
+        HTTPException: If services are not initialized or search fails
+    """
+    try:
+        auth_level = _resolve_auth_level(auth_user)
+
+        user_sub = auth_user.get("sub")
+        if auth_level is AuthLevel.AUTHENTICATED:
+            if not user_sub:
+                raise HTTPException(
+                    status_code=401, detail="Missing user identifier")
+        else:
+            user_sub = None
+
+        documents = await _query_policy_ca(
+            request.query,
+            request.max_results,
+            request.options,
+        )
+
+        if auth_level is AuthLevel.AUTHENTICATED and user_sub:
+            try:
+                await record_search_usage(
+                    user_sub,
+                    request_count=1,
+                    token_count=_estimate_text_tokens(request.query),
+                )
+            except UsageLimitExceeded as exc:
+                _raise_quota_exception(exc)
+
+        return {"documents": documents}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            print(traceback.format_exc())
+        else:
+            print(f"policy_ca search failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
 @app.get(
     "/api/meta/{identifier}",
     response_model=MetaResponse,
@@ -842,11 +941,12 @@ async def get_unified_meta(identifier: str):
     operation_id="get_knowledge_cutoff",
 )
 async def get_knowledge_cutoff():
-    """Get the latest knowledge cutoff dates for arXiv and PubMed content."""
+    """Get the latest knowledge cutoff dates for all supported corpora."""
     try:
-        cutoffs = _get_knowledge_cutoff_dates()
+        cutoffs = await _get_knowledge_cutoff_dates()
         arxiv_cutoff = cutoffs.get("arxiv_cutoff_date")
         pubmed_cutoff = cutoffs.get("pubmed_cutoff_date")
+        policy_ca_cutoff = cutoffs.get("policy_ca_cutoff_date")
         missing = []
         if not arxiv_cutoff:
             missing.append("arXiv")
@@ -861,6 +961,7 @@ async def get_knowledge_cutoff():
         return {
             "arxiv_cutoff_date": arxiv_cutoff,
             "pubmed_cutoff_date": pubmed_cutoff,
+            "policy_ca_cutoff_date": policy_ca_cutoff,
         }
     except HTTPException:
         raise
@@ -876,7 +977,7 @@ async def get_knowledge_cutoff():
 
 @app.get(
     "/api/markdown/plain/{identifier:path}",
-    tags=["get", "markdown", "arxiv", "pubmed", "plain-text"],
+    tags=["get", "markdown", "arxiv", "pubmed", "policy", "plain-text"],
     operation_id="get_markdown_plain",
     response_class=PlainTextResponse,
 )
@@ -907,7 +1008,7 @@ async def get_md_plain(identifier: str):
 
 @app.get(
     "/api/markdown/json/{identifier:path}",
-    tags=["get", "markdown", "arxiv", "pubmed", "json"],
+    tags=["get", "markdown", "arxiv", "pubmed", "policy", "json"],
     operation_id="get_markdown_json",
     response_model=GetMarkdown,
 )
@@ -938,10 +1039,10 @@ async def get_md_json(identifier: str):
 @app.get("/api/session/{session_id}", tags=["session"], operation_id="get_session_with_history")
 async def get_session_with_history(session_id: str, limit: int = 300):
     try:
-        session = _get_session(session_id)
+        session = await _get_session(session_id)
         if session is None:
             raise HTTPException(status_code=404, detail="session not found")
-        history = _get_chat_history(session_id, limit=min(limit, 300))
+        history = await _get_chat_history(session_id, limit=min(limit, 300))
         return {
             "session": session.to_dict(),
             "history": [h.to_dict() for h in history],
@@ -986,6 +1087,14 @@ mcp_app.add_api_route(
     name="query_pubmed_articles",
 )
 mcp_app.add_api_route(
+    "/query/policy-ca",
+    query_policy_ca,
+    methods=["POST"],
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    name="query_policy_ca_documents",
+)
+mcp_app.add_api_route(
     "/knowledge/cutoff",
     get_knowledge_cutoff,
     methods=["GET"],
@@ -998,7 +1107,7 @@ mcp_app.add_api_route(
     get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "arxiv", "pubmed", "markdown", "json"],
+    tags=["get", "arxiv", "pubmed", "policy", "markdown", "json"],
     name="get_document_markdown",
 )
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
@@ -1031,16 +1140,22 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
         id="document_query_skill",
-        name="arXiv papers / PubMed articles query skill",
-        description="Query arXiv papers / PubMed articles, get document metadata, and markdown content.",
+        name="arXiv / PubMed / policy query skill",
+        description=(
+            "Query arXiv papers, PubMed articles, and policy documents; "
+            "get document metadata and markdown content."
+        ),
         tags=["arxiv", "paper", "scientific",
-              "pubmed", "article", "biomedical"],
+              "pubmed", "article", "biomedical", "policy", "legal"],
         examples=["What is the latest paper on CUDA?"],
         input_modes=["text/plain"],
     )
     public_agent_card = AgentCard(
-        name="II-commons arXiv papers / PubMed articles agent",
-        description="This agent can query both arXiv papers / PubMed articles and answer related questions.",
+        name="II-commons arXiv / PubMed / policy agent",
+        description=(
+            "This agent can query arXiv papers, PubMed articles, and "
+            "policy documents and answer related questions."
+        ),
         url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],

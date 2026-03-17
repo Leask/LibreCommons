@@ -44,7 +44,7 @@ class MCPAPIKeyAuthProvider(TokenVerifier):
                 claims={"sub": "__gemini__", "via": "gemini_token", "gemini_token": bypass_token},
             )
 
-        record = await asyncio.to_thread(verify_api_key_token, token)
+        record = await verify_api_key_token(token)
         if record is None:
             return None
 

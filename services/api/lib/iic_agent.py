@@ -1,19 +1,16 @@
 import asyncio
-import concurrent.futures
 import json
 import random
 import re
-from typing import List, Dict, Any
+from typing import Any, Dict, List, Optional
 
-from .agent import register_tool, send, send_sync
-from .db import execute_query, escape_bm25_query_simple
+from .agent import register_tool, send, send_text
+from .db import execute_query_async, escape_bm25_query_simple
 from .text import chunk
-from .agent import send, send_sync
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.utils.message import new_agent_parts_message
 from datetime import datetime
-from typing import Optional
 from uuid import uuid4
 
 from ._arxiv import (
@@ -30,6 +27,15 @@ from ._pubmed import (
     get_pubmed_markdown_content,
     query_pubmed_tool,
     query_pubmed,
+)
+
+from ._policy_ca import (
+    get_policy_ca_knowledge_cutoff_date,
+    get_policy_ca_markdown_content,
+    get_policy_ca_meta_by_id,
+    query_policy_ca,
+    query_policy_ca_chunks_in_document,
+    query_policy_ca_tool,
 )
 
 from .shared import (
@@ -49,14 +55,22 @@ MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:]+)')
 MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
 
 
-def get_system_instruction() -> str:
+def _build_system_instruction(cutoff_dates: dict[str, str | None]) -> str:
     return f"""
-You are an arXiv paper and PubMed literature search assistant. You will do your best to help users search and analyze research papers and are only allowed to answer questions related to research papers and their derivatives.
-You can address user inquiries regarding arXiv papers and PubMed articles. When users ask about specific article content, attempt to retrieve the paper's markdown, analyze and organize it, extract relevant information, and use that information to answer their questions.。
-Depending on the specific question scenario and knowledge domain, and based on your understanding of the relevant knowledge and literature scope, you can flexibly choose to use the arXiv library, the PubMed library, or both to complete the task.
+You are an arXiv, PubMed, and policy-document search assistant. You will do your best to help users search and analyze documents and are only allowed to answer questions related to these corpora and their derivatives.
+You can address user inquiries regarding arXiv papers, PubMed articles, and policy/legal documents. When users ask about specific document content, attempt to retrieve markdown or relevant chunks, analyze and organize them, extract useful information, and use that information to answer their questions.
+
+Depending on the specific question scenario and knowledge domain, and based on your understanding of the relevant knowledge and literature scope, you can flexibly choose to use the arXiv library, the PubMed library, the policy library, or combinations of them to complete the task.
+
+Policy corpus profile and routing guidance:
+- The policy corpus is a broad California public-sector knowledge base, not a narrow single-domain index. It contains legislative materials, regulations, court opinions, agency guidance, administrative manuals, budget and tax/fee documents, labor/employment rules, privacy/compliance materials, notice registers, voter-information materials, licensing resources, and related public legal/policy texts.
+- Use the policy corpus by default when user intent is about California law, regulation, agency rules, compliance obligations, public-sector operational guidance, or California policy interpretation.
+- Prefer arXiv/PubMed when the user intent is primarily scientific research rather than California legal/policy content; combine corpora only when the question clearly spans both.
+- Policy sub-collections have uneven embedding coverage. Do not rely on vector-only retrieval for policy by default. Start with hybrid retrieval, and increase BM25 weight when queries contain exact legal phrases, section/rule numbers, citations, form names, notice titles, or OCR-noisy text patterns.
+- When users mention a known California agency, program, or document family, apply policy filters (especially `source_slugs`, jurisdiction, issuing body, status, and date range) to narrow scope before broad semantic expansion.
 
 Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
-Your knowledge cutoff dates are {get_knowledge_cutoff_date() or 'unknown'}.
+Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
 
 Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
 - arXiv paper ID with hash encoded: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
@@ -65,6 +79,8 @@ Documents in the system are uniquely indexed using a unified, encoded ID format:
 - PubMed article ID with pmid encoded: `pubmed:pmid:xxxxxxxxxx`
 - PubMed article ID with pmcid encoded: `pubmed:pmcid:xxxxxxxxxx`
 - PubMed article ID with doi encoded: `pubmed:doi:xx.xxxx/xxxxx`
+- Policy document ID with doc_text_id encoded: `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+- Policy chunk ID encoded: `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
@@ -76,7 +92,7 @@ You will have access to external tools to help you complete tasks, including:
 - Retrieve markdown summaries for a research paper by its ID.
 - `google_search` tool: Used to search for topic-related information, the latest papers, research progress, and more. When a user wants updated data, you can use this tool to obtain supplemental information. You may combine the built-in lookup tools with external search tools to merge the results for the user.
 
-Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers or PubMed articles, politely inform them and offer relevant suggestions.
+Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers, PubMed articles, or policy/legal documents, politely inform them and offer relevant suggestions.
 
 You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
 
@@ -90,7 +106,7 @@ You can include the following special hints in your replies, based on the contex
 
 Change topic to: {{very_short_topic_summary}}
 
-All special commands, search parameters, search keywords, and search descriptions should be in English. However, respond and output in the user's input language whenever possible. Otherwise, use English.
+All special commands, search parameters, search keywords, and search descriptions must be in English. Determine the reply language using only the user's latest message. If the latest message is clearly written in English, reply in English. If it is clearly written in Chinese, reply in Chinese. If it is clearly written in another language, reply in that same language. Do not infer the reply language from prior conversation, operator language, tool outputs, document language, locale, or any other context. If the language is ambiguous, default to English.
 
 You can combine multiple tools to complete tasks. Ensure that all document information comes from the tools' responses. DO NOT fabricate any information.
 
@@ -123,10 +139,27 @@ Template for PubMed articles:
 - Citation count: {{citation_count}}
 - ID: {{id}} # The unified identifier of the article.
 
-Subsequently, if you need to output research paper search results, please adhere strictly to this template. When re-referencing the basic information of a paper for subsequent outputs, ensure accuracy and strict consistency of details without any modifications.
+Template for policy/legal documents:
+
+## {{result_index}}. [{{title}}]({{url_ii}})
+{{summary}}
+- Issuing body: {{issuing_body}}
+- Jurisdiction: {{jurisdiction_code}} ({{jurisdiction_name}})
+- Instrument: {{instrument}}
+- Binding: {{bindingness}} | {{binding_scope}}
+- Status: {{doc_status}}
+- Publish/As-of Date: {{pub_date}}
+- Source: {{journal}}
+- ID: {{id}} # The unified identifier of the document.
+
+Subsequently, if you need to output document search results, please adhere strictly to this template. When re-referencing the basic information of a document for subsequent outputs, ensure accuracy and strict consistency of details without any modifications.
 
 When you obtain a paper's URL or a specific ID from an external source, you should encode it into our unified ID format. If you find supplementary paper information through `google_search`, you should also organize the data according to the format defined above.
 """
+
+
+async def get_system_instruction() -> str:
+    return _build_system_instruction(await get_knowledge_cutoff_date())
 
 
 # --8<-- [start:ArxivAgent]
@@ -143,7 +176,7 @@ class IICAgent:
         ) = parse_request(context)
         if input_data is not None:
             # Data requests are always non-streaming
-            result = await process_data_sync(input_data)
+            result = await process_data_request(input_data)
             yield result
             return
         if input_text is not None:
@@ -157,7 +190,7 @@ class IICAgent:
                     yield chunk
             else:
                 # Use non-streaming mode for text requests when client doesn't request streaming
-                result = await process_text_sync(
+                result = await process_text_request(
                     input_text,
                     session_id,
                     gemini_token=gemini_token,
@@ -288,25 +321,45 @@ async def handle_llm_input(
     gemini_token: Optional[str] = None,
 ):
     if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    else:
-        # Use chat.send_message for non-streaming mode
-        try:
-            # print('🤖 SYNC Debug =================================', response)
-            text = send_sync(
-                session_id,
-                input_data,
-                get_system_instruction(),
-                gemini_token=gemini_token,
-            )
+        return handle_llm_input_stream(
+            input_data,
+            session_id,
+            gemini_token=gemini_token,
+        )
 
-            if text:
-                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-            # Note: tool call results are embedded in response.history; keep simple text for now
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-        except Exception as e:
-            print(f'Error in handle_llm_input: {e}')
-            return [{"text": f'Error: {str(e)}', "kind": "text"}]
+    try:
+        system_instruction = await get_system_instruction()
+        text = await send_text(
+            session_id,
+            input_data,
+            system_instruction,
+            gemini_token=gemini_token,
+        )
+        if text:
+            expanded_text = await expand_markdown_placeholders(text)
+            return [{"text": expanded_text, "kind": "text"}]
+        return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+    except Exception as e:
+        print(f'Error in handle_llm_input: {e}')
+        return [{"text": f'Error: {str(e)}', "kind": "text"}]
+
+
+async def iter_llm_chunks(
+    input_data: str,
+    session_id: Optional[str] = None,
+    *,
+    gemini_token: Optional[str] = None,
+):
+    system_instruction = await get_system_instruction()
+    async for chunk in send(
+        session_id,
+        input_data,
+        system_instruction,
+        gemini_token=gemini_token,
+        template_expender=expand_markdown_placeholders,
+    ):
+        if chunk:
+            yield chunk
 
 
 async def handle_llm_input_stream(
@@ -316,18 +369,12 @@ async def handle_llm_input_stream(
     gemini_token: Optional[str] = None,
 ):
     try:
-        # Stream text chunks from the LLM
-        for chunk in send(
-            session_id,
+        async for chunk in iter_llm_chunks(
             input_data,
-            get_system_instruction(),
+            session_id=session_id,
             gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
         ):
-            # print('🤖 STREAM Debug ==================================', chunk)
-            if chunk:
-                yield chunk
-        # Send empty string to signal completion
+            yield chunk
         yield ''
     except Exception as e:
         print(f'❌ Error in handle_llm_input_stream: {e}')
@@ -353,7 +400,7 @@ async def handle_data_input(input_data: dict):
                     return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
                 # Make sure your function accepts this
                 result = await query_arxiv(topic, max_results=max_results)
-                return [{"data": {"papers": result}, "kind": "data"}]
+                return [{"data": {"documents": result}, "kind": "data"}]
             case 'query_pubmed_articles':
                 topic = params.get("topic", "").strip()
                 if not topic:
@@ -363,7 +410,17 @@ async def handle_data_input(input_data: dict):
                 except (ValueError, TypeError):
                     return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
                 result = await query_pubmed(topic, max_results=max_results)
-                return [{"data": {"articles": result}, "kind": "data"}]
+                return [{"data": {"documents": result}, "kind": "data"}]
+            case 'query_policy_ca_documents':
+                topic = params.get('topic', '').strip()
+                if not topic:
+                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                try:
+                    max_results = int(params.get('max_results', MAX_RESULTS))
+                except (ValueError, TypeError):
+                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+                result = await query_policy_ca(topic, max_results=max_results)
+                return [{"data": {"documents": result}, "kind": "data"}]
             case 'get_document_meta':
                 document_id = params.get('id', '').strip()
                 if not document_id:
@@ -382,12 +439,34 @@ async def handle_data_input(input_data: dict):
                     "data": {"markdown": result} if result else {"error": f"Document not found: {document_id}"},
                     "kind": "data"
                 }]
+            case 'query_document_chunks':
+                document_id = params.get('id', '').strip()
+                topic_or_keyword = params.get('topic_or_keyword', '').strip()
+                if not document_id:
+                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                if not topic_or_keyword:
+                    return [{"data": {"error": "Missing required field in params: topic_or_keyword"}, "kind": "data"}]
+                try:
+                    limit = int(params.get('limit', 3))
+                except (ValueError, TypeError):
+                    return [{"data": {"error": "Parameter 'limit' must be an integer"}, "kind": "data"}]
+                if limit <= 0:
+                    return [{"data": {"error": "Parameter 'limit' must be greater than 0"}, "kind": "data"}]
+                result = await query_chunks_in_document(
+                    document_id,
+                    topic_or_keyword,
+                    limit=limit,
+                )
+                return [{
+                    "data": {"chunks": result},
+                    "kind": "data"
+                }]
         return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
     except Exception as e:
         return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
 
 
-async def process_text_sync(
+async def process_text_request(
     input_text: str,
     session_id: Optional[str] = None,
     *,
@@ -401,7 +480,7 @@ async def process_text_sync(
     )
 
 
-async def process_data_sync(input_data) -> list:
+async def process_data_request(input_data) -> list:
     return await handle_data_input(input_data)
 
 
@@ -415,7 +494,7 @@ def iter_text_stream(
 
 
 async def fetch_markdown_by_id_for_analysis(id: str):
-    """Fetch markdown for a given arXiv paper or PubMed article.
+    """Fetch markdown for a supported document source.
 
     Note:
         When users only need to view Markdown without analysis, DO NOT use this tool, using `fetch_markdown_by_id_for_view` to obtain a placeholder and let subsequent post-processing expand the placeholder into the original Markdown text, simply return the placeholder in these cases.
@@ -428,19 +507,27 @@ async def fetch_markdown_by_id_for_analysis(id: str):
     Example:
         - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
         - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
-        The markdown content for the research document.
+        The markdown content for the target document.
     """
     _, markdown = await get_markdown_by_id(id, force_fetch=True)
     return markdown
 
 
 async def fetch_markdown_by_id_for_view(id: str):
-    """Fetch markdown placeholder for a given arXiv paper or PubMed article.
+    """Fetch markdown placeholder for a supported document source.
 
     Note:
-        When users only need to view Markdown without analysis, using this tool to obtain a placeholder is appropriate. Subsequent post-processing will then expand the placeholder into the original Markdown text. Simply return the placeholder in these cases. Notify the user that the article content cannot be retrieved when this function returns None.
+        When users only need to view Markdown without analysis, using this tool
+        to obtain a placeholder is appropriate. Subsequent post-processing
+        will then expand the placeholder into the original Markdown text.
+        Simply return the placeholder in these cases. Notify the user that
+        document content cannot be retrieved when this function returns None.
 
     Args:
         id: The unified document identifier in this format:
@@ -449,16 +536,20 @@ async def fetch_markdown_by_id_for_view(id: str):
     Example:
         - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
         - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
-        The markdown content placeholder for the research document.
+        The markdown content placeholder for the target document.
     """
     res = await get_meta_by_id(id)
     return f'MARKDOWN: {res["id"]}' if res else None
 
 
-def expand_markdown_placeholders(text: str) -> str:
-    """Expand arXiv/pubmed markdown placeholders in the text.
+async def expand_markdown_placeholders(text: str) -> str:
+    """Expand markdown placeholders for all supported sources.
     MARKDOWN: [string: unified_id] --> expands to the actual markdown content.
     """
     if 'MARKDOWN:' not in text:
@@ -466,44 +557,33 @@ def expand_markdown_placeholders(text: str) -> str:
     matches = list(MARKDOWN_PATTERN.finditer(text))
     if not matches:
         return text
-    # Preserve order without duplicates
+
     placeholder_ids: list[str] = []
     for match in matches:
         pid = match.group(1).strip()
         if pid and pid not in placeholder_ids:
             placeholder_ids.append(pid)
 
-    async def _fetch_markdowns() -> Optional[dict[str, str]]:
-        expanded: dict[str, str] = {}
-        for pid in placeholder_ids:
-            content = await fetch_markdown_by_id_for_analysis(pid)
-            print(
-                f'ℹ️ Expanded arXiv markdown for {pid}:', 'Success' if content else 'Failed')
-            if not content:
-                return None
-            expanded[pid] = content
-        return expanded
-
-    def _run_fetch() -> Optional[dict[str, str]]:
+    expanded_markdown: dict[str, str] = {}
+    for pid in placeholder_ids:
         try:
-            return asyncio.run(_fetch_markdowns())
+            content = await fetch_markdown_by_id_for_analysis(pid)
         except Exception as exc:
-            print(f'⚠️ Failed to expand ARXIV markdown placeholders: {exc}')
-            return None
+            print(f'⚠️ Failed to expand markdown placeholder {pid}: {exc}')
+            return MARKDOWN_EXPAND_ERROR
 
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        expanded_markdown = _run_fetch()
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            expanded_markdown = executor.submit(_run_fetch).result()
-    if not expanded_markdown:
-        return MARKDOWN_EXPAND_ERROR
+        print(
+            f'ℹ️ Expanded markdown for {pid}:',
+            'Success' if content else 'Failed',
+        )
+        if not content:
+            return MARKDOWN_EXPAND_ERROR
+        expanded_markdown[pid] = content
 
     def replace(match: re.Match) -> str:
         pid = match.group(1).strip()
         return expanded_markdown.get(pid, MARKDOWN_EXPAND_ERROR)
+
     expanded_text = MARKDOWN_PATTERN.sub(replace, text)
     if MARKDOWN_EXPAND_ERROR in expanded_text:
         return MARKDOWN_EXPAND_ERROR
@@ -511,7 +591,7 @@ def expand_markdown_placeholders(text: str) -> str:
 
 
 async def get_meta_by_id(id: str) -> dict:
-    """Fetch document meta for a given arXiv paper or PubMed article.
+    """Fetch document meta for a given supported source document.
 
     Args:
         id: The unified document identifier in this format:
@@ -520,15 +600,19 @@ async def get_meta_by_id(id: str) -> dict:
     Example:
         - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
         - ID for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document: `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk: `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
-        The structured metadata for the research document.
+        The structured metadata for the target document.
     """
     source, _, _ = parse_identifier(id)
     if source == 'arxiv':
         record = await get_arxiv_paper_info_by_id(id)
     elif source == 'pubmed':
         record = await get_pubmed_article_info_by_id(id)
+    elif source == 'policy_ca':
+        record = await get_policy_ca_meta_by_id(id)
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
@@ -536,11 +620,17 @@ async def get_meta_by_id(id: str) -> dict:
     return record
 
 
-def get_knowledge_cutoff_date() -> dict[str, str | None]:
-    """Return the latest cutoff dates for both arXiv and PubMed sources."""
+async def get_knowledge_cutoff_date() -> dict[str, str | None]:
+    """Return the latest cutoff dates for all supported sources."""
+    arxiv_cutoff, pubmed_cutoff, policy_cutoff = await asyncio.gather(
+        get_arxiv_knowledge_cutoff_date(),
+        get_pubmed_knowledge_cutoff_date(),
+        get_policy_ca_knowledge_cutoff_date(),
+    )
     return {
-        'arxiv_cutoff_date': get_arxiv_knowledge_cutoff_date(),
-        'pubmed_cutoff_date': get_pubmed_knowledge_cutoff_date(),
+        'arxiv_cutoff_date': arxiv_cutoff,
+        'pubmed_cutoff_date': pubmed_cutoff,
+        'policy_ca_cutoff_date': policy_cutoff,
     }
 
 
@@ -553,6 +643,9 @@ async def get_markdown_by_id(
             identifier, force_fetch=force_fetch, fast=fast)
     elif source == 'pubmed':
         return await get_pubmed_markdown_content(
+            identifier, force_fetch=force_fetch, fast=fast)
+    elif source == 'policy_ca':
+        return await get_policy_ca_markdown_content(
             identifier, force_fetch=force_fetch, fast=fast)
     return None, None
 
@@ -576,13 +669,13 @@ async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
     """
     # 1% chance to clean up old chunks (older than 3 years)
     if random.random() < 0.01 and not dry_run:
-        execute_query(
+        await execute_query_async(
             "DELETE FROM ts_document_chunks WHERE updated_at < NOW() - INTERVAL '5 years'")
 
     parse_identifier(document_id)
     # 1. Check if chunks exist
     sql_check = "SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1"
-    rows = execute_query(sql_check, (document_id,))
+    rows = await execute_query_async(sql_check, (document_id,))
     if rows and not dry_run:
         return True
 
@@ -634,19 +727,23 @@ async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
     """
 
     if dry_run:
-        print(f"[DRY RUN] Plan to execute SQL check: {sql_check} with params {(document_id,)}")
-        print(f"[DRY RUN] Plan to execute SQL insert: {sql_insert[:200]}... (truncated) with {len(values_list)} values")
+        print(
+            f"[DRY RUN] Plan to execute SQL check: {sql_check} with params {(document_id,)}")
+        print(
+            f"[DRY RUN] Plan to execute SQL insert: {sql_insert[:200]}... (truncated) with {len(values_list)} values")
     else:
-        execute_query(sql_insert, tuple(values_list))
+        await execute_query_async(sql_insert, tuple(values_list))
 
     return True
 
 
 async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limit: int = 3) -> List[str]:
-    """Query document (arXiv paper or PubMed article) chunks using by topic description or keyword search.
+    """Query document chunks by topic description or keyword.
 
     Note:
-        This function uses vector search to find the most relevant chunks.
+        Use this tool to search within a specific document.
+        It takes a document ID and a topic/keyword, then returns
+        the most relevant chunks from that document.
 
     Args:
         document_id: The unified document identifier in this format: `[SOURCE]:[ID_TYPE]:[ID]`.
@@ -656,10 +753,22 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
     Example:
         - document_id for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
         - document_id for PubMed article: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - document_id for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - document_id for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         List of chunk contents.
     """
+    source, _, _ = parse_identifier(document_id)
+    if source == 'policy_ca':
+        return await query_policy_ca_chunks_in_document(
+            document_id,
+            topic_or_keyword,
+            limit=limit,
+        )
+
     resp = await get_chunks_ready(document_id)
     if not resp:
         raise Exception("Error analyzing document.")
@@ -673,11 +782,12 @@ async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limi
         FROM ts_document_chunks WHERE document_id = %s
         ORDER BY distance ASC LIMIT %s
     """
-    rows = execute_query(sql, (query_vector, document_id, limit))
+    rows = await execute_query_async(sql, (query_vector, document_id, limit))
     return [row['content'] for row in rows]
 
 register_tool(query_arxiv_tool)
 register_tool(query_pubmed_tool)
+register_tool(query_policy_ca_tool)
 register_tool(query_chunks_in_document)
 register_tool(get_meta_by_id)
 register_tool(fetch_markdown_by_id_for_view)
