@@ -1,13 +1,11 @@
 import asyncio
-import concurrent.futures
 import json
 import random
 import re
 from typing import Any, Dict, List, Optional
 
-from .agent import register_tool, send, send_sync
+from .agent import register_tool, send, send_text
 from .db import execute_query_async, escape_bm25_query_simple
-from .nonblocking_stream import iter_sync_generator_nonblocking
 from .text import chunk
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
@@ -323,53 +321,45 @@ async def handle_llm_input(
     gemini_token: Optional[str] = None,
 ):
     if streaming:
-        return handle_llm_input_stream(input_data, session_id, gemini_token=gemini_token)
-    else:
-        # Use chat.send_message for non-streaming mode
-        try:
-            system_instruction = await get_system_instruction()
-            text = await asyncio.to_thread(
-                send_sync,
-                session_id,
-                input_data,
-                system_instruction,
-                gemini_token=gemini_token,
-            )
+        return handle_llm_input_stream(
+            input_data,
+            session_id,
+            gemini_token=gemini_token,
+        )
 
-            if text:
-                return [{"text": expand_markdown_placeholders(text), "kind": "text"}]
-            # Note: tool call results are embedded in response.history; keep simple text for now
-            return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-        except Exception as e:
-            print(f'Error in handle_llm_input: {e}')
-            return [{"text": f'Error: {str(e)}', "kind": "text"}]
+    try:
+        system_instruction = await get_system_instruction()
+        text = await send_text(
+            session_id,
+            input_data,
+            system_instruction,
+            gemini_token=gemini_token,
+        )
+        if text:
+            expanded_text = await expand_markdown_placeholders(text)
+            return [{"text": expanded_text, "kind": "text"}]
+        return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
+    except Exception as e:
+        print(f'Error in handle_llm_input: {e}')
+        return [{"text": f'Error: {str(e)}', "kind": "text"}]
 
 
-async def iter_llm_chunks_nonblocking(
+async def iter_llm_chunks(
     input_data: str,
     session_id: Optional[str] = None,
     *,
     gemini_token: Optional[str] = None,
 ):
     system_instruction = await get_system_instruction()
-
-    def stream_factory(stop_event):
-        for chunk in send(
-            session_id,
-            input_data,
-            system_instruction,
-            gemini_token=gemini_token,
-            template_expender=expand_markdown_placeholders,
-        ):
-            if stop_event.is_set():
-                break
-            yield chunk
-
-    async for chunk in iter_sync_generator_nonblocking(
-        stream_factory,
-        thread_name='iic-agent-send-stream',
+    async for chunk in send(
+        session_id,
+        input_data,
+        system_instruction,
+        gemini_token=gemini_token,
+        template_expender=expand_markdown_placeholders,
     ):
-        yield chunk
+        if chunk:
+            yield chunk
 
 
 async def handle_llm_input_stream(
@@ -379,15 +369,12 @@ async def handle_llm_input_stream(
     gemini_token: Optional[str] = None,
 ):
     try:
-        # Stream text chunks from the LLM in a background thread.
-        async for chunk in iter_llm_chunks_nonblocking(
+        async for chunk in iter_llm_chunks(
             input_data,
             session_id=session_id,
             gemini_token=gemini_token,
         ):
-            if chunk:
-                yield chunk
-        # Send empty string to signal completion
+            yield chunk
         yield ''
     except Exception as e:
         print(f'❌ Error in handle_llm_input_stream: {e}')
@@ -561,7 +548,7 @@ async def fetch_markdown_by_id_for_view(id: str):
     return f'MARKDOWN: {res["id"]}' if res else None
 
 
-def expand_markdown_placeholders(text: str) -> str:
+async def expand_markdown_placeholders(text: str) -> str:
     """Expand markdown placeholders for all supported sources.
     MARKDOWN: [string: unified_id] --> expands to the actual markdown content.
     """
@@ -570,46 +557,33 @@ def expand_markdown_placeholders(text: str) -> str:
     matches = list(MARKDOWN_PATTERN.finditer(text))
     if not matches:
         return text
-    # Preserve order without duplicates
+
     placeholder_ids: list[str] = []
     for match in matches:
         pid = match.group(1).strip()
         if pid and pid not in placeholder_ids:
             placeholder_ids.append(pid)
 
-    async def _fetch_markdowns() -> Optional[dict[str, str]]:
-        expanded: dict[str, str] = {}
-        for pid in placeholder_ids:
-            content = await fetch_markdown_by_id_for_analysis(pid)
-            print(
-                f'ℹ️ Expanded markdown for {pid}:',
-                'Success' if content else 'Failed',
-            )
-            if not content:
-                return None
-            expanded[pid] = content
-        return expanded
-
-    def _run_fetch() -> Optional[dict[str, str]]:
+    expanded_markdown: dict[str, str] = {}
+    for pid in placeholder_ids:
         try:
-            return asyncio.run(_fetch_markdowns())
+            content = await fetch_markdown_by_id_for_analysis(pid)
         except Exception as exc:
-            print(f'⚠️ Failed to expand markdown placeholders: {exc}')
-            return None
+            print(f'⚠️ Failed to expand markdown placeholder {pid}: {exc}')
+            return MARKDOWN_EXPAND_ERROR
 
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        expanded_markdown = _run_fetch()
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            expanded_markdown = executor.submit(_run_fetch).result()
-    if not expanded_markdown:
-        return MARKDOWN_EXPAND_ERROR
+        print(
+            f'ℹ️ Expanded markdown for {pid}:',
+            'Success' if content else 'Failed',
+        )
+        if not content:
+            return MARKDOWN_EXPAND_ERROR
+        expanded_markdown[pid] = content
 
     def replace(match: re.Match) -> str:
         pid = match.group(1).strip()
         return expanded_markdown.get(pid, MARKDOWN_EXPAND_ERROR)
+
     expanded_text = MARKDOWN_PATTERN.sub(replace, text)
     if MARKDOWN_EXPAND_ERROR in expanded_text:
         return MARKDOWN_EXPAND_ERROR
