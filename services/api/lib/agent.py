@@ -10,7 +10,10 @@ import httpx
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
-from auth.gemini import current_gemini_token
+try:
+    from ..auth.gemini import current_gemini_token
+except ImportError:  # pragma: no cover - script-mode fallback
+    from auth.gemini import current_gemini_token
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types

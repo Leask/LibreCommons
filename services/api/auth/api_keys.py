@@ -11,7 +11,10 @@ from typing import Any, Dict, Iterable, Optional
 
 import bcrypt
 
-from lib.db import execute_query_async
+try:
+    from ..lib.db import execute_query_async
+except ImportError:  # pragma: no cover - script-mode fallback
+    from lib.db import execute_query_async
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32

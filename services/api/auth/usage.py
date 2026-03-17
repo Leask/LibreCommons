@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
-from lib.db import get_pool_async
+try:
+    from ..lib.db import get_pool_async
+except ImportError:  # pragma: no cover - script-mode fallback
+    from lib.db import get_pool_async
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '100'))
 DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0'))

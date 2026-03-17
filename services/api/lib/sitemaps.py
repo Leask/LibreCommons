@@ -6,7 +6,10 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from lib.db import execute_query_async
+try:
+    from .db import execute_query_async
+except ImportError:  # pragma: no cover - script-mode fallback
+    from lib.db import execute_query_async
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
