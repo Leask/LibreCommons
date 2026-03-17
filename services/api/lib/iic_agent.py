@@ -655,7 +655,7 @@ async def get_preview_by_id(identifier: str, refresh: bool = False) -> Optional[
         _, markdown = await get_markdown_by_id(identifier, fast=True)
         if not markdown:
             raise ValueError(f"Markdown not found for {identifier}")
-        return generate_markdown_preview(markdown, refresh=refresh)
+        return await generate_markdown_preview(markdown, refresh=refresh)
     except Exception as e:
         print(f"Error generating preview for {identifier}: {e}")
         return 'https://webstatics.ii.inc/OGImage-final.png'

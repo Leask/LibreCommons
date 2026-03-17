@@ -2,22 +2,24 @@ import asyncio
 import base64
 import hashlib
 import httpx
-import json
-import hashlib
-import httpx
+import io
 import json
 import os
-import threading
-import re
-import io
 import pypdf
+import re
+import threading
 
+from typing import List, Mapping, Optional, Sequence, Union
 
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
-from google.cloud import storage
 from google.genai import types
-from typing import List, Mapping, Optional, Sequence, Union
+
+from .gcs_async import (
+    blob_exists_async,
+    upload_bytes_async,
+    upload_file_async,
+)
 
 REFINE_QUERY_MODEL = "gemini-3.1-flash-lite-preview"
 KEY_WORDS_COUNT = 3
@@ -27,7 +29,7 @@ _state_lock = threading.Lock()
 
 
 class _ModelState:
-    google_rank_client: Optional[discoveryengine.RankServiceClient] = None
+    google_rank_client: Optional[discoveryengine.RankServiceAsyncClient] = None
     google_ranking_config_path: Optional[str] = None
     initialized: bool = False
 
@@ -59,10 +61,10 @@ def _init_google_rerank_client() -> None:
             "api_endpoint": f"{location}-discoveryengine.googleapis.com",
         }
     if client_options:
-        client = discoveryengine.RankServiceClient(
+        client = discoveryengine.RankServiceAsyncClient(
             client_options=client_options)
     else:
-        client = discoveryengine.RankServiceClient()
+        client = discoveryengine.RankServiceAsyncClient()
     _STATE.google_rank_client = client
     _STATE.google_ranking_config_path = client.ranking_config_path(
         project=project_id,
@@ -149,7 +151,7 @@ async def rerank_documents(query: str, documents: Sequence[str], top_n: Optional
     if model_override.lower() != "none" and model_override:
         request_kwargs["model"] = model_override
     request = discoveryengine.RankRequest(**request_kwargs)
-    response = client.rank(request=request)
+    response = await client.rank(request=request)
     scores = [0.0] * len(documents)
     for record in getattr(response, "records", []):
         try:
@@ -292,117 +294,119 @@ def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: st
 
 
 async def check_markdown_cache(document_id: str) -> Optional[str]:
-    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
+    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if not bucket_name:
         raise EnvironmentError(
-            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+            'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
+        )
 
-    doc_hash = hashlib.sha256(document_id.encode("utf-8")).hexdigest()
+    doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
     blob_path, public_url = _get_gcs_path_and_url(
-        bucket_name, doc_hash, "md", prefix="public/document_cache")
-
-    storage_client = storage.Client()
-    bucket = storage_client.bucket(bucket_name)
-    blob = bucket.blob(blob_path)
-
-    if blob.exists():
+        bucket_name,
+        doc_hash,
+        'md',
+        prefix='public/document_cache',
+    )
+    if await blob_exists_async(bucket_name, blob_path):
         return public_url
     return None
 
 
-async def ocr_and_pack(file_input: Union[str, bytes], document_id: Optional[str] = None):
-    # 1. OCR to get raw data
+async def ocr_and_pack(
+    file_input: Union[str, bytes],
+    document_id: Optional[str] = None,
+):
     ocr_data = await ocr(file_input, text_only=False)
 
-    # Prepare GCS client
-    storage_client = storage.Client()
-    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
+    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if not bucket_name:
         raise EnvironmentError(
-            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
-    bucket = storage_client.bucket(bucket_name)
+            'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
+        )
 
-    merged_markdown = []
+    merged_markdown: list[str] = []
 
-    # Process pages
-    pages = ocr_data.get("pages", [])
+    pages = ocr_data.get('pages', [])
     for page in pages:
-        page_markdown = page.get("markdown", "")
-        images = page.get("images", [])
+        page_markdown = page.get('markdown', '')
+        images = page.get('images', [])
 
         for img in images:
-            img_id = img.get("id")
-            img_b64 = img.get("image_base64")
-
+            img_id = img.get('id')
+            img_b64 = img.get('image_base64')
             if not img_id or not img_b64:
                 continue
 
-            # 2. Process image: decode, hash, upload
-            # Remove header if present (e.g., "data:image/jpeg;base64,")
-            if "," in img_b64:
-                header, encoded = img_b64.split(",", 1)
+            if ',' in img_b64:
+                header, encoded = img_b64.split(',', 1)
             else:
-                header, encoded = "", img_b64
+                header, encoded = '', img_b64
 
-            # Determine extension
-            ext = "png"  # Default
-            if "image/jpeg" in header:
-                ext = "jpg"
-            elif "image/png" in header:
-                ext = "png"
-            elif "image/webp" in header:
-                ext = "webp"
-            # Fallback to id extension if available
-            elif "." in img_id:
-                ext = img_id.split(".")[-1]
+            ext = 'png'
+            if 'image/jpeg' in header:
+                ext = 'jpg'
+            elif 'image/png' in header:
+                ext = 'png'
+            elif 'image/webp' in header:
+                ext = 'webp'
+            elif '.' in img_id:
+                ext = img_id.split('.')[-1]
 
             file_data = base64.b64decode(encoded)
             sha256_hash = hashlib.sha256(file_data).hexdigest()
-
-            # Path: public/image_cache/ab/cd/abcd....ext
             blob_path, public_url = _get_gcs_path_and_url(
-                bucket_name, sha256_hash, ext, prefix="public/image_cache")
-
-            blob = bucket.blob(blob_path)
-            # Check if exists to avoid redundant writes? User said "can write... don't worry".
-            # We just upload.
-            blob.upload_from_string(file_data, content_type=f"image/{ext}")
-
-            # 3. Replace in markdown
-
-            # Replace all occurrences of the image ID in the markdown
-            # Markdown image syntax: ![alt](id) or just id in some contexts.
-            # We simply replace the ID string. To be safe, we might want to replace `(id)` or `[id]`.
-            # But usually the ID in markdown is exactly `img-0.jpeg`.
-            # We will do a string replace.
+                bucket_name,
+                sha256_hash,
+                ext,
+                prefix='public/image_cache',
+            )
+            await upload_bytes_async(
+                bucket_name,
+                blob_path,
+                file_data,
+                content_type=f'image/{ext}',
+            )
             page_markdown = page_markdown.replace(img_id, public_url)
 
         merged_markdown.append(page_markdown)
 
-    final_markdown = "\n\n".join(merged_markdown)
+    final_markdown = '\n\n'.join(merged_markdown)
 
     if document_id:
-        doc_hash = hashlib.sha256(document_id.encode("utf-8")).hexdigest()
-
-        # Upload PDF
+        doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
         pdf_path, _ = _get_gcs_path_and_url(
-            bucket_name, doc_hash, "pdf", prefix="public/document_cache")
-        pdf_blob = bucket.blob(pdf_path)
-
+            bucket_name,
+            doc_hash,
+            'pdf',
+            prefix='public/document_cache',
+        )
         if isinstance(file_input, str):
-            with open(file_input, "rb") as f:
-                pdf_blob.upload_from_file(f, content_type="application/pdf")
+            await upload_file_async(
+                bucket_name,
+                pdf_path,
+                file_input,
+                content_type='application/pdf',
+            )
         else:
-            pdf_blob.upload_from_string(
-                file_input, content_type="application/pdf")
+            await upload_bytes_async(
+                bucket_name,
+                pdf_path,
+                file_input,
+                content_type='application/pdf',
+            )
 
-        # Upload Markdown
         md_path, md_url = _get_gcs_path_and_url(
-            bucket_name, doc_hash, "md", prefix="public/document_cache")
-        md_blob = bucket.blob(md_path)
-        md_blob.upload_from_string(
-            final_markdown, content_type="text/markdown")
-
+            bucket_name,
+            doc_hash,
+            'md',
+            prefix='public/document_cache',
+        )
+        await upload_bytes_async(
+            bucket_name,
+            md_path,
+            final_markdown.encode('utf-8'),
+            content_type='text/markdown',
+        )
         return final_markdown, md_url
 
     return final_markdown, None
