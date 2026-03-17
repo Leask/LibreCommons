@@ -1,14 +1,18 @@
 import asyncio
 import inspect
 import os
+import random
 import traceback
 import uuid
+
+import httpx
 
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
 from auth.gemini import current_gemini_token
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from .session import (
@@ -21,6 +25,9 @@ MODEL_GEMINI = os.environ.get('MODEL_GEMINI', 'gemini-3-flash-preview')
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
 GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
 GEMINI_MAX_OUTPUT_TOKENS = 65535
+GEMINI_MAX_RETRY_ATTEMPTS = max(1, int(os.getenv('GEMINI_MAX_RETRY_ATTEMPTS', '4')))
+GEMINI_RETRY_BASE_SECONDS = max(0.0, float(os.getenv('GEMINI_RETRY_BASE_SECONDS', '1.0')))
+GEMINI_RETRY_MAX_SECONDS = max(0.0, float(os.getenv('GEMINI_RETRY_MAX_SECONDS', '8.0')))
 
 tools: list[Callable[..., Any]] = []
 _default_client: Optional[genai.Client] = None
@@ -64,6 +71,75 @@ def get_client(gemini_token: Optional[str] = None) -> genai.Client:
     return _default_client
 
 
+def _extract_error_code(exc: Exception) -> Optional[int]:
+    code = getattr(exc, 'code', None)
+    if isinstance(code, int):
+        return code
+    return None
+
+
+def _is_retryable_model_error(exc: Exception) -> bool:
+    code = _extract_error_code(exc)
+    text = str(exc).upper()
+
+    if isinstance(exc, genai_errors.ServerError):
+        return code in {500, 502, 503, 504} or code is None
+
+    if isinstance(exc, genai_errors.ClientError):
+        if code == 429:
+            return True
+        return any(
+            marker in text
+            for marker in ('RESOURCE_EXHAUSTED', 'RATE LIMIT', 'UNAVAILABLE')
+        )
+
+    return isinstance(
+        exc,
+        (
+            asyncio.TimeoutError,
+            httpx.TimeoutException,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+        ),
+    )
+
+
+def _retry_delay_seconds(attempt: int) -> float:
+    base_delay = GEMINI_RETRY_BASE_SECONDS * (2 ** max(0, attempt - 1))
+    capped_delay = min(GEMINI_RETRY_MAX_SECONDS, base_delay)
+    jitter = random.uniform(0.0, capped_delay * 0.2) if capped_delay else 0.0
+    return capped_delay + jitter
+
+
+async def _sleep_before_retry(label: str, attempt: int, exc: Exception) -> None:
+    delay = _retry_delay_seconds(attempt)
+    next_attempt = attempt + 1
+    print(
+        f'[Gemini retry] {label} attempt={next_attempt}/{GEMINI_MAX_RETRY_ATTEMPTS} '
+        f'delay={delay:.2f}s reason={exc}',
+        flush=True,
+    )
+    await asyncio.sleep(delay)
+
+
+async def _call_with_model_retries(label: str, operation: Callable[[], Any]) -> Any:
+    last_exc: Optional[Exception] = None
+    for attempt in range(1, GEMINI_MAX_RETRY_ATTEMPTS + 1):
+        try:
+            result = operation()
+            if inspect.isawaitable(result):
+                return await result
+            return result
+        except Exception as exc:
+            last_exc = exc
+            if attempt >= GEMINI_MAX_RETRY_ATTEMPTS or not _is_retryable_model_error(exc):
+                raise
+            await _sleep_before_retry(label, attempt, exc)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError(f'{label} failed without raising an exception')
+
+
 async def generate(
     prompt: str,
     json: bool = False,
@@ -81,10 +157,13 @@ async def generate(
         **DEFAULT_SAMPLING,
         response_mime_type='application/json' if json else 'text/plain',
     )
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=contents,
-        config=config,
+    response = await _call_with_model_retries(
+        'generate',
+        lambda: client.aio.models.generate_content(
+            model=model,
+            contents=contents,
+            config=config,
+        ),
     )
     usage_metadata = getattr(response, 'usage_metadata', None)
     if usage_metadata is not None:
@@ -171,18 +250,21 @@ async def _run_grounded_search(
     gemini_token: Optional[str] = None,
 ) -> str:
     client = get_client(gemini_token)
-    response = await client.aio.models.generate_content(
-        model=MODEL_GEMINI,
-        contents=[
-            types.Content(
-                role='user',
-                parts=[types.Part.from_text(text=query)],
-            )
-        ],
-        config=types.GenerateContentConfig(
-            **DEFAULT_SAMPLING,
-            response_mime_type='text/plain',
-            tools=[types.Tool(google_search=types.GoogleSearch())],
+    response = await _call_with_model_retries(
+        'google_search',
+        lambda: client.aio.models.generate_content(
+            model=MODEL_GEMINI,
+            contents=[
+                types.Content(
+                    role='user',
+                    parts=[types.Part.from_text(text=query)],
+                )
+            ],
+            config=types.GenerateContentConfig(
+                **DEFAULT_SAMPLING,
+                response_mime_type='text/plain',
+                tools=[types.Tool(google_search=types.GoogleSearch())],
+            ),
         ),
     )
     usage_metadata = getattr(response, 'usage_metadata', None)
@@ -355,12 +437,6 @@ async def send(
         iteration = 0
         while True:
             iteration += 1
-            thinking_open = False
-            usage_metadata = None
-            line_buffer = ''
-            current_turn_parts: list[Any] = []
-            function_calls_this_turn: list[Any] = []
-
             if DEBUG:
                 print(
                     f'\n[Agent send] Iteration {iteration}, '
@@ -377,77 +453,110 @@ async def send(
                         f'parts: {part_types}'
                     )
 
-            stream = await client.aio.models.generate_content_stream(
-                model=MODEL_GEMINI,
-                contents=contents,
-                config=config,
-            )
-            async for chunk in stream:
-                usage = getattr(chunk, 'usage_metadata', None)
-                if usage is not None:
-                    usage_metadata = usage
+            attempt = 0
+            while True:
+                attempt += 1
+                thinking_open = False
+                emitted_output = False
+                turn_usage_metadata = None
+                line_buffer = ''
+                current_turn_parts: list[Any] = []
+                function_calls_this_turn: list[Any] = []
+                turn_response_text = ''
 
-                candidates = getattr(chunk, 'candidates', None)
-                if not isinstance(candidates, list) or not candidates:
-                    continue
+                try:
+                    stream = await client.aio.models.generate_content_stream(
+                        model=MODEL_GEMINI,
+                        contents=contents,
+                        config=config,
+                    )
+                    async for chunk in stream:
+                        usage = getattr(chunk, 'usage_metadata', None)
+                        if usage is not None:
+                            turn_usage_metadata = usage
 
-                for candidate in candidates:
-                    content = getattr(candidate, 'content', None)
-                    parts = getattr(content, 'parts', None)
-                    if not parts:
+                        candidates = getattr(chunk, 'candidates', None)
+                        if not isinstance(candidates, list) or not candidates:
+                            continue
+
+                        for candidate in candidates:
+                            content = getattr(candidate, 'content', None)
+                            parts = getattr(content, 'parts', None)
+                            if not parts:
+                                continue
+
+                            for part in parts:
+                                current_turn_parts.append(part)
+                                part_text = getattr(part, 'text', None)
+                                part_thought = getattr(part, 'thought', False)
+                                part_function_call = getattr(
+                                    part, 'function_call', None)
+
+                                if part_function_call:
+                                    function_calls_this_turn.append(part_function_call)
+                                    continue
+                                if not part_text:
+                                    continue
+
+                                if part_thought:
+                                    if yield_thinking:
+                                        if not thinking_open:
+                                            yield '\n<think>\n'
+                                            emitted_output = True
+                                            thinking_open = True
+                                        yield part_text
+                                        emitted_output = True
+                                    continue
+
+                                if thinking_open:
+                                    yield '\n</think>\n\n'
+                                    emitted_output = True
+                                    thinking_open = False
+
+                                turn_response_text += part_text
+                                line_buffer += part_text
+
+                                if '\n' in line_buffer:
+                                    while True:
+                                        newline_index = line_buffer.find('\n')
+                                        if newline_index == -1:
+                                            break
+                                        to_yield = line_buffer[:newline_index + 1]
+                                        yield await _render_chunk(
+                                            to_yield,
+                                            template_expender,
+                                        )
+                                        emitted_output = True
+                                        line_buffer = line_buffer[newline_index + 1:]
+                                elif len(line_buffer) > 100:
+                                    if 'MARKDOWN:' not in line_buffer[-20:]:
+                                        yield await _render_chunk(
+                                            line_buffer,
+                                            template_expender,
+                                        )
+                                        emitted_output = True
+                                        line_buffer = ''
+
+                    if thinking_open:
+                        yield '\n</think>\n\n'
+                        emitted_output = True
+                    if line_buffer:
+                        yield await _render_chunk(line_buffer, template_expender)
+                        emitted_output = True
+
+                    response_text += turn_response_text
+                    usage_metadata = turn_usage_metadata
+                    break
+                except Exception as exc:
+                    can_retry = (
+                        attempt < GEMINI_MAX_RETRY_ATTEMPTS
+                        and _is_retryable_model_error(exc)
+                        and not emitted_output
+                    )
+                    if can_retry:
+                        await _sleep_before_retry('send', attempt, exc)
                         continue
-
-                    for part in parts:
-                        current_turn_parts.append(part)
-                        part_text = getattr(part, 'text', None)
-                        part_thought = getattr(part, 'thought', False)
-                        part_function_call = getattr(
-                            part, 'function_call', None)
-
-                        if part_function_call:
-                            function_calls_this_turn.append(part_function_call)
-                            continue
-                        if not part_text:
-                            continue
-
-                        if part_thought:
-                            if yield_thinking:
-                                if not thinking_open:
-                                    yield '\n<think>\n'
-                                    thinking_open = True
-                                yield part_text
-                            continue
-
-                        if thinking_open:
-                            yield '\n</think>\n\n'
-                            thinking_open = False
-
-                        response_text += part_text
-                        line_buffer += part_text
-
-                        if '\n' in line_buffer:
-                            while True:
-                                newline_index = line_buffer.find('\n')
-                                if newline_index == -1:
-                                    break
-                                to_yield = line_buffer[:newline_index + 1]
-                                yield await _render_chunk(
-                                    to_yield,
-                                    template_expender,
-                                )
-                                line_buffer = line_buffer[newline_index + 1:]
-                        elif len(line_buffer) > 100:
-                            if 'MARKDOWN:' not in line_buffer[-20:]:
-                                yield await _render_chunk(
-                                    line_buffer,
-                                    template_expender,
-                                )
-                                line_buffer = ''
-
-            if thinking_open:
-                yield '\n</think>\n\n'
-            if line_buffer:
-                yield await _render_chunk(line_buffer, template_expender)
+                    raise
 
             if DEBUG:
                 print(
