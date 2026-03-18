@@ -174,13 +174,15 @@ async def dataset_exact_lastmod(
 
     values: list[str | int]
     if dataset.prefix_mode == "numeric":
-        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
+        where_clause = _build_where_clause(
+            dataset, f"{dataset.id_column} = %s")
         values = [int(prefix)]
     else:
         max_digits = await _get_max_digits(dataset)
         if len(prefix) != max_digits:
             return False, None
-        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s::uuid")
+        where_clause = _build_where_clause(
+            dataset, f"{dataset.id_column} = %s::uuid")
         values = [_format_uuid_from_hex(prefix)]
 
     if dataset.lastmod_expression:
@@ -197,7 +199,8 @@ async def dataset_exact_lastmod(
     rows = await _run_query(sql, values)
     if not rows:
         return False, None
-    lastmod = rows[0].get(dataset.lastmod_alias) if dataset.lastmod_expression else None
+    lastmod = rows[0].get(
+        dataset.lastmod_alias) if dataset.lastmod_expression else None
     return True, lastmod
 
 
@@ -352,7 +355,8 @@ async def dataset_child_characters(
         params.extend(allowed_child_chars)
         rows = await _run_query(sql, params)
         return [
-            SitemapChild(char=row["child_char"], lastmod=row.get(dataset.lastmod_alias))
+            SitemapChild(char=row["child_char"],
+                         lastmod=row.get(dataset.lastmod_alias))
             for row in rows
             if row.get("child_char")
         ]
@@ -392,13 +396,15 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapVa
 
     values: list[str | int]
     if dataset.prefix_mode == "numeric":
-        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s")
+        where_clause = _build_where_clause(
+            dataset, f"{dataset.id_column} = %s")
         values = [int(prefix)]
     else:
         max_digits = await _get_max_digits(dataset)
         if len(prefix) != max_digits:
             return []
-        where_clause = _build_where_clause(dataset, f"{dataset.id_column} = %s::uuid")
+        where_clause = _build_where_clause(
+            dataset, f"{dataset.id_column} = %s::uuid")
         values = [_format_uuid_from_hex(prefix)]
 
     lastmod_select = ""
@@ -425,7 +431,8 @@ async def dataset_values(dataset: SitemapDataset, prefix: str) -> list[SitemapVa
         raw_value = row.get(dataset.value_alias)
         if not raw_value:
             continue
-        lastmod = row.get(dataset.lastmod_alias) if dataset.lastmod_expression else None
+        lastmod = row.get(
+            dataset.lastmod_alias) if dataset.lastmod_expression else None
         values.append(SitemapValue(value=str(raw_value), lastmod=lastmod))
     return values
 
@@ -486,7 +493,8 @@ async def dataset_prefix_values(
         raw_value = row.get(dataset.value_alias)
         if not raw_value:
             continue
-        lastmod = row.get(dataset.lastmod_alias) if dataset.lastmod_expression else None
+        lastmod = row.get(
+            dataset.lastmod_alias) if dataset.lastmod_expression else None
         values.append(SitemapValue(value=str(raw_value), lastmod=lastmod))
     return values, truncated
 
