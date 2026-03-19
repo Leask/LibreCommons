@@ -1272,6 +1272,9 @@ Tip:
     - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant articles.
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
+    - When the user asks for the latest, newest, most recent, current, or recent articles, explicitly use `date_range_start` / `date_range_end` and raise `date_weight`. Do not rely on semantic relevance alone.
+    - Reasonable defaults for recency intent: use the last 3 months for `latest` / `newest` / `most recent`, and about the last 12 months for `recent`, then widen gradually only if the first pass is too sparse.
+    - For recency-focused requests, avoid letting older, highly cited articles dominate the ranking unless you clearly explain that the newer search window was too narrow.
 
 Returns:
     List, items is dictionary, article metadata.
