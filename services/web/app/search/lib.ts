@@ -43,7 +43,7 @@ export function extractMarkdownText(children: ReactNode): string {
         return String(child)
       }
       if (isValidElement(child)) {
-        return extractMarkdownText(child.props.children)
+        return extractMarkdownText((child.props as { children?: ReactNode }).children)
       }
       return ''
     })
@@ -60,7 +60,8 @@ export function extractUuidFromChildren(children: ReactNode): string | null {
   const nodes = Children.toArray(children)
   for (const node of nodes) {
     if (isValidElement(node)) {
-      const href: unknown = node.props?.href
+      const props = node.props as { href?: unknown; children?: ReactNode }
+      const href = props.href
       if (typeof href === 'string') {
         let m: RegExpMatchArray | null = null
         m = href.match(/\/api\/pubmed\/md\/([0-9a-fA-F-]{36})/)
@@ -69,7 +70,7 @@ export function extractUuidFromChildren(children: ReactNode): string | null {
         const uuid = m?.[1]
         if (uuid && isValidUuid(uuid)) return uuid
       }
-      const sub = extractUuidFromChildren(node.props?.children)
+      const sub = extractUuidFromChildren(props.children)
       if (sub) return sub
     }
   }

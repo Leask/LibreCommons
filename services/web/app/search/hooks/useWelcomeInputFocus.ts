@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 export function useWelcomeInputFocus(
   showWelcomeScreen: boolean,
-  textareaRef: React.RefObject<HTMLTextAreaElement>,
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>,
   setIsInputFocused: (focused: boolean) => void,
 ) {
   useEffect(() => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useMemo } from 'react'
+import React, { createContext, useContext, useMemo } from 'react'
 import { authStore, AuthStore } from '@/lib/stores/authStore'
 
 export const AuthStoreContext = createContext<AuthStore | null>(null)
@@ -9,7 +9,7 @@ interface AuthProviderProps {
   children: React.ReactNode
 }
 
-export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
+export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element {
   const store = useMemo(() => authStore, [])
 
   return (

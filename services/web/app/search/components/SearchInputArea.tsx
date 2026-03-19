@@ -10,7 +10,7 @@ export interface SearchInputAreaProps {
   isSageTheme: boolean
   isInputFocused: boolean
   setIsInputFocused: (val: boolean) => void
-  textareaRef: React.RefObject<HTMLTextAreaElement>
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>
   isComposingRef: React.MutableRefObject<boolean>
   placeholderText: string
   showPresetQuestions: boolean

@@ -21,7 +21,7 @@ export function useA2AStream(params: {
   handleTopicUpdate: (topic: string) => void
   scrollToBottom: (options?: any) => void
   clearMidAnchor: () => void
-  textareaRef: React.RefObject<HTMLTextAreaElement>
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>
   lastLoadedSessionRef: React.MutableRefObject<string | null>
   expectedUrlSessionIdRef: React.MutableRefObject<string | null>
   activeAgent: AgentKind

@@ -8,7 +8,7 @@ type StoreShape = {
 
 export function usePresetQuestions(params: {
   store: StoreShape
-  textareaRef: React.RefObject<HTMLTextAreaElement>
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>
   send: (overrideText?: string) => Promise<void> | void
 }) {
   const { store, textareaRef, send } = params
