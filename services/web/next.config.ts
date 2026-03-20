@@ -16,7 +16,6 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
-  // @ts-expect-error - turbopack is a valid experimental option in Next.js 16 but types might be missing
   turbopack: {},
   transpilePackages: ['react-pdf', 'pdfjs-dist'],
 };
