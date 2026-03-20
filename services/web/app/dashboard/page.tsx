@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { observer } from 'mobx-react-lite'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -85,7 +86,7 @@ const parseApiKeys = (payload: unknown): ApiKeyRecord[] => {
   return []
 }
 
-export default function DashboardPage(): React.JSX.Element {
+export default observer(function DashboardPage(): React.JSX.Element {
   const router = useRouter()
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([])

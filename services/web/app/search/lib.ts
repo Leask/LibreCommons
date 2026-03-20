@@ -94,8 +94,13 @@ export function setTopicHashInUrl(topic: string | null | undefined): void {
     const url = new URL(window.location.href)
     const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
     const hashParams = new URLSearchParams(currentHash)
-    if (topic && topic.trim()) {
-      hashParams.set('topic', topic.trim())
+    const currentTopic = hashParams.get('topic')
+    const nextTopic = topic?.trim() || null
+
+    if (currentTopic === nextTopic) return
+
+    if (nextTopic) {
+      hashParams.set('topic', nextTopic)
     } else {
       hashParams.delete('topic')
     }
@@ -113,8 +118,13 @@ export function setMidHashInUrl(messageId: string | null | undefined): void {
     const url = new URL(window.location.href)
     const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
     const hashParams = new URLSearchParams(currentHash)
-    if (messageId && messageId.trim()) {
-      hashParams.set('mid', messageId.trim())
+    const currentMid = hashParams.get('mid')
+    const nextMid = messageId?.trim() || null
+
+    if (currentMid === nextMid) return
+
+    if (nextMid) {
+      hashParams.set('mid', nextMid)
     } else {
       hashParams.delete('mid')
     }

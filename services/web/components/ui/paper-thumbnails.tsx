@@ -15,9 +15,13 @@ interface ThumbnailState {
   error: boolean;
 }
 
+const validThumbnailHashes = new Set<string>();
+
 export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
   const [thumbnails, setThumbnails] = useState<ThumbnailState[]>([]);
-  const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(null);
+  const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(() => (
+    validThumbnailHashes.has(hash) ? true : null
+  ));
 
   useEffect(() => {
     const thumbnailUrls = generateThumbnailUrls(hash);
@@ -29,9 +33,17 @@ export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
 
     setThumbnails(initialThumbnails);
 
+    if (validThumbnailHashes.has(hash)) {
+      setHasValidThumbnails(true);
+      return;
+    }
+
+    setHasValidThumbnails(null);
+
     // Check if any thumbnails exist by attempting to load the first one
     const firstThumbnail = new window.Image();
     firstThumbnail.onload = () => {
+      validThumbnailHashes.add(hash);
       setHasValidThumbnails(true);
     };
     firstThumbnail.onerror = () => {
