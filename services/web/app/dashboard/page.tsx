@@ -338,4 +338,4 @@ export default observer(function DashboardPage(): React.JSX.Element {
       </Dialog>
     </main>
   )
-}
+})
