@@ -722,16 +722,16 @@ export const PromptInput = ({
 
     // Convert blob URLs to data URLs asynchronously
     Promise.all(
-      files.map(async ({ id: _, ...item }) => {
-        if (item.url && item.url.startsWith("blob:")) {
-          const dataUrl = await convertBlobUrlToDataUrl(item.url);
+      files.map(async (file) => {
+        if (file.url && file.url.startsWith("blob:")) {
+          const dataUrl = await convertBlobUrlToDataUrl(file.url);
           // If conversion failed, keep the original blob URL
           return {
-            ...item,
-            url: dataUrl ?? item.url,
+            ...file,
+            url: dataUrl ?? file.url,
           };
         }
-        return item;
+        return file;
       })
     )
       .then((convertedFiles: FileUIPart[]) => {
