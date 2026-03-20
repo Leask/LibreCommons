@@ -2,21 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  //assetPrefix: '/web/',
-  webpack: (config) => {
-    config.resolve.alias = {
-      ...(config.resolve.alias || {}),
-      canvas: false,
-      encoding: false,
-    };
-    config.resolve.fallback = {
-      ...(config.resolve.fallback || {}),
-      canvas: false,
-      encoding: false,
-    };
-    return config;
+  output: 'standalone',
+  turbopack: {
+    resolveAlias: {
+      canvas: './lib/empty-shim.ts',
+      encoding: './lib/empty-shim.ts',
+    },
   },
-  turbopack: {},
   transpilePackages: ['react-pdf', 'pdfjs-dist'],
 };
 
