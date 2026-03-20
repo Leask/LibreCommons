@@ -1,7 +1,6 @@
 'use client'
 
 import { useContext, useEffect } from 'react'
-import { useObserver } from 'mobx-react-lite'
 import { AuthStoreContext } from '@/components/providers/AuthProvider'
 import type { AuthStatus, AuthUser } from '@/lib/stores/authStore'
 
@@ -29,7 +28,7 @@ export function useAuth(): UseAuthResult {
     })
   }, [store])
 
-  return useObserver(() => ({
+  return {
     status: store.status,
     user: store.user,
     isAuthenticated: store.isAuthenticated,
@@ -38,5 +37,5 @@ export function useAuth(): UseAuthResult {
     logout: store.logout,
     refresh: store.refresh,
     error: store.error,
-  }))
+  }
 }
