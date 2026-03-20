@@ -326,7 +326,7 @@ export default observer(({
       url.searchParams.delete('q')
       window.history.replaceState(null, '', url.pathname + url.search)
     } catch {}
-  }, [searchParams, send])
+  }, [searchParams, send, store])
 
   useEffect(() => {
     if (!isEditingTitle) {

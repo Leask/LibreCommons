@@ -25,36 +25,38 @@ export function ScrollableThumbnails({
   paperTitle,
   maxThumbnails = 8
 }: ScrollableThumbnailsProps) {
-  const [thumbnails, setThumbnails] = useState<ThumbnailState[]>([]);
+  const [thumbnails, setThumbnails] = useState<ThumbnailState[]>(() => {
+    const urls = generateThumbnailUrls(hash, maxThumbnails);
+    return urls.map(url => ({
+      url,
+      loaded: thumbnailLoadedCache.get(url) ?? false,
+      error: false,
+    }));
+  });
   const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(() => (
     validThumbnailHashes.has(hash) ? true : null
   ));
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [prevHash, setPrevHash] = useState(hash);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const thumbnailUrls = generateThumbnailUrls(hash, maxThumbnails);
-    if (thumbnailUrls.length === 0) {
-      setThumbnails([]);
-      setHasValidThumbnails(false);
-      return;
-    }
-
-    const initialThumbnails = thumbnailUrls.map(url => ({
+  if (hash !== prevHash) {
+    setPrevHash(hash);
+    const urls = generateThumbnailUrls(hash, maxThumbnails);
+    setThumbnails(urls.map(url => ({
       url,
       loaded: thumbnailLoadedCache.get(url) ?? false,
       error: false,
-    }));
+    })));
+    setHasValidThumbnails(validThumbnailHashes.has(hash) ? true : (urls.length === 0 ? false : null));
+  }
 
-    setThumbnails(initialThumbnails);
-
-    if (validThumbnailHashes.has(hash)) {
-      setHasValidThumbnails(true);
+  useEffect(() => {
+    const thumbnailUrls = generateThumbnailUrls(hash, maxThumbnails);
+    if (thumbnailUrls.length === 0 || validThumbnailHashes.has(hash)) {
       return;
     }
-
-    setHasValidThumbnails(null);
 
     let cancelled = false;
     // Check if the first thumbnail exists by attempting to load it

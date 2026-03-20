@@ -7,7 +7,7 @@ export function useMidAnchorScroll(messagesLength: number) {
   const midRetryTimeoutRef = useRef<number | null>(null)
   const midEarlyAttemptTimeoutRef = useRef<number | null>(null)
 
-  const attemptScrollToMid = useCallback((): boolean => {
+  const attemptScrollToMid = useCallback(function scroll(): boolean {
     try {
       const mid = getMidFromUrl()
       if (!mid) return false
@@ -23,7 +23,7 @@ export function useMidAnchorScroll(messagesLength: number) {
           clearTimeout(midRetryTimeoutRef.current)
         }
         midRetryTimeoutRef.current = window.setTimeout(() => {
-          attemptScrollToMid()
+          scroll()
         }, 50)
       }
     } catch {}

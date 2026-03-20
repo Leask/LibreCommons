@@ -16,19 +16,15 @@ interface ThumbnailState {
 }
 
 export function PaperThumbnails({ hash, paperTitle }: PaperThumbnailsProps) {
-  const [thumbnails, setThumbnails] = useState<ThumbnailState[]>([]);
+  const [thumbnails, setThumbnails] = useState<ThumbnailState[]>(() => {
+    const urls = generateThumbnailUrls(hash);
+    return urls.map(url => ({ url, loaded: false, error: false }));
+  });
   const [hasValidThumbnails, setHasValidThumbnails] = useState<boolean | null>(null);
 
   useEffect(() => {
     const thumbnailUrls = generateThumbnailUrls(hash);
-    const initialThumbnails = thumbnailUrls.map(url => ({
-      url,
-      loaded: false,
-      error: false,
-    }));
-
-    setThumbnails(initialThumbnails);
-
+    
     // Check if any thumbnails exist by attempting to load the first one
     const firstThumbnail = new window.Image();
     firstThumbnail.onload = () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -22,18 +22,18 @@ const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false });
 const remarkPluginsConst = [remarkMath, remarkGfm];
 const rehypePluginsConst = [rehypeRaw, rehypeKatex];
 const markdownComponentsConst: Components = {
-  table: ({ node, ...props }) => (
+  table: ({ ...props }) => (
     <div 
       className="my-4 overflow-x-auto rounded-sm border border-gray-200"
     >
       <table className="w-full min-w-max divide-y divide-gray-300" {...props} />
     </div>
   ),
-  thead: ({ node, ...props }) => <thead className="" {...props} />,
-  th: ({ node, ...props }) => (
+  thead: ({ ...props }) => <thead className="" {...props} />,
+  th: ({ ...props }) => (
     <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 whitespace-nowrap" {...props} />
   ),
-  td: ({ node, ...props }) => (
+  td: ({ ...props }) => (
     <td className="px-3 py-4 text-sm text-gray-500 whitespace-nowrap" {...props} />
   ),
 };
@@ -106,7 +106,7 @@ export default function DocumentView({
     }
   };
 
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (shouldUsePdf && pdfUrl) {
       setShowPdf(true);
       setPdfError(null);
