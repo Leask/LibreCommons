@@ -99,17 +99,21 @@ This explains the intermittent production behavior.
 
 ## Hotfix Applied
 
-The API service now forces BM25 SQL to the primary database node.
+The API service now has a temporary primary-only read hotfix.
 
 Routing rule:
 
-- any SQL containing `@@@`
-- any SQL containing `paradedb.score(...)`
+- all read queries are currently routed to the first configured database
+  node, which is the primary node
+- BM25 SQL is still explicitly identified via:
+  - `@@@`
+  - `paradedb.score(...)`
 
-will bypass the read pool and use the primary connection pool.
+Implementation note:
 
-This keeps ordinary read-only queries on replicas, while preventing
-ParadeDB BM25 queries from hitting unsupported standby nodes.
+- the read pool is temporarily pinned to `POSTGRES_NODES[0]`
+- after the replicas are rebuilt and validated, read-pool routing can be
+  restored by changing that selection logic back to multiple read nodes
 
 ## Remaining Considerations
 
