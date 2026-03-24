@@ -43,7 +43,7 @@ export function extractMarkdownText(children: ReactNode): string {
         return String(child)
       }
       if (isValidElement(child)) {
-        return extractMarkdownText(child.props.children)
+        return extractMarkdownText((child.props as { children?: ReactNode }).children)
       }
       return ''
     })
@@ -60,7 +60,8 @@ export function extractUuidFromChildren(children: ReactNode): string | null {
   const nodes = Children.toArray(children)
   for (const node of nodes) {
     if (isValidElement(node)) {
-      const href: unknown = node.props?.href
+      const props = node.props as { href?: unknown; children?: ReactNode }
+      const href = props.href
       if (typeof href === 'string') {
         let m: RegExpMatchArray | null = null
         m = href.match(/\/api\/pubmed\/md\/([0-9a-fA-F-]{36})/)
@@ -69,7 +70,7 @@ export function extractUuidFromChildren(children: ReactNode): string | null {
         const uuid = m?.[1]
         if (uuid && isValidUuid(uuid)) return uuid
       }
-      const sub = extractUuidFromChildren(node.props?.children)
+      const sub = extractUuidFromChildren(props.children)
       if (sub) return sub
     }
   }
@@ -93,8 +94,13 @@ export function setTopicHashInUrl(topic: string | null | undefined): void {
     const url = new URL(window.location.href)
     const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
     const hashParams = new URLSearchParams(currentHash)
-    if (topic && topic.trim()) {
-      hashParams.set('topic', topic.trim())
+    const currentTopic = hashParams.get('topic')
+    const nextTopic = topic?.trim() || null
+
+    if (currentTopic === nextTopic) return
+
+    if (nextTopic) {
+      hashParams.set('topic', nextTopic)
     } else {
       hashParams.delete('topic')
     }
@@ -112,8 +118,13 @@ export function setMidHashInUrl(messageId: string | null | undefined): void {
     const url = new URL(window.location.href)
     const currentHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash
     const hashParams = new URLSearchParams(currentHash)
-    if (messageId && messageId.trim()) {
-      hashParams.set('mid', messageId.trim())
+    const currentMid = hashParams.get('mid')
+    const nextMid = messageId?.trim() || null
+
+    if (currentMid === nextMid) return
+
+    if (nextMid) {
+      hashParams.set('mid', nextMid)
     } else {
       hashParams.delete('mid')
     }

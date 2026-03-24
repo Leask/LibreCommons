@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
+  // @ts-ignore
+  turbopack: {},
   transpilePackages: ['react-pdf', 'pdfjs-dist'],
 };
 

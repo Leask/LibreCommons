@@ -10,7 +10,7 @@ export interface SearchInputAreaProps {
   isSageTheme: boolean
   isInputFocused: boolean
   setIsInputFocused: (val: boolean) => void
-  textareaRef: React.RefObject<HTMLTextAreaElement>
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>
   isComposingRef: React.MutableRefObject<boolean>
   placeholderText: string
   showPresetQuestions: boolean
@@ -60,10 +60,14 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
     if (variant !== 'welcome') return
     const textarea = textareaRef.current
     if (!textarea) return
-    const frame = requestAnimationFrame(() => {
-      textarea.focus()
-    })
-    return () => cancelAnimationFrame(frame)
+    
+    // Only focus if not already focused to avoid loop with onFocus -> re-render
+    if (document.activeElement !== textarea) {
+      const frame = requestAnimationFrame(() => {
+        textarea.focus()
+      })
+      return () => cancelAnimationFrame(frame)
+    }
   }, [variant, textareaRef])
 
   const outerClass = variant === 'chat' ? 'sticky bottom-0 z-20 pb-4 px-4 backdrop-blur' : 'w-full mt-8'

@@ -8,6 +8,7 @@ type PaperMeta = {
   paper?: {
     title?: string
     authors?: string[]
+    organizations?: string[]
     journal?: string
     doi?: string
     categories?: string[]
@@ -18,6 +19,12 @@ type PaperMeta = {
     introduction?: string
     extended?: {
       url_pdf?: string
+      issuing_body?: string
+      instrument?: string
+      jurisdiction_name?: string
+      doc_status?: string
+      canonical_key?: string
+      source_slug?: string
     }
   }
 }

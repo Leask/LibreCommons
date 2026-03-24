@@ -9,7 +9,7 @@ export interface SearchInputAreaProps {
   isSageTheme: boolean
   isInputFocused: boolean
   setIsInputFocused: (val: boolean) => void
-  textareaRef: React.RefObject<HTMLTextAreaElement>
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>
   placeholderText: string
   chatBrandName: string
   onSend: (overrideText?: string) => void
