@@ -43,6 +43,10 @@ _WRITE_KEYWORDS = {
     'REVOKE',
     'COPY',
 }
+_BM25_PRIMARY_MARKERS = (
+    '@@@',
+    'paradedb.score(',
+)
 
 def escape_bm25_query_simple(q: str) -> str:
     if not isinstance(q, str):
@@ -156,6 +160,22 @@ async def _get_random_read_pool_async() -> AsyncConnectionPool:
     return random.choice(_read_async_pools)
 
 
+def _is_bm25_query(sql: Optional[str]) -> bool:
+    if not sql:
+        return False
+    sql_normalized = sql.lower()
+    return any(marker in sql_normalized for marker in _BM25_PRIMARY_MARKERS)
+
+
+def _should_force_primary_for_bm25(
+    sql: Optional[str],
+    access_mode: str,
+) -> bool:
+    if access_mode == 'primary':
+        return True
+    return _is_bm25_query(sql)
+
+
 def _should_use_read_pool(sql: Optional[str], access_mode: str) -> bool:
     if access_mode == 'primary':
         return False
@@ -221,11 +241,14 @@ def _log_db_replay(
         print(f'[REPLAY DB {query_id}] params={params_text}', flush=True)
 
 async def execute_query_async(sql, values=None, *, access_mode: str = 'auto'):
-    pool = (
-        await _get_random_read_pool_async()
-        if _should_use_read_pool(sql, access_mode)
-        else await get_pool_async()
-    )
+    if _should_force_primary_for_bm25(sql, access_mode):
+        pool = await get_pool_async()
+    else:
+        pool = (
+            await _get_random_read_pool_async()
+            if _should_use_read_pool(sql, access_mode)
+            else await get_pool_async()
+        )
     role = 'primary' if pool is _primary_async_pool else 'read'
     node_label = _async_pool_labels.get(id(pool), 'unknown')
     requested_access = access_mode

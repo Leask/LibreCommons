@@ -8,6 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Dict, Iterator
+from urllib import error as urllib_error
+from urllib import request as urllib_request
 
 import pytest
 from dotenv import load_dotenv
@@ -111,24 +113,75 @@ def _find_free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for_port(port: int, *, timeout: float, proc: subprocess.Popen, log_path: Path) -> None:
+def _find_free_ports(count: int) -> list[int]:
+    ports: list[int] = []
+    while len(ports) < count:
+        port = _find_free_port()
+        if port not in ports:
+            ports.append(port)
+    return ports
+
+
+def _http_probe(
+    url: str,
+    *,
+    expected_statuses: set[int],
+    required_substring: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    request = urllib_request.Request(url, headers=headers or {})
+    try:
+        with urllib_request.urlopen(request, timeout=1.5) as response:
+            status = response.status
+            body = response.read(512).decode("utf-8", errors="replace")
+    except urllib_error.HTTPError as exc:
+        status = exc.code
+        body = exc.read(512).decode("utf-8", errors="replace")
+    except OSError as exc:
+        return False, f"request failed: {exc}"
+
+    if status not in expected_statuses:
+        return False, f"status={status}, body={body!r}"
+    if required_substring and required_substring not in body:
+        return False, (
+            f"status={status}, missing={required_substring!r}, body={body!r}"
+        )
+    return True, f"status={status}"
+
+
+def _wait_for_service(
+    *,
+    name: str,
+    port: int,
+    timeout: float,
+    proc: subprocess.Popen,
+    log_path: Path,
+    probe_path: str,
+    expected_statuses: set[int],
+    required_substring: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> None:
     deadline = time.time() + timeout
+    last_probe = "probe not attempted"
     while time.time() < deadline:
         if proc.poll() is not None:
             raise RuntimeError(
                 f"API server exited with code {proc.returncode} before becoming ready.\n"
                 f"Logs:\n{log_path.read_text(errors='replace')}"
             )
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.settimeout(0.5)
-            try:
-                sock.connect(("127.0.0.1", port))
-                return
-            except OSError:
-                pass
+        ok, details = _http_probe(
+            f"http://127.0.0.1:{port}{probe_path}",
+            expected_statuses=expected_statuses,
+            required_substring=required_substring,
+            headers=headers,
+        )
+        if ok:
+            return
+        last_probe = details
         time.sleep(0.2)
     raise RuntimeError(
-        f"Timed out waiting for API server on port {port}.\n"
+        f"Timed out waiting for {name} on port {port}.\n"
+        f"Last probe result: {last_probe}\n"
         f"Logs:\n{log_path.read_text(errors='replace')}"
     )
 
@@ -137,12 +190,12 @@ def _build_env() -> Dict[str, str]:
     env: Dict[str, str] = os.environ.copy()
     env.update(_parse_env_file(PROJECT_ROOT / ".env"))
 
-    base_port = _find_free_port()
-    env["API_SERVER_PORT"] = str(base_port)
-    env["API_MCP_SERVER_PORT"] = str(base_port + 1)
-    env["API_A2A_SERVER_PORT"] = str(base_port + 2)
-    env["API_PUBMED_MCP_SERVER_PORT"] = str(base_port + 3)
-    env["API_PUBMED_A2A_SERVER_PORT"] = str(base_port + 4)
+    ports = _find_free_ports(5)
+    env["API_SERVER_PORT"] = str(ports[0])
+    env["API_MCP_SERVER_PORT"] = str(ports[1])
+    env["API_A2A_SERVER_PORT"] = str(ports[2])
+    env["API_PUBMED_MCP_SERVER_PORT"] = str(ports[3])
+    env["API_PUBMED_A2A_SERVER_PORT"] = str(ports[4])
     env.setdefault("PYTHONUNBUFFERED", "1")
     env.setdefault("USAGE_DEFAULT_SEARCH_REQUEST_LIMIT", "1000000")
     env.setdefault("USAGE_DEFAULT_SEARCH_TOKEN_LIMIT", "0")
@@ -218,18 +271,46 @@ def api_server() -> Iterator[APIServerHandle]:
 
     handle = APIServerHandle(proc, env, log_path, pgid)
     try:
-        ports_to_wait = {
-            "Main API": handle.port,
-            "MCP": int(env["API_MCP_SERVER_PORT"]),
-            "A2A": int(env["API_A2A_SERVER_PORT"]),
-        }
-        for name, port in ports_to_wait.items():
+        services_to_wait = (
+            {
+                "name": "Main API",
+                "port": handle.port,
+                "probe_path": "/openapi.json",
+                "expected_statuses": {200},
+                "required_substring": '"title":"Research query service"',
+                "headers": None,
+            },
+            {
+                "name": "MCP",
+                "port": int(env["API_MCP_SERVER_PORT"]),
+                "probe_path": "/mcp",
+                "expected_statuses": {200, 400, 405, 406},
+                "required_substring": "jsonrpc",
+                "headers": None,
+            },
+            {
+                "name": "A2A",
+                "port": int(env["API_A2A_SERVER_PORT"]),
+                "probe_path": "/.well-known/agent-card.json",
+                "expected_statuses": {200},
+                "required_substring": '"capabilities"',
+                "headers": None,
+            },
+        )
+        for service in services_to_wait:
+            name = service["name"]
+            port = service["port"]
             print(f"[SETUP] Waiting for {name} port ({port})...")
-            _wait_for_port(
-                port,
+            _wait_for_service(
+                name=name,
+                port=port,
                 timeout=STARTUP_TIMEOUT_SECONDS,
                 proc=proc,
                 log_path=log_path,
+                probe_path=service["probe_path"],
+                expected_statuses=service["expected_statuses"],
+                required_substring=service["required_substring"],
+                headers=service["headers"],
             )
             print(f"[SETUP] {name} port is ready!")
 
