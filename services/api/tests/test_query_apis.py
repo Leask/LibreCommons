@@ -144,9 +144,17 @@ def anyio_backend():
 
 # --- A2A Helpers ---
 
-def _post_a2a_message(api_server, port_key: str, query_text: str) -> dict:
+def _post_a2a_message(
+    api_server,
+    port_key: str,
+    query_text: str,
+    *,
+    context_id: str | None = None,
+) -> dict:
     port = int(api_server.env[port_key])
     url = f"http://127.0.0.1:{port}{A2A_RPC_PATH}"
+    if context_id is None:
+        context_id = str(uuid.uuid4())
     payload = {
         "jsonrpc": "2.0",
         "id": str(uuid.uuid4()),
@@ -154,7 +162,7 @@ def _post_a2a_message(api_server, port_key: str, query_text: str) -> dict:
         "params": {
             "message": {
                 "message_id": str(uuid.uuid4()),
-                "context_id": str(uuid.uuid4()),
+                "context_id": context_id,
                 "role": "user",
                 "parts": [{"kind": "text", "text": query_text}],
             },
@@ -317,3 +325,18 @@ def test_pubmed_a2a_message_send(api_server):
     assert result and result.get("kind") == "message"
     parts = result.get("parts") or []
     assert parts and isinstance(parts[0].get("text"), str)
+
+
+def test_a2a_message_send_includes_context_and_task_ids(api_server):
+    api_server.reset_log_cursor()
+    context_id = str(uuid.uuid4())
+    response = _post_a2a_message(
+        api_server,
+        "API_A2A_SERVER_PORT",
+        "Summarize recent CUDA research topics.",
+        context_id=context_id,
+    )
+    result = response.get("result")
+    assert result and result.get("kind") == "message"
+    assert result.get("contextId") == context_id
+    assert isinstance(result.get("taskId"), str) and result.get("taskId")

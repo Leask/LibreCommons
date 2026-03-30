@@ -310,7 +310,11 @@ class IICAgentExecutor(AgentExecutor):
             # Preserve previous behaviour of returning at least an empty message
             combined_text = ''
         part = Part(root=TextPart(kind='text', text=combined_text))
-        message = new_agent_parts_message([part])
+        message = new_agent_parts_message(
+            [part],
+            context_id=context_id,
+            task_id=task_id,
+        )
         await event_queue.enqueue_event(message)
     # --8<-- [end:ArxivAgentExecutor_execute]
     # --8<-- [start:ArxivAgentExecutor_cancel]
