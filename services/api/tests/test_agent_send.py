@@ -11,8 +11,8 @@ from lib.agent import register_tool, send
 
 SKIP_REASON = (
     'API key not set'
-    if not os.environ.get('GEMINI_API_KEY')
-    and not os.environ.get('GOOGLE_API_KEY')
+    if not os.environ.get('AZURE_OPENAI_API_KEY')
+    and not os.environ.get('GEMINI_API_KEY')
     else ''
 )
 

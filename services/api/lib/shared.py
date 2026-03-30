@@ -403,16 +403,32 @@ def parse_request(context: RequestContext):
         header_getter = headers.get if hasattr(headers, "get") else None
 
         if isinstance(headers, Mapping):
-            header_token = headers.get(
-                "GEMINI_API_KEY") or headers.get("gemini_api_key")
+            header_token = (
+                headers.get("GEMINI_API_KEY")
+                or headers.get("gemini_api_key")
+                or headers.get("AZURE_OPENAI_API_KEY")
+                or headers.get("azure_openai_api_key")
+            )
             if header_token is None:
                 for key, value in headers.items():
-                    if isinstance(key, str) and key.lower().replace('-', '_') == "gemini_api_key":
+                    normalized_key = (
+                        key.lower().replace('-', '_')
+                        if isinstance(key, str)
+                        else None
+                    )
+                    if normalized_key in {
+                        "gemini_api_key",
+                        "azure_openai_api_key",
+                    }:
                         header_token = value
                         break
         elif callable(header_getter):
-            header_token = header_getter(
-                "GEMINI_API_KEY") or header_getter("gemini_api_key")
+            header_token = (
+                header_getter("GEMINI_API_KEY")
+                or header_getter("gemini_api_key")
+                or header_getter("AZURE_OPENAI_API_KEY")
+                or header_getter("azure_openai_api_key")
+            )
 
         if isinstance(header_token, (list, tuple)):
             header_token = header_token[0] if header_token else None
@@ -424,7 +440,10 @@ def parse_request(context: RequestContext):
             gemini_token = header_token
 
     if not gemini_token:
-        env_token = os.getenv("GEMINI_API_KEY")
+        env_token = (
+            os.getenv("AZURE_OPENAI_API_KEY")
+            or os.getenv("GEMINI_API_KEY")
+        )
         if isinstance(env_token, str):
             env_token = env_token.strip() or None
         gemini_token = env_token

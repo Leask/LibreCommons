@@ -11,17 +11,19 @@ import threading
 
 from typing import List, Mapping, Optional, Sequence, Union
 
-from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
-from google.genai import types
 
+from .azure_openai import (
+    AZURE_OPENAI_REFINE_DEPLOYMENT,
+    get_azure_client,
+)
 from .gcs_async import (
     blob_exists_async,
     upload_bytes_async,
     upload_file_async,
 )
 
-REFINE_QUERY_MODEL = "gemini-3.1-flash-lite-preview"
+REFINE_QUERY_MODEL = AZURE_OPENAI_REFINE_DEPLOYMENT
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 
@@ -74,29 +76,23 @@ def _init_google_rerank_client() -> None:
 
 
 async def _refine_question_gemini(prompt: str, as_json: bool = False) -> str:
-    proxy = os.getenv("GEMINI_PROXY")
+    proxy = os.getenv("AZURE_OPENAI_PROXY") or os.getenv("GEMINI_PROXY")
     if proxy:
         os.environ["ALL_PROXY"] = proxy
-    client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY'))
-    contents = [
-        types.Content(
-            role='user',
-            parts=[types.Part.from_text(text=prompt)],
-        )
-    ]
-    generate_content_config = types.GenerateContentConfig(
-        temperature=0.7,
-        top_p=0.95,
-        top_k=64,
-        max_output_tokens=8192,
-        response_mime_type='application/json' if as_json else 'text/plain',
+    client = get_azure_client()
+    request_kwargs = {
+        "model": REFINE_QUERY_MODEL,
+        "messages": [{'role': 'user', 'content': prompt}],
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "max_completion_tokens": 8192,
+    }
+    if as_json:
+        request_kwargs["response_format"] = {"type": "json_object"}
+    response = await client.chat.completions.create(
+        **request_kwargs,
     )
-    response = await client.aio.models.generate_content(
-        model=REFINE_QUERY_MODEL,
-        contents=contents,
-        config=generate_content_config,
-    )
-    result = response.text
+    result = response.choices[0].message.content or ""
     if proxy:
         os.environ.pop("ALL_PROXY", None)
     return result

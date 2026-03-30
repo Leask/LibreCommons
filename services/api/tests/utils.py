@@ -37,12 +37,16 @@ def md_json_path(identifier: str) -> str:
 
 def gemini_token(api_server) -> str:
     token = (
-        api_server.env.get("GEMINI_TOKEN")
+        api_server.env.get("AZURE_OPENAI_API_KEY")
+        or api_server.env.get("GEMINI_TOKEN")
         or api_server.env.get("GEMINI_API_KEY")
         or ""
     ).strip()
     if not token:
-        pytest.skip("No GEMINI_TOKEN or GEMINI_API_KEY configured for HTTP tests.")
+        pytest.skip(
+            "No AZURE_OPENAI_API_KEY, GEMINI_TOKEN, or GEMINI_API_KEY "
+            "configured for HTTP tests."
+        )
     return token
 
 def request(api_server, method: str, path: str, **kwargs) -> requests.Response:

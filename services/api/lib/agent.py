@@ -1,83 +1,69 @@
 import asyncio
 import inspect
+import json
 import os
 import random
 import traceback
 import uuid
 
-import httpx
-
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
-try:
-    from ..auth.gemini import current_gemini_token
-except ImportError:  # pragma: no cover - script-mode fallback
-    from auth.gemini import current_gemini_token
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types
+import httpx
+import openai
 
+from pydantic import BaseModel, Field, create_model
+
+from .azure_openai import (
+    AZURE_OPENAI_DEPLOYMENT,
+    AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT,
+    get_azure_client,
+)
 from .session import (
     add_chat_history_async,
     get_chat_history_async,
     get_or_create_session_async,
 )
 
-MODEL_GEMINI = os.environ.get('MODEL_GEMINI', 'gemini-3-flash-preview')
+MODEL_LLM = os.environ.get('AZURE_OPENAI_DEPLOYMENT', AZURE_OPENAI_DEPLOYMENT)
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
-GEMINI_MAX_INPUT_TOKENS = 1048576 * 0.7
-GEMINI_MAX_OUTPUT_TOKENS = 65535
-GEMINI_MAX_RETRY_ATTEMPTS = max(1, int(os.getenv('GEMINI_MAX_RETRY_ATTEMPTS', '4')))
-GEMINI_RETRY_BASE_SECONDS = max(0.0, float(os.getenv('GEMINI_RETRY_BASE_SECONDS', '1.0')))
-GEMINI_RETRY_MAX_SECONDS = max(0.0, float(os.getenv('GEMINI_RETRY_MAX_SECONDS', '8.0')))
+MODEL_MAX_INPUT_TOKENS = 1048576 * 0.7
+MODEL_MAX_OUTPUT_TOKENS = 65535
+MODEL_MAX_RETRY_ATTEMPTS = max(
+    1,
+    int(os.getenv('AZURE_OPENAI_MAX_RETRY_ATTEMPTS', '4')),
+)
+MODEL_RETRY_BASE_SECONDS = max(
+    0.0,
+    float(os.getenv('AZURE_OPENAI_RETRY_BASE_SECONDS', '1.0')),
+)
+MODEL_RETRY_MAX_SECONDS = max(
+    0.0,
+    float(os.getenv('AZURE_OPENAI_RETRY_MAX_SECONDS', '8.0')),
+)
 
 tools: list[Callable[..., Any]] = []
-_default_client: Optional[genai.Client] = None
 
 DEFAULT_SAMPLING = {
     'temperature': 0.3,
     'top_p': 0.95,
-    'top_k': 64,
-    'max_output_tokens': GEMINI_MAX_OUTPUT_TOKENS,
+    'max_completion_tokens': MODEL_MAX_OUTPUT_TOKENS,
 }
 
 
-def _resolve_api_key(explicit_token: Optional[str]) -> str:
-    if explicit_token:
-        return explicit_token
-
-    env_token = os.environ.get('GEMINI_API_KEY')
-    if not env_token:
-        raise RuntimeError(
-            'GEMINI_API_KEY environment variable is not set and '
-            'no gemini_token was provided.'
-        )
-    return env_token
-
-
-def get_client(gemini_token: Optional[str] = None) -> genai.Client:
-    """Return a Gemini client for the provided token or default API key."""
-    global _default_client
-
-    normalized_token = gemini_token.strip() if gemini_token else None
-    if normalized_token:
-        return genai.Client(api_key=normalized_token)
-
-    active_token = current_gemini_token.get()
-    if active_token:
-        return genai.Client(api_key=active_token)
-
-    if _default_client is None:
-        _default_client = genai.Client(api_key=_resolve_api_key(None))
-
-    return _default_client
+def get_client(gemini_token: Optional[str] = None):
+    return get_azure_client(gemini_token)
 
 
 def _extract_error_code(exc: Exception) -> Optional[int]:
-    code = getattr(exc, 'code', None)
-    if isinstance(code, int):
-        return code
+    for attr in ('status_code', 'code'):
+        value = getattr(exc, attr, None)
+        if isinstance(value, int):
+            return value
+    response = getattr(exc, 'response', None)
+    status_code = getattr(response, 'status_code', None)
+    if isinstance(status_code, int):
+        return status_code
     return None
 
 
@@ -85,18 +71,22 @@ def _is_retryable_model_error(exc: Exception) -> bool:
     code = _extract_error_code(exc)
     text = str(exc).upper()
 
-    if isinstance(exc, genai_errors.ServerError):
-        return code in {500, 502, 503, 504} or code is None
+    if isinstance(exc, openai.RateLimitError):
+        return True
 
-    if isinstance(exc, genai_errors.ClientError):
-        if code == 429:
-            return True
-        return any(
-            marker in text
-            for marker in ('RESOURCE_EXHAUSTED', 'RATE LIMIT', 'UNAVAILABLE')
-        )
+    if isinstance(exc, openai.APIStatusError):
+        return code in {429, 500, 502, 503, 504}
 
-    return isinstance(
+    if isinstance(exc, (openai.APIConnectionError, openai.APITimeoutError)):
+        return True
+
+    if code in {429, 500, 502, 503, 504}:
+        return True
+
+    return any(
+        marker in text
+        for marker in ('RATE LIMIT', 'RESOURCE_EXHAUSTED', 'UNAVAILABLE')
+    ) or isinstance(
         exc,
         (
             asyncio.TimeoutError,
@@ -108,8 +98,8 @@ def _is_retryable_model_error(exc: Exception) -> bool:
 
 
 def _retry_delay_seconds(attempt: int) -> float:
-    base_delay = GEMINI_RETRY_BASE_SECONDS * (2 ** max(0, attempt - 1))
-    capped_delay = min(GEMINI_RETRY_MAX_SECONDS, base_delay)
+    base_delay = MODEL_RETRY_BASE_SECONDS * (2 ** max(0, attempt - 1))
+    capped_delay = min(MODEL_RETRY_MAX_SECONDS, base_delay)
     jitter = random.uniform(0.0, capped_delay * 0.2) if capped_delay else 0.0
     return capped_delay + jitter
 
@@ -118,7 +108,8 @@ async def _sleep_before_retry(label: str, attempt: int, exc: Exception) -> None:
     delay = _retry_delay_seconds(attempt)
     next_attempt = attempt + 1
     print(
-        f'[Gemini retry] {label} attempt={next_attempt}/{GEMINI_MAX_RETRY_ATTEMPTS} '
+        f'[Azure OpenAI retry] {label} '
+        f'attempt={next_attempt}/{MODEL_MAX_RETRY_ATTEMPTS} '
         f'delay={delay:.2f}s reason={exc}',
         flush=True,
     )
@@ -127,7 +118,7 @@ async def _sleep_before_retry(label: str, attempt: int, exc: Exception) -> None:
 
 async def _call_with_model_retries(label: str, operation: Callable[[], Any]) -> Any:
     last_exc: Optional[Exception] = None
-    for attempt in range(1, GEMINI_MAX_RETRY_ATTEMPTS + 1):
+    for attempt in range(1, MODEL_MAX_RETRY_ATTEMPTS + 1):
         try:
             result = operation()
             if inspect.isawaitable(result):
@@ -135,7 +126,10 @@ async def _call_with_model_retries(label: str, operation: Callable[[], Any]) -> 
             return result
         except Exception as exc:
             last_exc = exc
-            if attempt >= GEMINI_MAX_RETRY_ATTEMPTS or not _is_retryable_model_error(exc):
+            if (
+                attempt >= MODEL_MAX_RETRY_ATTEMPTS
+                or not _is_retryable_model_error(exc)
+            ):
                 raise
             await _sleep_before_retry(label, attempt, exc)
     if last_exc is not None:
@@ -143,40 +137,65 @@ async def _call_with_model_retries(label: str, operation: Callable[[], Any]) -> 
     raise RuntimeError(f'{label} failed without raising an exception')
 
 
+def _message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+                continue
+            if isinstance(item, dict):
+                if item.get('type') == 'text' and item.get('text'):
+                    parts.append(str(item['text']))
+                    continue
+                text_value = item.get('text')
+                if isinstance(text_value, str):
+                    parts.append(text_value)
+        return ''.join(parts)
+    return ''
+
+
+def _usage_fields(usage: Any) -> tuple[Optional[int], Optional[int], Optional[int]]:
+    if usage is None:
+        return None, None, None
+    prompt_tokens = getattr(usage, 'prompt_tokens', None)
+    completion_tokens = getattr(usage, 'completion_tokens', None)
+    total_tokens = getattr(usage, 'total_tokens', None)
+    return prompt_tokens, completion_tokens, total_tokens
+
+
 async def generate(
     prompt: str,
     json: bool = False,
-    model: str = MODEL_GEMINI,
+    model: str = MODEL_LLM,
     gemini_token: Optional[str] = None,
 ) -> str:
     client = get_client(gemini_token)
-    contents = [
-        types.Content(
-            role='user',
-            parts=[types.Part.from_text(text=prompt)],
-        ),
-    ]
-    config = types.GenerateContentConfig(
+    request_kwargs: dict[str, Any] = {
+        'model': model,
+        'messages': [{'role': 'user', 'content': prompt}],
         **DEFAULT_SAMPLING,
-        response_mime_type='application/json' if json else 'text/plain',
-    )
+    }
+    if json:
+        request_kwargs['response_format'] = {'type': 'json_object'}
+
     response = await _call_with_model_retries(
         'generate',
-        lambda: client.aio.models.generate_content(
-            model=model,
-            contents=contents,
-            config=config,
-        ),
+        lambda: client.chat.completions.create(**request_kwargs),
     )
-    usage_metadata = getattr(response, 'usage_metadata', None)
-    if usage_metadata is not None:
+    prompt_tokens, completion_tokens, total_tokens = _usage_fields(
+        getattr(response, 'usage', None),
+    )
+    if total_tokens is not None:
         print(
-            '[Gemini usage] generate',
-            f'prompt_tokens={usage_metadata.prompt_token_count}',
-            f'response_tokens={usage_metadata.candidates_token_count}',
-            f'total_tokens={usage_metadata.total_token_count}',
+            '[Azure OpenAI usage] generate',
+            f'prompt_tokens={prompt_tokens}',
+            f'response_tokens={completion_tokens}',
+            f'total_tokens={total_tokens}',
         )
-    return response.text or ''
+    return _message_text(response.choices[0].message.content)
 
 
 def register_tool(func: Callable[..., Any]):
@@ -210,12 +229,21 @@ def _normalize_session_id(session_id: Optional[str]) -> str:
     return session_id or str(uuid.uuid4())
 
 
-def _build_contents(history: list[Any], message: str) -> list[types.Content]:
+def _build_messages(
+    history: list[Any],
+    message: str,
+    system_instruction: Optional[str] = None,
+) -> list[dict[str, Any]]:
     current_message_tokens = estimate_tokens(message)
     max_context_tokens = max(
-        0, GEMINI_MAX_INPUT_TOKENS - current_message_tokens)
-    contents: list[types.Content] = []
+        0,
+        MODEL_MAX_INPUT_TOKENS - current_message_tokens,
+    )
+    messages: list[dict[str, Any]] = []
     used_tokens = 0
+
+    if system_instruction:
+        messages.append({'role': 'system', 'content': system_instruction})
 
     for record in reversed(history):
         user_tokens = estimate_tokens(record.user_message)
@@ -223,29 +251,18 @@ def _build_contents(history: list[Any], message: str) -> list[types.Content]:
         turn_tokens = user_tokens + assistant_tokens
         if used_tokens + turn_tokens > max_context_tokens:
             break
-        contents.insert(
-            0,
-            types.Content(
-                role='model',
-                parts=[types.Part.from_text(text=record.agent_message)],
-            ),
+        messages.insert(
+            1 if system_instruction else 0,
+            {'role': 'assistant', 'content': record.agent_message},
         )
-        contents.insert(
-            0,
-            types.Content(
-                role='user',
-                parts=[types.Part.from_text(text=record.user_message)],
-            ),
+        messages.insert(
+            1 if system_instruction else 0,
+            {'role': 'user', 'content': record.user_message},
         )
         used_tokens += turn_tokens
 
-    contents.append(
-        types.Content(
-            role='user',
-            parts=[types.Part.from_text(text=message)],
-        )
-    )
-    return contents
+    messages.append({'role': 'user', 'content': message})
+    return messages
 
 
 async def _run_grounded_search(
@@ -254,25 +271,24 @@ async def _run_grounded_search(
 ) -> str:
     client = get_client(gemini_token)
     response = await _call_with_model_retries(
-        'google_search',
-        lambda: client.aio.models.generate_content(
-            model=MODEL_GEMINI,
-            contents=[
-                types.Content(
-                    role='user',
-                    parts=[types.Part.from_text(text=query)],
-                )
-            ],
-            config=types.GenerateContentConfig(
-                **DEFAULT_SAMPLING,
-                response_mime_type='text/plain',
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-            ),
+        'web_search',
+        lambda: client.responses.create(
+            model=AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT,
+            tools=[{'type': 'web_search'}],
+            tool_choice='auto',
+            input=query,
         ),
     )
-    usage_metadata = getattr(response, 'usage_metadata', None)
-    _log_usage('google_search', usage_metadata)
-    return response.text or ''
+    usage = getattr(response, 'usage', None)
+    prompt_tokens, completion_tokens, total_tokens = _usage_fields(usage)
+    if total_tokens is not None:
+        print(
+            '[Azure OpenAI usage] web_search',
+            f'prompt_tokens={prompt_tokens}',
+            f'response_tokens={completion_tokens}',
+            f'total_tokens={total_tokens}',
+        )
+    return getattr(response, 'output_text', None) or ''
 
 
 def _build_google_search_tool(
@@ -304,49 +320,105 @@ def _build_tool_list(gemini_token: Optional[str] = None) -> list[Any]:
     return configured_tools
 
 
-def _build_config(
-    system_instruction: Optional[str],
+def _docstring_sections(func: Callable[..., Any]) -> tuple[str, dict[str, str]]:
+    doc = inspect.getdoc(func) or ''
+    if not doc:
+        return '', {}
+
+    lines = [line.rstrip() for line in doc.splitlines()]
+    description_lines: list[str] = []
+    param_docs: dict[str, str] = {}
+    in_args = False
+    current_arg: Optional[str] = None
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            if not in_args and description_lines:
+                break
+            continue
+        if line == 'Args:':
+            in_args = True
+            continue
+        if not in_args:
+            description_lines.append(line)
+            continue
+
+        if ':' in line:
+            name, desc = line.split(':', 1)
+            name = name.strip()
+            if name:
+                current_arg = name
+                param_docs[name] = desc.strip()
+                continue
+        if current_arg:
+            param_docs[current_arg] = (
+                f'{param_docs[current_arg]} {line}'.strip()
+            )
+
+    return ' '.join(description_lines).strip(), param_docs
+
+
+def _build_tool_param_model(func: Callable[..., Any]) -> type[BaseModel]:
+    signature = inspect.signature(func)
+    _, param_docs = _docstring_sections(func)
+    fields: dict[str, tuple[Any, Any]] = {}
+
+    for name, param in signature.parameters.items():
+        annotation = (
+            param.annotation
+            if param.annotation is not inspect.Signature.empty
+            else Any
+        )
+        description = param_docs.get(name) or f'Parameter `{name}`.'
+        if param.default is inspect.Signature.empty:
+            default = Field(..., description=description)
+        else:
+            default = Field(param.default, description=description)
+        fields[name] = (annotation, default)
+
+    model_name = f'{func.__name__.title().replace("_", "")}ToolParams'
+    return create_model(model_name, **fields)
+
+
+def _build_openai_tool_specs(
     gemini_token: Optional[str] = None,
-) -> types.GenerateContentConfig:
-    return types.GenerateContentConfig(
-        **DEFAULT_SAMPLING,
-        tools=_build_tool_list(gemini_token),
-        tool_config=types.ToolConfig(
-            function_calling_config=types.FunctionCallingConfig(mode='AUTO')
-        ),
-        system_instruction=system_instruction,
-        automatic_function_calling=types.AutomaticFunctionCallingConfig(
-            disable=True
-        ),
-    )
+) -> tuple[list[dict[str, Any]], dict[str, Callable[..., Any]]]:
+    configured_tools = _build_tool_list(gemini_token)
+    tool_specs: list[dict[str, Any]] = []
+    tool_map: dict[str, Callable[..., Any]] = {}
+
+    for tool in configured_tools:
+        tool_name = getattr(tool, '__name__', None)
+        if not tool_name:
+            continue
+        description, _ = _docstring_sections(tool)
+        param_model = _build_tool_param_model(tool)
+        tool_specs.append(
+            openai.pydantic_function_tool(
+                param_model,
+                name=tool_name,
+                description=description or None,
+            )
+        )
+        tool_map[tool_name] = tool
+
+    return tool_specs, tool_map
 
 
 async def _prepare_request(
     session_id: Optional[str],
     message: str,
-) -> tuple[str, list[types.Content]]:
+    system_instruction: Optional[str] = None,
+) -> tuple[str, list[dict[str, Any]]]:
     normalized_session_id = _normalize_session_id(session_id)
     session = await get_or_create_session_async(normalized_session_id)
     if not session:
         raise RuntimeError('Unable to get or create session')
 
     history = await get_chat_history_async(normalized_session_id)
-    contents = _build_contents(history, message)
-    return normalized_session_id, contents
-
-
-def _iter_chunk_parts(chunk: types.GenerateContentResponse) -> list[Any]:
-    candidates = getattr(chunk, 'candidates', None)
-    if not isinstance(candidates, list):
-        return []
-
-    parts: list[Any] = []
-    for candidate in candidates:
-        content = getattr(candidate, 'content', None)
-        chunk_parts = getattr(content, 'parts', None)
-        if chunk_parts:
-            parts.extend(chunk_parts)
-    return parts
+    messages = _build_messages(history, message, system_instruction)
+    return normalized_session_id, messages
 
 
 async def _render_chunk(
@@ -361,21 +433,33 @@ async def _render_chunk(
     return rendered
 
 
-def _log_usage(label: str, usage_metadata: Any, session_id: Optional[str] = None) -> None:
-    if usage_metadata is None:
+def _log_usage(label: str, usage: Any, session_id: Optional[str] = None) -> None:
+    prompt_tokens, completion_tokens, total_tokens = _usage_fields(usage)
+    if total_tokens is None:
         return
 
-    parts = [f'[Gemini usage] {label}']
+    parts = [f'[Azure OpenAI usage] {label}']
     if session_id is not None:
         parts.append(f'session_id={session_id}')
     parts.extend(
         [
-            f'prompt_tokens={usage_metadata.prompt_token_count}',
-            f'response_tokens={usage_metadata.candidates_token_count}',
-            f'total_tokens={usage_metadata.total_token_count}',
+            f'prompt_tokens={prompt_tokens}',
+            f'response_tokens={completion_tokens}',
+            f'total_tokens={total_tokens}',
         ]
     )
     print(*parts)
+
+
+def _serialize_tool_result(result: Any) -> str:
+    if isinstance(result, str):
+        return result
+    if isinstance(result, (dict, list, tuple, int, float, bool)) or result is None:
+        try:
+            return json.dumps(result, ensure_ascii=False)
+        except TypeError:
+            pass
+    return str(result)
 
 
 async def send_text(
@@ -415,26 +499,19 @@ async def send(
     gemini_token: Optional[str] = None,
     template_expender: Optional[Callable[[str], Any]] = None,
 ) -> AsyncIterator[str]:
-    normalized_session_id, contents = await _prepare_request(
+    del yield_thinking
+
+    normalized_session_id, messages = await _prepare_request(
         session_id,
         message,
+        system_instruction=system_instruction,
     )
     client = get_client(gemini_token)
-
-    configured_tools = _build_tool_list(gemini_token)
-    config = _build_config(
-        system_instruction,
-        gemini_token=gemini_token,
-    )
-    tool_map = {
-        tool.__name__: tool
-        for tool in configured_tools
-        if hasattr(tool, '__name__')
-    }
+    tool_specs, tool_map = _build_openai_tool_specs(gemini_token)
 
     response_text = ''
     session_tokens_usage = 0
-    usage_metadata = None
+    usage = None
 
     try:
         iteration = 0
@@ -443,82 +520,43 @@ async def send(
             if DEBUG:
                 print(
                     f'\n[Agent send] Iteration {iteration}, '
-                    f'contents turns: {len(contents)}'
+                    f'message turns: {len(messages)}'
                 )
-                for index, content in enumerate(contents):
-                    part_types = [
-                        list(part.model_fields_set)[0]
-                        if part.model_fields_set else 'empty'
-                        for part in content.parts
-                    ]
-                    print(
-                        f'  Turn {index}: {content.role}, '
-                        f'parts: {part_types}'
-                    )
 
             attempt = 0
             while True:
                 attempt += 1
-                thinking_open = False
                 emitted_output = False
-                turn_usage_metadata = None
                 line_buffer = ''
-                current_turn_parts: list[Any] = []
-                function_calls_this_turn: list[Any] = []
                 turn_response_text = ''
+                turn_usage = None
+                tool_calls_acc: dict[int, dict[str, str]] = {}
 
                 try:
-                    stream = await client.aio.models.generate_content_stream(
-                        model=MODEL_GEMINI,
-                        contents=contents,
-                        config=config,
+                    stream = await client.chat.completions.create(
+                        model=MODEL_LLM,
+                        messages=messages,
+                        tools=tool_specs or openai.NOT_GIVEN,
+                        tool_choice='auto' if tool_specs else openai.NOT_GIVEN,
+                        parallel_tool_calls=True if tool_specs else openai.NOT_GIVEN,
+                        stream=True,
+                        stream_options={'include_usage': True},
+                        **DEFAULT_SAMPLING,
                     )
+
                     async for chunk in stream:
-                        usage = getattr(chunk, 'usage_metadata', None)
-                        if usage is not None:
-                            turn_usage_metadata = usage
+                        if getattr(chunk, 'usage', None) is not None:
+                            turn_usage = chunk.usage
 
-                        candidates = getattr(chunk, 'candidates', None)
-                        if not isinstance(candidates, list) or not candidates:
-                            continue
-
-                        for candidate in candidates:
-                            content = getattr(candidate, 'content', None)
-                            parts = getattr(content, 'parts', None)
-                            if not parts:
+                        for choice in chunk.choices or []:
+                            delta = getattr(choice, 'delta', None)
+                            if delta is None:
                                 continue
 
-                            for part in parts:
-                                current_turn_parts.append(part)
-                                part_text = getattr(part, 'text', None)
-                                part_thought = getattr(part, 'thought', False)
-                                part_function_call = getattr(
-                                    part, 'function_call', None)
-
-                                if part_function_call:
-                                    function_calls_this_turn.append(part_function_call)
-                                    continue
-                                if not part_text:
-                                    continue
-
-                                if part_thought:
-                                    if yield_thinking:
-                                        if not thinking_open:
-                                            yield '\n<think>\n'
-                                            emitted_output = True
-                                            thinking_open = True
-                                        yield part_text
-                                        emitted_output = True
-                                    continue
-
-                                if thinking_open:
-                                    yield '\n</think>\n\n'
-                                    emitted_output = True
-                                    thinking_open = False
-
-                                turn_response_text += part_text
-                                line_buffer += part_text
-
+                            delta_content = getattr(delta, 'content', None) or ''
+                            if delta_content:
+                                turn_response_text += delta_content
+                                line_buffer += delta_content
                                 if '\n' in line_buffer:
                                     while True:
                                         newline_index = line_buffer.find('\n')
@@ -532,27 +570,47 @@ async def send(
                                         emitted_output = True
                                         line_buffer = line_buffer[newline_index + 1:]
                                 elif len(line_buffer) > 100:
-                                    if 'MARKDOWN:' not in line_buffer[-20:]:
-                                        yield await _render_chunk(
-                                            line_buffer,
-                                            template_expender,
-                                        )
-                                        emitted_output = True
-                                        line_buffer = ''
+                                    yield await _render_chunk(
+                                        line_buffer,
+                                        template_expender,
+                                    )
+                                    emitted_output = True
+                                    line_buffer = ''
 
-                    if thinking_open:
-                        yield '\n</think>\n\n'
-                        emitted_output = True
+                            for tool_call in getattr(delta, 'tool_calls', None) or []:
+                                index = getattr(tool_call, 'index', None)
+                                if index is None:
+                                    continue
+                                acc = tool_calls_acc.setdefault(
+                                    index,
+                                    {
+                                        'id': '',
+                                        'name': '',
+                                        'arguments': '',
+                                    },
+                                )
+                                tool_id = getattr(tool_call, 'id', None)
+                                if tool_id:
+                                    acc['id'] = tool_id
+                                function = getattr(tool_call, 'function', None)
+                                if function is not None:
+                                    name = getattr(function, 'name', None)
+                                    if name:
+                                        acc['name'] = name
+                                    arguments = getattr(function, 'arguments', None)
+                                    if arguments:
+                                        acc['arguments'] += arguments
+
                     if line_buffer:
                         yield await _render_chunk(line_buffer, template_expender)
                         emitted_output = True
 
+                    usage = turn_usage
                     response_text += turn_response_text
-                    usage_metadata = turn_usage_metadata
                     break
                 except Exception as exc:
                     can_retry = (
-                        attempt < GEMINI_MAX_RETRY_ATTEMPTS
+                        attempt < MODEL_MAX_RETRY_ATTEMPTS
                         and _is_retryable_model_error(exc)
                         and not emitted_output
                     )
@@ -561,28 +619,45 @@ async def send(
                         continue
                     raise
 
-            if DEBUG:
-                print(
-                    f'[Agent send] Turn {iteration} finished. '
-                    f'Parts: {len(current_turn_parts)}, '
-                    f'FCs: {len(function_calls_this_turn)}'
-                )
-
-            if usage_metadata is not None:
-                session_tokens_usage = usage_metadata.total_token_count
+            function_calls_this_turn = [
+                call for _, call in sorted(tool_calls_acc.items())
+                if call.get('name')
+            ]
+            if usage is not None:
+                session_tokens_usage = getattr(usage, 'total_tokens', 0) or 0
 
             if function_calls_this_turn:
-                contents.append(
-                    types.Content(role='model', parts=current_turn_parts)
+                assistant_tool_calls = []
+                for function_call in function_calls_this_turn:
+                    assistant_tool_calls.append(
+                        {
+                            'id': function_call['id'] or f'call_{uuid.uuid4().hex}',
+                            'type': 'function',
+                            'function': {
+                                'name': function_call['name'],
+                                'arguments': function_call['arguments'] or '{}',
+                            },
+                        }
+                    )
+
+                messages.append(
+                    {
+                        'role': 'assistant',
+                        'content': turn_response_text or None,
+                        'tool_calls': assistant_tool_calls,
+                    }
                 )
-                fn_response_parts = []
+
                 if yield_tools and DEBUG:
                     yield '\n<tools>\n'
 
-                for function_call in function_calls_this_turn:
-                    function_name = function_call.name
-                    function_args = function_call.args or {}
-                    function_id = getattr(function_call, 'id', None)
+                for function_call in assistant_tool_calls:
+                    function_name = function_call['function']['name']
+                    raw_arguments = function_call['function']['arguments'] or '{}'
+                    try:
+                        function_args = json.loads(raw_arguments)
+                    except json.JSONDecodeError:
+                        function_args = {}
 
                     if yield_tools and DEBUG:
                         tools_str = f'ƒ {function_name}'
@@ -605,25 +680,22 @@ async def send(
                     else:
                         result = f'Error: Tool {function_name} not found.'
 
-                    if yield_tools and DEBUG:
-                        yield f'= {result}\n'
+                    result_text = _serialize_tool_result(result)
 
-                    fn_response_parts.append(
-                        types.Part(
-                            function_response=types.FunctionResponse(
-                                name=function_name,
-                                response={'result': result},
-                                id=function_id,
-                            )
-                        )
+                    if yield_tools and DEBUG:
+                        yield f'= {result_text}\n'
+
+                    messages.append(
+                        {
+                            'role': 'tool',
+                            'tool_call_id': function_call['id'],
+                            'content': result_text,
+                        }
                     )
 
                 if yield_tools and DEBUG:
                     yield '</tools>\n'
 
-                contents.append(
-                    types.Content(role='user', parts=fn_response_parts)
-                )
                 continue
 
             break
@@ -632,7 +704,7 @@ async def send(
         print(f'Traceback: {traceback.format_exc()}')
         yield f'Error in agent: {exc}'
 
-    _log_usage('send', usage_metadata, normalized_session_id)
+    _log_usage('send', usage, normalized_session_id)
     if response_text:
         await add_chat_history_async(
             session_id=normalized_session_id,
