@@ -245,7 +245,7 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> Union[d
     data_urls = get_data_urls(file_input)
     # print(f"DEBUG: PDF split into {len(data_urls)} chunks")
 
-    async def process_chunk(url):
+    async def process_chunk(client, url):
         payload = {
             "model": "mistral-document-ai-2512",
             "document": {
@@ -254,15 +254,22 @@ async def ocr(file_input: Union[str, bytes], text_only: bool = False) -> Union[d
             },
             "include_image_base64": not text_only
         }
-        async with httpx.AsyncClient() as client:
-            response = await client.post(api_url, headers=headers, json=payload, timeout=60.0)
-            if response.status_code != 200:
-                print(f"OCR error: {response.text}")
-                response.raise_for_status()
-            return response.json()
+        response = await client.post(
+            api_url,
+            headers=headers,
+            json=payload,
+            timeout=60.0,
+        )
+        if response.status_code != 200:
+            print(f"OCR error: {response.text}")
+            response.raise_for_status()
+        return response.json()
 
     try:
-        results = await asyncio.gather(*(process_chunk(url) for url in data_urls))
+        results = []
+        async with httpx.AsyncClient() as client:
+            for url in data_urls:
+                results.append(await process_chunk(client, url))
     except Exception as e:
         print(f"OCR failed: {e}")
         raise e

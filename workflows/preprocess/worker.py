@@ -39,6 +39,7 @@ DATASETS = [
 class PreprocessWorker:
     batch_size = 100
     sleep_seconds = 1
+    document_sleep_seconds = 1
 
     def __init__(self, config: DatasetConfig):
         self.config = config
@@ -59,7 +60,7 @@ class PreprocessWorker:
 
         stats = {'processed': 0, 'success': 0, 'errors': 0}
 
-        for item in items:
+        for index, item in enumerate(items):
             stats['processed'] += 1
             pk_val = item['id']
             try:
@@ -79,6 +80,8 @@ class PreprocessWorker:
                 stats['errors'] += 1
                 # Mark as failure (stage = -1)
                 execute(f"UPDATE {self.config.table_name} SET stage = -1 WHERE {self.config.pk_field} = %s", (pk_val,))
+            if index < len(items) - 1:
+                time.sleep(self.document_sleep_seconds)
 
         logger.info(f"Cycle finished ({self.config.name}): {stats}")
         return {'stats': stats}
