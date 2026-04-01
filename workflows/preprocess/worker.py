@@ -39,7 +39,7 @@ DATASETS = [
 class PreprocessWorker:
     batch_size = 100
     sleep_seconds = 1
-    document_sleep_seconds = 1
+    document_sleep_seconds = 3
 
     def __init__(self, config: DatasetConfig):
         self.config = config
