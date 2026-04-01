@@ -123,6 +123,7 @@ async def _ensure_async_pools() -> None:
                 conninfo=_build_conninfo(
                     host, port, postgres_user, postgres_password, postgres_db
                 ),
+                kwargs={'autocommit': True},
                 min_size=8,
                 max_size=64,
                 open=False,
