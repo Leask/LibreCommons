@@ -10,6 +10,8 @@ import datetime
 import os
 import random
 import time
+from dataclasses import dataclass
+from typing import Any, Optional
 
 
 POSTGRES_HOST = os.getenv('POSTGRES_HOST')
@@ -22,6 +24,26 @@ DEBUG = os.getenv('DEBUG', 'false').lower() == 'true'
 VACUUM_CHANCE = 100000
 EMPTY_OBJECT = '{}'
 pool = None
+_extensions_ensured = False
+
+
+@dataclass
+class BufferedResult:
+    rows: list[Any]
+    description: Optional[Any]
+    rowcount: Optional[int]
+    statusmessage: str
+    _index: int = 0
+
+    def fetchall(self):
+        return list(self.rows)
+
+    def fetchone(self):
+        if self._index >= len(self.rows):
+            return None
+        row = self.rows[self._index]
+        self._index += 1
+        return row
 
 
 def configure(conn):
@@ -30,13 +52,18 @@ def configure(conn):
 
 
 def init_pool():
-    global pool
+    global pool, _extensions_ensured
     if pool is None:
         pool = ConnectionPool(
             conninfo=f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}',
-            open=True, configure=configure, min_size=3, max_size=1000
+            open=True,
+            configure=configure,
+            min_size=int(os.getenv('POSTGRES_POOL_MIN_SIZE', '3')),
+            max_size=int(os.getenv('POSTGRES_POOL_MAX_SIZE', '32')),
         )
-    ensure_extensions()
+    if not _extensions_ensured:
+        ensure_extensions()
+        _extensions_ensured = True
     return pool
 
 
@@ -52,16 +79,29 @@ def execute(sql, values=None, log=False, autocommit=True, batch=False):
             cursor = None
             for value in values:
                 conn.execute(sql, value)
+            rows = []
+            description = None
+            rowcount = None
+            statusmessage = ''
         else:
             conn.autocommit = autocommit
             cursor = conn.execute(sql, values)
+            description = cursor.description
+            rows = cursor.fetchall() if description else []
+            rowcount = cursor.rowcount
+            statusmessage = cursor.statusmessage
         if not conn.autocommit:
             conn.commit()
         end_time = time.time()
         if log or DEBUG:
             logger.info(
                 f'>>> Execution time: {end_time - str_time:.2f} seconds.')
-        return cursor
+        return BufferedResult(
+            rows=rows,
+            description=description,
+            rowcount=rowcount,
+            statusmessage=statusmessage,
+        )
 
 
 def config_extensions(conn):

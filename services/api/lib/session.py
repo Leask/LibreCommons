@@ -151,42 +151,10 @@ async def get_session_async(session_id: str) -> Optional[Session]:
 
 
 async def _ensure_session_table_async() -> None:
-    sessions_sql = """
-    CREATE TABLE IF NOT EXISTS sc_sessions (
-        id BIGSERIAL PRIMARY KEY,
-        session_id UUID NOT NULL UNIQUE,
-        topic VARCHAR(140) NOT NULL,
-        token INTEGER NOT NULL DEFAULT 0,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
-    """
-    history_sql = """
-    CREATE TABLE IF NOT EXISTS sc_history (
-        id BIGSERIAL PRIMARY KEY,
-        session_id UUID NOT NULL,
-        user_message TEXT NOT NULL,
-        agent_message TEXT NOT NULL,
-        token INTEGER NOT NULL DEFAULT 0,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
-    """
-    await execute_query_async(sessions_sql)
-    await execute_query_async(history_sql)
-
-    sessions_index_sqls = [
-        'CREATE INDEX IF NOT EXISTS sc_sessions_session_id_index ON sc_sessions (session_id)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_created_at_index ON sc_sessions (created_at)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_updated_at_index ON sc_sessions (updated_at)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_topic_index ON sc_sessions (topic)',
-    ]
-    history_index_sqls = [
-        'CREATE INDEX IF NOT EXISTS sc_history_session_id_index ON sc_history (session_id)',
-        'CREATE INDEX IF NOT EXISTS sc_history_created_at_index ON sc_history (created_at)',
-        'CREATE INDEX IF NOT EXISTS sc_history_token_index ON sc_history (token)',
-    ]
-    for index_sql in sessions_index_sqls + history_index_sqls:
-        await execute_query_async(index_sql)
+    # Hotfix: session tables and indexes must be provisioned outside the
+    # request path. Running DDL here under traffic can pin transactions and
+    # exhaust the pool.
+    return None
 
 
 def estimate_tokens(text: str) -> int:

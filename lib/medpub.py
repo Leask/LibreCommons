@@ -45,6 +45,7 @@ FETCH_PASS = 2
 LIVE_TIME = 60 * 60 * 24  # 24 hours
 
 buffer: List[List[str]] = []
+_mesh_headings_storage_ensured = False
 
 
 def get_address_by_key(sub_dir, rel_path):
@@ -69,6 +70,39 @@ def get_address_by_key_txt(rel_path):
 
 def get_url_by_key_txt(key):
     return get_url_by_key(key)
+
+
+def ensure_mesh_headings_storage() -> None:
+    global _mesh_headings_storage_ensured
+    if _mesh_headings_storage_ensured:
+        return
+    execute("""
+    CREATE TABLE IF NOT EXISTS pubmed.ts_pubmed_mesh_headings (
+        id BIGSERIAL PRIMARY KEY,
+        article_id BIGINT NOT NULL,
+        DescriptorName VARCHAR NOT NULL,
+        DescriptorUI VARCHAR NOT NULL,
+        DescriptorMajor BOOLEAN NOT NULL,
+        QualifierName VARCHAR DEFAULT NULL,
+        QualifierUI VARCHAR DEFAULT NULL,
+        QualifierMajor BOOLEAN DEFAULT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_article_id_index
+        ON pubmed.ts_pubmed_mesh_headings (article_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_unique
+        ON pubmed.ts_pubmed_mesh_headings (
+            article_id,
+            DescriptorName,
+            DescriptorUI,
+            DescriptorMajor,
+            QualifierName,
+            QualifierUI,
+            QualifierMajor
+        );
+    """)
+    _mesh_headings_storage_ensured = True
 
 
 def check_buffer_txt(force=False, source=None, file_path=None):
@@ -1800,6 +1834,11 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
         existing_pmcids, existing_pmids = fetch_existing_identifiers(
             pmcid_list, pmid_list)
 
+        if not GlobalConfig.DRYRUN and any(
+            record.mesh_headings for record in records
+        ):
+            ensure_mesh_headings_storage()
+
         # Identify unique journals in this batch
         unique_journals = {}
         for record in records:
@@ -2030,25 +2069,6 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     ))
 
                 if record.mesh_headings:
-                    # Ensure table exists
-                    execute("""
-                    CREATE TABLE IF NOT EXISTS pubmed.ts_pubmed_mesh_headings (
-                        id BIGSERIAL PRIMARY KEY,
-                        article_id BIGINT NOT NULL,
-                        DescriptorName VARCHAR NOT NULL,
-                        DescriptorUI VARCHAR NOT NULL,
-                        DescriptorMajor BOOLEAN NOT NULL,
-                        QualifierName VARCHAR DEFAULT NULL,
-                        QualifierUI VARCHAR DEFAULT NULL,
-                        QualifierMajor BOOLEAN DEFAULT NULL,
-                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    );
-                    CREATE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_article_id_index ON pubmed.ts_pubmed_mesh_headings (article_id);
-                    CREATE UNIQUE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_unique ON pubmed.ts_pubmed_mesh_headings
-                        (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor);
-                    """)
-
                     mesh_values = []
                     for desc in record.mesh_headings:
                         qualifiers = desc.get('Qualifiers', [])
