@@ -5,7 +5,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from .agent import register_tool, send, send_text
-from .db import execute_query_async, escape_bm25_query_simple
+from .db import execute_query_async
 from .text import chunk
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue

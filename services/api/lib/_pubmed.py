@@ -5,8 +5,13 @@ import re
 import httpx
 import xml.etree.ElementTree as ET
 
+from .bm25_backend import (
+    bm25_match_sql,
+    bm25_score_sql,
+    build_keyword_query,
+)
 from .jats import jats_to_markdown
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
+from .db import SUB_QUERY_COUNT, execute_query_async
 from .models import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
@@ -240,15 +245,10 @@ def template_bm25_search_pubmed_title(
             ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = [*filter_values, 0, SUB_QUERY_COUNT]
         return sql, tuple(values)
-    c, zb = len(b) - 1, zip(b, range(len(b)))
-    b = [
-        f'"{escape_bm25_query_simple(b)}"^'
-        + str(int((1 + (c - i) / 10) * 100) / 100)
-        for b, i in zb
-    ]
-    where_clauses = ["art.title @@@ %s", filter_sql]
-    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""SELECT art.article_id AS id, paradedb.score(art.article_id) AS title_bm25_score
+    query_text = build_keyword_query(b, base_weight=1.0)
+    where_clauses = [bm25_match_sql('art.title'), filter_sql]
+    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""SELECT art.article_id AS id, {bm25_score_sql('art.article_id')} AS title_bm25_score
         FROM {table_name} AS art
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
@@ -277,16 +277,11 @@ def template_bm25_search_pubmed_abstract(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    c, zb = len(b) - 1, zip(b, range(len(b)))
-    b = [
-        f'"{escape_bm25_query_simple(b)}"^'
-        + str(int((1 + (c - i) / 10) * 100) / 100)
-        for b, i in zb
-    ]
-    where_clauses = ["abs.abstract_text @@@ %s", filter_sql]
-    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
+    query_text = build_keyword_query(b, base_weight=1.0)
+    where_clauses = [bm25_match_sql('abs.abstract_text'), filter_sql]
+    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
     sql = f"""SELECT abs.article_id AS id,
-        paradedb.score(abs.article_id) AS abstract_bm25_score
+        {bm25_score_sql('abs.article_id')} AS abstract_bm25_score
         FROM {table_name} AS abs
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
@@ -315,15 +310,10 @@ def template_bm25_search_pubmed_introduction(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    c, zb = len(b) - 1, zip(b, range(len(b)))
-    b = [
-        f'"{escape_bm25_query_simple(b)}"^'
-        + str(int((1 + (c - i) / 10) * 100) / 100)
-        for b, i in zb
-    ]
-    where_clauses = ["intro.introduction_text @@@ %s", filter_sql]
-    values = [' '.join(b), *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""SELECT intro.article_id AS id, paradedb.score(intro.article_id) AS introduction_bm25_score
+    query_text = build_keyword_query(b, base_weight=1.0)
+    where_clauses = [bm25_match_sql('intro.introduction_text'), filter_sql]
+    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""SELECT intro.article_id AS id, {bm25_score_sql('intro.article_id')} AS introduction_bm25_score
         FROM {table_name} AS intro
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)

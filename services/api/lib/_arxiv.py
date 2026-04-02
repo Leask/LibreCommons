@@ -4,7 +4,13 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
+from .bm25_backend import (
+    bm25_match_sql,
+    bm25_score_sql,
+    build_keyword_query,
+    build_multi_field_query,
+)
+from .db import SUB_QUERY_COUNT, execute_query_async
 from .models import ocr_and_pack, check_markdown_cache
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
@@ -141,20 +147,14 @@ def template_bm25_search_ts_arxiv_title_abstract(
         weights['title'] = title_bm25_weight + 1
     if abstract_bm25_weight:
         weights['abstract'] = abstract_bm25_weight + 1
-    bs = []
-    for k, r in weights.items():
-        for i in range(len(b)):
-            bs.append(
-                f'{k}:"{escape_bm25_query_simple(b[i])}"^'
-                + str(int((1 + (len(b) - 1 - i) / 10) * r * 100) / 100)
-            )
+    query_text = build_multi_field_query(b, weights)
     sql = f"""WITH cand AS (SELECT id FROM {table_name} {filter_sql})
         SELECT {table_name}.id,
-        paradedb.score({table_name}.id) AS title_abstract_bm25_score
+        {bm25_score_sql(f'{table_name}.id')} AS title_abstract_bm25_score
         FROM {table_name} JOIN cand USING (id)
-        WHERE {table_name}.title @@@ %s
+        WHERE {bm25_match_sql(f'{table_name}.title')}
         ORDER BY title_abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, ' '.join(bs), 0, SUB_QUERY_COUNT)
+    values = (*filter_values, query_text, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -173,18 +173,16 @@ def template_bm25_search_ts_arxiv_introduction(
         date_range_end=date_range_end
     )
     filter_sql = f"WHERE {filter_sql}" if filter_sql else ""
-    c, zb = len(b) - 1, zip(b, range(len(b)))
-    b = [
-        f'"{escape_bm25_query_simple(b)}"^'
-        + str(int((1 + (c - i) / 10) * (introduction_bm25_weight + 1) * 100) / 100)
-        for b, i in zb
-    ]
+    query_text = build_keyword_query(
+        b,
+        base_weight=introduction_bm25_weight + 1,
+    )
     sql = f"""WITH cand AS (SELECT id FROM ts_arxiv {filter_sql})
-        SELECT {table_name}.id, paradedb.score({table_name}.id) as introduction_bm25_score
+        SELECT {table_name}.id, {bm25_score_sql(f'{table_name}.id')} as introduction_bm25_score
         FROM {table_name} JOIN cand USING (id)
-        WHERE {table_name}.introduction_text @@@ %s
+        WHERE {bm25_match_sql(f'{table_name}.introduction_text')}
         ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, ' '.join(b), 0, SUB_QUERY_COUNT)
+    values = (*filter_values, query_text, 0, SUB_QUERY_COUNT)
     return sql, values
 
 

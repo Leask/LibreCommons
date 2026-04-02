@@ -6,7 +6,13 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from .db import SUB_QUERY_COUNT, escape_bm25_query_simple, execute_query_async
+from .bm25_backend import (
+    bm25_match_sql,
+    bm25_score_sql,
+    build_keyword_query,
+    build_phrase_query,
+)
+from .db import SUB_QUERY_COUNT, execute_query_async
 from .shared import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_RESULTS,
@@ -361,13 +367,10 @@ def template_bm25_search_policy_ca(
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
 
-    weighted_terms: list[str] = []
-    max_index = len(normalized_keywords) - 1
-    for idx, keyword in enumerate(normalized_keywords):
-        boost = round((1 + (max_index - idx) / 10) * (bm25_weight + 1), 2)
-        weighted_terms.append(
-            f'"{escape_bm25_query_simple(keyword)}"^{boost}'
-        )
+    query_text = build_keyword_query(
+        normalized_keywords,
+        base_weight=bm25_weight + 1,
+    )
 
     sql = f"""
         SELECT c.id::text AS chunk_id,
@@ -375,7 +378,7 @@ def template_bm25_search_policy_ca(
                c.source_slug,
                c.content,
                COALESCE(c.content_chars, length(c.content)) AS content_chars,
-               paradedb.score(c.id) AS bm25_score,
+               {bm25_score_sql('c.id')} AS bm25_score,
                dv.id::text AS doc_version_id,
                dw.id::text AS doc_work_id,
                dw.title AS doc_title,
@@ -401,11 +404,11 @@ def template_bm25_search_policy_ca(
         JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
         LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
         LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
-        WHERE c.content @@@ %s
+        WHERE {bm25_match_sql('c.content')}
         AND {filter_sql}
         ORDER BY bm25_score DESC OFFSET %s LIMIT %s
     """
-    values = (' '.join(weighted_terms), *filter_values, 0, SUB_QUERY_COUNT)
+    values = (query_text, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -1347,16 +1350,15 @@ async def query_policy_ca_chunks_in_document(
             )
             return [row.get('content') or '' for row in rows]
 
-    escaped = escape_bm25_query_simple(topic_or_keyword or '')
-    if not escaped:
+    bm25_query = build_phrase_query(topic_or_keyword or '')
+    if not bm25_query:
         return []
-    bm25_query = f'"{escaped}"'
     sql = f"""
         SELECT c.content,
-               paradedb.score(c.id) AS bm25_score
+               {bm25_score_sql('c.id')} AS bm25_score
         FROM {POLICY_CA_CHUNK_TABLE} AS c
         WHERE c.doc_text_id = %s::uuid
-        AND c.content @@@ %s
+        AND {bm25_match_sql('c.content')}
         ORDER BY bm25_score DESC LIMIT %s
     """
     rows = await execute_query_async(
