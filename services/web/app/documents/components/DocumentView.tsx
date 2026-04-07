@@ -151,7 +151,7 @@ export default function DocumentView({
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="fixed top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3 shadow-sm">
+      <div className="fixed top-0 z-50 w-full bg-background backdrop-blur supports-[backdrop-filter]:bg-background px-4 pt-3">
         <div className="w-full container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
           <div className="w-full order-1 sm:order-0 self-start sm:self-unset relative flex-1 min-w-0 pl-8">
             <div className='absolute top-1/2 -translate-y-1/2 -left-4'>

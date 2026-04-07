@@ -67,6 +67,7 @@ export default observer(({
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const { themeId } = useTheme()
   const isSageTheme = themeId === 'sage'
+  const isII2025Theme = themeId === 'ii-2025'
   const chatBrandName = isSageTheme ? 'SAGE' : 'II-Commons'
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
@@ -451,7 +452,7 @@ export default observer(({
               />
             ) : (
               <>
-                <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
+                <Image src={isII2025Theme ? "/logo-ii-2025.png" : "/logo-default.png" } alt="II-Agent Logo" width={ 40 } height={ 40 } />
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold tracking-tight text-foreground">
                     <span className='relative text-default-highlight dark:text-[#ffffff]'>
