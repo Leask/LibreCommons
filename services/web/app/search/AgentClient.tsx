@@ -454,9 +454,9 @@ export default observer(({
                 <Image src="/Sky-Logo-icon-only.webp" alt="II-Agent Logo" width={ 32 } height={ 32 } />
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold tracking-tight text-foreground">
-                    <span className='relative text-default-highlight text-[#ffffff]'>
+                    <span className='relative text-default-highlight dark:text-[#ffffff]'>
                       II-Commons
-                      <span className="text-default-highlight text-[#ffffff] text-[8px] absolute -right-6 -top-1">BETA</span>
+                      <span className="text-default-highlight dark:text-[#ffffff] text-[8px] absolute -right-6 -top-1">BETA</span>
                     </span>
                   </span>
                 </div>

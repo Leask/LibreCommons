@@ -98,6 +98,44 @@
     background-image: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--brand-surface-secondary)) 100%);
   }
 
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-base {
+    color: hsl(var(--foreground));
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] [data-active="true"].text-default-base,
+  html[data-app-theme="default"][data-color-mode="light"] [data-active="true"].text-default-base:hover {
+    color: hsl(var(--foreground));
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] [data-sidebar="group-label"] {
+    color: hsl(var(--foreground) / 0.7);
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .bg-default-active {
+    background-color: hsl(var(--foreground) / 0.1);
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-subtle {
+    color: hsl(var(--foreground) / 0.7);
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-highlight {
+    color: hsl(var(--foreground));
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-accent {
+    color: hsl(var(--foreground) / 0.75);
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-hint {
+    color: hsl(var(--foreground) / 0.5);
+    transition: color 0.2s ease-in-out;
+  }
+
+  html[data-app-theme="default"][data-color-mode="light"] .text-default-hint:hover {
+    color: hsl(var(--foreground));
+  }
+
   html[data-app-theme="default"][data-color-mode="dark"] .text-default-base {
     color: rgb(255, 255, 255);
   }
@@ -564,35 +602,35 @@ html[data-app-theme="sage"] .theme-hero-stripes {
     100% { box-shadow: 0 0 0 0 rgba(0, 212, 255, 0); }
   }
 
-html[data-app-theme="default"] body {
+:where(html[data-app-theme="default"]) body {
   @apply font-montserrat;
 }
 
-html[data-app-theme="default"] h1 {
+:where(html[data-app-theme="default"]) h1 {
   @apply font-geist font-medium text-5xl md:text-6xl tracking-tight leading-tight;
 }
 
-html[data-app-theme="default"] h2 {
+:where(html[data-app-theme="default"]) h2 {
   @apply font-geist font-normal text-3xl md:text-4xl tracking-tight;
 }
 
-html[data-app-theme="default"] h3 {
+:where(html[data-app-theme="default"]) h3 {
   @apply font-montserrat font-normal text-xl md:text-2xl;
 }
 
-html[data-app-theme="default"] h4 {
+:where(html[data-app-theme="default"]) h4 {
   @apply font-montserrat font-normal text-lg md:text-xl;
 }
 
-html[data-app-theme="default"] h5 {
+:where(html[data-app-theme="default"]) h5 {
   @apply font-montserrat font-normal text-base md:text-lg;
 }
 
-html[data-app-theme="default"] p {
+:where(html[data-app-theme="default"]) p {
   @apply font-montserrat font-normal text-sm md:text-base leading-relaxed;
 }
 
-html[data-app-theme="default"] small, html[data-app-theme="default"] .text-sm {
+:where(html[data-app-theme="default"]) small, :where(html[data-app-theme="default"]) .text-sm {
   @apply font-montserrat font-light;
 }
 }
