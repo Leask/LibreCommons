@@ -39,12 +39,14 @@ const fontClassMap: Record<ThemeFontId, string> = {
   montserrat: montserrat.variable,
   nunitoSans: nunitoSans.variable,
   poppins: poppins.variable,
+  geist: GeistSans.variable,
 };
 
 const fontUtilityClassMap: Partial<Record<ThemeFontId, string>> = {
   montserrat: "font-montserrat",
   nunitoSans: "font-nunito-sans",
   poppins: "font-poppins",
+  geist: "font-geist",
 };
 
 const resolvedThemeConfig = resolveThemeAndMode(
