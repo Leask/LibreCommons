@@ -1,0 +1,59 @@
+from services.hamster.preprocess import DatasetConfig, PreprocessWorker
+
+
+def test_preprocess_worker_marks_success_and_failure():
+    executed = []
+
+    def fake_query(sql, params):
+        assert 'WHERE stage = 0' in sql
+        assert params == (100,)
+        return [{'id': 1}, {'id': 2}]
+
+    def fake_execute(sql, params):
+        executed.append((sql, params))
+
+    async def fake_process(document_id):
+        if document_id.endswith(':2'):
+            raise RuntimeError('boom')
+        return True
+
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='arxiv',
+            table_name='ts_arxiv',
+            pk_field='id',
+            id_prefix='arxiv:id',
+        ),
+        process_document=fake_process,
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+    )
+
+    result = worker.run_cycle(sleep=False)
+
+    assert result == {
+        'dataset': 'arxiv',
+        'stats': {'processed': 2, 'success': 1, 'errors': 1},
+        'operations': [],
+        'active': True,
+    }
+    assert executed == [
+        ('UPDATE ts_arxiv SET stage = 1 WHERE id = %s', (1,)),
+        ('UPDATE ts_arxiv SET stage = -1 WHERE id = %s', (2,)),
+    ]
+
+
+def test_preprocess_worker_returns_none_when_no_work():
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='pubmed',
+            table_name='pubmed.ts_pubmed_articles',
+            pk_field='article_id',
+            id_prefix='pubmed:id',
+        ),
+        process_document=lambda document_id: None,
+        query_fn=lambda sql, params: [],
+        execute_fn=lambda sql, params: None,
+    )
+
+    assert worker.run_cycle(sleep=False) is None

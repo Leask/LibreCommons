@@ -28,7 +28,7 @@ class HarvestTask:
 
 
 class BaseOAIHarvester(ABC, Generic[RecordType]):
-    """Shared functionality for OAI-PMH harvesting workflows."""
+    """Shared functionality for OAI-PMH harvesting runs."""
 
     def __init__(
         self,

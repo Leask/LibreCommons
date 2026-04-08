@@ -1,4 +1,0 @@
-
-from .worker import run
-
-__all__ = ['run']

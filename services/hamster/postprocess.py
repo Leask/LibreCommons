@@ -1,14 +1,3 @@
-from lib.psql import execute
-from services.api.lib.shared import (
-    TEI_TOKEN_LIMIT,
-    parse_identifier,
-    text_encode,
-    trim_tokens,
-)
-from services.api.lib.extraction import extract_key_sections
-from services.api.lib.iic_agent import get_chunks_ready, fetch_markdown_by_id_for_analysis, get_meta_by_id
-
-
 async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     """Ensure document is fully processed: chunks, sections, and embeddings.
 
@@ -17,6 +6,20 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     3. Build a single paper-level embedding.
     4. Persist section text and the unified embedding.
     """
+    from lib.psql import execute
+    from services.api.lib.extraction import extract_key_sections
+    from services.api.lib.iic_agent import (
+        fetch_markdown_by_id_for_analysis,
+        get_chunks_ready,
+        get_meta_by_id,
+    )
+    from services.api.lib.shared import (
+        TEI_TOKEN_LIMIT,
+        parse_identifier,
+        text_encode,
+        trim_tokens,
+    )
+
     # 0. Validate identifier
     source, id_type, doc_pk = parse_identifier(document_id)
     if id_type != 'id':

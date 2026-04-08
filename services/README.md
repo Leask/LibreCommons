@@ -34,7 +34,15 @@ The example setup includes the following components:
     -   Vector Similarity Search: Finds items based on the closeness of their embeddings.
 -   **Dependencies:** Needs network access to the embedding database for direct querying and the `model_server/` for query embedding generation, and reranking
 
-### 4. [Demo web](demosite/)
+### 4. [Hamster](hamster/)
+
+-   **Description:** Long-running ingestion orchestration service for source
+    harvest and post-processing.
+-   **Responsibilities:** Coordinates dataset updates and stage-based
+    document preparation while delegating source-specific business logic to
+    the existing domain modules.
+
+### 5. [Demo web](demosite/)
 -   **Description:** A simple web page for demo search apis.
 -   **Dependencies:** Needs network access to the `api_server_wikipedia`
 

@@ -1,20 +1,7 @@
-from dotenv import load_dotenv
 import logging
 
-load_dotenv(override=True)
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        # logging.FileHandler("chipmunk.log"),
-        logging.StreamHandler()
-    ]
-)
-
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('ii_commons')
 
 
-__all__ = [
-    'logger'
-]
+__all__ = ['logger']

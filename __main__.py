@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from archived.analyse import run_worker as run_analyse_worker
+from archived.load import run_worker as run_load_worker
+from archived.pack import run_worker as run_pack_worker
+from archived.tidyup import run_worker as run_tidyup_worker
+from archived.validate import run_worker as run_validate_worker
 from bin.analyze import run as run_analyze
 from bin.query import query as query
 from bin.query_arxiv import query as query_arxiv
 from lib.config import GlobalConfig
+from services.hamster.fetch import run_worker as run_fetch_worker
+from services.hamster.oai import run_worker as run_oai_worker
+from services.hamster import run_worker as run_hamster_worker
 from typing import Optional
-# from workflows.caption import run_host as run_caption_host, run_worker as run_caption_worker
-from workflows.analyse import run_worker as run_analyse_worker
-from workflows.feed import run_worker as run_feed_worker
-from workflows.oai import run_worker as run_oai_worker
-# from workflows.dump import run_worker as run_dump_worker
-# from workflows.embed_image import run_worker as run_embed_image_worker
-# from workflows.embed_text import run_worker as run_embed_text_worker
-from workflows.fetch import run_worker as run_fetch_worker
-from workflows.load import run_worker as run_load_worker
-from workflows.pack import run_worker as run_pack_worker
-from workflows.tidyup import run_worker as run_tidyup_worker
-from workflows.validate import run_worker as run_validate_worker
 import argparse
 import atexit
 import logging
@@ -61,10 +57,10 @@ def run_workflow(
         case 'fetch':
             run_fetch_worker(dataset_name, path, source)
         case 'embed_text':
-            from workflows.embed_text import run_worker as run_embed_text_worker
+            from archived.embed_text import run_worker as run_embed_text_worker
             run_embed_text_worker(dataset_name)
         case 'embed_image':
-            from workflows.embed_image import run_worker as run_embed_image_worker
+            from archived.embed_image import run_worker as run_embed_image_worker
             run_embed_image_worker(dataset_name)
         case 'validate':
             run_validate_worker(dataset_name)
@@ -74,7 +70,9 @@ def run_workflow(
         #         dimension, quantize, limit, force,
         #     )
         case 'feed':
-            run_feed_worker(dataset_name)
+            run_hamster_worker(dataset_name)
+        case 'hamster':
+            run_hamster_worker(dataset_name)
         case 'oai':
             run_oai_worker(dataset_name, limit)
         case 'arxiv_oai':
@@ -105,7 +103,7 @@ Demo:
 
     parser.add_argument(
         '-w', '--workflow',
-        help='run workflow: load, fetch, embed_text, embed_image, dump, pack',
+        help='run workflow: load, fetch, feed, hamster, oai, embed_text, embed_image, pack',
         type=str,
         required=False
     )
