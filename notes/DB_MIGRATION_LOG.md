@@ -27,10 +27,10 @@ The target state is:
 ### Code Changes
 
 The runtime and preprocessing changes were made in:
-- `services/api/lib/_arxiv.py`
+- `api/lib/_arxiv.py`
 - `workflows/preprocess/preprocess.py`
 - `bin/query_arxiv.py`
-- `services/api/scripts/verify_embeddings.py`
+- `api/scripts/verify_embeddings.py`
 - `lib/psql.py`
 
 The effective behavior is:

@@ -57,30 +57,34 @@ def query_abstract_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
         if not query_text:
             continue
         res_query = ds_arxiv.query(
-            f"""WITH bm25_hits AS (
+            f"""WITH title_hits AS (
             SELECT h.ctid, h.score
-            FROM psql_bm25s_hits(
-                psql_bm25s_search_fields(
-                    ARRAY[
-                        psql_bm25s_field_queries(
-                            '{ARXIV_TITLE_BM25_INDEX}'::regclass,
-                            ARRAY[%s]
-                        ),
-                        psql_bm25s_field_queries(
-                            '{ARXIV_ABSTRACT_BM25_INDEX}'::regclass,
-                            ARRAY[%s]
-                        )
-                    ],
-                    %s
-                )
+            FROM psql_bm25s_query_hits(
+                '{ARXIV_TITLE_BM25_INDEX}'::regclass,
+                %s,
+                %s
             ) AS h
+            ), abstract_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_query_hits(
+                '{ARXIV_ABSTRACT_BM25_INDEX}'::regclass,
+                %s,
+                %s
+            ) AS h
+            ), bm25_hits AS (
+            SELECT COALESCE(title_hits.ctid, abstract_hits.ctid) AS ctid,
+                COALESCE(title_hits.score, 0) + COALESCE(abstract_hits.score, 0)
+                AS bm25_score
+            FROM title_hits
+            FULL OUTER JOIN abstract_hits USING (ctid)
             )
-            SELECT a.id, bm25_hits.score AS bm25_score
+            SELECT a.id, bm25_hits.bm25_score
             FROM {ds_arxiv.get_table_name()} AS a
             JOIN bm25_hits ON a.ctid = bm25_hits.ctid
             ORDER BY bm25_score DESC OFFSET %s LIMIT %s""",
             (
                 query_text,
+                bm25_candidate_k(limit),
                 query_text,
                 bm25_candidate_k(limit),
                 offset,

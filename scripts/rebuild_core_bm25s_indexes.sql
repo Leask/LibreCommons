@@ -1,6 +1,6 @@
 -- Rebuild the core service BM25 indexes on psql_bm25s.
 --
--- This script covers the indexes currently expected by services/api
+-- This script covers the indexes currently expected by api
 -- on the performance branch:
 -- - arXiv title / abstract / introduction
 -- - PubMed title / abstract / introduction

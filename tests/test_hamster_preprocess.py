@@ -1,4 +1,4 @@
-from services.hamster.preprocess import DatasetConfig, PreprocessWorker
+from hamster.preprocess import DatasetConfig, PreprocessWorker
 
 
 def test_preprocess_worker_marks_success_and_failure():

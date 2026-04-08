@@ -4,8 +4,8 @@ import os
 import io
 import pypdf
 
-# Add services/api to sys.path to import models
-sys.path.append(os.path.abspath(os.path.join(os.getcwd(), 'services/api')))
+# Add api to sys.path to import models
+sys.path.append(os.path.abspath(os.path.join(os.getcwd(), 'api')))
 from lib.models import split_pdf
 
 def test_split_pdf():

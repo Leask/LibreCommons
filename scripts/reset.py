@@ -5,7 +5,7 @@ import os
 
 # Ensure imports work
 sys.path.append(os.getcwd())
-sys.path.append(os.path.join(os.getcwd(), 'services/api'))
+sys.path.append(os.path.join(os.getcwd(), 'api'))
 
 from lib.config import GlobalConfig
 from lib.psql import execute

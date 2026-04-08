@@ -10,9 +10,9 @@ from bin.analyze import run as run_analyze
 from bin.query import query as query
 from bin.query_arxiv import query as query_arxiv
 from lib.config import GlobalConfig
-from services.hamster.fetch import run_worker as run_fetch_worker
-from services.hamster.oai import run_worker as run_oai_worker
-from services.hamster import run_worker as run_hamster_worker
+from hamster.fetch import run_worker as run_fetch_worker
+from hamster.oai import run_worker as run_oai_worker
+from hamster import run_worker as run_hamster_worker
 from typing import Optional
 import argparse
 import atexit

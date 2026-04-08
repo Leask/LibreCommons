@@ -41,7 +41,7 @@ services:
   api:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${API_SERVER_GIT_HASH}
     build:
-      context: ../services/api
+      context: ../api
       dockerfile: Dockerfile
     container_name: api
     depends_on:
@@ -61,7 +61,7 @@ services:
   web:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
     build:
-      context: ../services/web
+      context: ../web
       dockerfile: Dockerfile
     container_name: web
     depends_on:

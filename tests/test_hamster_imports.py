@@ -1,7 +1,7 @@
-from services.hamster import run as hamster_run
-from services.hamster import run_worker as hamster_run_worker
-from services.hamster.postprocess import get_document_ready
-from services.hamster.preprocess import PreprocessWorker
+from hamster import run as hamster_run
+from hamster import run_worker as hamster_run_worker
+from hamster.postprocess import get_document_ready
+from hamster.preprocess import PreprocessWorker
 
 
 def test_hamster_public_entrypoints_are_aligned():
@@ -9,8 +9,8 @@ def test_hamster_public_entrypoints_are_aligned():
 
 
 def test_preprocess_worker_comes_from_hamster():
-    assert PreprocessWorker.__module__ == 'services.hamster.preprocess'
+    assert PreprocessWorker.__module__ == 'hamster.preprocess'
 
 
 def test_postprocess_module_moved_to_hamster():
-    assert get_document_ready.__module__ == 'services.hamster.postprocess'
+    assert get_document_ready.__module__ == 'hamster.postprocess'

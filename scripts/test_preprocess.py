@@ -6,7 +6,7 @@ import argparse
 # Ensure imports from root are possible
 root = os.getcwd()
 sys.path.append(root)
-# Ensure imports from services/api are possible (for auth)
+# Ensure imports from api are possible (for auth)
 api_path = os.path.join(root, 'services', 'api')
 sys.path.append(api_path)
 

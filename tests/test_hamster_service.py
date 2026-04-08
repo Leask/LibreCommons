@@ -1,6 +1,6 @@
-from services.hamster.reporting import select_datasets
-from services.hamster.service import HamsterService
-from services.hamster.worker import build_workers
+from hamster.reporting import select_datasets
+from hamster.service import HamsterService
+from hamster.worker import build_workers
 
 
 class _FakeCycleWorker:
@@ -23,7 +23,7 @@ def test_select_datasets_matches_feed_compatibility():
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
     monkeypatch.setattr(
-        'services.hamster.service.GlobalConfig.DRYRUN',
+        'hamster.service.GlobalConfig.DRYRUN',
         False,
     )
     service = HamsterService(
@@ -52,15 +52,15 @@ def test_build_workers_attaches_harvester_and_preprocessor(monkeypatch):
             self.config = type('Config', (), {'name': name})()
 
     monkeypatch.setattr(
-        'services.hamster.worker.ArxivOAIHarvester',
+        'hamster.worker.ArxivOAIHarvester',
         FakeArxivHarvester,
     )
     monkeypatch.setattr(
-        'services.hamster.worker.MedpubOAIHarvester',
+        'hamster.worker.MedpubOAIHarvester',
         FakePubmedHarvester,
     )
     monkeypatch.setattr(
-        'services.hamster.worker.build_default_preprocessors',
+        'hamster.worker.build_default_preprocessors',
         lambda: [
             FakePreprocessWorker('arxiv'),
             FakePreprocessWorker('pubmed'),
