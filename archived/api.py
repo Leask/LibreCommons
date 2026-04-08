@@ -21,7 +21,7 @@ from google.genai import types
 from pydantic import BaseModel
 from pymediainfo import MediaInfo
 
-from lib.ytdlp import YouTubeDownloader
+from archived.ytdlp import YouTubeDownloader
 
 
 def extract_captions_to_srt(response_text, video_path=None):

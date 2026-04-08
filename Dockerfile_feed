@@ -34,8 +34,9 @@ COPY ./bin /app/bin
 COPY ./lib /app/lib
 COPY ./models /app/models
 COPY ./prompts /app/prompts
-COPY ./services /app/services
-COPY ./workflows /app/workflows
+COPY ./hamster /app/hamster
+COPY ./archived /app/archived
+COPY ./api /app/api
 COPY ./__main__.py /app/__main__.py
 COPY ./scripts/feed_worker.sh /app/entrypoint.sh
 

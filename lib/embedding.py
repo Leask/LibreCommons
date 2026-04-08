@@ -1,4 +1,4 @@
-from lib.config import DIMENSION
+from lib.env import DIMENSION
 from lib.utilitas import reshape_image
 from PIL import Image
 import numpy

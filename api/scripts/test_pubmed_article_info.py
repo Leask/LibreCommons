@@ -8,16 +8,18 @@ import json
 import sys
 
 from pathlib import Path
-from dotenv import load_dotenv
 
 API_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = API_ROOT.parent
-load_dotenv(dotenv_path=API_ROOT / ".env")
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from api.lib._pubmed import get_pubmed_article_info_by_id  # noqa: E402
+from lib.env import load_root_env  # noqa: E402
+
+load_root_env()
+
+from lib.retrieval.pubmed import get_pubmed_article_info_by_id  # noqa: E402
 from api.lib import clean  # noqa: E402
 
 async def main() -> None:

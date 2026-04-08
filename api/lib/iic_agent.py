@@ -21,22 +21,22 @@ from lib.retrieval.documents import (
     query_chunks_in_document as _query_chunks_in_document,
 )
 
-from ._arxiv import (
+from lib.retrieval.arxiv import (
     query_arxiv_tool,
     query_arxiv,
 )
 
-from ._pubmed import (
+from lib.retrieval.pubmed import (
     query_pubmed_tool,
     query_pubmed,
 )
 
-from ._policy_ca import (
+from lib.retrieval.policy_ca import (
     query_policy_ca,
     query_policy_ca_tool,
 )
 
-from .shared import (
+from lib.retrieval.shared import (
     MAX_RESULTS,
     MAX_AUTHORS_AND_ORGS,
     parse_request,

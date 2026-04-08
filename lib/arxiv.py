@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import asyncio
 import os
 import random
 import sys
@@ -12,8 +13,7 @@ from datetime import date, datetime
 from typing import Dict, List, Optional, Sequence, Tuple
 from xml.etree import ElementTree as ET
 
-from lib.config import GlobalConfig
-from lib.coordination import heartbeat
+from lib.env import GlobalConfig
 from lib.dataset import init
 from lib.gcs import download_file as download_gcs_file
 from lib.medpub import fetch_pdf, fetch_tar, fetch_txt
@@ -54,10 +54,10 @@ class ArxivPDFFetcher:
 
     # --- public API -----------------------------------------------------
 
-    def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, int]]:
-        self._prepare()
-        items = self._get_unprocessed()
-        probe_item = self._ensure_probe(items)
+    async def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, int]]:
+        await self._prepare()
+        items = await self._get_unprocessed()
+        probe_item = await self._ensure_probe(items)
         if not items:
             payload = {
                 'dataset': self.dataset_name,
@@ -94,24 +94,24 @@ class ArxivPDFFetcher:
             stats.errors,
         )
         if sleep:
-            time.sleep(self.sleep_seconds)
+            await asyncio.sleep(self.sleep_seconds)
         return payload
 
-    def run_until_idle(self) -> None:
+    async def run_until_idle(self) -> None:
         while True:
-            stats = self.run_cycle()
+            stats = await self.run_cycle()
             if stats is None:
                 break
 
     # --- internals ------------------------------------------------------
 
-    def _prepare(self) -> None:
+    async def _prepare(self) -> None:
         if self._prepared:
             return
-        self._ds = init(self.dataset_name)
+        self._ds = await init(self.dataset_name)
         self._prepared = True
 
-    def _get_unprocessed(self) -> List[dict]:
+    async def _get_unprocessed(self) -> List[dict]:
         # worker_count, worker_order, _ = heartbeat(self._heartbeat_key)
         worker_count, worker_order, _ = 1, 0, None
         where_clauses = ['origin_storage_id is NULL']
@@ -124,7 +124,7 @@ class ArxivPDFFetcher:
             f" WHERE {' AND '.join(where_clauses)}"
             ' ORDER BY id ASC LIMIT %s'
         )
-        rows = self._ds.query(query, tuple(params + [self.batch_size]))
+        rows = await self._ds.query(query, tuple(params + [self.batch_size]))
         cleaned: List[dict] = []
         for row in rows:
             data = row.copy()
@@ -134,10 +134,10 @@ class ArxivPDFFetcher:
             cleaned.append(data)
         return cleaned
 
-    def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
+    async def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
         if not GlobalConfig.DRYRUN:
             return None
-        probe = random.choice(items) if items else self._sample_probe_item()
+        probe = random.choice(items) if items else await self._sample_probe_item()
         if probe and probe not in items:
             items.append(probe)
         if probe:
@@ -162,7 +162,7 @@ class ArxivPDFFetcher:
             print("[Dryrun] ⚠️ Unable to select ArXiv probe candidate (no records available).")
         return probe
 
-    def _sample_probe_item(self) -> Optional[dict]:
+    async def _sample_probe_item(self) -> Optional[dict]:
         if not self._ds:
             return None
         table = self._ds.get_table_name()
@@ -174,7 +174,7 @@ class ArxivPDFFetcher:
         ]
         rows: List[dict] = []
         for sql in queries:
-            rows = self._ds.query(sql)
+            rows = await self._ds.query(sql)
             if rows:
                 break
         if not rows:
@@ -195,7 +195,7 @@ class ArxivPDFFetcher:
             )
         return data
 
-    def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> FetchStats:
+    async def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> FetchStats:
         processed = 0
         downloaded = 0
         skipped = 0
@@ -211,7 +211,7 @@ class ArxivPDFFetcher:
                 if not GlobalConfig.DRYRUN:
                     print(f'✨ Processing item: {snapshot}')
                 try:
-                    self._process_single(
+                    await self._process_single(
                         meta,
                         tmpdir,
                         dryrun_probe=GlobalConfig.DRYRUN and probe_item is not None and meta is probe_item,
@@ -222,15 +222,15 @@ class ArxivPDFFetcher:
                     print(f'❌ Error handling {snapshot}: {message}')
                     if message == ERR_NO_CANDIDATE:
                         skipped += 1
-                        self._mark_origin_empty(meta)
+                        await self._mark_origin_empty(meta)
                         continue
                     errors += 1
-                    self._mark_origin_empty(meta)
+                    await self._mark_origin_empty(meta)
                     raise
 
         return FetchStats(processed, downloaded, skipped, errors)
 
-    def _process_single(self, meta: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
+    async def _process_single(self, meta: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
         if GlobalConfig.DRYRUN:
             s3_key = self._ds.get_s3_key(meta)
             self._record_operation(
@@ -255,15 +255,17 @@ class ArxivPDFFetcher:
         for version in versions:
             gcs_url = self._build_gcs_url(meta['paper_id'], version)
             try:
-                download_gcs_file(gcs_url, filename)
+                await asyncio.to_thread(download_gcs_file, gcs_url, filename)
                 self._assert_pdf(filename)
                 if not GlobalConfig.DRYRUN:
                     print(f'✅ Success: {gcs_url} => {filename}')
-                origin_storage_id = upload_file(filename, s3_key)
+                origin_storage_id = await asyncio.to_thread(
+                    upload_file, filename, s3_key
+                )
                 if not GlobalConfig.DRYRUN:
                     print(f'✅ Uploaded to S3: {origin_storage_id}')
                 meta['origin_storage_id'] = origin_storage_id
-                self._update_origin(meta)
+                await self._update_origin(meta)
                 return
             except Exception as exc:
                 if not GlobalConfig.DRYRUN:
@@ -278,15 +280,17 @@ class ArxivPDFFetcher:
             if not candidate:
                 continue
             try:
-                download(candidate, filename)
+                await asyncio.to_thread(download, candidate, filename)
                 self._assert_pdf(filename)
                 if not GlobalConfig.DRYRUN:
                     print(f'✅ Success: {candidate} => {filename}')
-                origin_storage_id = upload_file(filename, s3_key)
+                origin_storage_id = await asyncio.to_thread(
+                    upload_file, filename, s3_key
+                )
                 if not GlobalConfig.DRYRUN:
                     print(f'✅ Uploaded to S3: {origin_storage_id}')
                 meta['origin_storage_id'] = origin_storage_id
-                self._update_origin(meta)
+                await self._update_origin(meta)
                 return
             except Exception as exc:
                 if not GlobalConfig.DRYRUN:
@@ -294,21 +298,21 @@ class ArxivPDFFetcher:
 
         raise RuntimeError(ERR_NO_CANDIDATE)
 
-    def _update_origin(self, meta: dict) -> None:
+    async def _update_origin(self, meta: dict) -> None:
         if GlobalConfig.DRYRUN:
             self._record_operation('update_origin', meta)
             return
-        self._ds.update_by_id(meta['id'], {
+        await self._ds.update_by_id(meta['id'], {
             'origin_storage_id': meta['origin_storage_id'],
         })
         if not GlobalConfig.DRYRUN:
             print(f'🔥 Inserted meta: {self._ds.snapshot(meta)}')
 
-    def _mark_origin_empty(self, meta: dict) -> None:
+    async def _mark_origin_empty(self, meta: dict) -> None:
         if GlobalConfig.DRYRUN:
             self._record_operation('mark_origin_empty', meta)
             return
-        self._ds.update_by_id(meta['id'], {'origin_storage_id': ''})
+        await self._ds.update_by_id(meta['id'], {'origin_storage_id': ''})
 
     def _normalized_versions(self, versions: List[str]) -> List[str]:
         normalized: List[str] = []
@@ -450,25 +454,24 @@ class DatasetFetchWorkflow:
         self.ds = None
         self.buffer: List[dict] = []
 
-    def _init_dataset(self) -> None:
+    async def _init_dataset(self) -> None:
         if self.dataset_name == 'arxiv':
             return
         try:
-            self.ds = init(self.dataset_name)
+            self.ds = await init(self.dataset_name)
         except Exception as exc:
             print(
                 f"❌ Unable to init src-dataset: {self.dataset_name}. Error: {exc}")
             sys.exit(1)
 
-    def get_unprocessed(self) -> List[dict]:
-        worker_count, worker_order, _ = heartbeat(
-            f'{WORKER}-{self.dataset_name}')
+    async def get_unprocessed(self) -> List[dict]:
+        worker_count, worker_order = 1, 0
         where_conditions = ['origin_storage_id is NULL']
         params: List[int] = []
         if worker_count > 1:
             where_conditions.append('id %% %s = %s')
             params.extend([worker_count, worker_order])
-        resp = self.ds.query(
+        resp = await self.ds.query(
             f"SELECT * FROM {self.ds.get_table_name()} WHERE {' AND '.join(where_conditions)} "
             'ORDER BY id ASC LIMIT %s',
             tuple(params + [self.batch_size]),
@@ -482,20 +485,20 @@ class DatasetFetchWorkflow:
             results.append(new_item)
         return results
 
-    def trigger(self, force: bool = False) -> None:
+    async def trigger(self, force: bool = False) -> None:
         if force or len(self.buffer) >= self.batch_size:
             if GlobalConfig.DRYRUN:
                 print(f"Dryrun: {self.buffer}")
             else:
-                self.download_data({'meta_items': self.buffer})
+                await self.download_data({'meta_items': self.buffer})
             self.buffer = []
 
     @staticmethod
-    def sleep(seconds: int = 1) -> None:
+    async def sleep(seconds: int = 1) -> None:
         print(f'⏰ Sleeping for {seconds} second(s) to avoid rate limit...')
-        time.sleep(seconds)
+        await asyncio.sleep(seconds)
 
-    def download_data(self, args) -> dict:
+    async def download_data(self, args) -> dict:
         meta_items = args['meta_items'] if isinstance(
             args['meta_items'], list) else [args['meta_items']]
         task_hash = sha256(json_dumps(meta_items))
@@ -514,16 +517,18 @@ class DatasetFetchWorkflow:
             filename = os.path.join(
                 temp_path.name, f"{sha256(meta['url'])}.{suffix}")
             try:
-                self.sleep(1)
-                download(meta['url'], filename)
+                await self.sleep(1)
+                await asyncio.to_thread(download, meta['url'], filename)
                 print(f"✅ Downloaded {meta['url']} to: {filename}")
-                meta['origin_storage_id'] = upload_file(filename, s3_key)
+                meta['origin_storage_id'] = await asyncio.to_thread(
+                    upload_file, filename, s3_key
+                )
                 print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
             except Exception as exc:
                 print(f'❌ Error handling {snapshot}: {exc}')
                 print(meta)
                 sys.exit(1)
-            self.ds.update_by_id(meta['id'], {
+            await self.ds.update_by_id(meta['id'], {
                 'origin_storage_id': meta['origin_storage_id'],
             })
             print(f'🔥 Inserted meta: {snapshot}')
@@ -531,34 +536,34 @@ class DatasetFetchWorkflow:
         print('👌 Done!')
         return {'meta_items': results}
 
-    def run(self, file_path: Optional[str] = None, source: Optional[str] = None) -> None:
+    async def run(self, file_path: Optional[str] = None, source: Optional[str] = None) -> None:
         if self.dataset_name == 'arxiv':
             fetcher = ArxivPDFFetcher(batch_size=self.batch_size)
-            fetcher.run_until_idle()
+            await fetcher.run_until_idle()
             print('All Done!')
             return
 
-        self._init_dataset()
+        await self._init_dataset()
 
         if self.dataset_name == 'medpub':
             assert file_path is not None, "Raw data path is required"
             match source:
                 case 'txt_comm':
-                    return fetch_txt(self.ds, file_path, 'comm')
+                    return await fetch_txt(self.ds, file_path, 'comm')
                 case 'txt_noncomm':
-                    return fetch_txt(self.ds, file_path, 'noncomm')
+                    return await fetch_txt(self.ds, file_path, 'noncomm')
                 case 'txt_timebound':
-                    return fetch_txt(self.ds, file_path, 'timebound')
+                    return await fetch_txt(self.ds, file_path, 'timebound')
                 case 'txt_manuscript':
-                    return fetch_txt(self.ds, file_path, 'manuscript')
+                    return await fetch_txt(self.ds, file_path, 'manuscript')
                 case 'pdf':
-                    return fetch_pdf(self.ds, file_path)
+                    return await fetch_pdf(self.ds, file_path)
                 case 'tar':
-                    return fetch_tar(self.ds, file_path)
+                    return await fetch_tar(self.ds, file_path)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
 
-        meta_items = self.get_unprocessed()
+        meta_items = await self.get_unprocessed()
         record_index = 0
         while len(meta_items) > 0:
             for meta in meta_items:
@@ -567,15 +572,15 @@ class DatasetFetchWorkflow:
                 print(
                     f"Processing row {record_index} - {meta['id']}: {meta_snapshot}")
                 self.buffer.append(meta)
-                self.trigger()
-            meta_items = self.get_unprocessed()
-        self.trigger(force=True)
+                await self.trigger()
+            meta_items = await self.get_unprocessed()
+        await self.trigger(force=True)
         print('All Done!')
 
 
 def run_fetch_workflow(dataset_name: str, file_path: Optional[str] = None, source: Optional[str] = None, batch_size: int = BATCH_SIZE):
     workflow = DatasetFetchWorkflow(dataset_name, batch_size=batch_size)
-    return workflow.run(file_path=file_path, source=source)
+    return asyncio.run(workflow.run(file_path=file_path, source=source))
 
 # ---------------------------------------------------------------------------
 # ArXiv OAI harvesting
@@ -735,11 +740,11 @@ def normalize_authors(authors: List[str]) -> List[str]:
     return [name for name in normalized if name]
 
 
-def fetch_existing_ids(ds, paper_ids: Sequence[str]) -> set:
+async def fetch_existing_ids(ds, paper_ids: Sequence[str]) -> set:
     if not paper_ids:
         return set()
     placeholders = ', '.join(['%s'] * len(paper_ids))
-    rows = ds.query(
+    rows = await ds.query(
         f'SELECT paper_id FROM {ds.get_table_name()} WHERE paper_id IN ({placeholders})',
         tuple(paper_ids),
     )
@@ -878,7 +883,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 return records, token_text
         return records, None
 
-    def persist_records(
+    async def persist_records(
         self,
         ds,
         records: List[ArxivRecord],
@@ -887,7 +892,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         if not records:
             return 0, 0
         paper_ids = [record.paper_id for record in records]
-        existing = fetch_existing_ids(ds, paper_ids)
+        existing = await fetch_existing_ids(ds, paper_ids)
         inserted = 0
         skipped = 0
         for record in records:
@@ -909,7 +914,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                     'payload': payload,
                 })
             else:
-                ds.insert(payload, deplicate_ignore=['paper_id'])
+                await ds.insert(payload, deplicate_ignore=['paper_id'])
             inserted += 1
             existing.add(record.paper_id)
         return inserted, skipped

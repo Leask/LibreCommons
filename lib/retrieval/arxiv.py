@@ -12,7 +12,7 @@ from .bm25_backend import (
     BM25_QUERY_STEM_ENGLISH,
 )
 from .db import SUB_QUERY_COUNT, execute_query_async
-from .models import ocr_and_pack, check_markdown_cache
+from lib.llm import ocr_and_pack, check_markdown_cache
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -1296,8 +1296,9 @@ Example 2:
 
 
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-    load_dotenv()
+    from lib.env import load_root_env
+
+    load_root_env()
     # asyncio.run(query_arxiv_tool("CUDA", organizations=["NVIDIA"]))
     asyncio.run(get_arxiv_markdown_content(
         'arxiv:hash:19f6f9b02834a78c8ef0af5422105d9fc8ae0e9b0bc45d5fdf3a6729ee1aca41'))

@@ -1,15 +1,17 @@
+import asyncio
+
 from hamster.preprocess import DatasetConfig, PreprocessWorker
 
 
 def test_preprocess_worker_marks_success_and_failure():
     executed = []
 
-    def fake_query(sql, params):
+    async def fake_query(sql, params):
         assert 'WHERE stage = 0' in sql
         assert params == (100,)
         return [{'id': 1}, {'id': 2}]
 
-    def fake_execute(sql, params):
+    async def fake_execute(sql, params):
         executed.append((sql, params))
 
     async def fake_process(document_id):
@@ -29,7 +31,7 @@ def test_preprocess_worker_marks_success_and_failure():
         execute_fn=fake_execute,
     )
 
-    result = worker.run_cycle(sleep=False)
+    result = asyncio.run(worker.run_cycle(sleep=False))
 
     assert result == {
         'dataset': 'arxiv',
@@ -55,5 +57,20 @@ def test_preprocess_worker_returns_none_when_no_work():
         query_fn=lambda sql, params: [],
         execute_fn=lambda sql, params: None,
     )
+    async def _noop(document_id):
+        return None
 
-    assert worker.run_cycle(sleep=False) is None
+    worker.process_document = _noop
+    worker.query_fn = lambda sql, params: []
+    worker.execute_fn = lambda sql, params: None
+
+    async def _empty_query(sql, params):
+        return []
+
+    async def _empty_execute(sql, params):
+        return None
+
+    worker.query_fn = _empty_query
+    worker.execute_fn = _empty_execute
+
+    assert asyncio.run(worker.run_cycle(sleep=False)) is None

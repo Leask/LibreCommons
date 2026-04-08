@@ -10,6 +10,7 @@ import httpx
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
+from lib.env import load_root_env
 from api.auth.gemini import current_gemini_token
 from google import genai
 from google.genai import errors as genai_errors
@@ -20,6 +21,8 @@ from .session import (
     get_chat_history_async,
     get_or_create_session_async,
 )
+
+load_root_env()
 
 MODEL_GEMINI = os.environ.get('MODEL_GEMINI', 'gemini-3-flash-preview')
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
@@ -640,9 +643,9 @@ async def send(
 
 
 async def _demo() -> None:
-    from dotenv import load_dotenv
+    from lib.env import load_root_env
 
-    load_dotenv()
+    load_root_env()
     register_tool(tool_test)
 
     session_id = os.getenv('TEST_SESSION_ID') or str(uuid.uuid4())

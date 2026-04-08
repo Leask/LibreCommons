@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from curses.ascii import EOT
 from datetime import datetime
 from lib import logger
-from lib.psql import query, batch_insert
+from lib.db import batch_insert, query
 from psycopg.types.json import Jsonb
 from tqdm import tqdm
 from typing import List, Dict, Any

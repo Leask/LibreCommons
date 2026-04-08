@@ -6,8 +6,8 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from api.lib.db import execute_query_async
-from api.lib.policy_ca_config import policy_ca_table
+from lib.retrieval.db import execute_query_async
+from lib.retrieval.policy_ca_config import policy_ca_table
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000

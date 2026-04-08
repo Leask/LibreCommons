@@ -1,14 +1,15 @@
+import asyncio
+
 from lib.dataset import init
 from lib.embedding import normalize
-from lib.psql import batch_insert
+from lib.db import batch_insert
 
-ds = init('pd12m')
 last_id = 0
 BATCH_SIZE = 1000
 
 
-def get_unprocessed():
-    return ds.query(
+async def get_unprocessed(ds):
+    return await ds.query(
         f"SELECT id, vector FROM {ds.get_table_name()}"
         + ' WHERE id > %s AND vector IS NOT NULL AND vector_2 IS NULL'
         + ' ORDER BY id ASC LIMIT %s',
@@ -16,9 +17,10 @@ def get_unprocessed():
     )
 
 
-def run():
+async def run():
     global last_id
-    items = get_unprocessed()
+    ds = await init('pd12m')
+    items = await get_unprocessed(ds)
     # print(items)
     while len(items) > 0:
         print(f"⚙️ Processing rows from {items[0]['id']} to {items[-1]['id']}")
@@ -28,14 +30,14 @@ def run():
             data.append((vector_2[i], items[i]['id']))
             # ds.update_by_id(items[i]['id'], {'vector_2': vector_2[i]})
         # print('✏️ Updating database...')
-        batch_insert(
+        await batch_insert(
             f"UPDATE {ds.get_table_name()} SET vector_2 = %s WHERE id = %s",
             data
         )
         last_id = items[-1]['id']
         # print(f"✅ Done.")
-        items = get_unprocessed()
+        items = await get_unprocessed(ds)
 
 
 if __name__ == '__main__':
-    run()
+    asyncio.run(run())

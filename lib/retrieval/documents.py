@@ -3,7 +3,7 @@ import random
 import re
 from typing import List, Optional
 
-from lib.documents.chunking import chunk
+from lib.documents import chunk
 from lib.retrieval.arxiv import (
     get_arxiv_knowledge_cutoff_date,
     get_arxiv_markdown_content,

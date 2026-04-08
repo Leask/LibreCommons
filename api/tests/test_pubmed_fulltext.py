@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
-from api.lib._pubmed import (
+from lib.retrieval.pubmed import (
     fetch_pmc_pdf_url,
     fetch_pmc_xml,
     get_pubmed_markdown_content,

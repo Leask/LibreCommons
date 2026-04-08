@@ -12,18 +12,21 @@ import math
 # Add project root to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from dotenv import load_dotenv
-env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env')
-load_dotenv(env_path)
+from lib.env import load_root_env
 
-# Import lib modules after sys.path update and dotenv load
-import api.lib.shared
+load_root_env()
+
+import lib.retrieval.shared as retrieval_shared
+
 # Force set TEI_API from env
-lib.shared.TEI_API = os.getenv("TEI_API", "http://192.168.1.204:8084")
-print(f"DEBUG: TEI_API set to {lib.shared.TEI_API}")
+retrieval_shared.TEI_API = os.getenv(
+    'TEI_API',
+    'http://192.168.1.204:8084',
+)
+print(f'DEBUG: TEI_API set to {retrieval_shared.TEI_API}')
 
-from api.lib.shared import text_encode
-from api.lib.db import execute_query_async
+from lib.retrieval.shared import text_encode
+from lib.retrieval.db import execute_query_async
 
 
 async def main():

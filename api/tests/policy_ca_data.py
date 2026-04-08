@@ -13,9 +13,9 @@ os.environ.setdefault(
     'sage_us_ca_candidate_20260401_normalized',
 )
 
-from api.lib.db import execute_query_async
-from api.lib.policy_ca_config import policy_ca_table
-from api.lib.shared import DEFAULT_EMBEDDING_MODEL
+from lib.retrieval.db import execute_query_async
+from lib.retrieval.policy_ca_config import policy_ca_table
+from lib.retrieval.shared import DEFAULT_EMBEDDING_MODEL
 
 
 async def _get_policy_ca_sample_async() -> dict:

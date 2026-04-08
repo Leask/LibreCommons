@@ -1,8 +1,9 @@
 FROM python:3.14-slim
 
 WORKDIR /app
+ENV PYTHONPATH=/app
 
-COPY requirements.txt ./
+COPY api/requirements.txt ./requirements.txt
 
 RUN apt-get update && apt-get install -y \
     build-essential \
@@ -13,6 +14,9 @@ RUN apt-get update && apt-get install -y \
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY api /app/api
+COPY lib /app/lib
+COPY prompts /app/prompts
+COPY models /app/models
 
-CMD ["python", "server.py"]
+CMD ["python", "-m", "api.server"]

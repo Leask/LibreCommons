@@ -1,3 +1,5 @@
+import asyncio
+
 # Note:
 # This module is used to query the arxiv dataset.
 # The dataset is stored in the following files:
@@ -10,9 +12,6 @@ from lib.dataset import init
 SUB_QUERY_COUNT = 10
 MAX_DISTANCE = 2
 MAX_SCORE = 50
-
-ds_arxiv = init('arxiv')
-ds_section_text = init('arxiv_sections')
 
 BM25_CANDIDATE_MULTIPLIER = 5
 ARXIV_TITLE_BM25_INDEX = 'public.ts_arxiv_title_index_bm25'
@@ -34,10 +33,10 @@ def build_bm25_query(keyword):
 def bm25_candidate_k(final_k):
     return max(final_k, final_k * BM25_CANDIDATE_MULTIPLIER)
 
-def query_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
+async def query_by_vector(ds_arxiv, vectors, offset=0, limit=SUB_QUERY_COUNT):
     res = {}
     for vector in vectors:
-        res_query = ds_arxiv.query(
+        res_query = await ds_arxiv.query(
             f"""SELECT id, (vector <=> %s) as distance,
             ((2 - (vector <=> %s)) / 2) as similarity
             FROM {ds_arxiv.get_table_name()}
@@ -50,13 +49,15 @@ def query_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
             res[row['id']] = {**row, 'score': fusion_sort_key(row)}
     return res
 
-def query_abstract_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
+async def query_abstract_by_bm25(
+    ds_arxiv, keywords, offset=0, limit=SUB_QUERY_COUNT
+):
     res = {}
     for keyword in keywords:
         query_text = build_bm25_query(keyword)
         if not query_text:
             continue
-        res_query = ds_arxiv.query(
+        res_query = await ds_arxiv.query(
             f"""WITH title_hits AS (
             SELECT h.ctid, h.score
             FROM psql_bm25s_query_hits(
@@ -95,13 +96,15 @@ def query_abstract_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
             res[row['id']] = {**row, 'score': fusion_sort_key(row)}
     return res
 
-def query_section_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
+async def query_section_by_bm25(
+    ds_section_text, keywords, offset=0, limit=SUB_QUERY_COUNT
+):
     res = {}
     for keyword in keywords:
         query_text = build_bm25_query(keyword)
         if not query_text:
             continue
-        res_query = ds_section_text.query(
+        res_query = await ds_section_text.query(
             f"""WITH bm25_hits AS (
             SELECT h.ctid, h.score
             FROM psql_bm25s_query_hits(
@@ -130,12 +133,13 @@ def fusion_sort_key(result):
     score = vector_weight * normalized_distance + bm25_weight * normalized_score
     return score
 
-def query(topic):
-    topic = 'omputer graphic'
+async def query_async(topic):
     keywords = topic.split(' ')
     embed_topic = encode_text([topic], query=True)
     vectors = ['[' + ','.join(map(str, x)) + ']' for x in embed_topic]
-    res_abstract = query_by_vector(vectors)
+    ds_arxiv = await init('arxiv')
+    ds_section_text = await init('arxiv_sections')
+    res_abstract = await query_by_vector(ds_arxiv, vectors)
     result_dict = {}
     for rs in [res_abstract]:
         for key in rs:
@@ -145,8 +149,8 @@ def query(topic):
                 result_dict[key]['distance'] = min(result_dict[key].get('distance', MAX_DISTANCE), rs[key]['distance'])
                 result_dict[key]['similarity'] = max(result_dict[key].get('similarity', 0), rs[key]['similarity'])
                 result_dict[key]['score'] = max(result_dict[key].get('score', 0), rs[key]['score'])
-    res_abstract = query_abstract_by_bm25(keywords)
-    res_section = query_section_by_bm25(keywords)
+    res_abstract = await query_abstract_by_bm25(ds_arxiv, keywords)
+    res_section = await query_section_by_bm25(ds_section_text, keywords)
     for rs in [res_abstract, res_section]:
         for key in rs:
             if key not in result_dict:
@@ -157,6 +161,10 @@ def query(topic):
     result_list = sorted(result_dict.values(), key=lambda x: x['score'], reverse=True)
     print(result_list)
     return result_list
+
+
+def query(topic):
+    return asyncio.run(query_async(topic))
 
 __all__ = [
     "query",

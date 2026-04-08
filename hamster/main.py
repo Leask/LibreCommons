@@ -1,4 +1,5 @@
 import logging
+import asyncio
 from typing import List, Optional
 
 from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
@@ -47,15 +48,18 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
 
 def run(name: Optional[str], page_size: int = 0) -> None:
-    del page_size
-    tasks = build_pipeline(name)
-    dataset_names = select_datasets(name)
-    logger.info(
-        'Starting hamster scheduler for datasets: %s',
-        ', '.join(dataset_names),
-    )
-    scheduler = HamsterScheduler(tasks)
-    scheduler.run_forever()
+    async def _run() -> None:
+        del page_size
+        tasks = build_pipeline(name)
+        dataset_names = select_datasets(name)
+        logger.info(
+            'Starting hamster scheduler for datasets: %s',
+            ', '.join(dataset_names),
+        )
+        scheduler = HamsterScheduler(tasks)
+        await scheduler.run_forever()
+
+    asyncio.run(_run())
 
 
 build_workers = build_pipeline

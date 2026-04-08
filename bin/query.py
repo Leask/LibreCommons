@@ -1,3 +1,5 @@
+import asyncio
+
 from lib.gemini import generate
 from lib.text import encode as encode_text
 from lib.embedding import encode_text as encode_text_sig
@@ -42,9 +44,9 @@ def fusion_sort_key(result):
     return fusion_score
 
 
-def query(topic):
-    ds = init('wikipedia_en_embed')
-    di = init('pd12m')
+async def query_async(topic):
+    ds = await init('wikipedia_en_embed')
+    di = await init('pd12m')
     # Generate embedding phrases and searching keywords
     print(">>> Question: ", topic)
     print("> Generating embedding phrases and searching keywords...")
@@ -63,7 +65,7 @@ def query(topic):
     for e in eb_resp:
         formatted_vector = '[' + ','.join(map(str, e)) + ']'
         start = time.time()
-        e_res.append(ds.query(
+        e_res.append(await ds.query(
             f"""SELECT id, title, url, snapshot, source_id, chunk_index, chunk_text,
             (vector <=> %s) as distance,
             ((2 - (vector <=> %s)) / 2) as similarity
@@ -92,7 +94,7 @@ def query(topic):
         if not query_text:
             continue
         start = time.time()
-        b_res.append(ds.query(
+        b_res.append(await ds.query(
             f"""WITH bm25_hits AS (
             SELECT h.ctid, h.score
             FROM psql_bm25s_query_hits(
@@ -233,7 +235,7 @@ def query(topic):
         distance_factor = 1.0
         for ir in vs:
             start = time.time()
-            sub_res = di.query(
+            sub_res = await di.query(
                 f"""SELECT id, url, caption, processed_storage_id, aspect_ratio, exif, meta, source,
                 (vector <-> %s) as distance,
                 ((2 - (vector <-> %s)) / 2) as similarity
@@ -261,6 +263,10 @@ def query(topic):
         print(x['url'], x['distance'], x['similarity'])
 
     return [m_res, is_res]
+
+
+def query(topic):
+    return asyncio.run(query_async(topic))
 
     # Using LLM to verify the results
     # print("> Using LLM to verify the results...")
@@ -301,7 +307,12 @@ def query(topic):
 
 
 if __name__ == "__main__":
-    query("I want to know information about documentaries related to World War II.")
+    asyncio.run(
+        query_async(
+            'I want to know information about documentaries related to '
+            'World War II.'
+        )
+    )
 
 __all__ = [
     "query",

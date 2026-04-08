@@ -1,8 +1,8 @@
 from datetime import datetime
 from typing import Optional, Dict, Any
 
-from .db import execute_query_async
-from .shared import is_valid_uuid
+from lib.retrieval.db import execute_query_async
+from lib.retrieval.shared import is_valid_uuid
 
 
 class Session:

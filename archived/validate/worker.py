@@ -1,5 +1,5 @@
-from lib.config import GlobalConfig
-from lib.coordination import heartbeat
+from lib.env import GlobalConfig
+from archived.coordination import heartbeat
 from lib.dataset import init
 from lib.gcs import download_file as download_gcs_file
 from lib.s3 import exists, upload_file, download_file as download_s3_file

@@ -1,4 +1,4 @@
-from lib.caption import MODEL_NAME, Caption_video_api_segment
+from archived.caption import MODEL_NAME, Caption_video_api_segment
 from lib.dataset import init
 from lib.hatchet import (
     SCHEDULE_TIMEOUT,

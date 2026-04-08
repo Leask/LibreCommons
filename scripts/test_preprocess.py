@@ -6,15 +6,8 @@ import argparse
 # Ensure imports from root are possible
 root = os.getcwd()
 sys.path.append(root)
-# Ensure imports from api are possible (for auth)
-api_path = os.path.join(root, 'services', 'api')
-sys.path.append(api_path)
 
-# Hack to merge lib packages
-import lib
-lib.__path__.append(os.path.join(api_path, 'lib'))
-
-from workflows.preprocess.preprocess import get_document_ready
+from hamster.postprocess import get_document_ready
 
 async def main():
     parser = argparse.ArgumentParser(description="Test preprocess get_document_ready")
@@ -26,9 +19,10 @@ async def main():
     document_id = args.document_id
     dry_run = not args.execute
 
-    from lib.psql import execute
+    from lib.db import query
     try:
-        db_name = execute("SELECT current_database()").fetchone()[0]
+        rows = await query('SELECT current_database() AS db_name')
+        db_name = rows[0]['db_name']
         print(f"Connected to database: {db_name}")
     except Exception as e:
         print(f"Failed to get DB name: {e}")

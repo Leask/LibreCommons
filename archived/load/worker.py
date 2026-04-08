@@ -1,10 +1,10 @@
 # from huggingface_hub import paper_info
 from .medpub import load as load_medpub
 from .wikipedia import load as load_wikipedia
-from lib.config import GlobalConfig
+from lib.env import GlobalConfig
 from lib.dataset import init
 from lib.meta import parse_jsonl, parse_dict_parquet, parse_wiki_featured, parse_tube_parquet
-from lib.psql import batch_insert, enrich_data
+from lib.db import batch_insert, enrich_data
 import os
 import time
 

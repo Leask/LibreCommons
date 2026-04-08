@@ -1,3 +1,5 @@
+import asyncio
+
 from hamster.reporting import select_datasets
 from hamster.service import HamsterService
 from hamster.worker import build_workers
@@ -7,7 +9,7 @@ class _FakeCycleWorker:
     def __init__(self, *results):
         self.results = list(results)
 
-    def run_cycle(self, sleep=False):
+    async def run_cycle(self, sleep=False):
         assert sleep is False
         if self.results:
             return self.results.pop(0)
@@ -35,7 +37,7 @@ def test_service_collects_non_empty_cycle_results(monkeypatch):
         idle_sleep_seconds=0,
     )
 
-    results = service.run_cycle()
+    results = asyncio.run(service.run_cycle())
 
     assert [result['dataset'] for _, result in results] == ['arxiv', 'pubmed']
 

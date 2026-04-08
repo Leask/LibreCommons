@@ -1,10 +1,9 @@
 import asyncio
 import logging
-import time
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-from lib.psql import execute, query
+from lib.db import execute, query
 
 
 logger = logging.getLogger(__name__)
@@ -52,32 +51,32 @@ class PreprocessWorker:
         self.execute_fn = execute_fn
         self.dataset_name = config.name
 
-    def get_unprocessed(self) -> List[dict]:
+    async def get_unprocessed(self) -> List[dict]:
         sql = (
             f'SELECT {self.config.pk_field} as id FROM {self.config.table_name} '
             'WHERE stage = 0 '
             f'ORDER BY {self.config.pk_field} DESC LIMIT %s'
         )
-        return self.query_fn(sql, (self.batch_size,))
+        return await self.query_fn(sql, (self.batch_size,))
 
-    def mark_success(self, pk_val: Any) -> None:
-        self.execute_fn(
+    async def mark_success(self, pk_val: Any) -> None:
+        await self.execute_fn(
             f'UPDATE {self.config.table_name} SET stage = 1 '
             f'WHERE {self.config.pk_field} = %s',
             (pk_val,),
         )
 
-    def mark_failure(self, pk_val: Any) -> None:
-        self.execute_fn(
+    async def mark_failure(self, pk_val: Any) -> None:
+        await self.execute_fn(
             f'UPDATE {self.config.table_name} SET stage = -1 '
             f'WHERE {self.config.pk_field} = %s',
             (pk_val,),
         )
 
-    def process_item(self, pk_val: Any) -> None:
+    async def process_item(self, pk_val: Any) -> None:
         document_id = f'{self.config.id_prefix}:{pk_val}'
         processor = self.process_document or self.default_process_document
-        asyncio.run(processor(document_id))
+        await processor(document_id)
 
     @staticmethod
     async def default_process_document(document_id: str) -> Any:
@@ -85,8 +84,8 @@ class PreprocessWorker:
 
         return await get_document_ready(document_id)
 
-    def run_cycle(self, sleep: bool = True) -> Optional[Dict[str, Any]]:
-        items = self.get_unprocessed()
+    async def run_cycle(self, sleep: bool = True) -> Optional[Dict[str, Any]]:
+        items = await self.get_unprocessed()
         if not items:
             return None
 
@@ -96,8 +95,8 @@ class PreprocessWorker:
             stats['processed'] += 1
             pk_val = item['id']
             try:
-                self.process_item(pk_val)
-                self.mark_success(pk_val)
+                await self.process_item(pk_val)
+                await self.mark_success(pk_val)
                 stats['success'] += 1
                 logger.info(
                     'Successfully processed %s:%s',
@@ -112,10 +111,10 @@ class PreprocessWorker:
                     exc,
                     exc_info=True,
                 )
-                self.mark_failure(pk_val)
+                await self.mark_failure(pk_val)
                 stats['errors'] += 1
             if sleep:
-                time.sleep(self.sleep_seconds)
+                await asyncio.sleep(self.sleep_seconds)
 
         logger.info('Cycle finished (%s): %s', self.config.name, stats)
         return {
@@ -131,25 +130,28 @@ def build_default_preprocessors() -> List[PreprocessWorker]:
 
 
 def run() -> None:
-    workers = build_default_preprocessors()
-    logger.info(
-        'Starting PreprocessWorkers for: %s',
-        [worker.config.name for worker in workers],
-    )
-    while True:
-        any_work = False
-        for worker in workers:
-            try:
-                result = worker.run_cycle(sleep=False)
-                if result:
-                    any_work = True
-            except Exception as exc:
-                logger.error(
-                    'Critical error in worker loop for %s: %s',
-                    worker.config.name,
-                    exc,
-                    exc_info=True,
-                )
-                time.sleep(1)
-        if not any_work:
-            time.sleep(1)
+    async def _run() -> None:
+        workers = build_default_preprocessors()
+        logger.info(
+            'Starting PreprocessWorkers for: %s',
+            [worker.config.name for worker in workers],
+        )
+        while True:
+            any_work = False
+            for worker in workers:
+                try:
+                    result = await worker.run_cycle(sleep=False)
+                    if result:
+                        any_work = True
+                except Exception as exc:
+                    logger.error(
+                        'Critical error in worker loop for %s: %s',
+                        worker.config.name,
+                        exc,
+                        exc_info=True,
+                    )
+                    await asyncio.sleep(1)
+            if not any_work:
+                await asyncio.sleep(1)
+
+    asyncio.run(_run())

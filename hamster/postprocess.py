@@ -6,8 +6,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     3. Build a single paper-level embedding.
     4. Persist section text and the unified embedding.
     """
-    from lib.psql import execute
-    from lib.documents.extraction import extract_key_sections
+    from lib.db import execute
+    from lib.documents import extract_key_sections
     from lib.retrieval.documents import (
         fetch_markdown_by_id_for_analysis,
         get_chunks_ready,
@@ -107,8 +107,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             )
             print(f"  SQL Sections: {sql_upsert_sections.strip()} params len={(len(introduction),)}")
         else:
-            execute(sql_upsert_main, (introduction, paper_vector, doc_pk))
-            execute(sql_upsert_sections, (doc_pk, introduction))
+            await execute(sql_upsert_main, (introduction, paper_vector, doc_pk))
+            await execute(sql_upsert_sections, (doc_pk, introduction))
             print(f"Upserted paper vector for {document_id}")
 
     elif source == 'pubmed':
@@ -163,7 +163,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             if dry_run:
                  print(f"  SQL Abstract Embed: {sql_upsert_abstract_embed.strip()} vector len={len(abstract_vector)}")
             else:
-                execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
+                await execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
                 print(f"Upserted abstract embedding for {document_id}")
 
 
@@ -201,7 +201,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                  print(f"  SQL Body Embed: {sql_upsert_body_embed.strip()} params vectors present="
                        f"{(bool(intro_vector), bool(methods_vector), bool(results_vector), bool(discussion_vector), bool(conclusion_vector))}")
             else:
-                execute(sql_upsert_body_embed, body_embed_params)
+                await execute(sql_upsert_body_embed, body_embed_params)
                 print(f"Upserted body sections embeddings for {document_id}")
 
         # 5. Body Sections Text (ts_pubmed_article_body_sections)
@@ -260,10 +260,11 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                     for v in insert_values:
                         print(f"  Insert Params: {v}")
             else:
-                execute(sql_delete_sections, (doc_pk,))
+                await execute(sql_delete_sections, (doc_pk,))
                 # Batch insert
-                # The execute function in lib.psql supports batch=True if values is a list of tuples
-                execute(sql_insert_sections, insert_values, batch=True)
+                # The shared DB execute helper supports batch=True when values
+                # is a list of tuples.
+                await execute(sql_insert_sections, insert_values, batch=True)
                 print(f"Inserted {len(insert_values)} body sections for {document_id}")
 
             # [NEW] ts_pubmed_article_introductions
@@ -276,7 +277,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 if dry_run:
                     print(f"  SQL Insert Introduction: {sql_intro.strip()} len={len(introduction)}")
                 else:
-                    execute(sql_intro, (doc_pk, introduction))
+                    await execute(sql_intro, (doc_pk, introduction))
                     print(f"Upserted introduction for {document_id}")
 
     return True

@@ -3,8 +3,8 @@
 # flake8: noqa
 # pylint: skip-file
 # fmt: off
-from dotenv import load_dotenv
-load_dotenv()
+from lib.env import load_root_env
+load_root_env()
 
 from api.lib.sitemaps import (
     DATASETS,
@@ -36,9 +36,15 @@ from typing import Any, Dict, List, Optional
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, ConfigDict
 from multiprocessing import Process
-from api.lib._pubmed import query_pubmed as _query_pubmed, QueryConfigurationPubMed
-from api.lib._arxiv import query_arxiv as _query_arxiv, QueryConfigurationArxiv
-from api.lib._policy_ca import (
+from lib.retrieval.pubmed import (
+    query_pubmed as _query_pubmed,
+    QueryConfigurationPubMed,
+)
+from lib.retrieval.arxiv import (
+    query_arxiv as _query_arxiv,
+    QueryConfigurationArxiv,
+)
+from lib.retrieval.policy_ca import (
     query_policy_ca as _query_policy_ca,
     QueryConfigurationPolicyCA,
 )

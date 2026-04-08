@@ -1,7 +1,7 @@
-from lib.config import GlobalConfig
-from lib.coordination import heartbeat
+from lib.env import GlobalConfig
+from archived.coordination import heartbeat
 from lib.dataset import init
-from lib.psql import batch_insert
+from lib.db import batch_insert
 from lib.s3 import download_file
 from lib.text import encode, process
 from lib.utilitas import json_dumps, sha256, read_json

@@ -41,8 +41,8 @@ services:
   api:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${API_SERVER_GIT_HASH}
     build:
-      context: ../api
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: api/Dockerfile
     container_name: api
     depends_on:
       - text_embeddings

@@ -38,10 +38,12 @@ This project provides a FastAPI-based API server for retrieving documents and re
 
 ## Configuration
 
-The server is configured using environment variables. A template file `.env.example` is provided.
+The server is configured using the shared repository-root `.env` file. Use the
+root `.env.example` template.
 
 1.  **Create a `.env` file:**
     ```bash
+    cd ..
     cp .env.example .env
     ```
 
@@ -181,10 +183,10 @@ Anonymous session lifetime is controlled via environment variables:
     ```
 
 2.  **Run the container:**
-    Make sure your `.env` file is configured correctly in the `examples/api_server` directory.
+    Make sure the repository-root `.env` file is configured correctly.
     ```bash
     # Replace 8080 with the PORT specified in your .env if different
-    docker run --rm -p 8080:8080 --env-file .env retrieval-api-server
+    docker run --rm -p 8080:8080 --env-file ../.env retrieval-api-server
     ```
     This will start the container, and the API server will be accessible on `http://localhost:8080` (or the mapped port) on your host machine. The MCP server will run inside the container on port `PORT + 1`.
 

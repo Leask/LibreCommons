@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import asyncio
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -11,9 +12,9 @@ from typing import Any, Generic, List, Optional, Sequence, Tuple, TypeVar
 import requests
 from psycopg.errors import UndefinedTable
 
-from lib.config import GlobalConfig
+from lib.env import GlobalConfig
 from lib.dataset import init
-from lib.psql import execute, query
+from lib.db import execute, query
 from lib.utilitas import HEADERS
 
 
@@ -68,7 +69,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         """Parse the OAI-PMH response into domain records and next-token."""
 
     @abstractmethod
-    def persist_records(
+    async def persist_records(
         self,
         ds: Any,
         records: List[RecordType],
@@ -94,25 +95,21 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
     # --- public API -----------------------------------------------------
 
-    def run_forever(self) -> None:
+    async def run_forever(self) -> None:
         """Continuously process OAI tasks until interrupted."""
         while True:
-            result = self.run_cycle()
+            result = await self.run_cycle()
             if GlobalConfig.DRYRUN and not result:
                 break
 
-    def run_cycle(self, *, sleep: bool = True) -> Optional[dict]:
+    async def run_cycle(self, *, sleep: bool = True) -> Optional[dict]:
         """Process a single harvest cycle. Returns payload or None if idle."""
-        stats, operations = self.process_next_task()
+        stats, operations = await self.process_next_task()
         if stats is None and not operations:
             return None
 
-        if GlobalConfig.DRYRUN:
-            if sleep:
-                time.sleep(self.sleep_seconds)
-        else:
-            if sleep:
-                time.sleep(self.sleep_seconds)
+        if sleep:
+            await asyncio.sleep(self.sleep_seconds)
 
         active = bool(operations)
         if stats:
@@ -126,10 +123,10 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         }
         return payload
 
-    def process_next_task(self) -> Tuple[Optional[dict], List[dict]]:
+    async def process_next_task(self) -> Tuple[Optional[dict], List[dict]]:
         """Attempt to process the next available harvest task."""
-        self._prepare()
-        task = self.load_or_create_task()
+        await self._prepare()
+        task = await self.load_or_create_task()
         if task is None:
             log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
             log_fn(
@@ -140,27 +137,27 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             operations = self._handle_dryrun_ops('Dryrun: no operations to execute.')
             return None, operations
 
-        stats = self.process_task(task)
+        stats = await self.process_task(task)
         self.log_task_complete(stats)
         operations = self._handle_dryrun_ops('Dryrun: cycle completed (no operations recorded).')
         return stats, operations
 
     # --- lifecycle helpers ---------------------------------------------
 
-    def _prepare(self) -> None:
+    async def _prepare(self) -> None:
         if self._prepared:
             return
-        self.ds = init(self.dataset_name)
+        self.ds = await init(self.dataset_name)
         self.operations = [] if GlobalConfig.DRYRUN else None
         if GlobalConfig.DRYRUN:
             self.dryrun_state['completed'].clear()
             self.dryrun_state['tokens'].clear()
-        self.ensure_progress_storage()
+        await self.ensure_progress_storage()
         self._prepared = True
 
     # --- persistence + bookkeeping -------------------------------------
 
-    def ensure_progress_storage(self) -> None:
+    async def ensure_progress_storage(self) -> None:
         ddl_sql = f"""
         CREATE TABLE IF NOT EXISTS {self.progress_table} (
             dataset VARCHAR NOT NULL,
@@ -176,9 +173,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             if self.operations is not None:
                 self.operations.append({'action': 'ensure_progress_table', 'sql': ddl_sql})
             return
-        execute(ddl_sql)
+        await execute(ddl_sql)
 
-    def load_or_create_task(self) -> Optional[HarvestTask]:
+    async def load_or_create_task(self) -> Optional[HarvestTask]:
         yesterday = self._yesterday()
         if GlobalConfig.DRYRUN:
             pending_with_tokens = sorted(
@@ -213,7 +210,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             return None
 
         try:
-            rows = query(
+            rows = await query(
                 f"""
                 SELECT harvest_date, resumption_token, completed
                 FROM {self.progress_table}
@@ -241,7 +238,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 completed=row.get('completed', False),
             )
 
-        existing = query(
+        existing = await query(
             f"SELECT harvest_date FROM {self.progress_table} WHERE dataset = %s",
             (self.dataset_name,),
         )
@@ -256,7 +253,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                             'harvest_date': candidate.isoformat(),
                         })
                     return HarvestTask(candidate, '', False)
-                execute(
+                await execute(
                     f"""
                     INSERT INTO {self.progress_table} (dataset, harvest_date)
                     VALUES (%s, %s)
@@ -268,7 +265,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             candidate += timedelta(days=1)
         return None
 
-    def record_attempt(self, harvest_date: date) -> None:
+    async def record_attempt(self, harvest_date: date) -> None:
         payload = {
             'action': 'record_attempt',
             'harvest_date': harvest_date.isoformat(),
@@ -277,7 +274,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             if self.operations is not None:
                 self.operations.append(payload)
             return
-        execute(
+        await execute(
             f"""
             UPDATE {self.progress_table}
             SET last_attempt_at = CURRENT_TIMESTAMP,
@@ -287,7 +284,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             (self.dataset_name, harvest_date),
         )
 
-    def save_resumption_token(self, harvest_date: date, token: str) -> None:
+    async def save_resumption_token(self, harvest_date: date, token: str) -> None:
         payload = {
             'action': 'save_resumption_token',
             'harvest_date': harvest_date.isoformat(),
@@ -298,7 +295,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 self.operations.append(payload)
             self.dryrun_state['tokens'][harvest_date] = token
             return
-        execute(
+        await execute(
             f"""
             UPDATE {self.progress_table}
             SET resumption_token = %s,
@@ -309,7 +306,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             (token, self.dataset_name, harvest_date),
         )
 
-    def mark_completed(self, harvest_date: date) -> None:
+    async def mark_completed(self, harvest_date: date) -> None:
         payload = {
             'action': 'mark_completed',
             'harvest_date': harvest_date.isoformat(),
@@ -320,7 +317,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             self.dryrun_state['completed'].add(harvest_date)
             self.dryrun_state['tokens'][harvest_date] = ''
             return
-        execute(
+        await execute(
             f"""
             UPDATE {self.progress_table}
             SET resumption_token = '',
@@ -351,7 +348,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             params['metadataPrefix'] = self.metadata_prefix
         return params
 
-    def fetch_oai_response(self, task: HarvestTask) -> str:
+    async def fetch_oai_response(self, task: HarvestTask) -> str:
         params = self.build_oai_params(task)
         prepared = requests.Request('GET', self.oai_endpoint, params=params, headers=HEADERS).prepare()
         log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
@@ -366,7 +363,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             print(f"[Feed] {self.debug_prefix} fetching date={task.harvest_date} token={task.resumption_token or 'NONE'}")
         if GlobalConfig.DEBUG:
             print(f"[{self.debug_prefix}] GET {prepared.url}")
-        response = requests.get(
+        response = await asyncio.to_thread(
+            requests.get,
             self.oai_endpoint,
             params=params,
             headers=HEADERS,
@@ -377,7 +375,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         response.raise_for_status()
         return response.text
 
-    def process_task(self, task: HarvestTask) -> dict:
+    async def process_task(self, task: HarvestTask) -> dict:
         stats = {
             'dataset': self.dataset_name,
             'harvest_date': task.harvest_date.isoformat(),
@@ -390,9 +388,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         while True:
             if GlobalConfig.DRYRUN and stats['iterations'] >= 5:
                 break
-            self.record_attempt(task.harvest_date)
+            await self.record_attempt(task.harvest_date)
             try:
-                xml_text = self.fetch_oai_response(
+                xml_text = await self.fetch_oai_response(
                     HarvestTask(task.harvest_date, current_token, task.completed),
                 )
             except requests.RequestException as exc:
@@ -417,23 +415,25 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             stats['fetched'] += len(records)
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
-            inserted, skipped = self.persist_records(self.ds, records, self.operations)
+            inserted, skipped = await self.persist_records(
+                self.ds, records, self.operations
+            )
             if GlobalConfig.DRYRUN:
                 print(f"[Feed] {self.debug_prefix} parsed {len(records)} records; inserted={inserted}, skipped={skipped}")
             stats['inserted'] += inserted
             stats['skipped'] += skipped
 
             if next_token:
-                self.save_resumption_token(task.harvest_date, next_token)
+                await self.save_resumption_token(task.harvest_date, next_token)
                 current_token = next_token
                 if GlobalConfig.DRYRUN:
                     print(f"[Feed] {self.debug_prefix} continuing with resumption token: {next_token}")
-                    time.sleep(0.1)
+                    await asyncio.sleep(0.1)
                 else:
-                    time.sleep(1)
+                    await asyncio.sleep(1)
                 continue
 
-            self.mark_completed(task.harvest_date)
+            await self.mark_completed(task.harvest_date)
             if GlobalConfig.DRYRUN:
                 print(f"[Feed] {self.debug_prefix} completed harvest date {task.harvest_date}")
             break

@@ -48,7 +48,8 @@ The example setup includes the following components:
 
 ## Configuration
 
-Ensure you configure the necessary environment variables.  Copy the .env.example file to .env and modify the configuration as needed.
+Ensure you configure the necessary environment variables in the repository
+root. Copy `.env.example` to `.env` and modify the configuration as needed.
 
 ```bash
 cp .env.example .env

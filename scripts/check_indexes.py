@@ -1,4 +1,5 @@
 
+import asyncio
 import sys
 import os
 import logging
@@ -8,9 +9,9 @@ from pprint import pprint
 sys.path.append(os.getcwd())
 sys.path.append(os.path.join(os.getcwd(), 'api'))
 
-from lib.psql import query
+from lib.db import query
 
-def check_indexes():
+async def check_indexes():
     table_name = 'ts_pubmed_article_fs_map'
     schema_name = 'pubmed'
 
@@ -22,7 +23,7 @@ def check_indexes():
     WHERE schemaname = 'pubmed' AND tablename = 'ts_pubmed_article_fs_map';
     """
 
-    rows = query(sql)
+    rows = await query(sql)
     if not rows:
         print("No indexes found!")
     else:
@@ -50,7 +51,7 @@ def check_indexes():
     WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name='ts_pubmed_article_fs_map' AND tc.table_schema='pubmed';
     """
 
-    fks = query(sql_fk)
+    fks = await query(sql_fk)
     if not fks:
          print("No FKs found via information_schema check (might be incomplete if query is simple).")
     else:
@@ -58,4 +59,4 @@ def check_indexes():
             pprint(fk)
 
 if __name__ == "__main__":
-    check_indexes()
+    asyncio.run(check_indexes())

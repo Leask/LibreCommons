@@ -3,10 +3,13 @@ import json
 import os
 import random
 import re
+from lib.env import load_root_env
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from typing import Dict, List, Optional, Tuple
 from uuid import uuid4
+
+load_root_env()
 
 
 def _env_flag(*names: str, default: str = 'false') -> bool:

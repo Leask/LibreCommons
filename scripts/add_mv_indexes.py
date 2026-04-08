@@ -1,4 +1,6 @@
-from lib.psql import execute
+import asyncio
+
+from lib.db import execute
 
 VIEWS = [
     'pubmed.mv_pubmed_article_abstracts',
@@ -12,16 +14,19 @@ VIEWS = [
     'pubmed.mv_pubmed_article_discussion'
 ]
 
-def main():
+async def main():
     print("Adding UNIQUE INDEXes to Materialized Views...")
     for view in VIEWS:
         index_name = f"{view.split('.')[-1]}_uidx"
         try:
             print(f"Creating unique index {index_name} on {view}...")
-            execute(f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} ON {view} (article_id)")
+            await execute(
+                f'CREATE UNIQUE INDEX IF NOT EXISTS {index_name} '
+                f'ON {view} (article_id)'
+            )
             print(f"✅ Created index on {view}")
         except Exception as e:
             print(f"❌ Failed to create index on {view}: {e}")
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

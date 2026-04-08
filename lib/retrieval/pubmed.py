@@ -12,9 +12,9 @@ from .bm25_backend import (
     BM25_QUERY_LOWERCASE,
     BM25_QUERY_STEM_ENGLISH,
 )
-from .jats import jats_to_markdown
+from lib.documents import jats_to_markdown
 from .db import SUB_QUERY_COUNT, execute_query_async
-from .models import ocr_and_pack, check_markdown_cache
+from lib.llm import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -1530,8 +1530,9 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
 
 
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-    load_dotenv()
+    from lib.env import load_root_env
+
+    load_root_env()
     asyncio.run(query_pubmed_tool(
         "type 2 diabetes", date_range_start=20150101))
 

@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterable, Optional
 
 import bcrypt
 
-from api.lib.db import execute_query_async
+from lib.retrieval.db import execute_query_async
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32

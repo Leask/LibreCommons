@@ -1,17 +1,17 @@
+import asyncio
+
 from lib.meta import parse_tube_parquet
 from lib.dataset import init
 from lib.text import encode
 
-ds = init('ms_marco')
-
-
-def load():
+async def load():
+    ds = await init('ms_marco')
     file_path = '/Volumes/Ann/Tmp/ms_marco/v1.1/test-00000-of-00001.parquet'
     data = parse_tube_parquet(file_path)
     limit = 1000
     cur = 0
     res = []
-    ds.query(f'TRUNCATE TABLE {ds.get_table_name()}')
+    await ds.query(f'TRUNCATE TABLE {ds.get_table_name()}')
     while cur < limit:
         print('Loading:', data[cur]['id'], data[cur]['query'])
         print('Embedding...')
@@ -31,19 +31,27 @@ def load():
                 'vector': chunks[i],
             }
             res.append(item)
-            ds.query(f'INSERT INTO {ds.get_table_name()} (item_id, answers, query, passage_text, is_selected, url, query_id, query_type, well_formed_answers, vector, passage_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)', (
-                item['item_id'],
-                item['answers'],
-                item['query'],
-                item['passage_text'],
-                item['is_selected'],
-                item['url'],
-                item['query_id'],
-                item['query_type'],
-                item['wellFormedAnswers'],
-                item['vector'],
-                item['passage_id'],
-            ))
+            await ds.query(
+                f'INSERT INTO {ds.get_table_name()} '
+                '('
+                'item_id, answers, query, passage_text, is_selected, url, '
+                'query_id, query_type, well_formed_answers, vector, '
+                'passage_id'
+                ') VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)',
+                (
+                    item['item_id'],
+                    item['answers'],
+                    item['query'],
+                    item['passage_text'],
+                    item['is_selected'],
+                    item['url'],
+                    item['query_id'],
+                    item['query_type'],
+                    item['wellFormedAnswers'],
+                    item['vector'],
+                    item['passage_id'],
+                ),
+            )
         cur += 1
     return res
 
@@ -59,4 +67,4 @@ def load():
 
 
 if __name__ == '__main__':
-    load()
+    asyncio.run(load())

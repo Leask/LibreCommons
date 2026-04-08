@@ -8,13 +8,13 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
 
-from api.lib._policy_ca import (
+from lib.retrieval.policy_ca import (
     QueryConfigurationPolicyCA,
     query_policy_ca,
     query_policy_ca_chunks_in_document,
 )
 from api.lib.iic_agent import get_markdown_by_id, get_meta_by_id, query_chunks_in_document
-from api.lib.shared import parse_identifier
+from lib.retrieval.shared import parse_identifier
 from tests.policy_ca_data import build_topic_from_content, get_policy_ca_sample
 
 

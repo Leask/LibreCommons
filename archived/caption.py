@@ -10,7 +10,7 @@ import time
 import base64
 from io import BytesIO
 from openai import OpenAI
-from lib.api import CaptionAPI
+from archived.api import CaptionAPI
 
 BATCH_SIZE = 8  # 64
 MAX_SIZE = 512
@@ -66,7 +66,7 @@ def img_collate(meta_items):
         s3_address = meta['processed_storage_id']
         url = get_url_by_key(s3_address)
         filename = os.path.join(temp_path.name, f"{sha256(s3_address)}.jpg")
-        snapshot = f"[{meta['id']}] {url}"
+        snapshot = f'[{meta["id"]}] {url}'
         print(f'🖼️ Fetching image: {snapshot} => {filename}')
         try:
             download_file(s3_address, filename)
@@ -91,9 +91,15 @@ def init(model_name=MODEL_NAME):
 
 def extract_captions(text):
     long_match = re.search(
-        r'^.*caption\.long:\s*(.*?)\s*$', text, re.MULTILINE)
+        r'^.*caption\.long:\s*(.*?)\s*$',
+        text,
+        re.MULTILINE,
+    )
     short_match = re.search(
-        r'^.*caption\.short:\s*(.*?)\s*$', text, re.MULTILINE)
+        r'^.*caption\.short:\s*(.*?)\s*$',
+        text,
+        re.MULTILINE,
+    )
     long = long_match.group(1).strip('"').strip() if long_match else None
     short = short_match.group(1).strip('"').strip() if short_match else None
     return long, short
@@ -144,24 +150,15 @@ def caption_image(image_list):
     return result
 
 
-def caption_image_api(image_list, api_endpoint="https://generativelanguage.googleapis.com/v1beta/openai/", api_key=None, model_name="gemini-2.0-pro-exp-02-05", prompt_name='image_question_qwen25', max_retries=10, retry_wait_seconds=1):
-    """
-    Generate captions for a list of images using the VLLM API.
-
-    Args:
-        image_list: List of image metadata
-        api_endpoint: API endpoint URL (required)
-        api_key: API key for authentication (optional, depends on the API)
-        model_name: Name of the VLLM model to use
-        prompt_name: Name of the prompt template to use
-        max_retries: Maximum number of retry attempts for API calls (default: 3)
-        retry_wait_seconds: Wait time in seconds between retry attempts (default: 2)
-
-    Returns:
-        Dictionary of image IDs mapped to their captions
-    """
-
-    # Process images similar to caption_image
+def caption_image_api(
+    image_list,
+    api_endpoint='https://generativelanguage.googleapis.com/v1beta/openai/',
+    api_key=None,
+    model_name='gemini-2.0-pro-exp-02-05',
+    prompt_name='image_question_qwen25',
+    max_retries=10,
+    retry_wait_seconds=1,
+):
     dataloader = DataLoader(
         dataset=ImageListDataset(image_list),
         batch_size=len(image_list),
@@ -177,7 +174,6 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
         ids.extend(_ids)
         imgs.extend(_imgs)
 
-    # Initialize CaptionAPI client
     caption_api = CaptionAPI(
         api_endpoint=api_endpoint,
         api_key=api_key,
@@ -186,7 +182,6 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
         retry_wait_seconds=retry_wait_seconds
     )
 
-    # Process images using the CaptionAPI
     result = caption_api.batch_process_images(
         imgs=imgs,
         ids=ids,
@@ -197,10 +192,17 @@ def caption_image_api(image_list, api_endpoint="https://generativelanguage.googl
     return result
 
 
+def Caption_video_api_segment(*args, **kwargs):
+    raise NotImplementedError(
+        'Archived video captioning logic is preserved for reference only.'
+    )
+
+
 __all__ = [
     'MODEL_NAME',
     'BATCH_SIZE',
     'init',
     'caption_image',
     'caption_image_api',
+    'Caption_video_api_segment',
 ]

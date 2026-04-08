@@ -1,8 +1,8 @@
 import logging
-import time
+import asyncio
 from typing import Any, Iterable, List
 
-from lib.config import GlobalConfig
+from lib.env import GlobalConfig
 
 from .reporting import emit_dryrun_payload
 
@@ -20,11 +20,11 @@ class HamsterScheduler:
         self.tasks = list(tasks)
         self.idle_sleep_seconds = idle_sleep_seconds
 
-    def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:
+    async def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:
         cycle_results: List[tuple[Any, dict[str, Any]]] = []
 
         for task in self.tasks:
-            result = task.run_cycle(sleep=False)
+            result = await task.run_cycle(sleep=False)
             if result:
                 cycle_results.append((task, result))
 
@@ -44,10 +44,10 @@ class HamsterScheduler:
 
         return cycle_results
 
-    def run_forever(self) -> None:
+    async def run_forever(self) -> None:
         while True:
-            self.run_cycle()
-            time.sleep(self.idle_sleep_seconds)
+            await self.run_cycle()
+            await asyncio.sleep(self.idle_sleep_seconds)
 
 
 HamsterService = HamsterScheduler

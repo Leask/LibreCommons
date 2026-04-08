@@ -1,5 +1,5 @@
-from lib.config import GlobalConfig
-from lib.coordination import heartbeat
+from lib.env import GlobalConfig
+from archived.coordination import heartbeat
 from lib.dataset import init
 from lib.embedding import BATCH_SIZE, encode_image
 from lib.preprocess import process

@@ -1,5 +1,5 @@
-from .db import clean_db_async, init_db
-from .shared import init_nltk
+from lib.retrieval.db import clean_db_async, init_db
+from lib.retrieval.shared import init_nltk
 
 
 async def init():

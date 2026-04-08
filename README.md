@@ -97,7 +97,9 @@ $ pip install -r requirements.txt
 
 ## Configuration
 
-Create a `.env` file from [sample.env](./sample.env) and configure the necessary parameters.
+Create a `.env` file from [.env.example](./.env.example) and configure the
+necessary parameters. The legacy [sample.env](./sample.env) mirrors the same
+template.
 
 Be sure to configure the [PostgreSQL](https://www.postgresql.org/) and [S3](https://aws.amazon.com/s3/) related environment variables. Most of the features are dependent on them. The easiest way is to run it use our [Docker image](https://github.com/Intelligent-Internet/ii-commons/blob/main/examples/db/Dockerfile), or build your own
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -17,9 +18,9 @@ from xml.etree import ElementTree as ET
 
 import requests
 
-from lib.config import GlobalConfig
+from lib.env import GlobalConfig
 from lib.oai import BaseOAIHarvester
-from lib.psql import batch_insert, execute, query
+from lib.db import batch_insert, execute, query
 from lib.s3 import (
     get_address_by_key as _get_address_by_key,
     get_url_by_key as _get_url_by_key,
@@ -71,7 +72,7 @@ def get_url_by_key_txt(key):
     return get_url_by_key(key)
 
 
-def check_buffer_txt(force=False, source=None, file_path=None):
+async def check_buffer_txt(force=False, source=None, file_path=None):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
         sql_ins = """
@@ -85,8 +86,8 @@ def check_buffer_txt(force=False, source=None, file_path=None):
         AND NOT tags @> '{{"oa": true, "{source}": true}}'::jsonb
         """
         try:
-            batch_insert(sql_ins, buffer)
-            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            await batch_insert(sql_ins, buffer)
+            await batch_insert(sql_tag, [[x[1]] for x in buffer])
             print(f'✅ Update {len(buffer)} records')
             if file_path:
                 for record in buffer:
@@ -103,7 +104,7 @@ def check_buffer_txt(force=False, source=None, file_path=None):
         buffer = []
 
 
-def fetch_txt(ds, file_path, source):
+async def fetch_txt(ds, file_path, source):
     global buffer
     with os.scandir(file_path) as entries:
         for entry in entries:
@@ -120,12 +121,12 @@ def fetch_txt(ds, file_path, source):
                         s3_key,
                         f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
                     ])
-                    check_buffer_txt(
+                    await check_buffer_txt(
                         force=False, source=source, file_path=file_path)
-    check_buffer_txt(force=True, source=source, file_path=file_path)
+    await check_buffer_txt(force=True, source=source, file_path=file_path)
 
 
-def check_buffer_pdf(force=False):
+async def check_buffer_pdf(force=False):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
         sql_ins = """
@@ -137,15 +138,15 @@ def check_buffer_pdf(force=False):
         WHERE article_ids @> %s AND NOT tags @> '{"oa": true}'::jsonb
         """
         try:
-            batch_insert(sql_ins, buffer)
-            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            await batch_insert(sql_ins, buffer)
+            await batch_insert(sql_tag, [[x[1]] for x in buffer])
             print(f'✅ Update {len(buffer)} records')
         except Exception as exc:
             print(f'❌ Update failed: {exc}')
         buffer = []
 
 
-def fetch_pdf(ds, file_path):
+async def fetch_pdf(ds, file_path):
     global buffer
     for first_level in sorted(os.listdir(file_path)):
         first_path = os.path.join(file_path, first_level)
@@ -169,8 +170,8 @@ def fetch_pdf(ds, file_path):
                             s3_key,
                             f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
                         ])
-                        check_buffer_pdf(force=False)
-    check_buffer_pdf(force=True)
+                        await check_buffer_pdf(force=False)
+    await check_buffer_pdf(force=True)
 
 
 def find_tar_files(directory):
@@ -182,7 +183,7 @@ def find_tar_files(directory):
     return tar_files
 
 
-def check_buffer_tar(force=False):
+async def check_buffer_tar(force=False):
     global buffer
     if len(buffer) >= BATCH_SIZE or force:
         sql_ins = """
@@ -194,8 +195,8 @@ def check_buffer_tar(force=False):
         WHERE article_ids @> %s AND NOT tags @> '{"oa": true}'::jsonb
         """
         try:
-            batch_insert(sql_ins, buffer)
-            batch_insert(sql_tag, [[x[1]] for x in buffer])
+            await batch_insert(sql_ins, buffer)
+            await batch_insert(sql_tag, [[x[1]] for x in buffer])
             print(f'✅ Update {len(buffer)} records')
         except Exception as exc:
             print(f'❌ Update failed: {exc}')
@@ -216,7 +217,7 @@ def get_unprocessed_tar(file_path):
     return None
 
 
-def fetch_tar(ds, file_path):
+async def fetch_tar(ds, file_path):
     global buffer
     first_level = get_unprocessed_tar(file_path)
     while first_level is not None:
@@ -253,9 +254,9 @@ def fetch_tar(ds, file_path):
                     s3_key,
                     f'[{{"Value": "PMC{pmc_id}", "IdType": "pmc"}}]',
                 ])
-                if not check_buffer_tar(force=False):
+                if not await check_buffer_tar(force=False):
                     failed = True
-        if not check_buffer_tar(force=True):
+        if not await check_buffer_tar(force=True):
             failed = True
         if failed:
             print(f'❌ Failed to insert {first_level}')
@@ -324,10 +325,10 @@ class PubMedTarFetcher:
         self._prepared = False
         self._operations: List[dict] = []
 
-    def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, Any]]:
-        self._prepare()
-        items = self._get_unprocessed()
-        probe_item = self._ensure_probe(items)
+    async def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, Any]]:
+        await self._prepare()
+        items = await self._get_unprocessed()
+        probe_item = await self._ensure_probe(items)
         if not items:
             payload = {
                 'dataset': self.dataset_name,
@@ -342,7 +343,7 @@ class PubMedTarFetcher:
             }
             return payload
 
-        stats = self._process_items(items, probe_item)
+        stats = await self._process_items(items, probe_item)
         operations = self._consume_operations()
         payload = {
             'dataset': self.dataset_name,
@@ -356,20 +357,20 @@ class PubMedTarFetcher:
             'active': bool(stats.processed or stats.downloaded or operations),
         }
         if sleep:
-            time.sleep(self.sleep_seconds)
+            await asyncio.sleep(self.sleep_seconds)
         return payload
 
-    def run_until_idle(self) -> None:
+    async def run_until_idle(self) -> None:
         while True:
-            result = self.run_cycle()
+            result = await self.run_cycle()
             if result is None or not result.get('active'):
                 break
 
-    def _prepare(self) -> None:
+    async def _prepare(self) -> None:
         if not self._prepared:
             self._prepared = True
 
-    def _get_unprocessed(self) -> List[dict]:
+    async def _get_unprocessed(self) -> List[dict]:
         sql = (
             f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
             "WHERE ready = FALSE "
@@ -378,12 +379,12 @@ class PubMedTarFetcher:
             "AND pmcid != '' "
             "ORDER BY article_id ASC LIMIT %s"
         )
-        return query(sql, (self.batch_size,))
+        return await query(sql, (self.batch_size,))
 
-    def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
+    async def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
         if not GlobalConfig.DRYRUN:
             return None
-        probe = random.choice(items) if items else self._sample_probe_item()
+        probe = random.choice(items) if items else await self._sample_probe_item()
         if probe and probe not in items:
             items.append(probe)
         if probe:
@@ -409,7 +410,7 @@ class PubMedTarFetcher:
                 "[Dryrun] ⚠️ Unable to select PubMed TAR probe candidate (no records available).")
         return probe
 
-    def _sample_probe_item(self) -> Optional[dict]:
+    async def _sample_probe_item(self) -> Optional[dict]:
         sql_candidates = [
             (
                 f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
@@ -423,12 +424,12 @@ class PubMedTarFetcher:
             ),
         ]
         for sql in sql_candidates:
-            rows = query(sql)
+            rows = await query(sql)
             if rows:
                 return rows[0]
         return None
 
-    def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> TarFetchStats:
+    async def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> TarFetchStats:
         processed = 0
         downloaded = 0
         skipped = 0
@@ -443,7 +444,7 @@ class PubMedTarFetcher:
                 if not GlobalConfig.DRYRUN:
                     print(f'✨ Processing record: {article_id}')
                 try:
-                    self._process_single(
+                    await self._process_single(
                         record,
                         tmpdir,
                         dryrun_probe=GlobalConfig.DRYRUN and probe_item is not None and record is probe_item,
@@ -455,16 +456,16 @@ class PubMedTarFetcher:
                         print(f'⚠️ Skipping {article_id}: {message}')
                         skipped += 1
                         if not GlobalConfig.DRYRUN:
-                            self._update_origin(article_id, '')
+                            await self._update_origin(article_id, '')
                         continue
                     print(f'❌ Error handling {article_id}: {message}')
                     errors += 1
                     if not GlobalConfig.DRYRUN:
-                        self._update_origin(article_id, '')
+                        await self._update_origin(article_id, '')
                     raise
         return TarFetchStats(processed, downloaded, skipped, errors)
 
-    def _process_single(self, record: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
+    async def _process_single(self, record: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
         article_id = record['article_id']
         pmcid = self._normalize_pmcid(record.get('pmcid'))
         if not pmcid:
@@ -496,14 +497,16 @@ class PubMedTarFetcher:
             return
 
         local_path = os.path.join(tmpdir, f'{pmcid}.tar.gz')
-        self._download_tar(tar_url, local_path)
+        await asyncio.to_thread(self._download_tar, tar_url, local_path)
         print(f'✅ Downloaded {tar_url} => {local_path}')
-        origin_storage_id = upload_file(local_path, s3_key, REDACTED)
+        origin_storage_id = await asyncio.to_thread(
+            upload_file, local_path, s3_key, REDACTED
+        )
         print(f'✅ Uploaded to S3: {origin_storage_id}')
-        self._update_origin(article_id, origin_storage_id)
+        await self._update_origin(article_id, origin_storage_id)
 
-    def _update_origin(self, article_id: int, storage_id: str) -> None:
-        execute(
+    async def _update_origin(self, article_id: int, storage_id: str) -> None:
+        await execute(
             f"UPDATE {PUBMED_ARTICLES_TABLE} "
             "SET original_tar_storage_id = %s "
             "WHERE article_id = %s",
@@ -1108,7 +1111,7 @@ def _collect_pub_date_year(pub_date: str) -> Optional[int]:
         return None
 
 
-def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[set, set]:
+async def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[set, set]:
     conditions: List[str] = []
     params = []
     if pmc_ids:
@@ -1121,10 +1124,12 @@ def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> Tuple[s
         return set(), set()
     sql = f"SELECT pmcid, pmid FROM {PUBMED_ARTICLES_TABLE} WHERE " + \
         ' OR '.join(conditions)
-    cursor = execute(sql, tuple(params))
+    rows = await query(sql, tuple(params))
     existing_pmcids = set()
     existing_pmids = set()
-    for pmcid, pmid in cursor.fetchall():
+    for row in rows:
+        pmcid = row.get('pmcid')
+        pmid = row.get('pmid')
         if pmcid:
             existing_pmcids.add(str(pmcid))
         if pmid:
@@ -1289,7 +1294,7 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
     }
 
 
-def insert_pubmed_article(payload: Dict[str, Any]) -> None:
+async def insert_pubmed_article(payload: Dict[str, Any]) -> None:
     columns = [
         'pmid',
         'pmcid',
@@ -1349,7 +1354,7 @@ def insert_pubmed_article(payload: Dict[str, Any]) -> None:
         False,
     ]
     sql = f"INSERT INTO {PUBMED_ARTICLES_TABLE} ({', '.join(columns)}) VALUES ({placeholders})"
-    execute(sql, tuple(values))
+    await execute(sql, tuple(values))
 
 
 def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
@@ -1724,7 +1729,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             print('[Dryrun] Parsed MedPub records', len(records))
         return records, None
 
-    def persist_records(
+    async def persist_records(
         self,
         ds,
         records: List[MedpubRecord],
@@ -1743,7 +1748,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 pmid_list.append(pmid)
             extracted.append((pmcid, pmid))
 
-        existing_pmcids, existing_pmids = fetch_existing_identifiers(
+        existing_pmcids, existing_pmids = await fetch_existing_identifiers(
             pmcid_list, pmid_list)
 
         # Identify unique journals in this batch
@@ -1761,10 +1766,14 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             if not nlm_ta:
                 continue
 
-            rows = execute("SELECT journal_id FROM pubmed.ts_pubmed_journals WHERE nlm_ta = %s", (nlm_ta,))
-            row = rows.fetchone()
+            rows = await query(
+                'SELECT journal_id FROM pubmed.ts_pubmed_journals '
+                'WHERE nlm_ta = %s',
+                (nlm_ta,),
+            )
+            row = rows[0] if rows else None
             if row:
-                journal_id_map[nlm_ta] = row[0]
+                journal_id_map[nlm_ta] = row['journal_id']
             else:
                 sql_journal = """
                 INSERT INTO pubmed.ts_pubmed_journals (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
@@ -1777,16 +1786,16 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 RETURNING journal_id
                 """
                 try:
-                    res = execute(sql_journal, (
+                    res = await query(sql_journal, (
                         nlm_ta,
                         meta.get('title'),
                         meta.get('issn_epub'),
                         meta.get('issn_ppub'),
                         meta.get('publisher_id')
                     ))
-                    row = res.fetchone()
+                    row = res[0] if res else None
                     if row:
-                        journal_id_map[nlm_ta] = row[0]
+                        journal_id_map[nlm_ta] = row['journal_id']
                 except Exception as e:
                     logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
 
@@ -1835,7 +1844,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 RETURNING article_id
                 """
 
-                res = execute(sql_article, (
+                res = await query(sql_article, (
                     payload['pmcid'],
                     payload['pmid'],
                     payload['title'],
@@ -1859,14 +1868,18 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 ))
 
                 article_id = None
-                row = res.fetchone()
+                row = res[0] if res else None
                 if row:
-                    article_id = row[0]
+                    article_id = row['article_id']
                 else:
-                    chk = execute("SELECT article_id FROM pubmed.ts_pubmed_articles WHERE pmcid = %s", (pmcid,))
-                    row = chk.fetchone()
+                    chk = await query(
+                        'SELECT article_id FROM pubmed.ts_pubmed_articles '
+                        'WHERE pmcid = %s',
+                        (pmcid,),
+                    )
+                    row = chk[0] if chk else None
                     if row:
-                        article_id = row[0]
+                        article_id = row['article_id']
 
                 if not article_id:
                     logger.warning(f"Could not resolve article_id for {pmcid}")
@@ -1908,7 +1921,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         uri = EXCLUDED.uri,
                         corresponding = EXCLUDED.corresponding;
                         """
-                        execute(sql_auth, author_values, batch=True)
+                        await execute(sql_auth, author_values, batch=True)
 
                 if record.abstract:
                     sql_abs_sec = """
@@ -1917,10 +1930,10 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                     ON CONFLICT (article_id, lang, order_no) DO UPDATE SET
                         text = EXCLUDED.text
                     """
-                    execute(sql_abs_sec, (article_id, record.abstract))
+                    await execute(sql_abs_sec, (article_id, record.abstract))
 
                     # [NEW] ts_pubmed_article_abstracts
-                    execute("""
+                    await execute("""
                     INSERT INTO pubmed.ts_pubmed_article_abstracts (article_id, abstract_text)
                     VALUES (%s, %s)
                     ON CONFLICT (article_id) DO UPDATE SET abstract_text = EXCLUDED.abstract_text
@@ -1939,7 +1952,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                             for kw in grp.get('keywords', []):
                                 all_cats.add(kw)
                 if all_cats:
-                    execute("""
+                    await execute("""
                     INSERT INTO pubmed.ts_pubmed_article_categories (article_id, categories_flat)
                     VALUES (%s, %s)
                     ON CONFLICT (article_id) DO UPDATE SET categories_flat = EXCLUDED.categories_flat
@@ -1948,7 +1961,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 # [NEW] ts_pubmed_article_pub_date
                 best_date = _get_best_pub_date(record.pub_dates)
                 if best_date:
-                    execute("""
+                    await execute("""
                     INSERT INTO pubmed.ts_pubmed_article_pub_date
                     (article_id, pub_date_source, pub_date_year, pub_date_year_month, pub_date_yyyymmdd,
                         pub_date_first_day, pub_date_last_day, date_month, date_day)
@@ -1986,7 +1999,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         ref_cnt = EXCLUDED.ref_cnt,
                         eq_cnt = EXCLUDED.eq_cnt
                     """
-                    execute(sql_counts, (
+                    await execute(sql_counts, (
                         article_id,
                         record.counts.get('page_cnt'),
                         record.counts.get('fig_cnt'),
@@ -1997,7 +2010,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
 
                 if record.mesh_headings:
                     # Ensure table exists
-                    execute("""
+                    await execute("""
                     CREATE TABLE IF NOT EXISTS pubmed.ts_pubmed_mesh_headings (
                         id BIGSERIAL PRIMARY KEY,
                         article_id BIGINT NOT NULL,
@@ -2045,7 +2058,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                         VALUES (%s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor) DO NOTHING
                         """
-                        execute(sql_mesh, mesh_values, batch=True)
+                        await execute(sql_mesh, mesh_values, batch=True)
 
                 existing_pmcids.add(pmcid)
                 if pmid:

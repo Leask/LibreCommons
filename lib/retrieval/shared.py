@@ -21,8 +21,8 @@ from collections.abc import Mapping
 from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
-from . import models
 from .db import execute_query_async
+import lib.llm as models
 
 CACHE_VERSION = "1.0.8"
 DEFAULT_RESULTS = 10

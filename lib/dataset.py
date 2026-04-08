@@ -1,5 +1,5 @@
 from bs4 import BeautifulSoup
-from lib.psql import enrich_data, get_dataset, query
+from lib.db import enrich_data, get_dataset, query
 from lib.s3 import get_address_by_key
 from lib.utilitas import fetch, sha256
 import json
@@ -276,7 +276,7 @@ def map_field(set_name, meta, field, i2d=False, default=None):
     ).get(field, field)) or default
 
 
-def init(name, i2d=False):
+async def init(name, i2d=False):
     if name is None:
         raise Exception('Dataset name is required.')
     if RULES.get(name) is None:
@@ -287,7 +287,7 @@ def init(name, i2d=False):
         )
     name = name.lower()
     dataset = get_dataset(name)
-    dataset.init()
+    await dataset.init()
 
     def get_s3_key(meta):
         if i2d:
@@ -362,18 +362,18 @@ def init(name, i2d=False):
     return dataset
 
 
-def get_datasets():
+async def get_datasets():
     SQL = """SELECT table_name
         FROM information_schema.tables
         WHERE table_schema = 'public'
         AND table_type = 'BASE TABLE'
         ORDER BY table_name"""
-    resp = query(SQL)
+    resp = await query(SQL)
     return sorted([table['table_name'][3:] for table in resp])
 
 
-def count(sql):
-    return query(sql)[0]['count']
+async def count(sql):
+    return (await query(sql))[0]['count']
 
 
 def get_ratio(a, b, format=True):
@@ -381,23 +381,23 @@ def get_ratio(a, b, format=True):
     return f'{round(result * 100, 2)}%' if format else result
 
 
-def analyze(ds):
+async def analyze(ds):
     SQL_COUNT = f'SELECT count(id) FROM {ds.get_table_name()}'
     SQL_PROCESSED_FULL = f'{SQL_COUNT} WHERE {SQL_PROCESSED}'
     result = {}
-    result['fetched'] = count(SQL_COUNT)
-    result['valid'] = count(SQL_PROCESSED_FULL)
+    result['fetched'] = await count(SQL_COUNT)
+    result['valid'] = await count(SQL_PROCESSED_FULL)
     result['valid_ratio'] = get_ratio(result['valid'], result['fetched'])
-    result['reprocessed'] = count(
+    result['reprocessed'] = await count(
         SQL_PROCESSED_FULL
         + " AND processed_storage_id SIMILAR TO '%processed\\.jpg'"
     )
     result['reprocessed_ratio'] = get_ratio(
         result['reprocessed'], result['valid']
     )
-    result['unique'] = count(f'{SQL_PROCESSED_FULL} AND similar_to = 0')
+    result['unique'] = await count(f'{SQL_PROCESSED_FULL} AND similar_to = 0')
     result['unique_ratio'] = get_ratio(result['unique'], result['valid'])
-    result['duplicated'] = count(f'{SQL_PROCESSED_FULL} AND similar_to != 0')
+    result['duplicated'] = await count(f'{SQL_PROCESSED_FULL} AND similar_to != 0')
     result['duplicated_ratio'] = get_ratio(
         result['duplicated'], result['valid']
     )

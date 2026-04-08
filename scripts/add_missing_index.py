@@ -1,4 +1,5 @@
 
+import asyncio
 import sys
 import os
 import logging
@@ -7,9 +8,9 @@ import logging
 sys.path.append(os.getcwd())
 sys.path.append(os.path.join(os.getcwd(), 'api'))
 
-from lib.psql import execute
+from lib.db import execute
 
-def add_index():
+async def add_index():
     print("Adding missing index on pubmed.ts_pubmed_article_fs_map(pmcid)...")
 
     sql = """
@@ -18,10 +19,10 @@ def add_index():
     """
 
     try:
-        execute(sql)
+        await execute(sql)
         print("✅ Index created successfully.")
     except Exception as e:
         print(f"❌ Failed to create index: {e}")
 
 if __name__ == "__main__":
-    add_index()
+    asyncio.run(add_index())

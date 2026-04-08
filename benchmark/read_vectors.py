@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import ast # For safely evaluating string representation of list
 import os
@@ -10,95 +11,18 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from dotenv import load_dotenv
-from psycopg_pool import ConnectionPool
-from pgvector.psycopg import register_vector
-from psycopg.rows import dict_row # To get results as dictionaries
-
-db_pool = None
-
-def _configure_db_connection(conn):
-    """Helper function to configure each new connection in the pool."""
-    register_vector(conn)
+from lib.retrieval.db import clean_db_async, query_db_async
 
 def init_db():
-    """Initializes a database connection pool using settings from a .env file."""
-    global db_pool
-    if db_pool is not None:
-        return db_pool
-
+    """Loads benchmark-specific env vars before the shared async DB layer starts."""
     dotenv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
-    
+
     if os.path.exists(dotenv_path):
         print(f"Loading .env file from: {dotenv_path}")
         load_dotenv(dotenv_path=dotenv_path)
     else:
         print(f"Warning: .env file not found at {dotenv_path}. Relying on environment variables.", file=sys.stderr)
-        # Still call load_dotenv without path to load from standard locations or existing env vars
         load_dotenv()
-
-
-    POSTGRES_HOST = os.getenv('POSTGRES_HOST')
-    POSTGRES_PORT = os.getenv('POSTGRES_PORT', '5432') # Default port if not specified
-    POSTGRES_USER = os.getenv('POSTGRES_USER')
-    POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD')
-    POSTGRES_DB = os.getenv('POSTGRES_DB')
-
-    missing_vars = []
-    if not POSTGRES_HOST: missing_vars.append("POSTGRES_HOST")
-    if not POSTGRES_USER: missing_vars.append("POSTGRES_USER")
-    if not POSTGRES_PASSWORD: missing_vars.append("POSTGRES_PASSWORD")
-    if not POSTGRES_DB: missing_vars.append("POSTGRES_DB")
-
-    if missing_vars:
-        print(f"Error: Missing required database configuration: {', '.join(missing_vars)}. "
-              "Please ensure they are set in .env file or environment variables.", file=sys.stderr)
-        sys.exit(1)
-
-    conn_info = f'postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}'
-    
-    try:
-        print(f"Attempting to connect to PostgreSQL at {POSTGRES_HOST}:{POSTGRES_PORT}, DB: {POSTGRES_DB}")
-        db_pool = ConnectionPool(
-            conninfo=conn_info,
-            open=True, 
-            configure=_configure_db_connection, 
-            min_size=1, # Suitable for a benchmark script
-            max_size=5  # Adjust as needed
-        )
-        # Test connection
-        with db_pool.connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1;")
-                if cur.fetchone()[0] == 1:
-                    print("Database connection pool initialized and test query successful.")
-                else:
-                    print("Database connection pool initialized, but test query failed.", file=sys.stderr)
-                    sys.exit(1)
-    except Exception as e:
-        print(f"Critical: Failed to initialize database pool or test connection: {e}", file=sys.stderr)
-        sys.exit(1)
-    return db_pool
-
-def query_db(sql: str, values: tuple = None):
-    """Executes a SQL query using the initialized connection pool and returns results as dicts."""
-    global db_pool
-    if db_pool is None:
-        print("Error: Database pool is not initialized. Call init_db() first.", file=sys.stderr)
-        sys.exit(1) # Critical error, cannot proceed
-    
-    results = []
-    try:
-        with db_pool.connection() as conn:
-            # Using dict_row to get results as dictionaries
-            with conn.cursor(row_factory=dict_row) as cur:
-                # print(f"Executing SQL: {cur.mogrify(sql, values)}") # For debugging SQL
-                cur.execute(sql, values)
-                results = cur.fetchall()
-    except Exception as e:
-        print(f"Database query error: {e}", file=sys.stderr)
-        # Optionally, re-raise or handle more gracefully depending on script's needs
-        # For a benchmark, printing error and returning empty might be okay, or exiting.
-    return results
 
 def tempalte_vector_search_ts_wikipedia_en_embed(table_name: str, embedding_vector: list, top_k: int = 5) -> tuple:
 
@@ -115,7 +39,7 @@ def tempalte_vector_search_ts_wikipedia_en_embed(table_name: str, embedding_vect
     values = (embedding_vector, embedding_vector, embedding_vector, 0, top_k)
     return sql, values
 
-def read_and_print_vector_info(input_file="vector.csv"):
+async def read_and_print_vector_info(input_file="vector.csv"):
     """
     Reads a CSV file containing text and vector strings.
     For each valid vector, performs a database search and prints results.
@@ -154,7 +78,10 @@ def read_and_print_vector_info(input_file="vector.csv"):
                             print(f"  Searching in '{table_name_to_search}'...")
                             
                             query_start_time = time.perf_counter()
-                            db_results = query_db(sql_query, query_params)
+                            db_results = await query_db_async(
+                                sql_query,
+                                query_params,
+                            )
                             query_end_time = time.perf_counter()
                             
                             execution_time = query_end_time - query_start_time
@@ -206,5 +133,8 @@ if __name__ == "__main__":
     else:
         print(f"Using default input file: {csv_input_file}")
 
-    read_and_print_vector_info(input_file=csv_input_file)
-    print("\nProcessing complete.")
+    try:
+        asyncio.run(read_and_print_vector_info(input_file=csv_input_file))
+        print("\nProcessing complete.")
+    finally:
+        asyncio.run(clean_db_async())

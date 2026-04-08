@@ -1,4 +1,4 @@
-from api.lib import bm25_backend
+from lib.retrieval import bm25_backend
 
 
 def test_default_backend_is_psql_bm25s(monkeypatch):

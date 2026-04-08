@@ -1,8 +1,8 @@
 import math
-from lib.coordination import heartbeat
+from archived.coordination import heartbeat
 from lib.dataset import init
 from lib.jats_converter import convert_jats_document
-from lib.psql import batch_insert
+from lib.db import batch_insert
 from lib.gpt import generate_by_ollama
 from lib.s3 import delete, download_file, get_url_by_key_hj_t01, put, upload_file, put_via_http, upload_file_via_http, delete_via_http
 from lib.utilitas import download as download_http

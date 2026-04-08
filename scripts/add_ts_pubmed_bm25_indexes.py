@@ -1,3 +1,4 @@
+import asyncio
 import sys
 from pathlib import Path
 
@@ -6,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import lib.psql as psql
+import lib.db as db
 
 
 INDEX_STATEMENTS = [
@@ -56,7 +57,7 @@ INDEX_STATEMENTS = [
 ]
 
 
-def _check_index(index_name: str) -> bool:
+async def _check_index(index_name: str) -> bool:
     sql = '''
         SELECT 1
         FROM pg_indexes
@@ -64,20 +65,20 @@ def _check_index(index_name: str) -> bool:
           AND indexname = %s
         LIMIT 1
     '''
-    rows = psql.query(sql, (index_name,))
+    rows = await db.query(sql, (index_name,))
     return bool(rows)
 
 
-def main() -> None:
+async def main() -> None:
     print('Rebuilding psql_bm25s indexes for PubMed ts tables...')
     try:
-        psql.execute('CREATE EXTENSION IF NOT EXISTS psql_bm25s')
+        await db.execute('CREATE EXTENSION IF NOT EXISTS psql_bm25s')
         for index_name, statements in INDEX_STATEMENTS:
             try:
                 for statement in statements:
                     print(f'Executing for {index_name}: {statement}')
-                    psql.execute(statement)
-                if _check_index(index_name):
+                    await db.execute(statement)
+                if await _check_index(index_name):
                     print(f'✅ Ready: {index_name}')
                 else:
                     raise RuntimeError(
@@ -88,9 +89,8 @@ def main() -> None:
                 raise
         print('Done.')
     finally:
-        if psql.pool is not None:
-            psql.pool.close()
+        await db.clean_db()
 
 
 if __name__ == '__main__':
-    main()
+    asyncio.run(main())

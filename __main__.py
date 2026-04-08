@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from lib.env import load_root_env
+
+load_root_env()
+
 from archived.analyse import run_worker as run_analyse_worker
 from archived.load import run_worker as run_load_worker
 from archived.pack import run_worker as run_pack_worker
@@ -9,9 +13,7 @@ from archived.validate import run_worker as run_validate_worker
 from bin.analyze import run as run_analyze
 from bin.query import query as query
 from bin.query_arxiv import query as query_arxiv
-from lib.config import GlobalConfig
-from hamster.fetch import run_worker as run_fetch_worker
-from hamster.oai import run_worker as run_oai_worker
+from lib.env import GlobalConfig
 from hamster import run_worker as run_hamster_worker
 from typing import Optional
 import argparse

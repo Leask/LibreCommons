@@ -1,6 +1,6 @@
-from lib.caption import BATCH_SIZE, caption_image
-from lib.config import GlobalConfig
-from lib.coordination import heartbeat
+from archived.caption import BATCH_SIZE, caption_image
+from lib.env import GlobalConfig
+from archived.coordination import heartbeat
 from lib.dataset import init
 from lib.s3 import get_url_by_key
 

@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from lib import logger
-from lib.psql import query, batch_insert
+from lib.db import batch_insert, query
 from lib.s3 import put
 from tqdm import tqdm
 import json
