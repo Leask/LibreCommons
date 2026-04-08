@@ -5,7 +5,7 @@ import re
 import httpx
 import xml.etree.ElementTree as ET
 
-from .bm25_backend import (
+from lib.bm25_backend import (
     bm25_candidate_k,
     build_keyword_query,
     BM25_QUERY_FOLD_DIACRITICS,
@@ -13,14 +13,14 @@ from .bm25_backend import (
     BM25_QUERY_STEM_ENGLISH,
 )
 from lib.documents import jats_to_markdown
-from .db import SUB_QUERY_COUNT, execute_query_async
+from lib.db import SUB_QUERY_COUNT, execute_query
 from lib.llm import ocr_and_pack, check_markdown_cache
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from typing import Literal, Optional, Union
 
-from .shared import (
+from lib.retrieval import (
     DEFAULT_RESULTS, MAX_AUTHORS_AND_ORGS, MAX_DISTANCE, MAX_RERANK_INPUT_LEN,
     MAX_RESULTS, MAX_SCORE, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
     SCORING_YEAR_RANGE, download, get_public_base_url,
@@ -410,7 +410,7 @@ async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
         MAX(pub_date_year_month) AS cutoff_year_month,
         MAX(pub_date_year) AS cutoff_year
         FROM {PUBMED_PUBDATE_VIEW}"""
-    result = await execute_query_async(sql, ())
+    result = await execute_query(sql, ())
     if not result:
         return None
     row = result[0]
@@ -694,7 +694,7 @@ async def get_pubmed_article_info_by_id(
         _, id_type, _ = parse_identifier(ids[0])
         ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
-    res = await execute_query_async(sql, values)
+    res = await execute_query(sql, values)
     for r in res:
         r["categories"] = r.get("categories") or []
         authors = r.get("authors") or []
@@ -730,7 +730,7 @@ async def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
         FROM {PUBMED_BODY_SECTION_TABLE}
         WHERE article_id = %s"""
     try:
-        return await execute_query_async(sql, (int(article_id),))
+        return await execute_query(sql, (int(article_id),))
     except (ValueError, TypeError):
         return []
 
@@ -1186,7 +1186,7 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         sql, values = get_sorting_meta(
             [row["id"] for row in merged_results.values()]
         )
-        filtered_res = await execute_query_async(sql, values)
+        filtered_res = await execute_query(sql, values)
         filtered_map = {row["id"]: row for row in filtered_res}
         new_merged_results = {}
         for key in merged_results:

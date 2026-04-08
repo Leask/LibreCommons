@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
-from .db import execute_query_async
+from lib.db import execute_query
 import lib.llm as models
 
 CACHE_VERSION = "1.0.8"
@@ -235,7 +235,7 @@ async def perform_embedding_search(
         print("Warning: Embedding response was empty.")
         return []
     sql, values = v_search_tmpl_builder(table_name, vector, **ext_args)
-    return await execute_query_async(sql, values, access_mode='read')
+    return await execute_query(sql, values, access_mode='read')
 
 
 @timeit
@@ -245,7 +245,7 @@ async def perform_bm25_search(
     """Performs BM25 search asynchronously."""
     sql, values = bm25_search_tmpl_builder(
         table_name, keywords, **ext_args)
-    return await execute_query_async(sql, values, access_mode='read')
+    return await execute_query(sql, values, access_mode='read')
 
 
 @timeit
@@ -286,7 +286,7 @@ def _pack_cached_result(result, query_key: dict, pack_func=None):
 
 async def query_cache_async(query_key: dict, pack_func=None):
     cache_sql, cache_values = template_get_query_cache(query_key)
-    result = await execute_query_async(cache_sql, cache_values)
+    result = await execute_query(cache_sql, cache_values)
     return _pack_cached_result(result, query_key, pack_func)
 
 
@@ -297,7 +297,7 @@ async def upsert_cache_async(query_key: dict, result: any, debug=False):
         print(json.dumps(result, indent=2))
     cache_sql, cache_values = template_upsert_query_cache(query_key, result)
     try:
-        await execute_query_async(cache_sql, cache_values)
+        await execute_query(cache_sql, cache_values)
     except Exception as e:
         print(f"Error: {e}")
 

@@ -1,7 +1,7 @@
 import pytest
 import asyncio
-from lib.retrieval.arxiv import get_arxiv_paper_info_by_id
-from lib.retrieval.pubmed import get_pubmed_article_info_by_id
+from lib.arxiv import get_arxiv_paper_info_by_id
+from lib.pubmed import get_pubmed_article_info_by_id
 
 
 def test_arxiv_api_fetch():

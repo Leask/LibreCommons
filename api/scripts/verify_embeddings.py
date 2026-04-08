@@ -16,7 +16,7 @@ from lib.env import load_root_env
 
 load_root_env()
 
-import lib.retrieval.shared as retrieval_shared
+import lib.retrieval as retrieval_shared
 
 # Force set TEI_API from env
 retrieval_shared.TEI_API = os.getenv(
@@ -25,8 +25,8 @@ retrieval_shared.TEI_API = os.getenv(
 )
 print(f'DEBUG: TEI_API set to {retrieval_shared.TEI_API}')
 
-from lib.retrieval.shared import text_encode
-from lib.retrieval.db import execute_query_async
+from lib.retrieval import text_encode
+from lib.db import execute_query
 
 
 async def main():
@@ -37,7 +37,7 @@ async def main():
         ORDER BY id ASC
         LIMIT 10
     """
-    rows = await execute_query_async(sql, ())
+    rows = await execute_query(sql, ())
 
     print(f"Found {len(rows)} papers.")
 

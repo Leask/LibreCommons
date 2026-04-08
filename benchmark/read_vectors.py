@@ -11,7 +11,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from dotenv import load_dotenv
-from lib.retrieval.db import clean_db_async, query_db_async
+from lib.db import clean_db, execute_query
 
 def init_db():
     """Loads benchmark-specific env vars before the shared async DB layer starts."""
@@ -78,7 +78,7 @@ async def read_and_print_vector_info(input_file="vector.csv"):
                             print(f"  Searching in '{table_name_to_search}'...")
                             
                             query_start_time = time.perf_counter()
-                            db_results = await query_db_async(
+                            db_results = await execute_query(
                                 sql_query,
                                 query_params,
                             )
@@ -137,4 +137,4 @@ if __name__ == "__main__":
         asyncio.run(read_and_print_vector_info(input_file=csv_input_file))
         print("\nProcessing complete.")
     finally:
-        asyncio.run(clean_db_async())
+        asyncio.run(clean_db())

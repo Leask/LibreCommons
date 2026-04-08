@@ -8,12 +8,12 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     """
     from lib.db import execute
     from lib.documents import extract_key_sections
-    from lib.retrieval.documents import (
+    from lib.documents import (
         fetch_markdown_by_id_for_analysis,
         get_chunks_ready,
         get_meta_by_id,
     )
-    from lib.retrieval.shared import (
+    from lib.retrieval import (
         TEI_TOKEN_LIMIT,
         parse_identifier,
         text_encode,

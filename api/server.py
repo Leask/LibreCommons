@@ -36,15 +36,15 @@ from typing import Any, Dict, List, Optional
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, ConfigDict
 from multiprocessing import Process
-from lib.retrieval.pubmed import (
+from lib.pubmed import (
     query_pubmed as _query_pubmed,
     QueryConfigurationPubMed,
 )
-from lib.retrieval.arxiv import (
+from lib.arxiv import (
     query_arxiv as _query_arxiv,
     QueryConfigurationArxiv,
 )
-from lib.retrieval.policy_ca import (
+from lib.policy_ca import (
     query_policy_ca as _query_policy_ca,
     QueryConfigurationPolicyCA,
 )

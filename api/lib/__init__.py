@@ -1,5 +1,5 @@
-from lib.retrieval.db import clean_db_async, init_db
-from lib.retrieval.shared import init_nltk
+from lib.db import clean_db, init_db
+from lib.retrieval import init_nltk
 
 
 async def init():
@@ -12,7 +12,7 @@ async def init():
 
 async def clean():
     print('> Shutting down shared resources...', flush=True)
-    await clean_db_async()
+    await clean_db()
 
 
 __all__ = [

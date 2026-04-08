@@ -1,12 +1,13 @@
 import asyncio
 import calendar
 import json
+import os
 from datetime import date
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from .bm25_backend import (
+from lib.bm25_backend import (
     bm25_candidate_k,
     build_keyword_query,
     build_phrase_query,
@@ -14,9 +15,8 @@ from .bm25_backend import (
     BM25_QUERY_LOWERCASE,
     BM25_QUERY_STEM_ENGLISH,
 )
-from .db import SUB_QUERY_COUNT, execute_query_async
-from .policy_ca_config import POLICY_CA_SCHEMA, policy_ca_table
-from .shared import (
+from lib.db import SUB_QUERY_COUNT, execute_query
+from lib.retrieval import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_RESULTS,
     MAX_DISTANCE,
@@ -35,6 +35,16 @@ from .shared import (
     text_encode,
     upsert_cache_async,
 )
+
+DEFAULT_POLICY_CA_SCHEMA = 'sage_us_ca'
+POLICY_CA_SCHEMA = os.getenv(
+    'POLICY_CA_SCHEMA',
+    DEFAULT_POLICY_CA_SCHEMA,
+).strip() or DEFAULT_POLICY_CA_SCHEMA
+
+
+def policy_ca_table(table_name: str) -> str:
+    return f'{POLICY_CA_SCHEMA}.{table_name}'
 
 POLICY_CA = 'policy_ca'
 POLICY_CA_RETRIEVAL_COLUMN = 'embedding_256'
@@ -571,7 +581,7 @@ async def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
             WHERE id = %s::uuid
             LIMIT 1
         """
-        rows = await execute_query_async(sql, (str(id_value),), access_mode='read')
+        rows = await execute_query(sql, (str(id_value),), access_mode='read')
         if not rows:
             return None
         return rows[0].get('doc_text_id')
@@ -582,7 +592,7 @@ async def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
         WHERE id = %s::uuid
         LIMIT 1
     """
-    rows = await execute_query_async(sql, (str(id_value),), access_mode='read')
+    rows = await execute_query(sql, (str(id_value),), access_mode='read')
     if not rows:
         return None
     return rows[0].get('doc_text_id')
@@ -650,7 +660,7 @@ async def _fetch_policy_ca_document(
         WHERE dt.id = %s::uuid
         LIMIT 1
     """
-    rows = await execute_query_async(sql, (doc_text_id,), access_mode='read')
+    rows = await execute_query(sql, (doc_text_id,), access_mode='read')
     return rows[0] if rows else None
 
 
@@ -675,7 +685,7 @@ async def _fetch_policy_ca_chunks(
     if limit and limit > 0:
         sql += ' LIMIT %s'
         values.append(limit)
-    return await execute_query_async(sql, tuple(values), access_mode='read')
+    return await execute_query(sql, tuple(values), access_mode='read')
 
 
 async def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
@@ -692,7 +702,7 @@ async def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
         WHERE c.id = %s::uuid
         LIMIT 1
     """
-    rows = await execute_query_async(sql, (chunk_id,), access_mode='read')
+    rows = await execute_query(sql, (chunk_id,), access_mode='read')
     return rows[0] if rows else None
 
 
@@ -818,7 +828,7 @@ async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
         ) AS cutoff
         FROM {POLICY_CA_DOC_VERSION_TABLE}
     """
-    rows = await execute_query_async(sql, (), access_mode='read')
+    rows = await execute_query(sql, (), access_mode='read')
     if not rows:
         return None
     return _to_iso(rows[0].get('cutoff'))
@@ -1355,7 +1365,7 @@ async def query_policy_ca_chunks_in_document(
             AND c.doc_text_id = %s::uuid
             ORDER BY distance ASC LIMIT %s
         """
-        rows = await execute_query_async(
+        rows = await execute_query(
             sql,
             (query_vector, DEFAULT_EMBEDDING_MODEL, doc_text_id, limit),
             access_mode='read',
@@ -1392,7 +1402,7 @@ async def query_policy_ca_chunks_in_document(
         WHERE c.doc_text_id = %s::uuid
         ORDER BY bm25_score DESC, c.ordinal LIMIT %s
     """
-    rows = await execute_query_async(
+    rows = await execute_query(
         sql,
         (bm25_query, candidate_k, doc_text_id, limit),
         access_mode='read',

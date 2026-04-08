@@ -1,8 +1,8 @@
 from datetime import datetime
 from typing import Optional, Dict, Any
 
-from lib.retrieval.db import execute_query_async
-from lib.retrieval.shared import is_valid_uuid
+from lib.db import execute_query
+from lib.retrieval import is_valid_uuid
 
 
 class Session:
@@ -98,7 +98,7 @@ async def create_session_async(session_id: str, topic: str) -> Session:
     VALUES (%s, %s, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     RETURNING id, session_id, topic, token, created_at, updated_at
     """
-    result = await execute_query_async(sql, (session_id, topic))
+    result = await execute_query(sql, (session_id, topic))
     if result:
         return Session.from_dict(result[0])
     raise Exception('Failed to create session')
@@ -129,7 +129,7 @@ async def update_session_async(
     WHERE session_id = %s
     RETURNING id, session_id, topic, token, created_at, updated_at
     """
-    result = await execute_query_async(sql, tuple(values))
+    result = await execute_query(sql, tuple(values))
     if result:
         return Session.from_dict(result[0])
     return None
@@ -144,7 +144,7 @@ async def get_session_async(session_id: str) -> Optional[Session]:
     FROM sc_sessions
     WHERE session_id = %s
     """
-    result = await execute_query_async(sql, (session_id,))
+    result = await execute_query(sql, (session_id,))
     if result:
         return Session.from_dict(result[0])
     return None
@@ -171,8 +171,8 @@ async def _ensure_session_table_async() -> None:
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """
-    await execute_query_async(sessions_sql)
-    await execute_query_async(history_sql)
+    await execute_query(sessions_sql)
+    await execute_query(history_sql)
 
     sessions_index_sqls = [
         'CREATE INDEX IF NOT EXISTS sc_sessions_session_id_index ON sc_sessions (session_id)',
@@ -186,7 +186,7 @@ async def _ensure_session_table_async() -> None:
         'CREATE INDEX IF NOT EXISTS sc_history_token_index ON sc_history (token)',
     ]
     for index_sql in sessions_index_sqls + history_index_sqls:
-        await execute_query_async(index_sql)
+        await execute_query(index_sql)
 
 
 def estimate_tokens(text: str) -> int:
@@ -206,7 +206,7 @@ async def update_session_tokens_async(session_id: str) -> None:
     updated_at = CURRENT_TIMESTAMP
     WHERE session_id = %s
     """
-    await execute_query_async(sql, (session_id, session_id))
+    await execute_query(sql, (session_id, session_id))
 
 
 def extract_topic_from_message(message: str) -> str:
@@ -240,7 +240,7 @@ async def add_chat_history_async(
     VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
     RETURNING id, session_id, user_message, agent_message, token, created_at
     """
-    result = await execute_query_async(
+    result = await execute_query(
         sql,
         (session_id, user_message, agent_message, token),
     )
@@ -266,7 +266,7 @@ async def get_chat_history_async(
     ) AS recent_records
     ORDER BY created_at ASC
     """
-    result = await execute_query_async(sql, (session_id, limit))
+    result = await execute_query(sql, (session_id, limit))
     if result:
         return [ChatHistory.from_dict(row) for row in result]
     return []
@@ -278,7 +278,7 @@ async def get_chat_history_count_async(session_id: str) -> int:
     FROM sc_history
     WHERE session_id = %s
     """
-    result = await execute_query_async(sql, (session_id,))
+    result = await execute_query(sql, (session_id,))
     if result:
         return result[0]['count']
     return 0
@@ -290,7 +290,7 @@ async def get_total_tokens_for_session_async(session_id: str) -> int:
     FROM sc_history
     WHERE session_id = %s
     """
-    result = await execute_query_async(sql, (session_id,))
+    result = await execute_query(sql, (session_id,))
     if result:
         return result[0]['total_tokens']
     return 0

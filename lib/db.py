@@ -1,25 +1,16 @@
 import asyncio
-import datetime
 import json
 import os
 import random
-from typing import List
+import re
+from typing import Dict, List, Optional, Tuple
+from uuid import uuid4
 
-from psycopg.errors import UniqueViolation
-from psycopg.types.json import Jsonb
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from lib import logger
-from lib.env import DIMENSION, GlobalConfig, load_root_env
-from lib.retrieval.db import (
-    SUB_QUERY_COUNT,
-    clean_db_async,
-    execute_query_async,
-    get_pool_async,
-    init_db,
-    query_db_async,
-)
-from lib.s3 import get_url_by_key
-from lib.utilitas import Empty
+from lib.env import GlobalConfig, load_root_env
 
 
 load_root_env()
@@ -34,17 +25,270 @@ def _env_flag(*names: str, default: str = 'false') -> bool:
 
 
 DEBUG = _env_flag('DEBUG')
-VACUUM_CHANCE = 100000
-EMPTY_OBJECT = '{}'
+ENABLE_DB_REPLAY_LOGGING = _env_flag(
+    'REPLAY_DB_LOGGING',
+    'ENABLE_DB_REPLAY_LOGGING',
+)
+SUB_QUERY_COUNT = 30
+
+_primary_pool: Optional[AsyncConnectionPool] = None
+_read_pools: List[AsyncConnectionPool] = []
+_pool_labels: Dict[int, str] = {}
+_ASYNC_POOL_OPEN_LOCK = asyncio.Lock()
 
 _extensions_ensured = False
 _EXTENSION_LOCK = asyncio.Lock()
 
-get_pool = get_pool_async
-init_pool = get_pool_async
-clean_db = clean_db_async
-execute_query = execute_query_async
-query_db = query_db_async
+_READ_KEYWORDS = {'SELECT', 'SHOW', 'DESCRIBE'}
+_WRITE_KEYWORDS = {
+    'INSERT',
+    'UPDATE',
+    'DELETE',
+    'UPSERT',
+    'MERGE',
+    'CREATE',
+    'ALTER',
+    'DROP',
+    'TRUNCATE',
+    'GRANT',
+    'REVOKE',
+    'COPY',
+}
+
+
+def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
+    nodes_env = os.getenv('POSTGRES_NODES')
+    if nodes_env:
+        nodes: List[Tuple[str, str]] = []
+        for raw_node in nodes_env.split(','):
+            raw_node = raw_node.strip()
+            if not raw_node:
+                continue
+            if ':' in raw_node:
+                host, port = raw_node.rsplit(':', 1)
+            else:
+                host, port = raw_node, default_port
+            if not host or not port:
+                raise EnvironmentError(
+                    'Each entry in POSTGRES_NODES must include a host and '
+                    'port (host:port) or define POSTGRES_PORT'
+                )
+            nodes.append((host.strip(), port.strip()))
+        if nodes:
+            return nodes
+    host = os.getenv('POSTGRES_HOST')
+    port = os.getenv('POSTGRES_PORT')
+    if not host or not port:
+        raise EnvironmentError(
+            'No PostgreSQL hosts configured. Set POSTGRES_HOST/POSTGRES_PORT '
+            'or POSTGRES_NODES.'
+        )
+    return [(host.strip(), port.strip())]
+
+
+def _build_conninfo(
+    host: str,
+    port: str,
+    user: str,
+    password: str,
+    db: str,
+) -> str:
+    return f'postgresql://{user}:{password}@{host}:{port}/{db}'
+
+
+async def _ensure_pools() -> None:
+    global _primary_pool, _read_pools
+    if _primary_pool is not None:
+        return
+
+    async with _ASYNC_POOL_OPEN_LOCK:
+        if _primary_pool is not None:
+            return
+
+        postgres_user = os.getenv('POSTGRES_USER')
+        postgres_password = os.getenv('POSTGRES_PASSWORD')
+        postgres_db = os.getenv('POSTGRES_DB')
+        postgres_port = os.getenv('POSTGRES_PORT')
+
+        if not all([postgres_user, postgres_password, postgres_db]):
+            raise EnvironmentError(
+                'One or more required PostgreSQL environment variables are '
+                'missing.'
+            )
+
+        nodes = _parse_nodes(postgres_port)
+        pools: List[AsyncConnectionPool] = []
+        for index, (host, port) in enumerate(nodes):
+            print(f'> Connecting PostgreSQL node {index} at {host}:{port}...', flush=True)
+            pool = AsyncConnectionPool(
+                conninfo=_build_conninfo(
+                    host,
+                    port,
+                    postgres_user,
+                    postgres_password,
+                    postgres_db,
+                ),
+                min_size=8,
+                max_size=64,
+                open=False,
+            )
+            await pool.open()
+            pools.append(pool)
+            _pool_labels[id(pool)] = f'{index} ({host}:{port})'
+
+        _primary_pool = pools[0]
+        _read_pools = pools if len(pools) > 1 else pools[:1]
+
+
+async def get_pool() -> AsyncConnectionPool:
+    await _ensure_pools()
+    assert _primary_pool is not None
+    return _primary_pool
+
+
+async def init_db() -> None:
+    await _ensure_pools()
+
+
+async def clean_db() -> None:
+    global _primary_pool, _read_pools
+    if _primary_pool:
+        await _primary_pool.close()
+    for read_pool in _read_pools:
+        if read_pool is not _primary_pool:
+            await read_pool.close()
+    _primary_pool = None
+    _read_pools = []
+    _pool_labels.clear()
+
+
+async def _get_random_read_pool() -> AsyncConnectionPool:
+    await _ensure_pools()
+    assert _read_pools, 'Read pools must be initialised'
+    return random.choice(_read_pools)
+
+
+def _should_use_read_pool(sql: Optional[str], access_mode: str) -> bool:
+    if access_mode == 'primary':
+        return False
+    if access_mode == 'read':
+        return True
+    if not sql:
+        return False
+    match = re.match(r'\s*([a-zA-Z]+)', sql)
+    if not match:
+        return False
+    keyword = match.group(1).upper()
+    if keyword in _READ_KEYWORDS:
+        return True
+    if keyword in _WRITE_KEYWORDS:
+        return False
+    return False
+
+
+def _render_sql_for_logging(sql, values):
+    del values
+    return sql or ''
+
+
+def _format_db_params(values):
+    if values is None:
+        return None
+    try:
+        return json.dumps(values, default=str, ensure_ascii=False)
+    except TypeError:
+        try:
+            if isinstance(values, (list, tuple)):
+                return json.dumps(
+                    [str(item) for item in values],
+                    ensure_ascii=False,
+                )
+            if isinstance(values, dict):
+                return json.dumps(
+                    {key: str(val) for key, val in values.items()},
+                    ensure_ascii=False,
+                )
+        except Exception:
+            pass
+    return str(values)
+
+
+def _log_db_replay(
+    query_id: str,
+    compiled_sql: str,
+    *,
+    role: str,
+    node_label: str,
+    requested_access: str,
+    params_text: Optional[str],
+) -> None:
+    if not ENABLE_DB_REPLAY_LOGGING:
+        return
+    print(
+        f'\n[REPLAY DB {query_id}] role={role} node={node_label} '
+        f'requested_access={requested_access}',
+        flush=True,
+    )
+    if compiled_sql:
+        print('psql "$REPLAY_DB_DSN" <<\'SQL\'', flush=True)
+        print(compiled_sql, flush=True)
+        print('SQL', flush=True)
+    if params_text:
+        print(f'[REPLAY DB {query_id}] params={params_text}', flush=True)
+
+
+async def query_db(cur, sql=None, values=None, *, query_meta=None, **kwargs):
+    query_id = uuid4().hex[:8]
+    meta = query_meta or {}
+    params_text = _format_db_params(values)
+    compiled_sql = _render_sql_for_logging(sql, values)
+    _log_db_replay(
+        query_id,
+        compiled_sql,
+        role=meta.get('role', 'unknown'),
+        node_label=meta.get('node_label', 'unknown'),
+        requested_access=meta.get('requested_access', 'auto'),
+        params_text=params_text,
+    )
+    try:
+        cursor = await cur.execute(sql, values, **kwargs)
+        if cursor.description:
+            results = await cursor.fetchall()
+            if ENABLE_DB_REPLAY_LOGGING:
+                print(f'[REPLAY DB {query_id}] rows={len(results)}', flush=True)
+            return list(results)
+        if ENABLE_DB_REPLAY_LOGGING:
+            rowcount = (
+                cursor.rowcount if cursor.rowcount is not None else 'unknown'
+            )
+            print(f'[REPLAY DB {query_id}] rowcount={rowcount}', flush=True)
+        return []
+    except Exception as exc:
+        if ENABLE_DB_REPLAY_LOGGING:
+            print(f'[REPLAY DB {query_id}] ERROR: {exc}', flush=True)
+        raise
+
+
+async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
+    pool = (
+        await _get_random_read_pool()
+        if _should_use_read_pool(sql, access_mode)
+        else await get_pool()
+    )
+    role = 'primary' if pool is _primary_pool else 'read'
+    node_label = _pool_labels.get(id(pool), 'unknown')
+    async with pool.connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            return await query_db(
+                cur,
+                sql,
+                values,
+                query_meta={
+                    'requested_access': access_mode,
+                    'role': role,
+                    'node_label': node_label,
+                },
+            )
 
 
 async def ensure_extensions() -> None:
@@ -61,7 +305,7 @@ async def ensure_extensions() -> None:
             'SET vchordrq.probes = 100',
         ]
         for sql in sqls:
-            await execute_query_async(sql, access_mode='primary')
+            await execute_query(sql, access_mode='primary')
             if GlobalConfig.DEBUG:
                 logger.info('Init: %s', sql)
         _extensions_ensured = True
@@ -73,20 +317,25 @@ async def execute(
     log=False,
     autocommit=True,
     batch=False,
+    access_mode='primary',
 ):
     del autocommit
     await ensure_extensions()
     if log or DEBUG:
         render_value = f' w/ {values}' if values else ''
-        logger.info(f'Executing: {sql}{render_value}')
+        logger.info('Executing: %s%s', sql, render_value)
     if batch:
         results = []
         for value in values or []:
             results.append(
-                await execute_query_async(sql, value, access_mode='primary')
+                await execute_query(
+                    sql,
+                    value,
+                    access_mode=access_mode,
+                )
             )
         return results
-    return await execute_query_async(sql, values, access_mode='primary')
+    return await execute_query(sql, values, access_mode=access_mode)
 
 
 async def query(sql=None, values=None, **kwargs):
@@ -97,647 +346,15 @@ async def batch_insert(sql=None, values=None, **kwargs):
     return await execute(sql, values, batch=True, **kwargs)
 
 
-def psql_bm25s_tokens_expr(text_sql: str) -> str:
-    return (
-        'psql_bm25s_tokenize_text('
-        f"COALESCE({text_sql}, ''), "
-        'true, NULL, false, true'
-        ')'
-    )
-
-
-def check_dataset(dataset):
-    if not dataset:
-        raise ValueError('`dataset` is required.')
-
-
-async def vacuum_table(table_name, force=False):
-    if force or random.randint(1, VACUUM_CHANCE) == 1:
-        return await execute(f'VACUUM {table_name}', log=True)
-
-
-def get_table_name(dataset):
-    check_dataset(dataset)
-    head, tail = '', ''
-    match dataset:
-        case 'alpha':
-            head = 'ii'
-        case 'pd12m':
-            head = 'is'
-        case (
-            'wikipedia_en' | 'wikipedia_en_embed' | 'arxiv'
-            | 'arxiv_embed_text' | 'arxiv_embed_abstract'
-            | 'arxiv_embed_image' | 'ms_marco' | 'ms_marco_embed'
-            | 'medpub' | 'medpub_mesh_headings' | 'arxiv_sections'
-            | 'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv'
-            | 'arxiv_embed_section_text_srv'
-        ):
-            head = 'ts'
-        case 'workers':
-            head = 'sc'
-        case _:
-            raise ValueError(f'Unsupported dataset (1): {dataset}')
-    table_name = f'{head}_{dataset}' + (f'_{tail}' if tail else '')
-    return table_name
-
-
-async def truncate(dataset, force=False):
-    assert force, 'Make sure you know what you are doing!'
-    table_name = get_table_name(dataset)
-    return await execute(f'TRUNCATE {table_name}', log=True)
-
-
-def generate_empty_vector(dim=DIMENSION):
-    return f"'{','.join(['0'] * dim)}'::vector"
-
-
-async def init(dataset):
-    table_name = get_table_name(dataset)
-    result, list_sql = [], []
-    match dataset:
-        case 'wikipedia_en':
-            list_sql = [
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    revid BIGINT NOT NULL,
-                    url VARCHAR NOT NULL,
-                    title VARCHAR NOT NULL DEFAULT '',
-                    origin_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
-                    ignored BOOLEAN NOT NULL DEFAULT FALSE,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_revid_index '
-                    f'ON {table_name} (revid)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_url_index '
-                    f'ON {table_name} (url)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_title_index '
-                    f'ON {table_name} (title)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_title_index_bm25 '
-                    f'ON {table_name} USING psql_bm25s '
-                    f'(({psql_bm25s_tokens_expr("title")}))'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_index '
-                    f'ON {table_name} (origin_storage_id)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_ignored_index '
-                    f'ON {table_name} (ignored)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index '
-                    f'ON {table_name} (created_at)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index '
-                    f'ON {table_name} (updated_at)'
-                ),
-            ]
-            await init('wikipedia_en_embed')
-        case 'wikipedia_en_embed' | 'ms_marco_embed':
-            list_sql.extend([
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    title VARCHAR NOT NULL,
-                    url VARCHAR NOT NULL,
-                    snapshot VARCHAR NOT NULL,
-                    source_id BIGINT NOT NULL,
-                    chunk_index BIGINT NOT NULL,
-                    chunk_text VARCHAR NOT NULL,
-                    vector halfvec(768) DEFAULT NULL,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index '
-                    f'ON {table_name} (source_id)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index '
-                    f'ON {table_name} (chunk_index)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index '
-                    f'ON {table_name} USING psql_bm25s '
-                    f'(({psql_bm25s_tokens_expr("COALESCE(title, '') || ' ' || COALESCE(chunk_text, '')")}))'
-                ),
-                (
-                    f'CREATE UNIQUE INDEX IF NOT EXISTS '
-                    f'{table_name}_source_index '
-                    f'ON {table_name} (source_id, chunk_index)'
-                ),
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON
-                    {table_name} USING vchordrq (vector halfvec_cosine_ops)
-                    WITH (options = $$
-                    [build.internal]
-                    lists = [20000]
-                    build_threads = 6
-                    spherical_centroids = true
-                $$)""",
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index '
-                    f'ON {table_name} (vector) WHERE vector IS NULL'
-                ),
-                f"SELECT vchordrq_prewarm('{table_name}_vector_index')",
-            ])
-        case 'medpub':
-            list_sql = [
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    title VARCHAR NOT NULL,
-                    abstract VARCHAR NOT NULL DEFAULT '',
-                    introduction VARCHAR NOT NULL DEFAULT '',
-                    conclusion VARCHAR NOT NULL DEFAULT '',
-                    journal VARCHAR NOT NULL DEFAULT '',
-                    authors JSONB NOT NULL DEFAULT '[]',
-                    isbn VARCHAR NOT NULL DEFAULT '',
-                    pub_date VARCHAR NOT NULL DEFAULT '',
-                    pub_date_year SMALLINT DEFAULT NULL,
-                    language VARCHAR NOT NULL DEFAULT '',
-                    country VARCHAR NOT NULL DEFAULT '',
-                    publication_types JSONB NOT NULL DEFAULT '[]',
-                    mesh_headings JSONB NOT NULL DEFAULT '[]',
-                    chemicals JSONB NOT NULL DEFAULT '[]',
-                    article_ids JSONB NOT NULL DEFAULT '[]',
-                    article_ids_flat JSONB DEFAULT NULL,
-                    origin_storage_id_txt VARCHAR(1024) NOT NULL DEFAULT '',
-                    origin_storage_id_pdf VARCHAR(1024) NOT NULL DEFAULT '',
-                    origin_storage_id_tar VARCHAR(1024) NOT NULL DEFAULT '',
-                    origin_storage_id_tar_deleted BOOLEAN NOT NULL DEFAULT FALSE,
-                    parsed_storage_id_txt VARCHAR(1024) DEFAULT NULL,
-                    parsed_storage_id_jats VARCHAR(1024) DEFAULT NULL,
-                    parsed_storage_id_pdf VARCHAR(1024) DEFAULT NULL,
-                    tags JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_title_index '
-                    f'ON {table_name} (title)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index '
-                    f'ON {table_name} USING psql_bm25s '
-                    f'(({psql_bm25s_tokens_expr("abstract")}))'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index '
-                    f'ON {table_name} (journal)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index '
-                    f'ON {table_name} USING gin(authors)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index '
-                    f'ON {table_name} (isbn)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_pub_date_index '
-                    f'ON {table_name} (pub_date)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_pub_date_year_index '
-                    f'ON {table_name} (pub_date_year)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_language_index '
-                    f'ON {table_name} (language)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_country_index '
-                    f'ON {table_name} (country)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_publication_types_index '
-                    f'ON {table_name} USING gin(publication_types)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_mesh_headings_index '
-                    f'ON {table_name} USING gin(mesh_headings)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_chemicals_index '
-                    f'ON {table_name} USING gin(chemicals)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_article_ids_index '
-                    f'ON {table_name} USING gin(article_ids)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_article_ids_flat_index '
-                    f'ON {table_name} USING gin(article_ids_flat)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_article_ids_flat_index_null '
-                    f'ON {table_name} (article_ids_flat) '
-                    f'WHERE article_ids_flat IS NULL'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_txt_index '
-                    f'ON {table_name} (origin_storage_id_txt)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_pdf_index '
-                    f'ON {table_name} (origin_storage_id_pdf)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_tar_index '
-                    f'ON {table_name} (origin_storage_id_tar)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_tar_deleted_index '
-                    f'ON {table_name} (origin_storage_id_tar_deleted)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_txt_index '
-                    f'ON {table_name} (parsed_storage_id_txt)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_txt_index_null '
-                    f'ON {table_name} (parsed_storage_id_txt) '
-                    f'WHERE parsed_storage_id_txt IS NULL'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_jats_index '
-                    f'ON {table_name} (parsed_storage_id_jats)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_jats_index_null '
-                    f'ON {table_name} (parsed_storage_id_jats) '
-                    f'WHERE parsed_storage_id_jats IS NULL'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_pdf_index '
-                    f'ON {table_name} (parsed_storage_id_pdf)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_parsed_storage_id_pdf_index_null '
-                    f'ON {table_name} (parsed_storage_id_pdf) '
-                    f'WHERE parsed_storage_id_pdf IS NULL'
-                ),
-            ]
-        case (
-            'arxiv' | 'arxiv_embed_text' | 'arxiv_embed_abstract'
-            | 'arxiv_embed_image' | 'arxiv_sections'
-            | 'arxiv_embed_section_text' | 'arxiv_embed_abstract_srv'
-            | 'arxiv_embed_section_text_srv'
-        ):
-            list_sql = []
-        case 'alpha' | 'pd12m':
-            list_sql = [
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    url VARCHAR NOT NULL,
-                    hash VARCHAR NOT NULL DEFAULT '',
-                    caption VARCHAR NOT NULL DEFAULT '',
-                    caption_long VARCHAR NOT NULL DEFAULT '',
-                    origin_source VARCHAR NOT NULL DEFAULT '',
-                    origin_hash VARCHAR NOT NULL DEFAULT '',
-                    origin_width BIGINT NOT NULL DEFAULT 0,
-                    origin_height BIGINT NOT NULL DEFAULT 0,
-                    origin_storage_id VARCHAR(1024) DEFAULT NULL,
-                    processed_storage_id VARCHAR(1024) NOT NULL DEFAULT '',
-                    processed_width BIGINT NOT NULL DEFAULT 0,
-                    processed_height BIGINT NOT NULL DEFAULT 0,
-                    aspect_ratio DOUBLE PRECISION NOT NULL DEFAULT 0,
-                    exif JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
-                    meta JSONB NOT NULL DEFAULT '{EMPTY_OBJECT}',
-                    source JSONB NOT NULL DEFAULT '[]',
-                    license VARCHAR NOT NULL DEFAULT '',
-                    vector halfvec(1152) DEFAULT NULL,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                (
-                    f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index '
-                    f'ON {table_name} (url)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_source_index '
-                    f'ON {table_name} (origin_source)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_width_index '
-                    f'ON {table_name} (origin_width)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_height_index '
-                    f'ON {table_name} (origin_height)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_origin_storage_id_index '
-                    f'ON {table_name} (origin_storage_id)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_processed_storage_id_index '
-                    f'ON {table_name} (processed_storage_id)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_processed_width_index '
-                    f'ON {table_name} (processed_width)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_processed_height_index '
-                    f'ON {table_name} (processed_height)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_aspect_ratio_index '
-                    f'ON {table_name} (aspect_ratio)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_exif_index '
-                    f'ON {table_name} USING gin(exif)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_meta_index '
-                    f'ON {table_name} USING gin(meta)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_source_index '
-                    f'ON {table_name} USING gin(source)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index '
-                    f'ON {table_name} (created_at)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_updated_at_index '
-                    f'ON {table_name} (updated_at)'
-                ),
-                f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON
-                    {table_name} USING vchordrq (vector halfvec_l2_ops)
-                    WITH (options = $$
-                    residual_quantization = true
-                    [build.internal]
-                    lists = [20000]
-                    build_threads = 6
-                    spherical_centroids = false
-                $$)""",
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_caption_index '
-                    f"ON {table_name} (caption) WHERE caption = ''"
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_caption_long_index '
-                    f"ON {table_name} (caption_long) "
-                    f"WHERE caption_long = ''"
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_vector_null_index '
-                    f'ON {table_name} (vector) WHERE vector IS NULL'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS {table_name}_license_index '
-                    f'ON {table_name} (license)'
-                ),
-                f"SELECT vchordrq_prewarm('{table_name}_vector_index')",
-            ]
-        case 'workers':
-            list_sql = [
-                f"""CREATE TABLE IF NOT EXISTS {table_name} (
-                    id BIGSERIAL PRIMARY KEY,
-                    uuid VARCHAR NOT NULL,
-                    workflow VARCHAR NOT NULL,
-                    last_heartbeat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )""",
-                (
-                    f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_uuid_index '
-                    f'ON {table_name} (uuid)'
-                ),
-                (
-                    f'CREATE INDEX IF NOT EXISTS '
-                    f'{table_name}_last_heartbeat_index '
-                    f'ON {table_name} (last_heartbeat)'
-                ),
-            ]
-        case _:
-            raise ValueError(f'Unsupported dataset (2): {dataset}')
-
-    for sql in list_sql:
-        res = await execute(sql)
-        result.append(res)
-        if GlobalConfig.DEBUG:
-            logger.info('Init: %s', sql)
-    return result
-
-
-def enrich_data(data):
-    data = data.copy()
-    if data.get('exif') is not None and data['exif'] != '':
-        data['exif'] = Jsonb(data['exif'])
-    if data.get('meta') is not None and data['meta'] != '':
-        data['meta'] = Jsonb(data['meta'])
-    if data.get('source') is not None and data['source'] != '':
-        data['source'] = Jsonb(data['source'])
-    if data.get('categories') is not None and data['categories'] != '':
-        data['categories'] = Jsonb(data['categories'])
-    if data.get('versions') is not None and data['versions'] != '':
-        data['versions'] = Jsonb(data['versions'])
-    if data.get('authors') is not None and data['authors'] != '':
-        data['authors'] = Jsonb(data['authors'])
-    if data.get('submitter') is not None and data['submitter'] != '':
-        data['submitter'] = Jsonb(data['submitter'])
-    if data.get('updated_at') is None:
-        data['updated_at'] = datetime.datetime.now()
-    return data
-
-
-async def insert(dataset, data, deplicate_ignore=[], tail=''):
-    table_name = get_table_name(dataset)
-    if not data:
-        raise ValueError('`data` is required.')
-    if type(data) is not list:
-        data = [data]
-    list_sql = []
-    if deplicate_ignore:
-        tail = f" ON CONFLICT ({', '.join(deplicate_ignore)}) DO NOTHING {tail}"
-    for d in data:
-        items = list(enrich_data(d).items())
-        columns = ', '.join(key for key, _ in items)
-        placeholders = ', '.join(['%s'] * len(items))
-        values = tuple(value for _, value in items)
-        list_sql.append([
-            f'INSERT INTO {table_name} ({columns}) VALUES ({placeholders}) {tail}',
-            values,
-        ])
-    result = []
-    for sql in list_sql:
-        result.append(await query(sql[0], sql[1]))
-    return result
-
-
-async def url_exists(dataset, url):
-    table_name = get_table_name(dataset)
-    result = await query(
-        f'SELECT url FROM {table_name} WHERE url = %s',
-        (url,),
-    )
-    return len(result) > 0
-
-
-def snapshot(meta):
-    if meta.get('processed_storage_id'):
-        return get_url_by_key(meta.get('processed_storage_id'))
-    if meta.get('origin_storage_id'):
-        return get_url_by_key(meta.get('origin_storage_id'))
-    if meta.get('url'):
-        return meta.get('url')
-    if meta.get('id') is not None:
-        return meta.get('id')
-    raise ValueError('No valid identifier found.')
-
-
-async def update_by_id(dataset, id, data, deplicate_ignore=[], tail=''):
-    table_name = get_table_name(dataset)
-    if not id:
-        raise ValueError('`id` is required.')
-    if not data:
-        raise ValueError('`data` is required.')
-    if type(id) is list and type(data) is list:
-        if len(id) != len(data):
-            raise ValueError('`id` and `data` must have the same length.')
-    elif type(id) is not list and type(data) is not list:
-        id = [id]
-        data = [data]
-    else:
-        raise ValueError('`id` and `data` must have the same length.')
-    list_sql = []
-    result = []
-    for i, d in zip(id, data):
-        items = list(enrich_data(d).items())
-        columns = ', '.join(key for key, _ in items)
-        placeholders = ', '.join(['%s'] * len(items))
-        values = tuple(value for _, value in items)
-        list_sql.append([
-            f'UPDATE {table_name} SET ({columns}) = ({placeholders}) '
-            f'WHERE id = %s {tail}',
-            values + (i,),
-        ])
-    for sql in list_sql:
-        resp, err = None, None
-        try:
-            resp = await query(sql[0], sql[1])
-        except UniqueViolation as e:
-            err = e
-            if deplicate_ignore:
-                logger.exception(e)
-            else:
-                raise e
-        result.append(resp or err)
-    return result
-
-
-def get_dataset(dataset):
-    check_dataset(dataset)
-    ds = Empty()
-
-    async def init_instant():
-        return await init(dataset)
-
-    def get_table_name_instant():
-        return get_table_name(dataset)
-
-    async def url_exists_instant(url):
-        return await url_exists(dataset, url)
-
-    async def insert_instant(data, deplicate_ignore=[], tail=''):
-        return await insert(
-            dataset,
-            data,
-            deplicate_ignore=deplicate_ignore,
-            tail=tail,
-        )
-
-    async def update_by_id_instant(id, data, deplicate_ignore=[], tail=''):
-        return await update_by_id(
-            dataset,
-            id,
-            data,
-            deplicate_ignore=deplicate_ignore,
-            tail=tail,
-        )
-
-    async def execute_instant(sql, values=None, **kwargs):
-        return await execute(sql, values, **kwargs)
-
-    async def query_instant(sql, values=None, **kwargs):
-        return await query(sql, values, **kwargs)
-
-    async def truncate_instant(force=False):
-        return await truncate(dataset, force=force)
-
-    async def exists(meta):
-        return await url_exists_instant(meta['url'])
-
-    ds.execute = execute_instant
-    ds.init = init_instant
-    ds.exists = exists
-    ds.get_table_name = get_table_name_instant
-    ds.insert = insert_instant
-    ds.truncate = truncate_instant
-    ds.query = query_instant
-    ds.snapshot = snapshot
-    ds.update_by_id = update_by_id_instant
-    ds.url_exists = url_exists_instant
-    return ds
-
-
 __all__ = [
     'SUB_QUERY_COUNT',
-    'EMPTY_OBJECT',
-    'psql_bm25s_tokens_expr',
     'get_pool',
-    'init_pool',
+    'init_db',
     'clean_db',
-    'execute_query',
     'query_db',
+    'execute_query',
+    'ensure_extensions',
     'execute',
     'query',
     'batch_insert',
-    'check_dataset',
-    'vacuum_table',
-    'get_table_name',
-    'truncate',
-    'generate_empty_vector',
-    'init',
-    'enrich_data',
-    'insert',
-    'url_exists',
-    'snapshot',
-    'update_by_id',
-    'get_dataset',
 ]

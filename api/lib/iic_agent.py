@@ -9,7 +9,7 @@ from a2a.server.events import EventQueue
 from a2a.utils.message import new_agent_parts_message
 from datetime import datetime
 from uuid import uuid4
-from lib.retrieval.documents import (
+from lib.documents import (
     expand_markdown_placeholders as _expand_markdown_placeholders,
     fetch_markdown_by_id_for_analysis as _fetch_markdown_by_id_for_analysis,
     fetch_markdown_by_id_for_view as _fetch_markdown_by_id_for_view,
@@ -21,22 +21,22 @@ from lib.retrieval.documents import (
     query_chunks_in_document as _query_chunks_in_document,
 )
 
-from lib.retrieval.arxiv import (
+from lib.arxiv import (
     query_arxiv_tool,
     query_arxiv,
 )
 
-from lib.retrieval.pubmed import (
+from lib.pubmed import (
     query_pubmed_tool,
     query_pubmed,
 )
 
-from lib.retrieval.policy_ca import (
+from lib.policy_ca import (
     query_policy_ca,
     query_policy_ca_tool,
 )
 
-from lib.retrieval.shared import (
+from lib.retrieval import (
     MAX_RESULTS,
     MAX_AUTHORS_AND_ORGS,
     parse_request,

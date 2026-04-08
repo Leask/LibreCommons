@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
-from lib.retrieval.db import get_pool_async
+from lib.db import get_pool
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '100'))
 DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0'))
@@ -135,7 +135,7 @@ def _apply_limits(
 
 
 async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
-    pool = await get_pool_async()
+    pool = await get_pool()
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
             period_start = _current_period_start()

@@ -23,7 +23,7 @@ DEFAULT_MONTH_RANGE_END = 202201
 DEFAULT_MONTH_RANGE_MAX_RESULTS = 5
 
 try:
-    from lib.retrieval.pubmed import (
+    from lib.pubmed import (
         query_pubmed,
         QueryConfigurationPubMed,
         get_article_info_by_id,

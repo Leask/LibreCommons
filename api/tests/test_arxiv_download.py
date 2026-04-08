@@ -1,6 +1,6 @@
 import pytest
 
-from lib.retrieval.arxiv import build_gcs_url, download_arxiv_pdf
+from lib.arxiv import build_gcs_url, download_arxiv_pdf
 
 
 @pytest.fixture

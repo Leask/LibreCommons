@@ -13,9 +13,9 @@ os.environ.setdefault(
     'sage_us_ca_candidate_20260401_normalized',
 )
 
-from lib.retrieval.db import execute_query_async
-from lib.retrieval.policy_ca_config import policy_ca_table
-from lib.retrieval.shared import DEFAULT_EMBEDDING_MODEL
+from lib.db import execute_query
+from lib.policy_ca import policy_ca_table
+from lib.retrieval import DEFAULT_EMBEDDING_MODEL
 
 
 async def _get_policy_ca_sample_async() -> dict:
@@ -63,7 +63,7 @@ async def _get_policy_ca_sample_async() -> dict:
         ORDER BY c.chunk_id DESC
         LIMIT 1
     """
-    rows = await execute_query_async(
+    rows = await execute_query(
         sql,
         (DEFAULT_EMBEDDING_MODEL,),
         access_mode='read',

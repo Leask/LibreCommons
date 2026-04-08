@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 import api.lib.agent as agent
-from lib.retrieval.arxiv import query_arxiv_tool
+from lib.arxiv import query_arxiv_tool
 from api.lib.agent import register_tool, send
 
 

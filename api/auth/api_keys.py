@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterable, Optional
 
 import bcrypt
 
-from lib.retrieval.db import execute_query_async
+from lib.db import execute_query
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32
@@ -55,7 +55,7 @@ async def _insert_api_key(
     key_prefix: str,
     key_hash: str,
 ) -> ApiKeyRecord:
-    rows = await execute_query_async(
+    rows = await execute_query(
         """
         INSERT INTO api_keys (user_sub, key_prefix, key_hash)
         VALUES (%s, %s, %s)
@@ -69,7 +69,7 @@ async def _insert_api_key(
 
 
 async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
-    rows = await execute_query_async(
+    rows = await execute_query(
         """
         SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
         FROM api_keys
@@ -82,7 +82,7 @@ async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
 
 
 async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
-    rows = await execute_query_async(
+    rows = await execute_query(
         """
         UPDATE api_keys
         SET revoked_at = now()
@@ -97,7 +97,7 @@ async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
 
 
 async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
-    rows = await execute_query_async(
+    rows = await execute_query(
         """
         SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
         FROM api_keys
@@ -112,7 +112,7 @@ async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
 
 
 async def _touch_last_used(key_id: str) -> None:
-    await execute_query_async(
+    await execute_query(
         """
         UPDATE api_keys
         SET last_used_at = now()

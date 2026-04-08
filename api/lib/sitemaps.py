@@ -6,15 +6,15 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from lib.retrieval.db import execute_query_async
-from lib.retrieval.policy_ca_config import policy_ca_table
+from lib.db import execute_query
+from lib.policy_ca import policy_ca_table
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
 
 
 async def _run_query(sql: str, values: list) -> list[dict]:
-    return await execute_query_async(sql, values)
+    return await execute_query(sql, values)
 
 
 def _format_lastmod(value: datetime | date | None) -> str | None:
