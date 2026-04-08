@@ -44,11 +44,6 @@ _WRITE_KEYWORDS = {
     'COPY',
 }
 
-def escape_bm25_query_simple(q: str) -> str:
-    if not isinstance(q, str):
-        return q
-    return q.replace("'", r"\'")
-
 
 def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
     nodes_env = os.getenv('POSTGRES_NODES')
@@ -274,7 +269,6 @@ async def query_db_async(cur, sql=None, values=None, *, query_meta=None, **kwarg
 __all__ = [
     'SUB_QUERY_COUNT',
     'get_pool_async',
-    'escape_bm25_query_simple',
     'execute_query_async',
     'query_db_async',
     'clean_db_async',

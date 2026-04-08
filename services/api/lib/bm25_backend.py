@@ -2,11 +2,16 @@ import os
 from typing import Mapping, Sequence
 
 
-DEFAULT_BM25_BACKEND = 'paradedb'
+DEFAULT_BM25_BACKEND = 'psql_bm25s'
 SUPPORTED_BM25_BACKENDS = {
-    'paradedb',
     'psql_bm25s',
 }
+DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
+    os.getenv('BM25_CANDIDATE_MULTIPLIER', '5')
+)
+BM25_QUERY_LOWERCASE = True
+BM25_QUERY_STEM_ENGLISH = False
+BM25_QUERY_FOLD_DIACRITICS = True
 
 
 def get_bm25_backend() -> str:
@@ -21,75 +26,43 @@ def get_bm25_backend() -> str:
     return backend
 
 
-def _require_paradedb_backend() -> None:
+def require_psql_bm25s_backend() -> None:
     backend = get_bm25_backend()
-    if backend != 'paradedb':
+    if backend != 'psql_bm25s':
         raise NotImplementedError(
-            'BM25 backend migration is incomplete. '
-            f'Current backend {backend!r} is not yet implemented in '
-            'services/api query builders.'
+            'services/api now requires the psql_bm25s backend. '
+            f'Current backend {backend!r} is not supported on the '
+            'performance branch.'
         )
 
 
-def escape_bm25_term(term: str) -> str:
-    if not isinstance(term, str):
-        return term
-    return term.replace("'", r"\'")
-
-
-def build_phrase_query(term: str) -> str:
-    _require_paradedb_backend()
-    escaped = escape_bm25_term(term or '')
-    if not escaped:
-        return ''
-    return f'"{escaped}"'
-
-
-def build_weighted_keyword_terms(
-    keywords: Sequence[str],
-    *,
-    base_weight: float,
-    field_name: str | None = None,
-) -> list[str]:
-    _require_paradedb_backend()
-    normalized = []
+def normalize_keywords(keywords: Sequence[str]) -> list[str]:
+    normalized: list[str] = []
+    seen: set[str] = set()
     for keyword in keywords:
         if not isinstance(keyword, str):
             continue
         text = keyword.strip()
-        if text:
-            normalized.append(text)
-    if not normalized:
-        return []
-
-    max_index = len(normalized) - 1
-    field_prefix = f'{field_name}:' if field_name else ''
-    weighted_terms: list[str] = []
-    for idx, keyword in enumerate(normalized):
-        boost = round((1 + (max_index - idx) / 10) * base_weight, 2)
-        weighted_terms.append(
-            f'{field_prefix}"{escape_bm25_term(keyword)}"^{boost}'
-        )
-    return weighted_terms
-
-
-def build_multi_field_query(
-    keywords: Sequence[str],
-    field_weights: Mapping[str, float],
-) -> str:
-    _require_paradedb_backend()
-    parts: list[str] = []
-    for field_name, weight in field_weights.items():
-        if not weight:
+        if not text:
             continue
-        parts.extend(
-            build_weighted_keyword_terms(
-                keywords,
-                base_weight=weight,
-                field_name=field_name,
-            )
-        )
-    return ' '.join(parts)
+        if text not in seen:
+            seen.add(text)
+            normalized.append(text)
+    return normalized
+
+
+def escape_query_term(term: str) -> str:
+    if not isinstance(term, str):
+        return str(term)
+    return term.replace('\\', '\\\\').replace('"', '\\"')
+
+
+def build_phrase_query(term: str) -> str:
+    require_psql_bm25s_backend()
+    escaped = escape_query_term(term or '')
+    if not escaped:
+        return ''
+    return f'"{escaped}"'
 
 
 def build_keyword_query(
@@ -97,21 +70,26 @@ def build_keyword_query(
     *,
     base_weight: float,
 ) -> str:
-    _require_paradedb_backend()
-    return ' '.join(
-        build_weighted_keyword_terms(
-            keywords,
-            base_weight=base_weight,
-        )
-    )
+    del base_weight
+    require_psql_bm25s_backend()
+    phrases = [
+        build_phrase_query(keyword)
+        for keyword in normalize_keywords(keywords)
+    ]
+    phrases = [phrase for phrase in phrases if phrase]
+    return ' OR '.join(phrases)
 
 
-def bm25_score_sql(row_id_sql: str) -> str:
-    _require_paradedb_backend()
-    return f'paradedb.score({row_id_sql})'
+def build_multi_field_query(
+    keywords: Sequence[str],
+    field_weights: Mapping[str, float],
+) -> str:
+    del field_weights
+    return build_keyword_query(keywords, base_weight=1.0)
 
 
-def bm25_match_sql(column_sql: str, placeholder: str = '%s') -> str:
-    _require_paradedb_backend()
-    return f'{column_sql} @@@ {placeholder}'
-
+def bm25_candidate_k(final_k: int, *, multiplier: int | None = None) -> int:
+    require_psql_bm25s_backend()
+    target = max(int(final_k or 0), 1)
+    factor = multiplier or DEFAULT_BM25_CANDIDATE_MULTIPLIER
+    return max(target, target * factor)

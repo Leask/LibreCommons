@@ -7,12 +7,15 @@ from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict
 
 from .bm25_backend import (
-    bm25_match_sql,
-    bm25_score_sql,
+    bm25_candidate_k,
     build_keyword_query,
     build_phrase_query,
+    BM25_QUERY_FOLD_DIACRITICS,
+    BM25_QUERY_LOWERCASE,
+    BM25_QUERY_STEM_ENGLISH,
 )
 from .db import SUB_QUERY_COUNT, execute_query_async
+from .policy_ca_config import POLICY_CA_SCHEMA, policy_ca_table
 from .shared import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_RESULTS,
@@ -34,17 +37,17 @@ from .shared import (
 )
 
 POLICY_CA = 'policy_ca'
-POLICY_CA_SCHEMA = 'sage_us_ca'
 POLICY_CA_RETRIEVAL_COLUMN = 'embedding_256'
-POLICY_CA_RETRIEVAL_TABLE = f'{POLICY_CA_SCHEMA}.embedding'
-POLICY_CA_CHUNK_TABLE = f'{POLICY_CA_SCHEMA}.chunk'
-POLICY_CA_DOC_TEXT_TABLE = f'{POLICY_CA_SCHEMA}.doc_text'
-POLICY_CA_DOC_VERSION_TABLE = f'{POLICY_CA_SCHEMA}.doc_version'
-POLICY_CA_DOC_WORK_TABLE = f'{POLICY_CA_SCHEMA}.doc_work'
-POLICY_CA_JURISDICTION_TABLE = f'{POLICY_CA_SCHEMA}.jurisdiction'
-POLICY_CA_ISSUING_BODY_TABLE = f'{POLICY_CA_SCHEMA}.issuing_body'
-POLICY_CA_SOURCE_TABLE = f'{POLICY_CA_SCHEMA}.source'
-POLICY_CA_CANONICAL_LOCATION_TABLE = f'{POLICY_CA_SCHEMA}.canonical_location'
+POLICY_CA_RETRIEVAL_TABLE = policy_ca_table('embedding')
+POLICY_CA_CHUNK_TABLE = policy_ca_table('chunk')
+POLICY_CA_DOC_TEXT_TABLE = policy_ca_table('doc_text')
+POLICY_CA_DOC_VERSION_TABLE = policy_ca_table('doc_version')
+POLICY_CA_DOC_WORK_TABLE = policy_ca_table('doc_work')
+POLICY_CA_JURISDICTION_TABLE = policy_ca_table('jurisdiction')
+POLICY_CA_ISSUING_BODY_TABLE = policy_ca_table('issuing_body')
+POLICY_CA_SOURCE_TABLE = policy_ca_table('source')
+POLICY_CA_CANONICAL_LOCATION_TABLE = policy_ca_table('canonical_location')
+POLICY_CA_CHUNK_BM25_INDEX = f'{POLICY_CA_SCHEMA}.chunk_bm25_idx'
 
 DEFAULT_BM25_WEIGHT = 0.8
 DEFAULT_VECTOR_WEIGHT = 0.2
@@ -371,14 +374,28 @@ def template_bm25_search_policy_ca(
         normalized_keywords,
         base_weight=bm25_weight + 1,
     )
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
 
     sql = f"""
+        WITH bm25_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_query_hits(
+                '{POLICY_CA_CHUNK_BM25_INDEX}'::regclass,
+                %s,
+                %s,
+                NULL,
+                {str(BM25_QUERY_LOWERCASE).upper()},
+                NULL,
+                {str(BM25_QUERY_STEM_ENGLISH).upper()},
+                {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+            ) AS h
+        )
         SELECT c.id::text AS chunk_id,
                c.doc_text_id::text AS doc_text_id,
                c.source_slug,
                c.content,
                COALESCE(c.content_chars, length(c.content)) AS content_chars,
-               {bm25_score_sql('c.id')} AS bm25_score,
+               bm25_hits.score AS bm25_score,
                dv.id::text AS doc_version_id,
                dw.id::text AS doc_work_id,
                dw.title AS doc_title,
@@ -398,17 +415,17 @@ def template_bm25_search_policy_ca(
                dv.effective_from,
                dv.effective_to,
                dv.as_of_date
-        FROM {POLICY_CA_CHUNK_TABLE} AS c
+        FROM bm25_hits
+        JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.ctid = bm25_hits.ctid
         JOIN {POLICY_CA_DOC_TEXT_TABLE} AS dt ON dt.id = c.doc_text_id
         JOIN {POLICY_CA_DOC_VERSION_TABLE} AS dv ON dv.id = dt.doc_version_id
         JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
         LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
         LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
-        WHERE {bm25_match_sql('c.content')}
-        AND {filter_sql}
-        ORDER BY bm25_score DESC OFFSET %s LIMIT %s
+        WHERE {filter_sql}
+        ORDER BY bm25_score DESC, c.id OFFSET %s LIMIT %s
     """
-    values = (query_text, *filter_values, 0, SUB_QUERY_COUNT)
+    values = (query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -1353,17 +1370,31 @@ async def query_policy_ca_chunks_in_document(
     bm25_query = build_phrase_query(topic_or_keyword or '')
     if not bm25_query:
         return []
+    candidate_k = bm25_candidate_k(limit)
     sql = f"""
+        WITH bm25_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_query_hits(
+                '{POLICY_CA_CHUNK_BM25_INDEX}'::regclass,
+                %s,
+                %s,
+                NULL,
+                {str(BM25_QUERY_LOWERCASE).upper()},
+                NULL,
+                {str(BM25_QUERY_STEM_ENGLISH).upper()},
+                {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+            ) AS h
+        )
         SELECT c.content,
-               {bm25_score_sql('c.id')} AS bm25_score
-        FROM {POLICY_CA_CHUNK_TABLE} AS c
+               bm25_hits.score AS bm25_score
+        FROM bm25_hits
+        JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.ctid = bm25_hits.ctid
         WHERE c.doc_text_id = %s::uuid
-        AND {bm25_match_sql('c.content')}
-        ORDER BY bm25_score DESC LIMIT %s
+        ORDER BY bm25_score DESC, c.ordinal LIMIT %s
     """
     rows = await execute_query_async(
         sql,
-        (doc_text_id, bm25_query, limit),
+        (bm25_query, candidate_k, doc_text_id, limit),
         access_mode='read',
     )
     print(f'> policy_ca chunk search bm25 hits: {len(rows)}')

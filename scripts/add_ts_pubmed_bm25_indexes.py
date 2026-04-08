@@ -11,24 +11,47 @@ import lib.psql as psql
 
 INDEX_STATEMENTS = [
     (
+        'ts_pubmed_articles_title_bm25_idx',
+        [
+            'DROP INDEX IF EXISTS pubmed.ts_pubmed_articles_title_bm25_idx',
+            (
+                'CREATE INDEX ts_pubmed_articles_title_bm25_idx '
+                'ON pubmed.ts_pubmed_articles '
+                'USING psql_bm25s '
+                '((psql_bm25s_tokenize_text('
+                "COALESCE(title, ''), true, NULL, false, true"
+                "))) WHERE btrim(COALESCE(title, '')) <> ''"
+            ),
+        ],
+    ),
+    (
         'ts_pubmed_article_abstracts_bm25_idx',
-        (
-            'CREATE INDEX IF NOT EXISTS '
-            'ts_pubmed_article_abstracts_bm25_idx '
-            'ON pubmed.ts_pubmed_article_abstracts '
-            'USING bm25 (article_id, abstract_text) '
-            'WITH (key_field=article_id)'
-        ),
+        [
+            'DROP INDEX IF EXISTS pubmed.ts_pubmed_article_abstracts_bm25_idx',
+            (
+                'CREATE INDEX ts_pubmed_article_abstracts_bm25_idx '
+                'ON pubmed.ts_pubmed_article_abstracts '
+                'USING psql_bm25s '
+                '((psql_bm25s_tokenize_text('
+                "COALESCE(abstract_text, ''), true, NULL, false, true"
+                "))) WHERE btrim(COALESCE(abstract_text, '')) <> ''"
+            ),
+        ],
     ),
     (
         'ts_pubmed_article_introductions_bm25_idx',
-        (
-            'CREATE INDEX IF NOT EXISTS '
-            'ts_pubmed_article_introductions_bm25_idx '
-            'ON pubmed.ts_pubmed_article_introductions '
-            'USING bm25 (article_id, introduction_text) '
-            'WITH (key_field=article_id)'
-        ),
+        [
+            'DROP INDEX IF EXISTS '
+            'pubmed.ts_pubmed_article_introductions_bm25_idx',
+            (
+                'CREATE INDEX ts_pubmed_article_introductions_bm25_idx '
+                'ON pubmed.ts_pubmed_article_introductions '
+                'USING psql_bm25s '
+                '((psql_bm25s_tokenize_text('
+                "COALESCE(introduction_text, ''), true, NULL, false, true"
+                "))) WHERE btrim(COALESCE(introduction_text, '')) <> ''"
+            ),
+        ],
     ),
 ]
 
@@ -46,12 +69,14 @@ def _check_index(index_name: str) -> bool:
 
 
 def main() -> None:
-    print('Adding BM25 indexes for PubMed ts tables...')
+    print('Rebuilding psql_bm25s indexes for PubMed ts tables...')
     try:
-        for index_name, ddl in INDEX_STATEMENTS:
+        psql.execute('CREATE EXTENSION IF NOT EXISTS psql_bm25s')
+        for index_name, statements in INDEX_STATEMENTS:
             try:
-                print(f'Creating index: {index_name}')
-                psql.execute(ddl)
+                for statement in statements:
+                    print(f'Executing for {index_name}: {statement}')
+                    psql.execute(statement)
                 if _check_index(index_name):
                     print(f'✅ Ready: {index_name}')
                 else:

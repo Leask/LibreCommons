@@ -28,7 +28,12 @@ from lib.db import execute_query_async
 
 async def main():
     print("Fetching top 10 arXiv papers...")
-    sql = "SELECT id, abstract FROM ts_arxiv ORDER BY id ASC LIMIT 10"
+    sql = """
+        SELECT id, abstract, COALESCE(introduction, '') AS introduction, vector
+        FROM ts_arxiv
+        ORDER BY id ASC
+        LIMIT 10
+    """
     rows = await execute_query_async(sql, ())
 
     print(f"Found {len(rows)} papers.")
@@ -36,28 +41,30 @@ async def main():
     for i, row in enumerate(rows):
         paper_id = row['id']
         abstract = row['abstract'] or ""
+        introduction = row['introduction'] or ""
         print(f"\n{'='*50}")
         print(f"[{i+1}/10] Checking Paper ID: {paper_id}")
 
         # Calculate new vector
         print("  Computing new vector...")
-        # text_encode returns list of floats (after my modification, normalized)
-        new_vector = await text_encode(abstract)
+        combined_text = '\n\n'.join([
+            part for part in [
+                f'Abstract\n{abstract}' if abstract else '',
+                f'Introduction\n{introduction}' if introduction else '',
+            ] if part
+        ])
+        new_vector = await text_encode(combined_text)
 
         if not new_vector:
             print("  ERROR: Failed to compute vector (empty response).")
             continue
 
-        # Fetch stored vector
-        print("  Fetching stored vector...")
-        sql_vec = "SELECT vector FROM ts_arxiv_embed_abstract WHERE id = %s"
-        vec_rows = await execute_query_async(sql_vec, (paper_id,))
+        stored_vector_val = row.get('vector')
+        print("  Reading stored vector from ts_arxiv.vector...")
 
-        if not vec_rows:
-            print("  ERROR: No stored vector found in ts_arxiv_embed_abstract.")
+        if stored_vector_val is None:
+            print("  ERROR: No stored vector found in ts_arxiv.vector.")
             continue
-
-        stored_vector_val = vec_rows[0]['vector']
         print(f"  Stored Vector Type: {type(stored_vector_val)}")
 
         stored_vector = []

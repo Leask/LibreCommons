@@ -16,7 +16,7 @@ The dataset processed by these tools are suitable for model training, fine-tunin
 
 - [PostgreSQL](https://www.postgresql.org/) for metadata and vector storage ([PostgreSQL License](https://opensource.org/license/postgresql))
 - [VectorChord](https://github.com/tensorchord/vectorchord) for vector indexing ([ELv2](https://github.com/tensorchord/VectorChord/blob/main/licenses/LICENSE.ELv2), [AGPLv3](https://github.com/tensorchord/VectorChord/blob/main/licenses/LICENSE.AGPLv3))
-- [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search#overview) for [BM25](https://en.wikipedia.org/wiki/Okapi_BM25) indexing ([AGPLv3](https://github.com/paradedb/paradedb?tab=AGPL-3.0-1-ov-file))
+- `psql_bm25s` for BM25 indexing
 
 ## Quick start
 
@@ -71,7 +71,7 @@ Use `psql` command to connect the postgresql node, and connect to database `loca
 ```
 postgres=# \c localvector
 ```
-Run `\dx` command to make sure extensions `pg_search` and `vchord` are available.
+Run `\dx` command to make sure extensions `psql_bm25s` and `vchord` are available.
 
 Setup `probes` for vectorchord query, you can try a higher value to blance [query and performance](https://docs.vectorchord.ai/vectorchord/usage/performance-tuning.html#query-performance).
 ```
@@ -119,7 +119,7 @@ Evaluation NDCG@10 on [TREC-DL 2019](https://microsoft.github.io/TREC-2019-Deep-
 
 | Approach       | Similarly| Ms-marco-MiniLM-L12-v2 [^1] | Bge-reranker-v2-m3 |
 | ------------- |:-------------: | :---: |:---: |
-| BM25 (pg_search)   | 0.302 | 0.418  | 0.415  |
+| BM25 (`psql_bm25s`) | 0.302 | 0.418  | 0.415  |
 | embedding (VectorChord)   | 0.661 |  0.712  | 0.700  |
 | emb * 0.8 + bm25 * 0.2 | 0.598 | 0.723 | **0.726** |
 | emb * 1.0 + bm25 * 0 [^2] | **0.661** | **0.733** | 0.723 |

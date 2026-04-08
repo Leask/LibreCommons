@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 
 from lib.db import execute_query_async
+from lib.policy_ca_config import policy_ca_table
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
@@ -606,14 +607,14 @@ DATASETS: dict[str, SitemapDataset] = {
     ),
     "policy_ca": SitemapDataset(
         key="policy_ca",
-        table="sage_us_ca.doc_text",
-        id_column="sage_us_ca.doc_text.id",
-        value_select="(sage_us_ca.doc_text.id::text) AS value",
+        table=policy_ca_table('doc_text'),
+        id_column=f"{policy_ca_table('doc_text')}.id",
+        value_select=f"({policy_ca_table('doc_text')}.id::text) AS value",
         allowed_chars=frozenset("0123456789abcdef"),
         url_builder=policy_document_url_builder,
         value_alias="value",
-        order_expression="sage_us_ca.doc_text.id",
-        lastmod_expression="sage_us_ca.doc_text.extracted_at",
+        order_expression=f"{policy_ca_table('doc_text')}.id",
+        lastmod_expression=f"{policy_ca_table('doc_text')}.extracted_at",
         prefix_mode="hex_uuid",
         prefix_length=32,
     ),

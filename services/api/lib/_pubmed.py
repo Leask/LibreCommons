@@ -6,9 +6,11 @@ import httpx
 import xml.etree.ElementTree as ET
 
 from .bm25_backend import (
-    bm25_match_sql,
-    bm25_score_sql,
+    bm25_candidate_k,
     build_keyword_query,
+    BM25_QUERY_FOLD_DIACRITICS,
+    BM25_QUERY_LOWERCASE,
+    BM25_QUERY_STEM_ENGLISH,
 )
 from .jats import jats_to_markdown
 from .db import SUB_QUERY_COUNT, execute_query_async
@@ -41,6 +43,11 @@ PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
 PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
 PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
 PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
+PUBMED_TITLE_BM25_INDEX = 'pubmed.ts_pubmed_articles_title_bm25_idx'
+PUBMED_ABSTRACT_BM25_INDEX = 'pubmed.ts_pubmed_article_abstracts_bm25_idx'
+PUBMED_INTRODUCTION_BM25_INDEX = (
+    'pubmed.ts_pubmed_article_introductions_bm25_idx'
+)
 
 # data features
 PUBMED = 'pubmed'
@@ -246,16 +253,30 @@ def template_bm25_search_pubmed_title(
         values = [*filter_values, 0, SUB_QUERY_COUNT]
         return sql, tuple(values)
     query_text = build_keyword_query(b, base_weight=1.0)
-    where_clauses = [bm25_match_sql('art.title'), filter_sql]
-    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""SELECT art.article_id AS id, {bm25_score_sql('art.article_id')} AS title_bm25_score
-        FROM {table_name} AS art
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
+    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid, h.score
+        FROM psql_bm25s_query_hits(
+            '{PUBMED_TITLE_BM25_INDEX}'::regclass,
+            %s,
+            %s,
+            NULL,
+            {str(BM25_QUERY_LOWERCASE).upper()},
+            NULL,
+            {str(BM25_QUERY_STEM_ENGLISH).upper()},
+            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+        ) AS h
+    )
+        SELECT art.article_id AS id, bm25_hits.score AS title_bm25_score
+        FROM bm25_hits
+        JOIN {table_name} AS art ON art.ctid = bm25_hits.ctid
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
-        WHERE {' AND '.join(where_clauses)}
-        ORDER BY title_bm25_score DESC OFFSET %s LIMIT %s"""
+        WHERE {filter_sql}
+        ORDER BY title_bm25_score DESC, art.article_id OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -278,17 +299,31 @@ def template_bm25_search_pubmed_abstract(
         date_range_end_precision=date_range_end_precision,
     )
     query_text = build_keyword_query(b, base_weight=1.0)
-    where_clauses = [bm25_match_sql('abs.abstract_text'), filter_sql]
-    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""SELECT abs.article_id AS id,
-        {bm25_score_sql('abs.article_id')} AS abstract_bm25_score
-        FROM {table_name} AS abs
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
+    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid, h.score
+        FROM psql_bm25s_query_hits(
+            '{PUBMED_ABSTRACT_BM25_INDEX}'::regclass,
+            %s,
+            %s,
+            NULL,
+            {str(BM25_QUERY_LOWERCASE).upper()},
+            NULL,
+            {str(BM25_QUERY_STEM_ENGLISH).upper()},
+            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+        ) AS h
+    )
+        SELECT abs.article_id AS id,
+        bm25_hits.score AS abstract_bm25_score
+        FROM bm25_hits
+        JOIN {table_name} AS abs ON abs.ctid = bm25_hits.ctid
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
-        WHERE {' AND '.join(where_clauses)}
-        ORDER BY abstract_bm25_score DESC OFFSET %s LIMIT %s"""
+        WHERE {filter_sql}
+        ORDER BY abstract_bm25_score DESC, abs.article_id OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -311,16 +346,31 @@ def template_bm25_search_pubmed_introduction(
         date_range_end_precision=date_range_end_precision,
     )
     query_text = build_keyword_query(b, base_weight=1.0)
-    where_clauses = [bm25_match_sql('intro.introduction_text'), filter_sql]
-    values = [query_text, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""SELECT intro.article_id AS id, {bm25_score_sql('intro.article_id')} AS introduction_bm25_score
-        FROM {table_name} AS intro
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
+    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid, h.score
+        FROM psql_bm25s_query_hits(
+            '{PUBMED_INTRODUCTION_BM25_INDEX}'::regclass,
+            %s,
+            %s,
+            NULL,
+            {str(BM25_QUERY_LOWERCASE).upper()},
+            NULL,
+            {str(BM25_QUERY_STEM_ENGLISH).upper()},
+            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+        ) AS h
+    )
+        SELECT intro.article_id AS id,
+        bm25_hits.score AS introduction_bm25_score
+        FROM bm25_hits
+        JOIN {table_name} AS intro ON intro.ctid = bm25_hits.ctid
         JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
-        WHERE {' AND '.join(where_clauses)}
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
+        WHERE {filter_sql}
+        ORDER BY introduction_bm25_score DESC, intro.article_id OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 

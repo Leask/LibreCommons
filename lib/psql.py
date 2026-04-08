@@ -78,7 +78,7 @@ def ensure_extensions():
     # https://docs.vectorchord.ai/vectorchord/getting-started/overview.html
     sqls = [
         'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
-        'CREATE EXTENSION IF NOT EXISTS pg_search'
+        'CREATE EXTENSION IF NOT EXISTS psql_bm25s'
     ]
     with pool.connection() as conn:
         conn.autocommit = True
@@ -86,6 +86,15 @@ def ensure_extensions():
             conn.execute(sql)
             if GlobalConfig.DEBUG:
                 logger.info(f'Init: {sql} => {conn.statusmessage}')
+
+
+def psql_bm25s_tokens_expr(text_sql: str) -> str:
+    return (
+        'psql_bm25s_tokenize_text('
+        f"COALESCE({text_sql}, ''), "
+        'true, NULL, false, true'
+        ')'
+    )
 
 
 def check_dataset(dataset):
@@ -153,7 +162,9 @@ def init(dataset):
                 f'CREATE INDEX IF NOT EXISTS {table_name}_revid_index ON {table_name} (revid)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
-                f'CREATE INDEX IF NOT EXISTS {table_name}_title_index_bm25 ON {table_name} USING bm25 (id, title) WITH (key_field="id")',
+                f'''CREATE INDEX IF NOT EXISTS {table_name}_title_index_bm25
+                    ON {table_name} USING psql_bm25s
+                    (({psql_bm25s_tokens_expr('title')}))''',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_origin_storage_id_index ON {table_name} (origin_storage_id)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_ignored_index ON {table_name} (ignored)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_created_at_index ON {table_name} (created_at)',
@@ -176,7 +187,9 @@ def init(dataset):
                 )""",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_source_id_index ON {table_name} (source_id)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_chunk_index_index ON {table_name} (chunk_index)',
-                f"CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index ON {table_name} USING bm25 (id, title, chunk_text) WITH (key_field='id')",
+                f'''CREATE INDEX IF NOT EXISTS {table_name}_chunk_text_index
+                    ON {table_name} USING psql_bm25s
+                    (({psql_bm25s_tokens_expr("COALESCE(title, '') || ' ' || COALESCE(chunk_text, '')")}))''',
                 f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_source_index ON {table_name} (source_id, chunk_index)',
                 f"""CREATE INDEX IF NOT EXISTS {table_name}_vector_index ON {table_name} USING vchordrq (vector halfvec_cosine_ops) WITH (options = $$
                     [build.internal]
@@ -219,7 +232,9 @@ def init(dataset):
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""",
                 f'CREATE INDEX IF NOT EXISTS {table_name}_title_index ON {table_name} (title)',
-                f'CREATE INDEX IF NOT EXISTS {table_name}_abstract_index ON {table_name} USING bm25 (id, abstract) WITH (key_field="id")',
+                f'''CREATE INDEX IF NOT EXISTS {table_name}_abstract_index
+                    ON {table_name} USING psql_bm25s
+                    (({psql_bm25s_tokens_expr('abstract')}))''',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_journal_index ON {table_name} (journal)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 f'CREATE INDEX IF NOT EXISTS {table_name}_isbn_index ON {table_name} (isbn)',
@@ -306,11 +321,9 @@ def init(dataset):
                 # alter table  ts_arxiv add column pub_date_year_month INTEGER default null;
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month ON ts_arxiv (pub_date_year_month)',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_pub_date_year_month_null_index ON ts_arxiv (pub_date_year_month) WHERE pub_date_year_month IS NULL'
-                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_abstract_index_bm25 ON ts_arxiv USING bm25 (id, title, abstract) WITH (key_field="id")',
                 # new table for title bm25 index
                 # f'CREATE TABLE IF NOT EXISTS ts_arxiv_title (id BIGSERIAL PRIMARY KEY, title VARCHAR NOT NULL)',
                 # f'INSERT INTO ts_arxiv_title (id, title) SELECT id, title FROM ts_arxiv',
-                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_title_index_bm25 ON ts_arxiv_title USING bm25 (id, title) WITH (key_field="id")',
 
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_authors_index ON {table_name} USING gin(authors)',
                 # f'CREATE INDEX IF NOT EXISTS {table_name}_categories_index ON {table_name} USING gin(categories)',
@@ -328,24 +341,9 @@ def init(dataset):
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_hash_index ON {table_name} (hash)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_paper_id_index ON {table_name} (paper_id)',
                 # f'CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_url_index ON {table_name} (url)',
-                # f'CREATE INDEX IF NOT EXISTS ts_arxiv_sections_introduction_text_index_bm25 ON ts_arxiv_sections USING bm25 (id, introduction_text) WITH (key_field="id")',
                 # patch for arxiv dataset
                 # f'ALTER TABLE ts_arxiv ADD COLUMN validated BOOLEAN NOT NULL DEFAULT FALSE;',
                 # f'CREATE INDEX IF NOT EXISTS ts_arxiv_validated_index ON ts_arxiv (validated);',
-                # CREATE INDEX IF NOT EXISTS ts_arxiv_embed_section_text_srv_vector_index ON ts_arxiv_embed_section_text_srv USING vchordrq (introduction_vector halfvec_l2_ops)  WITH (options = $$
-                #     residual_quantization = true
-                #     [build.internal]
-                #     lists = [6500]
-                #     build_threads = 4
-                #     spherical_centroids = false
-                # $$);
-                # CREATE INDEX IF NOT EXISTS ts_arxiv_embed_abstract_srv_vector_index ON ts_arxiv_embed_abstract_srv USING vchordrq (vector halfvec_l2_ops)  WITH (options = $$
-                #     residual_quantization = true
-                #     [build.internal]
-                #     lists = [6500]
-                #     build_threads = 4
-                #     spherical_centroids = false
-                # $$);
                 # alter table ts_arxiv add column summary TEXT DEFAULT NULL;
                 # create index ts_arxiv_summary_index on ts_arxiv (summary) WHERE summary IS NULL;
                 # ALTER TABLE ts_arxiv ADD COLUMN organizations TEXT DEFAULT NULL;

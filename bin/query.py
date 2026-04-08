@@ -13,7 +13,22 @@ MAX_SCORE = 50
 SUB_QUERY_COUNT = 50
 RESULTS_COUNT = 20
 KEYWORD_DECAY = 0.3
+BM25_CANDIDATE_MULTIPLIER = 5
+WIKIPEDIA_EMBED_BM25_INDEX = 'ts_wikipedia_en_embed_chunk_text_index'
 tp_prompt = """You are an AI query analyzer designed to generate a list of short phrases and keywords based on user queries. These short phrases help describe and expand the user's question and will be used later as sources for embedding to assist future AI models in retrieving relevant documents from the knowledge base via RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. You only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. The results must be returned in JSON format as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], "keywords": ["Keyword 1", "Keyword 2", ...]}. Short sentences and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Below begins the user's natural language query or the original keywords the user needs to search:"""
+
+
+def build_bm25_query(keyword):
+    keyword = ' '.join((keyword or '').split())
+    keyword = keyword.replace('"', ' ')
+    keyword = keyword.strip()
+    if not keyword:
+        return ''
+    return f'"{keyword}"'
+
+
+def bm25_candidate_k(final_k):
+    return max(final_k, final_k * BM25_CANDIDATE_MULTIPLIER)
 
 
 def fusion_sort_key(result):
@@ -73,13 +88,25 @@ def query(topic):
     print("> BM25 search...")
     b_res = []
     for b in tp_resp['keywords']:
-        b = b.replace("'", r"\'")
+        query_text = build_bm25_query(b)
+        if not query_text:
+            continue
         start = time.time()
         b_res.append(ds.query(
-            f"""SELECT id, title, url, snapshot, source_id, chunk_index, chunk_text, paradedb.score(id) as score
-            FROM {ds.get_table_name()} WHERE title @@@ %s or chunk_text @@@ %s
+            f"""WITH bm25_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_query_hits(
+                '{WIKIPEDIA_EMBED_BM25_INDEX}'::regclass,
+                %s,
+                %s
+            ) AS h
+            )
+            SELECT d.id, d.title, d.url, d.snapshot, d.source_id,
+                   d.chunk_index, d.chunk_text, bm25_hits.score AS score
+            FROM {ds.get_table_name()} AS d
+            JOIN bm25_hits ON d.ctid = bm25_hits.ctid
             ORDER BY score DESC OFFSET %s LIMIT %s""",
-            (b, b, 0, SUB_QUERY_COUNT)
+            (query_text, bm25_candidate_k(SUB_QUERY_COUNT), 0, SUB_QUERY_COUNT)
         ))
         end = time.time()
         print(f"Wikipedia BM25 search time taken: {end - start} seconds")

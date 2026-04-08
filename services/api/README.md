@@ -1,12 +1,12 @@
 # Retrieval API Server
 
-This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for efficient similarity search, uses a configurable Text Embeddings Inference (TEI) service for embeddings, and bundles the query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
+This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and `psql_bm25s` for efficient similarity search, uses a configurable Text Embeddings Inference (TEI) service for embeddings, and bundles the query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
 
 ## Features
 
 *   Text-based search for relevant documents and images.
 *   Configurable search options (e.g., reranking).
-*   Integration with PostgreSQL, utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and [pg_search](https://github.com/paradedb/paradedb/tree/dev/pg_search) for vector storage and search.
+*   Integration with PostgreSQL, utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and `psql_bm25s` for vector storage and BM25 search.
 *   Built with Python and FastAPI, providing interactive API documentation (Swagger UI and ReDoc).
 *   Includes a Dockerfile for easy containerization and deployment.
 *   Provides an integrated MCP server exposing the search functionality.
@@ -14,7 +14,7 @@ This project provides a FastAPI-based API server for retrieving documents and re
 ## Prerequisites
 
 *   Python 3.14 (system install or virtual environment)
-*   Access to a PostgreSQL database instance with the `VectorChord` and `pg_search` extensions enabled/installed.
+*   Access to a PostgreSQL database instance with the `VectorChord` and `psql_bm25s` extensions enabled/installed.
 *   (Optional) Docker for containerized deployment.
 
 ## Installation

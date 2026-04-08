@@ -2,9 +2,7 @@
 # This module is used to query the arxiv dataset.
 # The dataset is stored in the following files:
 # 1. ts_arxiv.dump: The main table of the arxiv dataset.
-# 2. ts_arxiv_embed_abstract_srv.dump: The table of the abstract embeddings.
-# 3. ts_arxiv_embed_section_text_srv.dump: The table of the section text embeddings.
-# 4. ts_arxiv_sections.dump: The table of the section text.
+# 2. ts_arxiv_sections.dump: The table of the section text.
 
 from lib.text import encode as encode_text
 from lib.dataset import init
@@ -14,33 +12,37 @@ MAX_DISTANCE = 2
 MAX_SCORE = 50
 
 ds_arxiv = init('arxiv')
-ds_abstract_embed = init('arxiv_embed_abstract')
-ds_section_embed = init('arxiv_embed_section_text')
 ds_section_text = init('arxiv_sections')
 
-def query_abstract_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
+BM25_CANDIDATE_MULTIPLIER = 5
+ARXIV_TITLE_BM25_INDEX = 'public.ts_arxiv_title_index_bm25'
+ARXIV_ABSTRACT_BM25_INDEX = 'public.ts_arxiv_abstract_index_bm25'
+ARXIV_INTRODUCTION_BM25_INDEX = (
+    'public.ts_arxiv_sections_introduction_text_index_bm25'
+)
+
+
+def build_bm25_query(keyword):
+    keyword = ' '.join((keyword or '').split())
+    keyword = keyword.replace('"', ' ')
+    keyword = keyword.strip()
+    if not keyword:
+        return ''
+    return f'"{keyword}"'
+
+
+def bm25_candidate_k(final_k):
+    return max(final_k, final_k * BM25_CANDIDATE_MULTIPLIER)
+
+def query_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
     res = {}
     for vector in vectors:
-        res_query = ds_abstract_embed.query(
+        res_query = ds_arxiv.query(
             f"""SELECT id, (vector <=> %s) as distance,
             ((2 - (vector <=> %s)) / 2) as similarity
-            FROM {ds_abstract_embed.get_table_name()}
+            FROM {ds_arxiv.get_table_name()}
+            WHERE vector IS NOT NULL
             ORDER BY (vector <=> %s) ASC
-            OFFSET %s LIMIT %s""",
-            (vector, vector, vector, offset, limit)
-        )
-        for row in res_query:
-            res[row['id']] = {**row, 'score': fusion_sort_key(row)}
-    return res
-
-def query_section_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
-    res = {}
-    for vector in vectors:
-        res_query = ds_section_embed.query(
-            f"""SELECT id, (introduction_vector <=> %s) as distance,
-            ((2 - (introduction_vector <=> %s)) / 2) as similarity
-            FROM {ds_section_embed.get_table_name()}
-            ORDER BY (introduction_vector <=> %s) ASC
             OFFSET %s LIMIT %s""",
             (vector, vector, vector, offset, limit)
         )
@@ -51,13 +53,39 @@ def query_section_by_vector(vectors, offset=0, limit=SUB_QUERY_COUNT):
 def query_abstract_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
     res = {}
     for keyword in keywords:
-        keyword = keyword.replace("'", r"\'")
+        query_text = build_bm25_query(keyword)
+        if not query_text:
+            continue
         res_query = ds_arxiv.query(
-            f"""SELECT id, paradedb.score(id) as bm25_score
-            FROM {ds_arxiv.get_table_name()}
-            WHERE title @@@ %s OR abstract @@@ %s
+            f"""WITH bm25_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_hits(
+                psql_bm25s_search_fields(
+                    ARRAY[
+                        psql_bm25s_field_queries(
+                            '{ARXIV_TITLE_BM25_INDEX}'::regclass,
+                            ARRAY[%s]
+                        ),
+                        psql_bm25s_field_queries(
+                            '{ARXIV_ABSTRACT_BM25_INDEX}'::regclass,
+                            ARRAY[%s]
+                        )
+                    ],
+                    %s
+                )
+            ) AS h
+            )
+            SELECT a.id, bm25_hits.score AS bm25_score
+            FROM {ds_arxiv.get_table_name()} AS a
+            JOIN bm25_hits ON a.ctid = bm25_hits.ctid
             ORDER BY bm25_score DESC OFFSET %s LIMIT %s""",
-            (keyword, keyword, offset, limit)
+            (
+                query_text,
+                query_text,
+                bm25_candidate_k(limit),
+                offset,
+                limit,
+            )
         )
         for row in res_query:
             res[row['id']] = {**row, 'score': fusion_sort_key(row)}
@@ -66,13 +94,23 @@ def query_abstract_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
 def query_section_by_bm25(keywords, offset=0, limit=SUB_QUERY_COUNT):
     res = {}
     for keyword in keywords:
-        keyword = keyword.replace("'", r"\'")
+        query_text = build_bm25_query(keyword)
+        if not query_text:
+            continue
         res_query = ds_section_text.query(
-            f"""SELECT id, paradedb.score(id) as bm25_score
-            FROM {ds_section_text.get_table_name()}
-            WHERE introduction_text @@@ %s
+            f"""WITH bm25_hits AS (
+            SELECT h.ctid, h.score
+            FROM psql_bm25s_query_hits(
+                '{ARXIV_INTRODUCTION_BM25_INDEX}'::regclass,
+                %s,
+                %s
+            ) AS h
+            )
+            SELECT s.id, bm25_hits.score AS bm25_score
+            FROM {ds_section_text.get_table_name()} AS s
+            JOIN bm25_hits ON s.ctid = bm25_hits.ctid
             ORDER BY bm25_score DESC OFFSET %s LIMIT %s""",
-            (keyword, offset, limit)
+            (query_text, bm25_candidate_k(limit), offset, limit)
         )
         for row in res_query:
             res[row['id']] = {**row, 'score': fusion_sort_key(row)}
@@ -93,10 +131,9 @@ def query(topic):
     keywords = topic.split(' ')
     embed_topic = encode_text([topic], query=True)
     vectors = ['[' + ','.join(map(str, x)) + ']' for x in embed_topic]
-    res_abstract = query_abstract_by_vector(vectors)
-    res_section = query_section_by_vector(vectors)
+    res_abstract = query_by_vector(vectors)
     result_dict = {}
-    for rs in [res_abstract, res_section]:
+    for rs in [res_abstract]:
         for key in rs:
             if key not in result_dict:
                 result_dict[key] = rs[key]

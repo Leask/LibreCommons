@@ -5,6 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from lib.db import execute_query_async
+from lib.policy_ca_config import policy_ca_table
 from lib.shared import DEFAULT_EMBEDDING_MODEL
 
 
@@ -13,7 +14,7 @@ load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
 
 
 async def _get_policy_ca_sample_async() -> dict:
-    sql = """
+    sql = f"""
         SELECT c.doc_text_id::text AS doc_text_id,
                c.id::text AS chunk_id,
                c.source_slug,
@@ -25,13 +26,13 @@ async def _get_policy_ca_sample_async() -> dict:
                dw.binding_scope::text AS binding_scope,
                j.code AS jurisdiction_code,
                ib.name AS issuing_body
-        FROM sage_us_ca.chunk AS c
-        JOIN sage_us_ca.embedding AS e ON e.chunk_id = c.id
-        JOIN sage_us_ca.doc_text AS dt ON dt.id = c.doc_text_id
-        JOIN sage_us_ca.doc_version AS dv ON dv.id = dt.doc_version_id
-        JOIN sage_us_ca.doc_work AS dw ON dw.id = dv.doc_work_id
-        LEFT JOIN sage_us_ca.jurisdiction AS j ON j.id = dw.jurisdiction_id
-        LEFT JOIN sage_us_ca.issuing_body AS ib ON ib.id = dw.issuing_body_id
+        FROM {policy_ca_table('chunk')} AS c
+        JOIN {policy_ca_table('embedding')} AS e ON e.chunk_id = c.id
+        JOIN {policy_ca_table('doc_text')} AS dt ON dt.id = c.doc_text_id
+        JOIN {policy_ca_table('doc_version')} AS dv ON dv.id = dt.doc_version_id
+        JOIN {policy_ca_table('doc_work')} AS dw ON dw.id = dv.doc_work_id
+        LEFT JOIN {policy_ca_table('jurisdiction')} AS j ON j.id = dw.jurisdiction_id
+        LEFT JOIN {policy_ca_table('issuing_body')} AS ib ON ib.id = dw.issuing_body_id
         WHERE e.model = %s
           AND e.embedding_256 IS NOT NULL
           AND c.content IS NOT NULL

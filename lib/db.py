@@ -26,12 +26,6 @@ _read_pools: List[ConnectionPool] = []
 _pool_labels: Dict[int, str] = {}
 
 
-def escape_bm25_query_simple(q: str) -> str:
-    if not isinstance(q, str):
-        return q
-    return q.replace("'", r"\'")
-
-
 def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
     nodes_env = os.getenv("POSTGRES_NODES")
     if nodes_env:
@@ -265,7 +259,6 @@ def query_db(cur, sql=None, values=None, *, query_meta=None, **kwargs):
 __all__ = [
     "SUB_QUERY_COUNT",
     "get_pool",
-    "escape_bm25_query_simple",
     "execute_query",
     "query_db",
     "clean_db",

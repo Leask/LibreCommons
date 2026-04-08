@@ -5,10 +5,11 @@ import re
 import xml.etree.ElementTree as ET
 
 from .bm25_backend import (
-    bm25_match_sql,
-    bm25_score_sql,
+    bm25_candidate_k,
     build_keyword_query,
-    build_multi_field_query,
+    BM25_QUERY_FOLD_DIACRITICS,
+    BM25_QUERY_LOWERCASE,
+    BM25_QUERY_STEM_ENGLISH,
 )
 from .db import SUB_QUERY_COUNT, execute_query_async
 from .models import ocr_and_pack, check_markdown_cache
@@ -29,9 +30,13 @@ from .shared import (
 
 # table names
 ARXIV_TABLE_NAME = "ts_arxiv"
-ARXIV_ABSTRACT_EMBED_TABLE_NAME = "ts_arxiv_embed_abstract_srv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
-ARXIV_SECTION_EMBED_TABLE_NAME = "ts_arxiv_embed_section_text_srv"
+ARXIV_VECTOR_COLUMN = "vector"
+ARXIV_TITLE_BM25_INDEX_NAME = 'public.ts_arxiv_title_index_bm25'
+ARXIV_ABSTRACT_BM25_INDEX_NAME = 'public.ts_arxiv_abstract_index_bm25'
+ARXIV_INTRODUCTION_BM25_INDEX_NAME = (
+    'public.ts_arxiv_sections_introduction_text_index_bm25'
+)
 
 # data features
 GCS_ARXIV_BUCKET = 'arxiv-dataset'
@@ -74,7 +79,7 @@ def template_filter(
     return ' AND '.join(str_sql), values
 
 
-def template_vector_search_ts_arxiv_abstract(
+def template_vector_search_ts_arxiv(
     table_name: str, e: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -89,33 +94,12 @@ def template_vector_search_ts_arxiv_abstract(
     )
     filter_sql = f"AND {filter_sql}" if filter_sql else ""
     sql = f"""SELECT {table_name}.id,
-        ({table_name}.vector <-> %s::vector) as abstract_vector_distance
-        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
+        ({table_name}.{ARXIV_VECTOR_COLUMN} <-> %s::vector) as vector_distance
+        FROM {table_name}
+        WHERE {table_name}.{ARXIV_VECTOR_COLUMN} IS NOT NULL
         {filter_sql}
-        ORDER BY ({table_name}.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = (e, *filter_values, e, 0, SUB_QUERY_COUNT)
-    return sql, values
-
-
-def template_vector_search_ts_arxiv_introduction(
-    table_name: str, e: any,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end
-    )
-    filter_sql = f"AND {filter_sql}" if filter_sql else ""
-    sql = f"""SELECT {table_name}.id,
-        ({table_name}.introduction_vector <-> %s::vector) as introduction_vector_distance
-        FROM {table_name}, ts_arxiv WHERE {table_name}.id = ts_arxiv.id
-        {filter_sql}
-        ORDER BY introduction_vector_distance ASC OFFSET %s LIMIT %s"""
+        ORDER BY ({table_name}.{ARXIV_VECTOR_COLUMN} <-> %s::vector) ASC
+        OFFSET %s LIMIT %s"""
     values = (e, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
@@ -142,19 +126,46 @@ def template_bm25_search_ts_arxiv_title_abstract(
             {filter_sql} ORDER BY id DESC OFFSET %s LIMIT %s"""
         values = (*filter_values, 0, SUB_QUERY_COUNT)
         return sql, values
-    weights = {}
-    if title_bm25_weight:
-        weights['title'] = title_bm25_weight + 1
-    if abstract_bm25_weight:
-        weights['abstract'] = abstract_bm25_weight + 1
-    query_text = build_multi_field_query(b, weights)
-    sql = f"""WITH cand AS (SELECT id FROM {table_name} {filter_sql})
+    query_text = build_keyword_query(b, base_weight=1.0)
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid, h.score
+        FROM psql_bm25s_hits(
+            psql_bm25s_search_fields(
+                ARRAY['title', 'abstract']::text[],
+                ARRAY[
+                    '{ARXIV_TITLE_BM25_INDEX_NAME}'::regclass,
+                    '{ARXIV_ABSTRACT_BM25_INDEX_NAME}'::regclass
+                ],
+                %s,
+                ARRAY[%s, %s]::real[],
+                %s,
+                %s,
+                NULL,
+                {str(BM25_QUERY_LOWERCASE).upper()},
+                NULL,
+                {str(BM25_QUERY_STEM_ENGLISH).upper()},
+                {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+            )
+        ) AS h
+    )
         SELECT {table_name}.id,
-        {bm25_score_sql(f'{table_name}.id')} AS title_abstract_bm25_score
-        FROM {table_name} JOIN cand USING (id)
-        WHERE {bm25_match_sql(f'{table_name}.title')}
-        ORDER BY title_abstract_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, query_text, 0, SUB_QUERY_COUNT)
+        bm25_hits.score AS title_abstract_bm25_score
+        FROM bm25_hits
+        JOIN {table_name} ON {table_name}.ctid = bm25_hits.ctid
+        {filter_sql}
+        ORDER BY title_abstract_bm25_score DESC, {table_name}.id
+        OFFSET %s LIMIT %s"""
+    values = (
+        query_text,
+        title_bm25_weight + 1,
+        abstract_bm25_weight + 1,
+        SUB_QUERY_COUNT,
+        candidate_k,
+        *filter_values,
+        0,
+        SUB_QUERY_COUNT,
+    )
     return sql, values
 
 
@@ -177,12 +188,29 @@ def template_bm25_search_ts_arxiv_introduction(
         b,
         base_weight=introduction_bm25_weight + 1,
     )
-    sql = f"""WITH cand AS (SELECT id FROM ts_arxiv {filter_sql})
-        SELECT {table_name}.id, {bm25_score_sql(f'{table_name}.id')} as introduction_bm25_score
-        FROM {table_name} JOIN cand USING (id)
-        WHERE {bm25_match_sql(f'{table_name}.introduction_text')}
-        ORDER BY introduction_bm25_score DESC OFFSET %s LIMIT %s"""
-    values = (*filter_values, query_text, 0, SUB_QUERY_COUNT)
+    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid, h.score
+        FROM psql_bm25s_query_hits(
+            '{ARXIV_INTRODUCTION_BM25_INDEX_NAME}'::regclass,
+            %s,
+            %s,
+            NULL,
+            {str(BM25_QUERY_LOWERCASE).upper()},
+            NULL,
+            {str(BM25_QUERY_STEM_ENGLISH).upper()},
+            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
+        ) AS h
+    )
+        SELECT {table_name}.id,
+        bm25_hits.score AS introduction_bm25_score
+        FROM bm25_hits
+        JOIN {table_name} ON {table_name}.ctid = bm25_hits.ctid
+        JOIN ts_arxiv USING (id)
+        {filter_sql}
+        ORDER BY introduction_bm25_score DESC, {table_name}.id
+        OFFSET %s LIMIT %s"""
+    values = (query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -200,7 +228,8 @@ def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
         ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
         ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
         COALESCE(ts_arxiv.pub_date_year_month, 0) AS pub_date_year_month,
-        ts_arxiv_sections.introduction_text as introduction,
+        COALESCE(ts_arxiv.introduction, ts_arxiv_sections.introduction_text, '')
+            as introduction,
         ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
         ts_arxiv.hash
         FROM ts_arxiv LEFT JOIN ts_arxiv_sections
@@ -275,26 +304,29 @@ def fusion_sort_key(
     abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
     reference_weight=REFERENCE_WEIGHT,
-    date_weight=DATE_WEIGHT
+    date_weight=DATE_WEIGHT,
+    vector_weight: Optional[float] = None,
 ):
     title_abstract_bm25_score = result['title_abstract_bm25_score'] if result.get(
         'title_abstract_bm25_score') is not None else 0
     introduction_bm25_score = result['introduction_bm25_score'] if result.get(
         'introduction_bm25_score') is not None else 0
-    abstract_vector_distance = result['abstract_vector_distance'] if result.get(
-        'abstract_vector_distance') is not None else MAX_DISTANCE
-    introduction_vector_distance = result['introduction_vector_distance'] if result.get(
-        'introduction_vector_distance') is not None else MAX_DISTANCE
+    vector_distance = result.get('vector_distance')
+    if vector_distance is None:
+        vector_distance = min(
+            result['abstract_vector_distance'] if result.get(
+                'abstract_vector_distance') is not None else MAX_DISTANCE,
+            result['introduction_vector_distance'] if result.get(
+                'introduction_vector_distance') is not None else MAX_DISTANCE,
+        )
     normalized_title_abstract_bm25_score = title_abstract_bm25_score / MAX_SCORE
     normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_abstract_vector_distance = 1 - \
-        (abstract_vector_distance / MAX_DISTANCE)
-    normalized_introduction_vector_distance = 1 - \
-        (introduction_vector_distance / MAX_DISTANCE)
+    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
+    if vector_weight is None:
+        vector_weight = abstract_vector_weight + introduction_vector_weight
     fusion_score = (title_bm25_weight + abstract_bm25_weight) * normalized_title_abstract_bm25_score \
         + introduction_bm25_weight * normalized_introduction_bm25_score \
-        + abstract_vector_weight * normalized_abstract_vector_distance \
-        + introduction_vector_weight * normalized_introduction_vector_distance \
+        + vector_weight * normalized_vector_distance \
         + reference_weight * result['citation_score'] \
         + date_weight * result['date_score']
     return fusion_score
@@ -672,6 +704,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]), query=True)) \
         if tp_resp["sentences"] else None
     tasks_to_run = []
+    vector_weight = (
+        config.abstract_vector_weight + config.introduction_vector_weight
+    )
     search_filter_args = {
         "categories": config.categories,
         "organizations": config.organizations,
@@ -696,15 +731,10 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             tp_resp['keywords'], template_bm25_search_ts_arxiv_introduction,
             ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
         )))
-    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
+    if vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_ts_arxiv_abstract,
-            ARXIV_ABSTRACT_EMBED_TABLE_NAME, ext_args=search_filter_args
-        )))
-    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
-        tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_ts_arxiv_introduction,
-            ARXIV_SECTION_EMBED_TABLE_NAME, ext_args=search_filter_args
+            tp_resp["vector"], template_vector_search_ts_arxiv,
+            ARXIV_TABLE_NAME, ext_args=search_filter_args
         )))
 
     if tasks_to_run:
@@ -722,8 +752,12 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             'introduction_bm25_score': 0,
             'abstract_vector_distance': MAX_DISTANCE,
             'introduction_vector_distance': MAX_DISTANCE,
+            'vector_distance': MAX_DISTANCE,
             **row,
         }
+        if row.get('vector_distance') is not None:
+            row['abstract_vector_distance'] = row['vector_distance']
+            row['introduction_vector_distance'] = row['vector_distance']
         if id not in merged_text_results:
             merged_text_results[id] = row
         else:
@@ -744,6 +778,10 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 'introduction_vector_distance': min(
                     merged_text_results[id]['introduction_vector_distance'],
                     row['introduction_vector_distance']
+                ),
+                'vector_distance': min(
+                    merged_text_results[id]['vector_distance'],
+                    row['vector_distance']
                 ),
             }
 
@@ -774,6 +812,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 introduction_bm25_weight=config.introduction_bm25_weight,
                 abstract_vector_weight=config.abstract_vector_weight,
                 introduction_vector_weight=config.introduction_vector_weight,
+                vector_weight=vector_weight,
                 reference_weight=config.reference_weight,
                 date_weight=config.date_weight
             )
@@ -820,8 +859,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         print("-" * 200)
         for row in m_res_final:
             distance = pack_max_score((
-                row['abstract_vector_distance'],
-                row['introduction_vector_distance']
+                row['vector_distance'],
             ))
             bm25_score = pack_max_score((
                 row['title_abstract_bm25_score'],
@@ -1177,8 +1215,8 @@ Args:
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
     - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-    - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - abstract_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
+    - introduction_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
     - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
     - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
@@ -1187,7 +1225,7 @@ Args:
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
 Tip:
-    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
+    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. The two vector weights are combined into a single paper-level vector score internally.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
     - When filtering for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
@@ -1255,9 +1293,8 @@ if __name__ == "__main__":
 
 __all__ = [
     "ARXIV_TABLE_NAME",
-    "ARXIV_ABSTRACT_EMBED_TABLE_NAME",
     "ARXIV_SECTION_TABLE_NAME",
-    "ARXIV_SECTION_EMBED_TABLE_NAME",
+    "ARXIV_VECTOR_COLUMN",
     "DEFAULT_DATE_RANGE_START",
     "DEFAULT_DATE_RANGE_END",
     "MAX_CITATION_COUNT",

@@ -1,5 +1,10 @@
 from lib.psql import execute
-from services.api.lib.shared import text_encode, parse_identifier
+from services.api.lib.shared import (
+    TEI_TOKEN_LIMIT,
+    parse_identifier,
+    text_encode,
+    trim_tokens,
+)
 from services.api.lib.extraction import extract_key_sections
 from services.api.lib.iic_agent import get_chunks_ready, fetch_markdown_by_id_for_analysis, get_meta_by_id
 
@@ -9,8 +14,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     1. Call get_chunks_ready to ensure chunks exist.
     2. Extract sections (Introduction/Conclusion).
-    3. Compute and upsert Introduction embedding.
-    4. Compute and upsert Abstract embedding.
+    3. Build a single paper-level embedding.
+    4. Persist section text and the unified embedding.
     """
     # 0. Validate identifier
     source, id_type, doc_pk = parse_identifier(document_id)
@@ -44,6 +49,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     # print(f"DEBUG: paper_info abstract: {bool(paper_info.get('abstract'))}, length: {len(paper_info.get('abstract', '') or '')}")
     # print(f"DEBUG: extracted abstract section: {bool(sections.get('abstract'))}, length: {len(sections.get('abstract') or '')}")
 
+    paper_vector = None
     intro_vector = None
     methods_vector = None
     results_vector = None
@@ -53,26 +59,35 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     if source == 'arxiv':
         # Prepare texts for encoding
-        abstract = paper_info.get('abstract', '') or ""
-
-        if introduction:
-            intro_vector = await text_encode(introduction)
-            if not intro_vector:
-                raise Exception(f"Empty embedding returned for introduction of {document_id}")
-
+        abstract = paper_info.get('abstract', '') or abstract_new or ""
+        vector_parts = []
         if abstract:
-            abstract_vector = await text_encode(abstract)
-            if not abstract_vector:
-                raise Exception(f"Empty embedding returned for abstract of {document_id}")
+            vector_parts.append(f'Abstract\n{abstract}')
+        if introduction:
+            vector_parts.append(f'Introduction\n{introduction}')
+        vector_text = trim_tokens(
+            '\n\n'.join(vector_parts),
+            limit=TEI_TOKEN_LIMIT,
+        )
 
-        if introduction and not intro_vector:
-            raise Exception(f"Empty embedding returned for introduction of {document_id}")
-
-        if abstract and not abstract_vector:
-            raise Exception(f"Empty embedding returned for abstract of {document_id}")
+        if vector_text:
+            paper_vector = await text_encode(vector_text)
+            if not paper_vector:
+                raise Exception(
+                    f"Empty embedding returned for paper vector of "
+                    f"{document_id}"
+                )
 
         # Batch write to DB (ArXiv)
-        # 1. Sections
+        # 1. Main table paper vector + introduction text
+        sql_upsert_main = """
+            UPDATE ts_arxiv
+            SET introduction = COALESCE(NULLIF(%s, ''), introduction),
+                vector = %s
+            WHERE id = %s
+        """
+
+        # 2. Sections
         # Schema: id, introduction_text
         sql_upsert_sections = """
             INSERT INTO ts_arxiv_sections (id, introduction_text)
@@ -81,44 +96,17 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 introduction_text = EXCLUDED.introduction_text
         """
 
-        # 2. Helper for vector updates
-        sql_upsert_intro_embed = None
-        intro_embed_params = None
-        if intro_vector:
-            sql_upsert_intro_embed = """
-                INSERT INTO ts_arxiv_embed_section_text_srv (id, introduction_vector)
-                VALUES (%s, %s)
-                ON CONFLICT (id) DO UPDATE SET
-                    introduction_vector = EXCLUDED.introduction_vector
-            """
-            intro_embed_params = (doc_pk, intro_vector)
-
-        sql_upsert_abstract_embed = None
-        abstract_embed_params = None
-        if abstract_vector:
-            sql_upsert_abstract_embed = """
-                INSERT INTO ts_arxiv_embed_abstract_srv (id, vector)
-                VALUES (%s, %s)
-                ON CONFLICT (id) DO UPDATE SET
-                    vector = EXCLUDED.vector
-            """
-            abstract_embed_params = (doc_pk, abstract_vector)
-
         if dry_run:
             print(f"[DRY RUN] Plan for {document_id}:")
+            print(
+                f"  SQL Main Vector: {sql_upsert_main.strip()} "
+                f"vector len={len(paper_vector) if paper_vector else 0}"
+            )
             print(f"  SQL Sections: {sql_upsert_sections.strip()} params len={(len(introduction),)}")
-            if sql_upsert_intro_embed:
-                print(f"  SQL Intro Embed: {sql_upsert_intro_embed.strip()} vector len={len(intro_vector) if intro_vector else 0}")
-            if sql_upsert_abstract_embed:
-                print(f"  SQL Abstract Embed: {sql_upsert_abstract_embed.strip()} vector len={len(abstract_vector) if abstract_vector else 0}")
         else:
+            execute(sql_upsert_main, (introduction, paper_vector, doc_pk))
             execute(sql_upsert_sections, (doc_pk, introduction))
-            if sql_upsert_intro_embed:
-                execute(sql_upsert_intro_embed, intro_embed_params)
-                print(f"Upserted introduction vector for {document_id}")
-            if sql_upsert_abstract_embed:
-                execute(sql_upsert_abstract_embed, abstract_embed_params)
-                print(f"Upserted abstract vector for {document_id}")
+            print(f"Upserted paper vector for {document_id}")
 
     elif source == 'pubmed':
         # PubMed processing
