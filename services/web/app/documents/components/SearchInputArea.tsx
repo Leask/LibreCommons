@@ -121,7 +121,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
               AI may make mistakes, so double-check outputs
             </div>
             <div className="mt-1 text-center text-xs text-default-hint">
-              By chat with {chatBrandName}, you agree to our <a href="https://ii.inc/web/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
+              By chat with {chatBrandName}, you agree to our <a href="/terms-of-use" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
             </div>
           </div>
         </div>
