@@ -671,6 +671,20 @@ def normalize_authors(authors: List[str]) -> List[str]:
     return [name for name in normalized if name]
 
 
+def normalize_categories_flat(categories: Sequence[str]) -> Optional[List[str]]:
+    flat_categories: set[str] = set()
+    for raw_category in categories or []:
+        if not raw_category:
+            continue
+        for category in str(raw_category).split():
+            normalized = category.strip()
+            if normalized:
+                flat_categories.add(normalized)
+    if not flat_categories:
+        return None
+    return sorted(flat_categories)
+
+
 async def fetch_existing_ids(paper_ids: Sequence[str]) -> set:
     if not paper_ids:
         return set()
@@ -683,6 +697,7 @@ async def fetch_existing_ids(paper_ids: Sequence[str]) -> set:
 
 
 def build_record_payload(record: ArxivRecord) -> dict:
+    categories_flat = normalize_categories_flat(record.categories)
     payload = {
         'paper_id': record.paper_id,
         'submitter': [],
@@ -693,6 +708,7 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'doi': record.doi,
         'report_no': record.report_no,
         'categories': record.categories,
+        'categories_flat': categories_flat,
         'versions': record.versions,
         'hash': build_fingerprint(record),
         'url': f'https://arxiv.org/pdf/{record.paper_id}',
@@ -2069,6 +2085,9 @@ Tip:
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
     - When filtering for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
+    - When the user asks for the latest, newest, most recent, current, or recent papers, you should explicitly use `date_range_start` / `date_range_end` plus a higher `date_weight`. Do not rely on relevance alone.
+    - Reasonable defaults for recency intent: use the last 3 months for `latest` / `newest` / `most recent`, and about the last 12 months for `recent`, then widen gradually only if the first pass is too sparse.
+    - For recency-focused requests, reduce reliance on citation/reference popularity and avoid returning older classic papers as `latest` unless you clearly say that newer matches were insufficient.
 
 Returns:
     List, items is dictionary, paper metadata.

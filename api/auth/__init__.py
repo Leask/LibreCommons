@@ -395,7 +395,7 @@ class AuthManager:
                         status_code=502, detail="Token response missing required fields")
 
                 try:
-                    claims = verify_id_token_pyjwt(
+                    claims = await verify_id_token_pyjwt(
                         id_token=id_token,
                         issuer=self.settings.issuer,
                         audience=self.settings.client_id,

@@ -57,6 +57,7 @@ type PaperMeta = {
   paper?: {
     title?: string
     authors?: string[]
+    organizations?: string[]
     journal?: string
     doi?: string
     categories?: string[]
@@ -65,6 +66,12 @@ type PaperMeta = {
     url_markdown?: string
     extended?: {
       url_pdf?: string
+      issuing_body?: string
+      instrument?: string
+      jurisdiction_name?: string
+      doc_status?: string
+      canonical_key?: string
+      source_slug?: string
     }
   }
 }
@@ -134,6 +141,12 @@ export default function DocumentView({
   const doi = paper.doi;
   const pubDate = paper.pub_date;
   const hasValidPubDate = typeof pubDate === 'string' && pubDate.trim().length > 0 && !/^0{4}-0{2}-0{2}$/.test(pubDate) && !isNaN(Date.parse(pubDate));
+  const organizations = Array.isArray(paper.organizations) ? paper.organizations : [];
+  const journal = paper.journal || paper.extended?.source_slug;
+  const instrument = paper.extended?.instrument;
+  const jurisdictionName = paper.extended?.jurisdiction_name;
+  const docStatus = paper.extended?.doc_status;
+  const canonicalKey = paper.extended?.canonical_key;
 
   return (
     <div className="min-h-screen bg-background">
@@ -213,6 +226,11 @@ export default function DocumentView({
               <span className="font-semibold text-foreground">Authors:</span> <span className="text-foreground opacity-65">{authors.join(', ')}</span>
             </p>
           )}
+          {authors.length === 0 && organizations.length > 0 && (
+            <p className="text-sm text-muted-foreground truncate" title={organizations.join(', ')}>
+              <span className="font-semibold text-foreground">Organizations:</span> <span className="text-foreground opacity-65">{organizations.join(', ')}</span>
+            </p>
+          )}
           {hasValidPubDate && (
             <p className="text-xs text-muted-foreground">
               <span className="font-semibold text-foreground">Publish Date:</span> <span className="text-foreground opacity-65">{pubDate}</span>
@@ -221,6 +239,28 @@ export default function DocumentView({
           {categories.length > 0 && (
             <p className="text-xs text-muted-foreground truncate" title={categories.join(', ')}>
               <span className="font-semibold text-foreground">Categories:</span> <span className="text-foreground opacity-65">{categories.join(', ')}</span>
+            </p>
+          )}
+          {(instrument || jurisdictionName || docStatus) && (
+            <p className="text-xs text-muted-foreground truncate">
+              <span className="font-semibold text-foreground">Policy Meta:</span>{' '}
+              <span className="text-foreground opacity-65">
+                {[
+                  instrument && `Instrument: ${instrument}`,
+                  jurisdictionName && `Jurisdiction: ${jurisdictionName}`,
+                  docStatus && `Status: ${docStatus}`,
+                ].filter(Boolean).join(' | ')}
+              </span>
+            </p>
+          )}
+          {journal && (
+            <p className="text-xs text-muted-foreground truncate" title={journal}>
+              <span className="font-semibold text-foreground">Source:</span> <span className="text-foreground opacity-65">{journal}</span>
+            </p>
+          )}
+          {canonicalKey && (
+            <p className="text-xs text-muted-foreground truncate" title={canonicalKey}>
+              <span className="font-semibold text-foreground">Canonical Key:</span> <span className="text-foreground opacity-65">{canonicalKey}</span>
             </p>
           )}
           {doi && (

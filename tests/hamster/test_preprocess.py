@@ -74,3 +74,43 @@ def test_preprocess_worker_returns_none_when_no_work():
     worker.execute_fn = _empty_execute
 
     assert asyncio.run(worker.run_cycle(sleep=False)) is None
+
+
+def test_preprocess_worker_sleeps_between_documents_only():
+    sleep_calls = []
+
+    async def fake_query(sql, params):
+        del sql, params
+        return [{'id': 1}, {'id': 2}]
+
+    async def fake_execute(sql, params):
+        del sql, params
+        return None
+
+    async def fake_process(document_id):
+        del document_id
+        return True
+
+    async def fake_sleep(seconds):
+        sleep_calls.append(seconds)
+
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='arxiv',
+            table_name='ts_arxiv',
+            pk_field='id',
+            id_prefix='arxiv:id',
+        ),
+        process_document=fake_process,
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+    )
+
+    original_sleep = asyncio.sleep
+    asyncio.sleep = fake_sleep
+    try:
+        asyncio.run(worker.run_cycle(sleep=True))
+    finally:
+        asyncio.sleep = original_sleep
+
+    assert sleep_calls == [3]

@@ -5,6 +5,9 @@ from lib.db import execute_query
 from lib.retrieval import is_valid_uuid
 
 
+_session_schema_ready = False
+
+
 class Session:
     """Session management class for handling user sessions."""
 
@@ -150,7 +153,11 @@ async def get_session_async(session_id: str) -> Optional[Session]:
     return None
 
 
-async def _ensure_session_table_async() -> None:
+async def init_session_schema() -> None:
+    global _session_schema_ready
+    if _session_schema_ready:
+        return
+
     sessions_sql = """
     CREATE TABLE IF NOT EXISTS sc_sessions (
         id BIGSERIAL PRIMARY KEY,
@@ -171,8 +178,8 @@ async def _ensure_session_table_async() -> None:
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """
-    await execute_query(sessions_sql)
-    await execute_query(history_sql)
+    await execute_query(sessions_sql, access_mode='primary')
+    await execute_query(history_sql, access_mode='primary')
 
     sessions_index_sqls = [
         'CREATE INDEX IF NOT EXISTS sc_sessions_session_id_index ON sc_sessions (session_id)',
@@ -186,7 +193,15 @@ async def _ensure_session_table_async() -> None:
         'CREATE INDEX IF NOT EXISTS sc_history_token_index ON sc_history (token)',
     ]
     for index_sql in sessions_index_sqls + history_index_sqls:
-        await execute_query(index_sql)
+        await execute_query(index_sql, access_mode='primary')
+
+    _session_schema_ready = True
+
+
+async def _ensure_session_table_async() -> None:
+    # Provision session schema during service startup instead of on request
+    # paths to avoid DDL under traffic.
+    return None
 
 
 def estimate_tokens(text: str) -> int:

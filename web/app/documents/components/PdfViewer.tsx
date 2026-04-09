@@ -19,7 +19,7 @@ export default function PdfViewer({ url, onError }: PdfViewerProps) {
   useEffect(() => {
     // Configure worker on client-side after component mounts
     const workerUrl =
-      `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
+      `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
     // Simple responsive width handler

@@ -15,10 +15,14 @@ from typing import Any, List, Mapping, Optional, Sequence, Union
 import httpx
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
-from google.cloud import storage
 from google.genai import errors as genai_errors
 from google.genai import types
-from lib.gcs import get_public_blob_path_and_url
+from lib.gcs import (
+    blob_exists_async,
+    get_public_blob_path_and_url,
+    upload_bytes_async,
+    upload_file_async,
+)
 from lib.utilitas import read_file_bytes, split_pdf, to_data_url
 
 REFINE_QUERY_MODEL = 'gemini-3.1-flash-lite-preview'
@@ -894,7 +898,7 @@ async def ocr(
     }
     data_urls = get_pdf_data_urls(file_input)
 
-    async def process_chunk(url):
+    async def process_chunk(client, url):
         payload = {
             'model': 'mistral-document-ai-2512',
             'document': {
@@ -903,22 +907,22 @@ async def ocr(
             },
             'include_image_base64': not text_only,
         }
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                api_url,
-                headers=headers,
-                json=payload,
-                timeout=60.0,
-            )
-            if response.status_code != 200:
-                print(f'OCR error: {response.text}')
-                response.raise_for_status()
-            return response.json()
+        response = await client.post(
+            api_url,
+            headers=headers,
+            json=payload,
+            timeout=60.0,
+        )
+        if response.status_code != 200:
+            print(f'OCR error: {response.text}')
+            response.raise_for_status()
+        return response.json()
 
     try:
-        results = await asyncio.gather(
-            *(process_chunk(url) for url in data_urls)
-        )
+        results = []
+        async with httpx.AsyncClient() as client:
+            for url in data_urls:
+                results.append(await process_chunk(client, url))
     except Exception as e:
         print(f'OCR failed: {e}')
         raise e
@@ -954,11 +958,7 @@ async def check_markdown_cache(document_id: str) -> Optional[str]:
         prefix='public/document_cache',
     )
 
-    storage_client = storage.Client()
-    bucket = storage_client.bucket(bucket_name)
-    blob = bucket.blob(blob_path)
-
-    if blob.exists():
+    if await blob_exists_async(bucket_name, blob_path):
         return public_url
     return None
 
@@ -969,13 +969,11 @@ async def ocr_and_pack(
 ):
     ocr_data = await ocr(file_input, text_only=False)
 
-    storage_client = storage.Client()
     bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if not bucket_name:
         raise EnvironmentError(
             'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
         )
-    bucket = storage_client.bucket(bucket_name)
 
     merged_markdown = []
 
@@ -1016,8 +1014,12 @@ async def ocr_and_pack(
                 prefix='public/image_cache',
             )
 
-            blob = bucket.blob(blob_path)
-            blob.upload_from_string(file_data, content_type=f'image/{ext}')
+            await upload_bytes_async(
+                bucket_name,
+                blob_path,
+                file_data,
+                content_type=f'image/{ext}',
+            )
             page_markdown = page_markdown.replace(img_id, public_url)
 
         merged_markdown.append(page_markdown)
@@ -1033,13 +1035,17 @@ async def ocr_and_pack(
             'pdf',
             prefix='public/document_cache',
         )
-        pdf_blob = bucket.blob(pdf_path)
-
         if isinstance(file_input, str):
-            with open(file_input, 'rb') as f:
-                pdf_blob.upload_from_file(f, content_type='application/pdf')
+            await upload_file_async(
+                bucket_name,
+                pdf_path,
+                file_input,
+                content_type='application/pdf',
+            )
         else:
-            pdf_blob.upload_from_string(
+            await upload_bytes_async(
+                bucket_name,
+                pdf_path,
                 file_input,
                 content_type='application/pdf',
             )
@@ -1050,9 +1056,10 @@ async def ocr_and_pack(
             'md',
             prefix='public/document_cache',
         )
-        md_blob = bucket.blob(md_path)
-        md_blob.upload_from_string(
-            final_markdown,
+        await upload_bytes_async(
+            bucket_name,
+            md_path,
+            final_markdown.encode('utf-8'),
             content_type='text/markdown',
         )
 

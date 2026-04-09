@@ -56,6 +56,10 @@ _WRITE_KEYWORDS = {
     'REVOKE',
     'COPY',
 }
+_BM25_PRIMARY_MARKERS = (
+    '@@@',
+    'paradedb.score(',
+)
 
 _JSONB_FIELDS = {
     'article_ids',
@@ -152,6 +156,7 @@ async def _ensure_pools() -> None:
                     postgres_password,
                     postgres_db,
                 ),
+                kwargs={'autocommit': True},
                 min_size=8,
                 max_size=64,
                 open=False,
@@ -208,6 +213,22 @@ def _should_use_read_pool(sql: Optional[str], access_mode: str) -> bool:
     if keyword in _WRITE_KEYWORDS:
         return False
     return False
+
+
+def _is_bm25_query(sql: Optional[str]) -> bool:
+    if not sql:
+        return False
+    sql_normalized = sql.lower()
+    return any(marker in sql_normalized for marker in _BM25_PRIMARY_MARKERS)
+
+
+def _should_force_primary_for_bm25(
+    sql: Optional[str],
+    access_mode: str,
+) -> bool:
+    if access_mode == 'primary':
+        return True
+    return _is_bm25_query(sql)
 
 
 def _render_sql_for_logging(sql, values):
@@ -294,11 +315,14 @@ async def query_db(cur, sql=None, values=None, *, query_meta=None, **kwargs):
 
 
 async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
-    pool = (
-        await _get_random_read_pool()
-        if _should_use_read_pool(sql, access_mode)
-        else await get_pool()
-    )
+    if _should_force_primary_for_bm25(sql, access_mode):
+        pool = await get_pool()
+    else:
+        pool = (
+            await _get_random_read_pool()
+            if _should_use_read_pool(sql, access_mode)
+            else await get_pool()
+        )
     role = 'primary' if pool is _primary_pool else 'read'
     node_label = _pool_labels.get(id(pool), 'unknown')
     async with pool.connection() as conn:

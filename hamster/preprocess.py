@@ -35,7 +35,7 @@ DATASETS = [
 
 class PreprocessWorker:
     batch_size = 100
-    sleep_seconds = 1
+    sleep_seconds = 3
 
     def __init__(
         self,
@@ -91,7 +91,7 @@ class PreprocessWorker:
 
         stats = {'processed': 0, 'success': 0, 'errors': 0}
 
-        for item in items:
+        for index, item in enumerate(items):
             stats['processed'] += 1
             pk_val = item['id']
             try:
@@ -113,7 +113,7 @@ class PreprocessWorker:
                 )
                 await self.mark_failure(pk_val)
                 stats['errors'] += 1
-            if sleep:
+            if sleep and index < len(items) - 1:
                 await asyncio.sleep(self.sleep_seconds)
 
         logger.info('Cycle finished (%s): %s', self.config.name, stats)

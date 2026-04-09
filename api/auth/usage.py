@@ -142,42 +142,49 @@ async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageT
             if increments.is_noop():
                 return await _fetch_usage(cur, user_sub, period_start)
 
-            plan = await _get_usage_plan(cur, user_sub)
-            await cur.execute(
-                """
-                INSERT INTO user_usage (
-                    user_sub,
-                    period_start,
-                    search_requests,
-                    search_tokens,
-                    a2a_messages,
-                    a2a_tokens
+            async with conn.transaction():
+                plan = await _get_usage_plan(cur, user_sub)
+                await cur.execute(
+                    """
+                    INSERT INTO user_usage (
+                        user_sub,
+                        period_start,
+                        search_requests,
+                        search_tokens,
+                        a2a_messages,
+                        a2a_tokens
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_sub, period_start) DO UPDATE
+                    SET
+                        search_requests = user_usage.search_requests + EXCLUDED.search_requests,
+                        search_tokens = user_usage.search_tokens + EXCLUDED.search_tokens,
+                        a2a_messages = user_usage.a2a_messages + EXCLUDED.a2a_messages,
+                        a2a_tokens = user_usage.a2a_tokens + EXCLUDED.a2a_tokens
+                    RETURNING search_requests, search_tokens, a2a_messages, a2a_tokens
+                    """,
+                    (
+                        user_sub,
+                        period_start,
+                        increments.search_requests,
+                        increments.search_tokens,
+                        increments.a2a_messages,
+                        increments.a2a_tokens,
+                    ),
                 )
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (user_sub, period_start) DO UPDATE
-                SET
-                    search_requests = user_usage.search_requests + EXCLUDED.search_requests,
-                    search_tokens = user_usage.search_tokens + EXCLUDED.search_tokens,
-                    a2a_messages = user_usage.a2a_messages + EXCLUDED.a2a_messages,
-                    a2a_tokens = user_usage.a2a_tokens + EXCLUDED.a2a_tokens
-                RETURNING search_requests, search_tokens, a2a_messages, a2a_tokens
-                """,
-                (
-                    user_sub,
-                    period_start,
-                    increments.search_requests,
-                    increments.search_tokens,
-                    increments.a2a_messages,
-                    increments.a2a_tokens,
-                ),
-            )
-            totals_row = await cur.fetchone()
-            totals = UsageTotals(*totals_row)
-            exceeded, quota_type, limit, observed = _apply_limits(plan, totals)
-            if exceeded:
-                await conn.rollback()
-                raise UsageLimitExceeded(quota_type or 'usage', limit, observed or 0)
-            return totals
+                totals_row = await cur.fetchone()
+                totals = UsageTotals(*totals_row)
+                exceeded, quota_type, limit, observed = _apply_limits(
+                    plan,
+                    totals,
+                )
+                if exceeded:
+                    raise UsageLimitExceeded(
+                        quota_type or 'usage',
+                        limit,
+                        observed or 0,
+                    )
+                return totals
 
 
 async def record_search_usage(

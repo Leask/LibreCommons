@@ -1,3 +1,4 @@
+import asyncio
 from google.cloud import storage
 import io
 import hashlib
@@ -311,7 +312,10 @@ def pack_resp_for_agent(res, pack_func):
         res[i] = row
     return res
 
-def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
+def _generate_markdown_preview_sync(
+    markdown_text: str,
+    refresh: bool = False,
+) -> str:
     """
     Generates a PNG preview of the given markdown text.
     The image is 1200x628, with content centered in a 628x628 square.
@@ -518,6 +522,17 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
         return public_url
     except Exception as e:
         raise Exception(f"Error uploading to GCS: {e}") from e
+
+
+async def generate_markdown_preview(
+    markdown_text: str,
+    refresh: bool = False,
+) -> str:
+    return await asyncio.to_thread(
+        _generate_markdown_preview_sync,
+        markdown_text,
+        refresh,
+    )
 
 
 __all__ = [

@@ -22,6 +22,7 @@ from api.sitemaps import (
 )
 
 from api.agent import (
+    ConfigurableA2AStarletteApplication,
     IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_meta_by_id, get_markdown_by_id, get_preview_by_id,
 )
@@ -96,7 +97,6 @@ with warnings.catch_warnings():
         message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*",
         category=DeprecationWarning,
     )
-    from a2a.server.apps import A2AStarletteApplication
     from a2a.server.request_handlers import DefaultRequestHandler
     from a2a.server.tasks import InMemoryTaskStore
     from a2a.types import (
@@ -1177,10 +1177,12 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         agent_executor=IICAgentExecutor(),
         task_store=InMemoryTaskStore(),
     )
-    server = A2AStarletteApplication(
+    server = ConfigurableA2AStarletteApplication(
         agent_card=public_agent_card,
         http_handler=request_handler,
     )
+    ping_interval = server.sse_ping_interval_seconds
+    print(f'A2A SSE ping interval: {ping_interval}s', flush=True)
     app = server.build()
     _install_replay_logging(app, "IIC-A2A")
     app.add_middleware(

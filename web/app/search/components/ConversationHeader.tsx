@@ -11,8 +11,8 @@ export interface ConversationHeaderProps {
   cancelTitleEdit: () => void
   sessionTitlePlaceholder: string
   messageStatusLabel: string
-  titleInputRef: React.RefObject<HTMLInputElement>
-  titleInputSizerRef: React.RefObject<HTMLSpanElement>
+  titleInputRef: React.RefObject<HTMLInputElement | null>
+  titleInputSizerRef: React.RefObject<HTMLSpanElement | null>
 }
 
 /**

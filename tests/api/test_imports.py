@@ -1,0 +1,9 @@
+from api import agent, sitemaps
+from api.auth import api_keys, gemini, usage
+
+
+def test_api_modules_bind_to_flattened_packages() -> None:
+    assert api_keys.execute_query.__module__ == 'lib.db'
+    assert usage.get_pool.__module__ == 'lib.db'
+    assert agent.current_gemini_token is gemini.current_gemini_token
+    assert sitemaps.execute_query.__module__ == 'lib.db'

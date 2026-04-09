@@ -27,7 +27,7 @@ export default function AccountSection({
   onSignOut: () => void
   isSigningOut: boolean
   onLogin: () => void
-  accountMenuTriggerRef: React.RefObject<HTMLButtonElement>
+  accountMenuTriggerRef: React.RefObject<HTMLButtonElement | null>
 }) {
   if (authLoading) {
     return <Skeleton className="h-12 w-full bg-foreground/10" />
@@ -92,4 +92,3 @@ export default function AccountSection({
     </Button>
   )
 }
-

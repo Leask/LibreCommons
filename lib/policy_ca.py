@@ -1289,6 +1289,19 @@ Args:
     - jurisdiction_codes/issuing_body_ids/issuing_body_names: Scope filters.
     - date_range_start/date_range_end: Optional date range filters.
 
+Tip:
+    - When the user asks for the latest, newest, most recent, current,
+      or recent policy documents, explicitly use `date_range_start` /
+      `date_range_end` instead of relying on topical relevance alone.
+    - Reasonable defaults for recency intent: start with a narrow
+      recent window for `latest` / `newest` / `most recent`, use a
+      broader recent window for `recent`, and widen gradually only if
+      the first pass is too sparse.
+    - If the user asks for current regulatory or policy materials,
+      combine date filters with high-precision lexical constraints such
+      as agency names, rule numbers, form names, or exact titles
+      whenever available.
+
 Returns:
     List of unified policy document metadata.
     """
