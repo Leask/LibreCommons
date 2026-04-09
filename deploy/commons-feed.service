@@ -6,7 +6,7 @@ After=network.target
 Type=simple
 User=leask
 WorkingDirectory=/data/II-Commons-dev_worker
-ExecStart=/usr/bin/python3 . -w feed
+ExecStart=/usr/bin/python3 -m hamster
 Restart=on-failure
 RestartSec=10
 

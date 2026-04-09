@@ -49,4 +49,4 @@ fi
 
 # Run the main application
 echo "Chipmunk: starting application..."
-exec python . "$@"
+exec python -m hamster "$@"

@@ -9,4 +9,4 @@ fi
 
 # Run the main application
 echo "Feed worker: starting application..."
-exec python . -w feed
+exec python -m hamster "$@"

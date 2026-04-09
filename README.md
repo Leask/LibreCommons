@@ -149,7 +149,7 @@ cc12m-cleaned](https://huggingface.co/datasets/opendiffusionai/cc12m-cleaned), a
 First the dataset meta must be loaded into the database.
 
 ```bash
-$ python . -w load -d pd12m -p ./meta/PD12M/metadata
+$ legacy local dataset CLI has been archived
 ```
 
 ### 2. Fetch Data from Source
@@ -157,7 +157,7 @@ $ python . -w load -d pd12m -p ./meta/PD12M/metadata
 Then we need to fetch raw data items and save them to object storage. It supports [S3](https://aws.amazon.com/s3/) and S3-compatible object storage services. For local deployments, [SeaweedFS](https://github.com/seaweedfs/seaweedfs) is recommended.
 
 ```bash
-$ python . -w fetch -d pd12m
+$ use the current ingestion services instead of the archived local fetch CLI
 ```
 
 ### 3. Embed Images in a Dataset
@@ -167,7 +167,7 @@ After the data items are fetched, we can embed the images.
 We use [google/siglip2-so400m-patch16-naflex](https://huggingface.co/google/siglip2-so400m-patch16-naflex) as default image embedding model.
 
 ```bash
-$ python . -w embed_image -d pd12m
+$ use the current ingestion services instead of the archived local embed CLI
 ```
 
 You can run the above command multiple times parallelly to speed up the embedding process in a single machine or in a distributed environment. `II-commons` will automatically divide the dataset into multiple parts and embed them in parallel. And also, a worker can be up and down dynamically, `II-commons` will automatically manage the workers and the dataset parts, you don't need to care about it.
@@ -204,7 +204,7 @@ $ wikiextractor enwiki-20250501-pages-articles-multistream.xml --json --no-templ
 This step will analyze all the pages extracted from the raw dataset, upload them to the object storage, and save the metadata to the database.
 
 ```bash
-$ python . -w load -d wikipedia_en -p ./meta/wikipedia_en
+$ legacy local dataset CLI has been archived
 ```
 
 ### 4. Split Pages into Chunks, and Embed the Chunks
@@ -214,7 +214,7 @@ This step will split the pages into chunks of a certain size, save the chunks to
 We use [Snowflake/snowflake-arctic-embed-m-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0) as default text embedding model.
 
 ```bash
-$ python . -w embed_text -d wikipedia_en
+$ use the current ingestion services instead of the archived local embed CLI
 ```
 
 You can run the above command multiple times parallelly to speed up the embedding process in a single machine or in a distributed environment. `II-commons` will automatically divide the dataset into multiple parts and process them in parallel. And also, a worker can be up and down dynamically, `II-commons` will automatically manage the workers and the dataset parts, you don't need to care about it.
@@ -223,7 +223,7 @@ You can run the above command multiple times parallelly to speed up the embeddin
 ## Query
 
 ```bash
-$ python . -q [TOPIC]
+$ use the API query endpoints
 ```
 
 
@@ -244,6 +244,68 @@ $ docker run --rm --gpus all -v ./.env:/app/.env ii-commons
 ## Try the demo API/MCP services
 
 Checkout the [documentation](examples/) for API/MCP services and more details.
+
+## Example Services
+
+The repository includes example services that demonstrate how to run
+II-Commons as a composed system for search, ingestion, and demo access.
+
+### Overview
+
+The example stack is built around multimodal search with text and image
+embeddings, BM25 retrieval, and reranking. These services can be orchestrated
+with Docker Compose.
+
+### Quick start
+
+If you already have a database with data and indexes available, you can start
+the example stack with:
+
+```bash
+docker compose up -d
+```
+
+### Components
+
+#### 1. [Model Server](examples/model_server/)
+
+- Provides model inference APIs for:
+  - text embedding
+  - image embedding
+  - reranking
+- Should be deployed on a machine with strong compute resources, ideally with
+  GPU support.
+- On CPU-only machines, query embedding is still practical, but reranking is
+  usually too slow. In that case, use an external rerank provider or disable
+  reranking and rely on embedding similarity ranking.
+
+#### 2. [API and MCP Server](examples/api_server_wikipedia/)
+
+- Provides HTTP APIs for text-to-multimodal search and an MCP bridge.
+- Combines BM25 and vector similarity retrieval.
+- Requires network access to the embedding database and the model server for
+  query embedding and reranking.
+
+#### 3. [Hamster](examples/hamster/)
+
+- Long-running ingestion orchestration service for source harvest and
+  post-processing.
+- Coordinates dataset updates and stage-based document preparation while
+  delegating source-specific logic to the shared domain modules.
+
+#### 4. [Demo Web](examples/demosite/)
+
+- Simple web UI for demonstrating search APIs.
+- Requires network access to the API server.
+
+### Configuration
+
+Configure environment variables in the repository root before running the
+services. Copy `.env.example` to `.env` and adjust values as needed.
+
+```bash
+cp .env.example .env
+```
 
 
 ## FAQ

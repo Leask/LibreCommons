@@ -48,12 +48,9 @@ RUN DEBIAN_FRONTEND=noninteractive \
 
 # ---- application files -----------------------------------------------------
 WORKDIR /app
-COPY ./bin /app/bin
 COPY ./lib /app/lib
 COPY ./models /app/models
-COPY ./prompts /app/prompts
-COPY ./workflows /app/workflows
-COPY ./__main__.py /app/__main__.py
+COPY ./hamster /app/hamster
 COPY ./scripts/entrypoint.sh /app/entrypoint.sh
 
 # COPY authorized_keys /root/.ssh/authorized_keys

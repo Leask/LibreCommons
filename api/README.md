@@ -21,19 +21,19 @@ This project provides a FastAPI-based API server for retrieving documents and re
 
 1.  **Clone the repository:**
     ```bash
-    # Assuming you are in the root of the main project
-    cd examples/api_server
+    # Assuming you are in the repository root
+    cd api
     ```
 
 2.  **Install Python dependencies:**
     ```bash
-    pip install -r requirements.txt
+    pip install -r ../requirements.txt
     ```
 
     If you are using the Homebrew-provided Python 3.14 (or any system interpreter that already ships packages), prefer:
 
     ```bash
-    python3 -m pip install --user --ignore-installed -r requirements.txt
+    python3 -m pip install --user --ignore-installed -r ../requirements.txt
     ```
 
 ## Configuration

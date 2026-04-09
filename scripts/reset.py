@@ -41,7 +41,7 @@ async def run_reset():
     logger.info("Resetting ts_medpub_oai_progress...")
     await execute("DELETE FROM ts_medpub_oai_progress")
 
-    logger.info("✅ Reset complete. Run 'python . -w feed' to re-fetch.")
+    logger.info("✅ Reset complete. Run 'python -m hamster' to re-fetch.")
 
 if __name__ == "__main__":
     confirm = input("Are you sure you want to DELETE unready data and progress? (type 'yes' to confirm): ")
