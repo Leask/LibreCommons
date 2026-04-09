@@ -30,7 +30,7 @@ The runtime and preprocessing changes were made in:
 - `api/lib/_arxiv.py`
 - `workflows/preprocess/preprocess.py`
 - `bin/query_arxiv.py`
-- `api/scripts/verify_embeddings.py`
+- `scripts/verify_embeddings.py`
 - `lib/psql.py`
 
 The effective behavior is:

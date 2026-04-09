@@ -1,6 +1,6 @@
 -- Add index for sitemap MAX(ingest_ts) + id-range queries on PubMed table.
 -- Usage:
---   psql "$DATABASE_URL" -f api/scripts/add_ts_pubmed_sitemap_max_index.sql
+--   psql "$DATABASE_URL" -f scripts/add_ts_pubmed_sitemap_max_index.sql
 
 BEGIN;
 

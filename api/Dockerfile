@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 
-WORKDIR /app
+WORKDIR /app/api
 ENV PYTHONPATH=/app
 
 COPY requirements.txt ./requirements.txt
@@ -16,7 +16,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api /app/api
 COPY lib /app/lib
-COPY prompts /app/prompts
-COPY models /app/models
 
-CMD ["python", "-m", "api.server"]
+CMD ["python", "server.py"]

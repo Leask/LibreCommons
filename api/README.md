@@ -21,8 +21,8 @@ This project provides a FastAPI-based API server for retrieving documents and re
 
 1.  **Clone the repository:**
     ```bash
-    # Assuming you are in the repository root
-    cd api
+    # Stay in the repository root
+    pwd
     ```
 
 2.  **Install Python dependencies:**
@@ -179,14 +179,14 @@ Anonymous session lifetime is controlled via environment variables:
 
 1.  **Build the Docker image:**
     ```bash
-    docker build -t retrieval-api-server .
+    docker build -f api/Dockerfile -t retrieval-api-server .
     ```
 
 2.  **Run the container:**
     Make sure the repository-root `.env` file is configured correctly.
     ```bash
     # Replace 8080 with the PORT specified in your .env if different
-    docker run --rm -p 8080:8080 --env-file ../.env retrieval-api-server
+    docker run --rm -p 8080:8080 --env-file .env retrieval-api-server
     ```
     This will start the container, and the API server will be accessible on `http://localhost:8080` (or the mapped port) on your host machine. The MCP server will run inside the container on port `PORT + 1`.
 

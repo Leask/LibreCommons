@@ -9,9 +9,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from datetime import date
 from typing import Iterable, Optional
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 DEFAULT_DAY_RANGE_TOPIC = "diabetes"
 DEFAULT_DAY_RANGE_START = 20220101
@@ -34,7 +40,7 @@ try:
 except ModuleNotFoundError:
     print(
         "Could not import handler modules. Please run this script from the "
-        "api_server root, e.g.\npython scripts/pubmed_smoketest.py"
+        "repository root, e.g.\npython scripts/pubmed_smoketest.py"
     )
     sys.exit(1)
 

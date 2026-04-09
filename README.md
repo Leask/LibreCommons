@@ -232,13 +232,15 @@ $ use the API query endpoints
 ### Build
 
 ```bash
-$ docker build -t ii-commons .
+$ docker build -f api/Dockerfile -t ii-commons-api .
+$ docker build -f hamster/Dockerfile -t ii-commons-hamster .
 ```
 
 ### Run
 
 ```bash
-$ docker run --rm --gpus all -v ./.env:/app/.env ii-commons
+$ docker run --rm -p 8080:8080 --env-file .env ii-commons-api
+$ docker run --rm --env-file .env ii-commons-hamster
 ```
 
 ## Try the demo API/MCP services

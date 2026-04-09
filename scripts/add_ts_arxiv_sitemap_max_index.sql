@@ -1,6 +1,6 @@
 -- Add index for sitemap MAX(updated_at) + id-range queries on arXiv table.
 -- Usage:
---   psql "$DATABASE_URL" -f api/scripts/add_ts_arxiv_sitemap_max_index.sql
+--   psql "$DATABASE_URL" -f scripts/add_ts_arxiv_sitemap_max_index.sql
 
 BEGIN;
 

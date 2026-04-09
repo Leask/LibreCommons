@@ -44,3 +44,17 @@ The existing workflow entrypoints still work:
 - `workflows/preprocess`
 
 They now delegate into `hamster`.
+
+## Docker
+
+Build the service image from the repository root:
+
+```bash
+docker build -f hamster/Dockerfile -t ii-commons-hamster .
+```
+
+Run the service with the repository root `.env` mounted or provided:
+
+```bash
+docker run --rm --env-file .env ii-commons-hamster
+```

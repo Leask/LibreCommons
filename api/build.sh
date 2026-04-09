@@ -1,7 +1,10 @@
 #!/bin/bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+IMAGE_TAG="${1:-ii-commons-api}"
 
 docker build \
-    -f api/Dockerfile \
-    -t us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:test \
-    .
-# docker push intelligentinternet/api_server
+    -f "$ROOT_DIR/api/Dockerfile" \
+    -t "$IMAGE_TAG" \
+    "$ROOT_DIR"

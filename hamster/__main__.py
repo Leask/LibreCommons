@@ -2,13 +2,21 @@
 
 import argparse
 import logging
+import sys
+from pathlib import Path
+
+if __package__ in {None, ''}:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib.env import GlobalConfig, load_root_env
 
 
 load_root_env()
 
-from .main import run
+if __package__ in {None, ''}:
+    from hamster.main import run
+else:
+    from .main import run
 
 
 def parse_args() -> argparse.Namespace:

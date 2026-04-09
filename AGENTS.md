@@ -12,7 +12,7 @@ development expectations, and integration patterns.
 - retrieval services for downstream RAG/agent use
 
 In this repository, a key production surface is the API agent service
-(`services/api`) that exposes:
+(`api`) that exposes:
 - REST query and document endpoints
 - MCP tools
 - A2A agent interface
@@ -29,7 +29,7 @@ Current search-oriented sources include:
 New search sources should be integrated through **function-level bridge
 modules**, not external HTTP bridges.
 
-In `services/api`, follow the existing pattern:
+In `api`, follow the existing pattern:
 - source bridge modules in `lib/_*.py`
 - source-specific query configuration model
 - shared dispatch in `lib/iic_agent.py` and `server.py`
@@ -70,7 +70,7 @@ global infrastructure and avoid source-specific duplication.
 When integrating a new source, follow this sequence:
 
 1. Validate database/schema/index readiness and filter dimensions.
-2. Implement source bridge functions in `services/api/lib/_<source>.py`.
+2. Implement source bridge functions in `api/lib/_<source>.py`.
 3. Add API + MCP + A2A dispatch paths in `server.py` / `iic_agent.py`.
 4. Add ID parsing and source dispatch for:
    - `get_meta_by_id`

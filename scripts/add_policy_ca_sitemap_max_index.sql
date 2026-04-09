@@ -1,7 +1,7 @@
 -- Add covering index for sitemap MAX(extracted_at) + uuid-range queries
 -- on policy_ca doc_text table.
 -- Usage:
---   psql "$DATABASE_URL" -f api/scripts/add_policy_ca_sitemap_max_index.sql
+--   psql "$DATABASE_URL" -f scripts/add_policy_ca_sitemap_max_index.sql
 
 BEGIN;
 
