@@ -1,5 +1,5 @@
 from io import StringIO
-from lib.dataset import init
+from archived.dataset import init
 from numpy.typing import NDArray
 from pathlib import Path
 from tqdm import tqdm

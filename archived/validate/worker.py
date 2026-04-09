@@ -1,9 +1,9 @@
 from lib.env import GlobalConfig
 from archived.coordination import heartbeat
-from lib.dataset import init
+from archived.dataset import init
 from lib.gcs import download_file as download_gcs_file
 from lib.s3 import exists, upload_file, download_file as download_s3_file
-from lib.utilitas import download, json_dumps, sha256, get_file_type
+from lib.utilitas import download_sync, json_dumps, sha256, get_file_type
 import os
 import sys
 import tempfile
@@ -98,11 +98,11 @@ def download_data(args) -> dict:
                             print(
                                 f"Fownload failed from GCS: {gcs_url}, try direct download..."
                             )
-                            download(meta['url'], filename)
+                            download_sync(meta['url'], filename)
                             print(
                                 f"Downloaded from source: {meta['url']} to: {filename}")
                     case _:
-                        download(meta['url'], filename)
+                        download_sync(meta['url'], filename)
                         print(
                             f"Downloaded from source: {meta['url']} to: {filename}")
                         meta['origin_storage_id'] = upload_file(

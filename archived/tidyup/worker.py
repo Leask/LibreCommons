@@ -1,11 +1,11 @@
 import math
 from archived.coordination import heartbeat
-from lib.dataset import init
-from lib.jats_converter import convert_jats_document
+from archived.dataset import init
 from lib.db import batch_insert
+from lib.jats import convert_jats_document
 from archived.gpt import generate_by_ollama
 from lib.s3 import delete, download_file, get_url_by_key_hj_t01, put, upload_file, put_via_http, upload_file_via_http, delete_via_http
-from lib.utilitas import download as download_http
+from lib.utilitas import download_sync as download_http
 from pathlib import Path
 from psycopg.types.json import Jsonb
 from tqdm import tqdm

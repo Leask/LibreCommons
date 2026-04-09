@@ -14,8 +14,8 @@ os.environ.setdefault(
 )
 
 from lib.db import execute_query
+from lib.ai import DEFAULT_EMBEDDING_MODEL
 from lib.policy_ca import policy_ca_table
-from lib.retrieval import DEFAULT_EMBEDDING_MODEL
 
 
 async def _get_policy_ca_sample_async() -> dict:

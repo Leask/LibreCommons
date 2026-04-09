@@ -16,8 +16,13 @@ from lib.bm25_backend import (
     BM25_QUERY_STEM_ENGLISH,
 )
 from lib.db import SUB_QUERY_COUNT, execute_query
-from lib.retrieval import (
+from lib.ai import (
     DEFAULT_EMBEDDING_MODEL,
+    refine_query,
+    rerank,
+    text_encode,
+)
+from lib.retrieval import (
     DEFAULT_RESULTS,
     MAX_DISTANCE,
     MAX_RERANK_INPUT_LEN,
@@ -30,9 +35,6 @@ from lib.retrieval import (
     perform_bm25_search as _perform_bm25_search,
     perform_embedding_search as _perform_embedding_search,
     query_cache_async,
-    refine_query,
-    rerank,
-    text_encode,
     upsert_cache_async,
 )
 

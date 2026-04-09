@@ -1,4 +1,4 @@
-from lib.dataset import init
+from archived.dataset import init
 import sys
 
 TOP_COUNT = 30

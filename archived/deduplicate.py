@@ -1,4 +1,4 @@
-from lib.dataset import SQL_PROCESSED, init
+from archived.dataset import SQL_PROCESSED, init
 from lib.s3 import get_url_by_key
 
 SQL_SIMILARITY_CHECKED = 'similar_to != 0'

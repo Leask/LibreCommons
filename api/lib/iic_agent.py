@@ -9,7 +9,7 @@ from a2a.server.events import EventQueue
 from a2a.utils.message import new_agent_parts_message
 from datetime import datetime
 from uuid import uuid4
-from lib.documents import (
+from lib.document import (
     expand_markdown_placeholders as _expand_markdown_placeholders,
     fetch_markdown_by_id_for_analysis as _fetch_markdown_by_id_for_analysis,
     fetch_markdown_by_id_for_view as _fetch_markdown_by_id_for_view,

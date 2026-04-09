@@ -2,7 +2,7 @@
 from .medpub import load as load_medpub
 from .wikipedia import load as load_wikipedia
 from lib.env import GlobalConfig
-from lib.dataset import init
+from archived.dataset import init
 from archived.meta import (
     parse_dict_parquet,
     parse_jsonl,

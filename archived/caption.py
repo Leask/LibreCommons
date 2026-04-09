@@ -1,4 +1,4 @@
-from lib.preprocess import process
+from archived.preprocess import process
 from lib.s3 import download_file, get_url_by_key
 from lib.utilitas import Image, json_dumps, sha256
 from torch.utils.data import Dataset, DataLoader

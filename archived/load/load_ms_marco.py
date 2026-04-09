@@ -1,7 +1,7 @@
 import asyncio
 
 from archived.meta import parse_tube_parquet
-from lib.dataset import init
+from archived.dataset import init
 from archived.text import encode
 
 async def load():

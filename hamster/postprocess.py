@@ -7,17 +7,15 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     4. Persist section text and embeddings.
     """
     from lib.db import execute
-    from lib.documents import extract_key_sections
-    from lib.documents import (
+    from lib.document import extract_key_sections
+    from lib.document import (
         fetch_markdown_by_id_for_analysis,
         get_chunks_ready,
         get_meta_by_id,
     )
+    from lib.ai import TEI_TOKEN_LIMIT, text_encode, trim_tokens
     from lib.retrieval import (
-        TEI_TOKEN_LIMIT,
         parse_identifier,
-        text_encode,
-        trim_tokens,
     )
 
     # 0. Validate identifier

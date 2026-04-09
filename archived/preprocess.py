@@ -22,12 +22,11 @@ def process(file, max_size=MAX_SIZE, in_pil=False):
             except Exception as e:
                 print(media)
                 raise Exception(f'Not an image file, {e}')
-            # debug: {
-            # print(media)
-            # }
             processed_width = origin_width = origin_image.shape[1]
             processed_height = origin_height = origin_image.shape[0]
-            aspect_ratio = origin_width / origin_height if origin_height != 0 else 0
+            aspect_ratio = (
+                origin_width / origin_height if origin_height != 0 else 0
+            )
             size_str = f': {origin_width} * {origin_height}'
             processed = False
             if min(origin_width, origin_height) < MIN_SIZE:
@@ -43,13 +42,14 @@ def process(file, max_size=MAX_SIZE, in_pil=False):
                 print(f'Reencoding image, origin format: {type}')
                 processed = True
             if processed_image.shape[2] == 4:
-                print(f'Converting RGBA to RGB...')
+                print('Converting RGBA to RGB...')
                 processed_image = cv2.cvtColor(
                     processed_image, cv2.COLOR_RGBA2RGB
                 )
                 processed = True
             return {
-                'processed_image': Image.fromarray(processed_image) if in_pil else processed_image,
+                'processed_image': Image.fromarray(processed_image)
+                if in_pil else processed_image,
                 'processed': processed,
                 'meta': {
                     'aspect_ratio': aspect_ratio,
@@ -61,7 +61,6 @@ def process(file, max_size=MAX_SIZE, in_pil=False):
                 }
             }
         case 'MPEG AUDIO' | 'FLIC' | 'LATM' | 'SMPTE ST 337' | 'ADTS':
-            # print(media)
             raise Exception(f'Unsupported format, dropped: {type}')
         case _:
             message = f'Unknown format, dropped: {type}'

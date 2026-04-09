@@ -31,8 +31,15 @@ from lib.db import (
     query,
     update_row_by_id,
 )
+from lib.document import assert_id
 from lib.env import GlobalConfig
-from lib.llm import check_markdown_cache, ocr_and_pack
+from lib.ai import (
+    check_markdown_cache,
+    ocr_and_pack,
+    refine_query,
+    rerank,
+    text_encode,
+)
 from lib.oai import BaseOAIHarvester
 from lib.retrieval import (
     DEFAULT_RESULTS,
@@ -43,26 +50,24 @@ from lib.retrieval import (
     MAX_SUBQUERY_COUNT,
     RERANK_FACTOR,
     SCORING_YEAR_RANGE,
-    download,
+    download_resource,
     get_public_base_url,
     pack_resp_for_agent,
+    pack_max_score,
     parse_identifier,
     perform_bm25_search as _perform_bm25_search,
     perform_embedding_search as _perform_embedding_search,
     query_cache_async,
-    refine_query,
-    rerank,
-    text_encode,
     unaccent,
     upsert_cache_async,
-    url_exists,
 )
 from lib.s3 import get_address_by_key, upload_file
 from lib.utilitas import (
-    download as download_file,
+    download_sync as download_file,
     get_file_type,
     json_dumps,
     sha256,
+    url_exists,
 )
 
 
@@ -1128,13 +1133,6 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     return list(res.keys())
 
 
-def assert_id(id: Union[str, int]) -> str:
-    id = str(id)
-    if re.match(r'^[a-zA-Z0-9\.\-\_\:]*$', id) is None:
-        raise ValueError(f"Invalid document id: {id}")
-    return id
-
-
 def get_pub_date_score(pub_date_year_month):
     pub_date_year_month = pub_date_year_month or 0
     today = date.today()
@@ -1282,7 +1280,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
 
     url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
     print(f"Fetching arXiv meta from API: {url}")
-    xml_data = await download(url)
+    xml_data = await download_resource(url)
     if not xml_data:
         return None
 
@@ -1473,14 +1471,6 @@ class QueryConfigurationArxiv(BaseModel):
             }
         }
     )
-
-
-def pack_max_score(values):
-    values = [value for value in values if isinstance(value, (int, float))]
-    if not values:
-        return "N/A"
-    return f"{max(values):.4f}"
-
 
 def fix_date_range(date_range) -> int:
     date_range = str(date_range)
@@ -1774,7 +1764,7 @@ async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[byt
         gcs_url = build_gcs_url(paper_id, ver)
         print(f'arXiv MD => Trying GCS mirror: {gcs_url}')
         try:
-            content = await download(gcs_url)
+            content = await download_resource(gcs_url)
             if content:
                 print(f'arXiv MD => Downloaded from GCS mirror: {gcs_url}')
                 return content
@@ -1784,7 +1774,7 @@ async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[byt
     # Fallback to official arXiv URL
     arxiv_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
     print(f'arXiv MD => Fallback to official arXiv: {arxiv_url}')
-    return await download(arxiv_url)
+    return await download_resource(arxiv_url)
 
 
 async def get_arxiv_markdown_content(
@@ -1808,7 +1798,7 @@ async def get_arxiv_markdown_content(
                 print(f'arXiv MD => Found in GCS cache: {gcs_url}')
                 if force_fetch:
                     print(f'arXiv MD => Downloading from GCS: {gcs_url}')
-                    file_content = await download(gcs_url)
+                    file_content = await download_resource(gcs_url)
                     if file_content:
                         return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
                 return gcs_url, None
@@ -1839,7 +1829,7 @@ async def get_arxiv_markdown_content(
     try:
         url = await check_arxiv_paper_cache(hash_val)
         if url:
-            file_content = await download(url)
+            file_content = await download_resource(url)
             if file_content:
                 print('arXiv MD => Downloaded from cache:', url)
                 return None, f"**PREVIEW ONLY**'\n\n'" + file_content

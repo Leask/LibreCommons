@@ -18,10 +18,16 @@ from lib.bm25_backend import (
     BM25_QUERY_LOWERCASE,
     BM25_QUERY_STEM_ENGLISH,
 )
-from lib.documents import jats_to_markdown
 from lib.env import GlobalConfig
 from lib.db import SUB_QUERY_COUNT, execute, execute_query, query
-from lib.llm import ocr_and_pack, check_markdown_cache
+from lib.jats import jats_to_markdown
+from lib.ai import (
+    check_markdown_cache,
+    ocr_and_pack,
+    refine_query,
+    rerank,
+    text_encode,
+)
 from lib.oai import BaseOAIHarvester
 from lib.s3 import (
     get_address_by_key as _get_address_by_key,
@@ -29,10 +35,7 @@ from lib.s3 import (
 )
 from lib.utilitas import (
     HEADERS,
-    download as download_file,
-    get_file_type,
     json_dumps,
-    sha256,
 )
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -44,11 +47,12 @@ from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 from lib.retrieval import (
     DEFAULT_RESULTS, MAX_AUTHORS_AND_ORGS, MAX_DISTANCE, MAX_RERANK_INPUT_LEN,
     MAX_RESULTS, MAX_SCORE, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
-    SCORING_YEAR_RANGE, download, get_public_base_url,
-    normalize_identifier, pack_resp_for_agent, parse_identifier,
+    SCORING_YEAR_RANGE, download_resource, get_public_base_url,
+    normalize_identifier, pack_max_score, pack_resp_for_agent,
+    parse_identifier,
     perform_bm25_search as _perform_bm25_search,
     perform_embedding_search as _perform_embedding_search,
-    query_cache_async, refine_query, rerank, text_encode,
+    query_cache_async,
     unaccent, upsert_cache_async,
 )
 # table names
@@ -552,7 +556,7 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
 
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={pmid}&retmode=xml"
     print(f"Fetching PubMed meta from API: {url}")
-    xml_data = await download(url)
+    xml_data = await download_resource(url)
     if not xml_data:
         return None
 
@@ -811,7 +815,7 @@ async def get_pubmed_markdown_content(
             print(f'PubMed MD => Found in GCS cache: {gcs_url}')
             if force_fetch:
                 print(f'PubMed MD => Downloading from GCS: {gcs_url}')
-                file_content = await download(gcs_url)
+                file_content = await download_resource(gcs_url)
                 if file_content:
                     return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
             return gcs_url, None
@@ -846,7 +850,7 @@ async def get_pubmed_markdown_content(
             try:
                 # Use ocr_and_pack logic
                 # We need to download the PDF first
-                pdf_bytes = await download(pdf_url)
+                pdf_bytes = await download_resource(pdf_url)
                 if pdf_bytes:
                     try:
                         print(
@@ -900,16 +904,6 @@ class QueryConfigurationPubMed(BaseModel):
             }
         }
     )
-
-
-def pack_max_score(values):
-    numeric_values = [
-        value for value in values if isinstance(value, (int, float))]
-    if not numeric_values:
-        return "N/A"
-    return f"{max(numeric_values):.4f}"
-
-
 def normalize_date_range(date_range, *, is_start: bool) -> int:
     """
     Coerce a user-supplied date filter into a YYYYMMDD integer.
@@ -983,13 +977,6 @@ def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optio
     if len(digits) >= 4:
         return "year"
     return None
-
-
-def assert_id(id: str) -> str:
-    id = str(id)
-    if re.match(r'^[a-zA-Z0-9]+\.?[a-zA-Z0-9]+$', id) is None:
-        raise ValueError(f"ID must be a valid ID: {id}")
-    return id
 
 
 def get_sorting_meta(ids: list) -> tuple:
@@ -1532,7 +1519,7 @@ S3_BUCKET = 'medpub'
 SUB_DIR_TAR = 'oa_package'
 
 
-def get_address_by_key(sub_dir, rel_path):
+def build_medpub_storage_address(sub_dir, rel_path):
     return _get_address_by_key(os.path.join(sub_dir, rel_path), S3_BUCKET)
 
 
@@ -1711,7 +1698,7 @@ class PubMedTarFetcher:
             raise RuntimeError(ERR_NO_PMCID)
         rel_path = self._build_rel_path(pmcid)
         tar_url = self._build_tar_url(rel_path)
-        s3_key = get_address_by_key(SUB_DIR_TAR, rel_path)
+        s3_key = build_medpub_storage_address(SUB_DIR_TAR, rel_path)
         if GlobalConfig.DRYRUN:
             self._record_operation(
                 'update_origin_tar',

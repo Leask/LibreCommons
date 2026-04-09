@@ -6,15 +6,19 @@ import base64
 import cv2
 import datetime
 import hashlib
+import httpx
+import io
 import json
 import math
 import numpy
 import os
+import pypdf
 import requests
 import subprocess
 import tempfile
 import types
 import warnings
+from typing import List, Optional, Union
 
 
 ASCII = 'ascii'
@@ -293,6 +297,15 @@ def read_file(filename, encoding='utf8'):
     return open(filename, 'r', encoding=encoding)
 
 
+def read_file_bytes(file_input: Union[str, bytes]) -> bytes:
+    if isinstance(file_input, bytes):
+        return file_input
+    if not os.path.exists(file_input):
+        raise FileNotFoundError(f'File not found: {file_input}')
+    with open(file_input, 'rb') as file:
+        return file.read()
+
+
 def read_json(filename):
     return json.load(read_file(filename))
 
@@ -351,6 +364,61 @@ def base64_numpy16_encode(np_array):
 
 def base64_numpy16_decode(string):
     return numpy.frombuffer(base64_bytes_decode(string), dtype=numpy.float16)
+
+
+def to_data_url(
+    file_input: Union[str, bytes],
+    mime_type: str = 'application/octet-stream',
+) -> str:
+    file_content = read_file_bytes(file_input)
+    return f'data:{mime_type};base64,{base64_bytes_encode(file_content)}'
+
+
+def split_pdf(
+    file_input: bytes,
+    max_pages: int = 30,
+    max_bytes: int = 5 * 1024 * 1024,
+) -> List[bytes]:
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(file_input))
+        total_pages = len(reader.pages)
+        chunks = []
+
+        start_idx = 0
+        while start_idx < total_pages:
+            end_idx = min(start_idx + max_pages, total_pages)
+            current_batch_end = end_idx
+
+            while True:
+                out_stream = io.BytesIO()
+                writer = pypdf.PdfWriter()
+
+                for i in range(start_idx, current_batch_end):
+                    writer.add_page(reader.pages[i])
+
+                writer.write(out_stream)
+                current_bytes = out_stream.getvalue()
+
+                if len(current_bytes) <= max_bytes:
+                    chunks.append(current_bytes)
+                    start_idx = current_batch_end
+                    break
+                if current_batch_end == start_idx + 1:
+                    print(
+                        f'⚠️ Warning: Single page {start_idx} (size '
+                        f'{len(current_bytes)}) exceeds limit {max_bytes}. '
+                        'Skipping.'
+                    )
+                    start_idx = current_batch_end
+                    break
+                current_batch_end -= 1
+                if current_batch_end <= start_idx:
+                    break
+
+        return chunks
+    except Exception as e:
+        print(f'Error splitting PDF: {e}')
+        return [file_input]
 
 
 def get_2d_distance(p1, p2):
@@ -447,14 +515,92 @@ def fetch(url, timeout=TIMEOUT, raw=False):  # (connect, transfer)
         raise RuntimeError(f"Fetching failed '{url}': {e}")
 
 
-def download(url, filename=None, suffix=None, timeout=TIMEOUT):
+def _build_httpx_timeout(timeout):
+    if isinstance(timeout, httpx.Timeout):
+        return timeout
+    if isinstance(timeout, (tuple, list)):
+        connect_timeout = timeout[0]
+        read_timeout = timeout[1] if len(timeout) > 1 else timeout[0]
+        return httpx.Timeout(
+            connect=connect_timeout,
+            read=read_timeout,
+            write=read_timeout,
+            pool=connect_timeout,
+        )
+    return httpx.Timeout(timeout)
+
+
+async def url_exists(url: str, timeout: Union[float, tuple] = 5.0) -> bool:
+    async with httpx.AsyncClient(
+        follow_redirects=True,
+        timeout=_build_httpx_timeout(timeout),
+        headers=HEADERS,
+    ) as client:
+        try:
+            response = await client.head(url)
+            return response.status_code == 200
+        except httpx.RequestError:
+            return False
+
+
+async def fetch_async(
+    url: str,
+    timeout: Union[float, tuple] = TIMEOUT,
+) -> httpx.Response:
+    if not url:
+        raise ValueError('URL is required.')
+    async with httpx.AsyncClient(
+        follow_redirects=True,
+        timeout=_build_httpx_timeout(timeout),
+        headers=HEADERS,
+    ) as client:
+        try:
+            response = await client.get(url)
+            response.raise_for_status()
+            return response
+        except Exception as e:
+            raise RuntimeError(f"Download failed '{url}': {e}") from e
+
+
+async def download(
+    url: str,
+    filename: Optional[str] = None,
+    suffix: Optional[str] = None,
+    timeout: Union[float, tuple] = TIMEOUT,
+) -> Union[str, bytes]:
+    response = await fetch_async(url, timeout=timeout)
+
+    if filename is not None or suffix is not None:
+        hash_value = sha256(url)
+        if filename is None:
+            filename = os.path.join(
+                tempfile.gettempdir(), 'utilitas',
+                f'{hash_value}' + (f'.{suffix}' if suffix else '')
+            )
+        assert filename is not None
+        folder = os.path.dirname(filename)
+        os.makedirs(folder, exist_ok=True)
+        with open(filename, 'wb') as file:
+            file.write(response.content)
+        return filename
+
+    return response.content
+
+
+def download_sync(
+    url,
+    filename=None,
+    suffix=None,
+    timeout=TIMEOUT,
+):
     response = fetch(url, timeout, raw=True)
-    hash = sha256(url)
-    try:  # Save file to the directory
+    hash_value = sha256(url)
+    try:
+        hash_value = sha256(url)
         if not filename:
             filename = os.path.join(
                 tempfile.gettempdir(), 'utilitas',
-                f'{hash}' + (f'.{suffix}' if suffix else '')
+                f'{hash_value}' + (f'.{suffix}' if suffix else '')
             )
         folder = os.path.dirname(filename)
         os.makedirs(folder, exist_ok=True)
@@ -526,8 +672,10 @@ __all__ = [
     'base64_numpy16_decode',
     'base64_numpy16_encode',
     'download',
+    'download_sync',
     'extract_exif',
     'fetch',
+    'fetch_async',
     'get_2d_distance',
     'get_color',
     'get_file_type',
@@ -539,6 +687,7 @@ __all__ = [
     'jsonable',
     'lossless_rotate_angle',
     'read_file',
+    'read_file_bytes',
     'read_image',
     'read_json',
     'reshape_image',
@@ -546,7 +695,10 @@ __all__ = [
     'rotate_image',
     'run,'
     'sha256',
+    'split_pdf',
+    'to_data_url',
     'tweak_mask',
+    'url_exists',
     'write_file',
     'write_image',
     'write_json',

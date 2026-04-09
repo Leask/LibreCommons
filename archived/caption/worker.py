@@ -1,7 +1,7 @@
 from archived.caption import BATCH_SIZE, caption_image
 from lib.env import GlobalConfig
 from archived.coordination import heartbeat
-from lib.dataset import init
+from archived.dataset import init
 from lib.s3 import get_url_by_key
 
 last_item, limit = 0, 0

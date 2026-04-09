@@ -10,7 +10,6 @@ from archived.load import run_worker as run_load_worker
 from archived.pack import run_worker as run_pack_worker
 from archived.tidyup import run_worker as run_tidyup_worker
 from archived.validate import run_worker as run_validate_worker
-from bin.analyze import run as run_analyze
 from lib.env import GlobalConfig
 from hamster import run_worker as run_hamster_worker
 from typing import Optional
@@ -123,13 +122,6 @@ Demo:
     parser.add_argument(
         '-r', '--dryrun',
         help='dryrun: dryrun',
-        action='store_true',
-        required=False
-    )
-
-    parser.add_argument(
-        '-a', '--analyze',
-        help='analyze: analyze',
         action='store_true',
         required=False
     )
@@ -251,9 +243,6 @@ def main() -> Optional[int]:
             args.input, args.output, args.category,
             args.dimension, args.quantize, args.limit, args.force,
         )
-    elif args.analyze:
-        logger.info(f"Run analyze...")
-        run_analyze()
     elif args.query:
         raise ValueError(
             'Local query CLIs were removed. Use the API query endpoints.'

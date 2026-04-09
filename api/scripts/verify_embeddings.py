@@ -16,16 +16,16 @@ from lib.env import load_root_env
 
 load_root_env()
 
-import lib.retrieval as retrieval_shared
+import lib.ai as ai_shared
 
 # Force set TEI_API from env
-retrieval_shared.TEI_API = os.getenv(
+ai_shared.TEI_API = os.getenv(
     'TEI_API',
     'http://192.168.1.204:8084',
 )
-print(f'DEBUG: TEI_API set to {retrieval_shared.TEI_API}')
+print(f'DEBUG: TEI_API set to {ai_shared.TEI_API}')
 
-from lib.retrieval import text_encode
+from lib.ai import text_encode
 from lib.db import execute_query
 
 

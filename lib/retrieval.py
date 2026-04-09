@@ -1,16 +1,11 @@
 from google.cloud import storage
 import io
 import hashlib
-import asyncio
 import functools
-import nltk
 import os
-import math
 import time
-import aiohttp
 import re
 import unicodedata
-import httpx
 import json
 import inspect
 import textwrap
@@ -22,7 +17,8 @@ from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
 from lib.db import execute_query
-import lib.llm as models
+from lib.gcs import get_public_blob_path_and_url
+from lib.utilitas import fetch_async, url_exists
 
 CACHE_VERSION = "1.0.8"
 DEFAULT_RESULTS = 10
@@ -34,12 +30,7 @@ MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
 RERANK_FACTOR = 1.3
 SCORING_YEAR_RANGE = 5
-TEI_API = os.getenv("TEI_API", "http://127.0.0.1:8084")
-TEI_TOKEN_LIMIT = 8192
-QUERY_PREFIX = "query: "
-DEFAULT_EMBEDDING_MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 
-nltk_initialized = False
 IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
 IdentifierType = Literal[
     'id',
@@ -58,16 +49,6 @@ IdentifierType = Literal[
 # COSINE_DISTANCE_THRESHOLD = 1 - MIN_COSINE_SIMILARITY
 # # 2. get Euclidean Distance (L2 = sqrt(2 * Cosine_Distance)):
 # MAX_L2_DISTANCE = round((math.sqrt(2 * COSINE_DISTANCE_THRESHOLD)) * 100) / 100
-
-
-def init_nltk():
-    global nltk_initialized
-    if not nltk_initialized:
-        if os.environ.get('NLTK_PROXY'):
-            nltk.set_proxy(os.environ['NLTK_PROXY'])
-        nltk.download('punkt_tab')
-        nltk_initialized = True
-
 
 def timeit(func):
     @functools.wraps(func)
@@ -90,140 +71,13 @@ def timeit(func):
     return wrapper
 
 
-@timeit
-async def refine_query(query: str) -> dict:
-    try:
-        refined_resp = await models.refine_query(query)
-        print("ℹ️ Refined query: ", refined_resp)
-        return refined_resp
-    except Exception as exc:
-        print("⚠️ Error refining query:", exc)
-        return {}
-
-
-def truncate_normalization(vector: list) -> list:
-    # trim to 256 dimensions by default
-    vector = vector[:256]
-    # L2 normalize
-    norm = math.sqrt(sum(x * x for x in vector))
-    if norm > 0:
-        inv = 1.0 / norm
-        vector = [x * inv for x in vector]
-    return vector
-
-
-def count_tokens(input_str: Union[str, bytes]) -> int:
-    if not input_str:
-        return 0
-    if isinstance(input_str, bytes):
-        input_str = input_str.decode('utf-8', errors='ignore')
-    input_str = str(input_str)
-
-    WEIGHT_ASCII = 0.5
-    # worst case for codes
-    WEIGHT_CJK = 1.3
-    # worst case for claude
-    SAFE_RATIO = 1.1
-    # safety margin
-
-    count = 0.0
-    for char in input_str:
-        if ord(char) < 128:
-            count += WEIGHT_ASCII
-        else:
-            count += WEIGHT_CJK
-
-    return math.ceil(count * SAFE_RATIO)
-
-
-def trim_tokens(text: str, limit: int = TEI_TOKEN_LIMIT, trim_beginning: bool = False) -> str:
-    text = str(text).strip()
-    if not text:
-        return ""
-    ELLIPSIS = "..."
-
-    trimmed = False
-
-    # Fast path: check if already within limit (without ellipsis)
-    if count_tokens(text) <= limit:
-        return text
-
-    # Optimization: Estimate how much to cut
-    # We need to fit (text + ELLIPSIS) into limit.
-    # New target = limit - count_tokens(ELLIPSIS)
-
-    # Calculate safely
-    while True:
-        # Determine current decoration
-        prefix = ELLIPSIS if (trimmed and trim_beginning) else ""
-        suffix = ELLIPSIS if (trimmed and not trim_beginning) else ""
-
-        current_check = prefix + text + suffix
-        ct = count_tokens(current_check)
-
-        if ct <= limit:
-            break
-
-        trimmed = True
-        excess = ct - limit
-
-        # Heuristic: Remove characters roughly proportional to excess
-        # Minimum weight is 0.5 * 1.1 = 0.55 per char.
-        # Maximum weight is 1.3 * 1.1 = 1.43 per char.
-        # We want to be careful not to over-trim but also not loop 1000 times.
-        # Let's remove at least 1, and at most excess / 0.55
-
-        remove_count = max(1, int(excess))
-
-        if trim_beginning:
-            text = text[remove_count:]
-        else:
-            text = text[:-remove_count]
-
-        if not text:
-            break
-
-    if trimmed:
-        if trim_beginning:
-            return ELLIPSIS + text
-        else:
-            return text + ELLIPSIS
-    return text
-
-
-async def text_encode(input: Union[str, list], query: bool = False) -> Union[list, None]:
-    if not TEI_API:
-        raise EnvironmentError(
-            "TEI_API must be configured; local embedding models are no longer supported."
-        )
-    headers = {"Content-Type": "application/json"}
-    print("> Using TEI API for text encoding...")
-    multi_input = True
-    if isinstance(input, str):
-        multi_input = False
-        input = [input]
-
-    # Process inputs: Add prefix if query, then trim tokens to limit
-    processed_inputs = []
-    for x in input:
-        text = str(x)
-        if query:
-            text = QUERY_PREFIX + text
-
-        # Enforce token limit
-        text = trim_tokens(text, limit=TEI_TOKEN_LIMIT)
-        processed_inputs.append(text)
-
-    data = {"inputs": processed_inputs}
-    async with aiohttp.ClientSession() as session:
-        async with session.post(f"{TEI_API}/embed", json=data, headers=headers) as response:
-            if response.status == 200:
-                result = await response.json()
-                for i in range(len(result)):
-                    result[i] = truncate_normalization(result[i])
-                return result if multi_input else result[0]
-            print("Error:", response.status, await response.text())
-            return [] if multi_input else None
+def pack_max_score(values):
+    numeric_values = [
+        value for value in values if isinstance(value, (int, float))
+    ]
+    if not numeric_values:
+        return 'N/A'
+    return f'{max(numeric_values):.4f}'
 
 
 @timeit
@@ -246,20 +100,6 @@ async def perform_bm25_search(
     sql, values = bm25_search_tmpl_builder(
         table_name, keywords, **ext_args)
     return await execute_query(sql, values, access_mode='read')
-
-
-@timeit
-async def rerank(query, documents):  # max_results is not used, keep for future use
-    try:
-        return await models.rerank_documents(query, documents)
-    except Exception as exc:
-        print("Error:", exc)
-        return [0] * len(documents)
-
-
-def chunk_by_sentence(document):
-    init_nltk()
-    return nltk.sent_tokenize(document)
 
 
 def template_upsert_query_cache(query: any, result: any) -> tuple:
@@ -440,23 +280,19 @@ def parse_request(context: RequestContext):
     return input_text, input_data, is_streaming, session_id, gemini_token
 
 
-async def url_exists(url: str) -> bool:
-    async with httpx.AsyncClient(follow_redirects=True, timeout=5.0) as client:
-        try:
-            resp = await client.head(url)
-            return resp.status_code == 200
-        except httpx.RequestError:
-            return False
-
-
-async def download(url: str, timeout: float = 30.0) -> Union[str, bytes]:
-    async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        content_type = resp.headers.get("Content-Type", "").lower()
-        if "application/pdf" in content_type or "image/" in content_type or "application/octet-stream" in content_type:
-            return resp.content
-        return resp.text
+async def download_resource(
+    url: str,
+    timeout: float = 30.0,
+) -> Union[str, bytes]:
+    response = await fetch_async(url, timeout=timeout)
+    content_type = response.headers.get('Content-Type', '').lower()
+    if (
+        'application/pdf' in content_type
+        or 'image/' in content_type
+        or 'application/octet-stream' in content_type
+    ):
+        return response.content
+    return response.text
 
 
 def get_public_base_url() -> str:
@@ -474,19 +310,6 @@ def pack_resp_for_agent(res, pack_func):
                 row['extended'][key] = res[i][key]
         res[i] = row
     return res
-
-
-# Add missing imports for GCS and hashing
-
-
-def _get_gcs_path_and_url(bucket_name: str, file_hash: str, ext: str, prefix: str) -> tuple[str, str]:
-    blob_path = f"{prefix}/{file_hash[:2]}/{file_hash[2:4]}/{file_hash}.{ext}"
-    if "." in bucket_name:
-        public_url = f"https://{bucket_name}/{blob_path}"
-    else:
-        public_url = f"https://storage.googleapis.com/{bucket_name}/{blob_path}"
-    return blob_path, public_url
-
 
 def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
     """
@@ -508,8 +331,12 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
     # Check GCS Cache
     storage_client = storage.Client()
     bucket = storage_client.bucket(bucket_name)
-    blob_path, public_url = _get_gcs_path_and_url(
-        bucket_name, sha256_hash, "png", prefix="public/image_cache")
+    blob_path, public_url = get_public_blob_path_and_url(
+        bucket_name,
+        sha256_hash,
+        'png',
+        prefix='public/image_cache',
+    )
     blob = bucket.blob(blob_path)
 
     if not refresh and blob.exists():
@@ -694,7 +521,6 @@ def generate_markdown_preview(markdown_text: str, refresh: bool = False) -> str:
 
 
 __all__ = [
-    "DEFAULT_EMBEDDING_MODEL",
     "DEFAULT_RESULTS",
     "MAX_AUTHORS_AND_ORGS",
     "MAX_DISTANCE",
@@ -705,28 +531,20 @@ __all__ = [
     "MAX_SUBQUERY_COUNT",
     "RERANK_FACTOR",
     "SCORING_YEAR_RANGE",
-    "TEI_API",
-    "TEI_TOKEN_LIMIT",
-    "chunk_by_sentence",
-    "count_tokens",
-    "download",
+    "download_resource",
     "generate_markdown_preview",
     "get_public_base_url",
-    "init_nltk",
     "is_valid_uuid",
     "normalize_identifier",
+    "pack_max_score",
     "pack_resp_for_agent",
     "parse_identifier",
     "parse_request",
     "perform_bm25_search",
     "perform_embedding_search",
     "query_cache_async",
-    "refine_query",
-    "rerank",
     "template_get_query_cache",
     "template_upsert_query_cache",
-    "text_encode",
-    "trim_tokens",
     "unaccent",
     "upsert_cache_async",
     "url_exists",

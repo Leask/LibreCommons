@@ -1,6 +1,6 @@
 from lib.env import GlobalConfig
 from archived.coordination import heartbeat
-from lib.dataset import init
+from archived.dataset import init
 from lib.db import batch_insert
 from lib.s3 import download_file
 from archived.text import encode, process

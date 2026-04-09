@@ -1,23 +1,28 @@
 import asyncio
 import base64
 import hashlib
-import io
 import json
+import math
 import os
 import re
 import threading
 from typing import List, Mapping, Optional, Sequence, Union
 
 import httpx
-import pypdf
 from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.cloud import storage
 from google.genai import types
+from lib.gcs import get_public_blob_path_and_url
+from lib.utilitas import read_file_bytes, split_pdf, to_data_url
 
 REFINE_QUERY_MODEL = 'gemini-3.1-flash-lite-preview'
 KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
+TEI_API = os.getenv('TEI_API', 'http://127.0.0.1:8084')
+TEI_TOKEN_LIMIT = 8192
+QUERY_PREFIX = 'query: '
+DEFAULT_EMBEDDING_MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 
 _state_lock = threading.Lock()
 
@@ -183,67 +188,138 @@ async def rerank_documents(
     return scores
 
 
-def split_pdf(
-    file_input: bytes,
+async def rerank(query: str, documents: Sequence[str]) -> List[float]:
+    try:
+        return await rerank_documents(query, documents)
+    except Exception as exc:
+        print('Error:', exc)
+        return [0.0] * len(documents)
+
+
+def truncate_normalization(vector: list) -> list:
+    vector = vector[:256]
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm > 0:
+        inv = 1.0 / norm
+        vector = [x * inv for x in vector]
+    return vector
+
+
+def count_tokens(input_str: Union[str, bytes]) -> int:
+    if not input_str:
+        return 0
+    if isinstance(input_str, bytes):
+        input_str = input_str.decode('utf-8', errors='ignore')
+    input_str = str(input_str)
+
+    weight_ascii = 0.5
+    weight_cjk = 1.3
+    safe_ratio = 1.1
+
+    count = 0.0
+    for char in input_str:
+        if ord(char) < 128:
+            count += weight_ascii
+        else:
+            count += weight_cjk
+
+    return math.ceil(count * safe_ratio)
+
+
+def trim_tokens(
+    text: str,
+    limit: int = TEI_TOKEN_LIMIT,
+    trim_beginning: bool = False,
+) -> str:
+    text = str(text).strip()
+    if not text:
+        return ''
+    ellipsis = '...'
+    trimmed = False
+
+    if count_tokens(text) <= limit:
+        return text
+
+    while True:
+        prefix = ellipsis if (trimmed and trim_beginning) else ''
+        suffix = ellipsis if (trimmed and not trim_beginning) else ''
+        current_check = prefix + text + suffix
+        token_count = count_tokens(current_check)
+
+        if token_count <= limit:
+            break
+
+        trimmed = True
+        excess = token_count - limit
+        remove_count = max(1, int(excess))
+        if trim_beginning:
+            text = text[remove_count:]
+        else:
+            text = text[:-remove_count]
+
+        if not text:
+            break
+
+    if trimmed:
+        if trim_beginning:
+            return ellipsis + text
+        return text + ellipsis
+    return text
+
+
+async def text_encode(
+    input: Union[str, list],
+    query: bool = False,
+) -> Union[list, None]:
+    if not TEI_API:
+        raise EnvironmentError(
+            'TEI_API must be configured; local embedding models are no longer '
+            'supported.'
+        )
+
+    print('> Using TEI API for text encoding...')
+    multi_input = not isinstance(input, str)
+    values = input if multi_input else [input]
+
+    processed_inputs = []
+    for value in values:
+        text = str(value)
+        if query:
+            text = QUERY_PREFIX + text
+        processed_inputs.append(trim_tokens(text, limit=TEI_TOKEN_LIMIT))
+
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f'{TEI_API}/embed',
+            json={'inputs': processed_inputs},
+            headers={'Content-Type': 'application/json'},
+        )
+
+    if response.status_code != 200:
+        print('Error:', response.status_code, response.text)
+        return [] if multi_input else None
+
+    result = response.json()
+    for index in range(len(result)):
+        result[index] = truncate_normalization(result[index])
+    return result if multi_input else result[0]
+
+
+def get_pdf_data_urls(
+    file_input: Union[str, bytes],
     max_pages: int = 30,
     max_bytes: int = 5 * 1024 * 1024,
-) -> List[bytes]:
-    try:
-        reader = pypdf.PdfReader(io.BytesIO(file_input))
-        total_pages = len(reader.pages)
-        chunks = []
-
-        start_idx = 0
-        while start_idx < total_pages:
-            end_idx = min(start_idx + max_pages, total_pages)
-            current_batch_end = end_idx
-
-            while True:
-                out_stream = io.BytesIO()
-                writer = pypdf.PdfWriter()
-
-                for i in range(start_idx, current_batch_end):
-                    writer.add_page(reader.pages[i])
-
-                writer.write(out_stream)
-                current_bytes = out_stream.getvalue()
-
-                if len(current_bytes) <= max_bytes:
-                    chunks.append(current_bytes)
-                    start_idx = current_batch_end
-                    break
-                if current_batch_end == start_idx + 1:
-                    print(
-                        f'⚠️ Warning: Single page {start_idx} (size '
-                        f'{len(current_bytes)}) exceeds limit {max_bytes}. '
-                        'Skipping.'
-                    )
-                    start_idx = current_batch_end
-                    break
-                current_batch_end -= 1
-                if current_batch_end <= start_idx:
-                    break
-
-        return chunks
-    except Exception as e:
-        print(f'Error splitting PDF: {e}')
-        return [file_input]
-
-
-def get_data_urls(file_input: Union[str, bytes]) -> List[str]:
-    if isinstance(file_input, str):
-        if not os.path.exists(file_input):
-            raise FileNotFoundError(f'File not found: {file_input}')
-        with open(file_input, 'rb') as f:
-            file_content = f.read()
-    else:
-        file_content = file_input
-    pdf_chunks = split_pdf(file_content)
-    data_urls = []
-    for chunk in pdf_chunks:
-        base64_content = base64.b64encode(chunk).decode('utf-8')
-        data_urls.append(f'data:application/pdf;base64,{base64_content}')
-    return data_urls
+) -> List[str]:
+    file_content = read_file_bytes(file_input)
+    pdf_chunks = split_pdf(
+        file_content,
+        max_pages=max_pages,
+        max_bytes=max_bytes,
+    )
+    return [
+        to_data_url(chunk, mime_type='application/pdf')
+        for chunk in pdf_chunks
+    ]
 
 
 async def ocr(
@@ -261,7 +337,7 @@ async def ocr(
         'Content-Type': 'application/json',
         'Authorization': f'Bearer {api_key}',
     }
-    data_urls = get_data_urls(file_input)
+    data_urls = get_pdf_data_urls(file_input)
 
     async def process_chunk(url):
         payload = {
@@ -308,20 +384,6 @@ async def ocr(
     return merged_resp
 
 
-def _get_gcs_path_and_url(
-    bucket_name: str,
-    file_hash: str,
-    ext: str,
-    prefix: str,
-) -> tuple[str, str]:
-    blob_path = f'{prefix}/{file_hash[:2]}/{file_hash[2:4]}/{file_hash}.{ext}'
-    if '.' in bucket_name:
-        public_url = f'https://{bucket_name}/{blob_path}'
-    else:
-        public_url = f'https://storage.googleapis.com/{bucket_name}/{blob_path}'
-    return blob_path, public_url
-
-
 async def check_markdown_cache(document_id: str) -> Optional[str]:
     bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if not bucket_name:
@@ -330,7 +392,7 @@ async def check_markdown_cache(document_id: str) -> Optional[str]:
         )
 
     doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
-    blob_path, public_url = _get_gcs_path_and_url(
+    blob_path, public_url = get_public_blob_path_and_url(
         bucket_name,
         doc_hash,
         'md',
@@ -392,7 +454,7 @@ async def ocr_and_pack(
             file_data = base64.b64decode(encoded)
             sha256_hash = hashlib.sha256(file_data).hexdigest()
 
-            blob_path, public_url = _get_gcs_path_and_url(
+            blob_path, public_url = get_public_blob_path_and_url(
                 bucket_name,
                 sha256_hash,
                 ext,
@@ -410,7 +472,7 @@ async def ocr_and_pack(
     if document_id:
         doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
 
-        pdf_path, _ = _get_gcs_path_and_url(
+        pdf_path, _ = get_public_blob_path_and_url(
             bucket_name,
             doc_hash,
             'pdf',
@@ -427,7 +489,7 @@ async def ocr_and_pack(
                 content_type='application/pdf',
             )
 
-        md_path, md_url = _get_gcs_path_and_url(
+        md_path, md_url = get_public_blob_path_and_url(
             bucket_name,
             doc_hash,
             'md',
@@ -456,8 +518,17 @@ if __name__ == '__main__':
 
 
 __all__ = [
+    'DEFAULT_EMBEDDING_MODEL',
+    'TEI_API',
+    'TEI_TOKEN_LIMIT',
+    'count_tokens',
+    'get_pdf_data_urls',
     'refine_query',
+    'rerank',
     'rerank_documents',
+    'text_encode',
+    'trim_tokens',
+    'truncate_normalization',
     'ocr',
     'ocr_and_pack',
     'check_markdown_cache',
