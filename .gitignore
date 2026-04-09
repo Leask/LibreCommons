@@ -171,15 +171,15 @@ cython_debug/
 *.lock
 *.parquet
 test.sh
-/certs
+/keys
 /temp
 /models/*
 !/models/.gitkeep
 !/models/*.sh
-!/meta/PD12M/metadata/*.parquet
-/services/models/tei/*
-!/services/models/tei/.gitkeep
-/services/models/nltk/*
-!/services/models/nltk/.gitkeep
+!/meta/*
+/api/models/tei/*
+!/api/models/tei/.gitkeep
+/api/models/nltk/*
+!/api/models/nltk/.gitkeep
 google_credentials.json
 # }
