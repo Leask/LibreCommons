@@ -24,9 +24,14 @@ from lib.bm25_backend import (
     bm25_candidate_k,
     build_keyword_query,
 )
-from lib.db import SUB_QUERY_COUNT, execute_query
+from lib.db import (
+    SUB_QUERY_COUNT,
+    execute_query,
+    insert_row,
+    query,
+    update_row_by_id,
+)
 from lib.env import GlobalConfig
-from lib.dataset import init
 from lib.llm import check_markdown_cache, ocr_and_pack
 from lib.medpub import fetch_pdf, fetch_tar, fetch_txt
 from lib.oai import BaseOAIHarvester
@@ -64,10 +69,28 @@ from lib.utilitas import (
 
 logger = logging.getLogger(__name__)
 
+ARXIV_TABLE_NAME = 'ts_arxiv'
 WORKER = 'fetch'
 BATCH_SIZE = 100
 ERR_NO_CANDIDATE = 'No valid PDF candidate.'
 # GCS_BUCKET = ''
+
+
+def snapshot_record(meta: dict):
+    if meta.get('processed_storage_id'):
+        return get_address_by_key(meta['processed_storage_id'])
+    if meta.get('origin_storage_id'):
+        return get_address_by_key(meta['origin_storage_id'])
+    if meta.get('url'):
+        return meta['url']
+    if meta.get('id') is not None:
+        return meta['id']
+    raise ValueError('No valid identifier found.')
+
+
+def build_arxiv_s3_key(meta: dict) -> str:
+    hash_value = meta.get('hash') or sha256(meta['url'])
+    return os.path.join('ii-datasets', f'{hash_value}.pdf')
 
 # ---------------------------------------------------------------------------
 # ArXiv PDF fetching
@@ -87,7 +110,6 @@ class ArxivPDFFetcher:
 
     def __init__(self, *, batch_size: int = 100) -> None:
         self.batch_size = batch_size
-        self._ds = None
         self._prepared = False
         self._operations: List[Dict[str, str]] = []
         self._heartbeat_key = f'fetch-{self.dataset_name}'
@@ -148,7 +170,6 @@ class ArxivPDFFetcher:
     async def _prepare(self) -> None:
         if self._prepared:
             return
-        self._ds = await init(self.dataset_name)
         self._prepared = True
 
     async def _get_unprocessed(self) -> List[dict]:
@@ -159,12 +180,12 @@ class ArxivPDFFetcher:
         if worker_count > 1:
             where_clauses.append('id %% %s = %s')
             params.extend([worker_count, worker_order])
-        query = (
-            f'SELECT * FROM {self._ds.get_table_name()}'
+        sql = (
+            f'SELECT * FROM {ARXIV_TABLE_NAME}'
             f" WHERE {' AND '.join(where_clauses)}"
             ' ORDER BY id ASC LIMIT %s'
         )
-        rows = await self._ds.query(query, tuple(params + [self.batch_size]))
+        rows = await query(sql, tuple(params + [self.batch_size]))
         cleaned: List[dict] = []
         for row in rows:
             data = row.copy()
@@ -203,18 +224,15 @@ class ArxivPDFFetcher:
         return probe
 
     async def _sample_probe_item(self) -> Optional[dict]:
-        if not self._ds:
-            return None
-        table = self._ds.get_table_name()
         queries = [
-            f"SELECT * FROM {table} TABLESAMPLE SYSTEM (0.1) "
+            f"SELECT * FROM {ARXIV_TABLE_NAME} TABLESAMPLE SYSTEM (0.1) "
             "WHERE origin_storage_id != '' LIMIT 1",
-            f"SELECT * FROM {table} TABLESAMPLE SYSTEM (1) LIMIT 1",
-            f"SELECT * FROM {table} ORDER BY id DESC LIMIT 1",
+            f"SELECT * FROM {ARXIV_TABLE_NAME} TABLESAMPLE SYSTEM (1) LIMIT 1",
+            f"SELECT * FROM {ARXIV_TABLE_NAME} ORDER BY id DESC LIMIT 1",
         ]
         rows: List[dict] = []
         for sql in queries:
-            rows = await self._ds.query(sql)
+            rows = await query(sql)
             if rows:
                 break
         if not rows:
@@ -247,7 +265,7 @@ class ArxivPDFFetcher:
         with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
             for meta in items:
                 processed += 1
-                snapshot = self._ds.snapshot(meta)
+                snapshot = snapshot_record(meta)
                 if not GlobalConfig.DRYRUN:
                     print(f'✨ Processing item: {snapshot}')
                 try:
@@ -272,7 +290,7 @@ class ArxivPDFFetcher:
 
     async def _process_single(self, meta: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
         if GlobalConfig.DRYRUN:
-            s3_key = self._ds.get_s3_key(meta)
+            s3_key = build_arxiv_s3_key(meta)
             self._record_operation(
                 'update_origin_preview', meta, {'s3_key': s3_key})
             print(
@@ -285,7 +303,7 @@ class ArxivPDFFetcher:
             self._dryrun_download_pdf(meta, tmpdir, s3_key)
             return
 
-        s3_key = self._ds.get_s3_key(meta)
+        s3_key = build_arxiv_s3_key(meta)
         filename = os.path.join(tmpdir, f"{sha256(meta['url'])}.pdf")
         meta['origin_storage_id'] = ''
 
@@ -344,17 +362,21 @@ class ArxivPDFFetcher:
         if GlobalConfig.DRYRUN:
             self._record_operation('update_origin', meta)
             return
-        await self._ds.update_by_id(meta['id'], {
+        await update_row_by_id(ARXIV_TABLE_NAME, meta['id'], {
             'origin_storage_id': meta['origin_storage_id'],
         })
         if not GlobalConfig.DRYRUN:
-            print(f'🔥 Inserted meta: {self._ds.snapshot(meta)}')
+            print(f'🔥 Inserted meta: {snapshot_record(meta)}')
 
     async def _mark_origin_empty(self, meta: dict) -> None:
         if GlobalConfig.DRYRUN:
             self._record_operation('mark_origin_empty', meta)
             return
-        await self._ds.update_by_id(meta['id'], {'origin_storage_id': ''})
+        await update_row_by_id(
+            ARXIV_TABLE_NAME,
+            meta['id'],
+            {'origin_storage_id': ''},
+        )
 
     def _normalized_versions(self, versions: List[str]) -> List[str]:
         normalized: List[str] = []
@@ -431,7 +453,7 @@ class ArxivPDFFetcher:
                     'simulate_update_origin',
                     meta,
                     {
-                        'table': self._ds.get_table_name(),
+                        'table': ARXIV_TABLE_NAME,
                         's3_key': s3_key,
                         'planned_origin_storage_id': self._planned_origin_storage_id(s3_key),
                         'sql': self._format_update_sql(meta, s3_key),
@@ -459,7 +481,7 @@ class ArxivPDFFetcher:
                     'simulate_update_origin',
                     meta,
                     {
-                        'table': self._ds.get_table_name(),
+                        'table': ARXIV_TABLE_NAME,
                         's3_key': s3_key,
                         'planned_origin_storage_id': self._planned_origin_storage_id(s3_key),
                         'sql': self._format_update_sql(meta, s3_key),
@@ -482,9 +504,9 @@ class ArxivPDFFetcher:
             return s3_key
 
     def _format_update_sql(self, meta: dict, s3_key: str) -> str:
-        table = self._ds.get_table_name()
         return (
-            f"UPDATE {table} SET origin_storage_id = '{self._planned_origin_storage_id(s3_key)}' "
+            f"UPDATE {ARXIV_TABLE_NAME} SET origin_storage_id = "
+            f"'{self._planned_origin_storage_id(s3_key)}' "
             f"WHERE id = {meta.get('id')};"
         )
 # ---------------------------------------------------------------------------
@@ -495,28 +517,21 @@ class DatasetFetchWorkflow:
     def __init__(self, dataset_name: str, batch_size: int = BATCH_SIZE):
         self.dataset_name = dataset_name
         self.batch_size = batch_size
-        self.ds = None
         self.buffer: List[dict] = []
-
-    async def _init_dataset(self) -> None:
-        if self.dataset_name == 'arxiv':
-            return
-        try:
-            self.ds = await init(self.dataset_name)
-        except Exception as exc:
-            print(
-                f"❌ Unable to init src-dataset: {self.dataset_name}. Error: {exc}")
-            sys.exit(1)
 
     async def get_unprocessed(self) -> List[dict]:
         worker_count, worker_order = 1, 0
+        if self.dataset_name != 'arxiv':
+            raise ValueError(
+                f'get_unprocessed is only supported for arxiv: {self.dataset_name}'
+            )
         where_conditions = ['origin_storage_id is NULL']
         params: List[int] = []
         if worker_count > 1:
             where_conditions.append('id %% %s = %s')
             params.extend([worker_count, worker_order])
-        resp = await self.ds.query(
-            f"SELECT * FROM {self.ds.get_table_name()} WHERE {' AND '.join(where_conditions)} "
+        resp = await query(
+            f"SELECT * FROM {ARXIV_TABLE_NAME} WHERE {' AND '.join(where_conditions)} "
             'ORDER BY id ASC LIMIT %s',
             tuple(params + [self.batch_size]),
         )
@@ -549,9 +564,9 @@ class DatasetFetchWorkflow:
         temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
         results = []
         for meta in meta_items:
-            snapshot = self.ds.snapshot(meta)
+            snapshot = snapshot_record(meta)
             print(f'✨ Processing item: {snapshot}')
-            s3_key = self.ds.get_s3_key(meta)
+            s3_key = build_arxiv_s3_key(meta)
             match self.dataset_name:
                 case 'arxiv':
                     raise RuntimeError(
@@ -572,7 +587,7 @@ class DatasetFetchWorkflow:
                 print(f'❌ Error handling {snapshot}: {exc}')
                 print(meta)
                 sys.exit(1)
-            await self.ds.update_by_id(meta['id'], {
+            await update_row_by_id(ARXIV_TABLE_NAME, meta['id'], {
                 'origin_storage_id': meta['origin_storage_id'],
             })
             print(f'🔥 Inserted meta: {snapshot}')
@@ -587,39 +602,25 @@ class DatasetFetchWorkflow:
             print('All Done!')
             return
 
-        await self._init_dataset()
-
         if self.dataset_name == 'medpub':
             assert file_path is not None, "Raw data path is required"
             match source:
                 case 'txt_comm':
-                    return await fetch_txt(self.ds, file_path, 'comm')
+                    return await fetch_txt(file_path, 'comm')
                 case 'txt_noncomm':
-                    return await fetch_txt(self.ds, file_path, 'noncomm')
+                    return await fetch_txt(file_path, 'noncomm')
                 case 'txt_timebound':
-                    return await fetch_txt(self.ds, file_path, 'timebound')
+                    return await fetch_txt(file_path, 'timebound')
                 case 'txt_manuscript':
-                    return await fetch_txt(self.ds, file_path, 'manuscript')
+                    return await fetch_txt(file_path, 'manuscript')
                 case 'pdf':
-                    return await fetch_pdf(self.ds, file_path)
+                    return await fetch_pdf(file_path)
                 case 'tar':
-                    return await fetch_tar(self.ds, file_path)
+                    return await fetch_tar(file_path)
                 case _:
                     raise ValueError(f'Unsupported source: {source}')
 
-        meta_items = await self.get_unprocessed()
-        record_index = 0
-        while len(meta_items) > 0:
-            for meta in meta_items:
-                record_index += 1
-                meta_snapshot = self.ds.snapshot(meta)
-                print(
-                    f"Processing row {record_index} - {meta['id']}: {meta_snapshot}")
-                self.buffer.append(meta)
-                await self.trigger()
-            meta_items = await self.get_unprocessed()
-        await self.trigger(force=True)
-        print('All Done!')
+        raise ValueError(f'Unsupported dataset: {self.dataset_name}')
 
 
 def run_fetch_workflow(dataset_name: str, file_path: Optional[str] = None, source: Optional[str] = None, batch_size: int = BATCH_SIZE):
@@ -784,12 +785,12 @@ def normalize_authors(authors: List[str]) -> List[str]:
     return [name for name in normalized if name]
 
 
-async def fetch_existing_ids(ds, paper_ids: Sequence[str]) -> set:
+async def fetch_existing_ids(paper_ids: Sequence[str]) -> set:
     if not paper_ids:
         return set()
     placeholders = ', '.join(['%s'] * len(paper_ids))
-    rows = await ds.query(
-        f'SELECT paper_id FROM {ds.get_table_name()} WHERE paper_id IN ({placeholders})',
+    rows = await query(
+        f'SELECT paper_id FROM {ARXIV_TABLE_NAME} WHERE paper_id IN ({placeholders})',
         tuple(paper_ids),
     )
     return {row['paper_id'] for row in rows}
@@ -929,14 +930,13 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 
     async def persist_records(
         self,
-        ds,
         records: List[ArxivRecord],
         operations: Optional[List[dict]] = None,
     ) -> Tuple[int, int]:
         if not records:
             return 0, 0
         paper_ids = [record.paper_id for record in records]
-        existing = await fetch_existing_ids(ds, paper_ids)
+        existing = await fetch_existing_ids(paper_ids)
         inserted = 0
         skipped = 0
         for record in records:
@@ -958,7 +958,11 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                     'payload': payload,
                 })
             else:
-                await ds.insert(payload, deplicate_ignore=['paper_id'])
+                await insert_row(
+                    ARXIV_TABLE_NAME,
+                    payload,
+                    conflict_columns=['paper_id'],
+                )
             inserted += 1
             existing.add(record.paper_id)
         return inserted, skipped
@@ -983,7 +987,6 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 # ---------------------------------------------------------------------------
 # ArXiv retrieval and document access
 
-ARXIV_TABLE_NAME = "ts_arxiv"
 ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
 ARXIV_VECTOR_COLUMN = "vector"
 ARXIV_TITLE_BM25_INDEX_NAME = 'public.ts_arxiv_title_index_bm25'

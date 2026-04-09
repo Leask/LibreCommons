@@ -1,12 +1,14 @@
 import asyncio
+import datetime
 import json
 import os
 import random
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from lib import logger
@@ -53,6 +55,28 @@ _WRITE_KEYWORDS = {
     'GRANT',
     'REVOKE',
     'COPY',
+}
+
+_JSONB_FIELDS = {
+    'article_ids',
+    'article_ids_flat',
+    'authors',
+    'categories',
+    'chemicals',
+    'exif',
+    'funders_json',
+    'mesh_headings',
+    'meta',
+    'permissions_extras',
+    'publication_types',
+    'self_uris_json',
+    'source',
+    'stored_files_json',
+    'subjects_json',
+    'submitter',
+    'supplementary_json',
+    'tags',
+    'versions',
 }
 
 
@@ -346,8 +370,103 @@ async def batch_insert(sql=None, values=None, **kwargs):
     return await execute(sql, values, batch=True, **kwargs)
 
 
+def normalize_row_data(
+    data: Dict[str, Any],
+    *,
+    set_updated_at: bool = True,
+) -> Dict[str, Any]:
+    row = data.copy()
+    for field in _JSONB_FIELDS:
+        value = row.get(field)
+        if value is None or value == '' or isinstance(value, Jsonb):
+            continue
+        row[field] = Jsonb(value)
+    if set_updated_at and row.get('updated_at') is None:
+        row['updated_at'] = datetime.datetime.now()
+    return row
+
+
+async def insert_rows(
+    table_name: str,
+    rows: Sequence[Dict[str, Any]] | Dict[str, Any],
+    *,
+    conflict_columns: Optional[Sequence[str]] = None,
+    tail: str = '',
+) -> List[list]:
+    row_list = rows if isinstance(rows, list) else [rows]
+    if not row_list:
+        raise ValueError('rows is required')
+
+    statements = []
+    conflict_sql = ''
+    if conflict_columns:
+        conflict_sql = (
+            f" ON CONFLICT ({', '.join(conflict_columns)}) DO NOTHING"
+        )
+    if tail:
+        conflict_sql = f'{conflict_sql} {tail}'.rstrip()
+
+    for row in row_list:
+        prepared = normalize_row_data(row)
+        items = list(prepared.items())
+        columns = ', '.join(key for key, _ in items)
+        placeholders = ', '.join(['%s'] * len(items))
+        values = tuple(value for _, value in items)
+        statements.append((
+            f'INSERT INTO {table_name} ({columns}) '
+            f'VALUES ({placeholders}){conflict_sql}',
+            values,
+        ))
+
+    results = []
+    for sql, values in statements:
+        results.append(await query(sql, values))
+    return results
+
+
+async def insert_row(
+    table_name: str,
+    row: Dict[str, Any],
+    *,
+    conflict_columns: Optional[Sequence[str]] = None,
+    tail: str = '',
+):
+    results = await insert_rows(
+        table_name,
+        row,
+        conflict_columns=conflict_columns,
+        tail=tail,
+    )
+    return results[0]
+
+
+async def update_row_by_id(
+    table_name: str,
+    item_id: Any,
+    data: Dict[str, Any],
+    *,
+    tail: str = '',
+):
+    if item_id is None or item_id == '':
+        raise ValueError('item_id is required')
+    if not data:
+        raise ValueError('data is required')
+
+    prepared = normalize_row_data(data)
+    items = list(prepared.items())
+    columns = ', '.join(key for key, _ in items)
+    placeholders = ', '.join(['%s'] * len(items))
+    values = tuple(value for _, value in items)
+    sql = (
+        f'UPDATE {table_name} SET ({columns}) = ({placeholders}) '
+        f'WHERE id = %s {tail}'
+    )
+    return await query(sql, values + (item_id,))
+
+
 __all__ = [
     'SUB_QUERY_COUNT',
+    'batch_insert',
     'get_pool',
     'init_db',
     'clean_db',
@@ -355,6 +474,9 @@ __all__ = [
     'execute_query',
     'ensure_extensions',
     'execute',
+    'insert_row',
+    'insert_rows',
+    'normalize_row_data',
     'query',
-    'batch_insert',
+    'update_row_by_id',
 ]

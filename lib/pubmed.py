@@ -33,13 +33,12 @@ from lib.retrieval import (
 
 # table names
 PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
+PUBMED_VECTOR_COLUMN = "vector"
 PUBMED_ABSTRACT_VIEW = "pubmed.ts_pubmed_article_abstracts"
 PUBMED_INTRO_VIEW = "pubmed.ts_pubmed_article_introductions"
 PUBMED_CATEGORY_VIEW = "pubmed.ts_pubmed_article_categories"
 PUBMED_PUBDATE_VIEW = "pubmed.ts_pubmed_article_pub_date"
 PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
-PUBMED_ABSTRACT_EMBED_TABLE = "pubmed.ts_pubmed_embed_abstract_srv"
-PUBMED_SECTION_EMBED_TABLE = "pubmed.ts_pubmed_embed_body_sections_srv"
 PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
 PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
 PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
@@ -159,7 +158,7 @@ def template_fetch_pubmed_article_info(
     return sql, (normalized_ids,)
 
 
-def template_vector_search_pubmed_abstract(
+def template_vector_search_pubmed(
     table_name: str,
     e: any,
     categories: Optional[list[str]] = None,
@@ -177,52 +176,17 @@ def template_vector_search_pubmed_abstract(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
     )
-    sql = f"""SELECT emb.article_id AS id,
-        (emb.vector <-> %s::vector) AS abstract_vector_distance
-        FROM {table_name} AS emb
-        JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
+    sql = f"""SELECT art.article_id AS id,
+        (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) AS vector_distance
+        FROM {table_name} AS art
         LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
         LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
         LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
-        WHERE emb.vector IS NOT NULL
+        WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
         AND {filter_sql}
-        ORDER BY (emb.vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+        ORDER BY (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) ASC OFFSET %s LIMIT %s"""
     values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
-
-
-def template_vector_search_pubmed_introduction(
-    table_name: str,
-    e: any,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = DEFAULT_DATE_RANGE_END,
-    date_range_start_precision: Optional[str] = None,
-    date_range_end_precision: Optional[str] = None,
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        journal=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        date_range_start_precision=date_range_start_precision,
-        date_range_end_precision=date_range_end_precision,
-    )
-    sql = f"""SELECT emb.article_id AS id,
-        (emb.introduction_vector <-> %s::vector) AS introduction_vector_distance
-        FROM {table_name} AS emb
-        JOIN {PUBMED_ARTICLE_TABLE} AS art USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
-        WHERE emb.introduction_vector IS NOT NULL
-        AND {filter_sql}
-        ORDER BY (emb.introduction_vector <-> %s::vector) ASC OFFSET %s LIMIT %s"""
-    values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
-    return sql, tuple(values)
-
-
 def template_bm25_search_pubmed_title(
     table_name: str,
     b: any,
@@ -475,27 +439,25 @@ def fusion_sort_key(
     abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
     introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
     date_weight=DATE_WEIGHT,
+    vector_weight: Optional[float] = None,
 ):
     title_bm25_score = result.get("title_bm25_score") or 0
     abstract_bm25_score = result.get("abstract_bm25_score") or 0
     introduction_bm25_score = result.get("introduction_bm25_score") or 0
-    abstract_vector_distance = result.get("abstract_vector_distance") if result.get(
-        "abstract_vector_distance") is not None else MAX_DISTANCE
-    introduction_vector_distance = result.get("introduction_vector_distance") if result.get(
-        "introduction_vector_distance") is not None else MAX_DISTANCE
+    vector_distance = result.get("vector_distance")
+    if vector_distance is None:
+        vector_distance = MAX_DISTANCE
     normalized_title_bm25_score = title_bm25_score / MAX_SCORE
     normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
     normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_abstract_vector_distance = 1 - \
-        (abstract_vector_distance / MAX_DISTANCE)
-    normalized_introduction_vector_distance = 1 - \
-        (introduction_vector_distance / MAX_DISTANCE)
+    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
+    if vector_weight is None:
+        vector_weight = abstract_vector_weight + introduction_vector_weight
     fusion_score = (
         title_bm25_weight * normalized_title_bm25_score
         + abstract_bm25_weight * normalized_abstract_bm25_score
         + introduction_bm25_weight * normalized_introduction_bm25_score
-        + abstract_vector_weight * normalized_abstract_vector_distance
-        + introduction_vector_weight * normalized_introduction_vector_distance
+        + vector_weight * normalized_vector_distance
         + date_weight * (result.get("date_score") or 0)
     )
     return fusion_score
@@ -1120,18 +1082,15 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp["keywords"], template_bm25_search_pubmed_introduction,
             PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
-    if config.abstract_vector_weight > 0 and tp_resp["vector"]:
+    if (
+        config.abstract_vector_weight + config.introduction_vector_weight > 0
+        and tp_resp["vector"]
+    ):
         if debug:
-            print("[DEBUG] Scheduling abstract embedding search")
+            print("[DEBUG] Scheduling unified paper embedding search")
         tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_pubmed_abstract,
-            PUBMED_ABSTRACT_EMBED_TABLE, ext_args=search_filter_args)))
-    if config.introduction_vector_weight > 0 and tp_resp["vector"]:
-        if debug:
-            print("[DEBUG] Scheduling introduction embedding search")
-        tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_pubmed_introduction,
-            PUBMED_SECTION_EMBED_TABLE, ext_args=search_filter_args)))
+            tp_resp["vector"], template_vector_search_pubmed,
+            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if tasks:
         task_results = await asyncio.gather(*tasks)
         for rs in task_results:
@@ -1150,10 +1109,16 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             "title_bm25_score": 0,
             "abstract_bm25_score": 0,
             "introduction_bm25_score": 0,
+            # Preserve response shape while PubMed now reads only the unified
+            # paper-level vector from the main article table.
             "abstract_vector_distance": MAX_DISTANCE,
             "introduction_vector_distance": MAX_DISTANCE,
+            "vector_distance": MAX_DISTANCE,
             **row,
         }
+        if row.get("vector_distance") is not None:
+            row["abstract_vector_distance"] = row["vector_distance"]
+            row["introduction_vector_distance"] = row["vector_distance"]
         if identifier not in merged_results:
             merged_results[identifier] = row
         else:
@@ -1178,6 +1143,10 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
                 'introduction_vector_distance': min(
                     merged_results[identifier]["introduction_vector_distance"],
                     row["introduction_vector_distance"]
+                ),
+                'vector_distance': min(
+                    merged_results[identifier]["vector_distance"],
+                    row["vector_distance"]
                 ),
             }
 
@@ -1252,7 +1221,12 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         print("-" * 200)
         for row in final_results:
             distance = pack_max_score(
-                (row.get("abstract_vector_distance"), row.get("introduction_vector_distance")))
+                (
+                    row.get("vector_distance"),
+                    row.get("abstract_vector_distance"),
+                    row.get("introduction_vector_distance"),
+                )
+            )
             bm25_score = pack_max_score((row.get("title_bm25_score"), row.get(
                 "abstract_bm25_score"), row.get("introduction_bm25_score")))
             reference_score = pack_max_score((row.get("citation_score"),))
@@ -1300,8 +1274,8 @@ Args:
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
     - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - abstract_vector_weight: Float, weight for abstract vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-    - introduction_vector_weight: Float, weight for introduction vector scoring (default: 0.2, maximum is 1, use 0 to disable this source).
+    - abstract_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
+    - introduction_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
     - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
     - categories: List, items is string, categories to filter, e.g. ["Diabetes"].
     - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
@@ -1309,7 +1283,7 @@ Args:
     - date_range_end: The end date (YYYY, YYYYMM, or YYYYMMDD) to filter the results. Missing components collapse to latest possible day.
 
 Tip:
-    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Try your best to help users with information extraction.
+    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. The two vector weights are combined into a single paper-level vector score internally.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant articles.
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
 
@@ -1549,7 +1523,6 @@ __all__ = [
     "MAX_RERANK_INPUT_LEN",
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
-    "PUBMED_ABSTRACT_EMBED_TABLE",
     "PUBMED_ABSTRACT_VIEW",
     "PUBMED_ARTICLE_TABLE",
     "PUBMED_AUTHORS_TABLE",
@@ -1557,7 +1530,7 @@ __all__ = [
     "PUBMED_CATEGORY_VIEW",
     "PUBMED_INTRO_VIEW",
     "PUBMED_PUBDATE_VIEW",
-    "PUBMED_SECTION_EMBED_TABLE",
+    "PUBMED_VECTOR_COLUMN",
     "SCORING_YEAR_RANGE",
     "TITLE_BM25_WEIGHT",
     "expand_markdown_placeholders",

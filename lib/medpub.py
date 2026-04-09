@@ -104,7 +104,7 @@ async def check_buffer_txt(force=False, source=None, file_path=None):
         buffer = []
 
 
-async def fetch_txt(ds, file_path, source):
+async def fetch_txt(file_path, source):
     global buffer
     with os.scandir(file_path) as entries:
         for entry in entries:
@@ -146,7 +146,7 @@ async def check_buffer_pdf(force=False):
         buffer = []
 
 
-async def fetch_pdf(ds, file_path):
+async def fetch_pdf(file_path):
     global buffer
     for first_level in sorted(os.listdir(file_path)):
         first_path = os.path.join(file_path, first_level)
@@ -217,7 +217,7 @@ def get_unprocessed_tar(file_path):
     return None
 
 
-async def fetch_tar(ds, file_path):
+async def fetch_tar(file_path):
     global buffer
     first_level = get_unprocessed_tar(file_path)
     while first_level is not None:
@@ -1731,7 +1731,6 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
 
     async def persist_records(
         self,
-        ds,
         records: List[MedpubRecord],
         operations: Optional[List[dict]] = None,
     ) -> Tuple[int, int]:

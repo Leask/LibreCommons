@@ -3,8 +3,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     1. Call get_chunks_ready to ensure chunks exist.
     2. Extract sections (Introduction/Conclusion).
-    3. Build a single paper-level embedding.
-    4. Persist section text and the unified embedding.
+    3. Build source-specific embeddings.
+    4. Persist section text and embeddings.
     """
     from lib.db import execute
     from lib.documents import extract_key_sections
@@ -53,13 +53,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     # print(f"DEBUG: extracted abstract section: {bool(sections.get('abstract'))}, length: {len(sections.get('abstract') or '')}")
 
     paper_vector = None
-    intro_vector = None
-    methods_vector = None
-    results_vector = None
-    discussion_vector = None
-    conclusion_vector = None
-    abstract_vector = None
-
     if source == 'arxiv':
         # Prepare texts for encoding
         abstract = paper_info.get('abstract', '') or abstract_new or ""
@@ -115,94 +108,47 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         # PubMed processing
         # Preferred abstract from metadata, fallback to extracted
         abstract = paper_info.get('abstract', '') or abstract_new or ""
-
-        # Encode sections individually
-        if introduction:
-            intro_vector = await text_encode(introduction)
-            if not intro_vector:
-                print(f"Warning: Empty embedding returned for introduction of {document_id}")
-
-        if methods:
-            methods_vector = await text_encode(methods)
-            if not methods_vector:
-                 print(f"Warning: Empty embedding returned for methods of {document_id}")
-
-        if results:
-            results_vector = await text_encode(results)
-            if not results_vector:
-                 print(f"Warning: Empty embedding returned for results of {document_id}")
-
-        if discussion:
-            discussion_vector = await text_encode(discussion)
-            if not discussion_vector:
-                 print(f"Warning: Empty embedding returned for discussion of {document_id}")
-
-        if conclusion:
-            conclusion_vector = await text_encode(conclusion)
-            if not conclusion_vector:
-                 print(f"Warning: Empty embedding returned for conclusion of {document_id}")
-
+        vector_parts = []
         if abstract:
-            abstract_vector = await text_encode(abstract)
-            if not abstract_vector:
-                 print(f"Warning: Empty embedding returned for abstract of {document_id}")
-
-        # Batch write to DB (PubMed)
-
-
-        # 3. Abstract Embedding (ts_pubmed_embed_abstract_srv)
-        # Schema: article_id, vector
-        if abstract_vector:
-            sql_upsert_abstract_embed = """
-                INSERT INTO pubmed.ts_pubmed_embed_abstract_srv (article_id, vector)
-                VALUES (%s, %s)
-                ON CONFLICT (article_id) DO UPDATE SET
-                    vector = EXCLUDED.vector
-            """
-
-            if dry_run:
-                 print(f"  SQL Abstract Embed: {sql_upsert_abstract_embed.strip()} vector len={len(abstract_vector)}")
-            else:
-                await execute(sql_upsert_abstract_embed, (doc_pk, abstract_vector))
-                print(f"Upserted abstract embedding for {document_id}")
-
-
-        # 4. Body Sections Embeddings (ts_pubmed_embed_body_sections_srv)
-        # Schema: article_id, introduction_vector, methods_vector, results_vector, discussion_vector, conclusion_vector
-        if any([intro_vector, methods_vector, results_vector, discussion_vector, conclusion_vector]):
-            sql_upsert_body_embed = """
-                INSERT INTO pubmed.ts_pubmed_embed_body_sections_srv (
-                    article_id,
-                    introduction_vector,
-                    methods_vector,
-                    results_vector,
-                    discussion_vector,
-                    conclusion_vector
-                )
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (article_id) DO UPDATE SET
-                    introduction_vector = COALESCE(EXCLUDED.introduction_vector, pubmed.ts_pubmed_embed_body_sections_srv.introduction_vector),
-                    methods_vector = COALESCE(EXCLUDED.methods_vector, pubmed.ts_pubmed_embed_body_sections_srv.methods_vector),
-                    results_vector = COALESCE(EXCLUDED.results_vector, pubmed.ts_pubmed_embed_body_sections_srv.results_vector),
-                    discussion_vector = COALESCE(EXCLUDED.discussion_vector, pubmed.ts_pubmed_embed_body_sections_srv.discussion_vector),
-                    conclusion_vector = COALESCE(EXCLUDED.conclusion_vector, pubmed.ts_pubmed_embed_body_sections_srv.conclusion_vector)
-            """
-
-            body_embed_params = (
-                doc_pk,
-                intro_vector,
-                methods_vector,
-                results_vector,
-                discussion_vector,
-                conclusion_vector
+            vector_parts.append(f'Abstract\n{abstract}')
+        if introduction:
+            vector_parts.append(f'Introduction\n{introduction}')
+        vector_text = trim_tokens(
+            '\n\n'.join(vector_parts),
+            limit=TEI_TOKEN_LIMIT,
+        )
+        if vector_text:
+            paper_vector = await text_encode(
+                vector_text
             )
+            if not paper_vector:
+                print(
+                    f"Warning: Empty embedding returned for paper vector "
+                    f"of {document_id}"
+                )
+
+        if paper_vector:
+            sql_upsert_main_vector = """
+                UPDATE pubmed.ts_pubmed_articles
+                SET vector = %s
+                WHERE article_id = %s
+            """
 
             if dry_run:
-                 print(f"  SQL Body Embed: {sql_upsert_body_embed.strip()} params vectors present="
-                       f"{(bool(intro_vector), bool(methods_vector), bool(results_vector), bool(discussion_vector), bool(conclusion_vector))}")
+                if abstract and introduction:
+                    vector_source = 'abstract+introduction'
+                elif abstract:
+                    vector_source = 'abstract'
+                else:
+                    vector_source = 'introduction'
+                print(
+                    f"  SQL Main Vector: "
+                    f"{sql_upsert_main_vector.strip()} "
+                    f"vector len={len(paper_vector)} source={vector_source}"
+                )
             else:
-                await execute(sql_upsert_body_embed, body_embed_params)
-                print(f"Upserted body sections embeddings for {document_id}")
+                await execute(sql_upsert_main_vector, (paper_vector, doc_pk))
+                print(f"Upserted paper vector for {document_id}")
 
         # 5. Body Sections Text (ts_pubmed_article_body_sections)
         # Schema: section_id (auto), article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin, created_at

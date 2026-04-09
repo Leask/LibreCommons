@@ -13,7 +13,6 @@ import requests
 from psycopg.errors import UndefinedTable
 
 from lib.env import GlobalConfig
-from lib.dataset import init
 from lib.db import execute, query
 from lib.utilitas import HEADERS
 
@@ -55,7 +54,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         self.debug_prefix = debug_prefix
 
         self._prepared = False
-        self.ds: Any = None
         self.operations: Optional[List[dict]] = None
         self.dryrun_state = {
             'completed': set(),  # set[date]
@@ -71,7 +69,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     @abstractmethod
     async def persist_records(
         self,
-        ds: Any,
         records: List[RecordType],
         operations: Optional[List[dict]] = None,
     ) -> Tuple[int, int]:
@@ -147,7 +144,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     async def _prepare(self) -> None:
         if self._prepared:
             return
-        self.ds = await init(self.dataset_name)
         self.operations = [] if GlobalConfig.DRYRUN else None
         if GlobalConfig.DRYRUN:
             self.dryrun_state['completed'].clear()
@@ -227,7 +223,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 'Progress table %s not found. It will be recreated.',
                 self.progress_table,
             )
-            self.ensure_progress_storage()
+            await self.ensure_progress_storage()
             rows = []
 
         if rows:
@@ -416,7 +412,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
             inserted, skipped = await self.persist_records(
-                self.ds, records, self.operations
+                records, self.operations
             )
             if GlobalConfig.DRYRUN:
                 print(f"[Feed] {self.debug_prefix} parsed {len(records)} records; inserted={inserted}, skipped={skipped}")
