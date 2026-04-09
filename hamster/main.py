@@ -19,7 +19,7 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
         ArxivOAIHarvester = _ArxivOAIHarvester
     if MedpubOAIHarvester is None:
-        from lib.medpub import MedpubOAIHarvester as _MedpubOAIHarvester
+        from lib.pubmed import MedpubOAIHarvester as _MedpubOAIHarvester
 
         MedpubOAIHarvester = _MedpubOAIHarvester
 

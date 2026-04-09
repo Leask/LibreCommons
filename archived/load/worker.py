@@ -3,7 +3,12 @@ from .medpub import load as load_medpub
 from .wikipedia import load as load_wikipedia
 from lib.env import GlobalConfig
 from lib.dataset import init
-from lib.meta import parse_jsonl, parse_dict_parquet, parse_wiki_featured, parse_tube_parquet
+from archived.meta import (
+    parse_dict_parquet,
+    parse_jsonl,
+    parse_tube_parquet,
+    parse_wiki_featured,
+)
 from lib.db import batch_insert, enrich_data
 import os
 import time

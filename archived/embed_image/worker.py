@@ -1,7 +1,7 @@
 from lib.env import GlobalConfig
 from archived.coordination import heartbeat
+from archived.embedding import BATCH_SIZE, encode_image
 from lib.dataset import init
-from lib.embedding import BATCH_SIZE, encode_image
 from lib.preprocess import process
 from lib.s3 import download_file, upload_file
 from lib.utilitas import json_dumps, sha256, write_image

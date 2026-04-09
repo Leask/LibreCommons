@@ -3,7 +3,7 @@ from archived.coordination import heartbeat
 from lib.dataset import init
 from lib.db import batch_insert
 from lib.s3 import download_file
-from lib.text import encode, process
+from archived.text import encode, process
 from lib.utilitas import json_dumps, sha256, read_json
 import os
 import sys

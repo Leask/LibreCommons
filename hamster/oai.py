@@ -1,7 +1,7 @@
 from typing import Optional
 
 from lib.arxiv import ArxivOAIHarvester
-from lib.medpub import MedpubOAIHarvester
+from lib.pubmed import MedpubOAIHarvester
 
 
 SUPPORTED_DATASETS = {

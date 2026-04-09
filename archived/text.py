@@ -53,8 +53,10 @@ def encode(chunks, query=False):
     else:
         resp = model.encode(chunks)
     resp = resp.tolist()
-    assert len(resp) == len(chunks), f"Length mismatch: {len(resp)} != {len(chunks)}"
+    assert len(resp) == len(chunks), \
+        f'Length mismatch: {len(resp)} != {len(chunks)}'
     return resp
+
 
 def process(document, size=2048, overlap=1):
     try:
@@ -72,6 +74,7 @@ def process(document, size=2048, overlap=1):
 if __name__ == '__main__':
     resp = process('Hello, world!')
     print(resp)
+
 
 __all__ = [
     'init',

@@ -21,6 +21,7 @@ model, processor, tokenizer, device = None, None, None, None
 def prepare_image(img):
     return Image.fromarray(reshape_image(img, size=MAX_IMAGE_SIZE, fit=False))
 
+
 def normalize(features):
     if isinstance(features, torch.Tensor):
         tensor = features
@@ -37,7 +38,10 @@ def normalize(features):
             elif hasattr(x, 'to_numpy'):
                 arr = x.to_numpy()
             else:
-                raise TypeError(f"Cannot convert {type(x)} to array. Please provide a .tolist() or .to_numpy() method.")
+                raise TypeError(
+                    f'Cannot convert {type(x)} to array. '
+                    'Please provide a .tolist() or .to_numpy() method.'
+                )
             arr = numpy.array(arr)
             dtypes.append(arr.dtype)
             processed.append(arr)
@@ -51,6 +55,7 @@ def normalize(features):
         tensor = torch.tensor(numpy.stack(processed), dtype=torch_dtype)
     return torch.nn.functional.normalize(tensor, p=2, dim=1).cpu().numpy()
 
+
 def init(model_name=MODEL_NAME):
     # from transformers import AutoProcessor, AutoTokenizer, AutoModel
     # import torch
@@ -63,7 +68,6 @@ def init(model_name=MODEL_NAME):
         print('> 🐧 Using CUDA...')
         device = torch.device('cuda')
     elif torch.backends.mps.is_available():
-        # https://github.com/pytorch/pytorch/issues/77764
         print('>  Using MPS...')
         device = torch.device('mps')
     else:
@@ -80,7 +84,11 @@ def encode_text(texts, raw=False):
         init()
     start_time = time.time()
     inputs = tokenizer(
-        texts, padding='max_length', truncation=True, max_length=64, return_tensors='pt'
+        texts,
+        padding='max_length',
+        truncation=True,
+        max_length=64,
+        return_tensors='pt',
     ).to(device)
     with torch.no_grad():
         text_features = model.get_text_features(**inputs)

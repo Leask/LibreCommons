@@ -1,8 +1,8 @@
 import asyncio
 
-from lib.meta import parse_tube_parquet
+from archived.meta import parse_tube_parquet
 from lib.dataset import init
-from lib.text import encode
+from archived.text import encode
 
 async def load():
     ds = await init('ms_marco')

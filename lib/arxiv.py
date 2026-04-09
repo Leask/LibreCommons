@@ -33,7 +33,6 @@ from lib.db import (
 )
 from lib.env import GlobalConfig
 from lib.llm import check_markdown_cache, ocr_and_pack
-from lib.medpub import fetch_pdf, fetch_tar, fetch_txt
 from lib.oai import BaseOAIHarvester
 from lib.retrieval import (
     DEFAULT_RESULTS,
@@ -509,124 +508,6 @@ class ArxivPDFFetcher:
             f"'{self._planned_origin_storage_id(s3_key)}' "
             f"WHERE id = {meta.get('id')};"
         )
-# ---------------------------------------------------------------------------
-# General fetch workflow (delegates to dataset-specific handlers)
-
-
-class DatasetFetchWorkflow:
-    def __init__(self, dataset_name: str, batch_size: int = BATCH_SIZE):
-        self.dataset_name = dataset_name
-        self.batch_size = batch_size
-        self.buffer: List[dict] = []
-
-    async def get_unprocessed(self) -> List[dict]:
-        worker_count, worker_order = 1, 0
-        if self.dataset_name != 'arxiv':
-            raise ValueError(
-                f'get_unprocessed is only supported for arxiv: {self.dataset_name}'
-            )
-        where_conditions = ['origin_storage_id is NULL']
-        params: List[int] = []
-        if worker_count > 1:
-            where_conditions.append('id %% %s = %s')
-            params.extend([worker_count, worker_order])
-        resp = await query(
-            f"SELECT * FROM {ARXIV_TABLE_NAME} WHERE {' AND '.join(where_conditions)} "
-            'ORDER BY id ASC LIMIT %s',
-            tuple(params + [self.batch_size]),
-        )
-        results: List[dict] = []
-        for item in resp:
-            new_item = item.copy()
-            for field in item.keys():
-                if field.startswith('vector'):
-                    new_item.pop(field, None)
-            results.append(new_item)
-        return results
-
-    async def trigger(self, force: bool = False) -> None:
-        if force or len(self.buffer) >= self.batch_size:
-            if GlobalConfig.DRYRUN:
-                print(f"Dryrun: {self.buffer}")
-            else:
-                await self.download_data({'meta_items': self.buffer})
-            self.buffer = []
-
-    @staticmethod
-    async def sleep(seconds: int = 1) -> None:
-        print(f'⏰ Sleeping for {seconds} second(s) to avoid rate limit...')
-        await asyncio.sleep(seconds)
-
-    async def download_data(self, args) -> dict:
-        meta_items = args['meta_items'] if isinstance(
-            args['meta_items'], list) else [args['meta_items']]
-        task_hash = sha256(json_dumps(meta_items))
-        temp_path = tempfile.TemporaryDirectory(suffix=f'-{task_hash}')
-        results = []
-        for meta in meta_items:
-            snapshot = snapshot_record(meta)
-            print(f'✨ Processing item: {snapshot}')
-            s3_key = build_arxiv_s3_key(meta)
-            match self.dataset_name:
-                case 'arxiv':
-                    raise RuntimeError(
-                        'ArXiv PDF fetching is handled by ArxivPDFFetcher.')
-                case _:
-                    suffix = 'jpg'
-            filename = os.path.join(
-                temp_path.name, f"{sha256(meta['url'])}.{suffix}")
-            try:
-                await self.sleep(1)
-                await asyncio.to_thread(download, meta['url'], filename)
-                print(f"✅ Downloaded {meta['url']} to: {filename}")
-                meta['origin_storage_id'] = await asyncio.to_thread(
-                    upload_file, filename, s3_key
-                )
-                print(f"✅ Uploaded to S3: {meta['origin_storage_id']}")
-            except Exception as exc:
-                print(f'❌ Error handling {snapshot}: {exc}')
-                print(meta)
-                sys.exit(1)
-            await update_row_by_id(ARXIV_TABLE_NAME, meta['id'], {
-                'origin_storage_id': meta['origin_storage_id'],
-            })
-            print(f'🔥 Inserted meta: {snapshot}')
-            results.append(meta)
-        print('👌 Done!')
-        return {'meta_items': results}
-
-    async def run(self, file_path: Optional[str] = None, source: Optional[str] = None) -> None:
-        if self.dataset_name == 'arxiv':
-            fetcher = ArxivPDFFetcher(batch_size=self.batch_size)
-            await fetcher.run_until_idle()
-            print('All Done!')
-            return
-
-        if self.dataset_name == 'medpub':
-            assert file_path is not None, "Raw data path is required"
-            match source:
-                case 'txt_comm':
-                    return await fetch_txt(file_path, 'comm')
-                case 'txt_noncomm':
-                    return await fetch_txt(file_path, 'noncomm')
-                case 'txt_timebound':
-                    return await fetch_txt(file_path, 'timebound')
-                case 'txt_manuscript':
-                    return await fetch_txt(file_path, 'manuscript')
-                case 'pdf':
-                    return await fetch_pdf(file_path)
-                case 'tar':
-                    return await fetch_tar(file_path)
-                case _:
-                    raise ValueError(f'Unsupported source: {source}')
-
-        raise ValueError(f'Unsupported dataset: {self.dataset_name}')
-
-
-def run_fetch_workflow(dataset_name: str, file_path: Optional[str] = None, source: Optional[str] = None, batch_size: int = BATCH_SIZE):
-    workflow = DatasetFetchWorkflow(dataset_name, batch_size=batch_size)
-    return asyncio.run(workflow.run(file_path=file_path, source=source))
-
 # ---------------------------------------------------------------------------
 # ArXiv OAI harvesting
 
@@ -2265,7 +2146,6 @@ __all__ = [
     'DATE_WEIGHT',
     'DEFAULT_DATE_RANGE_END',
     'DEFAULT_DATE_RANGE_START',
-    'DatasetFetchWorkflow',
     'ERR_NO_CANDIDATE',
     'HARVEST_START_DATE',
     'INTRODUCTION_BM25_WEIGHT',
@@ -2289,5 +2169,4 @@ __all__ = [
     'get_arxiv_source_meta_by_id',
     'query_arxiv',
     'query_arxiv_tool',
-    'run_fetch_workflow',
 ]

@@ -11,8 +11,6 @@ from archived.pack import run_worker as run_pack_worker
 from archived.tidyup import run_worker as run_tidyup_worker
 from archived.validate import run_worker as run_validate_worker
 from bin.analyze import run as run_analyze
-from bin.query import query as query
-from bin.query_arxiv import query as query_arxiv
 from lib.env import GlobalConfig
 from hamster import run_worker as run_hamster_worker
 from typing import Optional
@@ -56,8 +54,6 @@ def run_workflow(
             run_analyse_worker(dataset_name)
         case 'load':
             run_load_worker(dataset_name, path)
-        case 'fetch':
-            run_fetch_worker(dataset_name, path, source)
         case 'embed_text':
             from archived.embed_text import run_worker as run_embed_text_worker
             run_embed_text_worker(dataset_name)
@@ -105,7 +101,7 @@ Demo:
 
     parser.add_argument(
         '-w', '--workflow',
-        help='run workflow: load, fetch, feed, hamster, oai, embed_text, embed_image, pack',
+        help='run workflow: load, feed, hamster, oai, embed_text, embed_image, pack',
         type=str,
         required=False
     )
@@ -259,11 +255,9 @@ def main() -> Optional[int]:
         logger.info(f"Run analyze...")
         run_analyze()
     elif args.query:
-        logger.info(f"Run query: {args.query}...")
-        if args.dataset == 'arxiv':
-            query_arxiv(args.query)
-        else:
-            query(args.query)
+        raise ValueError(
+            'Local query CLIs were removed. Use the API query endpoints.'
+        )
     else:
         logger.info("No action specified")
         return 1
