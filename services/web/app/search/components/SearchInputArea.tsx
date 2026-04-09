@@ -148,7 +148,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
         </div>
 
         <div className="mt-2 text-center text-xs text-default-hint">
-          AI may make mistakes, so double-check outputs
+          AI may be inaccurate or incomplete and is provided for general information only. It is not legal, medical, financial, tax, or other professional advice. Always double‑check outputs and consult a qualified professional before relying on them.
         </div>
         <div className="mt-1 text-center text-xs text-default-hint">
           By chat with {chatBrandName}, you agree to our <a href="/terms-of-use" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">Terms</a>.
