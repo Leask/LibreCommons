@@ -1,8 +1,8 @@
 import pytest
 import requests
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
-from tests.conftest import log_httpie_command
-from tests.utils import (
+from tests.api.conftest import log_httpie_command
+from tests.api.utils import (
     request,
     api_path,
     root_path,

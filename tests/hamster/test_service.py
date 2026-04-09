@@ -1,8 +1,9 @@
 import asyncio
 
+import hamster.service as hamster_service
+
 from hamster.reporting import select_datasets
-from hamster.service import HamsterService
-from hamster.worker import build_workers
+from hamster.scheduler import HamsterScheduler
 
 
 class _FakeCycleWorker:
@@ -25,10 +26,10 @@ def test_select_datasets_matches_feed_compatibility():
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
     monkeypatch.setattr(
-        'hamster.service.GlobalConfig.DRYRUN',
+        'hamster.scheduler.GlobalConfig.DRYRUN',
         False,
     )
-    service = HamsterService(
+    service = HamsterScheduler(
         [
             _FakeCycleWorker({'dataset': 'arxiv', 'stats': {}, 'operations': []}),
             _FakeCycleWorker(None),
@@ -42,7 +43,7 @@ def test_service_collects_non_empty_cycle_results(monkeypatch):
     assert [result['dataset'] for _, result in results] == ['arxiv', 'pubmed']
 
 
-def test_build_workers_attaches_harvester_and_preprocessor(monkeypatch):
+def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     class FakeArxivHarvester:
         pass
 
@@ -54,22 +55,25 @@ def test_build_workers_attaches_harvester_and_preprocessor(monkeypatch):
             self.config = type('Config', (), {'name': name})()
 
     monkeypatch.setattr(
-        'hamster.worker.ArxivOAIHarvester',
+        hamster_service,
+        'ArxivOAIHarvester',
         FakeArxivHarvester,
     )
     monkeypatch.setattr(
-        'hamster.worker.MedpubOAIHarvester',
+        hamster_service,
+        'MedpubOAIHarvester',
         FakePubmedHarvester,
     )
     monkeypatch.setattr(
-        'hamster.worker.build_default_preprocessors',
+        hamster_service,
+        'build_default_preprocessors',
         lambda: [
             FakePreprocessWorker('arxiv'),
             FakePreprocessWorker('pubmed'),
         ],
     )
 
-    workers = build_workers('all')
+    workers = hamster_service.build_pipeline('all')
 
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivHarvester',

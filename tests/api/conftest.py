@@ -12,17 +12,18 @@ from typing import Dict, Iterator
 import pytest
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SERVER_ENTRYPOINT = PROJECT_ROOT / "server.py"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+API_ROOT = REPO_ROOT / 'api'
+SERVER_ENTRYPOINT = API_ROOT / '__main__.py'
 
 # Load .env file to get the real port for logging
-dotenv_path = PROJECT_ROOT / ".env"
+dotenv_path = REPO_ROOT / '.env'
 load_dotenv(dotenv_path=dotenv_path)
-REAL_API_PORT = os.getenv("API_SERVER_PORT", "8080")
-REAL_MCP_PORT = os.getenv("API_MCP_SERVER_PORT", "8082")
-REAL_A2A_PORT = os.getenv("API_A2A_SERVER_PORT", "8083")
+REAL_API_PORT = os.getenv('API_SERVER_PORT', '8080')
+REAL_MCP_PORT = os.getenv('API_MCP_SERVER_PORT', '8082')
+REAL_A2A_PORT = os.getenv('API_A2A_SERVER_PORT', '8083')
 STARTUP_TIMEOUT_SECONDS = float(
-    os.getenv("API_TEST_SERVER_STARTUP_TIMEOUT", "120")
+    os.getenv('API_TEST_SERVER_STARTUP_TIMEOUT', '120')
 )
 
 TERMINAL_REPORTER = None
@@ -135,19 +136,19 @@ def _wait_for_port(port: int, *, timeout: float, proc: subprocess.Popen, log_pat
 
 def _build_env() -> Dict[str, str]:
     env: Dict[str, str] = os.environ.copy()
-    env.update(_parse_env_file(PROJECT_ROOT / ".env"))
+    env.update(_parse_env_file(REPO_ROOT / '.env'))
 
     base_port = _find_free_port()
-    env["API_SERVER_PORT"] = str(base_port)
-    env["API_MCP_SERVER_PORT"] = str(base_port + 1)
-    env["API_A2A_SERVER_PORT"] = str(base_port + 2)
-    env["API_PUBMED_MCP_SERVER_PORT"] = str(base_port + 3)
-    env["API_PUBMED_A2A_SERVER_PORT"] = str(base_port + 4)
-    env.setdefault("PYTHONUNBUFFERED", "1")
-    env.setdefault("USAGE_DEFAULT_SEARCH_REQUEST_LIMIT", "1000000")
-    env.setdefault("USAGE_DEFAULT_SEARCH_TOKEN_LIMIT", "0")
-    env.setdefault("USAGE_DEFAULT_A2A_MESSAGE_LIMIT", "1000000")
-    env.setdefault("USAGE_DEFAULT_A2A_TOKEN_LIMIT", "0")
+    env['API_SERVER_PORT'] = str(base_port)
+    env['API_MCP_SERVER_PORT'] = str(base_port + 1)
+    env['API_A2A_SERVER_PORT'] = str(base_port + 2)
+    env['API_PUBMED_MCP_SERVER_PORT'] = str(base_port + 3)
+    env['API_PUBMED_A2A_SERVER_PORT'] = str(base_port + 4)
+    env.setdefault('PYTHONUNBUFFERED', '1')
+    env.setdefault('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '1000000')
+    env.setdefault('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0')
+    env.setdefault('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '1000000')
+    env.setdefault('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0')
     return env
 
 
@@ -172,7 +173,7 @@ class APIServerHandle:
 
     @property
     def port(self) -> int:
-        return int(self.env["API_SERVER_PORT"])
+        return int(self.env['API_SERVER_PORT'])
 
     def logs(self) -> str:
         if self.log_path.exists():
@@ -206,7 +207,7 @@ def api_server() -> Iterator[APIServerHandle]:
     with log_path.open("w", encoding="utf-8") as stdout_file:
         proc = subprocess.Popen(
             ["python3", str(SERVER_ENTRYPOINT)],
-            cwd=str(PROJECT_ROOT),
+            cwd=str(REPO_ROOT),
             env=env,
             stdout=stdout_file,
             stderr=subprocess.STDOUT,
@@ -219,9 +220,9 @@ def api_server() -> Iterator[APIServerHandle]:
     handle = APIServerHandle(proc, env, log_path, pgid)
     try:
         ports_to_wait = {
-            "Main API": handle.port,
-            "MCP": int(env["API_MCP_SERVER_PORT"]),
-            "A2A": int(env["API_A2A_SERVER_PORT"]),
+            'Main API': handle.port,
+            'MCP': int(env['API_MCP_SERVER_PORT']),
+            'A2A': int(env['API_A2A_SERVER_PORT']),
         }
         for name, port in ports_to_wait.items():
             print(f"[SETUP] Waiting for {name} port ({port})...")
@@ -310,8 +311,8 @@ def pytest_runtest_logreport(report):
 
 def pytest_configure(config):
     global TERMINAL_REPORTER, FULL_REFRESH
-    TERMINAL_REPORTER = config.pluginmanager.get_plugin("terminalreporter")
-    FULL_REFRESH = config.getoption("--full")
+    TERMINAL_REPORTER = config.pluginmanager.get_plugin('terminalreporter')
+    FULL_REFRESH = config.getoption('--full')
 
 
 def pytest_sessionfinish(session, exitstatus):

@@ -1,7 +1,10 @@
 import pytest
 
-from tests.policy_ca_data import build_topic_from_content, get_policy_ca_sample
-from tests.utils import (
+from tests.api.policy_ca_data import (
+    build_topic_from_content,
+    get_policy_ca_sample,
+)
+from tests.api.utils import (
     api_path,
     extract_message,
     gemini_token,

@@ -5,8 +5,14 @@ import requests
 from datetime import timedelta
 from a2a.utils.constants import DEFAULT_RPC_URL
 
-from tests.conftest import log_httpie_command, full_refresh_enabled
-from tests.utils import request, api_path, gemini_token, invoke_mcp_tool, extract_message
+from tests.api.conftest import log_httpie_command, full_refresh_enabled
+from tests.api.utils import (
+    api_path,
+    extract_message,
+    gemini_token,
+    invoke_mcp_tool,
+    request,
+)
 
 
 # --- Constants & Payloads ---

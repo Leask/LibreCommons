@@ -34,7 +34,7 @@ def live_server():
     env["API_SERVER_PORT"] = "8080"
     env["API_A2A_SERVER_PORT"] = "8082"
     
-    command = [".venv/bin/python3", "server.py"]
+    command = [".venv/bin/python3", "__main__.py"]
     
     logger.info(f"Starting server with command: {' '.join(command)}")
     server_process = subprocess.Popen(

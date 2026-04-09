@@ -11,8 +11,8 @@ from lib.pubmed import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
+REPO_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 REAL_PMID = '39980587'
 REAL_PMCID = 'PMC11839593'

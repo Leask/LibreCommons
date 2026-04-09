@@ -1,14 +1,27 @@
 import asyncio
 import json
-import re
-from typing import Any, Dict, List, Optional
+import traceback
+import uuid
+from datetime import datetime
+from typing import Any, List, Optional
 
-from .agent import register_tool, send, send_text
+import lib.ai as shared_ai
+
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
+from a2a.types import (
+    Message,
+    Part,
+    Role,
+    TaskState,
+    TaskStatus,
+    TaskStatusUpdateEvent,
+    TextPart,
+)
 from a2a.utils.message import new_agent_parts_message
-from datetime import datetime
-from uuid import uuid4
+from api.auth.gemini import current_gemini_token
+from lib.ai import ChatResponseState, build_contents
+from lib.arxiv import query_arxiv, query_arxiv_tool
 from lib.document import (
     expand_markdown_placeholders as _expand_markdown_placeholders,
     fetch_markdown_by_id_for_analysis as _fetch_markdown_by_id_for_analysis,
@@ -20,34 +33,109 @@ from lib.document import (
     get_preview_by_id as _get_preview_by_id,
     query_chunks_in_document as _query_chunks_in_document,
 )
+from lib.policy_ca import query_policy_ca, query_policy_ca_tool
+from lib.pubmed import query_pubmed, query_pubmed_tool
+from lib.retrieval import MAX_AUTHORS_AND_ORGS, MAX_RESULTS, parse_request
 
-from lib.arxiv import (
-    query_arxiv_tool,
-    query_arxiv,
+from .session import (
+    add_chat_history_async,
+    get_chat_history_async,
+    get_or_create_session_async,
 )
 
-from lib.pubmed import (
-    query_pubmed_tool,
-    query_pubmed,
-)
+def _resolve_gemini_token(gemini_token: Optional[str]) -> Optional[str]:
+    normalized_token = gemini_token.strip() if gemini_token else None
+    if normalized_token:
+        return normalized_token
+    return current_gemini_token.get()
 
-from lib.policy_ca import (
-    query_policy_ca,
-    query_policy_ca_tool,
-)
 
-from lib.retrieval import (
-    MAX_RESULTS,
-    MAX_AUTHORS_AND_ORGS,
-    parse_request,
-)
+def _normalize_session_id(session_id: Optional[str]) -> str:
+    return session_id or str(uuid.uuid4())
 
-from a2a.types import (
-    Message, Part, Role, TaskState, TaskStatus, TaskStatusUpdateEvent, TextPart,
-)
 
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:]+)')
-MARKDOWN_EXPAND_ERROR = "Sorry, I can't retrieve the paper content right now. Please try again later."
+async def _prepare_request(
+    session_id: Optional[str],
+    message: str,
+) -> tuple[str, list[Any]]:
+    normalized_session_id = _normalize_session_id(session_id)
+    session = await get_or_create_session_async(normalized_session_id)
+    if not session:
+        raise RuntimeError('Unable to get or create session')
+
+    history = await get_chat_history_async(normalized_session_id)
+    contents = build_contents(history, message)
+    return normalized_session_id, contents
+
+
+async def send_text(
+    session_id: Optional[str],
+    message: str,
+    system_instruction: Optional[str] = None,
+    yield_thinking: bool = False,
+    yield_tools: bool = False,
+    *,
+    gemini_token: Optional[str] = None,
+) -> str:
+    chunks: list[str] = []
+    try:
+        async for chunk in send(
+            session_id=session_id,
+            message=message,
+            system_instruction=system_instruction,
+            yield_thinking=yield_thinking,
+            yield_tools=yield_tools,
+            gemini_token=gemini_token,
+        ):
+            chunks.append(chunk)
+    except Exception as exc:
+        print(f'Error in send_text: {exc}')
+        print(f'Traceback: {traceback.format_exc()}')
+        raise
+    return ''.join(chunks)
+
+
+async def send(
+    session_id: Optional[str],
+    message: str,
+    system_instruction: Optional[str] = None,
+    yield_thinking: bool = False,
+    yield_tools: bool = False,
+    *,
+    gemini_token: Optional[str] = None,
+    template_expender=None,
+):
+    normalized_session_id, contents = await _prepare_request(
+        session_id,
+        message,
+    )
+    state = ChatResponseState()
+    resolved_gemini_token = _resolve_gemini_token(gemini_token)
+
+    try:
+        async for chunk in shared_ai.stream_chat_response(
+            contents,
+            system_instruction=system_instruction,
+            gemini_token=resolved_gemini_token,
+            yield_thinking=yield_thinking,
+            yield_tools=yield_tools,
+            template_expender=template_expender,
+            state=state,
+        ):
+            yield chunk
+    except Exception as exc:
+        print(f'Error in send: {exc}')
+        print(f'Traceback: {traceback.format_exc()}')
+        yield f'Error in agent: {exc}'
+
+    shared_ai.log_usage('send', state.usage_metadata, normalized_session_id)
+    if state.response_text:
+        await add_chat_history_async(
+            session_id=normalized_session_id,
+            user_message=message,
+            agent_message=state.response_text,
+            token=state.total_token_count,
+        )
 
 
 def _build_system_instruction(cutoff_dates: dict[str, str | None]) -> str:
@@ -157,10 +245,7 @@ async def get_system_instruction() -> str:
     return _build_system_instruction(await get_knowledge_cutoff_date())
 
 
-# --8<-- [start:ArxivAgent]
 class IICAgent:
-    """arXiv Agent."""
-
     async def invoke(self, context: RequestContext):
         (
             input_text,
@@ -170,13 +255,11 @@ class IICAgent:
             gemini_token,
         ) = parse_request(context)
         if input_data is not None:
-            # Data requests are always non-streaming
             result = await process_data_request(input_data)
             yield result
             return
         if input_text is not None:
             if is_streaming:
-                # Use streaming mode for text requests when client requests it
                 async for chunk in iter_text_stream(
                     input_text,
                     session_id,
@@ -184,7 +267,6 @@ class IICAgent:
                 ):
                     yield chunk
             else:
-                # Use non-streaming mode for text requests when client doesn't request streaming
                 result = await process_text_request(
                     input_text,
                     session_id,
@@ -192,20 +274,13 @@ class IICAgent:
                 )
                 yield result
             return
-        error_result = [
-            {"data": {"error": "No valid input data found"}, "kind": "data"}]
+        error_result = [{'data': {'error': 'No valid input data found'}, 'kind': 'data'}]
         yield error_result
-# --8<-- [end:ArxivAgent]
 
 
-# --8<-- [start:ArxivAgentExecutor_init]
 class IICAgentExecutor(AgentExecutor):
-    """II-commons AgentExecutor."""
-
     def __init__(self):
         self.agent = IICAgent()
-    # --8<-- [end:ArxivAgentExecutor_init]
-    # --8<-- [start:ArxivAgentExecutor_execute]
 
     async def execute(
         self,
@@ -216,11 +291,10 @@ class IICAgentExecutor(AgentExecutor):
         buffered_payload = None
         task_id = context.task_id
         context_id = context.context_id
-        stream_message_id = str(uuid4())
-        accumulated_text = ""
+        stream_message_id = str(uuid.uuid4())
+        accumulated_text = ''
         async for chunk in self.agent.invoke(context):
             if isinstance(chunk, list):
-                # Non-streaming payload (data or text packaged in list form)
                 buffered_payload = chunk
                 continue
             if chunk is None:
@@ -264,7 +338,9 @@ class IICAgentExecutor(AgentExecutor):
                     context_id=context_id,
                 )
             final_status = TaskStatus(
-                state=TaskState.completed, message=final_message)
+                state=TaskState.completed,
+                message=final_message,
+            )
             final_event = TaskStatusUpdateEvent(
                 task_id=task_id,
                 context_id=context_id,
@@ -292,20 +368,17 @@ class IICAgentExecutor(AgentExecutor):
                 text_segments.append(str(entry))
 
         combined_text = ''.join(text_segments)
-        if not combined_text and buffered_payload:
-            # Preserve previous behaviour of returning at least an empty message
-            combined_text = ''
         part = Part(root=TextPart(kind='text', text=combined_text))
         message = new_agent_parts_message([part])
         await event_queue.enqueue_event(message)
-    # --8<-- [end:ArxivAgentExecutor_execute]
-    # --8<-- [start:ArxivAgentExecutor_cancel]
 
     async def cancel(
-        self, context: RequestContext, event_queue: EventQueue
+        self,
+        context: RequestContext,
+        event_queue: EventQueue,
     ) -> None:
+        del context, event_queue
         raise Exception('cancel not supported')
-    # --8<-- [end:ArxivAgentExecutor_cancel]
 
 
 async def handle_llm_input(
@@ -332,11 +405,11 @@ async def handle_llm_input(
         )
         if text:
             expanded_text = await expand_markdown_placeholders(text)
-            return [{"text": expanded_text, "kind": "text"}]
-        return [{"text": 'Something went wrong. Please try again.', "kind": "text"}]
-    except Exception as e:
-        print(f'Error in handle_llm_input: {e}')
-        return [{"text": f'Error: {str(e)}', "kind": "text"}]
+            return [{'text': expanded_text, 'kind': 'text'}]
+        return [{'text': 'Something went wrong. Please try again.', 'kind': 'text'}]
+    except Exception as exc:
+        print(f'Error in handle_llm_input: {exc}')
+        return [{'text': f'Error: {str(exc)}', 'kind': 'text'}]
 
 
 async def iter_llm_chunks(
@@ -371,94 +444,96 @@ async def handle_llm_input_stream(
         ):
             yield chunk
         yield ''
-    except Exception as e:
-        print(f'❌ Error in handle_llm_input_stream: {e}')
-        yield f'Error: {str(e)}'
+    except Exception as exc:
+        print(f'❌ Error in handle_llm_input_stream: {exc}')
+        yield f'Error: {str(exc)}'
 
 
 async def handle_data_input(input_data: dict):
     method = input_data.get('method')
     if not method:
-        return [{"data": {"error": "Missing required field: method"}, "kind": "data"}]
+        return [{'data': {'error': 'Missing required field: method'}, 'kind': 'data'}]
     params = input_data.get('params', {})
     if not isinstance(params, dict):
-        return [{"data": {"error": "Field 'params' must be a dictionary"}, "kind": "data"}]
+        return [{'data': {'error': "Field 'params' must be a dictionary"}, 'kind': 'data'}]
     try:
         match method:
             case 'query_arxiv_papers':
                 topic = params.get('topic', '').strip()
                 if not topic:
-                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
                 try:
                     max_results = int(params.get('max_results', MAX_RESULTS))
                 except (ValueError, TypeError):
-                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
-                # Make sure your function accepts this
+                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
                 result = await query_arxiv(topic, max_results=max_results)
-                return [{"data": {"documents": result}, "kind": "data"}]
+                return [{'data': {'documents': result}, 'kind': 'data'}]
             case 'query_pubmed_articles':
-                topic = params.get("topic", "").strip()
+                topic = params.get('topic', '').strip()
                 if not topic:
-                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
                 try:
-                    max_results = int(params.get("max_results", MAX_RESULTS))
+                    max_results = int(params.get('max_results', MAX_RESULTS))
                 except (ValueError, TypeError):
-                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
                 result = await query_pubmed(topic, max_results=max_results)
-                return [{"data": {"documents": result}, "kind": "data"}]
+                return [{'data': {'documents': result}, 'kind': 'data'}]
             case 'query_policy_ca_documents':
                 topic = params.get('topic', '').strip()
                 if not topic:
-                    return [{"data": {"error": "Missing required field in params: topic"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
                 try:
                     max_results = int(params.get('max_results', MAX_RESULTS))
                 except (ValueError, TypeError):
-                    return [{"data": {"error": "Parameter 'max_results' must be an integer"}, "kind": "data"}]
+                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
                 result = await query_policy_ca(topic, max_results=max_results)
-                return [{"data": {"documents": result}, "kind": "data"}]
+                return [{'data': {'documents': result}, 'kind': 'data'}]
             case 'get_document_meta':
                 document_id = params.get('id', '').strip()
                 if not document_id:
-                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: document id'}, 'kind': 'data'}]
                 result = await get_meta_by_id(document_id)
                 return [{
-                    "data": {"metadata": result} if result else {"error": f"Document not found: {document_id}"},
-                    "kind": "data"
+                    'data': (
+                        {'metadata': result}
+                        if result else {'error': f'Document not found: {document_id}'}
+                    ),
+                    'kind': 'data',
                 }]
             case 'get_document_markdown':
                 document_id = params.get('id', '').strip()
                 if not document_id:
-                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: document id'}, 'kind': 'data'}]
                 result = await fetch_markdown_by_id_for_analysis(document_id)
                 return [{
-                    "data": {"markdown": result} if result else {"error": f"Document not found: {document_id}"},
-                    "kind": "data"
+                    'data': (
+                        {'markdown': result}
+                        if result else {'error': f'Document not found: {document_id}'}
+                    ),
+                    'kind': 'data',
                 }]
             case 'query_document_chunks':
                 document_id = params.get('id', '').strip()
                 topic_or_keyword = params.get('topic_or_keyword', '').strip()
                 if not document_id:
-                    return [{"data": {"error": "Missing required field in params: document id"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: document id'}, 'kind': 'data'}]
                 if not topic_or_keyword:
-                    return [{"data": {"error": "Missing required field in params: topic_or_keyword"}, "kind": "data"}]
+                    return [{'data': {'error': 'Missing required field in params: topic_or_keyword'}, 'kind': 'data'}]
                 try:
                     limit = int(params.get('limit', 3))
                 except (ValueError, TypeError):
-                    return [{"data": {"error": "Parameter 'limit' must be an integer"}, "kind": "data"}]
+                    return [{'data': {'error': "Parameter 'limit' must be an integer"}, 'kind': 'data'}]
                 if limit <= 0:
-                    return [{"data": {"error": "Parameter 'limit' must be greater than 0"}, "kind": "data"}]
+                    return [{'data': {'error': "Parameter 'limit' must be greater than 0"}, 'kind': 'data'}]
                 result = await query_chunks_in_document(
                     document_id,
                     topic_or_keyword,
                     limit=limit,
                 )
-                return [{
-                    "data": {"chunks": result},
-                    "kind": "data"
-                }]
-        return [{"data": {"error": f"Unknown method: {method}"}, "kind": "data"}]
-    except Exception as e:
-        return [{"data": {"error": f"Execution failed: {str(e)}"}, "kind": "data"}]
+                return [{'data': {'chunks': result}, 'kind': 'data'}]
+        return [{'data': {'error': f'Unknown method: {method}'}, 'kind': 'data'}]
+    except Exception as exc:
+        return [{'data': {'error': f'Execution failed: {str(exc)}'}, 'kind': 'data'}]
 
 
 async def process_text_request(
@@ -485,23 +560,27 @@ def iter_text_stream(
     *,
     gemini_token: Optional[str] = None,
 ):
-    return handle_llm_input_stream(input_text, session_id, gemini_token=gemini_token)
+    return handle_llm_input_stream(
+        input_text,
+        session_id,
+        gemini_token=gemini_token,
+    )
 
 
-async def fetch_markdown_by_id_for_analysis(id: str):
-    return await _fetch_markdown_by_id_for_analysis(id)
+async def fetch_markdown_by_id_for_analysis(identifier: str):
+    return await _fetch_markdown_by_id_for_analysis(identifier)
 
 
-async def fetch_markdown_by_id_for_view(id: str):
-    return await _fetch_markdown_by_id_for_view(id)
+async def fetch_markdown_by_id_for_view(identifier: str):
+    return await _fetch_markdown_by_id_for_view(identifier)
 
 
 async def expand_markdown_placeholders(text: str) -> str:
     return await _expand_markdown_placeholders(text)
 
 
-async def get_meta_by_id(id: str) -> dict:
-    return await _get_meta_by_id(id)
+async def get_meta_by_id(identifier: str) -> dict:
+    return await _get_meta_by_id(identifier)
 
 
 async def get_knowledge_cutoff_date() -> dict[str, str | None]:
@@ -509,7 +588,9 @@ async def get_knowledge_cutoff_date() -> dict[str, str | None]:
 
 
 async def get_markdown_by_id(
-    identifier: str, force_fetch: bool = False, fast: bool = False
+    identifier: str,
+    force_fetch: bool = False,
+    fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
     return await _get_markdown_by_id(
         identifier,
@@ -518,32 +599,53 @@ async def get_markdown_by_id(
     )
 
 
-async def get_preview_by_id(identifier: str, refresh: bool = False) -> Optional[str]:
+async def get_preview_by_id(
+    identifier: str,
+    refresh: bool = False,
+) -> Optional[str]:
     return await _get_preview_by_id(identifier, refresh=refresh)
 
 
-async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:
+async def get_chunks_ready(
+    document_id: str,
+    dry_run: bool = False,
+) -> bool:
     return await _get_chunks_ready(document_id, dry_run=dry_run)
 
 
-async def query_chunks_in_document(document_id: str, topic_or_keyword: str, limit: int = 3) -> List[str]:
+async def query_chunks_in_document(
+    document_id: str,
+    topic_or_keyword: str,
+    limit: int = 3,
+) -> List[str]:
     return await _query_chunks_in_document(
         document_id,
         topic_or_keyword,
         limit=limit,
     )
 
-register_tool(query_arxiv_tool)
-register_tool(query_pubmed_tool)
-register_tool(query_policy_ca_tool)
-register_tool(query_chunks_in_document)
-register_tool(get_meta_by_id)
-register_tool(fetch_markdown_by_id_for_view)
-register_tool(fetch_markdown_by_id_for_analysis)
+
+shared_ai.register_tool(query_arxiv_tool)
+shared_ai.register_tool(query_pubmed_tool)
+shared_ai.register_tool(query_policy_ca_tool)
+shared_ai.register_tool(query_chunks_in_document)
+shared_ai.register_tool(get_meta_by_id)
+shared_ai.register_tool(fetch_markdown_by_id_for_view)
+shared_ai.register_tool(fetch_markdown_by_id_for_analysis)
 
 __all__ = [
-    'get_meta_by_id',
+    'IICAgentExecutor',
+    'fetch_markdown_by_id_for_analysis',
+    'fetch_markdown_by_id_for_view',
+    'get_chunks_ready',
     'get_knowledge_cutoff_date',
     'get_markdown_by_id',
-    'IICAgentExecutor',
+    'get_meta_by_id',
+    'get_preview_by_id',
+    'iter_text_stream',
+    'process_data_request',
+    'process_text_request',
+    'query_chunks_in_document',
+    'send',
+    'send_text',
 ]

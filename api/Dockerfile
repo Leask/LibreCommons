@@ -17,4 +17,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY api /app/api
 COPY lib /app/lib
 
-CMD ["python", "server.py"]
+CMD ["python", "-m", "api"]

@@ -25,4 +25,4 @@ else
 fi
 
 echo "Hamster: starting application..."
-exec python __main__.py "$@"
+exec python -m hamster "$@"

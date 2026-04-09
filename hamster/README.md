@@ -3,8 +3,8 @@
 `hamster` is the long-running ingestion orchestration service for
 II-Commons.
 
-It replaces the old `workflows/feed` control loop while preserving the
-existing business behavior:
+It is the active ingestion control loop for II-Commons and preserves the
+current business behavior:
 
 - harvest source updates for supported datasets
 - run post-processing for newly ingested records
@@ -27,23 +27,21 @@ The first migration phase keeps the existing domain logic unchanged.
 
 ## Layout
 
-- `worker.py`
-  - public service entrypoint
+- `__main__.py`
+  - package entrypoint for `python -m hamster`
 - `service.py`
+  - builds the active ingestion pipeline
+- `scheduler.py`
   - long-running control loop
 - `reporting.py`
   - dry-run summaries and dataset selection
 - `preprocess.py`
   - dataset-stage preprocess orchestration
+- `postprocess.py`
+  - chunking, section extraction, and embedding writes
 
-## Legacy compatibility
-
-The existing workflow entrypoints still work:
-
-- `workflows/feed`
-- `workflows/preprocess`
-
-They now delegate into `hamster`.
+`hamster` no longer carries separate compatibility workflow wrappers.
+The supported runtime entrypoint is `python -m hamster`.
 
 ## Docker
 

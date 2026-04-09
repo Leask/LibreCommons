@@ -1,4 +1,4 @@
-from api.lib.agent import _build_tool_list, register_tool, tools
+from lib.ai import _build_tool_list, register_tool, tools
 
 
 def test_register_tool_deduplicates_by_function_name():

@@ -127,31 +127,3 @@ class PreprocessWorker:
 
 def build_default_preprocessors() -> List[PreprocessWorker]:
     return [PreprocessWorker(cfg) for cfg in DATASETS]
-
-
-def run() -> None:
-    async def _run() -> None:
-        workers = build_default_preprocessors()
-        logger.info(
-            'Starting PreprocessWorkers for: %s',
-            [worker.config.name for worker in workers],
-        )
-        while True:
-            any_work = False
-            for worker in workers:
-                try:
-                    result = await worker.run_cycle(sleep=False)
-                    if result:
-                        any_work = True
-                except Exception as exc:
-                    logger.error(
-                        'Critical error in worker loop for %s: %s',
-                        worker.config.name,
-                        exc,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(1)
-            if not any_work:
-                await asyncio.sleep(1)
-
-    asyncio.run(_run())

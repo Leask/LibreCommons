@@ -1,11 +1,15 @@
 from hamster import run as hamster_run
-from hamster import run_worker as hamster_run_worker
+from hamster.service import build_pipeline
 from hamster.postprocess import get_document_ready
 from hamster.preprocess import PreprocessWorker
 
 
-def test_hamster_public_entrypoints_are_aligned():
-    assert hamster_run_worker is hamster_run
+def test_hamster_public_entrypoint_comes_from_main():
+    assert hamster_run.__module__ == 'hamster.service'
+
+
+def test_hamster_pipeline_builder_stays_in_main():
+    assert build_pipeline.__module__ == 'hamster.service'
 
 
 def test_preprocess_worker_comes_from_hamster():

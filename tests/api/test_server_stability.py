@@ -3,7 +3,7 @@ import asyncio
 import pytest
 import requests
 
-from tests.utils import api_path, gemini_token, md_json_path, meta_path
+from tests.api.utils import api_path, gemini_token, md_json_path, meta_path
 
 
 ARXIV_IDENTIFIER = (

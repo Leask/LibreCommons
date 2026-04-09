@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+import sys
+from pathlib import Path
+
+if __package__ in {None, ''}:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lib.env import load_root_env
+
+
+load_root_env()
+
+if __package__ in {None, ''}:
+    from api.service import main
+else:
+    from .service import main
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

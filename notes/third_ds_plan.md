@@ -199,34 +199,34 @@ patterns:
 - [x] Fixed tool registration dedup:
   `register_tool` now overwrites by function name to avoid Gemini
   `Duplicate function declaration` errors.
-- [x] Base regression complete: `tests/test_basic_apis.py` passed.
+- [x] Base regression complete: `tests/api/test_basic_apis.py` passed.
 - [x] Added tool registration regression test:
-  `tests/test_agent_registry.py` ensures only one copy per tool name.
+  `tests/lib/test_ai_registry.py` ensures only one copy per tool name.
 - [x] Regression supplements completed:
-  `tests/test_agent_send.py` full pass,
-  `tests/test_query_apis.py -k "not pubmed"` pass,
-  `tests/test_basic_apis.py` full pass.
+  `tests/api/test_agent_send.py` full pass,
+  `tests/api/test_query_apis.py -k "not pubmed"` pass,
+  `tests/api/test_basic_apis.py` full pass.
 - [x] Upgraded test strategy to no-mock:
   removed `patch/AsyncMock/Mock` dependencies in relevant tests and replaced
   with real integration paths.
-  `tests/test_policy_ca_unit.py`, `tests/test_arxiv_download.py`,
-  `tests/test_chunks_ready.py`, and `tests/test_pubmed_fulltext.py` were
+  `tests/api/test_policy_ca_unit.py`, `tests/lib/test_arxiv.py`,
+  `tests/api/test_chunks_ready.py`, and `tests/lib/test_pubmed.py` were
   rewritten and validated.
 - [x] Switched policy_ca tests to DB-sampled real data:
-  added `tests/policy_ca_data.py` and removed `pytest.skip` branches from
-  `tests/test_policy_ca_*` to prevent silent test gaps.
-- [x] Updated `tests/test_chunks_ready.py` policy path to no-skip:
-  uses sampled real IDs from `tests/policy_ca_data.py` instead of
+  added `tests/api/policy_ca_data.py` and removed `pytest.skip` branches from
+  `tests/api/test_policy_ca_*` to prevent silent test gaps.
+- [x] Updated `tests/api/test_chunks_ready.py` policy path to no-skip:
+  uses sampled real IDs from `tests/api/policy_ca_data.py` instead of
   `LIMIT 1 + skip`.
 - [x] Stabilized A2A text test:
-  `tests/test_policy_ca_a2a_text.py` now uses a shorter metadata path and
+  `tests/api/test_policy_ca_a2a_text.py` now uses a shorter metadata path and
   bounded retry for blocking requests to reduce timeout flakes.
 - [x] Resolved PubMed query regression blocker:
   added root-level maintenance script
   `scripts/add_ts_pubmed_bm25_indexes.py` to build missing BM25 indexes on
   `pubmed.ts_pubmed_article_abstracts` and
   `pubmed.ts_pubmed_article_introductions`.
-  Validation run: `pytest -q tests/test_query_apis.py -k pubmed` passed.
+  Validation run: `pytest -q tests/api/test_query_apis.py -k pubmed` passed.
 
 ## 9. Implementation Summary (policy_ca)
 
@@ -235,13 +235,13 @@ reuse" and is now end-to-end across API / MCP / A2A / agent toolchain for
 `policy_ca`, aligned with existing source behavior contracts.
 
 Key outcomes:
-- Bridge: added `lib/_policy_ca.py` for BM25/vector/hybrid retrieval, filter
+- Bridge: added `lib/policy_ca.py` for BM25/vector/hybrid retrieval, filter
   assembly, meta/markdown, and in-document chunk search.
 - ID protocol: fully wired
   `policy_ca:doc_text_id:<uuid>` and `policy_ca:chunk_id:<uuid>`.
-- Dispatch flow: `lib/iic_agent.py` now handles query/meta/markdown/chunks for
+- Dispatch flow: `api/agent.py` now handles query/meta/markdown/chunks for
   `policy_ca` and registers `query_policy_ca_tool`.
-- External interfaces: `server.py` now exposes `/api/query/policy-ca` and MCP
+- External interfaces: `api/service.py` now exposes `/api/query/policy-ca` and MCP
   `/query/policy-ca`.
 - Resilience: vector retrieval degrades to BM25 when TEI is unavailable and
   degraded results are excluded from cache writes.
@@ -263,7 +263,7 @@ Before running tests, verify:
 - `GEMINI_API_KEY` is available (A2A/MCP/agent tests)
 - No-mock policy is enforced:
   do not use `patch/Mock/AsyncMock`; run against real services
-- policy_ca tests are DB-sampled via `tests/policy_ca_data.py` using real
+- policy_ca tests are DB-sampled via `tests/api/policy_ca_data.py` using real
   `doc_text_id/chunk_id`
 
 ### 10.2 Recommended Test Order (Repeatable)
@@ -272,22 +272,22 @@ Before running tests, verify:
 
 ```bash
 pytest -q \
-  tests/test_policy_ca_unit.py \
-  tests/test_policy_ca_query_api.py \
-  tests/test_policy_ca_a2a_api.py \
-  tests/test_policy_ca_a2a_text.py
+  tests/api/test_policy_ca_unit.py \
+  tests/api/test_policy_ca_query_api.py \
+  tests/api/test_policy_ca_a2a_api.py \
+  tests/api/test_policy_ca_a2a_text.py
 ```
 
 2. Base API regression:
 
 ```bash
-pytest -q tests/test_basic_apis.py
+pytest -q tests/api/test_basic_apis.py
 ```
 
 3. Query regression (excluding PubMed, if needed in constrained environments):
 
 ```bash
-pytest -q tests/test_query_apis.py -k "not pubmed"
+pytest -q tests/api/test_query_apis.py -k "not pubmed"
 ```
 
 4. Full PubMed query regression (after BM25 index bootstrap):
@@ -301,29 +301,29 @@ python3 scripts/add_ts_pubmed_bm25_indexes.py
 Then in `api`:
 
 ```bash
-pytest -q tests/test_query_apis.py -k pubmed
+pytest -q tests/api/test_query_apis.py -k pubmed
 ```
 
 5. Agent end-to-end regression:
 
 ```bash
-pytest -q tests/test_agent_send.py -s
+pytest -q tests/api/test_agent_send.py -s
 ```
 
 6. Tool registration guard:
 
 ```bash
-pytest -q tests/test_agent_registry.py
+pytest -q tests/lib/test_ai_registry.py
 ```
 
 7. Additional no-mock integration coverage:
 
 ```bash
 pytest -q \
-  tests/test_policy_ca_unit.py \
-  tests/test_arxiv_download.py \
-  tests/test_chunks_ready.py \
-  tests/test_pubmed_fulltext.py
+  tests/api/test_policy_ca_unit.py \
+  tests/lib/test_arxiv.py \
+  tests/api/test_chunks_ready.py \
+  tests/lib/test_pubmed.py
 ```
 
 8. A2A text stability regression (optional, run 2-3 times):

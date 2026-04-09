@@ -6,8 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
+REPO_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(dotenv_path=REPO_ROOT / '.env')
 os.environ.setdefault(
     'POLICY_CA_SCHEMA',
     'sage_us_ca_candidate_20260401_normalized',

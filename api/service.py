@@ -6,7 +6,7 @@
 from lib.env import load_root_env
 load_root_env()
 
-from api.lib.sitemaps import (
+from api.sitemaps import (
     DATASETS,
     SitemapLocation,
     SitemapUrlEntry,
@@ -21,12 +21,12 @@ from api.lib.sitemaps import (
     get_dataset,
 )
 
-from api.lib.iic_agent import (
+from api.agent import (
     IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_meta_by_id, get_markdown_by_id, get_preview_by_id,
 )
 
-from api.lib.session import (
+from api.session import (
     get_chat_history_async as _get_chat_history,
     get_session_async as _get_session,
 )
@@ -48,7 +48,7 @@ from lib.policy_ca import (
     query_policy_ca as _query_policy_ca,
     QueryConfigurationPolicyCA,
 )
-from api.lib import clean, init
+from api import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -1211,22 +1211,27 @@ def run_uvicorn_server(port: int) -> None:
     uvicorn.run(app, host="0.0.0.0", port=port)
 
 
-if __name__ == "__main__":
+def main() -> int:
     # Suppress deprecation warnings
-    warnings.filterwarnings("ignore", message=".*fork.*",
+    warnings.filterwarnings('ignore', message='.*fork.*',
                             category=DeprecationWarning)
     warnings.filterwarnings(
-        "ignore", message=".*websockets.legacy.*", category=DeprecationWarning)
+        'ignore', message='.*websockets.legacy.*', category=DeprecationWarning)
     warnings.filterwarnings(
-        "ignore", message=".*WebSocketServerProtocol.*", category=DeprecationWarning)
+        'ignore', message='.*WebSocketServerProtocol.*',
+        category=DeprecationWarning,
+    )
     warnings.filterwarnings(
-        "ignore", message=".*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*", category=DeprecationWarning)
+        'ignore',
+        message='.*HTTP_413_REQUEST_ENTITY_TOO_LARGE.*',
+        category=DeprecationWarning,
+    )
 
-    port = int(os.getenv("API_SERVER_PORT", 8080))
-    mcp_port = int(os.getenv("API_MCP_SERVER_PORT", port + 1))
-    a2a_port = int(os.getenv("API_A2A_SERVER_PORT", port + 2))
+    port = int(os.getenv('API_SERVER_PORT', 8080))
+    mcp_port = int(os.getenv('API_MCP_SERVER_PORT', port + 1))
+    a2a_port = int(os.getenv('API_A2A_SERVER_PORT', port + 2))
     a2a_card_url = os.getenv(
-        "API_A2A_CARD_URL") or f'http://localhost:{a2a_port}/'
+        'API_A2A_CARD_URL') or f'http://localhost:{a2a_port}/'
 
     mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
     uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
@@ -1264,3 +1269,8 @@ if __name__ == "__main__":
     mcp_process.join()
     a2a_process.join()
     uvicorn_process.join()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -4,9 +4,11 @@ import uuid
 
 import pytest
 
-import api.lib.agent as agent
+import api.agent as agent
+import lib.ai as shared_ai
 from lib.arxiv import query_arxiv_tool
-from api.lib.agent import register_tool, send
+from lib.ai import register_tool
+from api.agent import send
 
 
 SKIP_REASON = (
@@ -42,7 +44,7 @@ def test_real_send_with_arxiv():
     message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
 
     print(f'\n--- Starting Real Integration Test (Session: {session_id}) ---')
-    agent.DEBUG = True
+    shared_ai.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(
@@ -65,7 +67,7 @@ def test_real_send_multi_tool():
     message = 'What is 123 + 456? Use the simple_calculator tool.'
 
     print(f'\n--- Starting Real Calculator Test (Session: {session_id}) ---')
-    agent.DEBUG = True
+    shared_ai.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(
@@ -85,7 +87,7 @@ def test_real_send_grounding():
     message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
 
     print(f'\n--- Starting Real Grounding Comparison Test (Session: {session_id}) ---')
-    agent.DEBUG = True
+    shared_ai.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(

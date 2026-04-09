@@ -2,8 +2,9 @@ import asyncio
 from types import SimpleNamespace
 
 from google.genai import errors as genai_errors
+from google.genai import types
 
-import api.lib.agent as agent
+import lib.ai as shared_ai
 
 
 class _FakeGenerateModels:
@@ -80,11 +81,15 @@ def test_generate_retries_retryable_model_errors(monkeypatch):
     async def fake_sleep_before_retry(label, attempt, exc):
         retry_calls.append((label, attempt, str(exc)))
 
-    monkeypatch.setattr(agent, 'get_client', lambda gemini_token=None: fake_client)
-    monkeypatch.setattr(agent, '_sleep_before_retry', fake_sleep_before_retry)
-    monkeypatch.setattr(agent, 'GEMINI_MAX_RETRY_ATTEMPTS', 2)
+    monkeypatch.setattr(
+        shared_ai,
+        'get_client',
+        lambda gemini_token=None: fake_client,
+    )
+    monkeypatch.setattr(shared_ai, '_sleep_before_retry', fake_sleep_before_retry)
+    monkeypatch.setattr(shared_ai, 'GEMINI_MAX_RETRY_ATTEMPTS', 2)
 
-    result = asyncio.run(agent.generate('test prompt'))
+    result = asyncio.run(shared_ai.generate('test prompt'))
 
     assert result == 'ok'
     assert fake_models.calls == 2
@@ -97,28 +102,28 @@ def test_send_retries_stream_errors_before_output(monkeypatch):
     fake_client = SimpleNamespace(aio=SimpleNamespace(models=fake_models))
     retry_calls = []
 
-    async def fake_prepare_request(session_id, message):
-        del session_id, message
-        return 'session-1', []
-
-    async def fake_add_chat_history_async(**kwargs):
-        del kwargs
-        return None
-
     async def fake_sleep_before_retry(label, attempt, exc):
         retry_calls.append((label, attempt, str(exc)))
 
     async def collect_output():
         chunks = []
-        async for chunk in agent.send('session-1', 'hello world'):
+        contents = [
+            types.Content(
+                role='user',
+                parts=[types.Part.from_text(text='hello world')],
+            )
+        ]
+        async for chunk in shared_ai.stream_chat_response(contents):
             chunks.append(chunk)
         return ''.join(chunks)
 
-    monkeypatch.setattr(agent, 'get_client', lambda gemini_token=None: fake_client)
-    monkeypatch.setattr(agent, '_prepare_request', fake_prepare_request)
-    monkeypatch.setattr(agent, 'add_chat_history_async', fake_add_chat_history_async)
-    monkeypatch.setattr(agent, '_sleep_before_retry', fake_sleep_before_retry)
-    monkeypatch.setattr(agent, 'GEMINI_MAX_RETRY_ATTEMPTS', 2)
+    monkeypatch.setattr(
+        shared_ai,
+        'get_client',
+        lambda gemini_token=None: fake_client,
+    )
+    monkeypatch.setattr(shared_ai, '_sleep_before_retry', fake_sleep_before_retry)
+    monkeypatch.setattr(shared_ai, 'GEMINI_MAX_RETRY_ATTEMPTS', 2)
 
     result = asyncio.run(collect_output())
 

@@ -5,9 +5,12 @@ import pytest
 import requests
 from a2a.utils.constants import DEFAULT_RPC_URL
 
-from tests.conftest import log_httpie_command
-from tests.policy_ca_data import build_topic_from_content, get_policy_ca_sample
-from tests.utils import gemini_token
+from tests.api.conftest import log_httpie_command
+from tests.api.policy_ca_data import (
+    build_topic_from_content,
+    get_policy_ca_sample,
+)
+from tests.api.utils import gemini_token
 
 
 A2A_RPC_PATH = DEFAULT_RPC_URL

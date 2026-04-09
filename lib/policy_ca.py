@@ -1404,12 +1404,42 @@ async def query_policy_ca_chunks_in_document(
         WHERE c.doc_text_id = %s::uuid
         ORDER BY bm25_score DESC, c.ordinal LIMIT %s
     """
+    try:
+        rows = await execute_query(
+            sql,
+            (bm25_query, candidate_k, doc_text_id, limit),
+            access_mode='read',
+        )
+        print(f'> policy_ca chunk search bm25 hits: {len(rows)}')
+        return [row.get('content') or '' for row in rows]
+    except Exception as exc:
+        if 'not a psql_bm25s index' not in str(exc):
+            raise
+        print(
+            '> policy_ca chunk search bm25 unavailable; '
+            'falling back to built-in FTS',
+            flush=True,
+        )
+
+    fallback_sql = f"""
+        SELECT c.content,
+               ts_rank_cd(
+                   to_tsvector('english', COALESCE(c.content, '')),
+                   websearch_to_tsquery('english', %s)
+               ) AS fallback_rank
+        FROM {POLICY_CA_CHUNK_TABLE} AS c
+        WHERE c.doc_text_id = %s::uuid
+          AND to_tsvector('english', COALESCE(c.content, ''))
+              @@ websearch_to_tsquery('english', %s)
+        ORDER BY fallback_rank DESC, c.ordinal
+        LIMIT %s
+    """
     rows = await execute_query(
-        sql,
-        (bm25_query, candidate_k, doc_text_id, limit),
+        fallback_sql,
+        (topic_or_keyword, doc_text_id, topic_or_keyword, limit),
         access_mode='read',
     )
-    print(f'> policy_ca chunk search bm25 hits: {len(rows)}')
+    print(f'> policy_ca chunk search fallback hits: {len(rows)}')
     return [row.get('content') or '' for row in rows]
 
 

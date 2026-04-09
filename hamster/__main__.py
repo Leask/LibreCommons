@@ -14,9 +14,9 @@ from lib.env import GlobalConfig, load_root_env
 load_root_env()
 
 if __package__ in {None, ''}:
-    from hamster.main import run
+    from hamster.service import run
 else:
-    from .main import run
+    from .service import run
 
 
 def parse_args() -> argparse.Namespace:
@@ -28,12 +28,6 @@ def parse_args() -> argparse.Namespace:
         nargs='?',
         default=None,
         help='Optional dataset name, for example arxiv or medpub.',
-    )
-    parser.add_argument(
-        '--page-size',
-        type=int,
-        default=0,
-        help='Compatibility option for older runners.',
     )
     parser.add_argument(
         '-v',
@@ -52,7 +46,7 @@ def main() -> int:
     )
     if args.verbose:
         GlobalConfig.set_log_level(logging.DEBUG)
-    run(args.dataset, page_size=args.page_size)
+    run(args.dataset)
     return 0
 
 

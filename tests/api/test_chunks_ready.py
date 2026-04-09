@@ -3,12 +3,12 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
-from api.lib.iic_agent import get_chunks_ready, query_chunks_in_document
-from tests.policy_ca_data import get_policy_ca_sample
+from api.agent import get_chunks_ready, query_chunks_in_document
+from tests.api.policy_ca_data import get_policy_ca_sample
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(dotenv_path=PROJECT_ROOT / '.env')
+REPO_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 ARXIV_IDENTIFIER = (
     'arxiv:hash:4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807'

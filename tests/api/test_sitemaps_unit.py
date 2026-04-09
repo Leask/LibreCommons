@@ -1,7 +1,7 @@
 from dataclasses import replace
 import pytest
 
-import api.lib.sitemaps as sitemaps
+import api.sitemaps as sitemaps
 
 
 @pytest.fixture

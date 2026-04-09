@@ -121,7 +121,7 @@ You can run the server directly using Python or via Docker.
 ### Directly with Python
 
 ```bash
-python server.py
+python -m api
 ```
 
 This command starts multiple processes:

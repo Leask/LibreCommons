@@ -1,13 +1,13 @@
-import requests
-import pytest
-from urllib.parse import quote
-from tests.conftest import log_httpie_command
-
-# --- MCP Imports ---
 import uuid
 from datetime import timedelta
-from mcp.client.streamable_http import MCP_SESSION_ID, streamablehttp_client
+from urllib.parse import quote
+
+import pytest
+import requests
 from mcp.client.session import ClientSession
+from mcp.client.streamable_http import MCP_SESSION_ID, streamablehttp_client
+
+from tests.api.conftest import log_httpie_command
 
 
 API_ROOT = "/api"
