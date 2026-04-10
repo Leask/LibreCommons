@@ -603,35 +603,35 @@ html[data-app-theme="sage"] .theme-hero-stripes {
   }
 
 :where(html[data-app-theme="default"]) body {
-  @apply font-montserrat;
+  @apply font-source-serif;
 }
 
 :where(html[data-app-theme="default"]) h1 {
-  @apply font-geist font-medium text-5xl md:text-6xl tracking-tight leading-tight;
+  @apply font-libre-caslon font-normal text-5xl md:text-6xl tracking-tight leading-tight;
 }
 
 :where(html[data-app-theme="default"]) h2 {
-  @apply font-geist font-normal text-3xl md:text-4xl tracking-tight;
+  @apply font-libre-caslon font-normal text-3xl md:text-4xl tracking-tight;
 }
 
 :where(html[data-app-theme="default"]) h3 {
-  @apply font-montserrat font-normal text-xl md:text-2xl;
+  @apply font-source-serif font-semibold text-xl md:text-2xl;
 }
 
 :where(html[data-app-theme="default"]) h4 {
-  @apply font-montserrat font-normal text-lg md:text-xl;
+  @apply font-source-serif font-medium text-lg md:text-xl;
 }
 
 :where(html[data-app-theme="default"]) h5 {
-  @apply font-montserrat font-normal text-base md:text-lg;
+  @apply font-source-serif font-medium text-base md:text-lg;
 }
 
 :where(html[data-app-theme="default"]) p {
-  @apply font-montserrat font-normal text-sm md:text-base leading-relaxed;
+  @apply font-source-serif font-normal text-sm md:text-base leading-relaxed;
 }
 
 :where(html[data-app-theme="default"]) small, :where(html[data-app-theme="default"]) .text-sm {
-  @apply font-montserrat font-light;
+  @apply font-source-serif font-light;
 }
 }
 

@@ -4,7 +4,7 @@ export type ThemeMode = "light" | "dark";
 
 export type ThemeModeSetting = ThemeMode | "system";
 
-export type ThemeFontId = "montserrat" | "nunitoSans" | "poppins" | "geist";
+export type ThemeFontId = "montserrat" | "nunitoSans" | "poppins" | "geist" | "libreCaslon" | "sourceSerif";
 
 export type ThemeTokens = {
   background: string;
@@ -300,7 +300,7 @@ export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
     default: {
     id: "default",
     label: "Intelligent Internet",
-    fonts: ["geist", "montserrat"],
+    fonts: ["libreCaslon", "sourceSerif"],
     defaultMode: "light",
     modes: {
       light: defaultLightTokens,

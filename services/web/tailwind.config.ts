@@ -26,6 +26,12 @@ export default {
   			],
   			mono: [
   				'var(--font-geist-mono)'
+  			],
+  			'libre-caslon': [
+  				'var(--font-libre-caslon)'
+  			],
+  			'source-serif': [
+  				'var(--font-source-serif)'
   			]
   		},
   		colors: {
