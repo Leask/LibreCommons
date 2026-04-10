@@ -37,11 +37,63 @@ from lib.pubmed import (  # noqa: E402
 
 
 async def fetch_markdown_by_id_for_analysis(identifier: str):
+    """Fetch markdown for a supported document source.
+
+    Note:
+        When users only need to view Markdown without analysis, DO NOT use
+        this tool. Use `fetch_markdown_by_id_for_view` to obtain a
+        placeholder and let subsequent post-processing expand the
+        placeholder into the original Markdown text. Simply return the
+        placeholder in these cases.
+        ONLY use this tool when you need to analyze the Markdown content.
+
+    Args:
+        identifier: The unified document identifier in this format:
+            `[SOURCE]:[ID_TYPE]:[ID]`.
+
+    Example:
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article:
+          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+
+    Returns:
+        The markdown content for the target document.
+    """
     _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
     return markdown
 
 
 async def fetch_markdown_by_id_for_view(identifier: str):
+    """Fetch markdown placeholder for a supported document source.
+
+    Note:
+        When users only need to view Markdown without analysis, using this
+        tool to obtain a placeholder is appropriate. Subsequent
+        post-processing will then expand the placeholder into the original
+        Markdown text. Simply return the placeholder in these cases. Notify
+        the user that document content cannot be retrieved when this
+        function returns None.
+
+    Args:
+        identifier: The unified document identifier in this format:
+            `[SOURCE]:[ID_TYPE]:[ID]`.
+
+    Example:
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article:
+          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+
+    Returns:
+        The markdown content placeholder for the target document.
+    """
     record = await get_meta_by_id(identifier)
     return f'MARKDOWN: {record["id"]}' if record else None
 
@@ -91,6 +143,24 @@ async def expand_markdown_placeholders(text: str) -> str:
 
 
 async def get_meta_by_id(identifier: str) -> dict:
+    """Fetch document meta for a given supported source document.
+
+    Args:
+        identifier: The unified document identifier in this format:
+            `[SOURCE]:[ID_TYPE]:[ID]`.
+
+    Example:
+        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for PubMed article:
+          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - ID for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+
+    Returns:
+        The structured metadata for the target document.
+    """
     source, _, _ = parse_identifier(identifier)
     if source == 'arxiv':
         record = await get_arxiv_paper_info_by_id(identifier)
@@ -106,6 +176,7 @@ async def get_meta_by_id(identifier: str) -> dict:
 
 
 async def get_knowledge_cutoff_date() -> dict[str, str | None]:
+    """Return the latest cutoff dates for all supported sources."""
     arxiv_cutoff, pubmed_cutoff, policy_cutoff = await asyncio.gather(
         get_arxiv_knowledge_cutoff_date(),
         get_pubmed_knowledge_cutoff_date(),
@@ -167,6 +238,11 @@ async def get_chunks_ready(
     document_id: str,
     dry_run: bool = False,
 ) -> bool:
+    """Ensure document chunks are ready in the database.
+
+    1. Check if chunks exist for the document_id.
+    2. If not, fetch markdown, chunk it, and insert into DB.
+    """
     if random.random() < 0.01 and not dry_run:
         await execute_query(
             "DELETE FROM ts_document_chunks "
@@ -248,6 +324,32 @@ async def query_chunks_in_document(
     topic_or_keyword: str,
     limit: int = 3,
 ) -> List[str]:
+    """Query document chunks by topic description or keyword.
+
+    Note:
+        Use this tool to search within a specific document. It takes a
+        document ID and a topic/keyword, then returns the most relevant
+        chunks from that document.
+
+    Args:
+        document_id: The unified document identifier in this format:
+            `[SOURCE]:[ID_TYPE]:[ID]`.
+        topic_or_keyword: The topic description or keyword to search for.
+        limit: Max number of chunks to return.
+
+    Example:
+        - document_id for arXiv paper:
+          `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - document_id for PubMed article:
+          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - document_id for policy document:
+          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - document_id for policy chunk:
+          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+
+    Returns:
+        List of chunk contents.
+    """
     source, _, _ = parse_identifier(document_id)
     if source == 'policy_ca':
         return await query_policy_ca_chunks_in_document(
