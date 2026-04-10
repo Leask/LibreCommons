@@ -11,7 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import AuthLevel, AuthManager, SESSION_DATA_KEY
+from .service import AuthLevel, AuthManager, SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
 from .usage import UsageLimitExceeded, record_a2a_usage
 

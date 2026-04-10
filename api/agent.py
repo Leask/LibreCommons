@@ -30,17 +30,6 @@ from a2a.utils.message import new_agent_parts_message
 from api.auth.gemini import current_gemini_token
 from lib.ai import ChatResponseState, build_contents
 from lib.arxiv import query_arxiv, query_arxiv_tool
-from lib.document import (
-    expand_markdown_placeholders as _expand_markdown_placeholders,
-    fetch_markdown_by_id_for_analysis as _fetch_markdown_by_id_for_analysis,
-    fetch_markdown_by_id_for_view as _fetch_markdown_by_id_for_view,
-    get_chunks_ready as _get_chunks_ready,
-    get_knowledge_cutoff_date as _get_knowledge_cutoff_date,
-    get_markdown_by_id as _get_markdown_by_id,
-    get_meta_by_id as _get_meta_by_id,
-    get_preview_by_id as _get_preview_by_id,
-    query_chunks_in_document as _query_chunks_in_document,
-)
 from lib.policy_ca import query_policy_ca, query_policy_ca_tool
 from lib.pubmed import query_pubmed, query_pubmed_tool
 from lib.retrieval import MAX_AUTHORS_AND_ORGS, MAX_RESULTS, parse_request
@@ -48,6 +37,14 @@ from sse_starlette.event import ServerSentEvent
 from sse_starlette.sse import EventSourceResponse
 from starlette.responses import JSONResponse, Response
 
+from lib.tools import (
+    expand_markdown_placeholders,
+    fetch_markdown_by_id_for_analysis,
+    fetch_markdown_by_id_for_view,
+    get_knowledge_cutoff_date,
+    get_meta_by_id,
+    query_chunks_in_document,
+)
 from .session import (
     add_chat_history_async,
     get_chat_history_async,
@@ -675,64 +672,6 @@ def iter_text_stream(
     )
 
 
-async def fetch_markdown_by_id_for_analysis(identifier: str):
-    return await _fetch_markdown_by_id_for_analysis(identifier)
-
-
-async def fetch_markdown_by_id_for_view(identifier: str):
-    return await _fetch_markdown_by_id_for_view(identifier)
-
-
-async def expand_markdown_placeholders(text: str) -> str:
-    return await _expand_markdown_placeholders(text)
-
-
-async def get_meta_by_id(identifier: str) -> dict:
-    return await _get_meta_by_id(identifier)
-
-
-async def get_knowledge_cutoff_date() -> dict[str, str | None]:
-    return await _get_knowledge_cutoff_date()
-
-
-async def get_markdown_by_id(
-    identifier: str,
-    force_fetch: bool = False,
-    fast: bool = False,
-) -> tuple[Optional[str], Optional[str]]:
-    return await _get_markdown_by_id(
-        identifier,
-        force_fetch=force_fetch,
-        fast=fast,
-    )
-
-
-async def get_preview_by_id(
-    identifier: str,
-    refresh: bool = False,
-) -> Optional[str]:
-    return await _get_preview_by_id(identifier, refresh=refresh)
-
-
-async def get_chunks_ready(
-    document_id: str,
-    dry_run: bool = False,
-) -> bool:
-    return await _get_chunks_ready(document_id, dry_run=dry_run)
-
-
-async def query_chunks_in_document(
-    document_id: str,
-    topic_or_keyword: str,
-    limit: int = 3,
-) -> List[str]:
-    return await _query_chunks_in_document(
-        document_id,
-        topic_or_keyword,
-        limit=limit,
-    )
-
-
 shared_ai.register_tool(query_arxiv_tool)
 shared_ai.register_tool(query_pubmed_tool)
 shared_ai.register_tool(query_policy_ca_tool)
@@ -746,17 +685,9 @@ __all__ = [
     'IICAgentExecutor',
     '_build_ping_message',
     '_resolve_sse_ping_interval_seconds',
-    'fetch_markdown_by_id_for_analysis',
-    'fetch_markdown_by_id_for_view',
-    'get_chunks_ready',
-    'get_knowledge_cutoff_date',
-    'get_markdown_by_id',
-    'get_meta_by_id',
-    'get_preview_by_id',
     'iter_text_stream',
     'process_data_request',
     'process_text_request',
-    'query_chunks_in_document',
     'send',
     'send_text',
 ]

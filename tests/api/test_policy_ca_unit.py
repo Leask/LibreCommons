@@ -13,7 +13,7 @@ from lib.policy_ca import (
     query_policy_ca,
     query_policy_ca_chunks_in_document,
 )
-from api.agent import get_markdown_by_id, get_meta_by_id, query_chunks_in_document
+from lib.tools import get_markdown_by_id, get_meta_by_id, query_chunks_in_document
 from lib.retrieval import parse_identifier
 from tests.api.policy_ca_data import (
     build_topic_from_content,

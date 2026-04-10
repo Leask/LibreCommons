@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
-from api.agent import get_chunks_ready, query_chunks_in_document
+from lib.tools import get_chunks_ready, query_chunks_in_document
 from tests.api.policy_ca_data import get_policy_ca_sample
 
 

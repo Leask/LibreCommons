@@ -23,8 +23,13 @@ from api.sitemaps import (
 
 from api.agent import (
     ConfigurableA2AStarletteApplication,
-    IICAgentExecutor, get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
-    get_meta_by_id, get_markdown_by_id, get_preview_by_id,
+    IICAgentExecutor,
+)
+from lib.tools import (
+    get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
+    get_markdown_by_id,
+    get_meta_by_id,
+    get_preview_by_id,
 )
 
 from api.session import (
@@ -49,7 +54,7 @@ from lib.policy_ca import (
     query_policy_ca as _query_policy_ca,
     QueryConfigurationPolicyCA,
 )
-from api import clean, init
+from api.lifecycle import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -58,7 +63,7 @@ from api.auth.usage import UsageLimitExceeded, record_search_usage
 from api.auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from api.auth.gemini import GeminiTokenBypassMiddleware
 from api.auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
-from api.auth import AuthLevel, AuthManager, setup_auth
+from api.auth.service import AuthLevel, AuthManager, setup_auth
 
 import warnings
 import logging

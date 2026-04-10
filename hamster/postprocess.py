@@ -22,7 +22,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     """
     from lib.db import execute
     from lib.document import extract_key_sections
-    from lib.document import (
+    from lib.tools import (
         fetch_markdown_by_id_for_analysis,
         get_chunks_ready,
         get_meta_by_id,

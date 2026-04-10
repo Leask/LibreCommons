@@ -1,5 +1,4 @@
-from hamster import run as hamster_run
-from hamster.service import build_pipeline
+from hamster.service import build_pipeline, run as hamster_run
 from hamster.postprocess import get_document_ready
 from hamster.preprocess import PreprocessWorker
 

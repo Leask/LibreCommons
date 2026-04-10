@@ -19,7 +19,7 @@ from lib.env import load_root_env  # noqa: E402
 load_root_env()
 
 from lib.pubmed import get_pubmed_article_info_by_id  # noqa: E402
-from api import clean  # noqa: E402
+from api.lifecycle import clean  # noqa: E402
 
 async def main() -> None:
     article_id = 6142212
