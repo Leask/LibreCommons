@@ -1514,26 +1514,37 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
 
 logger = logging.getLogger(__name__)
 
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
+
 # ---------------------------------------------------------------------------
-# MedPub S3/FTP fetch helpers
+# PubMed S3/FTP fetch helpers
 
 
-S3_BUCKET = 'medpub'
+PUBMED_STORAGE_BUCKET = 'medpub'
 SUB_DIR_TAR = 'oa_package'
 
 
-def build_medpub_storage_address(sub_dir, rel_path):
-    return _get_address_by_key(os.path.join(sub_dir, rel_path), S3_BUCKET)
+def build_pubmed_storage_address(sub_dir, rel_path):
+    return _get_address_by_key(
+        os.path.join(sub_dir, rel_path),
+        PUBMED_STORAGE_BUCKET,
+    )
 
 
 # ---------------------------------------------------------------------------
-# MedPub tarball fetcher
+# PubMed tarball fetcher
 
 
 TAR_BASE_URL = 'https://ftp.ncbi.nlm.nih.gov/pub/pmc/oa_package'
 DEFAULT_TAR_TIMEOUT = (5, 120)
-ERR_NO_PMCID = 'No PMCID available for MedPub record.'
-ERR_TAR_NOT_FOUND = 'Tarball not available for MedPub record.'
+ERR_NO_PMCID = 'No PMCID available for PubMed record.'
+ERR_TAR_NOT_FOUND = 'Tarball not available for PubMed record.'
 
 
 @dataclass
@@ -1701,7 +1712,7 @@ class PubMedTarFetcher:
             raise RuntimeError(ERR_NO_PMCID)
         rel_path = self._build_rel_path(pmcid)
         tar_url = self._build_tar_url(rel_path)
-        s3_key = build_medpub_storage_address(SUB_DIR_TAR, rel_path)
+        s3_key = build_pubmed_storage_address(SUB_DIR_TAR, rel_path)
         if GlobalConfig.DRYRUN:
             self._record_operation(
                 'update_origin_tar',
@@ -1729,7 +1740,10 @@ class PubMedTarFetcher:
         await asyncio.to_thread(self._download_tar, tar_url, local_path)
         print(f'✅ Downloaded {tar_url} => {local_path}')
         origin_storage_id = await asyncio.to_thread(
-            upload_file, local_path, s3_key, REDACTED
+            upload_file,
+            local_path,
+            s3_key,
+            bucket=PUBMED_STORAGE_BUCKET,
         )
         print(f'✅ Uploaded to S3: {origin_storage_id}')
         await self._update_origin(article_id, origin_storage_id)
@@ -1843,11 +1857,11 @@ class PubMedTarFetcher:
         )
 
 # ---------------------------------------------------------------------------
-# MedPub OAI harvesting
+# PubMed OAI harvesting
 
 
-MEDPUB_DATASET = 'medpub'
-PROGRESS_TABLE = 'ts_medpub_oai_progress'
+PUBMED_DATASET = 'pubmed'
+PUBMED_PROGRESS_TABLE = 'ts_pubmed_oai_progress'
 OAI_ENDPOINT = 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/'
 METADATA_PREFIX = 'pmc_fm'
 HARVEST_START_DATE = date(2025, 1, 1)
@@ -1861,7 +1875,7 @@ XLINK_NS = 'http://www.w3.org/1999/xlink'
 
 
 @dataclass
-class MedpubRecord:
+class PubMedRecord:
     id: int
     title: str
     abstract: str
@@ -2366,7 +2380,7 @@ async def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> T
     return existing_pmcids, existing_pmids
 
 
-def extract_identifiers(record: MedpubRecord) -> Tuple[str, Optional[str]]:
+def extract_identifiers(record: PubMedRecord) -> Tuple[str, Optional[str]]:
     article_ids = record.article_ids_flat or {}
     pmcid = article_ids.get('pmc') or article_ids.get(
         'pmcid') or article_ids.get('pmcid-ver')
@@ -2382,7 +2396,7 @@ def extract_identifiers(record: MedpubRecord) -> Tuple[str, Optional[str]]:
     return pmcid, pmid
 
 
-def build_dates_json(record: MedpubRecord) -> Optional[Dict[str, str]]:
+def build_dates_json(record: PubMedRecord) -> Optional[Dict[str, str]]:
     result = {
         entry['type']: entry['value']
         for entry in record.history
@@ -2393,7 +2407,7 @@ def build_dates_json(record: MedpubRecord) -> Optional[Dict[str, str]]:
     return result or None
 
 
-def build_subjects_json(record: MedpubRecord) -> Optional[Dict[str, list]]:
+def build_subjects_json(record: PubMedRecord) -> Optional[Dict[str, list]]:
     subjects: Dict[str, list] = {}
     if record.sections:
         subjects['sections'] = record.sections
@@ -2408,14 +2422,16 @@ def build_subjects_json(record: MedpubRecord) -> Optional[Dict[str, list]]:
     return subjects or None
 
 
-def build_keywords(record: MedpubRecord) -> Optional[List[str]]:
+def build_keywords(record: PubMedRecord) -> Optional[List[str]]:
     keywords: List[str] = []
     for group in record.keywords:
         keywords.extend(group.get('keywords', []))
     return keywords or None
 
 
-def build_funding(record: MedpubRecord) -> tuple[Optional[List[str]], Optional[List[dict]]]:
+def build_funding(
+    record: PubMedRecord,
+) -> tuple[Optional[List[str]], Optional[List[dict]]]:
     statements = [item.get('statement')
                   for item in record.funding if item.get('statement')]
     funders = record.funding if record.funding else None
@@ -2423,7 +2439,7 @@ def build_funding(record: MedpubRecord) -> tuple[Optional[List[str]], Optional[L
 
 
 def build_permissions(
-    record: MedpubRecord,
+    record: PubMedRecord,
 ) -> tuple[Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Optional[Dict[str, Any]]]:
     if not record.permissions:
         extras = record.processing_meta or {}
@@ -2450,7 +2466,7 @@ def build_permissions(
     )
 
 
-def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
+def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
     article_ids = record.article_ids_flat or {}
     pmcid, pmid = extract_identifiers(record)
     doi = article_ids.get('doi')
@@ -2519,7 +2535,7 @@ def build_article_payload(record: MedpubRecord) -> Dict[str, Any]:
         'history_json': record.history,
         'funding_map': record.funding,
         'permissions_json': record.permissions,
-        'raw_record_xml': '',  # Placeholder as raw XML is not currently in MedpubRecord
+        'raw_record_xml': '',  # Placeholder as raw XML is not currently in PubMedRecord
     }
 
 
@@ -2789,21 +2805,24 @@ def _collect_processing_meta(proc_node: Optional[ET.Element]) -> Dict[str, str]:
     return meta
 
 
-class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
+class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
     def __init__(self) -> None:
         super().__init__(
-            dataset_name=MEDPUB_DATASET,
-            progress_table=PROGRESS_TABLE,
+            dataset_name=PUBMED_DATASET,
+            progress_table=PUBMED_PROGRESS_TABLE,
             oai_endpoint=OAI_ENDPOINT,
             harvest_start_date=HARVEST_START_DATE,
             metadata_prefix=METADATA_PREFIX,
             request_timeout=REQUEST_TIMEOUT,
             sleep_seconds=SLEEP_SECONDS,
             logger=logger,
-            debug_prefix='MedPubOAI',
+            debug_prefix='PubMedOAI',
         )
 
-    def parse_oai_response(self, xml_text: str) -> Tuple[List[MedpubRecord], Optional[str]]:
+    def parse_oai_response(
+        self,
+        xml_text: str,
+    ) -> Tuple[List[PubMedRecord], Optional[str]]:
         try:
             root = ET.fromstring(xml_text)
         except ET.ParseError as exc:
@@ -2821,7 +2840,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
         if list_records is None:
             return [], None
 
-        records: List[MedpubRecord] = []
+        records: List[PubMedRecord] = []
         for record_node in list_records.findall('oai:record', OAI_NS):
             header = record_node.find('oai:header', OAI_NS)
             if header is None or header.get('status') == 'deleted':
@@ -2902,7 +2921,7 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             processing_meta = _collect_processing_meta(
                 article.find('j:processing-meta', ns))
 
-            records.append(MedpubRecord(
+            records.append(PubMedRecord(
                 id=pmcid,
                 title=title,
                 abstract=abstract,
@@ -2935,32 +2954,32 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
             if records:
                 preview = records[:3]
                 for record in preview:
-                    print('[Dryrun] MedPub record', json.dumps(
+                    print('[Dryrun] PubMed record', json.dumps(
                         self.serialize_record(record), ensure_ascii=False))
                 if len(records) > len(preview):
                     print(
-                        f'[Dryrun] MedPub records fetched: {len(records)} (showing first {len(preview)})')
+                        f'[Dryrun] PubMed records fetched: {len(records)} (showing first {len(preview)})')
             else:
-                print('[Dryrun] MedPub records fetched: 0')
+                print('[Dryrun] PubMed records fetched: 0')
 
         resumption_node = list_records.find('oai:resumptionToken', OAI_NS)
         if resumption_node is not None:
             token_text = (resumption_node.text or '').strip()
             if token_text:
                 log_fn = logger.debug if GlobalConfig.DRYRUN else logger.info
-                log_fn('Received resumption token for MedPub: %s', token_text)
+                log_fn('Received resumption token for PubMed: %s', token_text)
                 if GlobalConfig.DRYRUN:
                     print('[Dryrun] Received resumption token', json.dumps({
                         'token': token_text,
                     }, ensure_ascii=False))
                 return records, token_text
         if GlobalConfig.DRYRUN:
-            print('[Dryrun] Parsed MedPub records', len(records))
+            print('[Dryrun] Parsed PubMed records', len(records))
         return records, None
 
     async def persist_records(
         self,
-        records: List[MedpubRecord],
+        records: List[PubMedRecord],
         operations: Optional[List[dict]] = None,
     ) -> Tuple[int, int]:
         if not records:
@@ -3051,7 +3070,12 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 if GlobalConfig.DRYRUN:
                     print('[Dryrun] Would insert article', pmcid)
                     if operations is not None:
-                        operations.append({'action': 'insert', 'payload': payload})
+                        operations.append(
+                            {
+                                'action': 'insert_ts_pubmed',
+                                'payload': payload,
+                            }
+                        )
                     existing_pmcids.add(pmcid)
                     if pmid:
                         existing_pmids.add(pmid)
@@ -3294,10 +3318,10 @@ class MedpubOAIHarvester(BaseOAIHarvester[MedpubRecord]):
                 inserted += 1
             except Exception as exc:
                 skipped += 1
-                logger.warning('Skipping MedPub %s due to %s', record.id, exc)
+                logger.warning('Skipping PubMed %s due to %s', record.id, exc)
         return inserted, skipped
 
-    def serialize_record(self, record: MedpubRecord) -> dict:
+    def serialize_record(self, record: PubMedRecord) -> dict:
         return asdict(record)
 
 if __name__ == "__main__":
@@ -3333,8 +3357,8 @@ __all__ = [
     "QueryConfigurationPubMed",
     "SCORING_YEAR_RANGE",
     "TITLE_BM25_WEIGHT",
-    "MedpubOAIHarvester",
-    "MedpubRecord",
+    "PubMedOAIHarvester",
+    "PubMedRecord",
     "PubMedTarFetcher",
     "expand_markdown_placeholders",
     "fetch_pubmed_markdown_by_id_for_analysis",

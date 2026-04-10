@@ -10,6 +10,7 @@ import httpx
 import io
 import json
 import math
+import logging
 import numpy
 import os
 import pypdf
@@ -27,6 +28,15 @@ COLOR_WHITE = (255, 255, 255)
 IMG_EXTS = 'jpg|jpeg|png|heif|heifs|heic|heics|avci|avcs|avif|hif|tiff|tif|webp|mask'
 ELLIPSE_3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 TIMEOUT = (3, 30)
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '

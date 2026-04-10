@@ -73,6 +73,14 @@ from lib.utilitas import (
 
 logger = logging.getLogger(__name__)
 
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
+
 ARXIV_TABLE_NAME = 'ts_arxiv'
 WORKER = 'fetch'
 BATCH_SIZE = 100

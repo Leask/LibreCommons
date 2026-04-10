@@ -1,10 +1,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 from typing import Optional
 import re
 import xml.etree.ElementTree as ET
+
+
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 
 def _normalize_xml(xml_content: str) -> str:

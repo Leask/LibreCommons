@@ -4,11 +4,11 @@ from hamster.postprocess import get_document_ready
 from hamster.preprocess import PreprocessWorker
 
 
-def test_hamster_public_entrypoint_comes_from_main():
+def test_hamster_public_entrypoint_comes_from_service():
     assert hamster_run.__module__ == 'hamster.service'
 
 
-def test_hamster_pipeline_builder_stays_in_main():
+def test_hamster_pipeline_builder_stays_in_service():
     assert build_pipeline.__module__ == 'hamster.service'
 
 

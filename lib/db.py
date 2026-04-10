@@ -84,6 +84,14 @@ _JSONB_FIELDS = {
 }
 
 
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
+
+
 def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
     nodes_env = os.getenv('POSTGRES_NODES')
     if nodes_env:

@@ -17,10 +17,10 @@ class _FakeCycleWorker:
         return None
 
 
-def test_select_datasets_matches_feed_compatibility():
-    assert select_datasets(None) == ['arxiv', 'medpub']
-    assert select_datasets('feed') == ['arxiv', 'medpub']
-    assert select_datasets('hamster') == ['arxiv', 'medpub']
+def test_select_datasets_matches_supported_runtime_datasets():
+    assert select_datasets(None) == ['arxiv', 'pubmed']
+    assert select_datasets('feed') == ['arxiv', 'pubmed']
+    assert select_datasets('hamster') == ['arxiv', 'pubmed']
     assert select_datasets('arxiv') == ['arxiv']
 
 
@@ -47,7 +47,7 @@ def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     class FakeArxivHarvester:
         pass
 
-    class FakePubmedHarvester:
+    class FakePubMedHarvester:
         pass
 
     class FakePreprocessWorker:
@@ -61,8 +61,8 @@ def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     )
     monkeypatch.setattr(
         hamster_service,
-        'MedpubOAIHarvester',
-        FakePubmedHarvester,
+        'PubMedOAIHarvester',
+        FakePubMedHarvester,
     )
     monkeypatch.setattr(
         hamster_service,
@@ -78,6 +78,6 @@ def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivHarvester',
         'FakePreprocessWorker',
-        'FakePubmedHarvester',
+        'FakePubMedHarvester',
         'FakePreprocessWorker',
     ]

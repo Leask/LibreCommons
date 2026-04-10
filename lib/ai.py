@@ -3,6 +3,7 @@ import base64
 import hashlib
 import inspect
 import json
+import logging
 import math
 import os
 import random
@@ -72,6 +73,15 @@ class _ModelState:
 
 
 _STATE = _ModelState()
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 
 def _resolve_api_key(explicit_token: Optional[str]) -> str:

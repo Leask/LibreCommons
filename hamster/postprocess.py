@@ -1,3 +1,17 @@
+import logging
+
+
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
+
+
 async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     """Ensure document is fully processed: chunks, sections, and embeddings.
 

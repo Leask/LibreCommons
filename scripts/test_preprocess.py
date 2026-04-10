@@ -1,18 +1,29 @@
 import asyncio
 import sys
-import os
 import argparse
+from pathlib import Path
 
-# Ensure imports from root are possible
-root = os.getcwd()
-sys.path.append(root)
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from hamster.postprocess import get_document_ready
 
 async def main():
-    parser = argparse.ArgumentParser(description="Test preprocess get_document_ready")
-    parser.add_argument("document_id", type=str, help="The document ID to process (e.g. arxiv:id:1234 or pubmed:3657780)")
-    parser.add_argument("--execute", action="store_true", help="Execute for real (disable dry-run)")
+    parser = argparse.ArgumentParser(
+        description='Test preprocess get_document_ready',
+    )
+    parser.add_argument(
+        'document_id',
+        type=str,
+        help='The document ID to process '
+        '(e.g. arxiv:id:1234 or pubmed:3657780)',
+    )
+    parser.add_argument(
+        '--execute',
+        action='store_true',
+        help='Execute for real (disable dry-run)',
+    )
 
     args = parser.parse_args()
 

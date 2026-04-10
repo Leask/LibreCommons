@@ -5,7 +5,7 @@ from typing import Any, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_DATASETS = {'arxiv', 'medpub'}
+SUPPORTED_DATASETS = {'arxiv', 'pubmed'}
 
 
 def select_datasets(name: Optional[str]) -> Sequence[str]:
@@ -16,13 +16,13 @@ def select_datasets(name: Optional[str]) -> Sequence[str]:
         return sorted(SUPPORTED_DATASETS)
     if normalized not in SUPPORTED_DATASETS:
         raise ValueError(
-            'Hamster supports dataset filters: "arxiv" or "medpub".'
+            'Hamster supports dataset filters: "arxiv" or "pubmed".'
         )
     return [normalized]
 
 
 def sanitize_payload(action: str, payload: dict[str, Any]) -> dict[str, Any]:
-    if action == 'insert_ts_medpub':
+    if action in {'insert_ts_pubmed', 'insert'}:
         keep_keys = [
             'pmcid',
             'pmid',
@@ -67,7 +67,8 @@ def summarize_operations(
 
     detail_actions = {
         'insert_ts_arxiv',
-        'insert_ts_medpub',
+        'insert_ts_pubmed',
+        'insert',
         'update_origin',
         'update_origin_preview',
         'simulate_update_origin',
@@ -117,7 +118,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
     skipped = stats.get('skipped', stats.get('errors', 0))
 
     if stats:
-        print(
+        logger.info(
             f'[Hamster] {worker_name} finished cycle on {dataset!r}. '
             f'Fetched={fetched}, Inserted={inserted}, Skipped={skipped}.'
         )
@@ -128,9 +129,9 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
     for entry in summary.get('detail', []):
         action = entry.get('action')
         payload = entry.get('payload', {})
-        if action == 'insert_ts_medpub':
-            print(
-                "[Hamster] {worker} will insert MedPub article {pmcid} "
+        if action in {'insert_ts_pubmed', 'insert'}:
+            logger.info(
+                "[Hamster] {worker} will insert PubMed article {pmcid} "
                 "titled '{title}' from '{journal}' published on {pub_date}"
                 "{pmid_info}.".format(
                     worker=worker_name,
@@ -146,7 +147,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                 )
             )
         elif action == 'insert_ts_arxiv':
-            print(
+            logger.info(
                 "[Hamster] {worker} will insert arXiv paper {paper_id} "
                 "titled '{title}'.".format(
                     worker=worker_name,
@@ -156,7 +157,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
             )
         elif action == 'update_origin_preview':
             detail = entry.get('detail', {})
-            print(
+            logger.info(
                 '[Hamster] {worker} will upload PDF for paper {paper_id} '
                 'to {target}.'.format(
                     worker=worker_name,
@@ -175,7 +176,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                 storage_id=detail.get('planned_origin_storage_id'),
                 record_id=record_id,
             )
-            print(
+            logger.info(
                 '[Hamster] {worker} dry-run plan: {sql} Source={source}'.format(
                     worker=worker_name,
                     sql=sql,
@@ -183,7 +184,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                 )
             )
         elif action == 'update_origin':
-            print(
+            logger.info(
                 '[Hamster] {worker} will update origin storage for paper '
                 '{paper_id}.'.format(
                     worker=worker_name,
@@ -192,7 +193,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
             )
         elif action == 'update_origin_tar':
             detail = entry.get('detail', {})
-            print(
+            logger.info(
                 '[Hamster] {worker} will upload TAR package for PMCID '
                 '{pmcid} to {target}.'.format(
                     worker=worker_name,
@@ -211,7 +212,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                 article_id=detail.get('article_id'),
                 pmcid=detail.get('pmcid'),
             )
-            print(
+            logger.info(
                 '[Hamster] {worker} dry-run plan: {sql}'.format(
                     worker=worker_name,
                     sql=sql,
@@ -221,13 +222,13 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
             detail = entry.get('detail', {})
             probe_type = detail.get('type')
             if detail.get('warning') == 'no_records_available':
-                print(
+                logger.info(
                     '[Hamster] {worker} dry-run probe skipped: no records '
                     'available for dataset.'.format(worker=worker_name)
                 )
                 continue
             if probe_type == 'arxiv_pdf':
-                print(
+                logger.info(
                     '[Hamster] {worker} dry-run probe: testing ArXiv '
                     'download for paper {paper_id}.'.format(
                         worker=worker_name,
@@ -235,7 +236,7 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                     )
                 )
             elif probe_type == 'pubmed_tar':
-                print(
+                logger.info(
                     '[Hamster] {worker} dry-run probe: testing PubMed TAR '
                     'download for PMCID {pmcid}.'.format(
                         worker=worker_name,
@@ -243,13 +244,13 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                     )
                 )
             else:
-                print(
+                logger.info(
                     '[Hamster] {worker} dry-run probe: testing dataset item.'
                     .format(worker=worker_name)
                 )
 
     for action, count in (summary.get('counts') or {}).items():
-        print(
+        logger.info(
             '[Hamster] {worker} identified {count} pending action(s) for '
             '{action!r}.'.format(
                 worker=worker_name,
@@ -274,4 +275,4 @@ def emit_dryrun_payload(worker: object, result: dict[str, Any]) -> None:
     if summary:
         output['operations'] = summary
     log_cycle(worker, result)
-    print(json.dumps(output, ensure_ascii=False))
+    logger.info('%s', json.dumps(output, ensure_ascii=False))

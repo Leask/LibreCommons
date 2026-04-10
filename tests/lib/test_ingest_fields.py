@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from lib.arxiv import ArxivRecord, build_record_payload, normalize_categories_flat
-from lib.pubmed import MedpubRecord, build_article_payload
+from lib.pubmed import PubMedRecord, build_article_payload
 
 
 def test_arxiv_normalize_categories_flat_matches_search_shape() -> None:
@@ -35,7 +35,7 @@ def test_arxiv_build_record_payload_includes_categories_flat() -> None:
 
 
 def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
-    record = MedpubRecord(
+    record = PubMedRecord(
         id=1,
         title='Title',
         abstract='Abstract',

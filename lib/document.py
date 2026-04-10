@@ -8,6 +8,18 @@ from typing import Dict, List, Optional
 
 import nltk
 
+
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
+
+
 nltkReady = False
 
 
@@ -51,13 +63,6 @@ def chunk(document, size=1024, overlap=1, join=True):
                     (chunks[-1][-overlap:] if len(chunks) else []) + [subs[j]]
                 )
     return [' '.join(chunk) for chunk in chunks] if join else chunks
-
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-)
-
 
 @dataclass
 class SectionContent:

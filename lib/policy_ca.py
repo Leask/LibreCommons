@@ -1,6 +1,7 @@
 import asyncio
 import calendar
 import json
+import logging
 import os
 from datetime import date
 from typing import Any, Optional
@@ -60,6 +61,16 @@ POLICY_CA_ISSUING_BODY_TABLE = policy_ca_table('issuing_body')
 POLICY_CA_SOURCE_TABLE = policy_ca_table('source')
 POLICY_CA_CANONICAL_LOCATION_TABLE = policy_ca_table('canonical_location')
 POLICY_CA_CHUNK_BM25_INDEX = f'{POLICY_CA_SCHEMA}.chunk_bm25_idx'
+
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 DEFAULT_BM25_WEIGHT = 0.8
 DEFAULT_VECTOR_WEIGHT = 0.2

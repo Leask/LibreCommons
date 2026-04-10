@@ -3,7 +3,7 @@
 # flake8: noqa
 # pylint: skip-file
 # fmt: off
-from lib.env import load_root_env
+from lib.env import GlobalConfig, load_root_env
 load_root_env()
 
 from api.sitemaps import (
@@ -61,11 +61,14 @@ from api.auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from api.auth import AuthLevel, AuthManager, setup_auth
 
 import warnings
+import logging
 import uvicorn
-import traceback
 import signal
 import os
 import json
+
+
+logger = logging.getLogger(__name__)
 
 
 def _configure_warning_filters() -> None:
@@ -214,49 +217,43 @@ def _log_replay(
         REPLAY_AUTH_MODE,
     )
 
-    print(
+    logger.info(
         f"\n[REPLAY {channel} {request_id}] Incoming {request.method} {request.url.path}",
-        flush=True,
     )
-    print(curl_command, flush=True)
+    logger.info('%s', curl_command)
     if auth_note:
-        print(f"[REPLAY {channel} {request_id}] {auth_note}", flush=True)
+        logger.info('[REPLAY %s %s] %s', channel, request_id, auth_note)
     if body_truncated:
-        print(
+        logger.info(
             f"[REPLAY {channel} {request_id}] Request body truncated to "
             f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
-            flush=True,
         )
 
     if error is not None:
-        print(
+        logger.error(
             f"[REPLAY {channel} {request_id}] Handler raised {error.__class__.__name__}: {error}",
-            flush=True,
         )
         return
 
-    print(
+    logger.info(
         f"[REPLAY {channel} {request_id}] Response status {status_code}",
-        flush=True,
     )
 
     if not REPLAY_LOG_RESPONSE_BODY:
         return
 
     if not response_body:
-        print(
+        logger.info(
             f"[REPLAY {channel} {request_id}] Response body empty.",
-            flush=True,
         )
         return
 
     response_text, response_truncated = _decode_body_for_logging(response_body)
-    print(response_text, flush=True)
+    logger.info('%s', response_text)
     if response_truncated:
-        print(
+        logger.info(
             f"[REPLAY {channel} {request_id}] Response body truncated to "
             f"{MAX_REPLAY_BODY_BYTES} bytes for logging.",
-            flush=True,
         )
 
 
@@ -552,7 +549,7 @@ async def lifespan(app: FastAPI):
     try:
         await init()
     except Exception as e:
-        print(f"Failed to initialize services: {str(e)}")
+        logger.exception('Failed to initialize services: %s', e)
         raise e
     yield
     await clean()
@@ -798,9 +795,9 @@ async def query_arxiv(
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('Search failed: %s', e)
         else:
-            print(f"Search failed: {str(e)}")
+            logger.error('Search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
@@ -856,9 +853,9 @@ async def query_pubmed(
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('PubMed search failed: %s', e)
         else:
-            print(f"PubMed search failed: {str(e)}")
+            logger.error('PubMed search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
@@ -918,9 +915,9 @@ async def query_policy_ca(
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('policy_ca search failed: %s', e)
         else:
-            print(f"policy_ca search failed: {str(e)}")
+            logger.error('policy_ca search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
@@ -973,9 +970,9 @@ async def get_knowledge_cutoff():
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('Get failed: %s', e)
         else:
-            print(f"Get failed: {str(e)}")
+            logger.error('Get failed: %s', e)
         raise HTTPException(
             status_code=500, detail=f"Get failed: {str(e)}"
         )
@@ -1007,7 +1004,7 @@ async def get_md_plain(identifier: str):
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('Failed to get markdown: %s', e)
         raise HTTPException(
             status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
@@ -1036,7 +1033,7 @@ async def get_md_json(identifier: str):
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('Failed to get markdown JSON: %s', e)
         raise HTTPException(
             status_code=500, detail=f"Failed to get markdown: {str(e)}")
 
@@ -1057,7 +1054,7 @@ async def get_session_with_history(session_id: str, limit: int = 300):
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            print(traceback.format_exc())
+            logger.exception('Failed to get session with history: %s', e)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -1122,7 +1119,7 @@ mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
 
 def run_arxiv_mcp_server(mcp_port: int) -> None:
     _configure_warning_filters()
-    print(f"Starting MCP server on port {mcp_port}...")
+    logger.info('Starting MCP server on port %s...', mcp_port)
     app = mcp_server.http_app()
     mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
     app.add_middleware(
@@ -1142,7 +1139,7 @@ def run_arxiv_mcp_server(mcp_port: int) -> None:
 
 def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     _configure_warning_filters()
-    print(f"Starting A2A server on port {a2a_port}...")
+    logger.info('Starting A2A server on port %s...', a2a_port)
     security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
         id="document_query_skill",
@@ -1182,7 +1179,7 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
         http_handler=request_handler,
     )
     ping_interval = server.sse_ping_interval_seconds
-    print(f'A2A SSE ping interval: {ping_interval}s', flush=True)
+    logger.info('A2A SSE ping interval: %ss', ping_interval)
     app = server.build()
     _install_replay_logging(app, "IIC-A2A")
     app.add_middleware(
@@ -1209,12 +1206,16 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
 
 def run_uvicorn_server(port: int) -> None:
     _configure_warning_filters()
-    print(f"Starting API server on port {port}...")
+    logger.info('Starting API server on port %s...', port)
     uvicorn.run(app, host="0.0.0.0", port=port)
 
 
 def main() -> int:
     # Suppress deprecation warnings
+    logging.basicConfig(
+        level=GlobalConfig.LOG_LEVEL,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    )
     warnings.filterwarnings('ignore', message='.*fork.*',
                             category=DeprecationWarning)
     warnings.filterwarnings(
@@ -1242,7 +1243,7 @@ def main() -> int:
 
     # Function to handle SIGINT (Ctrl+C)
     def handle_sigint(signal_number, frame):
-        print("\nShutting down gracefully...")
+        logger.info('Shutting down gracefully...')
         # Terminate processes if they exist and are alive
         if mcp_process and mcp_process.is_alive():
             mcp_process.terminate()
@@ -1257,7 +1258,7 @@ def main() -> int:
             a2a_process.join()
         if uvicorn_process:
             uvicorn_process.join()
-        print("All processes terminated.")
+        logger.info('All processes terminated.')
         exit(0)
 
     # Register the signal handler

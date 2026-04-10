@@ -356,9 +356,14 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             prepared.url,
         )
         if GlobalConfig.DRYRUN:
-            print(f"[Feed] {self.debug_prefix} fetching date={task.harvest_date} token={task.resumption_token or 'NONE'}")
+            self.logger.info(
+                '[Feed] %s fetching date=%s token=%s',
+                self.debug_prefix,
+                task.harvest_date,
+                task.resumption_token or 'NONE',
+            )
         if GlobalConfig.DEBUG:
-            print(f"[{self.debug_prefix}] GET {prepared.url}")
+            self.logger.debug('[%s] GET %s', self.debug_prefix, prepared.url)
         response = await asyncio.to_thread(
             requests.get,
             self.oai_endpoint,
@@ -415,7 +420,13 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 records, self.operations
             )
             if GlobalConfig.DRYRUN:
-                print(f"[Feed] {self.debug_prefix} parsed {len(records)} records; inserted={inserted}, skipped={skipped}")
+                self.logger.info(
+                    '[Feed] %s parsed %s records; inserted=%s, skipped=%s',
+                    self.debug_prefix,
+                    len(records),
+                    inserted,
+                    skipped,
+                )
             stats['inserted'] += inserted
             stats['skipped'] += skipped
 
@@ -423,7 +434,11 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 await self.save_resumption_token(task.harvest_date, next_token)
                 current_token = next_token
                 if GlobalConfig.DRYRUN:
-                    print(f"[Feed] {self.debug_prefix} continuing with resumption token: {next_token}")
+                    self.logger.info(
+                        '[Feed] %s continuing with resumption token: %s',
+                        self.debug_prefix,
+                        next_token,
+                    )
                     await asyncio.sleep(0.1)
                 else:
                     await asyncio.sleep(1)
@@ -431,7 +446,11 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
             await self.mark_completed(task.harvest_date)
             if GlobalConfig.DRYRUN:
-                print(f"[Feed] {self.debug_prefix} completed harvest date {task.harvest_date}")
+                self.logger.info(
+                    '[Feed] %s completed harvest date %s',
+                    self.debug_prefix,
+                    task.harvest_date,
+                )
             break
 
         return stats
@@ -440,7 +459,10 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
     def _debug_records(self, records: Sequence[RecordType]) -> None:
         for record in records:
-            print('[Dryrun] Parsed record', json.dumps(self.serialize_record(record), ensure_ascii=False))
+            self.logger.info(
+                '[Dryrun] Parsed record %s',
+                json.dumps(self.serialize_record(record), ensure_ascii=False),
+            )
 
     def _handle_dryrun_ops(self, empty_message: str) -> List[dict]:
         if not GlobalConfig.DRYRUN or self.operations is None:

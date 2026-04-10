@@ -30,7 +30,7 @@ class HamsterScheduler:
 
         if GlobalConfig.DRYRUN:
             if not cycle_results:
-                print('[Hamster] No datasets emitted work this cycle.')
+                logger.info('[Hamster] No datasets emitted work this cycle.')
             for task, result in cycle_results:
                 emit_dryrun_payload(task, result)
         else:

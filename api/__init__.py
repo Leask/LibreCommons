@@ -1,19 +1,24 @@
 """API service package."""
 
+import logging
+
 from lib.db import clean_db, init_db
 from api.session import init_session_schema
 
 
+logger = logging.getLogger(__name__)
+
+
 async def init():
-    print('> Initializing PostgreSQL connection pools...', flush=True)
+    logger.info('Initializing PostgreSQL connection pools...')
     await init_db()
-    print('> Ensuring API session schema...', flush=True)
+    logger.info('Ensuring API session schema...')
     await init_session_schema()
-    print('> Shared resources ready.', flush=True)
+    logger.info('Shared resources ready.')
 
 
 async def clean():
-    print('> Shutting down shared resources...', flush=True)
+    logger.info('Shutting down shared resources...')
     await clean_db()
 
 

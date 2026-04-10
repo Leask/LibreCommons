@@ -1,7 +1,7 @@
 import asyncio
 import json
+import logging
 import os
-import traceback
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
@@ -55,6 +55,7 @@ from .session import (
 )
 
 _DEFAULT_SSE_PING_INTERVAL_SECONDS = 15
+logger = logging.getLogger(__name__)
 
 
 def _resolve_sse_ping_interval_seconds() -> int:
@@ -65,20 +66,18 @@ def _resolve_sse_ping_interval_seconds() -> int:
     try:
         parsed = int(raw_value)
     except ValueError:
-        print(
+        logger.warning(
             'Invalid A2A_SSE_PING_INTERVAL_SECONDS value '
             f'{raw_value!r}; falling back to '
             f'{_DEFAULT_SSE_PING_INTERVAL_SECONDS}s.',
-            flush=True,
         )
         return _DEFAULT_SSE_PING_INTERVAL_SECONDS
 
     if parsed <= 0:
-        print(
+        logger.warning(
             'A2A_SSE_PING_INTERVAL_SECONDS must be positive; '
             f'got {parsed}. Falling back to '
             f'{_DEFAULT_SSE_PING_INTERVAL_SECONDS}s.',
-            flush=True,
         )
         return _DEFAULT_SSE_PING_INTERVAL_SECONDS
 
@@ -196,8 +195,7 @@ async def send_text(
         ):
             chunks.append(chunk)
     except Exception as exc:
-        print(f'Error in send_text: {exc}')
-        print(f'Traceback: {traceback.format_exc()}')
+        logger.exception('Error in send_text: %s', exc)
         raise
     return ''.join(chunks)
 
@@ -231,8 +229,7 @@ async def send(
         ):
             yield chunk
     except Exception as exc:
-        print(f'Error in send: {exc}')
-        print(f'Traceback: {traceback.format_exc()}')
+        logger.exception('Error in send: %s', exc)
         yield f'Error in agent: {exc}'
 
     shared_ai.log_usage('send', state.usage_metadata, normalized_session_id)
@@ -519,7 +516,7 @@ async def handle_llm_input(
             return [{'text': expanded_text, 'kind': 'text'}]
         return [{'text': 'Something went wrong. Please try again.', 'kind': 'text'}]
     except Exception as exc:
-        print(f'Error in handle_llm_input: {exc}')
+        logger.exception('Error in handle_llm_input: %s', exc)
         return [{'text': f'Error: {str(exc)}', 'kind': 'text'}]
 
 
@@ -556,7 +553,7 @@ async def handle_llm_input_stream(
             yield chunk
         yield ''
     except Exception as exc:
-        print(f'❌ Error in handle_llm_input_stream: {exc}')
+        logger.exception('Error in handle_llm_input_stream: %s', exc)
         yield f'Error: {str(exc)}'
 
 

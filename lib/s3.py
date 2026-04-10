@@ -1,6 +1,7 @@
 import os
 import boto3
 import json
+import logging
 import requests
 
 
@@ -9,6 +10,15 @@ S3_ENDPOINT = os.getenv('S3_ENDPOINT')
 AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
 HJ_T01_ENDPOINT = os.getenv('HJ_T01_ENDPOINT')
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 s3 = boto3.client(
     's3', endpoint_url=S3_ENDPOINT, aws_access_key_id=AWS_ACCESS_KEY_ID,

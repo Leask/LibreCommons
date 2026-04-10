@@ -12,12 +12,13 @@ import asyncio
 import os
 import sys
 from datetime import date
+from pathlib import Path
 from typing import Iterable, Optional
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 DEFAULT_DAY_RANGE_TOPIC = "diabetes"
 DEFAULT_DAY_RANGE_START = 20220101

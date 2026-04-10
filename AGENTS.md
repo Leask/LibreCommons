@@ -26,13 +26,21 @@ Current search-oriented sources include:
 
 ### 2.1 Source integration pattern
 
-New search sources should be integrated through **function-level bridge
-modules**, not external HTTP bridges.
+New search sources should be integrated through **shared source modules in
+`lib/` plus direct dispatch in `api`**, not external HTTP bridges.
 
-In `api`, follow the existing pattern:
-- source bridge modules in `lib/_*.py`
-- source-specific query configuration model
-- shared dispatch in `lib/iic_agent.py` and `server.py`
+In the current layout, follow this pattern:
+- source-specific retrieval logic lives in:
+  - `lib/arxiv.py`
+  - `lib/pubmed.py`
+  - `lib/policy_ca.py`
+- shared AI, document, DB, and retrieval helpers live in:
+  - `lib/ai.py`
+  - `lib/document.py`
+  - `lib/db.py`
+  - `lib/retrieval.py`
+- `api/agent.py` owns agent-facing orchestration and tool dispatch
+- `api/service.py` owns REST, MCP, and A2A service assembly
 
 ### 2.2 Unified retrieval contract
 
@@ -70,8 +78,10 @@ global infrastructure and avoid source-specific duplication.
 When integrating a new source, follow this sequence:
 
 1. Validate database/schema/index readiness and filter dimensions.
-2. Implement source bridge functions in `api/lib/_<source>.py`.
-3. Add API + MCP + A2A dispatch paths in `server.py` / `iic_agent.py`.
+2. Implement or extend the source module in `lib/<source>.py`.
+3. Add API + MCP + A2A dispatch paths in:
+   - `api/agent.py`
+   - `api/service.py`
 4. Add ID parsing and source dispatch for:
    - `get_meta_by_id`
    - `get_markdown_by_id`
@@ -91,6 +101,14 @@ Each major integration should include:
 - unified ID parse/lookup tests
 - metadata/markdown tests
 - in-document chunk retrieval tests (when applicable)
+
+Test layout is unified at the repository root:
+- `tests/lib`
+  - shared library and source-module tests
+- `tests/api`
+  - REST, MCP, A2A, and agent-service tests
+- `tests/hamster`
+  - ingestion orchestration and preprocessing tests
 
 ## 5. Prompt and Tooling Guidance
 
@@ -123,7 +141,8 @@ queries to the most relevant corpus.
 
 ## 8. Ongoing Priorities (Roadmap-Level)
 
-- Continue expanding high-value data sources via the same bridge pattern.
+- Continue expanding high-value data sources via the same direct-dispatch
+  source-module pattern.
 - Maintain behavior parity across REST/MCP/A2A interfaces.
 - Strengthen observability for retrieval planning and result composition.
 - Keep unified ID and dispatch contracts stable as source count grows.

@@ -1,12 +1,10 @@
-
 import asyncio
+from pathlib import Path
 import sys
-import os
-import logging
 
-# Ensure imports work
-sys.path.append(os.getcwd())
-sys.path.append(os.path.join(os.getcwd(), 'api'))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from lib.db import execute
 

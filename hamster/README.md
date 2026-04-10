@@ -23,7 +23,7 @@ The first migration phase keeps the existing domain logic unchanged.
 ## Current datasets
 
 - `arxiv`
-- `medpub`
+- `pubmed`
 
 ## Layout
 

@@ -1,15 +1,17 @@
 import asyncio
-from google.cloud import storage
-import io
-import hashlib
 import functools
-import os
-import time
-import re
-import unicodedata
-import json
+import hashlib
 import inspect
+import io
+import json
+import logging
+import os
+import re
 import textwrap
+import time
+import unicodedata
+
+from google.cloud import storage
 from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
@@ -31,6 +33,16 @@ MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
 RERANK_FACTOR = 1.3
 SCORING_YEAR_RANGE = 5
+
+logger = logging.getLogger(__name__)
+
+
+def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
+    del flush
+    message = sep.join(str(part) for part in parts)
+    if end:
+        message = f'{message}{end}'
+    logger.info(message)
 
 IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
 IdentifierType = Literal[
