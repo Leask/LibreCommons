@@ -671,7 +671,7 @@ async def get_preview_by_id(identifier: str, refresh: bool = False) -> Optional[
         return await generate_markdown_preview(markdown, refresh=refresh)
     except Exception as e:
         print(f"Error generating preview for {identifier}: {e}")
-        return 'https://webstatics.ii.inc/OGImage-final.png'
+        return 'https://webstatics.ii.inc/OGImages/OGImage-Commons.png'
 
 
 async def get_chunks_ready(document_id: str, dry_run: bool = False) -> bool:

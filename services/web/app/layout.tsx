@@ -90,13 +90,13 @@ export const metadata: Metadata = {
     siteName: themeBrandName,
     locale: "en_US",
     type: "website",
-    images: ["https://webstatics.ii.inc/OGImage-final.png"],
+    images: ["https://webstatics.ii.inc/OGImages/OGImage-Commons.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: themeBrandName,
     description: "",
-    images: ["https://webstatics.ii.inc/OGImage-final.png"],
+    images: ["https://webstatics.ii.inc/OGImages/OGImage-Commons.png"],
   },
   robots: {
     index: true,
