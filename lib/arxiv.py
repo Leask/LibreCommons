@@ -1139,6 +1139,10 @@ LATEX_SIZE_COMMAND_RE = re.compile(
 )
 LATEX_RAISEBOX_RE = re.compile(r'\\raisebox\{[^{}]*\}\{([^{}]*)\}')
 LATEX_TEXTTT_RE = re.compile(r'\\texttt\{([^{}]*)\}')
+LATEX_ARRAY_OPTION_RE = re.compile(
+    r'\\begin\{array\}\[[^\]]*\](\{[^{}]*\})'
+)
+LATEX_PENALTY_RE = re.compile(r'\\penalty\s*\d+\s*')
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -2197,9 +2201,8 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
     tex = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', tex)
-    if display:
-        tex = tex.replace(r'\begin{split}', r'\begin{aligned}')
-        tex = tex.replace(r'\end{split}', r'\end{aligned}')
+    tex = LATEX_ARRAY_OPTION_RE.sub(r'\\begin{array}\1', tex)
+    tex = LATEX_PENALTY_RE.sub('', tex)
     return tex.strip()
 
 
@@ -2208,8 +2211,38 @@ def _math_placeholder(index: int) -> str:
 
 
 def _format_arxiv_inline_math(tex: str) -> str:
+    tex = _flatten_arxiv_math_environments(tex)
     tex = re.sub(r'\s+', ' ', tex).strip()
     return f'$`{tex}`$' if tex else ''
+
+
+def _flatten_arxiv_math_environments(tex: str) -> str:
+    tex = tex.replace(r'\begin{split}', '')
+    tex = tex.replace(r'\end{split}', '')
+    tex = tex.replace(r'\begin{aligned}', '')
+    tex = tex.replace(r'\end{aligned}', '')
+    tex = re.sub(r'\\\\', r'\\quad ', tex)
+    tex = tex.replace('&', '')
+    return tex.strip()
+
+
+def _split_arxiv_display_math(tex: str) -> list[str]:
+    match = re.fullmatch(
+        r'\\begin\{(?:split|aligned)\}(.*)\\end\{(?:split|aligned)\}',
+        tex,
+        flags=re.DOTALL,
+    )
+    if not match:
+        return [_flatten_arxiv_math_environments(tex)]
+
+    lines = re.split(r'\\\\', match.group(1))
+    lines = [line.replace('&', '').strip() for line in lines]
+    return [line for line in lines if line]
+
+
+def _format_arxiv_display_math(tex: str) -> str:
+    blocks = [f'$$\n{line}\n$$' for line in _split_arxiv_display_math(tex)]
+    return '\n\n'.join(blocks)
 
 
 def _format_latexml_text(text: str) -> str:
@@ -2371,8 +2404,11 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
             if tag and tag not in tags:
                 tags.append(tag)
         tag_text = f'\n\n{" ".join(tags)}' if tags else ''
-        tex = '\n\n'.join(tex_blocks)
-        replacement = f'\n\n$$\n{tex}\n$${tag_text}\n\n'
+        tex = '\n\n'.join(
+            _format_arxiv_display_math(tex_block)
+            for tex_block in tex_blocks
+        )
+        replacement = f'\n\n{tex}{tag_text}\n\n'
         table.replace_with(NavigableString(register(replacement)))
 
     for math_node in root.select('math'):
@@ -2384,7 +2420,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         if not tex:
             continue
         if is_display:
-            replacement = f'\n\n$$\n{tex}\n$$\n\n'
+            replacement = f'\n\n{_format_arxiv_display_math(tex)}\n\n'
         else:
             replacement = _format_arxiv_inline_math(tex)
         math_node.replace_with(NavigableString(register(replacement)))
@@ -2517,8 +2553,6 @@ async def pack_arxiv_html_markdown(
     markdown = LATEX_SIZE_COMMAND_RE.sub('', markdown)
     markdown = LATEX_RAISEBOX_RE.sub(r'\1', markdown)
     markdown = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', markdown)
-    markdown = markdown.replace(r'\begin{split}', r'\begin{aligned}')
-    markdown = markdown.replace(r'\end{split}', r'\end{aligned}')
     markdown = _clean_markdown_text(markdown)
 
     if cache and document_id:

@@ -175,11 +175,12 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert 'Body text with' in markdown
     assert '$`B=\\langle N,F\\rangle`$' in markdown
     assert '$`\\mathrm{C}=x+y`$' in markdown
-    assert '$$\n\\begin{aligned}x_i&=f_i(x_j)' in markdown
-    assert 'i&=1,\\dots,n\\end{aligned}\n$$' in markdown
+    assert '$$\nx_i=f_i(x_j)\n$$' in markdown
+    assert '$$\ni=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
     assert '\\begin{split}' not in markdown
+    assert '\\begin{aligned}' not in markdown
     assert '\\texttt' not in markdown
     assert '**Algorithm S1 Linear Arrangement**' in markdown
     assert '1. Directed graph $`G=(V,E)`$' in markdown
