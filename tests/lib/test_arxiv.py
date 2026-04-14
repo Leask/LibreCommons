@@ -371,6 +371,22 @@ def test_clean_markdown_demotes_dense_simple_inline_math():
     assert 'H' in cleaned
 
 
+def test_clean_markdown_preserves_complex_display_math_when_dense():
+    complex_display = (
+        '$$\n'
+        r'\mathbf{x}_{t}=\mathbf{A}\mathbf{f}_{t-1}'
+        r'-\sum_{s=0}^{t-1}\mathbf{b}_{s,t}\cdot\mathbf{f}_{s}'
+        '\n$$'
+    )
+    simple_displays = '\n'.join(['$$\na+b\n$$'] * 221)
+    markdown = f'{complex_display}\n{simple_displays}'
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert complex_display in cleaned
+    assert cleaned.count('$$') < markdown.count('$$')
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(

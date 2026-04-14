@@ -3362,6 +3362,8 @@ def _demote_dense_display_math(markdown: str) -> str:
         if renderer_count <= renderer_target:
             return match.group(0)
         tex = match.group(1).strip()
+        if _should_preserve_arxiv_display_math(tex):
+            return match.group(0)
         plain = _plain_text_simple_arxiv_math(
             tex,
             allow_large_operators=True,
@@ -3375,6 +3377,27 @@ def _demote_dense_display_math(markdown: str) -> str:
         return f'\n\n{plain}\n\n'
 
     return re.sub(r'\$\$\n?([\s\S]*?)\n?\$\$', replace_display, markdown)
+
+
+def _should_preserve_arxiv_display_math(tex: str) -> bool:
+    structural_markers = (
+        r'\begin',
+        r'\binom',
+        r'\frac',
+        r'\int',
+        r'\lim',
+        r'\mathbb',
+        r'\mathcal',
+        r'\mathbf',
+        r'\prod',
+        r'\sum',
+        r'\underset',
+        r'\overline',
+        r'\overset',
+        r'\widehat',
+        r'\widetilde',
+    )
+    return len(tex) > 240 or any(marker in tex for marker in structural_markers)
 
 
 def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
