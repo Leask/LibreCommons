@@ -200,6 +200,80 @@ async def test_pack_arxiv_html_markdown_without_cache():
     )
 
 
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_extracts_front_matter_notes():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <p>
+            <span class="ltx_text ltx_font_bold">
+              Example title
+              <span class="ltx_note ltx_role_footnote">
+                <sup class="ltx_note_mark">*</sup>
+                <span class="ltx_note_outer">
+                  <span class="ltx_note_content">
+                    <sup class="ltx_note_mark">*</sup>
+                    <span class="ltx_tag ltx_tag_note">*</span>
+                    Editor note with <a href="https://example.com">link</a>.
+                  </span>
+                </span>
+              </span>
+            </span>
+          </p>
+          <p>
+            Alice
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <annotation encoding="application/x-tex">
+                  {}^{\text{a}}
+                </annotation>
+              </semantics>
+            </math>
+            <span class="ltx_note ltx_role_footnote">
+              <sup class="ltx_note_mark">†</sup>
+              <span class="ltx_note_outer">
+                <span class="ltx_note_content">
+                  <sup class="ltx_note_mark">†</sup>
+                  <span class="ltx_tag ltx_tag_note">†</span>
+                  Corresponding author.
+                </span>
+              </span>
+            </span>
+          </p>
+          <p>
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <annotation encoding="application/x-tex">
+                  {}^{\text{a,b}}
+                </annotation>
+              </semantics>
+            </math>
+            Affiliation
+          </p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.05699v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Example title' in markdown
+    assert '∗' in markdown
+    assert 'Editor note with [link](https://example.com).' in markdown
+    assert 'Alice' in markdown
+    assert 'ᵃ' in markdown
+    assert '†' in markdown
+    assert 'Corresponding author.' in markdown
+    assert 'ᵃ,ᵇ Affiliation' in markdown
+    assert r'{}^{\text' not in markdown
+
+
 def test_clean_markdown_removes_latexml_table_color_errors():
     markdown = (
         '| \\columncolorheadergray\\rowcolorheadergray Techniques | Value |\n'

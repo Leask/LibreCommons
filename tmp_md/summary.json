@@ -4,7 +4,7 @@
   "tested_count": 20,
   "success_count": 20,
   "failed_count": 0,
-  "elapsed_seconds": 12.05,
+  "elapsed_seconds": 12.11,
   "list_urls": [
     "https://arxiv.org/list/cs/recent?skip=0&show=100",
     "https://arxiv.org/list/math/recent?skip=0&show=100",
@@ -28,7 +28,7 @@
     {
       "paper_id": "2604.11593",
       "ok": true,
-      "markdown_length": 44565,
+      "markdown_length": 44551,
       "image_refs": 4,
       "path": "tmp_md/02_2604.11593.md",
       "error": null,
@@ -64,7 +64,7 @@
     {
       "paper_id": "2604.11720",
       "ok": true,
-      "markdown_length": 111722,
+      "markdown_length": 111559,
       "image_refs": 41,
       "path": "tmp_md/06_2604.11720.md",
       "error": null,
@@ -82,7 +82,7 @@
     {
       "paper_id": "2604.11625",
       "ok": true,
-      "markdown_length": 33474,
+      "markdown_length": 33320,
       "image_refs": 7,
       "path": "tmp_md/08_2604.11625.md",
       "error": null,
@@ -136,7 +136,7 @@
     {
       "paper_id": "2604.11645",
       "ok": true,
-      "markdown_length": 47422,
+      "markdown_length": 47424,
       "image_refs": 7,
       "path": "tmp_md/14_2604.11645.md",
       "error": null,
@@ -145,7 +145,7 @@
     {
       "paper_id": "2604.11792",
       "ok": true,
-      "markdown_length": 104929,
+      "markdown_length": 104867,
       "image_refs": 20,
       "path": "tmp_md/15_2604.11792.md",
       "error": null,
@@ -163,7 +163,7 @@
     {
       "paper_id": "2604.11729",
       "ok": true,
-      "markdown_length": 350387,
+      "markdown_length": 350375,
       "image_refs": 12,
       "path": "tmp_md/17_2604.11729.md",
       "error": null,
@@ -172,7 +172,7 @@
     {
       "paper_id": "2604.05699",
       "ok": true,
-      "markdown_length": 104087,
+      "markdown_length": 103982,
       "image_refs": 3,
       "path": "tmp_md/18_2604.05699.md",
       "error": null,
@@ -190,7 +190,7 @@
     {
       "paper_id": "2604.10430",
       "ok": true,
-      "markdown_length": 86048,
+      "markdown_length": 86049,
       "image_refs": 7,
       "path": "tmp_md/20_2604.10430.md",
       "error": null,

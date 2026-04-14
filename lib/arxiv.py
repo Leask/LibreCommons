@@ -2197,10 +2197,68 @@ def _clean_arxiv_html_root(root) -> None:
         for node in root.select('header, footer'):
             node.decompose()
 
+    _extract_arxiv_inline_notes(root)
+
     for tag in root.find_all(True):
         for attr in ('style', 'onclick', 'onload', 'onerror'):
             if attr in tag.attrs:
                 del tag.attrs[attr]
+
+
+def _extract_arxiv_inline_notes(root) -> None:
+    anchors = {}
+    for note in list(root.select('.ltx_note')):
+        content = note.select_one('.ltx_note_content')
+        note_paragraph = _build_arxiv_note_paragraph(content)
+        block = note.find_parent('p') or note.parent
+        if note_paragraph is not None and block is not None:
+            anchor = anchors.get(id(block), block)
+            anchor.insert_after(note_paragraph)
+            anchors[id(block)] = note_paragraph
+
+        marker = _format_arxiv_note_marker(note)
+        if marker:
+            note.replace_with(NavigableString(marker))
+        else:
+            note.decompose()
+
+
+def _build_arxiv_note_paragraph(content):
+    if content is None:
+        return None
+
+    fragment = BeautifulSoup(str(content), 'html.parser')
+    content_node = fragment.select_one('.ltx_note_content') or fragment
+    for selector in ('.ltx_note_mark', '.ltx_tag_note'):
+        for node in content_node.select(selector):
+            node.decompose()
+
+    text = content_node.get_text(' ', strip=True)
+    text = re.sub(r'\s+([,.;:])', r'\1', text)
+    if not text:
+        return None
+
+    paragraph_soup = BeautifulSoup(
+        '<p class="ltx_p ltx_note_extracted"></p>',
+        'html.parser',
+    )
+    paragraph = paragraph_soup.p
+    for child in list(content_node.contents):
+        paragraph.append(child.extract())
+    return paragraph
+
+
+def _format_arxiv_note_marker(note) -> str:
+    marker_node = note.find('sup', class_='ltx_note_mark', recursive=False)
+    marker = marker_node.get_text('', strip=True) if marker_node else ''
+    marker = marker.strip()
+    if not marker:
+        return ''
+    if marker.isdigit():
+        return _unicode_arxiv_script(marker, subscript=False)
+    if set(marker) == {'*'}:
+        return '∗' * len(marker)
+    return marker
 
 
 def _absolute_arxiv_html_links(root, base_url: str) -> None:
@@ -2475,6 +2533,10 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     )
     if match:
         return f'{match.group(1)}×10^{match.group(2)}'
+
+    match = re.fullmatch(r'\{\}\^\{\\(?:text|mathrm)\{([^{}]+)\}\}', value)
+    if match:
+        return _unicode_arxiv_script(match.group(1), subscript=False)
 
     complex_markers = (
         r'\begin',
@@ -2755,6 +2817,8 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
         'γ': 'ᵧ',
         'ρ': 'ᵨ',
         'φ': 'ᵩ',
+        ',': ',',
+        '.': '.',
     }
     superscript_chars = {
         '0': '⁰',
@@ -2796,6 +2860,8 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
         'γ': 'ᵞ',
         'δ': 'ᵟ',
         'θ': 'ᶿ',
+        ',': ',',
+        '.': '.',
     }
     mapping = subscript_chars if subscript else superscript_chars
     converted = ''.join(mapping.get(char, '') for char in text)
@@ -3170,6 +3236,20 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
     markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
+    superscript_chars = (
+        '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾'
+        'ᵃᵇᶜᵈᵉʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛˣᵝᵞᵟᶿ'
+    )
+    markdown = re.sub(
+        rf'(?m)^([{superscript_chars},.]+)\n(?=[A-Za-z])',
+        r'\1 ',
+        markdown,
+    )
+    markdown = re.sub(
+        rf'(?m)^([{superscript_chars},.]+)(?=[A-Za-z])',
+        r'\1 ',
+        markdown,
+    )
     markdown = _demote_dense_inline_math(markdown)
     markdown = _demote_dense_display_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
