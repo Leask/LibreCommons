@@ -3059,6 +3059,7 @@ def _clean_markdown_text(markdown: str) -> str:
     markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
     lines = [line.rstrip() for line in markdown.splitlines()]
     lines = _convert_arxiv_equation_tables(lines)
+    lines = _normalize_blank_header_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
     markdown = _demote_dense_display_math(markdown)
@@ -3154,6 +3155,78 @@ def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
 
     cells.append(''.join(current))
     return cells
+
+
+def _normalize_blank_header_tables(lines: list[str]) -> list[str]:
+    converted = []
+    index = 0
+    while index < len(lines):
+        if _split_arxiv_markdown_table_row(lines[index]) is None:
+            converted.append(lines[index])
+            index += 1
+            continue
+
+        block = []
+        while (
+            index < len(lines)
+            and _split_arxiv_markdown_table_row(lines[index]) is not None
+        ):
+            block.append(lines[index])
+            index += 1
+        converted.extend(_normalize_blank_header_table_block(block))
+    return converted
+
+
+def _normalize_blank_header_table_block(lines: list[str]) -> list[str]:
+    if len(lines) < 2:
+        return lines
+
+    header = _split_arxiv_markdown_table_row(lines[0])
+    separator = _split_arxiv_markdown_table_row(lines[1])
+    if (
+        header is None
+        or separator is None
+        or not _is_empty_arxiv_table_row(header)
+        or not _is_separator_arxiv_table_row(separator)
+    ):
+        return lines
+
+    rows = []
+    for line in lines[2:]:
+        cells = _split_arxiv_markdown_table_row(line)
+        if cells is None:
+            continue
+        if (
+            _is_empty_arxiv_table_row(cells)
+            or _is_separator_arxiv_table_row(cells)
+        ):
+            continue
+        rows.append(line)
+
+    if not rows:
+        return []
+
+    first_row = _split_arxiv_markdown_table_row(rows[0])
+    if first_row is None or len(first_row) != len(separator):
+        separator_line = _make_arxiv_markdown_separator(len(first_row or []))
+    else:
+        separator_line = lines[1]
+
+    return [rows[0], separator_line, *rows[1:]]
+
+
+def _is_empty_arxiv_table_row(cells: list[str]) -> bool:
+    return all(not cell.strip() for cell in cells)
+
+
+def _is_separator_arxiv_table_row(cells: list[str]) -> bool:
+    return all(re.fullmatch(r':?-{3,}:?', cell.strip()) for cell in cells)
+
+
+def _make_arxiv_markdown_separator(cell_count: int) -> str:
+    if cell_count <= 0:
+        return ''
+    return '| ' + ' | '.join('---' for _ in range(cell_count)) + ' |'
 
 
 def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:

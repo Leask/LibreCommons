@@ -237,6 +237,23 @@ def test_clean_markdown_converts_equation_tables_to_display_math():
     assert '(2.5)' in cleaned
 
 
+def test_clean_markdown_removes_blank_table_header_rows():
+    markdown = (
+        '|  |  |  |  |\n'
+        '| --- | --- | --- | --- |\n'
+        '|  | $`\\lambda_{1,m}`$ | $`=x+y`$ |  |\n'
+        '|  |  |  |  |\n'
+        '| --- | --- | --- | --- |\n'
+        '|  | $`\\sigma_{1,m}`$ | $`=z`$ |  |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '|  |  |  |  |' not in cleaned
+    assert '|  | λ₁,m | =x+y |  |' in cleaned
+    assert '|  | σ₁,m | =z |  |' in cleaned
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(
