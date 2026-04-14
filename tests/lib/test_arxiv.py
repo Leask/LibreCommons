@@ -177,7 +177,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert url is None
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
-    assert '$`B=\\langle N,F\\rangle`$' in markdown
+    assert 'B=⟨N,F⟩' in markdown
     assert 'C=x+y' in markdown
     assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
@@ -187,12 +187,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '\\texttt' not in markdown
     assert '**Algorithm S1 Linear Arrangement**' in markdown
     assert '1. Directed graph G=(V,E)' in markdown
-    assert '2. **while** $`G\\neq\\emptyset`$ **do**' in markdown
+    assert '2. **while** G≠∅ **do**' in markdown
     assert '3. $`G\\leftarrow G\\setminus u`$' in markdown
     assert 'Algorithm details should stay with' in markdown
     assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown
-    assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown
     assert 'window.evil' not in markdown
     assert (
@@ -297,6 +296,10 @@ def test_normalize_arxiv_math_for_github_katex():
             display=False,
         )
         == r'f_{0}=806\text{\,}\mathrm{kHz}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(r'P^{*}_{\mathcal{O}}', display=False)
+        == r'P^{\ast }_{\mathcal{O}}'
     )
     assert (
         _normalize_arxiv_math_tex(

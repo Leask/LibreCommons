@@ -2258,6 +2258,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = _normalize_arxiv_brace_delimiters(tex)
     tex = tex.replace('_{_}', r'_{\_}')
     tex = tex.replace('^{_}', r'^{\_}')
+    tex = re.sub(r'(?<![A-Za-z])\*', r'\\ast ', tex)
     tex = tex.replace('<', r'\lt ')
     tex = tex.replace('>', r'\gt ')
     tex = re.sub(r'(?<!\\)\$', '', tex)
@@ -2444,8 +2445,6 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\int',
         r'\left',
         r'\lim',
-        r'\operatorname',
-        r'\operatorname*',
         r'\prod',
         r'\right',
         r'\sqrt',
@@ -2455,8 +2454,12 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     if any(command in tex for command in blocked_commands):
         return None
 
+    tex = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', tex)
+    tex = re.sub(r'\\(?:text|textsf)\{([^{}]+)\}', r'\1', tex)
+
     commands = {
         r'\alpha': 'α',
+        r'\ast': '∗',
         r'\beta': 'β',
         r'\chi': 'χ',
         r'\Delta': 'Δ',
@@ -2475,11 +2478,25 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\lt': '<',
         r'\geq': '≥',
         r'\gt': '>',
+        r'\cdot': '·',
+        r'\dots': '…',
+        r'\ldots': '…',
+        r'\neq': '≠',
+        r'\preceq': '≼',
+        r'\prec': '≺',
+        r'\subseteq': '⊆',
+        r'\setminus': '∖',
+        r'\sqcup': '⊔',
+        r'\cup': '∪',
+        r'\top': 'ᵀ',
+        r'\langle': '⟨',
+        r'\rangle': '⟩',
         r'\mathcal': '',
         r'\mathbb': '',
         r'\mathbf': '',
         r'\mathrm': '',
         r'\mathsf': '',
+        r'\cal': '',
         r'\mu': 'μ',
         r'\nu': 'ν',
         r'\omega': 'ω',
@@ -2538,6 +2555,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     result = result.replace('{', '').replace('}', '')
     result = re.sub(r'\s+', ' ', result).strip()
     result = re.sub(r'\s*([<>=≤≥])\s*', r'\1', result)
+    result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
     if len(result) > 80:
