@@ -2235,6 +2235,7 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
 
 
 def _simplify_arxiv_katex_tex(tex: str) -> str:
+    tex = tex.replace(r'\|', r'\Vert ')
     tex = tex.replace(r'\mathds', r'\mathbb')
     tex = tex.replace(r'\SIUnitSymbolMicro', r'\mu')
     tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
@@ -2265,6 +2266,12 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
         tex,
         r'\norm',
         lambda content: rf'\left\lVert {content} \right\rVert',
+    )
+    tex = re.sub(
+        r'(?<![_^A-Za-z])'
+        r'\{\\(mathbf|mathbb|mathcal|mathrm|mathsf)\{([^{}]+)\}\}',
+        r'\\\1{\2}',
+        tex,
     )
     tex = LATEX_DEFINECOLOR_RE.sub('', tex)
     tex = LATEX_PGFSYS_COLOR_RE.sub('', tex)
@@ -2609,9 +2616,11 @@ def _plain_text_simple_arxiv_math(
         r'\rangle': '⟩',
         r'\lVert': '‖',
         r'\rVert': '‖',
+        r'\Vert': '‖',
         r'\lvert': '|',
         r'\rvert': '|',
         r'\|': '‖',
+        r'\%': '%',
         r'\left': '',
         r'\right': '',
         r'\bigl': '',

@@ -332,7 +332,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r's\leftarrow\textsc{Argsort}(\|u\|_{2})',
             display=False,
         )
-        == r's\leftarrow\mathrm{Argsort}(\|u\|_{2})'
+        == r's\leftarrow\mathrm{Argsort}(\Vert u\Vert _{2})'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -406,7 +406,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'\norm{{\bm{W}}_{\sigma}({\bm{H}})}',
             display=False,
         )
-        == r'\left\lVert {\mathbf{W}}_{\sigma}({\mathbf{H}}) \right\rVert'
+        == r'\left\lVert \mathbf{W}_{\sigma}(\mathbf{H}) \right\rVert'
     )
     mathchoice_coloneqq = (
         r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
@@ -436,6 +436,7 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'4.8\times{10}^{-01}') == '4.8×10^-01'
     assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
     assert _format_arxiv_inline_math(r'\Delta\gt 0') == 'Δ>0'
+    assert _format_arxiv_inline_math(r'\pm 20{\%}') == '± 20%'
     assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
     assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
     assert (
@@ -449,7 +450,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'\sum_{\begin{subarray}{c}i<j\end{subarray}}{\bm{A}}',
             display=False,
         )
-        == r'\sum_{\substack{i\lt j}}{\mathbf{A}}'
+        == r'\sum_{\substack{i\lt j}}\mathbf{A}'
     )
     assert (
         _normalize_arxiv_math_tex(r'x\bmod y', display=False)
