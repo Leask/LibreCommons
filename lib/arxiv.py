@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html as html_lib
 import json
 import logging
 import mimetypes
@@ -12,6 +13,7 @@ import re
 import requests
 import sys
 import tempfile
+import textwrap
 import time
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -19,7 +21,7 @@ from typing import Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, unquote_to_bytes, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from markdownify import markdownify as html_to_markdown
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
@@ -2175,6 +2177,61 @@ def _absolute_arxiv_html_links(root, base_url: str) -> None:
             tag[attr] = urljoin(base_url, value)
 
 
+def _extract_arxiv_math_tex(math_node) -> str:
+    annotation = math_node.find(
+        'annotation',
+        attrs={'encoding': 'application/x-tex'},
+    )
+    tex = annotation.get_text() if annotation else math_node.get('alttext')
+    return textwrap.dedent(html_lib.unescape(str(tex or ''))).strip()
+
+
+def _math_placeholder(index: int) -> str:
+    return f'ARXIVMATHPLACEHOLDER{index:06d}'
+
+
+def _replace_arxiv_math_nodes(root) -> dict[str, str]:
+    replacements = {}
+
+    def register(replacement: str) -> str:
+        placeholder = _math_placeholder(len(replacements))
+        replacements[placeholder] = replacement
+        return placeholder
+
+    for table in root.select('table.ltx_equation'):
+        tex_blocks = [
+            _extract_arxiv_math_tex(math_node)
+            for math_node in table.select('math.ltx_Math')
+        ]
+        tex_blocks = [tex for tex in tex_blocks if tex]
+        if not tex_blocks:
+            continue
+
+        tags = []
+        for tag_node in table.select('.ltx_tag_equation'):
+            tag = tag_node.get_text(' ', strip=True)
+            if tag and tag not in tags:
+                tags.append(tag)
+        tag_text = f'\n\n{" ".join(tags)}' if tags else ''
+        tex = '\n\n'.join(tex_blocks)
+        replacement = f'\n\n$$\n{tex}\n$${tag_text}\n\n'
+        table.replace_with(NavigableString(register(replacement)))
+
+    for math_node in root.select('math.ltx_Math'):
+        tex = _extract_arxiv_math_tex(math_node)
+        if not tex:
+            continue
+        is_display = math_node.get('display') == 'block'
+        if is_display:
+            replacement = f'\n\n$$\n{tex}\n$$\n\n'
+        else:
+            tex = re.sub(r'\s+', ' ', tex)
+            replacement = f'${tex}$'
+        math_node.replace_with(NavigableString(register(replacement)))
+
+    return replacements
+
+
 def _decode_image_data_url(src: str) -> tuple[bytes, str]:
     match = DATA_URL_RE.match(src)
     if not match:
@@ -2280,6 +2337,7 @@ async def pack_arxiv_html_markdown(
     root = _select_arxiv_html_root(soup)
     _clean_arxiv_html_root(root)
     _absolute_arxiv_html_links(root, base_url)
+    math_replacements = _replace_arxiv_math_nodes(root)
 
     bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if cache:
@@ -2294,6 +2352,8 @@ async def pack_arxiv_html_markdown(
         heading_style='ATX',
         bullets='-',
     )
+    for placeholder, replacement in math_replacements.items():
+        markdown = markdown.replace(placeholder, replacement)
     markdown = _clean_markdown_text(markdown)
 
     if cache and document_id:

@@ -45,7 +45,7 @@ def test_build_arxiv_html_url():
 
 @pytest.mark.anyio
 async def test_pack_arxiv_html_markdown_without_cache():
-    html = '''
+    html = r'''
     <html>
       <head><base href="/html/2411.01830v1/"></head>
       <body>
@@ -53,7 +53,37 @@ async def test_pack_arxiv_html_markdown_without_cache():
         <article class="ltx_document">
           <h1>Example Paper</h1>
           <script>window.evil = true;</script>
-          <p>Body text with <a href="#ref">a reference</a>.</p>
+          <p>
+            Body text with <a href="#ref">a reference</a> and
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <mi>B</mi>
+                <annotation encoding="application/x-tex">
+                  B=\langle N,F\rangle
+                </annotation>
+              </semantics>
+            </math>.
+          </p>
+          <table class="ltx_equation ltx_eqn_table">
+            <tbody>
+              <tr>
+                <td>
+                  <math class="ltx_Math" display="block">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        \begin{split}x_i&=f_i(x_j)\\
+                        i&=1,\dots,n\end{split}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td>
+                  <span class="ltx_tag ltx_tag_equation">(1)</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <img src="x1.png" alt="Figure 1">
         </article>
       </body>
@@ -69,6 +99,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert url is None
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
+    assert '$B=\\langle N,F\\rangle$' in markdown
+    assert '$$\n\\begin{split}x_i&=f_i(x_j)' in markdown
+    assert 'i&=1,\\dots,n\\end{split}\n$$' in markdown
+    assert '(1)' in markdown
+    assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown
     assert 'window.evil' not in markdown
     assert (
