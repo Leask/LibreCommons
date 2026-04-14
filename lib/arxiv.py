@@ -2249,8 +2249,27 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = LATEX_VSKIP_RE.sub('', tex)
     tex = _normalize_arxiv_text_math_commands(tex)
     tex = _simplify_arxiv_tex_primitive_layout(tex)
+    tex = _normalize_arxiv_brace_delimiters(tex)
     tex = re.sub(r'(?<!\\)\$', '', tex)
     return re.sub(r'(?<!\\)\\\s*$', '', tex).strip()
+
+
+def _normalize_arxiv_brace_delimiters(tex: str) -> str:
+    tex = tex.replace(r'\left\{', r'\left\lbrace ')
+    tex = tex.replace(r'\left\}', r'\left\rbrace ')
+    tex = tex.replace(r'\right\{', r'\right\lbrace ')
+    tex = tex.replace(r'\right\}', r'\right\rbrace ')
+    tex = re.sub(
+        r'(\\(?:big|Big|bigg|Bigg)[lr]?)\\([{}])',
+        lambda match: (
+            match.group(1)
+            + (r'\lbrace ' if match.group(2) == '{' else r'\rbrace ')
+        ),
+        tex,
+    )
+    tex = tex.replace(r'\{', r'\lbrace ')
+    tex = tex.replace(r'\}', r'\rbrace ')
+    return tex
 
 
 def _replace_arxiv_latex_command_arg(tex: str, command: str, replacer) -> str:

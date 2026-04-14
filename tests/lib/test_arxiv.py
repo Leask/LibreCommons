@@ -222,7 +222,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'H_{t}=l\mathds{1}_{\{t<\xi\}}',
             display=False,
         )
-        == r'H_{t}=l\mathbb{1}_{\{t<\xi\}}'
+        == r'H_{t}=l\mathbb{1}_{\lbrace t<\xi\rbrace }'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -327,6 +327,20 @@ def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(f'|P|{mathchoice_coloneqq}t', display=False)
         == r'|P|\coloneqq t'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\left\{\begin{array}{ll}x=1\end{array}\right.',
+            display=True,
+        )
+        == r'\left\lbrace \begin{array}{ll}x=1\end{array}\right.'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\inf\Big\{t\geq0:x(t)>0\Big\}',
+            display=True,
+        )
+        == r'\inf\Big\lbrace t\geq0:x(t)>0\Big\rbrace'
     )
 
 
