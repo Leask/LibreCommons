@@ -2461,21 +2461,31 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     blocked_commands = {
         r'\begin',
         r'\binom',
-        r'\Big',
-        r'\big',
-        r'\frac',
         r'\int',
-        r'\left',
         r'\lim',
         r'\prod',
-        r'\right',
-        r'\sqrt',
         r'\substack',
         r'\sum',
     }
     if any(command in tex for command in blocked_commands):
         return None
 
+    tex = re.sub(
+        r'\\frac\{([^{}]+)\}\{([^{}]+)\}',
+        lambda match: f'({match.group(1)})/({match.group(2)})',
+        tex,
+    )
+    tex = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', tex)
+    tex = re.sub(
+        r'\\underset\{[^{}]+\}\{\\(?:longrightarrow|to)\}',
+        '→',
+        tex,
+    )
+    tex = re.sub(
+        r'\\overset\{[^{}]+\}\{\\(?:longrightarrow|to)\}',
+        '→',
+        tex,
+    )
     tex = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', tex)
     tex = re.sub(r'\\(?:text|textsf)\{([^{}]+)\}', r'\1', tex)
 
@@ -2492,6 +2502,10 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\gamma': 'γ',
         r'\Gamma': 'Γ',
         r'\hat': '',
+        r'\bar': '',
+        r'\tilde': '',
+        r'\widetilde': '',
+        r'\underline': '',
         r'\in': '∈',
         r'\infty': '∞',
         r'\lambda': 'λ',
@@ -2504,20 +2518,59 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\dots': '…',
         r'\ldots': '…',
         r'\neq': '≠',
+        r'\notin': '∉',
         r'\preceq': '≼',
         r'\prec': '≺',
+        r'\succeq': '≽',
         r'\subseteq': '⊆',
+        r'\subsetneq': '⊊',
         r'\setminus': '∖',
         r'\sqcup': '⊔',
         r'\cup': '∪',
+        r'\cap': '∩',
         r'\top': 'ᵀ',
+        r'\sim': '∼',
+        r'\mid': '|',
+        r'\iff': '⇔',
+        r'\implies': '⇒',
+        r'\hookrightarrow': '↪',
+        r'\leftarrow': '←',
+        r'\rightarrow': '→',
+        r'\leftrightarrow': '↔',
+        r'\longrightarrow': '→',
+        r'\coloneqq': ':=',
+        r'\colon': ':',
+        r'\oplus': '⊕',
+        r'\odot': '⊙',
+        r'\cdots': '⋯',
         r'\langle': '⟨',
         r'\rangle': '⟩',
+        r'\lVert': '‖',
+        r'\rVert': '‖',
+        r'\lvert': '|',
+        r'\rvert': '|',
+        r'\|': '‖',
+        r'\left': '',
+        r'\right': '',
+        r'\bigl': '',
+        r'\bigr': '',
+        r'\Bigl': '',
+        r'\Bigr': '',
+        r'\big': '',
+        r'\Big': '',
         r'\mathcal': '',
         r'\mathbb': '',
         r'\mathbf': '',
         r'\mathrm': '',
         r'\mathsf': '',
+        r'\Pr': 'Pr',
+        r'\max': 'max',
+        r'\sup': 'sup',
+        r'\sin': 'sin',
+        r'\cos': 'cos',
+        r'\exp': 'exp',
+        r'\ln': 'ln',
+        r'\log': 'log',
         r'\cal': '',
         r'\mu': 'μ',
         r'\nu': 'ν',
@@ -2527,10 +2580,12 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\varphi': 'φ',
         r'\Phi': 'Φ',
         r'\pi': 'π',
+        r'\Pi': 'Π',
         r'\pm': '±',
         r'\psi': 'ψ',
         r'\rho': 'ρ',
         r'\sigma': 'σ',
+        r'\Sigma': 'Σ',
         r'\tau': 'τ',
         r'\Theta': 'Θ',
         r'\theta': 'θ',
@@ -2548,6 +2603,8 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     result = tex
     for command in sorted(commands, key=len, reverse=True):
         result = result.replace(command, commands[command])
+    for spacing in (r'\,', r'\;', r'\:', r'\!', r'\quad', r'\qquad'):
+        result = result.replace(spacing, ' ')
 
     unknown_commands = re.findall(r'\\[A-Za-z]+', result)
     if unknown_commands:
@@ -2580,7 +2637,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
-    if len(result) > 80:
+    if len(result) > 160:
         return None
     if re.search(r'[`$\\]', result):
         return None

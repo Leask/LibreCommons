@@ -188,7 +188,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '**Algorithm S1 Linear Arrangement**' in markdown
     assert '1. Directed graph G=(V,E)' in markdown
     assert '2. **while** G≠∅ **do**' in markdown
-    assert '3. $`G\\leftarrow G\\setminus u`$' in markdown
+    assert '3. G← G∖ u' in markdown
     assert 'Algorithm details should stay with' in markdown
     assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown
