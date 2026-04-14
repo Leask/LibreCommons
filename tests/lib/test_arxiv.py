@@ -368,7 +368,8 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'4.8\times{10}^{-01}') == '4.8×10^-01'
     assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
     assert _format_arxiv_inline_math(r'\Delta\gt 0') == 'Δ>0'
-    assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x^2_h'
+    assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
+    assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
     assert (
         _normalize_arxiv_math_tex(
             r'\sum_{\begin{subarray}{c}i<j\end{subarray}}{\bm{A}}',

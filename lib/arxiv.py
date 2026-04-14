@@ -2515,8 +2515,26 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         return None
 
     result = result.replace(r'\_', '_')
-    result = re.sub(r'_\{([^{}]+)\}', r'_\1', result)
-    result = re.sub(r'\^\{([^{}]+)\}', r'^\1', result)
+    result = re.sub(
+        r'_\{([^{}]+)\}',
+        lambda match: _unicode_arxiv_script(match.group(1), subscript=True),
+        result,
+    )
+    result = re.sub(
+        r'\^\{([^{}]+)\}',
+        lambda match: _unicode_arxiv_script(match.group(1), subscript=False),
+        result,
+    )
+    result = re.sub(
+        r'_([A-Za-z0-9+\-=()αβγδλμνρσθ])',
+        lambda match: _unicode_arxiv_script(match.group(1), subscript=True),
+        result,
+    )
+    result = re.sub(
+        r'\^([A-Za-z0-9+\-=()αβγδλμνρσθ])',
+        lambda match: _unicode_arxiv_script(match.group(1), subscript=False),
+        result,
+    )
     result = result.replace('{', '').replace('}', '')
     result = re.sub(r'\s+', ' ', result).strip()
     result = re.sub(r'\s*([<>=≤≥])\s*', r'\1', result)
@@ -2527,6 +2545,94 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     if re.search(r'[`$\\]', result):
         return None
     return result
+
+
+def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
+    subscript_chars = {
+        '0': '₀',
+        '1': '₁',
+        '2': '₂',
+        '3': '₃',
+        '4': '₄',
+        '5': '₅',
+        '6': '₆',
+        '7': '₇',
+        '8': '₈',
+        '9': '₉',
+        '+': '₊',
+        '-': '₋',
+        '=': '₌',
+        '(': '₍',
+        ')': '₎',
+        'a': 'ₐ',
+        'e': 'ₑ',
+        'h': 'ₕ',
+        'i': 'ᵢ',
+        'j': 'ⱼ',
+        'k': 'ₖ',
+        'l': 'ₗ',
+        'm': 'ₘ',
+        'n': 'ₙ',
+        'o': 'ₒ',
+        'p': 'ₚ',
+        'r': 'ᵣ',
+        's': 'ₛ',
+        't': 'ₜ',
+        'u': 'ᵤ',
+        'v': 'ᵥ',
+        'x': 'ₓ',
+        'β': 'ᵦ',
+        'γ': 'ᵧ',
+        'ρ': 'ᵨ',
+        'φ': 'ᵩ',
+    }
+    superscript_chars = {
+        '0': '⁰',
+        '1': '¹',
+        '2': '²',
+        '3': '³',
+        '4': '⁴',
+        '5': '⁵',
+        '6': '⁶',
+        '7': '⁷',
+        '8': '⁸',
+        '9': '⁹',
+        '+': '⁺',
+        '-': '⁻',
+        '=': '⁼',
+        '(': '⁽',
+        ')': '⁾',
+        'a': 'ᵃ',
+        'b': 'ᵇ',
+        'c': 'ᶜ',
+        'd': 'ᵈ',
+        'e': 'ᵉ',
+        'h': 'ʰ',
+        'i': 'ⁱ',
+        'j': 'ʲ',
+        'k': 'ᵏ',
+        'l': 'ˡ',
+        'm': 'ᵐ',
+        'n': 'ⁿ',
+        'o': 'ᵒ',
+        'p': 'ᵖ',
+        'r': 'ʳ',
+        's': 'ˢ',
+        't': 'ᵗ',
+        'u': 'ᵘ',
+        'v': 'ᵛ',
+        'x': 'ˣ',
+        'β': 'ᵝ',
+        'γ': 'ᵞ',
+        'δ': 'ᵟ',
+        'θ': 'ᶿ',
+    }
+    mapping = subscript_chars if subscript else superscript_chars
+    converted = ''.join(mapping.get(char, '') for char in text)
+    if len(converted) == len(text):
+        return converted
+    prefix = '_' if subscript else '^'
+    return f'{prefix}{text}'
 
 
 def _flatten_arxiv_math_environments(tex: str) -> str:
