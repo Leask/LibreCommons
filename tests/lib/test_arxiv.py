@@ -267,6 +267,21 @@ def test_clean_markdown_flattens_single_row_blank_header_table():
     assert 'λ₁,m =x+y' in cleaned
 
 
+def test_clean_markdown_escapes_table_math_fallback_pipes():
+    markdown = (
+        '|  | ValueMatch | '
+        '$`=\\frac{1}{|\\mathcal{K}^{c}|}\\sum_{k}\\delta_{k}`$ |  | (5) |\n'
+        '| --- | --- | --- | --- | --- |\n'
+        '|  | NumericMAE | '
+        '$`=\\frac{1}{|\\mathcal{N}|}\\sum_{k}|v^{gt}_{k}|`$ |  | (6) |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert r'\|' in cleaned
+    assert '| --- | --- | --- | --- | --- |' in cleaned
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(

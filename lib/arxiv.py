@@ -3277,7 +3277,8 @@ def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
     )
     if plain is not None:
         return plain.replace('|', r'\|')
-    return f'`{tex}`'
+    escaped_tex = tex.replace('|', r'\|')
+    return f'`{escaped_tex}`'
 
 
 def _format_arxiv_equation_table_row(
