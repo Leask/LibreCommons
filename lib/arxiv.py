@@ -2250,6 +2250,9 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = _normalize_arxiv_text_math_commands(tex)
     tex = _simplify_arxiv_tex_primitive_layout(tex)
     tex = _normalize_arxiv_brace_delimiters(tex)
+    tex = tex.replace('_{_}', r'_{\_}')
+    tex = tex.replace('<', r'\lt ')
+    tex = tex.replace('>', r'\gt ')
     tex = re.sub(r'(?<!\\)\$', '', tex)
     return re.sub(r'(?<!\\)\\\s*$', '', tex).strip()
 
@@ -2380,7 +2383,48 @@ def _math_placeholder(index: int) -> str:
 def _format_arxiv_inline_math(tex: str) -> str:
     tex = _flatten_arxiv_math_environments(tex)
     tex = re.sub(r'\s+', ' ', tex).strip()
+    plain = _plain_text_arxiv_math(tex)
+    if plain is not None:
+        return plain
     return f'$`{tex}`$' if tex else ''
+
+
+def _plain_text_arxiv_math(tex: str) -> Optional[str]:
+    value = tex.replace(r'\displaystyle', '').strip()
+    if not value:
+        return ''
+
+    simple_symbols = {
+        r'\square': '□',
+        r'{\square}': '□',
+        r'\blacksquare': '■',
+        r'{\blacksquare}': '■',
+        r'\uparrow': '↑',
+        r'\downarrow': '↓',
+        r'\infty': '∞',
+    }
+    if value in simple_symbols:
+        return simple_symbols[value]
+    if value in {'+', '-', '0', '1'}:
+        return value
+    if re.fullmatch(r'[-+]?\d+(?:\.\d+)?', value):
+        return value
+
+    match = re.fullmatch(
+        r'\{?([-+]?\d+(?:\.\d+)?)\}?_\{\\pm\s+([-+]?\d+(?:\.\d+)?)\}',
+        value,
+    )
+    if match:
+        return f'{match.group(1)} ± {match.group(2)}'
+
+    match = re.fullmatch(
+        r'([-+]?\d+(?:\.\d+)?)\\times\{?10\}?\^\{([-+]?\d+)\}',
+        value,
+    )
+    if match:
+        return f'{match.group(1)}×10^{match.group(2)}'
+
+    return None
 
 
 def _flatten_arxiv_math_environments(tex: str) -> str:
@@ -2669,9 +2713,108 @@ async def _cache_arxiv_html_images(
 def _clean_markdown_text(markdown: str) -> str:
     markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
     lines = [line.rstrip() for line in markdown.splitlines()]
+    lines = _convert_arxiv_equation_tables(lines)
     markdown = '\n'.join(lines)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
+
+
+def _convert_arxiv_equation_tables(lines: list[str]) -> list[str]:
+    converted = []
+    index = 0
+
+    while index < len(lines):
+        if index + 2 >= len(lines):
+            converted.append(lines[index])
+            index += 1
+            continue
+
+        header = _split_arxiv_markdown_table_row(lines[index])
+        separator = _split_arxiv_markdown_table_row(lines[index + 1])
+        row = _split_arxiv_markdown_table_row(lines[index + 2])
+        if (
+            header is not None
+            and separator is not None
+            and row is not None
+            and all(not cell.strip() for cell in header)
+            and all(re.fullmatch(r':?-{3,}:?', cell.strip()) for cell in separator)
+        ):
+            equation = _format_arxiv_equation_table_row(lines[index], row)
+            if equation is not None:
+                converted.extend(equation)
+                index += 3
+                continue
+
+        converted.append(lines[index])
+        index += 1
+
+    return converted
+
+
+def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
+    stripped = line.strip()
+    if not stripped.startswith('|') or not stripped.endswith('|'):
+        return None
+
+    body = stripped[1:-1]
+    cells = []
+    current = []
+    in_math = False
+    index = 0
+    while index < len(body):
+        if body.startswith('$`', index):
+            in_math = True
+            current.append('$`')
+            index += 2
+            continue
+        if in_math and body.startswith('`$', index):
+            in_math = False
+            current.append('`$')
+            index += 2
+            continue
+        if body[index] == '|' and not in_math:
+            cells.append(''.join(current))
+            current = []
+        else:
+            current.append(body[index])
+        index += 1
+
+    cells.append(''.join(current))
+    return cells
+
+
+def _format_arxiv_equation_table_row(
+    _header_line: str,
+    cells: list[str],
+) -> Optional[list[str]]:
+    tags = []
+    tex_parts = []
+    for cell in cells:
+        value = cell.strip()
+        if not value:
+            continue
+        if re.fullmatch(r'\([A-Za-z0-9.]+\)', value):
+            tags.append(value)
+            continue
+        match = re.fullmatch(r'\$`([\s\S]+)`\$', value)
+        if match:
+            tex = match.group(1).strip()
+            tex = re.sub(r'^\\displaystyle\s*', '', tex)
+            tex_parts.append(tex)
+            continue
+        return None
+
+    if len(tags) != 1 or not tex_parts:
+        return None
+
+    tex = r'\quad '.join(tex_parts)
+    return [
+        '$$',
+        tex,
+        '$$',
+        '',
+        tags[0],
+    ]
 
 
 async def pack_arxiv_html_markdown(

@@ -3,6 +3,7 @@ import pytest
 from lib.arxiv import (
     ArxivOAIHarvester,
     _clean_markdown_text,
+    _format_arxiv_inline_math,
     _normalize_arxiv_math_tex,
     build_arxiv_html_url,
     build_gcs_url,
@@ -216,13 +217,33 @@ def test_clean_markdown_removes_latexml_table_color_errors():
     assert '| Parameters | FD-ISAC |' in cleaned
 
 
+def test_clean_markdown_converts_equation_tables_to_display_math():
+    markdown = (
+        '|  |  |  |  |\n'
+        '| --- | --- | --- | --- |\n'
+        '| (2.4) |  | $`\\displaystyle x=y+z`$ |  |\n'
+        '\n'
+        '    |  |  |  |\n'
+        '    | --- | --- | --- |\n'
+        '    |  | $`\\displaystyle a=b+c`$ | (2.5) |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '| --- |' not in cleaned
+    assert '$$\nx=y+z\n$$' in cleaned
+    assert '$$\na=b+c\n$$' in cleaned
+    assert '(2.4)' in cleaned
+    assert '(2.5)' in cleaned
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(
             r'H_{t}=l\mathds{1}_{\{t<\xi\}}',
             display=False,
         )
-        == r'H_{t}=l\mathbb{1}_{\lbrace t<\xi\rbrace }'
+        == r'H_{t}=l\mathbb{1}_{\lbrace t\lt \xi\rbrace }'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -340,8 +361,11 @@ def test_normalize_arxiv_math_for_github_katex():
             r'\inf\Big\{t\geq0:x(t)>0\Big\}',
             display=True,
         )
-        == r'\inf\Big\lbrace t\geq0:x(t)>0\Big\rbrace'
+        == r'\inf\Big\lbrace t\geq0:x(t)\gt 0\Big\rbrace'
     )
+    assert _format_arxiv_inline_math(r'{33.126}_{\pm 1.463}') == '33.126 ± 1.463'
+    assert _format_arxiv_inline_math(r'4.8\times{10}^{-01}') == '4.8×10^-01'
+    assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
 
 
 def test_parse_arxiv_raw_supplements():
