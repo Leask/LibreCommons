@@ -2238,6 +2238,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = tex.replace(r'\displaystyle', '')
     tex = _replace_arxiv_latex_command_arg(
         tex,
         r'\operatorname*',
@@ -2466,13 +2467,13 @@ def _plain_text_simple_arxiv_math(
     blocked_commands = {
         r'\begin',
         r'\binom',
-        r'\substack',
     }
     if not allow_large_operators:
         blocked_commands.update({
             r'\int',
             r'\lim',
             r'\prod',
+            r'\substack',
             r'\sum',
         })
     if any(command in tex for command in blocked_commands):
@@ -2559,6 +2560,7 @@ def _plain_text_simple_arxiv_math(
         r'\prime': '′',
         r'\sum': 'Σ',
         r'\prod': 'Π',
+        r'\substack': '',
         r'\limsup': 'limsup',
         r'\lim': 'lim',
         r'\int': '∫',
@@ -3163,11 +3165,24 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
         converted.append(
             re.sub(
                 r'\$`([^`]+)`\$',
-                lambda match: f'`{match.group(1)}`',
+                _format_arxiv_table_math_cell,
                 line,
             )
         )
     return converted
+
+
+def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
+    tex = match.group(1).strip()
+    tex = re.sub(r'^\\displaystyle\s*', '', tex)
+    plain = _plain_text_simple_arxiv_math(
+        tex,
+        allow_large_operators=True,
+        max_length=900,
+    )
+    if plain is not None:
+        return plain.replace('|', r'\|')
+    return f'`{tex}`'
 
 
 def _format_arxiv_equation_table_row(

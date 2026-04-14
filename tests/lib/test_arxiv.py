@@ -214,7 +214,7 @@ def test_clean_markdown_removes_latexml_table_color_errors():
     assert '\\rowcolor' not in cleaned
     assert '| Techniques | Value |' in cleaned
     assert '| Specific NTN Use Case | UAV |' in cleaned
-    assert '| Parameters | `\\mu_{l}` |' in cleaned
+    assert '| Parameters | μₗ |' in cleaned
 
 
 def test_clean_markdown_converts_equation_tables_to_display_math():
@@ -274,7 +274,7 @@ def test_normalize_arxiv_math_for_github_katex():
             '\\displaystyle e\\Coloneqq\\',
             display=False,
         )
-        == r'\displaystyle e\Coloneqq'
+        == r'e\Coloneqq'
     )
     assert (
         _normalize_arxiv_math_tex(
