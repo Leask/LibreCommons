@@ -1139,10 +1139,28 @@ LATEX_SIZE_COMMAND_RE = re.compile(
 )
 LATEX_RAISEBOX_RE = re.compile(r'\\raisebox\{[^{}]*\}\{([^{}]*)\}')
 LATEX_TEXTTT_RE = re.compile(r'\\texttt\{([^{}]*)\}')
+LATEX_TEXTSC_RE = re.compile(r'\\textsc\{([^{}]*)\}')
 LATEX_ARRAY_OPTION_RE = re.compile(
     r'\\begin\{array\}\[[^\]]*\](\{[^{}]*\})'
 )
 LATEX_PENALTY_RE = re.compile(r'\\penalty\s*\d+\s*')
+LATEX_COLOR_RE = re.compile(r'\\color(?:\[[^\]]+\])?\{[^{}]*\}')
+LATEX_DEFINECOLOR_RE = re.compile(
+    r'\\definecolor(?:\[[^\]]+\])?\{[^{}]*\}\{[^{}]*\}\{[^{}]*\}'
+)
+LATEX_PGFSYS_COLOR_RE = re.compile(
+    r'\\pgfsys@color@[A-Za-z]+@(?:stroke|fill)\{[^{}]*\}'
+)
+LATEX_VSKIP_RE = re.compile(
+    r'\\vskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
+)
+LATEX_LX_CREF_RE = re.compile(r'\\lx@cref\{[^{}]*\}\{([^{}]*)\}')
+LATEX_MATHCHOICE_COLONEQQ = (
+    r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
+    r'{\vbox{\hbox{$\textstyle:$}}}'
+    r'{\vbox{\hbox{$\scriptstyle:$}}}'
+    r'{\vbox{\hbox{$\scriptscriptstyle:$}}}{=}}'
+)
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -2201,9 +2219,136 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
     tex = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', tex)
+    tex = LATEX_TEXTSC_RE.sub(r'\\mathrm{\1}', tex)
     tex = LATEX_ARRAY_OPTION_RE.sub(r'\\begin{array}\1', tex)
     tex = LATEX_PENALTY_RE.sub('', tex)
+    tex = _simplify_arxiv_katex_tex(tex)
     return tex.strip()
+
+
+def _simplify_arxiv_katex_tex(tex: str) -> str:
+    tex = tex.replace(r'\mathds', r'\mathbb')
+    tex = tex.replace(r'\SIUnitSymbolMicro', r'\mu')
+    tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
+    tex = tex.replace(r'\text{\times}', r'\times')
+    tex = tex.replace(r'\mathdollar', r'\$')
+    tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
+    tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = LATEX_LX_CREF_RE.sub(r'\\mathrm{\1}', tex)
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\norm',
+        lambda content: rf'\left\lVert {content} \right\rVert',
+    )
+    tex = LATEX_DEFINECOLOR_RE.sub('', tex)
+    tex = LATEX_PGFSYS_COLOR_RE.sub('', tex)
+    tex = LATEX_COLOR_RE.sub('', tex)
+    tex = LATEX_VSKIP_RE.sub('', tex)
+    tex = _normalize_arxiv_text_math_commands(tex)
+    tex = _simplify_arxiv_tex_primitive_layout(tex)
+    tex = re.sub(r'(?<!\\)\$', '', tex)
+    return re.sub(r'(?<!\\)\\\s*$', '', tex).strip()
+
+
+def _replace_arxiv_latex_command_arg(tex: str, command: str, replacer) -> str:
+    marker = f'{command}{{'
+    parts = []
+    index = 0
+
+    while index < len(tex):
+        start = tex.find(marker, index)
+        if start < 0:
+            parts.append(tex[index:])
+            break
+
+        parts.append(tex[index:start])
+        content_start = start + len(marker)
+        depth = 1
+        cursor = content_start
+        while cursor < len(tex) and depth:
+            char = tex[cursor]
+            if char == '{':
+                depth += 1
+            elif char == '}':
+                depth -= 1
+            cursor += 1
+
+        if depth:
+            parts.append(tex[start:])
+            break
+
+        content = tex[content_start:cursor - 1]
+        parts.append(replacer(content))
+        index = cursor
+
+    return ''.join(parts)
+
+
+def _normalize_arxiv_text_math_commands(tex: str) -> str:
+    parts = []
+    index = 0
+
+    while index < len(tex):
+        matches = [
+            (tex.find(marker, index), marker)
+            for marker in (r'\text{', r'\textnormal{')
+        ]
+        matches = [(start, marker) for start, marker in matches if start >= 0]
+        if not matches:
+            parts.append(tex[index:])
+            break
+
+        start, marker = min(matches, key=lambda item: item[0])
+        parts.append(tex[index:start])
+        content_start = start + len(marker)
+        depth = 1
+        cursor = content_start
+        while cursor < len(tex) and depth:
+            char = tex[cursor]
+            if char == '{':
+                depth += 1
+            elif char == '}':
+                depth -= 1
+            cursor += 1
+
+        if depth:
+            parts.append(tex[start:])
+            break
+
+        content = tex[content_start:cursor - 1]
+        spacing_text = {r'\,', r'\:', r'\;', r'\!', r'\ '}
+        command = r'\mathrm' if '\\' in content and content not in spacing_text else r'\text'
+        parts.append(f'{command}{{{content}}}')
+        index = cursor
+
+    return ''.join(parts)
+
+
+def _simplify_arxiv_tex_primitive_layout(tex: str) -> str:
+    if r'\hbox' not in tex and r'\vbox' not in tex:
+        return tex
+
+    fragments = []
+    for match in re.finditer(r'\$([^$]+)\$', tex):
+        fragment = match.group(1)
+        fragment = fragment.replace(r'\displaystyle', '').strip()
+        if fragment and fragment != '~':
+            fragments.append(fragment)
+
+    if not fragments:
+        return tex
+    if len(fragments) == 1:
+        return fragments[0]
+
+    premises = r' \quad '.join(fragments[:-1])
+    conclusion = fragments[-1]
+    return (
+        r'\frac{\begin{array}{c}'
+        f'{premises}'
+        r'\end{array}}{'
+        f'{conclusion}'
+        r'}'
+    )
 
 
 def _math_placeholder(index: int) -> str:
@@ -2223,26 +2368,13 @@ def _flatten_arxiv_math_environments(tex: str) -> str:
     tex = tex.replace(r'\end{aligned}', '')
     tex = re.sub(r'\\\\', r'\\quad ', tex)
     tex = tex.replace('&', '')
+    tex = re.sub(r'\s+', ' ', tex)
     return tex.strip()
 
 
-def _split_arxiv_display_math(tex: str) -> list[str]:
-    match = re.fullmatch(
-        r'\\begin\{(?:split|aligned)\}(.*)\\end\{(?:split|aligned)\}',
-        tex,
-        flags=re.DOTALL,
-    )
-    if not match:
-        return [_flatten_arxiv_math_environments(tex)]
-
-    lines = re.split(r'\\\\', match.group(1))
-    lines = [line.replace('&', '').strip() for line in lines]
-    return [line for line in lines if line]
-
-
 def _format_arxiv_display_math(tex: str) -> str:
-    blocks = [f'$$\n{line}\n$$' for line in _split_arxiv_display_math(tex)]
-    return '\n\n'.join(blocks)
+    tex = _flatten_arxiv_math_environments(tex)
+    return f'$$\n{tex}\n$$'
 
 
 def _format_latexml_text(text: str) -> str:

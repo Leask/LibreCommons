@@ -2,6 +2,7 @@ import pytest
 
 from lib.arxiv import (
     ArxivOAIHarvester,
+    _normalize_arxiv_math_tex,
     build_arxiv_html_url,
     build_gcs_url,
     download_arxiv_pdf,
@@ -175,8 +176,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert 'Body text with' in markdown
     assert '$`B=\\langle N,F\\rangle`$' in markdown
     assert '$`\\mathrm{C}=x+y`$' in markdown
-    assert '$$\nx_i=f_i(x_j)\n$$' in markdown
-    assert '$$\ni=1,\\dots,n\n$$' in markdown
+    assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
     assert '\\begin{split}' not in markdown
@@ -195,6 +195,120 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert (
         '![Figure 1](https://arxiv.org/html/2411.01830v1/x1.png)'
         in markdown
+    )
+
+
+def test_normalize_arxiv_math_for_github_katex():
+    assert (
+        _normalize_arxiv_math_tex(
+            r'H_{t}=l\mathds{1}_{\{t<\xi\}}',
+            display=False,
+        )
+        == r'H_{t}=l\mathbb{1}_{\{t<\xi\}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'{\color[rgb]{0,0,0}'
+            r'\definecolor[named]{pgfstrokecolor}{rgb}{0,0,0}'
+            r'\pgfsys@color@gray@stroke{0}'
+            r'\pgfsys@color@gray@fill{0}\blacksquare}',
+            display=False,
+        )
+        == r'{\blacksquare}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'10\text{\,}\mathrm{\SIUnitSymbolMicro H}',
+            display=False,
+        )
+        == r'10\text{\,}\mathrm{\mu H}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'1\text{\times}{10}^{-04}',
+            display=False,
+        )
+        == r'1\times{10}^{-04}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            '\\displaystyle e\\Coloneqq\\',
+            display=False,
+        )
+        == r'\displaystyle e\Coloneqq'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r's\leftarrow\textsc{Argsort}(\|u\|_{2})',
+            display=False,
+        )
+        == r's\leftarrow\mathrm{Argsort}(\|u\|_{2})'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'20\times\mathdollar 0.01=\mathdollar 0.20',
+            display=False,
+        )
+        == r'20\times\$ 0.01=\$ 0.20'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'f_{0}=$806\text{\,}\mathrm{kHz}$',
+            display=False,
+        )
+        == r'f_{0}=806\text{\,}\mathrm{kHz}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\frac{1}{n}\Tr(A)',
+            display=False,
+        )
+        == r'\frac{1}{n}\operatorname{Tr}(A)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\text{if \alpha is a cactus of 2-cycles}',
+            display=False,
+        )
+        == r'\mathrm{if \alpha is a cactus of 2-cycles}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\text{otherwise}',
+            display=False,
+        )
+        == r'\text{otherwise}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\textnormal{if GCC(\alpha) is a tree}',
+            display=False,
+        )
+        == r'\mathrm{if GCC(\alpha) is a tree}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\lx@cref{creftypecap~refnum}{def:open-cactus}',
+            display=False,
+        )
+        == r'\mathrm{def:open-cactus}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\norm{{\bm{W}}_{\sigma}({\bm{H}})}',
+            display=False,
+        )
+        == r'\left\lVert {\bm{W}}_{\sigma}({\bm{H}}) \right\rVert'
+    )
+    mathchoice_coloneqq = (
+        r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
+        r'{\vbox{\hbox{$\textstyle:$}}}'
+        r'{\vbox{\hbox{$\scriptstyle:$}}}'
+        r'{\vbox{\hbox{$\scriptscriptstyle:$}}}{=}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(f'|P|{mathchoice_coloneqq}t', display=False)
+        == r'|P|\coloneqq t'
     )
 
 
