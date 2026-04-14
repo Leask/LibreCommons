@@ -2460,17 +2460,21 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
 def _plain_text_simple_arxiv_math(
     tex: str,
     *,
+    allow_large_operators: bool = False,
     max_length: int = 220,
 ) -> Optional[str]:
     blocked_commands = {
         r'\begin',
         r'\binom',
-        r'\int',
-        r'\lim',
-        r'\prod',
         r'\substack',
-        r'\sum',
     }
+    if not allow_large_operators:
+        blocked_commands.update({
+            r'\int',
+            r'\lim',
+            r'\prod',
+            r'\sum',
+        })
     if any(command in tex for command in blocked_commands):
         return None
 
@@ -2553,6 +2557,13 @@ def _plain_text_simple_arxiv_math(
         r'\odot': '⊙',
         r'\cdots': '⋯',
         r'\prime': '′',
+        r'\sum': 'Σ',
+        r'\prod': 'Π',
+        r'\limsup': 'limsup',
+        r'\lim': 'lim',
+        r'\int': '∫',
+        r'\underbrace': '',
+        r'\overbrace': '',
         r'\langle': '⟨',
         r'\rangle': '⟩',
         r'\lVert': '‖',
@@ -3057,15 +3068,20 @@ def _demote_dense_display_math(markdown: str) -> str:
     inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = inline_count + display_count
+    renderer_target = 120
     if renderer_count <= 180:
         return markdown
 
     def replace_display(match: re.Match[str]) -> str:
         nonlocal renderer_count
-        if renderer_count <= 180:
+        if renderer_count <= renderer_target:
             return match.group(0)
         tex = match.group(1).strip()
-        plain = _plain_text_simple_arxiv_math(tex, max_length=420)
+        plain = _plain_text_simple_arxiv_math(
+            tex,
+            allow_large_operators=True,
+            max_length=900,
+        )
         if plain is None:
             return match.group(0)
         renderer_count -= 1
