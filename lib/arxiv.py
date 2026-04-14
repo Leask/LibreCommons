@@ -1154,6 +1154,9 @@ LATEX_PGFSYS_COLOR_RE = re.compile(
 LATEX_TABLE_COLOR_MARKDOWN_RE = re.compile(
     r'\\(?:columncolor|rowcolor)(?:\{[^{}\n]*\}|[a-z][a-z0-9_.!:-]*)?\s*'
 )
+ARXIV_INLINE_MATH_RENDER_LIMIT = 180
+ARXIV_INLINE_MATH_CAP_MIN_DISPLAY = 50
+ARXIV_INLINE_MATH_CAP_MIN_TOTAL = 1000
 LATEX_VSKIP_RE = re.compile(
     r'\\vskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
 )
@@ -2738,6 +2741,7 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _convert_arxiv_equation_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
+    markdown = _cap_arxiv_dense_inline_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
 
@@ -2820,6 +2824,29 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
             )
         )
     return converted
+
+
+def _cap_arxiv_dense_inline_math(markdown: str) -> str:
+    inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
+    display_count = len(re.findall(r'\$\$\n[\s\S]*?\n\$\$', markdown))
+    if (
+        display_count < ARXIV_INLINE_MATH_CAP_MIN_DISPLAY
+        and inline_count + display_count < ARXIV_INLINE_MATH_CAP_MIN_TOTAL
+    ):
+        return markdown
+
+    seen = 0
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        if seen <= ARXIV_INLINE_MATH_RENDER_LIMIT:
+            return match.group(0)
+        return f'`{match.group(1)}`'
+
+    # GitHub batches math-renderer requests. Dense arXiv pages can make one
+    # failed batch mark many later valid formulas as "Unable to render".
+    return re.sub(r'\$`([^`]+)`\$', replace, markdown)
 
 
 def _format_arxiv_equation_table_row(

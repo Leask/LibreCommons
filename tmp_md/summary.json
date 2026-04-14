@@ -4,7 +4,7 @@
   "tested_count": 20,
   "success_count": 20,
   "failed_count": 0,
-  "elapsed_seconds": 11.3,
+  "elapsed_seconds": 11.24,
   "list_urls": [
     "https://arxiv.org/list/cs/recent?skip=0&show=100",
     "https://arxiv.org/list/math/recent?skip=0&show=100",
@@ -37,7 +37,7 @@
     {
       "paper_id": "2604.09342",
       "ok": true,
-      "markdown_length": 80174,
+      "markdown_length": 79706,
       "image_refs": 6,
       "path": "tmp_md/03_2604.09342.md",
       "error": null,
@@ -154,7 +154,7 @@
     {
       "paper_id": "2604.10320",
       "ok": true,
-      "markdown_length": 78987,
+      "markdown_length": 78903,
       "image_refs": 4,
       "path": "tmp_md/16_2604.10320.md",
       "error": null,
@@ -163,7 +163,7 @@
     {
       "paper_id": "2604.11729",
       "ok": true,
-      "markdown_length": 465176,
+      "markdown_length": 459924,
       "image_refs": 12,
       "path": "tmp_md/17_2604.11729.md",
       "error": null,
@@ -181,7 +181,7 @@
     {
       "paper_id": "2604.11443",
       "ok": true,
-      "markdown_length": 54330,
+      "markdown_length": 53762,
       "image_refs": 2,
       "path": "tmp_md/19_2604.11443.md",
       "error": null,

@@ -2,6 +2,7 @@ import pytest
 
 from lib.arxiv import (
     ArxivOAIHarvester,
+    _cap_arxiv_dense_inline_math,
     _clean_markdown_text,
     _format_arxiv_display_math,
     _format_arxiv_inline_math,
@@ -236,6 +237,19 @@ def test_clean_markdown_converts_equation_tables_to_display_math():
     assert '$$\na=b+c\n$$' in cleaned
     assert '(2.4)' in cleaned
     assert '(2.5)' in cleaned
+
+
+def test_cap_dense_inline_math_keeps_display_math():
+    markdown = '\n'.join(
+        [f'$`x_{index}`$' for index in range(360)]
+        + ['$$\ny=z\n$$' for _ in range(51)]
+    )
+
+    cleaned = _cap_arxiv_dense_inline_math(markdown)
+
+    assert cleaned.count('$`') == 180
+    assert '`x_181`' in cleaned
+    assert cleaned.count('$$\ny=z\n$$') == 51
 
 
 def test_normalize_arxiv_math_for_github_katex():
