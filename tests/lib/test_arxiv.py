@@ -306,7 +306,21 @@ def test_normalize_arxiv_math_for_github_katex():
             r'\frac{1}{n}\Tr(A)',
             display=False,
         )
-        == r'\frac{1}{n}\operatorname{Tr}(A)'
+        == r'\frac{1}{n}\mathrm{Tr}(A)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\operatorname*{\mathbb{E}}_{\mathbf{A}}X',
+            display=False,
+        )
+        == r'\mathbb{E}_{\mathbf{A}}X'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\operatorname{sign}(x)',
+            display=False,
+        )
+        == r'\mathrm{sign}(x)'
     )
     assert (
         _normalize_arxiv_math_tex(

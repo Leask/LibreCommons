@@ -2238,6 +2238,16 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\operatorname*',
+        _format_arxiv_operatorname,
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\operatorname',
+        _format_arxiv_operatorname,
+    )
     tex = re.sub(
         r'\\begin\{subarray\}\{[clr]\}([\s\S]*?)\\end\{subarray\}',
         lambda match: rf'\substack{{{match.group(1).strip()}}}',
@@ -2281,6 +2291,18 @@ def _normalize_arxiv_brace_delimiters(tex: str) -> str:
     tex = tex.replace(r'\{', r'\lbrace ')
     tex = tex.replace(r'\}', r'\rbrace ')
     return tex
+
+
+def _format_arxiv_operatorname(content: str) -> str:
+    content = content.strip()
+    if re.fullmatch(
+        r'\\(?:mathbb|mathcal|mathbf|mathrm|mathsf)\{[^{}]+\}',
+        content,
+    ):
+        return content
+    if re.fullmatch(r'[A-Za-z][A-Za-z0-9 ]*', content):
+        return rf'\mathrm{{{content}}}'
+    return content
 
 
 def _replace_arxiv_latex_command_arg(tex: str, command: str, replacer) -> str:
