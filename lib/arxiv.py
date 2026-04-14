@@ -2925,6 +2925,56 @@ def _replace_arxiv_algorithm_figures(root, register) -> None:
         listing.replace_with(NavigableString(register(replacement)))
 
 
+def _format_arxiv_latexml_equation_table(table) -> Optional[str]:
+    rows = []
+    tags = []
+    for tag_node in table.select('.ltx_tag_equation'):
+        tag = tag_node.get_text(' ', strip=True)
+        if tag and tag not in tags:
+            tags.append(tag)
+
+    for row_node in table.find_all('tr'):
+        cells = []
+        for cell_node in row_node.find_all(['td', 'th'], recursive=False):
+            if cell_node.select_one('.ltx_tag_equation'):
+                continue
+
+            cell_text = cell_node.get_text(' ', strip=True)
+            if not cell_text or cell_text.startswith('('):
+                continue
+
+            tex_parts = [
+                _flatten_arxiv_math_environments(
+                    _normalize_arxiv_math_tex(
+                        _extract_arxiv_math_tex(math_node),
+                        display=True,
+                    )
+                )
+                for math_node in cell_node.select('math')
+            ]
+            tex_parts = [tex for tex in tex_parts if tex]
+            if tex_parts:
+                cells.append(r'\quad '.join(tex_parts))
+
+        if cells:
+            rows.append(cells)
+
+    if not rows:
+        return None
+
+    if len(rows) == 1 and len(rows[0]) == 1:
+        body = rows[0][0]
+    else:
+        body = '\n'.join(
+            ' & '.join(row) + (r'\\' if index < len(rows) - 1 else '')
+            for index, row in enumerate(rows)
+        )
+        body = f'\\begin{{aligned}}\n{body}\n\\end{{aligned}}'
+
+    tag_text = f'\n\n{" ".join(tags)}' if tags else ''
+    return f'\n\n$$\n{body}\n$${tag_text}\n\n'
+
+
 def _replace_arxiv_math_nodes(root) -> dict[str, str]:
     replacements = {}
 
@@ -2936,28 +2986,9 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
     _replace_arxiv_algorithm_figures(root, register)
 
     for table in root.select('table.ltx_equation, table.ltx_equationgroup'):
-        tex_blocks = [
-            _normalize_arxiv_math_tex(
-                _extract_arxiv_math_tex(math_node),
-                display=True,
-            )
-            for math_node in table.select('math')
-        ]
-        tex_blocks = [tex for tex in tex_blocks if tex]
-        if not tex_blocks:
+        replacement = _format_arxiv_latexml_equation_table(table)
+        if replacement is None:
             continue
-
-        tags = []
-        for tag_node in table.select('.ltx_tag_equation'):
-            tag = tag_node.get_text(' ', strip=True)
-            if tag and tag not in tags:
-                tags.append(tag)
-        tag_text = f'\n\n{" ".join(tags)}' if tags else ''
-        tex = '\n\n'.join(
-            _format_arxiv_display_math(tex_block)
-            for tex_block in tex_blocks
-        )
-        replacement = f'\n\n{tex}{tag_text}\n\n'
         table.replace_with(NavigableString(register(replacement)))
 
     for math_node in root.select('math'):
