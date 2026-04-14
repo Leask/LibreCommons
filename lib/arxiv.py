@@ -1133,6 +1133,11 @@ DATA_URL_RE = re.compile(
     r'^data:(?P<mime>[^;,]+)?(?P<encoding>;base64)?,(?P<data>.*)$',
     re.IGNORECASE | re.DOTALL,
 )
+LATEX_SIZE_COMMAND_RE = re.compile(
+    r'\\(?:tiny|scriptsize|footnotesize|small|normalsize|'
+    r'large|Large|LARGE|huge|Huge)(?![A-Za-z])\s*'
+)
+LATEX_RAISEBOX_RE = re.compile(r'\\raisebox\{[^{}]*\}\{([^{}]*)\}')
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -2186,6 +2191,16 @@ def _extract_arxiv_math_tex(math_node) -> str:
     return textwrap.dedent(html_lib.unescape(str(tex or ''))).strip()
 
 
+def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
+    tex = textwrap.dedent(tex).strip()
+    tex = tex.replace('\xa0', ' ')
+    tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
+    if display:
+        tex = tex.replace(r'\begin{split}', r'\begin{aligned}')
+        tex = tex.replace(r'\end{split}', r'\end{aligned}')
+    return tex.strip()
+
+
 def _math_placeholder(index: int) -> str:
     return f'ARXIVMATHPLACEHOLDER{index:06d}'
 
@@ -2200,8 +2215,11 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
 
     for table in root.select('table.ltx_equation'):
         tex_blocks = [
-            _extract_arxiv_math_tex(math_node)
-            for math_node in table.select('math.ltx_Math')
+            _normalize_arxiv_math_tex(
+                _extract_arxiv_math_tex(math_node),
+                display=True,
+            )
+            for math_node in table.select('math')
         ]
         tex_blocks = [tex for tex in tex_blocks if tex]
         if not tex_blocks:
@@ -2217,11 +2235,14 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         replacement = f'\n\n$$\n{tex}\n$${tag_text}\n\n'
         table.replace_with(NavigableString(register(replacement)))
 
-    for math_node in root.select('math.ltx_Math'):
-        tex = _extract_arxiv_math_tex(math_node)
+    for math_node in root.select('math'):
+        is_display = math_node.get('display') == 'block'
+        tex = _normalize_arxiv_math_tex(
+            _extract_arxiv_math_tex(math_node),
+            display=is_display,
+        )
         if not tex:
             continue
-        is_display = math_node.get('display') == 'block'
         if is_display:
             replacement = f'\n\n$$\n{tex}\n$$\n\n'
         else:
@@ -2354,6 +2375,10 @@ async def pack_arxiv_html_markdown(
     )
     for placeholder, replacement in math_replacements.items():
         markdown = markdown.replace(placeholder, replacement)
+    markdown = LATEX_SIZE_COMMAND_RE.sub('', markdown)
+    markdown = LATEX_RAISEBOX_RE.sub(r'\1', markdown)
+    markdown = markdown.replace(r'\begin{split}', r'\begin{aligned}')
+    markdown = markdown.replace(r'\end{split}', r'\end{aligned}')
     markdown = _clean_markdown_text(markdown)
 
     if cache and document_id:

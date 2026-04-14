@@ -68,22 +68,33 @@ async def test_pack_arxiv_html_markdown_without_cache():
             <tbody>
               <tr>
                 <td>
-                  <math class="ltx_Math" display="block">
-                    <semantics>
-                      <mrow></mrow>
-                      <annotation encoding="application/x-tex">
-                        \begin{split}x_i&=f_i(x_j)\\
-                        i&=1,\dots,n\end{split}
-                      </annotation>
-                    </semantics>
-                  </math>
+                      <math class="ltx_Math" display="block">
+                        <semantics>
+                          <mrow></mrow>
+                          <annotation encoding="application/x-tex">
+                            \small\begin{split}x_i&=f_i(x_j)\\
+                            i&=1,\dots,n\end{split}
+                          </annotation>
+                        </semantics>
+                      </math>
                 </td>
                 <td>
                   <span class="ltx_tag ltx_tag_equation">(1)</span>
                 </td>
               </tr>
             </tbody>
-          </table>
+              </table>
+          <p>
+            Unsupported math class:
+            <math class="ltx_math_unparsed" display="inline">
+              <semantics>
+                <mi>C</mi>
+                <annotation encoding="application/x-tex">
+                  \scriptsize C=x+y
+                </annotation>
+              </semantics>
+            </math>.
+          </p>
           <img src="x1.png" alt="Figure 1">
         </article>
       </body>
@@ -100,8 +111,12 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert '$B=\\langle N,F\\rangle$' in markdown
-    assert '$$\n\\begin{split}x_i&=f_i(x_j)' in markdown
-    assert 'i&=1,\\dots,n\\end{split}\n$$' in markdown
+    assert '$C=x+y$' in markdown
+    assert '$$\n\\begin{aligned}x_i&=f_i(x_j)' in markdown
+    assert 'i&=1,\\dots,n\\end{aligned}\n$$' in markdown
+    assert '\\small' not in markdown
+    assert '\\scriptsize' not in markdown
+    assert '\\begin{split}' not in markdown
     assert '(1)' in markdown
     assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown
