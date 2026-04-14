@@ -2457,7 +2457,11 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     return _plain_text_simple_arxiv_math(value)
 
 
-def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
+def _plain_text_simple_arxiv_math(
+    tex: str,
+    *,
+    max_length: int = 220,
+) -> Optional[str]:
     blocked_commands = {
         r'\begin',
         r'\binom',
@@ -2645,7 +2649,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
-    if len(result) > 220:
+    if len(result) > max_length:
         return None
     if re.search(r'[`$\\]', result):
         return None
@@ -3044,8 +3048,30 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _convert_arxiv_equation_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
+    markdown = _demote_dense_display_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
+
+
+def _demote_dense_display_math(markdown: str) -> str:
+    inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
+    display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
+    renderer_count = inline_count + display_count
+    if renderer_count <= 180:
+        return markdown
+
+    def replace_display(match: re.Match[str]) -> str:
+        nonlocal renderer_count
+        if renderer_count <= 180:
+            return match.group(0)
+        tex = match.group(1).strip()
+        plain = _plain_text_simple_arxiv_math(tex, max_length=420)
+        if plain is None:
+            return match.group(0)
+        renderer_count -= 1
+        return f'\n\n{plain}\n\n'
+
+    return re.sub(r'\$\$\n?([\s\S]*?)\n?\$\$', replace_display, markdown)
 
 
 def _convert_arxiv_equation_tables(lines: list[str]) -> list[str]:
