@@ -1,6 +1,6 @@
 import pytest
 
-from lib.arxiv import build_gcs_url, download_arxiv_pdf
+from lib.arxiv import ArxivOAIHarvester, build_gcs_url, download_arxiv_pdf
 
 
 @pytest.fixture
@@ -20,6 +20,38 @@ def test_build_gcs_url():
         old_style
         == 'https://storage.googleapis.com/arxiv-dataset/arxiv/astro-ph/pdf/9901/9901001v1.pdf'
     )
+
+
+def test_parse_arxiv_raw_supplements():
+    xml = '''
+    <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+      <ListRecords>
+        <record>
+          <header>
+            <identifier>oai:arXiv.org:2411.01830</identifier>
+          </header>
+          <metadata>
+            <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/">
+              <id>2411.01830</id>
+              <submitter>Hao Wu</submitter>
+              <version version="v1">
+                <date>Mon, 04 Nov 2024 06:04:07 GMT</date>
+              </version>
+              <version version="v2">
+                <date>Tue, 05 Nov 2024 06:04:07 GMT</date>
+              </version>
+            </arXivRaw>
+          </metadata>
+        </record>
+        <resumptionToken>next-page</resumptionToken>
+      </ListRecords>
+    </OAI-PMH>
+    '''
+    supplements, token = ArxivOAIHarvester().parse_raw_oai_response(xml)
+
+    assert token == 'next-page'
+    assert supplements['2411.01830'].submitter == 'Hao Wu'
+    assert supplements['2411.01830'].version == 2
 
 
 @pytest.mark.anyio

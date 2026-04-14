@@ -1,5 +1,6 @@
 import asyncio
 
+from hamster.postprocess import _build_paper_vector_parts
 from hamster.preprocess import DatasetConfig, PreprocessWorker
 
 
@@ -7,12 +8,15 @@ def test_preprocess_worker_marks_success_and_failure():
     executed = []
 
     async def fake_query(sql, params):
-        assert 'WHERE stage = 0' in sql
+        assert 'WHERE stage IN (0, 1)' in sql
         assert params == (100,)
-        return [{'id': 1}, {'id': 2}]
+        return [{'id': 1, 'stage': 1}, {'id': 2, 'stage': 0}]
 
     async def fake_execute(sql, params):
         executed.append((sql, params))
+        if 'RETURNING' in sql and 'SET stage = 2' in sql:
+            return [{'id': params[0]}]
+        return []
 
     async def fake_process(document_id):
         if document_id.endswith(':2'):
@@ -22,7 +26,7 @@ def test_preprocess_worker_marks_success_and_failure():
     worker = PreprocessWorker(
         DatasetConfig(
             name='arxiv',
-            table_name='ts_arxiv',
+            table_name='arxiv',
             pk_field='id',
             id_prefix='arxiv:id',
         ),
@@ -40,8 +44,16 @@ def test_preprocess_worker_marks_success_and_failure():
         'active': True,
     }
     assert executed == [
-        ('UPDATE ts_arxiv SET stage = 1 WHERE id = %s', (1,)),
-        ('UPDATE ts_arxiv SET stage = -1 WHERE id = %s', (2,)),
+        (
+            'UPDATE arxiv SET stage = 2 WHERE id = %s AND stage >= 1 '
+            'AND vector IS NOT NULL RETURNING id',
+            (1,),
+        ),
+        (
+            'UPDATE arxiv SET stage = -1 WHERE id = %s AND stage = 0 '
+            'RETURNING id',
+            (2,),
+        ),
     ]
 
 
@@ -97,7 +109,7 @@ def test_preprocess_worker_sleeps_between_documents_only():
     worker = PreprocessWorker(
         DatasetConfig(
             name='arxiv',
-            table_name='ts_arxiv',
+            table_name='arxiv',
             pk_field='id',
             id_prefix='arxiv:id',
         ),
@@ -114,3 +126,25 @@ def test_preprocess_worker_sleeps_between_documents_only():
         asyncio.sleep = original_sleep
 
     assert sleep_calls == [3]
+
+
+def test_build_paper_vector_parts_uses_title_abstract_intro_order():
+    assert _build_paper_vector_parts(
+        title='Title text',
+        abstract='Abstract text',
+        introduction='Introduction text',
+    ) == [
+        'Title\nTitle text',
+        'Abstract\nAbstract text',
+        'Introduction\nIntroduction text',
+    ]
+
+
+def test_build_paper_vector_parts_filters_empty_items():
+    assert _build_paper_vector_parts(
+        title='',
+        abstract='Abstract text',
+        introduction='',
+    ) == [
+        'Abstract\nAbstract text',
+    ]

@@ -1,7 +1,18 @@
 import logging
 
+from lib.stage import (
+    DOCUMENT_STAGE_EMBEDDED,
+    DOCUMENT_STAGE_FETCHED,
+    DOCUMENT_STAGE_PARSED,
+)
+
 
 logger = logging.getLogger(__name__)
+
+_STAGE_TARGETS = {
+    'arxiv': ('arxiv', 'id'),
+    'pubmed': ('pubmed.ts_pubmed_articles', 'article_id'),
+}
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -10,6 +21,75 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
     if end:
         message = f'{message}{end}'
     logger.info(message)
+
+
+def _build_paper_vector_parts(
+    title: str = '',
+    abstract: str = '',
+    introduction: str = '',
+) -> list[str]:
+    return [
+        f'{label}\n{text}'
+        for label, text in (
+            ('Title', title),
+            ('Abstract', abstract),
+            ('Introduction', introduction),
+        )
+        if text
+    ]
+
+
+async def _mark_document_parsed(
+    source: str,
+    doc_pk: int | str,
+    execute_fn,
+    *,
+    dry_run: bool = False,
+) -> None:
+    table_name, pk_field = _STAGE_TARGETS[source]
+    sql = (
+        f'UPDATE {table_name} '
+        f'SET stage = GREATEST(stage, {DOCUMENT_STAGE_PARSED}) '
+        f'WHERE {pk_field} = %s '
+        f'AND stage >= {DOCUMENT_STAGE_FETCHED} '
+        f'RETURNING stage'
+    )
+    if dry_run:
+        print(f'  SQL Mark Parsed: {sql} params={(doc_pk,)}')
+        return
+    rows = await execute_fn(sql, (doc_pk,))
+    if not rows:
+        raise RuntimeError(
+            f'{source}:{doc_pk} cannot transition to '
+            f'stage {DOCUMENT_STAGE_PARSED}'
+        )
+
+
+async def _mark_document_embedded(
+    source: str,
+    doc_pk: int | str,
+    execute_fn,
+    *,
+    dry_run: bool = False,
+) -> None:
+    table_name, pk_field = _STAGE_TARGETS[source]
+    sql = (
+        f'UPDATE {table_name} '
+        f'SET stage = {DOCUMENT_STAGE_EMBEDDED} '
+        f'WHERE {pk_field} = %s '
+        f'AND stage >= {DOCUMENT_STAGE_PARSED} '
+        f'AND vector IS NOT NULL '
+        f'RETURNING stage'
+    )
+    if dry_run:
+        print(f'  SQL Mark Embedded: {sql} params={(doc_pk,)}')
+        return
+    rows = await execute_fn(sql, (doc_pk,))
+    if not rows:
+        raise RuntimeError(
+            f'{source}:{doc_pk} cannot transition to '
+            f'stage {DOCUMENT_STAGE_EMBEDDED}: vector is required'
+        )
 
 
 async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
@@ -63,20 +143,37 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     print(f"Extracted sections for {document_id}: intro={len(introduction)}, methods={len(methods)}, results={len(results)}, discussion={len(discussion)}, conc={len(conclusion)}")
     # print(f"DEBUG: paper_info abstract: {bool(paper_info.get('abstract'))}, length: {len(paper_info.get('abstract', '') or '')}")
     # print(f"DEBUG: extracted abstract section: {bool(sections.get('abstract'))}, length: {len(sections.get('abstract') or '')}")
-
     paper_vector = None
+    title = paper_info.get('title', '') or ""
+    abstract = paper_info.get('abstract', '') or abstract_new or ""
+    vector_parts = _build_paper_vector_parts(
+        title=title,
+        abstract=abstract,
+        introduction=introduction,
+    )
+    vector_text = trim_tokens(
+        '\n'.join(vector_parts),
+        limit=TEI_TOKEN_LIMIT,
+    ) if vector_parts else ''
+
     if source == 'arxiv':
-        # Prepare texts for encoding
-        abstract = paper_info.get('abstract', '') or abstract_new or ""
-        vector_parts = []
-        if abstract:
-            vector_parts.append(f'Abstract\n{abstract}')
-        if introduction:
-            vector_parts.append(f'Introduction\n{introduction}')
-        vector_text = trim_tokens(
-            '\n\n'.join(vector_parts),
-            limit=TEI_TOKEN_LIMIT,
-        )
+        sql_upsert_intro = """
+            UPDATE arxiv
+            SET introduction = COALESCE(NULLIF(%s, ''), introduction)
+            WHERE id = %s
+        """
+        if dry_run:
+            print(f"[DRY RUN] Plan for {document_id}:")
+            print(f"  SQL Main Intro: {sql_upsert_intro.strip()}")
+            await _mark_document_parsed(
+                source,
+                doc_pk,
+                execute,
+                dry_run=True,
+            )
+        else:
+            await execute(sql_upsert_intro, (introduction, doc_pk))
+            await _mark_document_parsed(source, doc_pk, execute)
 
         if vector_text:
             paper_vector = await text_encode(vector_text)
@@ -86,82 +183,39 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                     f"{document_id}"
                 )
 
-        # Batch write to DB (ArXiv)
-        # 1. Main table paper vector + introduction text
-        sql_upsert_main = """
-            UPDATE ts_arxiv
-            SET introduction = COALESCE(NULLIF(%s, ''), introduction),
-                vector = %s
-            WHERE id = %s
-        """
-
-        # 2. Sections
-        # Schema: id, introduction_text
-        sql_upsert_sections = """
-            INSERT INTO ts_arxiv_sections (id, introduction_text)
-            VALUES (%s, %s)
-            ON CONFLICT (id) DO UPDATE SET
-                introduction_text = EXCLUDED.introduction_text
-        """
-
-        if dry_run:
-            print(f"[DRY RUN] Plan for {document_id}:")
+        if paper_vector:
+            sql_upsert_vector = """
+                UPDATE arxiv
+                SET vector = %s
+                WHERE id = %s
+            """
+            if dry_run:
+                vector_source = '+'.join(
+                    part.split('\n', 1)[0].lower() for part in vector_parts
+                )
+                print(
+                    f"  SQL Main Vector: "
+                    f"{sql_upsert_vector.strip()} "
+                    f"vector len={len(paper_vector)} source={vector_source}"
+                )
+                await _mark_document_embedded(
+                    source,
+                    doc_pk,
+                    execute,
+                    dry_run=True,
+                )
+            else:
+                await execute(sql_upsert_vector, (paper_vector, doc_pk))
+                await _mark_document_embedded(source, doc_pk, execute)
+                print(f"Upserted paper vector for {document_id}")
+        elif dry_run:
             print(
-                f"  SQL Main Vector: {sql_upsert_main.strip()} "
-                f"vector len={len(paper_vector) if paper_vector else 0}"
+                f"  SQL Main Vector: skipped; no vector text for "
+                f"{document_id}"
             )
-            print(f"  SQL Sections: {sql_upsert_sections.strip()} params len={(len(introduction),)}")
-        else:
-            await execute(sql_upsert_main, (introduction, paper_vector, doc_pk))
-            await execute(sql_upsert_sections, (doc_pk, introduction))
-            print(f"Upserted paper vector for {document_id}")
 
     elif source == 'pubmed':
         # PubMed processing
-        # Preferred abstract from metadata, fallback to extracted
-        abstract = paper_info.get('abstract', '') or abstract_new or ""
-        vector_parts = []
-        if abstract:
-            vector_parts.append(f'Abstract\n{abstract}')
-        if introduction:
-            vector_parts.append(f'Introduction\n{introduction}')
-        vector_text = trim_tokens(
-            '\n\n'.join(vector_parts),
-            limit=TEI_TOKEN_LIMIT,
-        )
-        if vector_text:
-            paper_vector = await text_encode(
-                vector_text
-            )
-            if not paper_vector:
-                print(
-                    f"Warning: Empty embedding returned for paper vector "
-                    f"of {document_id}"
-                )
-
-        if paper_vector:
-            sql_upsert_main_vector = """
-                UPDATE pubmed.ts_pubmed_articles
-                SET vector = %s
-                WHERE article_id = %s
-            """
-
-            if dry_run:
-                if abstract and introduction:
-                    vector_source = 'abstract+introduction'
-                elif abstract:
-                    vector_source = 'abstract'
-                else:
-                    vector_source = 'introduction'
-                print(
-                    f"  SQL Main Vector: "
-                    f"{sql_upsert_main_vector.strip()} "
-                    f"vector len={len(paper_vector)} source={vector_source}"
-                )
-            else:
-                await execute(sql_upsert_main_vector, (paper_vector, doc_pk))
-                print(f"Upserted paper vector for {document_id}")
-
         # 5. Body Sections Text (ts_pubmed_article_body_sections)
         # Schema: section_id (auto), article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin, created_at
         sections_data = [
@@ -237,5 +291,49 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 else:
                     await execute(sql_intro, (doc_pk, introduction))
                     print(f"Upserted introduction for {document_id}")
+
+        await _mark_document_parsed(source, doc_pk, execute, dry_run=dry_run)
+
+        if vector_text:
+            paper_vector = await text_encode(
+                vector_text
+            )
+            if not paper_vector:
+                print(
+                    f"Warning: Empty embedding returned for paper vector "
+                    f"of {document_id}"
+                )
+
+        if paper_vector:
+            sql_upsert_main_vector = """
+                UPDATE pubmed.ts_pubmed_articles
+                SET vector = %s
+                WHERE article_id = %s
+            """
+
+            if dry_run:
+                vector_source = '+'.join(
+                    part.split('\n', 1)[0].lower() for part in vector_parts
+                )
+                print(
+                    f"  SQL Main Vector: "
+                    f"{sql_upsert_main_vector.strip()} "
+                    f"vector len={len(paper_vector)} source={vector_source}"
+                )
+                await _mark_document_embedded(
+                    source,
+                    doc_pk,
+                    execute,
+                    dry_run=True,
+                )
+            else:
+                await execute(sql_upsert_main_vector, (paper_vector, doc_pk))
+                await _mark_document_embedded(source, doc_pk, execute)
+                print(f"Upserted paper vector for {document_id}")
+        elif dry_run:
+            print(
+                f"  SQL Main Vector: skipped; no vector text for "
+                f"{document_id}"
+            )
 
     return True

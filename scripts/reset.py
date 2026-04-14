@@ -24,21 +24,19 @@ async def run_reset():
 
     # Delete unready articles
     logger.info(
-        'Deleting stage=0 (pending) and stage=-1 (failed) from ts_arxiv...'
+        'Deleting stage=0 (pending) and stage=-1 (failed) from arxiv...'
     )
-    await execute("DELETE FROM ts_arxiv WHERE stage <= 0")
-
-    # Reset OAI progress
-    logger.info('Resetting ts_arxiv_oai_progress...')
-    await execute("TRUNCATE TABLE ts_arxiv_oai_progress")
+    await execute("DELETE FROM arxiv WHERE stage <= 0")
 
     logger.info('Cleaning PubMed...')
 
     logger.info('Deleting stage=0 and stage=-1 from pubmed.ts_pubmed_articles...')
     await execute("DELETE FROM pubmed.ts_pubmed_articles WHERE stage <= 0")
 
-    logger.info('Resetting PubMed OAI progress table...')
-    await execute('DELETE FROM ts_pubmed_oai_progress')
+    logger.info('Resetting OAI progress...')
+    await execute(
+        "DELETE FROM oai_progress WHERE dataset IN ('arxiv', 'pubmed')"
+    )
 
     logger.info("Reset complete. Run 'python -m hamster' to re-fetch.")
 

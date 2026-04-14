@@ -17,7 +17,7 @@ async def main():
         'document_id',
         type=str,
         help='The document ID to process '
-        '(e.g. arxiv:id:1234 or pubmed:3657780)',
+        '(e.g. arxiv:id:2501.01234 or pubmed:3657780)',
     )
     parser.add_argument(
         '--execute',

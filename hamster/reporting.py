@@ -44,16 +44,16 @@ def sanitize_payload(action: str, payload: dict[str, Any]) -> dict[str, Any]:
             'processing_meta',
         ]
         return {key: payload.get(key) for key in keep_keys if key in payload}
-    if action == 'insert_ts_arxiv':
+    if action in {'insert_ts_arxiv', 'insert_arxiv'}:
         keep_keys = [
-            'paper_id',
+            'id',
+            'submitter',
             'title',
             'authors',
             'abstract',
             'categories',
             'license',
-            'url',
-            'versions',
+            'version',
         ]
         return {key: payload.get(key) for key in keep_keys if key in payload}
     return payload
@@ -66,6 +66,7 @@ def summarize_operations(
         return None
 
     detail_actions = {
+        'insert_arxiv',
         'insert_ts_arxiv',
         'insert_ts_pubmed',
         'insert',
@@ -146,12 +147,12 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                     ),
                 )
             )
-        elif action == 'insert_ts_arxiv':
+        elif action in {'insert_ts_arxiv', 'insert_arxiv'}:
             logger.info(
                 "[Hamster] {worker} will insert arXiv paper {paper_id} "
                 "titled '{title}'.".format(
                     worker=worker_name,
-                    paper_id=payload.get('paper_id'),
+                    paper_id=payload.get('id'),
                     title=payload.get('title'),
                 )
             )

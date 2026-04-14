@@ -10,7 +10,7 @@ def test_arxiv_api_fetch():
         arxiv_id = "2512.01863"
         print(f"Testing arXiv ID: {arxiv_id}")
 
-        arxiv_meta = await get_arxiv_paper_info_by_id(f"arxiv:paper_id:{arxiv_id}")
+        arxiv_meta = await get_arxiv_paper_info_by_id(f"arxiv:id:{arxiv_id}")
 
         assert arxiv_meta is not None, "arXiv Metadata should not be None"
 
@@ -23,10 +23,10 @@ def test_arxiv_api_fetch():
 
         # Verify that extended fields are correctly packed
         assert 'extended' in arxiv_meta
-        assert arxiv_meta['extended']['paper_id'] == arxiv_id
+        assert arxiv_meta['extended']['id'] == arxiv_id
 
         # Verify ID format and URLs for API-sourced items
-        expected_arxiv_id = f"arxiv:paper_id:{arxiv_id}"
+        expected_arxiv_id = f"arxiv:id:{arxiv_id}"
         assert arxiv_meta['id'] == expected_arxiv_id
         assert arxiv_meta['url_ii'].endswith(f"/documents/{expected_arxiv_id}")
         assert arxiv_meta['url_markdown'].endswith(
@@ -102,11 +102,8 @@ def test_pubmed_api_fetch():
 def test_arxiv_batch_ids():
     async def async_test():
         ids = [
-            "1340504", "6093805", "2636280", "1642635",
-            "1895382", "5655087", "2856592", "3332444", "5663256",
-            "880900", "3297584", "2578303", "2252445", "3396682",
-            "3162816", "1812649", "3364628", "1559746", "2893806",
-            "1938456"
+            "2411.01830", "2501.01234", "2104.09824",
+            "hep-th/9901001", "9108001",
         ]
 
         print(f"\nTesting batch of {len(ids)} arXiv IDs...")

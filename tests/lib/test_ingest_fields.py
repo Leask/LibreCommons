@@ -1,21 +1,30 @@
 from datetime import datetime
 
-from lib.arxiv import ArxivRecord, build_record_payload, normalize_categories_flat
+from lib.arxiv import (
+    ArxivRecord,
+    assert_categories,
+    build_record_payload,
+    normalize_categories,
+    normalize_version,
+    normalize_versions,
+)
+from lib.db import normalize_row_data
 from lib.pubmed import PubMedRecord, build_article_payload
 
 
-def test_arxiv_normalize_categories_flat_matches_search_shape() -> None:
-    categories = ['cs.LG cs.AI', 'cs.SI', 'cs.AI', '']
-    assert normalize_categories_flat(categories) == [
+def test_arxiv_normalize_categories_matches_search_shape() -> None:
+    categories = ['cs.LG cs.AI', 'cs.SI', 'cs.AI', 'cs.ai', '']
+    assert normalize_categories(categories) == [
         'cs.AI',
         'cs.LG',
         'cs.SI',
     ]
 
 
-def test_arxiv_build_record_payload_includes_categories_flat() -> None:
+def test_arxiv_build_record_payload_normalizes_categories() -> None:
     record = ArxivRecord(
         paper_id='2501.01234',
+        submitter='Alice Submitter',
         title='Example',
         abstract='Abstract',
         authors=['Alice'],
@@ -27,11 +36,68 @@ def test_arxiv_build_record_payload_includes_categories_flat() -> None:
         license='',
         created=datetime(2025, 1, 1),
         updated=datetime(2025, 1, 2),
-        versions=['v1'],
+        version=2,
     )
     payload = build_record_payload(record)
-    assert payload['categories_flat'] == ['cs.AI', 'cs.LG', 'cs.SI']
-    assert payload['categories'] == ['cs.LG cs.AI', 'cs.SI']
+    assert 'categories_flat' not in payload
+    assert 'created_at' not in payload
+    assert 'updated_at' not in payload
+    assert 'hash' not in payload
+    assert 'paper_id' not in payload
+    assert 'url' not in payload
+    assert payload['id'] == '2501.01234'
+    assert payload['submitter'] == 'Alice Submitter'
+    assert payload['categories'] == ['cs.AI', 'cs.LG', 'cs.SI']
+    assert payload['version'] == 2
+    assert payload['stage'] == 0
+
+
+def test_arxiv_normalize_version_matches_storage_shape() -> None:
+    assert normalize_version(['v2', '1', 'v10', 'bad', 'v2']) == 10
+
+
+def test_arxiv_normalize_versions_matches_api_shape() -> None:
+    assert normalize_versions(['v2', '1', 'v10', 'bad', 'v2']) == [
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v7',
+        'v8',
+        'v9',
+        'v10',
+    ]
+
+
+def test_arxiv_assert_categories_accepts_legacy_category_ids() -> None:
+    assert assert_categories([
+        'cs.AI',
+        'hep-th',
+        'math-ph',
+        'cond-mat.mtrl-sci',
+        'not a category',
+    ]) == [
+        'cs.AI',
+        'hep-th',
+        'math-ph',
+        'cond-mat.mtrl-sci',
+    ]
+
+
+def test_arxiv_row_storage_shape_matches_schema() -> None:
+    row = normalize_row_data({
+        'authors': ['Alice'],
+        'submitter': 'Alice',
+        'categories': ['cs.AI'],
+        'version': 1,
+    })
+
+    assert row['authors'] == ['Alice']
+    assert row['submitter'] == 'Alice'
+    assert row['categories'] == ['cs.AI']
+    assert row['version'] == 1
 
 
 def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:

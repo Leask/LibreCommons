@@ -1861,7 +1861,6 @@ class PubMedTarFetcher:
 
 
 PUBMED_DATASET = 'pubmed'
-PUBMED_PROGRESS_TABLE = 'ts_pubmed_oai_progress'
 OAI_ENDPOINT = 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/'
 METADATA_PREFIX = 'pmc_fm'
 HARVEST_START_DATE = date(2025, 1, 1)
@@ -2809,7 +2808,6 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
     def __init__(self) -> None:
         super().__init__(
             dataset_name=PUBMED_DATASET,
-            progress_table=PUBMED_PROGRESS_TABLE,
             oai_endpoint=OAI_ENDPOINT,
             harvest_start_date=HARVEST_START_DATE,
             metadata_prefix=METADATA_PREFIX,

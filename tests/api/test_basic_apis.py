@@ -14,9 +14,9 @@ from tests.api.utils import (
     extract_message,
 )
 
-ARXIV_HASH = "4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807"
+ARXIV_ID = "2411.01830"
 PUBMED_PMCID = "10554290"
-ARXIV_IDENTIFIER = f"arxiv:hash:{ARXIV_HASH}"
+ARXIV_IDENTIFIER = f"arxiv:id:{ARXIV_ID}"
 PUBMED_PMC_IDENTIFIER = f"pubmed:pmcid:{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
@@ -79,32 +79,29 @@ def test_sitemap_arxiv_index(api_server):
     text = response.text
     assert "<sitemapindex" in text
     assert "sitemaps/arxiv/index.xml?prefix=" in text
-    assert "prefix=0" not in text
 
 
 def test_sitemap_arxiv_urls(api_server):
-    # Get numeric ID from meta first
     meta_response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
     assert meta_response.status_code == 200, meta_response.text
     paper_meta = meta_response.json().get("paper") or {}
-    numeric_id = str(paper_meta.get("extended", {}).get("_id") or "")
-    assert numeric_id and numeric_id.isdigit()
+    arxiv_id = str(paper_meta.get("extended", {}).get("id") or "")
+    assert arxiv_id == ARXIV_ID
 
     response = request(
         api_server,
         "get",
         root_path("/sitemaps/arxiv/urls.xml"),
-        params={"prefix": numeric_id},
+        params={"prefix": arxiv_id},
     )
     assert response.status_code == 200, response.text
     text_lower = response.text.lower()
     assert "<urlset" in text_lower
-    # The URL builder returns /documents/arxiv:hash:{hash}
-    assert f"/documents/arxiv:hash:{ARXIV_HASH}".lower() in text_lower
+    assert f"/documents/arxiv:id:{ARXIV_ID}".lower() in text_lower
 
 
 def test_sitemap_pubmed_urls(api_server):
-    # Get numeric ID and hash from meta
+    # Get numeric ID and UUID hash from meta
     meta_resp = request(api_server, "get", meta_path(PUBMED_PMC_IDENTIFIER))
     assert meta_resp.status_code == 200, meta_resp.text
     article_meta = meta_resp.json().get("paper", {})
@@ -161,7 +158,7 @@ def test_knowledge_cutoff(api_server):
     assert "policy_ca_cutoff_date" in data
 
 
-def test_arxiv_meta_by_hash(api_server):
+def test_arxiv_meta_by_id(api_server):
     response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
     assert response.status_code == 200, response.text
     payload = response.json()

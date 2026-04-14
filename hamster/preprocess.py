@@ -4,6 +4,12 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from lib.db import execute, query
+from lib.stage import (
+    DOCUMENT_STAGE_EMBEDDED,
+    DOCUMENT_STAGE_FAILED,
+    DOCUMENT_STAGE_FETCHED,
+    DOCUMENT_STAGE_PARSED,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -20,7 +26,7 @@ class DatasetConfig:
 DATASETS = [
     DatasetConfig(
         name='arxiv',
-        table_name='ts_arxiv',
+        table_name='arxiv',
         pk_field='id',
         id_prefix='arxiv:id',
     ),
@@ -53,23 +59,38 @@ class PreprocessWorker:
 
     async def get_unprocessed(self) -> List[dict]:
         sql = (
-            f'SELECT {self.config.pk_field} as id FROM {self.config.table_name} '
-            'WHERE stage = 0 '
+            f'SELECT {self.config.pk_field} as id, stage '
+            f'FROM {self.config.table_name} '
+            f'WHERE stage IN ({DOCUMENT_STAGE_FETCHED}, '
+            f'{DOCUMENT_STAGE_PARSED}) '
             f'ORDER BY {self.config.pk_field} DESC LIMIT %s'
         )
         return await self.query_fn(sql, (self.batch_size,))
 
     async def mark_success(self, pk_val: Any) -> None:
-        await self.execute_fn(
-            f'UPDATE {self.config.table_name} SET stage = 1 '
-            f'WHERE {self.config.pk_field} = %s',
+        rows = await self.execute_fn(
+            f'UPDATE {self.config.table_name} '
+            f'SET stage = {DOCUMENT_STAGE_EMBEDDED} '
+            f'WHERE {self.config.pk_field} = %s '
+            f'AND stage >= {DOCUMENT_STAGE_PARSED} '
+            f'AND vector IS NOT NULL '
+            f'RETURNING {self.config.pk_field}',
             (pk_val,),
         )
+        if not rows:
+            raise RuntimeError(
+                f'{self.config.name}:{pk_val} cannot transition to '
+                f'stage {DOCUMENT_STAGE_EMBEDDED}: parsed stage and '
+                f'non-empty vector are required'
+            )
 
     async def mark_failure(self, pk_val: Any) -> None:
         await self.execute_fn(
-            f'UPDATE {self.config.table_name} SET stage = -1 '
-            f'WHERE {self.config.pk_field} = %s',
+            f'UPDATE {self.config.table_name} '
+            f'SET stage = {DOCUMENT_STAGE_FAILED} '
+            f'WHERE {self.config.pk_field} = %s '
+            f'AND stage = {DOCUMENT_STAGE_FETCHED} '
+            f'RETURNING {self.config.pk_field}',
             (pk_val,),
         )
 

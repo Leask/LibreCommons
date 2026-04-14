@@ -35,7 +35,7 @@ async def main():
     print("Fetching top 10 arXiv papers...")
     sql = """
         SELECT id, abstract, COALESCE(introduction, '') AS introduction, vector
-        FROM ts_arxiv
+        FROM arxiv
         ORDER BY id ASC
         LIMIT 10
     """
@@ -65,10 +65,10 @@ async def main():
             continue
 
         stored_vector_val = row.get('vector')
-        print("  Reading stored vector from ts_arxiv.vector...")
+        print("  Reading stored vector from arxiv.vector...")
 
         if stored_vector_val is None:
-            print("  ERROR: No stored vector found in ts_arxiv.vector.")
+            print("  ERROR: No stored vector found in arxiv.vector.")
             continue
         print(f"  Stored Vector Type: {type(stored_vector_val)}")
 

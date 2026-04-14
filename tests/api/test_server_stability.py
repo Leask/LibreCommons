@@ -7,7 +7,7 @@ from tests.api.utils import api_path, gemini_token, md_json_path, meta_path
 
 
 ARXIV_IDENTIFIER = (
-    'arxiv:hash:4e79ffcc8642098af52e733594a267d57630a85ad8193a86e7317df575c2d807'
+    'arxiv:id:2411.01830'
 )
 PUBMED_PMC_IDENTIFIER = 'pubmed:pmcid:10554290'
 ARXIV_QUERY_PAYLOAD = {

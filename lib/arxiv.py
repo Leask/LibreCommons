@@ -6,12 +6,14 @@ import asyncio
 import os
 import random
 import re
+import requests
 import sys
 import tempfile
 import time
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Dict, List, Optional, Sequence, Tuple, Union
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 from dateutil.relativedelta import relativedelta
@@ -31,7 +33,6 @@ from lib.db import (
     query,
     update_row_by_id,
 )
-from lib.document import assert_id
 from lib.env import GlobalConfig
 from lib.ai import (
     check_markdown_cache,
@@ -62,12 +63,13 @@ from lib.retrieval import (
     upsert_cache_async,
 )
 from lib.s3 import get_address_by_key, upload_file
+from lib.stage import DOCUMENT_STAGE_FETCHED
 from lib.utilitas import (
+    HEADERS,
     download_sync as download_file,
     get_file_type,
     json_dumps,
     sha256,
-    url_exists,
 )
 
 
@@ -81,7 +83,7 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
         message = f'{message}{end}'
     logger.info(message)
 
-ARXIV_TABLE_NAME = 'ts_arxiv'
+ARXIV_TABLE_NAME = 'arxiv'
 WORKER = 'fetch'
 BATCH_SIZE = 100
 ERR_NO_CANDIDATE = 'No valid PDF candidate.'
@@ -93,15 +95,26 @@ def snapshot_record(meta: dict):
         return get_address_by_key(meta['processed_storage_id'])
     if meta.get('origin_storage_id'):
         return get_address_by_key(meta['origin_storage_id'])
-    if meta.get('url'):
-        return meta['url']
     if meta.get('id') is not None:
-        return meta['id']
+        return build_arxiv_pdf_url(meta['id'])
     raise ValueError('No valid identifier found.')
 
 
+def normalize_arxiv_paper_id(paper_id: str) -> str:
+    _, _, normalized = parse_identifier(f'arxiv:id:{paper_id}')
+    return str(normalized)
+
+
+def build_arxiv_pdf_url(paper_id: str, *, with_suffix: bool = False) -> str:
+    paper_id = str(paper_id or '').strip()
+    if not paper_id:
+        return ''
+    suffix = '.pdf' if with_suffix else ''
+    return f'https://arxiv.org/pdf/{paper_id}{suffix}'
+
+
 def build_arxiv_s3_key(meta: dict) -> str:
-    hash_value = meta.get('hash') or sha256(meta['url'])
+    hash_value = sha256(build_arxiv_pdf_url(meta['id']))
     return os.path.join('ii-datasets', f'{hash_value}.pdf')
 
 # ---------------------------------------------------------------------------
@@ -217,12 +230,11 @@ class ArxivPDFFetcher:
             self._record_operation(
                 'dryrun_probe',
                 probe,
-                {'type': 'arxiv_pdf', 'paper_id': probe.get('paper_id')},
+                {'type': 'arxiv_pdf', 'paper_id': probe.get('id')},
             )
             print(
-                "[Dryrun] 🔍 Probing ArXiv download for paper {paper_id} (DB id {id})."
+                "[Dryrun] 🔍 Probing ArXiv download for paper {id}."
                 .format(
-                    paper_id=probe.get('paper_id'),
                     id=probe.get('id'),
                 )
             )
@@ -260,8 +272,8 @@ class ArxivPDFFetcher:
                 data.pop(field, None)
         if GlobalConfig.DRYRUN:
             print(
-                "[Dryrun] ℹ️ Selected ArXiv probe candidate {paper_id} (id {id})."
-                .format(paper_id=data.get('paper_id'), id=data.get('id'))
+                "[Dryrun] ℹ️ Selected ArXiv probe candidate {id}."
+                .format(id=data.get('id'))
             )
         return data
 
@@ -307,7 +319,7 @@ class ArxivPDFFetcher:
                 'update_origin_preview', meta, {'s3_key': s3_key})
             print(
                 "[Dryrun] 🧪 Simulating ArXiv fetch workflow for paper {paper_id}."
-                .format(paper_id=meta.get('paper_id'))
+                .format(paper_id=meta.get('id'))
             )
             if not dryrun_probe:
                 return
@@ -316,14 +328,19 @@ class ArxivPDFFetcher:
             return
 
         s3_key = build_arxiv_s3_key(meta)
-        filename = os.path.join(tmpdir, f"{sha256(meta['url'])}.pdf")
+        filename = os.path.join(
+            tmpdir,
+            f"{sha256(build_arxiv_pdf_url(meta['id']))}.pdf",
+        )
         meta['origin_storage_id'] = ''
 
-        versions = self._normalized_versions(meta.get('versions') or [])
+        versions = normalize_versions(
+            meta.get('version') or meta.get('versions') or 1
+        )
         os.environ['GCS_BUCKET'] = 'arxiv-dataset'
 
         for version in versions:
-            gcs_url = self._build_gcs_url(meta['paper_id'], version)
+            gcs_url = self._build_gcs_url(meta['id'], version)
             try:
                 from lib.gcs import download_file as download_gcs_file
 
@@ -345,14 +362,14 @@ class ArxivPDFFetcher:
 
         candidates = [
             meta.get('pdf_url'),
-            f"https://arxiv.org/pdf/{meta['paper_id']}.pdf",
-            f"https://arxiv.org/pdf/{meta['paper_id']}",
+            f"https://arxiv.org/pdf/{meta['id']}.pdf",
+            f"https://arxiv.org/pdf/{meta['id']}",
         ]
         for candidate in candidates:
             if not candidate:
                 continue
             try:
-                await asyncio.to_thread(download, candidate, filename)
+                await asyncio.to_thread(download_file, candidate, filename)
                 self._assert_pdf(filename)
                 if not GlobalConfig.DRYRUN:
                     print(f'✅ Success: {candidate} => {filename}')
@@ -390,21 +407,6 @@ class ArxivPDFFetcher:
             {'origin_storage_id': ''},
         )
 
-    def _normalized_versions(self, versions: List[str]) -> List[str]:
-        normalized: List[str] = []
-        for version in versions:
-            if not version:
-                continue
-            version = version.strip()
-            if version.startswith('v'):
-                version = version[1:]
-            if not version.isdigit():
-                continue
-            normalized.append(f'v{version}')
-        if not normalized:
-            normalized.append('v1')
-        return normalized
-
     def _build_gcs_url(self, paper_id: str, version: str) -> str:
         paper_id = paper_id.replace('/', '_')
         return f'arxiv-dataset/arxiv/pdf/{paper_id}{version}.pdf'
@@ -422,8 +424,7 @@ class ArxivPDFFetcher:
         if meta:
             if 'id' in meta:
                 data['id'] = str(meta['id'])
-            if 'paper_id' in meta:
-                data['paper_id'] = meta['paper_id']
+                data['paper_id'] = str(meta['id'])
         if detail is not None:
             data['detail'] = detail
         self._operations.append(data)
@@ -436,15 +437,18 @@ class ArxivPDFFetcher:
         return ops
 
     def _dryrun_download_pdf(self, meta: dict, tmpdir: str, s3_key: str) -> None:
+        paper_id = meta.get('id')
         filename = os.path.join(
             tmpdir,
-            f"dryrun-{sha256(meta.get('url') or meta.get('paper_id', 'arxiv'))}.pdf",
+            f"dryrun-{sha256(build_arxiv_pdf_url(paper_id) or 'arxiv')}.pdf",
         )
-        versions = self._normalized_versions(meta.get('versions') or [])
+        versions = normalize_versions(
+            meta.get('version') or meta.get('versions') or 1
+        )
         os.environ['GCS_BUCKET'] = 'arxiv-dataset'
         print(
             "[Dryrun] ⬇️ Attempting ArXiv PDF download from preferred sources for {paper_id}."
-            .format(paper_id=meta.get('paper_id'))
+            .format(paper_id=paper_id)
         )
 
         def _cleanup() -> None:
@@ -454,7 +458,7 @@ class ArxivPDFFetcher:
                 pass
 
         for version in versions:
-            gcs_url = self._build_gcs_url(meta['paper_id'], version)
+            gcs_url = self._build_gcs_url(paper_id, version)
             try:
                 from lib.gcs import download_file as download_gcs_file
 
@@ -479,8 +483,8 @@ class ArxivPDFFetcher:
 
         candidates = [
             meta.get('pdf_url'),
-            f"https://arxiv.org/pdf/{meta['paper_id']}.pdf",
-            f"https://arxiv.org/pdf/{meta['paper_id']}",
+            f"https://arxiv.org/pdf/{paper_id}.pdf",
+            f"https://arxiv.org/pdf/{paper_id}",
         ]
         for candidate in candidates:
             if not candidate:
@@ -516,17 +520,17 @@ class ArxivPDFFetcher:
             return s3_key
 
     def _format_update_sql(self, meta: dict, s3_key: str) -> str:
+        item_id = str(meta.get('id', '')).replace("'", "''")
         return (
             f"UPDATE {ARXIV_TABLE_NAME} SET origin_storage_id = "
             f"'{self._planned_origin_storage_id(s3_key)}' "
-            f"WHERE id = {meta.get('id')};"
+            f"WHERE id = '{item_id}';"
         )
 # ---------------------------------------------------------------------------
 # ArXiv OAI harvesting
 
 
 ARXIV_DATASET = 'arxiv'
-PROGRESS_TABLE = 'ts_arxiv_oai_progress'
 OAI_ENDPOINT = 'https://oaipmh.arxiv.org/oai'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
@@ -534,11 +538,13 @@ SLEEP_SECONDS = 10
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
+ARXIV_RAW_NS = {'raw': 'http://arxiv.org/OAI/arXivRaw/'}
 
 
 @dataclass
 class ArxivRecord:
     paper_id: str
+    submitter: str
     title: str
     abstract: str
     authors: List[str]
@@ -550,7 +556,13 @@ class ArxivRecord:
     license: str
     created: Optional[datetime]
     updated: Optional[datetime]
-    versions: List[str]
+    version: int
+
+
+@dataclass
+class ArxivRawSupplement:
+    submitter: str
+    version: int
 
 
 def parse_arxiv_datetime(value: str) -> Optional[datetime]:
@@ -578,18 +590,25 @@ def _iso_or_none(value: Optional[datetime]) -> Optional[str]:
     return None
 
 
-def extract_versions(arxiv_node: ET.Element) -> List[str]:
+def extract_version(arxiv_node: ET.Element) -> int:
     versions: List[str] = []
     for version_node in arxiv_node.findall('arxiv:version', ARXIV_NS):
         name = version_node.get('version') or version_node.get('name')
         if name:
             versions.append(name.strip())
-    if not versions:
-        versions.append('v1')
-    return versions
+    return normalize_version(versions)
 
 
-def infer_pub_date_year_month(paper_id: str) -> Optional[int]:
+def extract_raw_version(raw_node: ET.Element) -> int:
+    versions: List[str] = []
+    for version_node in raw_node.findall('raw:version', ARXIV_RAW_NS):
+        name = version_node.get('version') or version_node.get('name')
+        if name:
+            versions.append(name.strip())
+    return normalize_version(versions)
+
+
+def infer_publish_date(paper_id: str) -> Optional[int]:
     try:
         pid_parts = paper_id.split('/')
         match len(pid_parts):
@@ -615,6 +634,7 @@ def infer_pub_date_year_month(paper_id: str) -> Optional[int]:
 def record_to_dict(record: ArxivRecord) -> dict:
     return {
         'paper_id': record.paper_id,
+        'submitter': record.submitter,
         'title': record.title,
         'abstract': record.abstract,
         'authors': record.authors,
@@ -624,20 +644,10 @@ def record_to_dict(record: ArxivRecord) -> dict:
         'report_no': record.report_no,
         'categories': record.categories,
         'license': record.license,
-        'versions': record.versions,
+        'version': normalize_version(record.version),
         'created': _iso_or_none(record.created),
         'updated': _iso_or_none(record.updated),
     }
-
-
-def build_fingerprint(record: ArxivRecord) -> str:
-    return sha256(
-        json.dumps(
-            record_to_dict(record),
-            sort_keys=True,
-            ensure_ascii=False,
-        ),
-    )
 
 
 def _clean_text(node: Optional[ET.Element]) -> str:
@@ -679,57 +689,70 @@ def normalize_authors(authors: List[str]) -> List[str]:
     return [name for name in normalized if name]
 
 
-def normalize_categories_flat(categories: Sequence[str]) -> Optional[List[str]]:
-    flat_categories: set[str] = set()
+def normalize_submitter(submitter: Optional[Union[Sequence[str], str]]) -> str:
+    if submitter is None:
+        return ''
+    if isinstance(submitter, str):
+        return submitter.strip()
+    normalized: List[str] = []
+    for value in submitter or []:
+        value = str(value or '').strip()
+        if value and value not in normalized:
+            normalized.append(value)
+    return ', '.join(normalized)
+
+
+def normalize_categories(categories: Union[Sequence[str], str]) -> List[str]:
+    normalized_categories: Dict[str, str] = {}
+    if isinstance(categories, str):
+        categories = [categories]
     for raw_category in categories or []:
         if not raw_category:
             continue
         for category in str(raw_category).split():
             normalized = category.strip()
             if normalized:
-                flat_categories.add(normalized)
-    if not flat_categories:
-        return None
-    return sorted(flat_categories)
+                key = normalized.casefold()
+                if key not in normalized_categories:
+                    normalized_categories[key] = normalized
+    return [
+        normalized_categories[key]
+        for key in sorted(normalized_categories)
+    ]
 
 
 async def fetch_existing_ids(paper_ids: Sequence[str]) -> set:
     if not paper_ids:
         return set()
-    placeholders = ', '.join(['%s'] * len(paper_ids))
+    normalized_ids = [normalize_arxiv_paper_id(paper_id)
+                      for paper_id in paper_ids]
     rows = await query(
-        f'SELECT paper_id FROM {ARXIV_TABLE_NAME} WHERE paper_id IN ({placeholders})',
-        tuple(paper_ids),
+        f'SELECT id FROM {ARXIV_TABLE_NAME} WHERE id = ANY(%s::citext[])',
+        (normalized_ids,),
     )
-    return {row['paper_id'] for row in rows}
+    return {str(row['id']).lower() for row in rows}
 
 
 def build_record_payload(record: ArxivRecord) -> dict:
-    categories_flat = normalize_categories_flat(record.categories)
+    paper_id = normalize_arxiv_paper_id(record.paper_id)
     payload = {
-        'paper_id': record.paper_id,
-        'submitter': [],
+        'id': paper_id,
+        'submitter': normalize_submitter(record.submitter),
         'authors': record.authors,
         'title': record.title,
         'comments': record.comments,
         'journal_ref': record.journal_ref,
         'doi': record.doi,
         'report_no': record.report_no,
-        'categories': record.categories,
-        'categories_flat': categories_flat,
-        'versions': record.versions,
-        'hash': build_fingerprint(record),
-        'url': f'https://arxiv.org/pdf/{record.paper_id}',
+        'categories': normalize_categories(record.categories),
+        'version': normalize_version(record.version),
         'license': record.license,
         'abstract': record.abstract,
+        'stage': DOCUMENT_STAGE_FETCHED,
     }
-    if record.created:
-        payload['created_at'] = record.created.isoformat()
-    if record.updated:
-        payload['updated_at'] = record.updated.isoformat()
-    pub_ym = infer_pub_date_year_month(record.paper_id)
-    if pub_ym is not None:
-        payload['pub_date_year_month'] = pub_ym
+    publish_date = infer_publish_date(paper_id)
+    if publish_date is not None:
+        payload['publish_date'] = publish_date
     return payload
 
 
@@ -737,7 +760,6 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
     def __init__(self) -> None:
         super().__init__(
             dataset_name=ARXIV_DATASET,
-            progress_table=PROGRESS_TABLE,
             oai_endpoint=OAI_ENDPOINT,
             harvest_start_date=HARVEST_START_DATE,
             metadata_prefix='arXiv',
@@ -746,6 +768,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
             logger=logger,
             debug_prefix='ArXivOAI',
         )
+        self._raw_supplement_cache: Dict[date, Dict[str, ArxivRawSupplement]] = {}
 
     def parse_oai_response(self, xml_text: str) -> Tuple[List[ArxivRecord], Optional[str]]:
         try:
@@ -804,9 +827,10 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 arxiv_node.find('arxiv:updated', ARXIV_NS))
             created_dt = parse_arxiv_datetime(created_text)
             updated_dt = parse_arxiv_datetime(updated_text)
-            versions = extract_versions(arxiv_node)
+            version = extract_version(arxiv_node)
             records.append(ArxivRecord(
                 paper_id=paper_id,
+                submitter='',
                 title=title,
                 abstract=abstract,
                 authors=authors,
@@ -818,7 +842,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 license=license_url,
                 created=created_dt,
                 updated=updated_dt,
-                versions=versions,
+                version=version,
             ))
 
         resumption_node = list_records.find('oai:resumptionToken', OAI_NS)
@@ -838,6 +862,136 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 return records, token_text
         return records, None
 
+    def parse_raw_oai_response(
+        self,
+        xml_text: str,
+    ) -> Tuple[Dict[str, ArxivRawSupplement], Optional[str]]:
+        try:
+            root = ET.fromstring(xml_text)
+        except ET.ParseError as exc:
+            raise RuntimeError(f'Unable to parse arXivRaw OAI response: {exc}')
+
+        error = root.find('oai:error', OAI_NS)
+        if error is not None:
+            code = error.get('code', 'unknown')
+            message = error.text or ''
+            if code == 'noRecordsMatch':
+                return {}, None
+            raise RuntimeError(
+                f'arXivRaw OAI error {code}: {message.strip()}'
+            )
+
+        list_records = root.find('oai:ListRecords', OAI_NS)
+        if list_records is None:
+            return {}, None
+
+        supplements: Dict[str, ArxivRawSupplement] = {}
+        for record_node in list_records.findall('oai:record', OAI_NS):
+            header = record_node.find('oai:header', OAI_NS)
+            if header is None or header.get('status') == 'deleted':
+                continue
+            metadata = record_node.find('oai:metadata', OAI_NS)
+            if metadata is None:
+                continue
+            raw_node = metadata.find('raw:arXivRaw', ARXIV_RAW_NS)
+            if raw_node is None:
+                continue
+            paper_id = _clean_text(raw_node.find('raw:id', ARXIV_RAW_NS))
+            if not paper_id:
+                continue
+            paper_id = normalize_arxiv_paper_id(paper_id)
+            submitter = normalize_submitter(
+                _clean_text(raw_node.find('raw:submitter', ARXIV_RAW_NS))
+            )
+            version = extract_raw_version(raw_node)
+            supplements[paper_id] = ArxivRawSupplement(
+                submitter=submitter,
+                version=version,
+            )
+
+        resumption_node = list_records.find('oai:resumptionToken', OAI_NS)
+        if resumption_node is not None:
+            token_text = (resumption_node.text or '').strip()
+            if token_text:
+                return supplements, token_text
+        return supplements, None
+
+    def build_raw_oai_params(
+        self,
+        harvest_date: date,
+        resumption_token: str = '',
+    ) -> dict:
+        if resumption_token:
+            return {
+                'verb': 'ListRecords',
+                'resumptionToken': resumption_token,
+            }
+        day = harvest_date.isoformat()
+        return {
+            'verb': 'ListRecords',
+            'from': day,
+            'until': day,
+            'metadataPrefix': 'arXivRaw',
+        }
+
+    async def fetch_raw_supplements(
+        self,
+        harvest_date: date,
+    ) -> Dict[str, ArxivRawSupplement]:
+        cached = self._raw_supplement_cache.get(harvest_date)
+        if cached is not None:
+            return cached
+
+        supplements: Dict[str, ArxivRawSupplement] = {}
+        token = ''
+        while True:
+            params = self.build_raw_oai_params(harvest_date, token)
+            logger.info(
+                'Fetching arXivRaw supplements date=%s token=%s',
+                harvest_date,
+                token or '',
+            )
+            response = await asyncio.to_thread(
+                requests.get,
+                self.oai_endpoint,
+                params=params,
+                headers=HEADERS,
+                timeout=self.request_timeout,
+            )
+            if response.status_code == 404 and 'noRecordsMatch' in response.text:
+                break
+            response.raise_for_status()
+            page_supplements, next_token = self.parse_raw_oai_response(
+                response.text
+            )
+            supplements.update(page_supplements)
+            if not next_token:
+                break
+            token = next_token
+            await asyncio.sleep(0.1 if GlobalConfig.DRYRUN else 1)
+
+        self._raw_supplement_cache[harvest_date] = supplements
+        return supplements
+
+    async def enrich_records(
+        self,
+        records: List[ArxivRecord],
+        task,
+    ) -> List[ArxivRecord]:
+        if not records:
+            return records
+        supplements = await self.fetch_raw_supplements(task.harvest_date)
+        for record in records:
+            paper_id = normalize_arxiv_paper_id(record.paper_id)
+            supplement = supplements.get(paper_id)
+            if not supplement:
+                continue
+            if supplement.submitter:
+                record.submitter = supplement.submitter
+            if supplement.version:
+                record.version = supplement.version
+        return records
+
     async def persist_records(
         self,
         records: List[ArxivRecord],
@@ -851,31 +1005,67 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         skipped = 0
         for record in records:
             payload = build_record_payload(record)
+            record_id = payload['id']
             if GlobalConfig.DRYRUN:
                 print('[Dryrun] Prepared payload',
                       json.dumps(payload, ensure_ascii=False))
-            if record.paper_id in existing:
+            if record_id in existing:
+                await self.update_existing_supplement(record_id, payload)
                 skipped += 1
                 if operations is not None:
                     operations.append({
                         'action': 'skip_existing',
-                        'paper_id': record.paper_id,
+                        'paper_id': record_id,
                     })
                 continue
             if operations is not None and GlobalConfig.DRYRUN:
                 operations.append({
-                    'action': 'insert_ts_arxiv',
+                    'action': 'insert_arxiv',
                     'payload': payload,
                 })
             else:
                 await insert_row(
                     ARXIV_TABLE_NAME,
                     payload,
-                    conflict_columns=['paper_id'],
+                    conflict_columns=['id'],
                 )
             inserted += 1
-            existing.add(record.paper_id)
+            existing.add(record_id)
         return inserted, skipped
+
+    async def update_existing_supplement(
+        self,
+        record_id: str,
+        payload: dict,
+    ) -> None:
+        submitter = normalize_submitter(payload.get('submitter'))
+        version = normalize_version(payload.get('version'))
+        if not submitter and version <= 1:
+            return
+        if GlobalConfig.DRYRUN:
+            if self.operations is not None:
+                self.operations.append({
+                    'action': 'update_arxiv_raw_supplement',
+                    'id': record_id,
+                    'submitter': submitter,
+                    'version': version,
+                })
+            return
+        await execute_query(
+            """
+            UPDATE arxiv
+            SET submitter = CASE
+                    WHEN %s <> '' THEN %s
+                    ELSE submitter
+                END,
+                version = CASE
+                    WHEN %s > 0 THEN %s::smallint
+                    ELSE version
+                END
+            WHERE id = %s::citext
+            """.strip(),
+            (submitter, submitter, version, version, record_id),
+        )
 
     def serialize_record(self, record: ArxivRecord) -> dict:
         return record_to_dict(record)
@@ -897,12 +1087,11 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 # ---------------------------------------------------------------------------
 # ArXiv retrieval and document access
 
-ARXIV_SECTION_TABLE_NAME = "ts_arxiv_sections"
 ARXIV_VECTOR_COLUMN = "vector"
-ARXIV_TITLE_BM25_INDEX_NAME = 'public.ts_arxiv_title_index_bm25'
-ARXIV_ABSTRACT_BM25_INDEX_NAME = 'public.ts_arxiv_abstract_index_bm25'
+ARXIV_TITLE_BM25_INDEX_NAME = 'public.arxiv_title_index_bm25'
+ARXIV_ABSTRACT_BM25_INDEX_NAME = 'public.arxiv_abstract_index_bm25'
 ARXIV_INTRODUCTION_BM25_INDEX_NAME = (
-    'public.ts_arxiv_sections_introduction_text_index_bm25'
+    'public.arxiv_introduction_index_bm25'
 )
 
 # data features
@@ -929,24 +1118,26 @@ def template_filter(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    str_sql, values = [], []  # ? sql: "ts_arxiv.stage > 0"
+    str_sql = [f'arxiv.stage > {DOCUMENT_STAGE_FETCHED}']
+    values = []
     categories = assert_categories(categories)
     organizations = assert_organizations(organizations)
     if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
-        str_sql.append(f"""ts_arxiv.pub_date_year_month BETWEEN %s AND %s""")
+        str_sql.append(f"""arxiv.publish_date BETWEEN %s AND %s""")
         values.extend([date_range_start, date_range_end])
     if categories:
-        str_sql.append(
-            f"""ts_arxiv.categories_flat && ARRAY['{"','".join(categories)}']::text[]""")
+        str_sql.append('cardinality(arxiv.categories) > 0')
+        str_sql.append('arxiv.categories && %s::text[]')
+        values.append(categories)
     if organizations:
         str_sql.append(f"""({" OR ".join([
-            f"ts_arxiv.organizations ILIKE %s" for _ in organizations
+            f"arxiv.organizations ILIKE %s" for _ in organizations
         ])})""")
         values.extend([f'%{o}%' for o in organizations if o])
     return ' AND '.join(str_sql), values
 
 
-def template_vector_search_ts_arxiv(
+def template_vector_search_arxiv(
     table_name: str, e: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -971,7 +1162,7 @@ def template_vector_search_ts_arxiv(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_title_abstract(
+def template_bm25_search_arxiv_title_abstract(
     table_name: str, b: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -1048,7 +1239,7 @@ def template_bm25_search_ts_arxiv_title_abstract(
     return sql, values
 
 
-def template_bm25_search_ts_arxiv_introduction(
+def template_bm25_search_arxiv_introduction(
     table_name: str, b: any,
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -1085,7 +1276,6 @@ def template_bm25_search_ts_arxiv_introduction(
         bm25_hits.score AS introduction_bm25_score
         FROM bm25_hits
         JOIN {table_name} ON {table_name}.ctid = bm25_hits.ctid
-        JOIN ts_arxiv USING (id)
         {filter_sql}
         ORDER BY introduction_bm25_score DESC, {table_name}.id
         OFFSET %s LIMIT %s"""
@@ -1094,33 +1284,60 @@ def template_bm25_search_ts_arxiv_introduction(
 
 
 def template_get_sorting_meta(ids: list) -> tuple:
-    ids = [assert_id(id) for id in ids]
-    sql = f"""SELECT id, citation_count, pub_date_year_month
-        FROM ts_arxiv WHERE id IN ('{"','".join(ids)}')"""
-    return sql, ()
+    sql = """SELECT id, citation_count, publish_date
+        FROM arxiv WHERE id = ANY(%s::citext[])"""
+    return sql, ([str(id) for id in ids],)
 
 
 def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
-    sql = f"""SELECT ts_arxiv.id, ts_arxiv.paper_id, ts_arxiv.submitter,
-        ts_arxiv.authors, ts_arxiv.title, ts_arxiv.comments,
-        ts_arxiv.journal_ref, ts_arxiv.doi, ts_arxiv.report_no,
-        ts_arxiv.versions, ts_arxiv.url, ts_arxiv.license,
-        ts_arxiv.abstract, ts_arxiv.categories, ts_arxiv.citation_count,
-        COALESCE(ts_arxiv.pub_date_year_month, 0) AS pub_date_year_month,
-        COALESCE(ts_arxiv.introduction, ts_arxiv_sections.introduction_text, '')
-            as introduction,
-        ts_arxiv.orgs_ror, ts_arxiv.orgs_nk,
-        ts_arxiv.hash
-        FROM ts_arxiv LEFT JOIN ts_arxiv_sections
-        ON ts_arxiv.id = ts_arxiv_sections.id
-        WHERE ts_arxiv.{id_type} IN ('{"','".join([assert_id(id) for id in ids])}')
+    if id_type != 'id':
+        raise ValueError(f'Unsupported arXiv identifier type: {id_type}')
+    sql = """SELECT arxiv.id, arxiv.submitter,
+        arxiv.authors, arxiv.title, arxiv.comments,
+        arxiv.journal_ref, arxiv.doi, arxiv.report_no,
+        arxiv.version, arxiv.license,
+        arxiv.abstract, arxiv.categories, arxiv.citation_count,
+        COALESCE(arxiv.publish_date, 0) AS publish_date,
+        COALESCE(arxiv.introduction, '') as introduction,
+        arxiv.orgs_ror, arxiv.orgs_nk
+        FROM arxiv
+        WHERE arxiv.id = ANY(%s::citext[])
         """
-    return sql, ()
+    return sql, ([str(id) for id in ids],)
+
+
+async def get_organization_names_by_keys(
+    ror_ids: Sequence[str],
+    nk_ids: Sequence[str],
+) -> tuple[dict[str, str], dict[str, str]]:
+    if not ror_ids and not nk_ids:
+        return {}, {}
+
+    rows = await execute_query(
+        """
+        SELECT ror_id, nk_id, name
+        FROM organizations
+        WHERE ror_id = ANY(%s::text[])
+        OR nk_id = ANY(%s::text[])
+        """.strip(),
+        (list(ror_ids), list(nk_ids)),
+    )
+    ror_names = {
+        row['ror_id']: row['name']
+        for row in rows
+        if row.get('ror_id') and row.get('name')
+    }
+    nk_names = {
+        row['nk_id']: row['name']
+        for row in rows
+        if row.get('nk_id') and row.get('name')
+    }
+    return ror_names, nk_names
 
 
 async def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
-    """Return the latest publication month available in ts_arxiv as a YYYY-MM string."""
-    sql = "SELECT MAX(pub_date_year_month) AS cutoff FROM ts_arxiv"
+    """Return the latest publication month available in arxiv as a YYYY-MM string."""
+    sql = "SELECT MAX(publish_date) AS cutoff FROM arxiv"
     result = await execute_query(sql, ())
     cutoff_value = result[0]['cutoff'] if result else None
     if not cutoff_value:
@@ -1129,11 +1346,11 @@ async def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
         cutoff_int = int(cutoff_value)
     except (TypeError, ValueError) as exc:
         raise ValueError(
-            f"Invalid pub_date_year_month value: {cutoff_value}") from exc
+            f"Invalid publish_date value: {cutoff_value}") from exc
     year, month = divmod(cutoff_int, 100)
     if not 1 <= month <= 12:
         raise ValueError(
-            f"Invalid month extracted from pub_date_year_month: {cutoff_int}")
+            f"Invalid month extracted from publish_date: {cutoff_int}")
     return f"{year:04d}-{month:02d}"
 
 
@@ -1143,7 +1360,7 @@ def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
         if not isinstance(c, str):
             raise ValueError(
                 f"Category must be a list[str] (https://arxiv.org/category_taxonomy): {c}")
-        if re.match(r'^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$', c):
+        if re.match(r'^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$', c):
             res[c] = True
     return list(res.keys())
 
@@ -1157,14 +1374,14 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     return list(res.keys())
 
 
-def get_pub_date_score(pub_date_year_month):
-    pub_date_year_month = pub_date_year_month or 0
+def get_pub_date_score(publish_date):
+    publish_date = publish_date or 0
     today = date.today()
     start_date = today - relativedelta(years=SCORING_YEAR_RANGE)
     min_pub_date = start_date.year * 100 + start_date.month
     max_pub_date = today.year * 100 + today.month
     return max(0, min(1,
-                      (pub_date_year_month - min_pub_date) /
+                      (publish_date - min_pub_date) /
                       (max_pub_date - min_pub_date)
                       ))
 
@@ -1204,18 +1421,11 @@ def fusion_sort_key(
     return fusion_score
 
 
-async def query_orgs(ror_ids: list[str], nk_ids: list[str]) -> list:
-    sql = f"""SELECT * FROM ts_arxiv_orgs
-        WHERE rorid IN ('{"','".join(ror_ids)}')
-        OR nkid IN ('{"','".join(nk_ids)}')"""
-    return await execute_query(sql, ())
-
-
-def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
-    if not pub_date_year_month:
+def format_arxiv_pub_date(publish_date: Optional[int]) -> str:
+    if not publish_date:
         return "0000-00-00"
     try:
-        digits = f"{int(pub_date_year_month):06d}"
+        digits = f"{int(publish_date):06d}"
         year = digits[:4]
         month = digits[4:6]
         return f"{year}-{month}-00"
@@ -1223,32 +1433,57 @@ def format_arxiv_pub_date(pub_date_year_month: Optional[int]) -> str:
         return "0000-00-00"
 
 
-def normalized_versions(versions: List[str]) -> List[str]:
-    normalized: List[str] = []
-    for version in versions:
-        if not version:
-            continue
-        if isinstance(version, dict):
-            version = version.get('version') or ''
-        version = version.strip()
-        if version.startswith('v'):
-            version = version[1:]
-        if not version.isdigit():
-            continue
-        normalized.append(f'v{version}')
-    if not normalized:
-        normalized.append('v1')
-    return normalized
+def _parse_version_number(version: object) -> Optional[int]:
+    if version is None:
+        return None
+    if isinstance(version, int):
+        number = version
+    else:
+        version_text = str(version).strip()
+        if version_text.startswith(('v', 'V')):
+            version_text = version_text[1:]
+        if not version_text.isdigit():
+            return None
+        number = int(version_text)
+    if 1 <= number <= 32767:
+        return number
+    return None
+
+
+def normalize_version(
+    version: Optional[Union[Sequence[object], object]],
+) -> int:
+    if isinstance(version, Sequence) and not isinstance(
+        version,
+        (str, bytes, bytearray),
+    ):
+        parsed = [
+            value
+            for item in version
+            if (value := _parse_version_number(item)) is not None
+        ]
+        return max(parsed) if parsed else 1
+    return _parse_version_number(version) or 1
+
+
+def normalize_versions(
+    versions: Optional[Union[Sequence[object], object]],
+) -> List[str]:
+    version = normalize_version(versions)
+    return [f'v{i}' for i in range(1, version + 1)]
 
 
 def pack_arxiv_meta(meta: dict) -> dict:
-    hash_value = meta.get('hash') or ''
-    id = f'arxiv:hash:{hash_value}' if hash_value else ''
-    paper_id = meta.get('paper_id') or ''
+    paper_id = str(meta.get('id') or '').strip()
+    id = f'arxiv:id:{paper_id}' if paper_id else ''
     url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
+    url_pdf = meta.get('url_pdf') or meta.get('pdf_url') or (
+        build_arxiv_pdf_url(paper_id) if paper_id else ''
+    )
     base_url = get_public_base_url()
-    url_ii = f"{base_url}/documents/{id}" if id else ''
-    url_markdown = f"{base_url}/api/markdown/plain/{id}" if id else ''
+    url_identifier = f'arxiv:id:{quote(paper_id, safe="")}' if paper_id else ''
+    url_ii = f"{base_url}/documents/{url_identifier}" if id else ''
+    url_markdown = f"{base_url}/api/markdown/plain/{url_identifier}" if id else ''
     return {
         'id': id,
         'doi': meta.get('doi') or '',
@@ -1258,7 +1493,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'authors': meta.get('authors') or [],
         'organizations': meta.get('organizations') or [],
         'categories': meta.get('categories') or [],
-        'pub_date': format_arxiv_pub_date(meta.get('pub_date_year_month')),
+        'pub_date': format_arxiv_pub_date(meta.get('publish_date')),
         'journal': meta.get('journal_ref') or '',
         'license': meta.get('license') or '',
         'reference_count': meta.get('citation_count') or 0,
@@ -1266,13 +1501,13 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            '_id': meta.get('id') or 0,
-            'hash': hash_value,
-            'paper_id': paper_id,
-            'submitter': meta.get('submitter') or [],
+            'id': paper_id,
+            'submitter': normalize_submitter(meta.get('submitter')),
             'report_no': meta.get('report_no') or '',
-            'versions': normalized_versions(meta.get('versions') or []),
-            'url_pdf': meta.get('url') or '',
+            'versions': normalize_versions(
+                meta.get('version') or meta.get('versions') or 1
+            ),
+            'url_pdf': url_pdf,
             'comments': meta.get('comments') or '',
         },
     }
@@ -1281,7 +1516,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
 async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch arXiv paper metadata using the official arXiv API (http://export.arxiv.org/api/query).
-    Supports unified identifiers: arxiv:paper_id:xxxx, arxiv:id:xxxx.
+    Supports unified identifiers like arxiv:id:2501.01234.
     """
     try:
         source, id_type, id_value = parse_identifier(identifier)
@@ -1295,7 +1530,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
     paper_id = str(id_value)
     query_cache_key = {
         "dataset": "source:arxiv",
-        "query": f"arxiv:paper_id:{paper_id}",
+        "query": f"arxiv:id:{paper_id}",
     }
 
     cached_result = await query_cache_async(query_cache_key)
@@ -1346,11 +1581,11 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
             if term:
                 categories.append(term)
 
-        pub_date_year_month = 0
+        publish_date = 0
         if published:
             try:
                 dt = datetime.fromisoformat(published.replace('Z', '+00:00'))
-                pub_date_year_month = dt.year * 100 + dt.month
+                publish_date = dt.year * 100 + dt.month
             except Exception as e:
                 print(f"Error parsing date {published}: {e}")
 
@@ -1370,8 +1605,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
             pdf_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
 
         meta = {
-            'hash': '',
-            'paper_id': paper_id,
+            'id': paper_id,
             'doi': doi,
             'title': title,
             'abstract': summary,
@@ -1379,14 +1613,14 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
             'authors': authors,
             'organizations': [],
             'categories': categories,
-            'pub_date_year_month': pub_date_year_month,
+            'publish_date': publish_date,
             'journal_ref': journal_ref,
             'license': license_url,
             'citation_count': 0,
-            'submitter': [],
+            'submitter': '',
             'report_no': '',
-            'versions': [],
-            'url': pdf_url,
+            'version': 1,
+            'pdf_url': pdf_url,
             'comments': comments
         }
 
@@ -1394,11 +1628,14 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
 
         # Override fields to match system conventions for API-sourced items
         base_url = get_public_base_url()
-        unified_id = f"arxiv:paper_id:{paper_id}"
+        unified_id = f"arxiv:id:{paper_id}"
+        url_identifier = f'arxiv:id:{quote(paper_id, safe="")}'
 
         packed_meta['id'] = unified_id
-        packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
-        packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
+        packed_meta['url_ii'] = f"{base_url}/documents/{url_identifier}"
+        packed_meta['url_markdown'] = (
+            f"{base_url}/api/markdown/plain/{url_identifier}"
+        )
 
         print(f'✈️ OTF arXiv Meta fetched: {unified_id}')
         await upsert_cache_async(query_cache_key, packed_meta)
@@ -1412,7 +1649,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
 
 
 async def get_arxiv_paper_info_by_id(
-    ids: Union[list[str], list[int], tuple[str], tuple[int], str, int],
+    ids: Union[list[str], tuple[str], str],
     raw: bool = False
 ):
     multiple = isinstance(ids, (list, tuple))
@@ -1420,43 +1657,49 @@ async def get_arxiv_paper_info_by_id(
         ids = [ids]
     if len(ids) == 0:
         return []
-    if isinstance(ids[0], int):
-        id_type = "id"
-    else:
-        _, id_type, _ = parse_identifier(ids[0])
-        ids = [parse_identifier(id)[2] for id in ids]
+    id_type = 'id'
+    normalized_ids = []
+    for item in ids:
+        item_text = str(item)
+        if item_text.startswith('arxiv:'):
+            _, parsed_id_type, parsed_id = parse_identifier(item_text)
+            if parsed_id_type != 'id':
+                raise ValueError(
+                    f'Unsupported arXiv identifier type: {parsed_id_type}'
+                )
+            normalized_ids.append(parsed_id)
+        else:
+            normalized_ids.append(normalize_arxiv_paper_id(item_text))
+    ids = normalized_ids
     sql, values = template_fetch_arxiv_paper_info(ids, id_type)
     res = await execute_query(sql, values)
-    org_ror_ids, org_nk_ids, org_ror_map, org_nk_map = set(), set(), {}, {}
+    org_ror_ids: set[str] = set()
+    org_nk_ids: set[str] = set()
     for r in res:
-        r['categories'] = [r['categories']] if isinstance(
-            r['categories'], str
-        ) else r['categories']
-        r['categories'] = [item for s in r['categories']
-                           for item in s.split(' ')]
+        r['categories'] = normalize_categories(r.get('categories') or [])
         r['introduction'] = r['introduction'] or ''
-        for o in r['orgs_ror']:
-            org_ror_ids.add(o)
-        for o in r['orgs_nk']:
-            org_nk_ids.add(o)
-    orgs = await query_orgs(list(org_ror_ids), list(org_nk_ids))
-    for o in orgs:
-        org_ror_map[o['rorid']] = o['name']
-        org_nk_map[o['nkid']] = o['name']
+        org_ror_ids.update(str(value) for value in r.get('orgs_ror') or [])
+        org_nk_ids.update(str(value) for value in r.get('orgs_nk') or [])
+    ror_names, nk_names = await get_organization_names_by_keys(
+        sorted(org_ror_ids),
+        sorted(org_nk_ids),
+    )
     for r in res:
-        mapped_orgs = []
-        for o in r['orgs_ror']:
-            if o in org_ror_map:
-                mapped_orgs.append(org_ror_map[o])
-        for o in r['orgs_nk']:
-            if o in org_nk_map:
-                mapped_orgs.append(org_nk_map[o])
-        r['organizations'] = mapped_orgs
+        organizations: list[str] = []
+        for org_id in r.get('orgs_ror') or []:
+            name = ror_names.get(str(org_id))
+            if name and name not in organizations:
+                organizations.append(name)
+        for org_id in r.get('orgs_nk') or []:
+            name = nk_names.get(str(org_id))
+            if name and name not in organizations:
+                organizations.append(name)
+        r['organizations'] = organizations
     if not raw:
         res = [pack_arxiv_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
-    if res == None and not multiple and id_type in ("paper_id"):
-        res = await get_arxiv_source_meta_by_id(f"arxiv:{id_type}:{ids[0]}")
+    if res is None and not multiple and id_type == 'id':
+        res = await get_arxiv_source_meta_by_id(f'arxiv:id:{ids[0]}')
     return res
 
 
@@ -1538,7 +1781,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     raw_res_final = []  # Intermediate data storage for search results
 
     tp_resp = None
-    # if topic is parsed and ready
+    # If the topic is already parsed.
     if isinstance(topic, dict) and ('sentences' in topic or 'keywords' in topic):
         tp_resp = {
             "sentences": topic['sentences'] if 'sentences' in topic else [],
@@ -1548,7 +1791,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     if not isinstance(topic, str):
         topic = json.dumps(topic).replace('"', ' ').replace(
             '{', ' ').replace('}', ' ').strip()
-    # if topic is not ready
+    # If the topic still needs query parsing/refinement.
     if not tp_resp:
         tp_resp = {"sentences": [topic], "keywords": [topic]}
         if config.refine_query:
@@ -1583,7 +1826,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             (not tp_resp['keywords'] and not tp_resp['sentences']):
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp['keywords'] or [''],  # fixed topic for empty topic query
-            template_bm25_search_ts_arxiv_title_abstract,
+            template_bm25_search_arxiv_title_abstract,
             ARXIV_TABLE_NAME, ext_args={
                 **search_filter_args,
                 "title_bm25_weight": config.title_bm25_weight,
@@ -1592,12 +1835,12 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         )))
     if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp['keywords'], template_bm25_search_ts_arxiv_introduction,
-            ARXIV_SECTION_TABLE_NAME, ext_args=search_filter_args
+            tp_resp['keywords'], template_bm25_search_arxiv_introduction,
+            ARXIV_TABLE_NAME, ext_args=search_filter_args
         )))
     if vector_weight > 0 and tp_resp["vector"]:
         tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_ts_arxiv,
+            tp_resp["vector"], template_vector_search_arxiv,
             ARXIV_TABLE_NAME, ext_args=search_filter_args
         )))
 
@@ -1669,7 +1912,7 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
         for row in m_res_intermediate:
             row['citation_score'] = min(
                 1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
-            row['date_score'] = get_pub_date_score(row['pub_date_year_month'])
+            row['date_score'] = get_pub_date_score(row['publish_date'])
             row['fusion_score'] = fusion_sort_key(
                 row, title_bm25_weight=config.title_bm25_weight,
                 abstract_bm25_weight=config.abstract_bm25_weight,
@@ -1735,8 +1978,8 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
             rank_score = pack_max_score((row['rank_score'],))
             title = f"{row['title'][:27]}..." if len(
                 row['title']) >= 30 else row['title']
-            url = f"{row['url'][:37]}..." if len(
-                row['url']) >= 40 else row['url']
+            url_pdf = build_arxiv_pdf_url(row['id'])
+            url = f"{url_pdf[:37]}..." if len(url_pdf) >= 40 else url_pdf
             text = '\n'.join(
                 [row['abstract'], row['introduction']]).replace('\n', ' ')
             start = max(0, (len(text) - 47) // 2)
@@ -1749,12 +1992,6 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     else:  # No text results from fusion
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
-
-
-async def check_arxiv_paper_cache(hash: str) -> str:
-    paper_tar_url = f"{os.getenv('S3_ROOT')}/{hash[0:2]}/{hash[2:4]}/{hash}.md"
-    print(f"🔍 Checking: {paper_tar_url}")
-    return paper_tar_url if await url_exists(paper_tar_url) else None
 
 
 def build_gcs_url(paper_id: str, version: str = 'v1') -> str:
@@ -1829,7 +2066,7 @@ async def get_arxiv_markdown_content(
         except Exception as e:
             print(f'⚠️ Error checking GCS cache: {e}')
     # Fallback: Download PDF and OCR
-    paper_id = meta.get('extended', {}).get('paper_id', '')
+    paper_id = meta.get('extended', {}).get('id', '')
     versions = meta.get('extended', {}).get('versions', [])
     if paper_id:
         try:
@@ -1848,17 +2085,6 @@ async def get_arxiv_markdown_content(
                     print(f'⚠️ Error processing PDF bytes: {e}')
         except Exception as e:
             print(f'⚠️ Error downloading or processing PDF: {e}')
-    # Check arXiv paper cache (from indexing pipeline)
-    hash_val = meta.get('extended', {}).get('hash', '')
-    try:
-        url = await check_arxiv_paper_cache(hash_val)
-        if url:
-            file_content = await download_resource(url)
-            if file_content:
-                print('arXiv MD => Downloaded from cache:', url)
-                return None, f"**PREVIEW ONLY**'\n\n'" + file_content
-    except Exception as e:
-        print(f'⚠️ Error checking or downloading from cache: {e}')
     print('arXiv MD => Generating Basic Preview on the fly...')
     # Fallback to Preview
     return None, '\n\n'.join([
@@ -2154,7 +2380,6 @@ Example 2:
 __all__ = [
     'ABSTRACT_BM25_WEIGHT',
     'ABSTRACT_VECTOR_WEIGHT',
-    'ARXIV_SECTION_TABLE_NAME',
     'ARXIV_TABLE_NAME',
     'ARXIV_VECTOR_COLUMN',
     'ArxivOAIHarvester',
@@ -2179,7 +2404,6 @@ __all__ = [
     'build_gcs_url',
     'download_arxiv_pdf',
     'expand_markdown_placeholders',
-    'fetch_arxiv_markdown_by_paper_id_or_hash_for_view',
     'get_arxiv_knowledge_cutoff_date',
     'get_arxiv_markdown_content',
     'get_arxiv_paper_info_by_id',

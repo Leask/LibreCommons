@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from psycopg.rows import dict_row
+from psycopg.conninfo import make_conninfo
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
@@ -64,8 +65,6 @@ _BM25_PRIMARY_MARKERS = (
 _JSONB_FIELDS = {
     'article_ids',
     'article_ids_flat',
-    'authors',
-    'categories',
     'chemicals',
     'exif',
     'funders_json',
@@ -77,10 +76,8 @@ _JSONB_FIELDS = {
     'source',
     'stored_files_json',
     'subjects_json',
-    'submitter',
     'supplementary_json',
     'tags',
-    'versions',
 }
 
 
@@ -129,7 +126,14 @@ def _build_conninfo(
     password: str,
     db: str,
 ) -> str:
-    return f'postgresql://{user}:{password}@{host}:{port}/{db}'
+    return make_conninfo(
+        '',
+        host=host,
+        port=port,
+        user=user,
+        password=password,
+        dbname=db,
+    )
 
 
 async def _ensure_pools() -> None:

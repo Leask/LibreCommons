@@ -23,7 +23,7 @@ from lib.db import execute_query
 from lib.gcs import get_public_blob_path_and_url
 from lib.utilitas import fetch_async, url_exists
 
-CACHE_VERSION = "1.0.8"
+CACHE_VERSION = "1.0.9"
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_DISTANCE = 2
@@ -48,7 +48,6 @@ IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
 IdentifierType = Literal[
     'id',
     'hash',
-    'paper_id',
     'pmid',
     'pmcid',
     'doi',
@@ -155,15 +154,26 @@ async def upsert_cache_async(query_key: dict, result: any, debug=False):
         print(f"Error: {e}")
 
 
+def _normalize_arxiv_id(id_value: str) -> str:
+    arxiv_id = str(id_value).strip().lower()
+    if not re.match(
+        r'^(\d{4}\.\d{4,5}|[a-z][-a-z]*(\.[-a-z]+)?/\d{7}|\d{7})$',
+        arxiv_id,
+    ):
+        raise ValueError(f'Invalid arXiv id: {id_value}')
+    return arxiv_id
+
+
 def normalize_identifier(
         source: IdentifierSource,
         id_type: IdentifierType,
         id_value: str
 ) -> Union[str, int]:
-    if id_type == 'id':
+    if source == 'arxiv' and id_type == 'id':
+        return _normalize_arxiv_id(id_value)
+    if source == 'pubmed' and id_type == 'id':
         return int(id_value)
-    if (id_type == 'hash' and source == 'arxiv') \
-            or id_type in ('paper_id', 'pmid', 'pmcid', 'doi'):
+    if id_type in ('pmid', 'pmcid', 'doi'):
         return str(id_value).strip()
     if source == 'policy_ca' and id_type in ('doc_text_id', 'chunk_id'):
         return str(UUID(str(id_value)))
@@ -185,7 +195,7 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
     if not value:
         raise ValueError('Identifier value must be non-empty')
     if source == 'arxiv':
-        valid_types = ['hash', 'id', 'paper_id']
+        valid_types = ['id']
     elif source == 'pubmed':
         valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
     elif source == 'policy_ca':

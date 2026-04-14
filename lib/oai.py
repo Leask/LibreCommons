@@ -10,7 +10,6 @@ from datetime import date, datetime, timedelta
 from typing import Any, Generic, List, Optional, Sequence, Tuple, TypeVar
 
 import requests
-from psycopg.errors import UndefinedTable
 
 from lib.env import GlobalConfig
 from lib.db import execute, query
@@ -18,6 +17,65 @@ from lib.utilitas import HEADERS
 
 
 RecordType = TypeVar('RecordType')
+OAI_PROGRESS_TABLE = 'oai_progress'
+
+
+def _progress_storage_statements() -> List[str]:
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS {OAI_PROGRESS_TABLE} (
+            dataset VARCHAR NOT NULL,
+            harvest_date DATE NOT NULL,
+            resumption_token TEXT NOT NULL DEFAULT '',
+            completed BOOLEAN NOT NULL DEFAULT FALSE,
+            last_attempt_at TIMESTAMP WITHOUT TIME ZONE NULL,
+            updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (dataset, harvest_date)
+        )
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_dataset
+        ON {OAI_PROGRESS_TABLE} (dataset)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_harvest_date
+        ON {OAI_PROGRESS_TABLE} (harvest_date)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_completed
+        ON {OAI_PROGRESS_TABLE} (completed)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_resumption_token
+        ON {OAI_PROGRESS_TABLE} (resumption_token)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_last_attempt_at
+        ON {OAI_PROGRESS_TABLE} (last_attempt_at)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_updated_at
+        ON {OAI_PROGRESS_TABLE} (updated_at)
+        """.strip(),
+    ]
+
+
+async def ensure_oai_progress_storage(
+    operations: Optional[List[dict]] = None,
+) -> None:
+    """Ensure shared OAI progress storage exists for hamster ingestion."""
+    statements = _progress_storage_statements()
+    if GlobalConfig.DRYRUN:
+        if operations is not None:
+            for sql in statements:
+                operations.append({
+                    'action': 'ensure_oai_progress_storage',
+                    'sql': sql,
+                })
+        return
+
+    for sql in statements:
+        await execute(sql)
 
 
 @dataclass
@@ -30,11 +88,12 @@ class HarvestTask:
 class BaseOAIHarvester(ABC, Generic[RecordType]):
     """Shared functionality for OAI-PMH harvesting runs."""
 
+    requires_oai_progress_storage = True
+
     def __init__(
         self,
         *,
         dataset_name: str,
-        progress_table: str,
         oai_endpoint: str,
         harvest_start_date: date,
         metadata_prefix: Optional[str],
@@ -44,7 +103,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         debug_prefix: str,
     ) -> None:
         self.dataset_name = dataset_name
-        self.progress_table = progress_table
+        self.progress_table = OAI_PROGRESS_TABLE
         self.oai_endpoint = oai_endpoint
         self.harvest_start_date = harvest_start_date
         self.metadata_prefix = metadata_prefix
@@ -77,6 +136,15 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     def serialize_record(self, record: RecordType) -> Any:
         """Return a JSON-serialisable representation for dry-run debug output."""
         return record
+
+    async def enrich_records(
+        self,
+        records: List[RecordType],
+        task: HarvestTask,
+    ) -> List[RecordType]:
+        """Optionally add source-specific supplemental metadata."""
+        del task
+        return records
 
     def log_task_complete(self, stats: dict) -> None:
         log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
@@ -148,28 +216,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         if GlobalConfig.DRYRUN:
             self.dryrun_state['completed'].clear()
             self.dryrun_state['tokens'].clear()
-        await self.ensure_progress_storage()
         self._prepared = True
 
     # --- persistence + bookkeeping -------------------------------------
-
-    async def ensure_progress_storage(self) -> None:
-        ddl_sql = f"""
-        CREATE TABLE IF NOT EXISTS {self.progress_table} (
-            dataset VARCHAR NOT NULL,
-            harvest_date DATE NOT NULL,
-            resumption_token TEXT NOT NULL DEFAULT '',
-            completed BOOLEAN NOT NULL DEFAULT FALSE,
-            last_attempt_at TIMESTAMP WITHOUT TIME ZONE NULL,
-            updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (dataset, harvest_date)
-        )
-        """.strip()
-        if GlobalConfig.DRYRUN:
-            if self.operations is not None:
-                self.operations.append({'action': 'ensure_progress_table', 'sql': ddl_sql})
-            return
-        await execute(ddl_sql)
 
     async def load_or_create_task(self) -> Optional[HarvestTask]:
         yesterday = self._yesterday()
@@ -205,26 +254,18 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 candidate += timedelta(days=1)
             return None
 
-        try:
-            rows = await query(
-                f"""
-                SELECT harvest_date, resumption_token, completed
-                FROM {self.progress_table}
-                WHERE dataset = %s AND harvest_date <= %s AND completed = FALSE
-                ORDER BY CASE WHEN resumption_token != '' THEN 0 ELSE 1 END,
-                         COALESCE(last_attempt_at, to_timestamp(0)),
-                         harvest_date
-                LIMIT 1
-                """.strip(),
-                (self.dataset_name, yesterday),
-            )
-        except UndefinedTable:
-            self.logger.warning(
-                'Progress table %s not found. It will be recreated.',
-                self.progress_table,
-            )
-            await self.ensure_progress_storage()
-            rows = []
+        rows = await query(
+            f"""
+            SELECT harvest_date, resumption_token, completed
+            FROM {self.progress_table}
+            WHERE dataset = %s AND harvest_date <= %s AND completed = FALSE
+            ORDER BY CASE WHEN resumption_token != '' THEN 0 ELSE 1 END,
+                     COALESCE(last_attempt_at, to_timestamp(0)),
+                     harvest_date
+            LIMIT 1
+            """.strip(),
+            (self.dataset_name, yesterday),
+        )
 
         if rows:
             row = rows[0]
@@ -413,6 +454,10 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
             stats['iterations'] += 1
             records, next_token = self.parse_oai_response(xml_text)
+            records = await self.enrich_records(
+                records,
+                HarvestTask(task.harvest_date, current_token, task.completed),
+            )
             stats['fetched'] += len(records)
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
@@ -496,4 +541,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 __all__ = [
     'BaseOAIHarvester',
     'HarvestTask',
+    'OAI_PROGRESS_TABLE',
+    'ensure_oai_progress_storage',
 ]

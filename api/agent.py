@@ -257,8 +257,7 @@ Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
 Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
 
 Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
-- arXiv paper ID with hash encoded: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-- arXiv paper ID with official paper_id encoded: `arxiv:paper_id:xxxx.xxxxx`
+- arXiv paper ID: `arxiv:id:xxxx.xxxxx`
 - PubMed article ID with hash encoded: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 - PubMed article ID with pmid encoded: `pubmed:pmid:xxxxxxxxxx`
 - PubMed article ID with pmcid encoded: `pubmed:pmcid:xxxxxxxxxx`
@@ -306,7 +305,7 @@ Template for arXiv papers:
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
 - Organizations: {{organizations}}
-- Cite as: [arXiv:{{paper_id}} | {{category1}}, {{category2}}]({{url_source}})
+- Cite as: [{{id}} | {{category1}}, {{category2}}]({{url_source}})
 - Publish Date: {{pub_date}}
 - Citation count: {{citation_count}}
 - ID: {{id}} # The unified identifier of the paper.

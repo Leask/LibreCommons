@@ -13,7 +13,7 @@ def anyio_backend():
 async def test_dataset_prefix_values_probe_short_circuits_truncated(monkeypatch):
     async def fake_get_max_digits(dataset):
         assert dataset.key == 'arxiv'
-        return 8
+        return 10
 
     calls: list[str] = []
 
@@ -28,7 +28,7 @@ async def test_dataset_prefix_values_probe_short_circuits_truncated(monkeypatch)
     monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
 
     values, truncated = await sitemaps.dataset_prefix_values(
-        sitemaps.DATASETS['arxiv'], '3'
+        sitemaps.DATASETS['arxiv'], '2411'
     )
 
     assert values == []
@@ -41,7 +41,7 @@ async def test_dataset_prefix_values_probe_short_circuits_truncated(monkeypatch)
 async def test_dataset_prefix_values_probe_then_fetch(monkeypatch):
     async def fake_get_max_digits(dataset):
         assert dataset.key == 'arxiv'
-        return 8
+        return 10
 
     calls: list[str] = []
 
@@ -50,22 +50,22 @@ async def test_dataset_prefix_values_probe_then_fetch(monkeypatch):
         calls.append(sql)
         if sql.startswith('SELECT 1 '):
             return [{'exists_flag': 1}]
-        if 'SELECT ts_arxiv.hash AS value' in sql:
-            return [{'value': 'abc123', 'lastmod': None}]
+        if 'SELECT arxiv.id::text AS value' in sql:
+            return [{'value': '2411.01830', 'lastmod': None}]
         raise AssertionError(f'unexpected query: {sql}')
 
     monkeypatch.setattr(sitemaps, '_get_max_digits', fake_get_max_digits)
     monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
 
     values, truncated = await sitemaps.dataset_prefix_values(
-        sitemaps.DATASETS['arxiv'], '300'
+        sitemaps.DATASETS['arxiv'], '2411.01830'
     )
 
     assert truncated is False
-    assert values == [sitemaps.SitemapValue(value='abc123', lastmod=None)]
+    assert values == [sitemaps.SitemapValue(value='2411.01830', lastmod=None)]
     assert len(calls) == 2
     assert calls[0].startswith('SELECT 1 ')
-    assert 'SELECT ts_arxiv.hash AS value' in calls[1]
+    assert 'SELECT arxiv.id::text AS value' in calls[1]
 
 
 @pytest.mark.anyio

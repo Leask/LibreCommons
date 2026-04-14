@@ -12,7 +12,7 @@ from lib.retrieval import generate_markdown_preview, parse_identifier
 
 logger = logging.getLogger(__name__)
 
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:]+)')
+MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
 MARKDOWN_EXPAND_ERROR = (
     "Sorry, I can't retrieve the paper content right now. Please try again later."
 )
@@ -52,7 +52,7 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
             `[SOURCE]:[ID_TYPE]:[ID]`.
 
     Example:
-        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for arXiv paper: `arxiv:id:2501.01234`
         - ID for PubMed article:
           `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
         - ID for policy document:
@@ -83,7 +83,7 @@ async def fetch_markdown_by_id_for_view(identifier: str):
             `[SOURCE]:[ID_TYPE]:[ID]`.
 
     Example:
-        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for arXiv paper: `arxiv:id:2501.01234`
         - ID for PubMed article:
           `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
         - ID for policy document:
@@ -150,7 +150,7 @@ async def get_meta_by_id(identifier: str) -> dict:
             `[SOURCE]:[ID_TYPE]:[ID]`.
 
     Example:
-        - ID for arXiv paper: `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+        - ID for arXiv paper: `arxiv:id:2501.01234`
         - ID for PubMed article:
           `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
         - ID for policy document:
@@ -339,7 +339,7 @@ async def query_chunks_in_document(
 
     Example:
         - document_id for arXiv paper:
-          `arxiv:hash:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+          `arxiv:id:2501.01234`
         - document_id for PubMed article:
           `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
         - document_id for policy document:

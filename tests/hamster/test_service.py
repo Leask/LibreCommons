@@ -43,6 +43,33 @@ def test_service_collects_non_empty_cycle_results(monkeypatch):
     assert [result['dataset'] for _, result in results] == ['arxiv', 'pubmed']
 
 
+def test_service_prepares_oai_progress_storage_once(monkeypatch):
+    ensure_calls = []
+
+    async def fake_ensure():
+        ensure_calls.append(True)
+
+    class FakeOAIWorker(_FakeCycleWorker):
+        requires_oai_progress_storage = True
+
+    monkeypatch.setattr(
+        'hamster.scheduler.ensure_oai_progress_storage',
+        fake_ensure,
+    )
+    service = HamsterScheduler(
+        [
+            FakeOAIWorker(None),
+            _FakeCycleWorker(None),
+        ],
+        idle_sleep_seconds=0,
+    )
+
+    asyncio.run(service.run_cycle())
+    asyncio.run(service.run_cycle())
+
+    assert ensure_calls == [True]
+
+
 def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     class FakeArxivHarvester:
         pass

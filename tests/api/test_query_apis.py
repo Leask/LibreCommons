@@ -200,7 +200,7 @@ def test_arxiv_query(arxiv_data):
     assert isinstance(first_paper.get("url_source"), str)
     assert isinstance(first_paper.get("url_markdown"), str)
     extended = first_paper.get("extended") or {}
-    assert isinstance(extended, dict) and extended.get("hash")
+    assert isinstance(extended, dict) and extended.get("id")
 
 
 def test_arxiv_query_without_filters_bm25_only(api_server):

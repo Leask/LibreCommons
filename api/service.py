@@ -452,7 +452,7 @@ class SearchDocumentsResp(BaseModel):
             "example": {
                 "documents": [
                     {
-                        "id": "doc:hash:000002a9e37b68f1fd6ed23d",
+                        "id": "arxiv:id:2209.00001",
                         "doi": "10.48550/arXiv.2209.XXXXX",
                         "title": "Example Title",
                         "abstract": "Example abstract describing the paper.",
@@ -467,17 +467,15 @@ class SearchDocumentsResp(BaseModel):
                         "journal": "Example Journal",
                         "license": "http://creativecommons.org/licenses/by/4.0/",
                         "reference_count": 12,
-                        "url_ii": "https://commons.ii.inc/paper/2209.XXXXX",
-                        "url_source": "https://arxiv.org/abs/2209.XXXXX",
+                        "url_ii": "https://commons.ii.inc/documents/arxiv:id:2209.00001",
+                        "url_source": "https://arxiv.org/abs/2209.00001",
                         "url_markdown": (
-                            "https://example/api/arxiv/markdown/"
-                            "000002a9e37b68f1fd6ed23d"
+                            "https://example/api/markdown/plain/"
+                            "arxiv:id:2209.00001"
                         ),
                         "extended": {
-                            "_id": 123456,
-                            "hash": "000002a9e37b68f1fd6ed23d",
-                            "paper_id": "2209.XXXXX",
-                            "submitter": ["Example Submitter"],
+                            "id": "2209.00001",
+                            "submitter": "Example Submitter",
                             "report_no": "",
                             "versions": ["v1", "v2"],
                             "url_pdf": "https://arxiv.org/pdf/2209.XXXXX",
@@ -735,7 +733,7 @@ async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
 
 
 @app.get(
-    "/api/preview/{document_id}",
+    "/api/preview/{document_id:path}",
     include_in_schema=True,
     tags=["preview", "document"],
 )
@@ -927,7 +925,7 @@ async def query_policy_ca(
 
 
 @app.get(
-    "/api/meta/{identifier}",
+    "/api/meta/{identifier:path}",
     response_model=MetaResponse,
     tags=["get", "meta"],
     operation_id="get_unified_meta",
@@ -992,7 +990,7 @@ async def get_knowledge_cutoff():
 async def get_md_plain(identifier: str):
     """
     Get an article's markdown as plain text by its unified identifier.
-    Format: 'source:type:value', e.g., 'arxiv:hash:xxx', 'pubmed:uuid:xxx'.
+    Format: 'source:type:value', e.g., 'arxiv:id:2501.01234', 'pubmed:hash:xxx'.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1023,7 +1021,7 @@ async def get_md_plain(identifier: str):
 async def get_md_json(identifier: str):
     """
     Get an article's markdown as JSON by its unified identifier.
-    Format: 'source:type:value', e.g., 'arxiv:hash:xxx', 'pubmed:uuid:xxx'.
+    Format: 'source:type:value', e.g., 'arxiv:id:2501.01234', 'pubmed:hash:xxx'.
     Returns a JSON object with the markdown content.
     """
     try:
