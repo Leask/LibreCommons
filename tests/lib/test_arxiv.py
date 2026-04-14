@@ -95,6 +95,69 @@ async def test_pack_arxiv_html_markdown_without_cache():
               </semantics>
             </math>.
           </p>
+          <figure class="ltx_float ltx_float_algorithm">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_float">
+                <span class="ltx_text ltx_font_bold">Algorithm S1</span>
+              </span>
+              Linear Arrangement
+            </figcaption>
+            <div class="ltx_listing">
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">1:</span>
+                </span>
+                Directed graph
+                <math class="ltx_Math" display="inline">
+                  <semantics>
+                    <mrow></mrow>
+                    <annotation encoding="application/x-tex">
+                      G=(V,E)
+                    </annotation>
+                  </semantics>
+                </math>
+              </div>
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">2:</span>
+                </span>
+                <span class="ltx_text ltx_font_bold">while</span>
+                <math class="ltx_Math" display="inline">
+                  <semantics>
+                    <mrow></mrow>
+                    <annotation encoding="application/x-tex">
+                      G\neq\emptyset
+                    </annotation>
+                  </semantics>
+                </math>
+                <span class="ltx_text ltx_font_bold">do</span>
+              </div>
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">3:</span>
+                </span>
+                <math class="ltx_Math" display="inline">
+                  <semantics>
+                    <mrow></mrow>
+                    <annotation encoding="application/x-tex">
+                      G\leftarrow G\setminus u
+                    </annotation>
+                  </semantics>
+                </math>
+              </div>
+            </div>
+            <p>
+              Algorithm details should stay with
+              <math class="ltx_Math" display="inline">
+                <semantics>
+                  <mrow></mrow>
+                  <annotation encoding="application/x-tex">
+                    H=(X,Y)
+                  </annotation>
+                </semantics>
+              </math>.
+            </p>
+          </figure>
           <img src="x1.png" alt="Figure 1">
         </article>
       </body>
@@ -117,6 +180,12 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
     assert '\\begin{split}' not in markdown
+    assert '**Algorithm S1 Linear Arrangement**' in markdown
+    assert '1. Directed graph $G=(V,E)$' in markdown
+    assert '2. **while** $G\\neq\\emptyset$ **do**' in markdown
+    assert '3. $G\\leftarrow G\\setminus u$' in markdown
+    assert 'Algorithm details should stay with' in markdown
+    assert '$H=(X,Y)$.' in markdown
     assert '(1)' in markdown
     assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown

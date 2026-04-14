@@ -2205,6 +2205,138 @@ def _math_placeholder(index: int) -> str:
     return f'ARXIVMATHPLACEHOLDER{index:06d}'
 
 
+def _format_latexml_text(text: str) -> str:
+    text = text.replace('\u200b', '')
+    text = text.replace('\u2003', '&nbsp;' * 4)
+    text = text.replace('\u2002', '&nbsp;' * 2)
+    text = text.replace('\xa0', ' ')
+    text = text.replace('\n', ' ')
+    return re.sub(r'[ \t]+', ' ', text)
+
+
+def _wrap_latexml_markdown_style(text: str, marker: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ''
+
+    prefix = ' ' if text[:1].isspace() else ''
+    suffix = ' ' if text[-1:].isspace() else ''
+    return f'{prefix}{marker}{stripped}{marker}{suffix}'
+
+
+def _latexml_inline_to_markdown(node) -> str:
+    if isinstance(node, NavigableString):
+        return _format_latexml_text(str(node))
+
+    if node.name == 'math':
+        tex = _normalize_arxiv_math_tex(
+            _extract_arxiv_math_tex(node),
+            display=False,
+        )
+        tex = re.sub(r'\s+', ' ', tex)
+        return f'${tex}$' if tex else ''
+
+    if node.name == 'br':
+        return '<br>'
+
+    classes = set(node.get('class') or [])
+    child_text = ''.join(
+        _latexml_inline_to_markdown(child)
+        for child in node.children
+    )
+    if 'ltx_font_bold' in classes:
+        parts = []
+        bold_parts = []
+        for child in node.children:
+            child_classes = set(
+                getattr(child, 'get', lambda *_: None)('class') or []
+            )
+            rendered = _latexml_inline_to_markdown(child)
+            if 'ltx_font_medium' in child_classes:
+                styled = _wrap_latexml_markdown_style(
+                    ''.join(bold_parts),
+                    '**',
+                )
+                if styled and rendered and not rendered.startswith(' '):
+                    styled = f'{styled} '
+                parts.append(styled)
+                bold_parts = []
+                parts.append(rendered)
+            else:
+                bold_parts.append(rendered)
+        parts.append(
+            _wrap_latexml_markdown_style(''.join(bold_parts), '**')
+        )
+        return ''.join(parts)
+    if 'ltx_font_italic' in classes:
+        return _wrap_latexml_markdown_style(child_text, '*')
+    return child_text
+
+
+def _clean_latexml_inline_markdown(text: str) -> str:
+    protected_segments: dict[str, str] = {}
+
+    def protect(match: re.Match[str]) -> str:
+        key = f'ARXIVINLINEPLACEHOLDER{len(protected_segments):06d}'
+        protected_segments[key] = match.group(0)
+        return key
+
+    text = re.sub(r'\$[^$\n]*\$', protect, text)
+    text = text.replace('&nbsp;', 'ARXIVNBSPPLACEHOLDER')
+    text = re.sub(r'(?<!&nbsp;) {2,}', ' ', text)
+    text = re.sub(r'\s+([,.;:])', r'\1', text)
+    text = text.replace('ARXIVNBSPPLACEHOLDER', '&nbsp;')
+    for key, segment in protected_segments.items():
+        text = text.replace(key, segment)
+    return text.strip()
+
+
+def _format_latexml_algorithm_line(line_node) -> Optional[str]:
+    tag = line_node.select_one('.ltx_tag_listingline')
+    line_no = tag.get_text('', strip=True).rstrip(':') if tag else ''
+    pieces = []
+    for child in line_node.children:
+        classes = set(getattr(child, 'get', lambda *_: None)('class') or [])
+        if 'ltx_tag_listingline' in classes:
+            continue
+        pieces.append(_latexml_inline_to_markdown(child))
+    text = _clean_latexml_inline_markdown(''.join(pieces))
+    if not text:
+        return None
+    if line_no:
+        return f'{line_no}. {text}'
+    return text
+
+
+def _replace_arxiv_algorithm_figures(root, register) -> None:
+    for figure in root.select('figure.ltx_float_algorithm'):
+        listing = figure.select_one('.ltx_listing')
+        if not listing:
+            continue
+
+        caption = figure.select_one('figcaption')
+        caption_text = caption.get_text(' ', strip=True) if caption else ''
+        lines = [
+            formatted
+            for line in listing.select('.ltx_listingline')
+            for formatted in [_format_latexml_algorithm_line(line)]
+            if formatted
+        ]
+        if not lines:
+            continue
+
+        if caption:
+            caption.decompose()
+
+        block = []
+        if caption_text:
+            block.append(f'**{caption_text}**')
+            block.append('')
+        block.extend(lines)
+        replacement = '\n\n' + '\n'.join(block) + '\n\n'
+        listing.replace_with(NavigableString(register(replacement)))
+
+
 def _replace_arxiv_math_nodes(root) -> dict[str, str]:
     replacements = {}
 
@@ -2212,6 +2344,8 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         placeholder = _math_placeholder(len(replacements))
         replacements[placeholder] = replacement
         return placeholder
+
+    _replace_arxiv_algorithm_figures(root, register)
 
     for table in root.select('table.ltx_equation'):
         tex_blocks = [
