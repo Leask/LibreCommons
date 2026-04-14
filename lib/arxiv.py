@@ -3212,8 +3212,8 @@ def _demote_dense_display_math(markdown: str) -> str:
     inline_count = len(re.findall(r'(?<!\\)\$[^$\n]+?(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = inline_count + display_count
-    renderer_target = 450
-    if renderer_count <= 700:
+    renderer_target = 260
+    if renderer_count <= 350 and display_count <= 180:
         return markdown
 
     def replace_display(match: re.Match[str]) -> str:
