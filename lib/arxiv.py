@@ -2470,12 +2470,16 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     if any(command in tex for command in blocked_commands):
         return None
 
+    tex = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', tex)
+    tex = re.sub(r'\\(?:text|textsf)\{\{([^{}]+)\}\}', r'\1', tex)
+    tex = re.sub(r'\\(?:text|textsf)\{([^{}]+)\}', r'\1', tex)
     tex = re.sub(
         r'\\frac\{([^{}]+)\}\{([^{}]+)\}',
         lambda match: f'({match.group(1)})/({match.group(2)})',
         tex,
     )
     tex = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', tex)
+    tex = re.sub(r'\\overset\{\\infty\}\{=\}', '≍', tex)
     tex = re.sub(
         r'\\underset\{[^{}]+\}\{\\(?:longrightarrow|to)\}',
         '→',
@@ -2486,8 +2490,6 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         '→',
         tex,
     )
-    tex = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', tex)
-    tex = re.sub(r'\\(?:text|textsf)\{([^{}]+)\}', r'\1', tex)
 
     commands = {
         r'\alpha': 'α',
@@ -2501,6 +2503,8 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\eta': 'η',
         r'\gamma': 'γ',
         r'\Gamma': 'Γ',
+        r'\kappa': 'κ',
+        r'\ell': 'ℓ',
         r'\hat': '',
         r'\bar': '',
         r'\tilde': '',
@@ -2540,9 +2544,11 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\longrightarrow': '→',
         r'\coloneqq': ':=',
         r'\colon': ':',
+        r'\bigoplus': '⊕',
         r'\oplus': '⊕',
         r'\odot': '⊙',
         r'\cdots': '⋯',
+        r'\prime': '′',
         r'\langle': '⟨',
         r'\rangle': '⟩',
         r'\lVert': '‖',
@@ -2571,6 +2577,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         r'\exp': 'exp',
         r'\ln': 'ln',
         r'\log': 'log',
+        r'\propto': '∝',
         r'\cal': '',
         r'\mu': 'μ',
         r'\nu': 'ν',
@@ -2616,6 +2623,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
         lambda match: _unicode_arxiv_script(match.group(1), subscript=True),
         result,
     )
+    result = result.replace('^{′}', '′')
     result = re.sub(
         r'\^\{([^{}]+)\}',
         lambda match: _unicode_arxiv_script(match.group(1), subscript=False),
@@ -2637,7 +2645,7 @@ def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
     result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
-    if len(result) > 160:
+    if len(result) > 220:
         return None
     if re.search(r'[`$\\]', result):
         return None
