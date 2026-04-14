@@ -3170,17 +3170,50 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
     markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
+    markdown = _demote_dense_inline_math(markdown)
     markdown = _demote_dense_display_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
 
 
+def _demote_dense_inline_math(markdown: str) -> str:
+    inline_matches = list(re.finditer(r'(?<!\\)\$([^$\n]+?)(?<!\\)\$', markdown))
+    display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
+    renderer_count = len(inline_matches) + display_count
+    renderer_target = 450
+    if renderer_count <= 700:
+        return markdown
+
+    def replace_inline(match: re.Match[str]) -> str:
+        nonlocal renderer_count
+        if renderer_count <= renderer_target:
+            return match.group(0)
+
+        tex = match.group(1).strip()
+        plain = _plain_text_simple_arxiv_math(
+            tex,
+            allow_large_operators=False,
+            max_length=180,
+        )
+        if plain is None:
+            return match.group(0)
+
+        renderer_count -= 1
+        return plain
+
+    return re.sub(
+        r'(?<!\\)\$([^$\n]+?)(?<!\\)\$',
+        replace_inline,
+        markdown,
+    )
+
+
 def _demote_dense_display_math(markdown: str) -> str:
-    inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
+    inline_count = len(re.findall(r'(?<!\\)\$[^$\n]+?(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = inline_count + display_count
-    renderer_target = 120
-    if renderer_count <= 180:
+    renderer_target = 450
+    if renderer_count <= 700:
         return markdown
 
     def replace_display(match: re.Match[str]) -> str:

@@ -288,6 +288,15 @@ def test_clean_markdown_separates_adjacent_inline_math():
     assert cleaned == r'foo $\alpha$ $\beta$ bar'
 
 
+def test_clean_markdown_demotes_dense_simple_inline_math():
+    markdown = ' '.join([r'$\mathbf{H}$'] * 701)
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert cleaned.count(r'$\mathbf{H}$') < 701
+    assert 'H' in cleaned
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(
