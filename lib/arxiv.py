@@ -3212,8 +3212,8 @@ def _demote_dense_display_math(markdown: str) -> str:
     inline_count = len(re.findall(r'(?<!\\)\$[^$\n]+?(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = inline_count + display_count
-    renderer_target = 260
-    if renderer_count <= 350 and display_count <= 180:
+    renderer_target = 150
+    if renderer_count <= 220 and display_count <= 120:
         return markdown
 
     def replace_display(match: re.Match[str]) -> str:
@@ -3227,11 +3227,109 @@ def _demote_dense_display_math(markdown: str) -> str:
             max_length=900,
         )
         if plain is None:
+            plain = _plain_text_loose_arxiv_math(tex)
+        if plain is None:
             return match.group(0)
         renderer_count -= 1
         return f'\n\n{plain}\n\n'
 
     return re.sub(r'\$\$\n?([\s\S]*?)\n?\$\$', replace_display, markdown)
+
+
+def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
+    value = _flatten_arxiv_math_environments(tex)
+    value = re.sub(
+        r'\\begin\{(?:array|cases|bmatrix|pmatrix|matrix|gathered)\}'
+        r'(?:\{[^{}]*\})?',
+        ' ',
+        value,
+    )
+    value = re.sub(
+        r'\\end\{(?:array|cases|bmatrix|pmatrix|matrix|gathered)\}',
+        ' ',
+        value,
+    )
+    value = re.sub(
+        r'\\frac\{([^{}]+)\}\{([^{}]+)\}',
+        lambda match: f'({match.group(1)})/({match.group(2)})',
+        value,
+    )
+    value = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', value)
+    value = re.sub(r'\\(?:text|textsf|textnormal|mathrm)\{([^{}]+)\}', r'\1', value)
+    value = re.sub(r'\\(?:mathbf|mathbb|mathcal|mathsf)\{([^{}]+)\}', r'\1', value)
+    value = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', value)
+
+    replacements = {
+        r'\alpha': 'α',
+        r'\beta': 'β',
+        r'\gamma': 'γ',
+        r'\delta': 'δ',
+        r'\epsilon': 'ε',
+        r'\varepsilon': 'ε',
+        r'\kappa': 'κ',
+        r'\lambda': 'λ',
+        r'\mu': 'μ',
+        r'\nu': 'ν',
+        r'\phi': 'ϕ',
+        r'\varphi': 'φ',
+        r'\pi': 'π',
+        r'\rho': 'ρ',
+        r'\sigma': 'σ',
+        r'\tau': 'τ',
+        r'\theta': 'θ',
+        r'\chi': 'χ',
+        r'\omega': 'ω',
+        r'\infty': '∞',
+        r'\in': '∈',
+        r'\neq': '≠',
+        r'\leq': '≤',
+        r'\geq': '≥',
+        r'\lt': '<',
+        r'\gt': '>',
+        r'\subseteq': '⊆',
+        r'\setminus': '∖',
+        r'\cup': '∪',
+        r'\cap': '∩',
+        r'\times': '×',
+        r'\to': '→',
+        r'\longrightarrow': '→',
+        r'\rightarrow': '→',
+        r'\leftarrow': '←',
+        r'\Rightarrow': '⇒',
+        r'\sum': 'Σ',
+        r'\prod': 'Π',
+        r'\int': '∫',
+        r'\lim': 'lim',
+        r'\exp': 'exp',
+        r'\ln': 'ln',
+        r'\log': 'log',
+        r'\langle': '⟨',
+        r'\rangle': '⟩',
+        r'\lbrace': '{',
+        r'\rbrace': '}',
+        r'\Vert': '‖',
+        r'\lVert': '‖',
+        r'\rVert': '‖',
+        r'\mid': '|',
+        r'\cdot': '·',
+        r'\quad': ' ',
+        r'\qquad': ' ',
+        r'\,': ' ',
+        r'\;': ' ',
+        r'\:': ' ',
+        r'\!': '',
+    }
+    for command in sorted(replacements, key=len, reverse=True):
+        value = value.replace(command, replacements[command])
+
+    value = re.sub(r'\\[A-Za-z]+\*?', '', value)
+    value = value.replace('\\', '')
+    value = value.replace('{', '').replace('}', '')
+    value = value.replace('&', ' ')
+    value = re.sub(r'\s+', ' ', value).strip()
+    if not value or len(value) > 1600:
+        return None
+    return value
 
 
 def _convert_arxiv_equation_tables(lines: list[str]) -> list[str]:
