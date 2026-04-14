@@ -1151,6 +1151,9 @@ LATEX_DEFINECOLOR_RE = re.compile(
 LATEX_PGFSYS_COLOR_RE = re.compile(
     r'\\pgfsys@color@[A-Za-z]+@(?:stroke|fill)\{[^{}]*\}'
 )
+LATEX_TABLE_COLOR_MARKDOWN_RE = re.compile(
+    r'\\(?:columncolor|rowcolor)(?:\{[^{}\n]*\}|[a-z][a-z0-9_.!:-]*)?\s*'
+)
 LATEX_VSKIP_RE = re.compile(
     r'\\vskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
 )
@@ -2645,6 +2648,7 @@ async def _cache_arxiv_html_images(
 
 
 def _clean_markdown_text(markdown: str) -> str:
+    markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
     lines = [line.rstrip() for line in markdown.splitlines()]
     markdown = '\n'.join(lines)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)

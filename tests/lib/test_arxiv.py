@@ -2,6 +2,7 @@ import pytest
 
 from lib.arxiv import (
     ArxivOAIHarvester,
+    _clean_markdown_text,
     _normalize_arxiv_math_tex,
     build_arxiv_html_url,
     build_gcs_url,
@@ -196,6 +197,23 @@ async def test_pack_arxiv_html_markdown_without_cache():
         '![Figure 1](https://arxiv.org/html/2411.01830v1/x1.png)'
         in markdown
     )
+
+
+def test_clean_markdown_removes_latexml_table_color_errors():
+    markdown = (
+        '| \\columncolorheadergray\\rowcolorheadergray Techniques | Value |\n'
+        '| --- | --- |\n'
+        '| \\columncolorheadergraySpecific NTN Use Case | UAV |\n'
+        '| \\rowcolorgray!30 Parameters | FD-ISAC |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '\\columncolor' not in cleaned
+    assert '\\rowcolor' not in cleaned
+    assert '| Techniques | Value |' in cleaned
+    assert '| Specific NTN Use Case | UAV |' in cleaned
+    assert '| Parameters | FD-ISAC |' in cleaned
 
 
 def test_normalize_arxiv_math_for_github_katex():
