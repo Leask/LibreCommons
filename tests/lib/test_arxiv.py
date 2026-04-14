@@ -1,6 +1,12 @@
 import pytest
 
-from lib.arxiv import ArxivOAIHarvester, build_gcs_url, download_arxiv_pdf
+from lib.arxiv import (
+    ArxivOAIHarvester,
+    build_arxiv_html_url,
+    build_gcs_url,
+    download_arxiv_pdf,
+    pack_arxiv_html_markdown,
+)
 
 
 @pytest.fixture
@@ -19,6 +25,55 @@ def test_build_gcs_url():
     assert (
         old_style
         == 'https://storage.googleapis.com/arxiv-dataset/arxiv/astro-ph/pdf/9901/9901001v1.pdf'
+    )
+
+
+def test_build_arxiv_html_url():
+    assert (
+        build_arxiv_html_url('2411.01830', version=2)
+        == 'https://arxiv.org/html/2411.01830v2'
+    )
+    assert (
+        build_arxiv_html_url('math/0601001v3')
+        == 'https://arxiv.org/html/math/0601001v3'
+    )
+    assert (
+        build_arxiv_html_url('2411.01830', labs=True)
+        == 'https://ar5iv.labs.arxiv.org/html/2411.01830'
+    )
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_without_cache():
+    html = '''
+    <html>
+      <head><base href="/html/2411.01830v1/"></head>
+      <body>
+        <nav>Navigation should be removed.</nav>
+        <article class="ltx_document">
+          <h1>Example Paper</h1>
+          <script>window.evil = true;</script>
+          <p>Body text with <a href="#ref">a reference</a>.</p>
+          <img src="x1.png" alt="Figure 1">
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '# Example Paper' in markdown
+    assert 'Body text with' in markdown
+    assert 'Navigation should be removed' not in markdown
+    assert 'window.evil' not in markdown
+    assert (
+        '![Figure 1](https://arxiv.org/html/2411.01830v1/x1.png)'
+        in markdown
     )
 
 

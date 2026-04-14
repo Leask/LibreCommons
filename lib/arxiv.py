@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import logging
+import mimetypes
 import asyncio
 import os
 import random
@@ -13,9 +16,11 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Dict, List, Optional, Sequence, Tuple, Union
-from urllib.parse import quote
+from urllib.parse import quote, unquote_to_bytes, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
+from bs4 import BeautifulSoup
+from markdownify import markdownify as html_to_markdown
 from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 
@@ -34,6 +39,7 @@ from lib.db import (
     update_row_by_id,
 )
 from lib.env import GlobalConfig
+from lib.gcs import get_public_blob_path_and_url, upload_bytes_async
 from lib.ai import (
     check_markdown_cache,
     ocr_and_pack,
@@ -67,6 +73,7 @@ from lib.stage import DOCUMENT_STAGE_FETCHED
 from lib.utilitas import (
     HEADERS,
     download_sync as download_file,
+    fetch_async,
     get_file_type,
     json_dumps,
     sha256,
@@ -1101,6 +1108,29 @@ DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 999999
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 999999
+ARXIV_HTML_TIMEOUT = (5.0, 45.0)
+ARXIV_HTML_MAIN_SELECTORS = (
+    'article.ltx_document',
+    '.ltx_document',
+    '.ltx_page_content article',
+    '.ltx_page_content',
+)
+ARXIV_HTML_DROP_SELECTORS = (
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'iframe',
+    'nav',
+    'form',
+    '.ltx_page_header',
+    '.ltx_page_footer',
+    '.ltx_role_navigation',
+)
+DATA_URL_RE = re.compile(
+    r'^data:(?P<mime>[^;,]+)?(?P<encoding>;base64)?,(?P<data>.*)$',
+    re.IGNORECASE | re.DOTALL,
+)
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -1994,6 +2024,322 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
 
 
+def _split_arxiv_version_suffix(paper_id: str) -> tuple[str, Optional[str]]:
+    value = str(paper_id or '').strip().lower()
+    match = re.search(r'v(\d+)$', value)
+    if not match:
+        return value, None
+    return value[:match.start()], f'v{int(match.group(1))}'
+
+
+def _normalize_arxiv_version_label(
+    version: Optional[Union[int, str]],
+) -> Optional[str]:
+    if version is None:
+        return None
+    if isinstance(version, int):
+        if version < 1:
+            raise ValueError(f'Invalid arXiv version: {version}')
+        return f'v{version}'
+
+    value = str(version or '').strip().lower()
+    if not value:
+        return None
+    if value.startswith('v'):
+        value = value[1:]
+    if not value.isdigit() or int(value) < 1:
+        raise ValueError(f'Invalid arXiv version: {version}')
+    return f'v{int(value)}'
+
+
+def _normalize_arxiv_html_versions(
+    paper_version: Optional[str],
+    versions: Optional[Sequence[Union[int, str]]],
+) -> list[str]:
+    normalized = {}
+    if paper_version:
+        normalized[paper_version] = True
+    if versions:
+        for version in versions:
+            label = _normalize_arxiv_version_label(version)
+            if label:
+                normalized[label] = True
+    return sorted(
+        normalized.keys(),
+        key=lambda value: int(value[1:]),
+        reverse=True,
+    )
+
+
+def build_arxiv_html_url(
+    paper_id: str,
+    version: Optional[Union[int, str]] = None,
+    *,
+    labs: bool = False,
+) -> str:
+    """Build the official arXiv HTML URL for a paper id."""
+    base_id, paper_version = _split_arxiv_version_suffix(paper_id)
+    base_id = normalize_arxiv_paper_id(base_id)
+    version_label = _normalize_arxiv_version_label(version) or paper_version
+    suffix = version_label or ''
+    host = 'ar5iv.labs.arxiv.org' if labs else 'arxiv.org'
+    return f'https://{host}/html/{base_id}{suffix}'
+
+
+def _iter_arxiv_html_urls(
+    paper_id: str,
+    versions: Optional[Sequence[Union[int, str]]],
+) -> list[str]:
+    base_id, paper_version = _split_arxiv_version_suffix(paper_id)
+    version_labels = _normalize_arxiv_html_versions(paper_version, versions)
+    urls = []
+    seen = set()
+
+    for version in version_labels:
+        for labs in (False, True):
+            url = build_arxiv_html_url(base_id, version, labs=labs)
+            if url not in seen:
+                seen.add(url)
+                urls.append(url)
+
+    for labs in (False, True):
+        url = build_arxiv_html_url(base_id, labs=labs)
+        if url not in seen:
+            seen.add(url)
+            urls.append(url)
+
+    return urls
+
+
+async def _download_arxiv_html(
+    paper_id: str,
+    versions: Optional[Sequence[Union[int, str]]] = None,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+) -> tuple[str, str]:
+    errors = []
+    for url in _iter_arxiv_html_urls(paper_id, versions):
+        try:
+            response = await fetch_async(url, timeout=timeout)
+            content_type = response.headers.get('Content-Type', '').lower()
+            if 'text/html' not in content_type:
+                raise RuntimeError(
+                    f'Unexpected content type {content_type or "unknown"}'
+                )
+            soup = BeautifulSoup(response.text, 'html.parser')
+            _select_arxiv_html_root(soup)
+            return response.text, str(response.url)
+        except Exception as exc:
+            errors.append(f'{url}: {exc}')
+            logger.debug('arXiv HTML fetch failed url=%s error=%s', url, exc)
+
+    detail = '; '.join(errors[-3:])
+    raise RuntimeError(f'No arXiv HTML available for {paper_id}. {detail}')
+
+
+def _resolve_arxiv_html_base_url(soup: BeautifulSoup, source_url: str) -> str:
+    base = soup.find('base')
+    href = base.get('href') if base else ''
+    if href:
+        resolved = urljoin(source_url.rstrip('/'), href)
+        return resolved if resolved.endswith('/') else f'{resolved}/'
+    return source_url
+
+
+def _select_arxiv_html_root(soup: BeautifulSoup):
+    for selector in ARXIV_HTML_MAIN_SELECTORS:
+        node = soup.select_one(selector)
+        if node is not None and node.get_text(strip=True):
+            return node
+    raise ValueError('arXiv HTML page does not contain readable content.')
+
+
+def _clean_arxiv_html_root(root) -> None:
+    for selector in ARXIV_HTML_DROP_SELECTORS:
+        for node in root.select(selector):
+            node.decompose()
+    if root.name != 'article':
+        for node in root.select('header, footer'):
+            node.decompose()
+
+    for tag in root.find_all(True):
+        for attr in ('style', 'onclick', 'onload', 'onerror'):
+            if attr in tag.attrs:
+                del tag.attrs[attr]
+
+
+def _absolute_arxiv_html_links(root, base_url: str) -> None:
+    for tag in root.find_all(['a', 'img', 'source']):
+        attr = 'href' if tag.name == 'a' else 'src'
+        value = tag.get(attr)
+        if value and not value.startswith(('data:', 'mailto:', '#')):
+            tag[attr] = urljoin(base_url, value)
+
+
+def _decode_image_data_url(src: str) -> tuple[bytes, str]:
+    match = DATA_URL_RE.match(src)
+    if not match:
+        raise ValueError('Invalid image data URL.')
+
+    mime = match.group('mime') or 'application/octet-stream'
+    payload = match.group('data') or ''
+    if match.group('encoding'):
+        return base64.b64decode(payload), mime
+    return unquote_to_bytes(payload), mime
+
+
+def _guess_image_extension(content_type: str, src: str) -> str:
+    mime = content_type.split(';', 1)[0].strip().lower()
+    ext = mimetypes.guess_extension(mime) if mime else None
+    if ext:
+        ext = ext.lstrip('.')
+    else:
+        path_ext = os.path.splitext(urlsplit(src).path)[1].lower()
+        ext = path_ext.lstrip('.') or 'bin'
+
+    if ext in ('jpe', 'jpeg'):
+        return 'jpg'
+    if ext == 'svg+xml':
+        return 'svg'
+    return ext
+
+
+def _image_content_type(content_type: str, ext: str) -> str:
+    mime = content_type.split(';', 1)[0].strip().lower()
+    if mime.startswith('image/'):
+        return mime
+    if ext == 'jpg':
+        return 'image/jpeg'
+    if ext == 'svg':
+        return 'image/svg+xml'
+    if ext in ('png', 'gif', 'webp'):
+        return f'image/{ext}'
+    return 'application/octet-stream'
+
+
+async def _cache_arxiv_html_images(
+    root,
+    bucket_name: str,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+) -> int:
+    image_count = 0
+    for img in root.find_all('img'):
+        src = img.get('src')
+        if not src:
+            continue
+
+        try:
+            if src.startswith('data:'):
+                data, content_type = _decode_image_data_url(src)
+            else:
+                response = await fetch_async(src, timeout=timeout)
+                content_type = response.headers.get('Content-Type', '')
+                if 'image/' not in content_type.lower():
+                    continue
+                data = response.content
+
+            ext = _guess_image_extension(content_type, src)
+            upload_type = _image_content_type(content_type, ext)
+            image_hash = hashlib.sha256(data).hexdigest()
+            blob_path, public_url = get_public_blob_path_and_url(
+                bucket_name,
+                image_hash,
+                ext,
+                prefix='public/image_cache',
+            )
+            await upload_bytes_async(bucket_name, blob_path, data, upload_type)
+            img['src'] = public_url
+            image_count += 1
+        except Exception as exc:
+            logger.warning(
+                'arXiv HTML image cache failed src=%s error=%s',
+                src,
+                exc,
+            )
+
+    return image_count
+
+
+def _clean_markdown_text(markdown: str) -> str:
+    lines = [line.rstrip() for line in markdown.splitlines()]
+    markdown = '\n'.join(lines)
+    markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
+    return markdown.strip()
+
+
+async def pack_arxiv_html_markdown(
+    html: str,
+    source_url: str,
+    *,
+    document_id: Optional[str] = None,
+    cache: bool = True,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+) -> tuple[str, Optional[str]]:
+    """Clean arXiv HTML, upload embedded images, and cache Markdown."""
+    soup = BeautifulSoup(html, 'html.parser')
+    base_url = _resolve_arxiv_html_base_url(soup, source_url)
+    root = _select_arxiv_html_root(soup)
+    _clean_arxiv_html_root(root)
+    _absolute_arxiv_html_links(root, base_url)
+
+    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
+    if cache:
+        if not bucket_name:
+            raise EnvironmentError(
+                'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
+            )
+        await _cache_arxiv_html_images(root, bucket_name, timeout=timeout)
+
+    markdown = html_to_markdown(
+        str(root),
+        heading_style='ATX',
+        bullets='-',
+    )
+    markdown = _clean_markdown_text(markdown)
+
+    if cache and document_id:
+        doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
+        md_path, md_url = get_public_blob_path_and_url(
+            bucket_name,
+            doc_hash,
+            'md',
+            prefix='public/document_cache',
+        )
+        await upload_bytes_async(
+            bucket_name,
+            md_path,
+            markdown.encode('utf-8'),
+            content_type='text/markdown',
+        )
+        return markdown, md_url
+
+    return markdown, None
+
+
+async def html_and_pack_arxiv_markdown(
+    paper_id: str,
+    versions: Optional[Sequence[Union[int, str]]] = None,
+    *,
+    document_id: Optional[str] = None,
+    cache: bool = True,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+) -> tuple[str, Optional[str]]:
+    """Fetch official arXiv HTML and pack it like the PDF OCR path."""
+    base_id, _ = _split_arxiv_version_suffix(paper_id)
+    base_id = normalize_arxiv_paper_id(base_id)
+    html, source_url = await _download_arxiv_html(
+        paper_id,
+        versions=versions,
+        timeout=timeout,
+    )
+    return await pack_arxiv_html_markdown(
+        html,
+        source_url,
+        document_id=document_id or f'arxiv:id:{base_id}',
+        cache=cache,
+        timeout=timeout,
+    )
+
+
 def build_gcs_url(paper_id: str, version: str = 'v1') -> str:
     # Handle new style IDs (YYMM.NNNNN)
     # Example: 2507.00002 -> arxiv/pdf/2507/2507.00002v1.pdf
@@ -2402,12 +2748,15 @@ __all__ = [
     'SCORING_YEAR_RANGE',
     'TITLE_BM25_WEIGHT',
     'build_gcs_url',
+    'build_arxiv_html_url',
     'download_arxiv_pdf',
     'expand_markdown_placeholders',
     'get_arxiv_knowledge_cutoff_date',
     'get_arxiv_markdown_content',
     'get_arxiv_paper_info_by_id',
     'get_arxiv_source_meta_by_id',
+    'html_and_pack_arxiv_markdown',
+    'pack_arxiv_html_markdown',
     'query_arxiv',
     'query_arxiv_tool',
 ]
