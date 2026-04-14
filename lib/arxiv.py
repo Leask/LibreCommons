@@ -2235,8 +2235,14 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
     tex = tex.replace(r'\text{\times}', r'\times')
     tex = tex.replace(r'\mathdollar', r'\$')
+    tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = re.sub(
+        r'\\begin\{subarray\}\{[clr]\}([\s\S]*?)\\end\{subarray\}',
+        lambda match: rf'\substack{{{match.group(1).strip()}}}',
+        tex,
+    )
     tex = LATEX_LX_CREF_RE.sub(r'\\mathrm{\1}', tex)
     tex = _replace_arxiv_latex_command_arg(
         tex,
@@ -2251,6 +2257,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = _simplify_arxiv_tex_primitive_layout(tex)
     tex = _normalize_arxiv_brace_delimiters(tex)
     tex = tex.replace('_{_}', r'_{\_}')
+    tex = tex.replace('^{_}', r'^{\_}')
     tex = tex.replace('<', r'\lt ')
     tex = tex.replace('>', r'\gt ')
     tex = re.sub(r'(?<!\\)\$', '', tex)
@@ -2440,7 +2447,22 @@ def _flatten_arxiv_math_environments(tex: str) -> str:
 
 def _format_arxiv_display_math(tex: str) -> str:
     tex = _flatten_arxiv_math_environments(tex)
-    return f'$$\n{tex}\n$$'
+    blocks = _split_arxiv_long_display_math(tex)
+    return '\n\n'.join(f'$$\n{block}\n$$' for block in blocks)
+
+
+def _split_arxiv_long_display_math(tex: str) -> list[str]:
+    if len(tex) <= 900 or r'\coloneqq' not in tex:
+        return [tex]
+
+    parts = re.split(
+        r'\\quad\s+(?=\\?[A-Za-z]+(?:_\{[^{}]+\})?\([^)]*\)\\coloneqq)',
+        tex,
+    )
+    parts = [part.strip() for part in parts if part.strip()]
+    if len(parts) <= 1:
+        return [tex]
+    return parts
 
 
 def _format_latexml_text(text: str) -> str:
@@ -2807,14 +2829,17 @@ def _format_arxiv_equation_table_row(
     if len(tags) != 1 or not tex_parts:
         return None
 
-    tex = r'\quad '.join(tex_parts)
-    return [
-        '$$',
-        tex,
-        '$$',
-        '',
-        tags[0],
-    ]
+    tex_blocks = _split_arxiv_long_display_math(r'\quad '.join(tex_parts))
+    converted = []
+    for block in tex_blocks:
+        converted.extend([
+            '$$',
+            block,
+            '$$',
+            '',
+        ])
+    converted.append(tags[0])
+    return converted
 
 
 async def pack_arxiv_html_markdown(

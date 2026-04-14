@@ -3,6 +3,7 @@ import pytest
 from lib.arxiv import (
     ArxivOAIHarvester,
     _clean_markdown_text,
+    _format_arxiv_display_math,
     _format_arxiv_inline_math,
     _normalize_arxiv_math_tex,
     build_arxiv_html_url,
@@ -337,7 +338,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'\norm{{\bm{W}}_{\sigma}({\bm{H}})}',
             display=False,
         )
-        == r'\left\lVert {\bm{W}}_{\sigma}({\bm{H}}) \right\rVert'
+        == r'\left\lVert {\mathbf{W}}_{\sigma}({\mathbf{H}}) \right\rVert'
     )
     mathchoice_coloneqq = (
         r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
@@ -366,6 +367,30 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'{33.126}_{\pm 1.463}') == '33.126 ± 1.463'
     assert _format_arxiv_inline_math(r'4.8\times{10}^{-01}') == '4.8×10^-01'
     assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\sum_{\begin{subarray}{c}i<j\end{subarray}}{\bm{A}}',
+            display=False,
+        )
+        == r'\sum_{\substack{i\lt j}}{\mathbf{A}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(r'x\bmod y', display=False)
+        == r'x\bmod y'
+    )
+
+
+def test_format_display_math_splits_long_coloneqq_blocks():
+    tex = (
+        r'\alpha_{1}(x)\coloneqq' + ('x' * 901)
+        + r'\quad \alpha_{2}(x)\coloneqq y'
+    )
+
+    markdown = _format_arxiv_display_math(tex)
+
+    assert markdown.count('$$') == 4
+    assert r'\alpha_{1}(x)\coloneqq' in markdown
+    assert r'\alpha_{2}(x)\coloneqq y' in markdown
 
 
 def test_parse_arxiv_raw_supplements():
