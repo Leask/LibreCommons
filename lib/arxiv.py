@@ -1154,9 +1154,9 @@ LATEX_PGFSYS_COLOR_RE = re.compile(
 LATEX_TABLE_COLOR_MARKDOWN_RE = re.compile(
     r'\\(?:columncolor|rowcolor)(?:\{[^{}\n]*\}|[a-z][a-z0-9_.!:-]*)?\s*'
 )
-ARXIV_INLINE_MATH_RENDER_LIMIT = 180
-ARXIV_INLINE_MATH_CAP_MIN_DISPLAY = 50
-ARXIV_INLINE_MATH_CAP_MIN_TOTAL = 1000
+ARXIV_MATH_RENDER_LIMIT = 220
+ARXIV_MATH_CAP_MIN_DISPLAY = 50
+ARXIV_MATH_CAP_MIN_TOTAL = 1000
 LATEX_VSKIP_RE = re.compile(
     r'\\vskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
 )
@@ -2741,7 +2741,7 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _convert_arxiv_equation_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
-    markdown = _cap_arxiv_dense_inline_math(markdown)
+    markdown = _cap_arxiv_dense_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
 
@@ -2826,12 +2826,14 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
     return converted
 
 
-def _cap_arxiv_dense_inline_math(markdown: str) -> str:
+def _cap_arxiv_dense_math(markdown: str) -> str:
     inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
     display_count = len(re.findall(r'\$\$\n[\s\S]*?\n\$\$', markdown))
+    has_left_superscript = '{}^' in markdown
     if (
-        display_count < ARXIV_INLINE_MATH_CAP_MIN_DISPLAY
-        and inline_count + display_count < ARXIV_INLINE_MATH_CAP_MIN_TOTAL
+        not has_left_superscript
+        and display_count < ARXIV_MATH_CAP_MIN_DISPLAY
+        and inline_count + display_count < ARXIV_MATH_CAP_MIN_TOTAL
     ):
         return markdown
 
@@ -2840,13 +2842,22 @@ def _cap_arxiv_dense_inline_math(markdown: str) -> str:
     def replace(match: re.Match[str]) -> str:
         nonlocal seen
         seen += 1
-        if seen <= ARXIV_INLINE_MATH_RENDER_LIMIT:
+        display_tex = match.group(1)
+        inline_tex = match.group(2)
+        tex = display_tex if display_tex is not None else (inline_tex or '')
+        if seen <= ARXIV_MATH_RENDER_LIMIT and '{}^' not in tex:
             return match.group(0)
-        return f'`{match.group(1)}`'
+        if display_tex is not None:
+            return f'```tex\n{display_tex}\n```'
+        return f'`{inline_tex}`'
 
     # GitHub batches math-renderer requests. Dense arXiv pages can make one
     # failed batch mark many later valid formulas as "Unable to render".
-    return re.sub(r'\$`([^`]+)`\$', replace, markdown)
+    return re.sub(
+        r'\$\$\n([\s\S]*?)\n\$\$|\$`([^`]+)`\$',
+        replace,
+        markdown,
+    )
 
 
 def _format_arxiv_equation_table_row(
