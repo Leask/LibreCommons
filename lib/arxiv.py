@@ -1138,6 +1138,7 @@ LATEX_SIZE_COMMAND_RE = re.compile(
     r'large|Large|LARGE|huge|Huge)(?![A-Za-z])\s*'
 )
 LATEX_RAISEBOX_RE = re.compile(r'\\raisebox\{[^{}]*\}\{([^{}]*)\}')
+LATEX_TEXTTT_RE = re.compile(r'\\texttt\{([^{}]*)\}')
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -2195,6 +2196,7 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = textwrap.dedent(tex).strip()
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
+    tex = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', tex)
     if display:
         tex = tex.replace(r'\begin{split}', r'\begin{aligned}')
         tex = tex.replace(r'\end{split}', r'\end{aligned}')
@@ -2203,6 +2205,11 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
 
 def _math_placeholder(index: int) -> str:
     return f'ARXIVMATHPLACEHOLDER{index:06d}'
+
+
+def _format_arxiv_inline_math(tex: str) -> str:
+    tex = re.sub(r'\s+', ' ', tex).strip()
+    return f'$`{tex}`$' if tex else ''
 
 
 def _format_latexml_text(text: str) -> str:
@@ -2233,8 +2240,7 @@ def _latexml_inline_to_markdown(node) -> str:
             _extract_arxiv_math_tex(node),
             display=False,
         )
-        tex = re.sub(r'\s+', ' ', tex)
-        return f'${tex}$' if tex else ''
+        return _format_arxiv_inline_math(tex)
 
     if node.name == 'br':
         return '<br>'
@@ -2380,8 +2386,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         if is_display:
             replacement = f'\n\n$$\n{tex}\n$$\n\n'
         else:
-            tex = re.sub(r'\s+', ' ', tex)
-            replacement = f'${tex}$'
+            replacement = _format_arxiv_inline_math(tex)
         math_node.replace_with(NavigableString(register(replacement)))
 
     return replacements
@@ -2511,6 +2516,7 @@ async def pack_arxiv_html_markdown(
         markdown = markdown.replace(placeholder, replacement)
     markdown = LATEX_SIZE_COMMAND_RE.sub('', markdown)
     markdown = LATEX_RAISEBOX_RE.sub(r'\1', markdown)
+    markdown = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', markdown)
     markdown = markdown.replace(r'\begin{split}', r'\begin{aligned}')
     markdown = markdown.replace(r'\end{split}', r'\end{aligned}')
     markdown = _clean_markdown_text(markdown)

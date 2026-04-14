@@ -4,7 +4,7 @@
   "tested_count": 20,
   "success_count": 20,
   "failed_count": 0,
-  "elapsed_seconds": 14.93,
+  "elapsed_seconds": 15.09,
   "list_urls": [
     "https://arxiv.org/list/cs/recent?skip=0&show=100",
     "https://arxiv.org/list/math/recent?skip=0&show=100",
@@ -19,7 +19,7 @@
     {
       "paper_id": "2604.09403",
       "ok": true,
-      "markdown_length": 107589,
+      "markdown_length": 108353,
       "image_refs": 16,
       "path": "tmp_md/01_2604.09403.md",
       "error": null,
@@ -28,7 +28,7 @@
     {
       "paper_id": "2604.11593",
       "ok": true,
-      "markdown_length": 44777,
+      "markdown_length": 44789,
       "image_refs": 4,
       "path": "tmp_md/02_2604.11593.md",
       "error": null,
@@ -37,7 +37,7 @@
     {
       "paper_id": "2604.09342",
       "ok": true,
-      "markdown_length": 82353,
+      "markdown_length": 83323,
       "image_refs": 6,
       "path": "tmp_md/03_2604.09342.md",
       "error": null,
@@ -46,7 +46,7 @@
     {
       "paper_id": "2604.11482",
       "ok": true,
-      "markdown_length": 64558,
+      "markdown_length": 64708,
       "image_refs": 3,
       "path": "tmp_md/04_2604.11482.md",
       "error": null,
@@ -55,7 +55,7 @@
     {
       "paper_id": "2604.11793",
       "ok": true,
-      "markdown_length": 102202,
+      "markdown_length": 102696,
       "image_refs": 11,
       "path": "tmp_md/05_2604.11793.md",
       "error": null,
@@ -64,7 +64,7 @@
     {
       "paper_id": "2604.11720",
       "ok": true,
-      "markdown_length": 165360,
+      "markdown_length": 169030,
       "image_refs": 41,
       "path": "tmp_md/06_2604.11720.md",
       "error": null,
@@ -73,7 +73,7 @@
     {
       "paper_id": "2604.11767",
       "ok": true,
-      "markdown_length": 77155,
+      "markdown_length": 77959,
       "image_refs": 0,
       "path": "tmp_md/07_2604.11767.md",
       "error": null,
@@ -82,7 +82,7 @@
     {
       "paper_id": "2604.11625",
       "ok": true,
-      "markdown_length": 34006,
+      "markdown_length": 34320,
       "image_refs": 7,
       "path": "tmp_md/08_2604.11625.md",
       "error": null,
@@ -91,7 +91,7 @@
     {
       "paper_id": "2604.11594",
       "ok": true,
-      "markdown_length": 25035,
+      "markdown_length": 25107,
       "image_refs": 1,
       "path": "tmp_md/09_2604.11594.md",
       "error": null,
@@ -100,7 +100,7 @@
     {
       "paper_id": "2604.11263",
       "ok": true,
-      "markdown_length": 106741,
+      "markdown_length": 107481,
       "image_refs": 8,
       "path": "tmp_md/10_2604.11263.md",
       "error": null,
@@ -109,7 +109,7 @@
     {
       "paper_id": "2604.06262",
       "ok": true,
-      "markdown_length": 150880,
+      "markdown_length": 151414,
       "image_refs": 29,
       "path": "tmp_md/11_2604.06262.md",
       "error": null,
@@ -118,7 +118,7 @@
     {
       "paper_id": "2604.10617",
       "ok": true,
-      "markdown_length": 29703,
+      "markdown_length": 29817,
       "image_refs": 2,
       "path": "tmp_md/12_2604.10617.md",
       "error": null,
@@ -127,7 +127,7 @@
     {
       "paper_id": "2604.10564",
       "ok": true,
-      "markdown_length": 51291,
+      "markdown_length": 51625,
       "image_refs": 7,
       "path": "tmp_md/13_2604.10564.md",
       "error": null,
@@ -136,7 +136,7 @@
     {
       "paper_id": "2604.11645",
       "ok": true,
-      "markdown_length": 48250,
+      "markdown_length": 48572,
       "image_refs": 7,
       "path": "tmp_md/14_2604.11645.md",
       "error": null,
@@ -145,7 +145,7 @@
     {
       "paper_id": "2604.11792",
       "ok": true,
-      "markdown_length": 105832,
+      "markdown_length": 106096,
       "image_refs": 20,
       "path": "tmp_md/15_2604.11792.md",
       "error": null,
@@ -154,7 +154,7 @@
     {
       "paper_id": "2604.10320",
       "ok": true,
-      "markdown_length": 78133,
+      "markdown_length": 78631,
       "image_refs": 4,
       "path": "tmp_md/16_2604.10320.md",
       "error": null,
@@ -163,7 +163,7 @@
     {
       "paper_id": "2604.11729",
       "ok": true,
-      "markdown_length": 454284,
+      "markdown_length": 460630,
       "image_refs": 12,
       "path": "tmp_md/17_2604.11729.md",
       "error": null,
@@ -172,7 +172,7 @@
     {
       "paper_id": "2604.05699",
       "ok": true,
-      "markdown_length": 109576,
+      "markdown_length": 111254,
       "image_refs": 3,
       "path": "tmp_md/18_2604.05699.md",
       "error": null,
@@ -181,7 +181,7 @@
     {
       "paper_id": "2604.11443",
       "ok": true,
-      "markdown_length": 53603,
+      "markdown_length": 54533,
       "image_refs": 2,
       "path": "tmp_md/19_2604.11443.md",
       "error": null,
@@ -190,7 +190,7 @@
     {
       "paper_id": "2604.10430",
       "ok": true,
-      "markdown_length": 87599,
+      "markdown_length": 88157,
       "image_refs": 7,
       "path": "tmp_md/20_2604.10430.md",
       "error": null,

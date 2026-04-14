@@ -84,17 +84,17 @@ async def test_pack_arxiv_html_markdown_without_cache():
               </tr>
             </tbody>
               </table>
-          <p>
-            Unsupported math class:
-            <math class="ltx_math_unparsed" display="inline">
-              <semantics>
-                <mi>C</mi>
-                <annotation encoding="application/x-tex">
-                  \scriptsize C=x+y
-                </annotation>
-              </semantics>
-            </math>.
-          </p>
+            <p>
+              Unsupported math class:
+              <math class="ltx_math_unparsed" display="inline">
+                <semantics>
+                  <mi>C</mi>
+                  <annotation encoding="application/x-tex">
+                    \scriptsize \texttt{C}=x+y
+                  </annotation>
+                </semantics>
+              </math>.
+            </p>
           <figure class="ltx_float ltx_float_algorithm">
             <figcaption class="ltx_caption">
               <span class="ltx_tag ltx_tag_float">
@@ -173,19 +173,20 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert url is None
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
-    assert '$B=\\langle N,F\\rangle$' in markdown
-    assert '$C=x+y$' in markdown
+    assert '$`B=\\langle N,F\\rangle`$' in markdown
+    assert '$`\\mathrm{C}=x+y`$' in markdown
     assert '$$\n\\begin{aligned}x_i&=f_i(x_j)' in markdown
     assert 'i&=1,\\dots,n\\end{aligned}\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
     assert '\\begin{split}' not in markdown
+    assert '\\texttt' not in markdown
     assert '**Algorithm S1 Linear Arrangement**' in markdown
-    assert '1. Directed graph $G=(V,E)$' in markdown
-    assert '2. **while** $G\\neq\\emptyset$ **do**' in markdown
-    assert '3. $G\\leftarrow G\\setminus u$' in markdown
+    assert '1. Directed graph $`G=(V,E)`$' in markdown
+    assert '2. **while** $`G\\neq\\emptyset`$ **do**' in markdown
+    assert '3. $`G\\leftarrow G\\setminus u`$' in markdown
     assert 'Algorithm details should stay with' in markdown
-    assert '$H=(X,Y)$.' in markdown
+    assert '$`H=(X,Y)`$.' in markdown
     assert '(1)' in markdown
     assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown
