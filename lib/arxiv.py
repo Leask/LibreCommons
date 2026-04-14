@@ -3206,6 +3206,13 @@ def _normalize_blank_header_table_block(lines: list[str]) -> list[str]:
     if not rows:
         return []
 
+    if len(rows) == 1:
+        cells = _split_arxiv_markdown_table_row(rows[0])
+        if cells is None:
+            return []
+        text = _format_arxiv_blank_header_table_row_as_text(cells)
+        return [text] if text else []
+
     first_row = _split_arxiv_markdown_table_row(rows[0])
     if first_row is None or len(first_row) != len(separator):
         separator_line = _make_arxiv_markdown_separator(len(first_row or []))
@@ -3227,6 +3234,21 @@ def _make_arxiv_markdown_separator(cell_count: int) -> str:
     if cell_count <= 0:
         return ''
     return '| ' + ' | '.join('---' for _ in range(cell_count)) + ' |'
+
+
+def _format_arxiv_blank_header_table_row_as_text(cells: list[str]) -> str:
+    parts = []
+    for cell in cells:
+        value = cell.strip()
+        if not value:
+            continue
+        value = re.sub(
+            r'\$`([^`]+)`\$',
+            _format_arxiv_table_math_cell,
+            value,
+        )
+        parts.append(value)
+    return ' '.join(parts)
 
 
 def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:

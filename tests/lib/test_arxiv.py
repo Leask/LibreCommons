@@ -254,6 +254,19 @@ def test_clean_markdown_removes_blank_table_header_rows():
     assert '|  | σ₁,m | =z |  |' in cleaned
 
 
+def test_clean_markdown_flattens_single_row_blank_header_table():
+    markdown = (
+        '|  |  |  |  |\n'
+        '| --- | --- | --- | --- |\n'
+        '|  | $`\\lambda_{1,m}`$ | $`=x+y`$ |  |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '| --- |' not in cleaned
+    assert 'λ₁,m =x+y' in cleaned
+
+
 def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(
