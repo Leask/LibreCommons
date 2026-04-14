@@ -1154,9 +1154,6 @@ LATEX_PGFSYS_COLOR_RE = re.compile(
 LATEX_TABLE_COLOR_MARKDOWN_RE = re.compile(
     r'\\(?:columncolor|rowcolor)(?:\{[^{}\n]*\}|[a-z][a-z0-9_.!:-]*)?\s*'
 )
-ARXIV_MATH_RENDER_LIMIT = 220
-ARXIV_MATH_CAP_MIN_DISPLAY = 50
-ARXIV_MATH_CAP_MIN_TOTAL = 1000
 LATEX_VSKIP_RE = re.compile(
     r'\\vskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
 )
@@ -2434,7 +2431,102 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     if match:
         return f'{match.group(1)}×10^{match.group(2)}'
 
-    return None
+    return _plain_text_simple_arxiv_math(value)
+
+
+def _plain_text_simple_arxiv_math(tex: str) -> Optional[str]:
+    blocked_commands = {
+        r'\begin',
+        r'\binom',
+        r'\Big',
+        r'\big',
+        r'\frac',
+        r'\int',
+        r'\left',
+        r'\lim',
+        r'\operatorname',
+        r'\operatorname*',
+        r'\prod',
+        r'\right',
+        r'\sqrt',
+        r'\substack',
+        r'\sum',
+    }
+    if any(command in tex for command in blocked_commands):
+        return None
+
+    commands = {
+        r'\alpha': 'α',
+        r'\beta': 'β',
+        r'\chi': 'χ',
+        r'\Delta': 'Δ',
+        r'\delta': 'δ',
+        r'\epsilon': 'ε',
+        r'\varepsilon': 'ε',
+        r'\eta': 'η',
+        r'\gamma': 'γ',
+        r'\Gamma': 'Γ',
+        r'\hat': '',
+        r'\in': '∈',
+        r'\infty': '∞',
+        r'\lambda': 'λ',
+        r'\Lambda': 'Λ',
+        r'\leq': '≤',
+        r'\lt': '<',
+        r'\geq': '≥',
+        r'\gt': '>',
+        r'\mathcal': '',
+        r'\mathbb': '',
+        r'\mathbf': '',
+        r'\mathrm': '',
+        r'\mathsf': '',
+        r'\mu': 'μ',
+        r'\nu': 'ν',
+        r'\omega': 'ω',
+        r'\Omega': 'Ω',
+        r'\phi': 'ϕ',
+        r'\varphi': 'φ',
+        r'\Phi': 'Φ',
+        r'\pi': 'π',
+        r'\pm': '±',
+        r'\psi': 'ψ',
+        r'\rho': 'ρ',
+        r'\sigma': 'σ',
+        r'\tau': 'τ',
+        r'\Theta': 'Θ',
+        r'\theta': 'θ',
+        r'\times': '×',
+        r'\to': '→',
+        r'\vee': '∨',
+        r'\wedge': '∧',
+        r'\xi': 'ξ',
+        r'\zeta': 'ζ',
+        r'\varnothing': '∅',
+        r'\emptyset': '∅',
+        r'\lbrace': '{',
+        r'\rbrace': '}',
+    }
+    result = tex
+    for command in sorted(commands, key=len, reverse=True):
+        result = result.replace(command, commands[command])
+
+    unknown_commands = re.findall(r'\\[A-Za-z]+', result)
+    if unknown_commands:
+        return None
+
+    result = result.replace(r'\_', '_')
+    result = re.sub(r'_\{([^{}]+)\}', r'_\1', result)
+    result = re.sub(r'\^\{([^{}]+)\}', r'^\1', result)
+    result = result.replace('{', '').replace('}', '')
+    result = re.sub(r'\s+', ' ', result).strip()
+    result = re.sub(r'\s*([<>=≤≥])\s*', r'\1', result)
+    if not result:
+        return ''
+    if len(result) > 80:
+        return None
+    if re.search(r'[`$\\]', result):
+        return None
+    return result
 
 
 def _flatten_arxiv_math_environments(tex: str) -> str:
@@ -2741,7 +2833,6 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _convert_arxiv_equation_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
-    markdown = _cap_arxiv_dense_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
 
@@ -2824,40 +2915,6 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
             )
         )
     return converted
-
-
-def _cap_arxiv_dense_math(markdown: str) -> str:
-    inline_count = len(re.findall(r'\$`[\s\S]*?`\$', markdown))
-    display_count = len(re.findall(r'\$\$\n[\s\S]*?\n\$\$', markdown))
-    has_left_superscript = '{}^' in markdown
-    if (
-        not has_left_superscript
-        and display_count < ARXIV_MATH_CAP_MIN_DISPLAY
-        and inline_count + display_count < ARXIV_MATH_CAP_MIN_TOTAL
-    ):
-        return markdown
-
-    seen = 0
-
-    def replace(match: re.Match[str]) -> str:
-        nonlocal seen
-        seen += 1
-        display_tex = match.group(1)
-        inline_tex = match.group(2)
-        tex = display_tex if display_tex is not None else (inline_tex or '')
-        if seen <= ARXIV_MATH_RENDER_LIMIT and '{}^' not in tex:
-            return match.group(0)
-        if display_tex is not None:
-            return f'```tex\n{display_tex}\n```'
-        return f'`{inline_tex}`'
-
-    # GitHub batches math-renderer requests. Dense arXiv pages can make one
-    # failed batch mark many later valid formulas as "Unable to render".
-    return re.sub(
-        r'\$\$\n([\s\S]*?)\n\$\$|\$`([^`]+)`\$',
-        replace,
-        markdown,
-    )
 
 
 def _format_arxiv_equation_table_row(

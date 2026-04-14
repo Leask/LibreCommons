@@ -2,7 +2,6 @@ import pytest
 
 from lib.arxiv import (
     ArxivOAIHarvester,
-    _cap_arxiv_dense_math,
     _clean_markdown_text,
     _format_arxiv_display_math,
     _format_arxiv_inline_math,
@@ -179,7 +178,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert '$`B=\\langle N,F\\rangle`$' in markdown
-    assert '$`\\mathrm{C}=x+y`$' in markdown
+    assert 'C=x+y' in markdown
     assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
@@ -187,11 +186,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '\\begin{aligned}' not in markdown
     assert '\\texttt' not in markdown
     assert '**Algorithm S1 Linear Arrangement**' in markdown
-    assert '1. Directed graph $`G=(V,E)`$' in markdown
+    assert '1. Directed graph G=(V,E)' in markdown
     assert '2. **while** $`G\\neq\\emptyset`$ **do**' in markdown
     assert '3. $`G\\leftarrow G\\setminus u`$' in markdown
     assert 'Algorithm details should stay with' in markdown
-    assert '$`H=(X,Y)`$.' in markdown
+    assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown
     assert 'B=⟨' not in markdown
     assert 'Navigation should be removed' not in markdown
@@ -237,27 +236,6 @@ def test_clean_markdown_converts_equation_tables_to_display_math():
     assert '$$\na=b+c\n$$' in cleaned
     assert '(2.4)' in cleaned
     assert '(2.5)' in cleaned
-
-
-def test_cap_dense_math_keeps_initial_display_math():
-    markdown = '\n'.join(
-        [f'$`x_{index}`$' for index in range(360)]
-        + ['$$\ny=z\n$$' for _ in range(51)]
-    )
-
-    cleaned = _cap_arxiv_dense_math(markdown)
-
-    assert cleaned.count('$`') == 220
-    assert '`x_221`' in cleaned
-    assert cleaned.count('```tex\ny=z\n```') == 51
-
-
-def test_cap_dense_math_demotes_left_superscript_display_math():
-    markdown = '$$\n{}^{g}P\n$$'
-
-    cleaned = _cap_arxiv_dense_math(markdown)
-
-    assert cleaned == '```tex\n{}^{g}P\n```'
 
 
 def test_normalize_arxiv_math_for_github_katex():
@@ -389,6 +367,8 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'{33.126}_{\pm 1.463}') == '33.126 ± 1.463'
     assert _format_arxiv_inline_math(r'4.8\times{10}^{-01}') == '4.8×10^-01'
     assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
+    assert _format_arxiv_inline_math(r'\Delta\gt 0') == 'Δ>0'
+    assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x^2_h'
     assert (
         _normalize_arxiv_math_tex(
             r'\sum_{\begin{subarray}{c}i<j\end{subarray}}{\bm{A}}',
