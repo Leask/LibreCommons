@@ -178,7 +178,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert 'B=⟨N,F⟩' in markdown
-    assert r'$\mathrm{C}=x+y$' in markdown
+    assert 'Unsupported math class:\nC=x+y.' in markdown
     assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
@@ -522,6 +522,20 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'\pm 20{\%}') == '± 20%'
     assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
     assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
+    assert (
+        _format_arxiv_inline_math(
+            r'\lbrace {m},{c},{k},{k}_{\mathrm{g}}\rbrace',
+        )
+        == '{m,c,k,k_g}'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\lbrace {m}_{\mathrm{def}},{k}_{\mathrm{g,def}}\rbrace',
+        )
+        == '{m_def,k_[g,def]}'
+    )
+    assert _format_arxiv_inline_math(r'\omega_{\mathrm{def}}') == 'ω_def'
+    assert _format_arxiv_inline_math(r'\dot{y}_{1}') == 'ẏ₁'
     assert (
         _format_arxiv_inline_math(
             r'\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}',

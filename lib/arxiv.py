@@ -2538,6 +2538,10 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     if match:
         return _unicode_arxiv_script(match.group(1), subscript=False)
 
+    plain = _plain_text_light_arxiv_math(value)
+    if plain is not None:
+        return plain
+
     complex_markers = (
         r'\begin',
         r'\binom',
@@ -2564,6 +2568,43 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
         return None
 
     return _plain_text_simple_arxiv_math(value)
+
+
+def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
+    if len(tex) > 180:
+        return None
+
+    light_markers = (r'\mathrm', r'\lbrace', r'\rbrace', r'\dot')
+    if not any(marker in tex for marker in light_markers):
+        return None
+
+    blocked_markers = (
+        r'\begin',
+        r'\binom',
+        r'\frac',
+        r'\sqrt',
+        r'\sum',
+        r'\prod',
+        r'\int',
+        r'\lim',
+        r'\mathcal',
+        r'\mathbb',
+        r'\mathbf',
+        r'\overline',
+        r'\widehat',
+        r'\widetilde',
+    )
+    if any(marker in tex for marker in blocked_markers):
+        return None
+
+    wrapped = re.fullmatch(r'\\lbrace\s*([\s\S]+?)\s*\\rbrace', tex)
+    body = wrapped.group(1) if wrapped else tex
+    plain = _plain_text_simple_arxiv_math(body, max_length=180)
+    if plain is None:
+        return None
+    if wrapped:
+        return f'{{{plain}}}'
+    return plain
 
 
 def _plain_text_simple_arxiv_math(
@@ -2605,6 +2646,23 @@ def _plain_text_simple_arxiv_math(
     tex = re.sub(
         r'\\overset\{[^{}]+\}\{\\(?:longrightarrow|to)\}',
         '→',
+        tex,
+    )
+    tex = re.sub(
+        r'([_^])\{\\(?:mathrm|text|textsf)\{([^{}]+)\}\}',
+        r'\1{\2}',
+        tex,
+    )
+    tex = re.sub(
+        r'([_^]\{\\(?:mathrm|text|textsf)\{[^{}]+\}\})(?=[A-Za-z\\])',
+        r'\1 ',
+        tex,
+    )
+    tex = re.sub(r'([_^]\{[^{}]+\})(?=[A-Za-z\\])', r'\1 ', tex)
+    tex = tex.replace(r'\sin', r' \sin')
+    tex = re.sub(
+        r'\\dot\{([^{}]+)\}',
+        lambda match: f'{match.group(1)}\u0307',
         tex,
     )
 
@@ -2867,6 +2925,9 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
     converted = ''.join(mapping.get(char, '') for char in text)
     if len(converted) == len(text):
         return converted
+    if ',' in text:
+        prefix = '_' if subscript else '^'
+        return f'{prefix}[{text}]'
     prefix = '_' if subscript else '^'
     return f'{prefix}{text}'
 
