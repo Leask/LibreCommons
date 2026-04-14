@@ -1144,6 +1144,9 @@ LATEX_ARRAY_OPTION_RE = re.compile(
     r'\\begin\{array\}\[[^\]]*\](\{[^{}]*\})'
 )
 LATEX_PENALTY_RE = re.compile(r'\\penalty\s*\d+\s*')
+LATEX_KERN_RE = re.compile(
+    r'\\kern\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
+)
 LATEX_COLOR_RE = re.compile(r'\\color(?:\[[^\]]+\])?\{[^{}]*\}')
 LATEX_DEFINECOLOR_RE = re.compile(
     r'\\definecolor(?:\[[^\]]+\])?\{[^{}]*\}\{[^{}]*\}\{[^{}]*\}'
@@ -2225,6 +2228,7 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = LATEX_TEXTSC_RE.sub(r'\\mathrm{\1}', tex)
     tex = LATEX_ARRAY_OPTION_RE.sub(r'\\begin{array}\1', tex)
     tex = LATEX_PENALTY_RE.sub('', tex)
+    tex = LATEX_KERN_RE.sub('', tex)
     tex = _simplify_arxiv_katex_tex(tex)
     return tex.strip()
 
@@ -2235,6 +2239,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
     tex = tex.replace(r'\text{\times}', r'\times')
     tex = tex.replace(r'\mathdollar', r'\$')
+    tex = tex.replace(r'\Coloneqq', r'\coloneqq')
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
@@ -2411,12 +2416,13 @@ def _math_placeholder(index: int) -> str:
     return f'ARXIVMATHPLACEHOLDER{index:06d}'
 
 
-def _format_arxiv_inline_math(tex: str) -> str:
+def _format_arxiv_inline_math(tex: str, *, prefer_math: bool = False) -> str:
     tex = _flatten_arxiv_math_environments(tex)
     tex = re.sub(r'\s+', ' ', tex).strip()
-    plain = _plain_text_arxiv_math(tex)
-    if plain is not None:
-        return plain
+    if not prefer_math:
+        plain = _plain_text_arxiv_math(tex)
+        if plain is not None:
+            return plain
     return f'$`{tex}`$' if tex else ''
 
 
@@ -2929,7 +2935,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
 
     _replace_arxiv_algorithm_figures(root, register)
 
-    for table in root.select('table.ltx_equation'):
+    for table in root.select('table.ltx_equation, table.ltx_equationgroup'):
         tex_blocks = [
             _normalize_arxiv_math_tex(
                 _extract_arxiv_math_tex(math_node),
@@ -2956,6 +2962,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
 
     for math_node in root.select('math'):
         is_display = math_node.get('display') == 'block'
+        is_table_math = math_node.find_parent('table') is not None
         tex = _normalize_arxiv_math_tex(
             _extract_arxiv_math_tex(math_node),
             display=is_display,
@@ -2965,7 +2972,10 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         if is_display:
             replacement = f'\n\n{_format_arxiv_display_math(tex)}\n\n'
         else:
-            replacement = _format_arxiv_inline_math(tex)
+            replacement = _format_arxiv_inline_math(
+                tex,
+                prefer_math=is_table_math,
+            )
         math_node.replace_with(NavigableString(register(replacement)))
 
     return replacements
@@ -3098,31 +3108,60 @@ def _convert_arxiv_equation_tables(lines: list[str]) -> list[str]:
     index = 0
 
     while index < len(lines):
-        if index + 2 >= len(lines):
+        if _split_arxiv_markdown_table_row(lines[index]) is None:
             converted.append(lines[index])
             index += 1
             continue
 
-        header = _split_arxiv_markdown_table_row(lines[index])
-        separator = _split_arxiv_markdown_table_row(lines[index + 1])
-        row = _split_arxiv_markdown_table_row(lines[index + 2])
-        if (
-            header is not None
-            and separator is not None
-            and row is not None
-            and all(not cell.strip() for cell in header)
-            and all(re.fullmatch(r':?-{3,}:?', cell.strip()) for cell in separator)
+        block = []
+        while (
+            index < len(lines)
+            and _split_arxiv_markdown_table_row(lines[index]) is not None
         ):
-            equation = _format_arxiv_equation_table_row(lines[index], row)
-            if equation is not None:
-                converted.extend(equation)
-                index += 3
-                continue
+            block.append(lines[index])
+            index += 1
 
-        converted.append(lines[index])
-        index += 1
+        equation = _convert_arxiv_equation_table_block(block)
+        converted.extend(equation if equation is not None else block)
 
     return converted
+
+
+def _convert_arxiv_equation_table_block(
+    lines: list[str],
+) -> Optional[list[str]]:
+    if len(lines) < 3:
+        return None
+
+    header = _split_arxiv_markdown_table_row(lines[0])
+    separator = _split_arxiv_markdown_table_row(lines[1])
+    if (
+        header is None
+        or separator is None
+        or not _is_empty_arxiv_table_row(header)
+        or not _is_separator_arxiv_table_row(separator)
+    ):
+        return None
+
+    converted = []
+    for line in lines[2:]:
+        cells = _split_arxiv_markdown_table_row(line)
+        if cells is None:
+            return None
+        if (
+            _is_empty_arxiv_table_row(cells)
+            or _is_separator_arxiv_table_row(cells)
+        ):
+            continue
+
+        equation = _format_arxiv_equation_table_row(cells)
+        if equation is None:
+            return None
+        if converted:
+            converted.append('')
+        converted.extend(equation)
+
+    return converted or []
 
 
 def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
@@ -3210,6 +3249,9 @@ def _normalize_blank_header_table_block(lines: list[str]) -> list[str]:
         cells = _split_arxiv_markdown_table_row(rows[0])
         if cells is None:
             return []
+        equation = _format_arxiv_equation_table_row(cells)
+        if equation is not None:
+            return equation
         text = _format_arxiv_blank_header_table_row_as_text(cells)
         return [text] if text else []
 
@@ -3277,12 +3319,15 @@ def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
     )
     if plain is not None:
         return plain.replace('|', r'\|')
-    escaped_tex = tex.replace('|', r'\|')
-    return f'`{escaped_tex}`'
+    escaped_tex = _escape_arxiv_table_math_tex(tex)
+    return f'$`{escaped_tex}`$'
+
+
+def _escape_arxiv_table_math_tex(tex: str) -> str:
+    return tex.replace('|', r'\vert ')
 
 
 def _format_arxiv_equation_table_row(
-    _header_line: str,
     cells: list[str],
 ) -> Optional[list[str]]:
     tags = []
@@ -3302,7 +3347,7 @@ def _format_arxiv_equation_table_row(
             continue
         return None
 
-    if len(tags) != 1 or not tex_parts:
+    if len(tags) > 1 or not tex_parts:
         return None
 
     tex_blocks = _split_arxiv_long_display_math(r'\quad '.join(tex_parts))
@@ -3314,7 +3359,8 @@ def _format_arxiv_equation_table_row(
             '$$',
             '',
         ])
-    converted.append(tags[0])
+    if tags:
+        converted.append(tags[0])
     return converted
 
 

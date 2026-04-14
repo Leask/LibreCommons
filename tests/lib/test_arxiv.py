@@ -250,8 +250,8 @@ def test_clean_markdown_removes_blank_table_header_rows():
     cleaned = _clean_markdown_text(markdown)
 
     assert '|  |  |  |  |' not in cleaned
-    assert '|  | λ₁,m | =x+y |  |' in cleaned
-    assert '|  | σ₁,m | =z |  |' in cleaned
+    assert '$$\n\\lambda_{1,m}\\quad =x+y\n$$' in cleaned
+    assert '$$\n\\sigma_{1,m}\\quad =z\n$$' in cleaned
 
 
 def test_clean_markdown_flattens_single_row_blank_header_table():
@@ -264,7 +264,7 @@ def test_clean_markdown_flattens_single_row_blank_header_table():
     cleaned = _clean_markdown_text(markdown)
 
     assert '| --- |' not in cleaned
-    assert 'λ₁,m =x+y' in cleaned
+    assert '$$\n\\lambda_{1,m}\\quad =x+y\n$$' in cleaned
 
 
 def test_clean_markdown_escapes_table_math_fallback_pipes():
@@ -278,7 +278,7 @@ def test_clean_markdown_escapes_table_math_fallback_pipes():
 
     cleaned = _clean_markdown_text(markdown)
 
-    assert r'\|' in cleaned
+    assert r'\vert ' in cleaned
     assert '| --- | --- | --- | --- | --- |' in cleaned
 
 
@@ -319,7 +319,7 @@ def test_normalize_arxiv_math_for_github_katex():
             '\\displaystyle e\\Coloneqq\\',
             display=False,
         )
-        == r'e\Coloneqq'
+        == r'e\coloneqq'
     )
     assert (
         _normalize_arxiv_math_tex(
