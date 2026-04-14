@@ -2736,6 +2736,7 @@ def _clean_markdown_text(markdown: str) -> str:
     markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
     lines = [line.rstrip() for line in markdown.splitlines()]
     lines = _convert_arxiv_equation_tables(lines)
+    lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
@@ -2803,6 +2804,22 @@ def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
 
     cells.append(''.join(current))
     return cells
+
+
+def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
+    converted = []
+    for line in lines:
+        if _split_arxiv_markdown_table_row(line) is None:
+            converted.append(line)
+            continue
+        converted.append(
+            re.sub(
+                r'\$`([^`]+)`\$',
+                lambda match: f'`{match.group(1)}`',
+                line,
+            )
+        )
+    return converted
 
 
 def _format_arxiv_equation_table_row(

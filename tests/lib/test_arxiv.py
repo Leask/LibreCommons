@@ -206,7 +206,7 @@ def test_clean_markdown_removes_latexml_table_color_errors():
         '| \\columncolorheadergray\\rowcolorheadergray Techniques | Value |\n'
         '| --- | --- |\n'
         '| \\columncolorheadergraySpecific NTN Use Case | UAV |\n'
-        '| \\rowcolorgray!30 Parameters | FD-ISAC |\n'
+        '| \\rowcolorgray!30 Parameters | $`\\mu_{l}`$ |\n'
     )
 
     cleaned = _clean_markdown_text(markdown)
@@ -215,7 +215,7 @@ def test_clean_markdown_removes_latexml_table_color_errors():
     assert '\\rowcolor' not in cleaned
     assert '| Techniques | Value |' in cleaned
     assert '| Specific NTN Use Case | UAV |' in cleaned
-    assert '| Parameters | FD-ISAC |' in cleaned
+    assert '| Parameters | `\\mu_{l}` |' in cleaned
 
 
 def test_clean_markdown_converts_equation_tables_to_display_math():
