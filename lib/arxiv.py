@@ -2222,6 +2222,7 @@ def _extract_arxiv_math_tex(math_node) -> str:
 
 def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = textwrap.dedent(tex).strip()
+    tex = html_lib.unescape(tex)
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
     tex = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', tex)
@@ -2423,7 +2424,14 @@ def _format_arxiv_inline_math(tex: str, *, prefer_math: bool = False) -> str:
         plain = _plain_text_arxiv_math(tex)
         if plain is not None:
             return plain
-    return f'$`{tex}`$' if tex else ''
+    return _format_arxiv_inline_math_delimited(tex)
+
+
+def _format_arxiv_inline_math_delimited(tex: str) -> str:
+    if not tex:
+        return ''
+    tex = tex.replace('$', r'\$')
+    return f'${tex}$'
 
 
 def _plain_text_arxiv_math(tex: str) -> Optional[str]:
@@ -2460,6 +2468,31 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     )
     if match:
         return f'{match.group(1)}×10^{match.group(2)}'
+
+    complex_markers = (
+        r'\begin',
+        r'\binom',
+        r'\frac',
+        r'\sqrt',
+        r'\sum',
+        r'\prod',
+        r'\int',
+        r'\lim',
+        r'\mathcal',
+        r'\mathbb',
+        r'\mathbf',
+        r'\mathrm',
+        r'\overline',
+        r'\widehat',
+        r'\widetilde',
+    )
+    if (
+        len(value) > 32
+        or any(marker in value for marker in complex_markers)
+        or value.count('_') + value.count('^') > 2
+        or value.count('{') + value.count('}') > 4
+    ):
+        return None
 
     return _plain_text_simple_arxiv_math(value)
 
@@ -2776,22 +2809,46 @@ def _flatten_arxiv_math_environments(tex: str) -> str:
 
 def _format_arxiv_display_math(tex: str) -> str:
     tex = _flatten_arxiv_math_environments(tex)
+    return _format_arxiv_display_blocks(tex)
+
+
+def _format_arxiv_display_blocks(tex: str) -> str:
     blocks = _split_arxiv_long_display_math(tex)
     return '\n\n'.join(f'$$\n{block}\n$$' for block in blocks)
 
 
 def _split_arxiv_long_display_math(tex: str) -> list[str]:
-    if len(tex) <= 900 or r'\coloneqq' not in tex:
+    if len(tex) <= 900:
         return [tex]
 
-    parts = re.split(
+    splitters = (
         r'\\quad\s+(?=\\?[A-Za-z]+(?:_\{[^{}]+\})?\([^)]*\)\\coloneqq)',
-        tex,
+        r'\\quad\s+(?=\\frac\{)',
+        r'\\qquad\s+(?=\\frac\{)',
     )
-    parts = [part.strip() for part in parts if part.strip()]
-    if len(parts) <= 1:
-        return [tex]
-    return parts
+    for pattern in splitters:
+        parts = re.split(pattern, tex)
+        parts = [part.strip() for part in parts if part.strip()]
+        if len(parts) > 1 and max(map(len, parts)) < len(tex):
+            return parts
+
+    aligned = re.fullmatch(
+        r'\\begin\{aligned\}\s*([\s\S]*?)\s*\\end\{aligned\}',
+        tex.strip(),
+    )
+    if aligned:
+        rows = [
+            row.strip()
+            for row in re.split(r'\\\\\s*', aligned.group(1))
+            if row.strip()
+        ]
+        if len(rows) > 1:
+            return [
+                f'\\begin{{aligned}}\n{row}\n\\end{{aligned}}'
+                for row in rows
+            ]
+
+    return [tex]
 
 
 def _format_latexml_text(text: str) -> str:
@@ -2972,7 +3029,7 @@ def _format_arxiv_latexml_equation_table(table) -> Optional[str]:
         body = f'\\begin{{aligned}}\n{body}\n\\end{{aligned}}'
 
     tag_text = f'\n\n{" ".join(tags)}' if tags else ''
-    return f'\n\n$$\n{body}\n$${tag_text}\n\n'
+    return f'\n\n{_format_arxiv_display_blocks(body)}{tag_text}\n\n'
 
 
 def _replace_arxiv_math_nodes(root) -> dict[str, str]:
@@ -3103,6 +3160,7 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _normalize_blank_header_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     markdown = '\n'.join(lines)
+    markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
     markdown = _demote_dense_display_math(markdown)
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
@@ -3203,20 +3261,26 @@ def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
     body = stripped[1:-1]
     cells = []
     current = []
-    in_math = False
+    in_code_math = False
+    in_inline_math = False
     index = 0
     while index < len(body):
         if body.startswith('$`', index):
-            in_math = True
+            in_code_math = True
             current.append('$`')
             index += 2
             continue
-        if in_math and body.startswith('`$', index):
-            in_math = False
+        if in_code_math and body.startswith('`$', index):
+            in_code_math = False
             current.append('`$')
             index += 2
             continue
-        if body[index] == '|' and not in_math:
+        if body[index] == '$' and not _is_escaped_markdown_char(body, index):
+            in_inline_math = not in_inline_math
+            current.append(body[index])
+            index += 1
+            continue
+        if body[index] == '|' and not in_code_math and not in_inline_math:
             cells.append(''.join(current))
             current = []
         else:
@@ -3225,6 +3289,15 @@ def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
 
     cells.append(''.join(current))
     return cells
+
+
+def _is_escaped_markdown_char(text: str, index: int) -> bool:
+    backslashes = 0
+    cursor = index - 1
+    while cursor >= 0 and text[cursor] == '\\':
+        backslashes += 1
+        cursor -= 1
+    return backslashes % 2 == 1
 
 
 def _normalize_blank_header_tables(lines: list[str]) -> list[str]:
@@ -3330,13 +3403,17 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
         if _split_arxiv_markdown_table_row(line) is None:
             converted.append(line)
             continue
-        converted.append(
-            re.sub(
-                r'\$`([^`]+)`\$',
-                _format_arxiv_table_math_cell,
-                line,
-            )
+        line = re.sub(
+            r'\$`([^`]+)`\$',
+            _format_arxiv_table_math_cell,
+            line,
         )
+        line = re.sub(
+            r'\$([^$\n]+)\$',
+            _format_arxiv_table_math_cell,
+            line,
+        )
+        converted.append(line)
     return converted
 
 
@@ -3351,7 +3428,7 @@ def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
     if plain is not None:
         return plain.replace('|', r'\|')
     escaped_tex = _escape_arxiv_table_math_tex(tex)
-    return f'$`{escaped_tex}`$'
+    return _format_arxiv_inline_math_delimited(escaped_tex)
 
 
 def _escape_arxiv_table_math_tex(tex: str) -> str:
@@ -3371,6 +3448,8 @@ def _format_arxiv_equation_table_row(
             tags.append(value)
             continue
         match = re.fullmatch(r'\$`([\s\S]+)`\$', value)
+        if not match:
+            match = re.fullmatch(r'\$([\s\S]+)\$', value)
         if match:
             tex = match.group(1).strip()
             tex = re.sub(r'^\\displaystyle\s*', '', tex)

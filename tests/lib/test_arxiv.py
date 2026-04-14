@@ -178,7 +178,7 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert 'B=⟨N,F⟩' in markdown
-    assert 'C=x+y' in markdown
+    assert r'$\mathrm{C}=x+y$' in markdown
     assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
@@ -241,10 +241,10 @@ def test_clean_markdown_removes_blank_table_header_rows():
     markdown = (
         '|  |  |  |  |\n'
         '| --- | --- | --- | --- |\n'
-        '|  | $`\\lambda_{1,m}`$ | $`=x+y`$ |  |\n'
+        '|  | $\\lambda_{1,m}$ | $=x+y$ |  |\n'
         '|  |  |  |  |\n'
         '| --- | --- | --- | --- |\n'
-        '|  | $`\\sigma_{1,m}`$ | $`=z`$ |  |\n'
+        '|  | $\\sigma_{1,m}$ | $=z$ |  |\n'
     )
 
     cleaned = _clean_markdown_text(markdown)
@@ -258,7 +258,7 @@ def test_clean_markdown_flattens_single_row_blank_header_table():
     markdown = (
         '|  |  |  |  |\n'
         '| --- | --- | --- | --- |\n'
-        '|  | $`\\lambda_{1,m}`$ | $`=x+y`$ |  |\n'
+        '|  | $\\lambda_{1,m}$ | $=x+y$ |  |\n'
     )
 
     cleaned = _clean_markdown_text(markdown)
@@ -270,16 +270,22 @@ def test_clean_markdown_flattens_single_row_blank_header_table():
 def test_clean_markdown_escapes_table_math_fallback_pipes():
     markdown = (
         '|  | ValueMatch | '
-        '$`=\\frac{1}{|\\mathcal{K}^{c}|}\\sum_{k}\\delta_{k}`$ |  | (5) |\n'
+        '$=\\frac{1}{|\\mathcal{K}^{c}|}\\sum_{k}\\delta_{k}$ |  | (5) |\n'
         '| --- | --- | --- | --- | --- |\n'
         '|  | NumericMAE | '
-        '$`=\\frac{1}{|\\mathcal{N}|}\\sum_{k}|v^{gt}_{k}|`$ |  | (6) |\n'
+        '$=\\frac{1}{|\\mathcal{N}|}\\sum_{k}|v^{gt}_{k}|$ |  | (6) |\n'
     )
 
     cleaned = _clean_markdown_text(markdown)
 
     assert r'\vert ' in cleaned
     assert '| --- | --- | --- | --- | --- |' in cleaned
+
+
+def test_clean_markdown_separates_adjacent_inline_math():
+    cleaned = _clean_markdown_text(r'foo $\alpha$$\beta$ bar')
+
+    assert cleaned == r'foo $\alpha$ $\beta$ bar'
 
 
 def test_normalize_arxiv_math_for_github_katex():
@@ -432,6 +438,12 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'\Delta\gt 0') == 'Δ>0'
     assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
     assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
+    assert (
+        _format_arxiv_inline_math(
+            r'\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}',
+        )
+        == r'$\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}$'
+    )
     assert (
         _normalize_arxiv_math_tex(
             r'\sum_{\begin{subarray}{c}i<j\end{subarray}}{\bm{A}}',
