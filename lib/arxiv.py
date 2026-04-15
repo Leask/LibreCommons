@@ -2300,6 +2300,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\text{\times}', r'\times')
     tex = tex.replace(r'\mathdollar', r'\$')
     tex = tex.replace(r'\Coloneqq', r'\coloneqq')
+    tex = re.sub(r'\\boldsymbol(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')

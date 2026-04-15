@@ -589,6 +589,13 @@ def test_normalize_arxiv_math_for_github_katex():
         )
         == r'\left\lVert \mathbf{W}_{\sigma}(\mathbf{H}) \right\rVert'
     )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\boldsymbol{\delta}_{\text{sem}}',
+            display=False,
+        )
+        == r'\mathbf{\delta}_{\text{sem}}'
+    )
     mathchoice_coloneqq = (
         r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
         r'{\vbox{\hbox{$\textstyle:$}}}'
@@ -639,6 +646,10 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'\bf w') == 'w'
     assert _format_arxiv_inline_math(r'S_{\bf w}') == 'S_w'
     assert _format_arxiv_inline_math(r'\mathbf{\lambda}_{0}') == 'λ₀'
+    assert (
+        _format_arxiv_inline_math(r'\mathbf{\delta}_{\text{sem}}')
+        == 'δₛₑₘ'
+    )
     assert (
         _format_arxiv_inline_math(
             r'\mathbf{w}^{T}\mathbf{\lambda}_{0}=0',
