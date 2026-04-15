@@ -562,6 +562,33 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert _format_arxiv_inline_math(r'\omega_{\mathrm{def}}') == 'ω_def'
     assert _format_arxiv_inline_math(r'\dot{y}_{1}') == 'ẏ₁'
+    assert _format_arxiv_inline_math(r'\bf w') == 'w'
+    assert _format_arxiv_inline_math(r'S_{\bf w}') == 'S_w'
+    assert _format_arxiv_inline_math(r'\mathbf{\lambda}_{0}') == 'λ₀'
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathbf{w}^{T}\mathbf{\lambda}_{0}=0',
+        )
+        == 'wᵀ λ₀=0'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathbf{w}^{T}\mathbf{\lambda}_{1}\neq 0',
+        )
+        == 'wᵀ λ₁≠0'
+    )
+    assert (
+        _format_arxiv_inline_math(r'\tilde{\mathbf{\lambda}}_{0}')
+        == r'$\tilde{\mathbf{\lambda}}_{0}$'
+    )
+    structured_inline = (
+        r'\mathbf{D}_{0}=\mathrm{diag}\!\left('
+        r'\lambda_{0,1},\lambda_{0,2}\right)'
+    )
+    assert (
+        _format_arxiv_inline_math(structured_inline)
+        == f'${structured_inline}$'
+    )
     assert (
         _format_arxiv_inline_math(
             r'\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}',

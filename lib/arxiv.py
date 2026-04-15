@@ -2574,7 +2574,15 @@ def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
     if len(tex) > 180:
         return None
 
-    light_markers = (r'\mathrm', r'\lbrace', r'\rbrace', r'\dot')
+    light_markers = (
+        r'\bf',
+        r'\bm',
+        r'\mathbf',
+        r'\mathrm',
+        r'\lbrace',
+        r'\rbrace',
+        r'\dot',
+    )
     if not any(marker in tex for marker in light_markers):
         return None
 
@@ -2587,10 +2595,15 @@ def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
         r'\prod',
         r'\int',
         r'\lim',
+        r'\left',
         r'\mathcal',
         r'\mathbb',
-        r'\mathbf',
+        r'\partial',
+        r'\right',
+        r'\bar',
+        r'\hat',
         r'\overline',
+        r'\tilde',
         r'\widehat',
         r'\widetilde',
     )
@@ -2752,6 +2765,8 @@ def _plain_text_simple_arxiv_math(
         r'\mathcal': '',
         r'\mathbb': '',
         r'\mathbf': '',
+        r'\bm': '',
+        r'\bf': '',
         r'\mathrm': '',
         r'\mathsf': '',
         r'\Pr': 'Pr',
@@ -2826,7 +2841,7 @@ def _plain_text_simple_arxiv_math(
     )
     result = result.replace('{', '').replace('}', '')
     result = re.sub(r'\s+', ' ', result).strip()
-    result = re.sub(r'\s*([<>=≤≥])\s*', r'\1', result)
+    result = re.sub(r'\s*([<>=≤≥≠])\s*', r'\1', result)
     result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
@@ -2838,6 +2853,7 @@ def _plain_text_simple_arxiv_math(
 
 
 def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
+    text = text.strip()
     subscript_chars = {
         '0': '₀',
         '1': '₁',
@@ -2911,6 +2927,7 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
         'r': 'ʳ',
         's': 'ˢ',
         't': 'ᵗ',
+        'T': 'ᵀ',
         'u': 'ᵘ',
         'v': 'ᵛ',
         'x': 'ˣ',
