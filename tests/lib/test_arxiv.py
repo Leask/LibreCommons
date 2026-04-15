@@ -162,6 +162,25 @@ async def test_pack_arxiv_html_markdown_without_cache():
               </math>.
             </p>
           </figure>
+          <figure class="ltx_figure ltx_lstlisting">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_figure">Listing 1: </span>
+              Example config.
+            </figcaption>
+            <div class="ltx_listing ltx_lst_language_yaml ltx_lstlisting">
+              <div class="ltx_listing_data">
+                <a href="data:text/plain,foo%3A%20bar%0A%20%20baz%3A%20qux">
+                  ⬇
+                </a>
+              </div>
+              <div class="ltx_listingline">This fallback should not appear.</div>
+            </div>
+          </figure>
+          <div class="ltx_listing ltx_lst_language_Python ltx_lstlisting">
+            <div class="ltx_listing_data">
+              <a href="data:text/plain,print%28%27ok%27%29">⬇</a>
+            </div>
+          </div>
           <figure class="ltx_figure" id="S1.F1">
             <svg class="ltx_picture" width="100" height="40" viewBox="0 0 100 40">
               <foreignObject width="100" height="40">
@@ -206,6 +225,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '1. Directed graph G=(V,E)' in markdown
     assert '2. **while** G≠∅ **do**' in markdown
     assert '3. G← G∖ u' in markdown
+    assert '**Listing 1: Example config.**' in markdown
+    assert '```yaml\nfoo: bar\n  baz: qux\n```' in markdown
+    assert "```python\nprint('ok')\n```" in markdown
+    assert 'This fallback should not appear.' not in markdown
+    assert 'data:text/plain' not in markdown
     assert 'Algorithm details should stay with' in markdown
     assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown

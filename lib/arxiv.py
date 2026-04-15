@@ -3292,6 +3292,100 @@ def _replace_arxiv_algorithm_figures(root, register) -> None:
         listing.replace_with(NavigableString(register(replacement)))
 
 
+def _replace_arxiv_latexml_listings(root, register) -> None:
+    for figure in root.select('figure.ltx_lstlisting'):
+        listing = figure.select_one('.ltx_listing')
+        if listing is None:
+            continue
+
+        caption = figure.select_one('figcaption')
+        caption_text = ''
+        if caption is not None:
+            caption_text = _format_arxiv_latexml_node_text(caption)
+
+        replacement = _format_arxiv_latexml_listing(
+            listing,
+            caption_text=caption_text,
+        )
+        if replacement is None:
+            continue
+        figure.replace_with(NavigableString(register(replacement)))
+
+    for listing in root.select('div.ltx_listing.ltx_lstlisting'):
+        if listing.find_parent('figure') is not None:
+            continue
+
+        replacement = _format_arxiv_latexml_listing(listing)
+        if replacement is None:
+            continue
+        listing.replace_with(NavigableString(register(replacement)))
+
+
+def _format_arxiv_latexml_listing(
+    listing,
+    *,
+    caption_text: str = '',
+) -> Optional[str]:
+    code = _extract_arxiv_listing_data_text(listing)
+    if code is None:
+        lines = [
+            line
+            for line_node in listing.select('.ltx_listingline')
+            for line in [_extract_arxiv_listing_line_text(line_node)]
+            if line is not None
+        ]
+        code = '\n'.join(lines)
+
+    code = code.strip('\r\n')
+    if not code:
+        return None
+
+    language = _detect_arxiv_listing_language(listing)
+    block = []
+    if caption_text:
+        block.append(f'**{caption_text}**')
+        block.append('')
+    block.append(_format_arxiv_fenced_code(code, language=language))
+    return '\n\n' + '\n'.join(block) + '\n\n'
+
+
+def _extract_arxiv_listing_data_text(listing) -> Optional[str]:
+    link = listing.select_one('.ltx_listing_data a[href^="data:text/plain"]')
+    if link is None:
+        return None
+
+    href = link.get('href') or ''
+    try:
+        payload, _mime = _decode_image_data_url(href)
+    except Exception:
+        return None
+    return payload.decode('utf-8', errors='replace')
+
+
+def _extract_arxiv_listing_line_text(line_node) -> Optional[str]:
+    text = line_node.get_text('', strip=False)
+    text = text.strip('\r\n').replace('␣', ' ')
+    return text if text else None
+
+
+def _detect_arxiv_listing_language(listing) -> str:
+    for class_name in listing.get('class') or []:
+        match = re.fullmatch(r'ltx_lst_language_(.+)', class_name)
+        if match:
+            return re.sub(r'[^A-Za-z0-9_+-]', '', match.group(1)).lower()
+    return ''
+
+
+def _format_arxiv_fenced_code(code: str, *, language: str = '') -> str:
+    longest_fence = max(
+        (len(match.group(0)) for match in re.finditer(r'`+', code)),
+        default=0,
+    )
+    fence = '`' * max(3, longest_fence + 1)
+    opening = f'{fence}{language}' if language else fence
+    return f'{opening}\n{code}\n{fence}'
+
+
 def _replace_arxiv_latexml_tables(root, register) -> None:
     for figure in root.select('figure.ltx_table'):
         if figure.select_one('table.ltx_equation, table.ltx_equationgroup'):
@@ -3547,6 +3641,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         replacements[placeholder] = replacement
         return placeholder
 
+    _replace_arxiv_latexml_listings(root, register)
     _replace_arxiv_algorithm_figures(root, register)
     _replace_arxiv_latexml_tables(root, register)
 
