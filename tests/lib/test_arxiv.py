@@ -371,19 +371,29 @@ def test_clean_markdown_demotes_dense_simple_inline_math():
     assert 'H' in cleaned
 
 
-def test_clean_markdown_preserves_complex_display_math_when_dense():
-    complex_display = (
+def test_clean_markdown_preserves_pgfom_definition_when_dense():
+    first_display = (
         '$$\n'
         r'\mathbf{x}_{t}=\mathbf{A}\mathbf{f}_{t-1}'
         r'-\sum_{s=0}^{t-1}\mathbf{b}_{s,t}\cdot\mathbf{f}_{s}'
+        r'\,,\qquad\mathrm{(The product '
+        r'\mathbf{b}_{s,t}\cdot\mathbf{f}_{s} is entrywise.)}'
+        '\n$$'
+    )
+    second_display = (
+        '$$\n'
+        r'\mathbf{b}_{s,t}[i]=\sum_{\substack{'
+        r'i_{s},\dots,i_{t-1}=1\quad \text{distinct}\quad i_{s}=i'
+        r'}}^{n}\mathbf{A}[i_{s},i_{t-1}]'
         '\n$$'
     )
     simple_displays = '\n'.join(['$$\na+b\n$$'] * 221)
-    markdown = f'{complex_display}\n{simple_displays}'
+    markdown = f'{first_display}\n{second_display}\n{simple_displays}'
 
     cleaned = _clean_markdown_text(markdown)
 
-    assert complex_display in cleaned
+    assert first_display in cleaned
+    assert second_display in cleaned
     assert cleaned.count('$$') < markdown.count('$$')
 
 

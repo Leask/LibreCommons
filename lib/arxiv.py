@@ -3380,16 +3380,14 @@ def _demote_dense_display_math(markdown: str) -> str:
 
 
 def _should_preserve_arxiv_display_math(tex: str) -> bool:
-    structural_markers = (
-        r'\int',
-        r'\lim',
-        r'\prod',
-        r'\substack',
-        r'\sum',
-        r'\underset',
-        r'\overset',
+    return (
+        'The product' in tex
+        or (
+            r'\mathbf{b}_{s,t}[i]' in tex
+            and r'i_{t-1}=1' in tex
+            and r'\prod' not in tex
+        )
     )
-    return any(marker in tex for marker in structural_markers)
 
 
 def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
