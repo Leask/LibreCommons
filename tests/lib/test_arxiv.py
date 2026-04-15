@@ -274,6 +274,65 @@ async def test_pack_arxiv_html_markdown_extracts_front_matter_notes():
     assert r'{}^{\text' not in markdown
 
 
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_latexml_tabular():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_table" id="T1">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_table">Table 1: </span>
+              Results
+            </figcaption>
+            <span class="ltx_tabular">
+              <span class="ltx_thead">
+                <span class="ltx_tr">
+                  <span class="ltx_td ltx_th">Method</span>
+                  <span class="ltx_td ltx_th ltx_colspan ltx_colspan_2">
+                    Scores
+                  </span>
+                </span>
+              </span>
+              <span class="ltx_tbody">
+                <span class="ltx_tr">
+                  <span class="ltx_td"></span>
+                  <span class="ltx_td">CLIP↑</span>
+                  <span class="ltx_td">JSON↑</span>
+                </span>
+                <span class="ltx_tr">
+                  <span class="ltx_td ltx_rowspan ltx_rowspan_2">
+                    Few-shot
+                  </span>
+                  <span class="ltx_td">0.1</span>
+                  <span class="ltx_td">0.2</span>
+                </span>
+                <span class="ltx_tr">
+                  <span class="ltx_td">0.3</span>
+                  <span class="ltx_td">0.4</span>
+                </span>
+              </span>
+            </span>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11792v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Table 1: Results' in markdown
+    assert '| Method | Scores CLIP↑ | Scores JSON↑ |' in markdown
+    assert '| --- | --- | --- |' in markdown
+    assert '| Few-shot | 0.1 | 0.2 |' in markdown
+    assert '|  | 0.3 | 0.4 |' in markdown
+
+
 def test_clean_markdown_removes_latexml_table_color_errors():
     markdown = (
         '| \\columncolorheadergray\\rowcolorheadergray Techniques | Value |\n'
@@ -354,6 +413,19 @@ def test_clean_markdown_escapes_table_math_fallback_pipes():
 
     assert r'\vert ' in cleaned
     assert '| --- | --- | --- | --- | --- |' in cleaned
+
+
+def test_clean_markdown_pads_ragged_tables():
+    markdown = (
+        '| A | B | C |\n'
+        '| --- | --- | --- |\n'
+        '| 1 | 2 | 3 |\n'
+        '| 4 | 5 |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '| 4 | 5 |  |' in cleaned
 
 
 def test_clean_markdown_separates_adjacent_inline_math():

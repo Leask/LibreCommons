@@ -3037,6 +3037,17 @@ def _latexml_inline_to_markdown(node) -> str:
     if node.name == 'br':
         return '<br>'
 
+    if node.name == 'a':
+        href = node.get('href')
+        child_text = ''.join(
+            _latexml_inline_to_markdown(child)
+            for child in node.children
+        )
+        label = _clean_latexml_inline_markdown(child_text)
+        if href and label:
+            return f'[{label}]({href})'
+        return child_text
+
     classes = set(node.get('class') or [])
     child_text = ''.join(
         _latexml_inline_to_markdown(child)
@@ -3135,6 +3146,203 @@ def _replace_arxiv_algorithm_figures(root, register) -> None:
         listing.replace_with(NavigableString(register(replacement)))
 
 
+def _replace_arxiv_latexml_tables(root, register) -> None:
+    for figure in root.select('figure.ltx_table'):
+        if figure.select_one('table.ltx_equation, table.ltx_equationgroup'):
+            continue
+
+        tabular = figure.select_one('.ltx_tabular')
+        if tabular is None:
+            continue
+
+        table = _format_arxiv_latexml_table_figure(figure, tabular)
+        if table is None:
+            continue
+
+        figure.replace_with(NavigableString(register(table)))
+
+
+def _format_arxiv_latexml_table_figure(figure, tabular) -> Optional[str]:
+    rows = _extract_arxiv_latexml_table_rows(tabular)
+    if len(rows) < 2:
+        return None
+
+    caption = figure.select_one('figcaption')
+    caption_text = ''
+    if caption is not None:
+        caption_text = _format_arxiv_latexml_node_text(caption)
+
+    markdown = _format_arxiv_markdown_table(rows)
+    if not markdown:
+        return None
+
+    parts = []
+    if caption_text:
+        parts.extend([caption_text, ''])
+    parts.append(markdown)
+    return '\n\n' + '\n'.join(parts) + '\n\n'
+
+
+def _extract_arxiv_latexml_table_rows(tabular) -> list[list[str]]:
+    raw_rows = []
+    for section in tabular.find_all(recursive=False):
+        if not _has_arxiv_latexml_class(section, 'ltx_thead') and not (
+            _has_arxiv_latexml_class(section, 'ltx_tbody')
+        ):
+            continue
+        for row in section.find_all(recursive=False):
+            if _has_arxiv_latexml_class(row, 'ltx_tr'):
+                raw_rows.append(row)
+    if not raw_rows and _has_arxiv_latexml_class(tabular, 'ltx_tr'):
+        raw_rows = [tabular]
+
+    active_rowspans: dict[int, int] = {}
+    rows = []
+    for row in raw_rows:
+        cells = [
+            child
+            for child in row.find_all(recursive=False)
+            if _has_arxiv_latexml_class(child, 'ltx_td')
+        ]
+        if not cells and not active_rowspans:
+            continue
+
+        next_rowspans: dict[int, int] = {}
+        output = []
+        column = 0
+
+        def consume_active_cell() -> bool:
+            nonlocal column
+            if column not in active_rowspans:
+                return False
+            output.append('')
+            remaining = active_rowspans[column] - 1
+            if remaining > 0:
+                next_rowspans[column] = remaining
+            column += 1
+            return True
+
+        for cell in cells:
+            while consume_active_cell():
+                pass
+
+            text = _format_arxiv_latexml_node_text(cell)
+            colspan = _arxiv_latexml_span_count(cell, 'ltx_colspan')
+            rowspan = _arxiv_latexml_span_count(cell, 'ltx_rowspan')
+            repeat_colspan_text = colspan > 1 and len(cells) > 1
+            for offset in range(colspan):
+                output.append(text if offset == 0 or repeat_colspan_text else '')
+                if rowspan > 1:
+                    next_rowspans[column + offset] = max(
+                        next_rowspans.get(column + offset, 0),
+                        rowspan - 1,
+                    )
+            column += colspan
+
+        while any(span_column >= column for span_column in active_rowspans):
+            if not consume_active_cell():
+                output.append('')
+                column += 1
+
+        if any(cell.strip() for cell in output):
+            rows.append(output)
+        active_rowspans = next_rowspans
+
+    column_count = max((len(row) for row in rows), default=0)
+    if column_count <= 1:
+        return []
+    return [
+        row + [''] * (column_count - len(row))
+        for row in rows
+    ]
+
+
+def _format_arxiv_latexml_node_text(node) -> str:
+    text = ''.join(_latexml_inline_to_markdown(child) for child in node.children)
+    text = _clean_latexml_inline_markdown(text)
+    text = text.replace('\n', ' ')
+    text = re.sub(r'\s+', ' ', text).strip()
+    text = re.sub(r'\s+([,.;:])', r'\1', text)
+    return text
+
+
+def _arxiv_latexml_span_count(node, class_prefix: str) -> int:
+    for class_name in node.get('class') or []:
+        match = re.fullmatch(rf'{re.escape(class_prefix)}_(\d+)', class_name)
+        if match:
+            return max(1, int(match.group(1)))
+    return 1
+
+
+def _has_arxiv_latexml_class(node, class_name: str) -> bool:
+    return class_name in set(getattr(node, 'get', lambda *_: [])('class') or [])
+
+
+def _format_arxiv_markdown_table(rows: list[list[str]]) -> str:
+    if len(rows) < 2:
+        return ''
+
+    header = rows[0]
+    body_start = 1
+    if _should_merge_arxiv_table_header(rows):
+        header = [
+            _merge_arxiv_table_header_cell(primary, secondary)
+            for primary, secondary in zip(rows[0], rows[1])
+        ]
+        body_start = 2
+
+    if not any(cell.strip() for cell in header):
+        return ''
+
+    lines = [
+        _format_arxiv_markdown_table_row(header),
+        _make_arxiv_markdown_separator(len(header)),
+    ]
+    for row in rows[body_start:]:
+        if not any(cell.strip() for cell in row):
+            continue
+        lines.append(_format_arxiv_markdown_table_row(row))
+    return '\n'.join(lines)
+
+
+def _should_merge_arxiv_table_header(rows: list[list[str]]) -> bool:
+    if len(rows) < 3:
+        return False
+
+    first = rows[0]
+    second = rows[1]
+    first_nonempty = sum(1 for cell in first if cell.strip())
+    second_nonempty = sum(1 for cell in second if cell.strip())
+    if first_nonempty < 2 or second_nonempty < 2:
+        return False
+    if second_nonempty < max(2, len(second) // 3):
+        return False
+    return any(not cell.strip() for cell in second[:2])
+
+
+def _merge_arxiv_table_header_cell(primary: str, secondary: str) -> str:
+    primary = primary.strip()
+    secondary = secondary.strip()
+    if not primary:
+        return secondary
+    if not secondary or primary == secondary:
+        return primary
+    return f'{primary} {secondary}'
+
+
+def _format_arxiv_markdown_table_row(cells: list[str]) -> str:
+    return '| ' + ' | '.join(
+        _escape_arxiv_markdown_table_cell(cell)
+        for cell in cells
+    ) + ' |'
+
+
+def _escape_arxiv_markdown_table_cell(cell: str) -> str:
+    cell = cell.replace('\n', '<br>')
+    cell = re.sub(r'\s+', ' ', cell).strip()
+    return cell.replace('|', r'\|')
+
+
 def _format_arxiv_latexml_equation_table(table) -> Optional[str]:
     rows = []
     tags = []
@@ -3194,6 +3402,7 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
         return placeholder
 
     _replace_arxiv_algorithm_figures(root, register)
+    _replace_arxiv_latexml_tables(root, register)
 
     for table in root.select('table.ltx_equation, table.ltx_equationgroup'):
         replacement = _format_arxiv_latexml_equation_table(table)
@@ -3312,6 +3521,7 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _convert_arxiv_equation_tables(lines)
     lines = _normalize_blank_header_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
+    lines = _normalize_arxiv_markdown_table_widths(lines)
     markdown = '\n'.join(lines)
     markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
     superscript_chars = (
@@ -3726,6 +3936,52 @@ def _demote_arxiv_table_inline_math(lines: list[str]) -> list[str]:
         )
         converted.append(line)
     return converted
+
+
+def _normalize_arxiv_markdown_table_widths(lines: list[str]) -> list[str]:
+    converted = []
+    index = 0
+    while index < len(lines):
+        if _split_arxiv_markdown_table_row(lines[index]) is None:
+            converted.append(lines[index])
+            index += 1
+            continue
+
+        block = []
+        while (
+            index < len(lines)
+            and _split_arxiv_markdown_table_row(lines[index]) is not None
+        ):
+            block.append(lines[index])
+            index += 1
+
+        converted.extend(_normalize_arxiv_markdown_table_block_widths(block))
+    return converted
+
+
+def _normalize_arxiv_markdown_table_block_widths(
+    lines: list[str],
+) -> list[str]:
+    cell_rows = [
+        _split_arxiv_markdown_table_row(line)
+        for line in lines
+    ]
+    if not cell_rows or any(cells is None for cells in cell_rows):
+        return lines
+
+    rows = [cells for cells in cell_rows if cells is not None]
+    column_count = max((len(cells) for cells in rows), default=0)
+    if column_count <= 0 or all(len(cells) == column_count for cells in rows):
+        return lines
+
+    normalized = []
+    for cells in rows:
+        padded = cells + [''] * (column_count - len(cells))
+        if _is_separator_arxiv_table_row(cells):
+            normalized.append(_make_arxiv_markdown_separator(column_count))
+        else:
+            normalized.append(_format_arxiv_markdown_table_row(padded))
+    return normalized
 
 
 def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
