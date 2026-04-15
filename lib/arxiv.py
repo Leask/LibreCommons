@@ -2269,6 +2269,83 @@ def _absolute_arxiv_html_links(root, base_url: str) -> None:
             tag[attr] = urljoin(base_url, value)
 
 
+def _replace_arxiv_inline_svg_figures(root) -> None:
+    for figure in root.select('figure.ltx_figure'):
+        if figure.find('img') is not None:
+            continue
+
+        svg = figure.find('svg')
+        if svg is None:
+            continue
+        if not _arxiv_svg_is_visible_figure(svg):
+            continue
+
+        caption = figure.find('figcaption')
+        if caption is not None:
+            caption.extract()
+
+        svg_markup = _serialize_arxiv_svg(svg)
+        src = 'data:image/svg+xml;base64,' + base64.b64encode(
+            svg_markup.encode('utf-8'),
+        ).decode('ascii')
+
+        fragment = BeautifulSoup('', 'html.parser')
+        img = fragment.new_tag('img')
+        img['src'] = src
+        img['alt'] = 'Refer to caption'
+
+        figure.clear()
+        figure.append(img)
+        if caption is not None:
+            figure.append(caption)
+
+
+def _arxiv_svg_is_visible_figure(svg) -> bool:
+    width = _parse_arxiv_svg_length(svg.get('width'))
+    height = _parse_arxiv_svg_length(svg.get('height'))
+    view_box = svg.get('viewBox') or svg.get('viewbox')
+
+    if view_box:
+        parts = [
+            float(part)
+            for part in re.split(r'[\s,]+', view_box.strip())
+            if re.match(r'^-?\d+(?:\.\d+)?$', part)
+        ]
+        if len(parts) == 4:
+            width = width if width is not None else abs(parts[2])
+            height = height if height is not None else abs(parts[3])
+
+    if width is None or height is None:
+        return False
+
+    return width >= 24 and height >= 24
+
+
+def _parse_arxiv_svg_length(value: object) -> Optional[float]:
+    if value is None:
+        return None
+
+    match = re.match(r'^\s*(-?\d+(?:\.\d+)?)', str(value))
+    if not match:
+        return None
+    return float(match.group(1))
+
+
+def _serialize_arxiv_svg(svg) -> str:
+    svg_copy = BeautifulSoup(str(svg), 'xml').find('svg')
+    if svg_copy is None:
+        return str(svg)
+
+    if svg_copy.has_attr('viewbox') and not svg_copy.has_attr('viewBox'):
+        svg_copy['viewBox'] = svg_copy['viewbox']
+        del svg_copy['viewbox']
+    if not svg_copy.has_attr('xmlns'):
+        svg_copy['xmlns'] = 'http://www.w3.org/2000/svg'
+    if not svg_copy.has_attr('version'):
+        svg_copy['version'] = '1.1'
+    return str(svg_copy)
+
+
 def _extract_arxiv_math_tex(math_node) -> str:
     annotation = math_node.find(
         'annotation',
@@ -4124,6 +4201,7 @@ async def pack_arxiv_html_markdown(
     root = _select_arxiv_html_root(soup)
     _clean_arxiv_html_root(root)
     _absolute_arxiv_html_links(root, base_url)
+    _replace_arxiv_inline_svg_figures(root)
     math_replacements = _replace_arxiv_math_nodes(root)
 
     bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')

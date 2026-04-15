@@ -162,6 +162,23 @@ async def test_pack_arxiv_html_markdown_without_cache():
               </math>.
             </p>
           </figure>
+          <figure class="ltx_figure" id="S1.F1">
+            <svg class="ltx_picture" width="100" height="40" viewBox="0 0 100 40">
+              <foreignObject width="100" height="40">
+                <span>SVG node text should not leak</span>
+              </foreignObject>
+            </svg>
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_figure">Figure 1. </span>
+              Inline SVG diagram.
+            </figcaption>
+          </figure>
+          <figure class="ltx_figure" id="Alg1">
+            <svg class="ltx_picture" width="1" height="1" viewBox="0 0 1 1">
+              <g></g>
+            </svg>
+            <div>Algorithm body should stay as text.</div>
+          </figure>
           <img src="x1.png" alt="Figure 1">
         </article>
       </body>
@@ -192,6 +209,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert 'Algorithm details should stay with' in markdown
     assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown
+    assert 'SVG node text should not leak' not in markdown
+    assert '![Refer to caption](data:image/svg+xml;base64,' in markdown
+    assert 'Figure 1.' in markdown
+    assert 'Inline SVG diagram.' in markdown
+    assert 'Algorithm body should stay as text.' in markdown
     assert 'Navigation should be removed' not in markdown
     assert 'window.evil' not in markdown
     assert (

@@ -4,7 +4,7 @@
   "tested_count": 20,
   "success_count": 20,
   "failed_count": 0,
-  "elapsed_seconds": 12.36,
+  "elapsed_seconds": 13.09,
   "list_urls": [
     "https://arxiv.org/list/cs/recent?skip=0&show=100",
     "https://arxiv.org/list/math/recent?skip=0&show=100",
@@ -55,7 +55,7 @@
     {
       "paper_id": "2604.11793",
       "ok": true,
-      "markdown_length": 101523,
+      "markdown_length": 101443,
       "image_refs": 11,
       "path": "tmp_md/05_2604.11793.md",
       "error": null,
@@ -64,7 +64,7 @@
     {
       "paper_id": "2604.11720",
       "ok": true,
-      "markdown_length": 111432,
+      "markdown_length": 111402,
       "image_refs": 41,
       "path": "tmp_md/06_2604.11720.md",
       "error": null,
@@ -82,8 +82,8 @@
     {
       "paper_id": "2604.11625",
       "ok": true,
-      "markdown_length": 33288,
-      "image_refs": 7,
+      "markdown_length": 32699,
+      "image_refs": 8,
       "path": "tmp_md/08_2604.11625.md",
       "error": null,
       "markdown_url": null
@@ -136,8 +136,8 @@
     {
       "paper_id": "2604.11645",
       "ok": true,
-      "markdown_length": 45275,
-      "image_refs": 7,
+      "markdown_length": 45109,
+      "image_refs": 8,
       "path": "tmp_md/14_2604.11645.md",
       "error": null,
       "markdown_url": null
@@ -145,8 +145,8 @@
     {
       "paper_id": "2604.11792",
       "ok": true,
-      "markdown_length": 105836,
-      "image_refs": 20,
+      "markdown_length": 103396,
+      "image_refs": 29,
       "path": "tmp_md/15_2604.11792.md",
       "error": null,
       "markdown_url": null
@@ -163,8 +163,8 @@
     {
       "paper_id": "2604.11729",
       "ok": true,
-      "markdown_length": 351157,
-      "image_refs": 12,
+      "markdown_length": 351242,
+      "image_refs": 14,
       "path": "tmp_md/17_2604.11729.md",
       "error": null,
       "markdown_url": null
