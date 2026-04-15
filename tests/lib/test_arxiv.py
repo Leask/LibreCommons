@@ -1,3 +1,5 @@
+import base64
+
 import pytest
 
 from lib.arxiv import (
@@ -68,6 +70,19 @@ async def test_pack_arxiv_html_markdown_without_cache():
               </semantics>
             </math>.
           </p>
+          <h5>
+            <span class="ltx_text ltx_ref_title">
+              WMAR
+              <math class="ltx_Math" display="inline">
+                <semantics>
+                  <mrow></mrow>
+                  <annotation encoding="application/x-tex">
+                    {}_{\mathrm{{(NeurIPS^{\prime}25)}}}
+                  </annotation>
+                </semantics>
+              </math>
+            </span>
+          </h5>
           <table class="ltx_equation ltx_eqn_table">
             <tbody>
               <tr>
@@ -192,12 +207,32 @@ async def test_pack_arxiv_html_markdown_without_cache():
               Inline SVG diagram.
             </figcaption>
           </figure>
+          <figure class="ltx_figure" id="S1.F2">
+            <span class="ltx_picture">
+              \begin{overpic}[width=165.59853pt]{Figure/A_plus_map.eps}
+              \put(16.0,81.0){{(a)}} \end{overpic}
+            </span>
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_figure">Figure 2. </span>
+              Overpic fallback should stay out of markdown.
+            </figcaption>
+          </figure>
           <figure class="ltx_figure" id="Alg1">
             <svg class="ltx_picture" width="1" height="1" viewBox="0 0 1 1">
               <g></g>
             </svg>
             <div>Algorithm body should stay as text.</div>
           </figure>
+          <math class="ltx_Math" display="block">
+            <semantics>
+              <mrow></mrow>
+              <annotation encoding="application/x-tex">
+                \mathbf{M}=\begin{bmatrix}a&amp;b\\
+                c&amp;d\end{bmatrix}
+              </annotation>
+            </semantics>
+          </math>
+          <img alt="Refer to caption">
           <img src="x1.png" alt="Figure 1">
         </article>
       </body>
@@ -214,6 +249,10 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert 'B=⟨N,F⟩' in markdown
+    assert (
+        "##### WMAR (NeurIPS'25)" in markdown
+        or "##### WMAR(NeurIPS'25)" in markdown
+    )
     assert 'Unsupported math class:\nC=x+y.' in markdown
     assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
     assert '\\small' not in markdown
@@ -237,7 +276,13 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert '![Refer to caption](data:image/svg+xml;base64,' in markdown
     assert 'Figure 1.' in markdown
     assert 'Inline SVG diagram.' in markdown
+    assert '\\begin{overpic}' not in markdown
+    assert 'Overpic fallback should stay out of markdown.' in markdown
     assert 'Algorithm body should stay as text.' in markdown
+    assert '\\begin{bmatrix}' in markdown
+    assert 'a&b\\\\' in markdown
+    assert 'c&d\\end{bmatrix}' in markdown
+    assert '![Refer to caption]()' not in markdown
     assert 'Navigation should be removed' not in markdown
     assert 'window.evil' not in markdown
     assert (
@@ -318,6 +363,138 @@ async def test_pack_arxiv_html_markdown_extracts_front_matter_notes():
     assert 'Corresponding author.' in markdown
     assert 'ᵃ,ᵇ Affiliation' in markdown
     assert r'{}^{\text' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_drops_latexml_list_markers():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <ul class="ltx_itemize">
+            <li class="ltx_item" style="list-style-type:none;">
+              <span class="ltx_tag ltx_tag_item">•</span>
+              <div class="ltx_para">
+                <p>
+                  <span class="ltx_text ltx_font_bold">Static image:</span>
+                  Text-to-SVG.
+                </p>
+              </div>
+            </li>
+          </ul>
+          <ol class="ltx_enumerate">
+            <li class="ltx_item" style="list-style-type:none;">
+              <span class="ltx_tag ltx_tag_item">1.</span>
+              <div class="ltx_para"><p>First contribution.</p></div>
+            </li>
+          </ol>
+          <span class="ltx_itemize">
+            <span class="ltx_item">
+              <span class="ltx_tag ltx_tag_item">•</span>
+              <span class="ltx_para">
+                <span class="ltx_p">Span-form item.</span>
+              </span>
+            </span>
+          </span>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11792v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '- •' not in markdown
+    assert '1. 1.' not in markdown
+    assert '- Static image:' in markdown
+    assert '  Text-to-SVG.' in markdown
+    assert '1. First contribution.' in markdown
+    assert '- Span-form item.' in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_resolves_relative_images():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure>
+            <img src="2604.09403v1/images/ex-orinetwork.png" />
+            <img src="x1.png" />
+            <img src="extracted/2307.04072v1/figures/sgq_inner.png" />
+            <figcaption>Example figure.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.09403v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert (
+        'https://arxiv.org/html/2604.09403v1/images/ex-orinetwork.png'
+        in markdown
+    )
+    assert (
+        'https://arxiv.org/html/2604.09403v1/2604.09403v1/images'
+        not in markdown
+    )
+    assert 'https://arxiv.org/html/2604.09403v1/x1.png' in markdown
+    assert (
+        'https://arxiv.org/html/2604.09403v1/'
+        'extracted/2307.04072v1/figures/sgq_inner.png'
+        in markdown
+    )
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_latexml_listing_data():
+    code = (
+        '"r": {\n'
+        '  "a": 1,\n'
+        '  "k": [\n'
+        '    {"t": 30, "s": [-113.4]}\n'
+        '  ]\n'
+        '}'
+    )
+    payload = base64.b64encode(code.encode()).decode()
+    html = f'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <div class="ltx_listing ltx_lst_numbers_left ltx_lstlisting">
+            <div class="ltx_listing_data">
+              <a href="data:text/plain;base64,{payload}" download="">⬇</a>
+            </div>
+            <div class="ltx_listingline">
+              <span class="ltx_tag ltx_tag_listingline">1</span>
+              <span class="ltx_text ltx_font_typewriter">"r": {{</span>
+            </div>
+          </div>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11792v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '```json\n"r": {' in markdown
+    assert '⬇' not in markdown
+    assert '1"r"' not in markdown
 
 
 @pytest.mark.anyio
@@ -675,6 +852,61 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'\pm 20{\%}') == '± 20%'
     assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
     assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
+    assert (
+        _format_arxiv_inline_math(
+            r'{}_{\mathrm{{(NeurIPS^{\prime}25)}}}',
+        )
+        == "(NeurIPS'25)"
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'{{}^{\hat{g}}{P^{\ast }_{\mathcal{O}}}}',
+        )
+        == 'ĝP∗_O'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'{{}^{\hat{g}}{\overline{P}^{\ast }_{\mathcal{O}}}}',
+        )
+        == 'ĝP̅∗_O'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'{}^{\hat{g}}\hat{P}^{\ast }_{\mathcal{O},t}'
+            r'=\hat{\phi}_{t}+\hat{\rho}_{t}',
+        )
+        == 'ĝP̂∗_O,t=ϕ̂ₜ+ρ̂ₜ'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'{{}^{\hat{g}}{P^{\ast }_{\mathcal{O}}}}=\phi_{0}+\rho_{0}',
+        )
+        == 'ĝP∗_O=ϕ₀+ρ₀'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathbb{H}\coloneqq(\mathcal{H}_{t})_{t\geq 0}',
+        )
+        == 'H := (Hₜ)ₜ≥0'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathcal{H}_{t}\coloneqq\sigma(H_{s}:s\leq t)',
+        )
+        == 'Hₜ := σ(Hₛ:s≤t)'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathcal{H}_{\infty}\coloneqq\vee_{t\geq 0}\mathcal{H}_{t}',
+        )
+        == 'H_∞ := ∨ₜ≥0 Hₜ'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathcal{F}_{t}=\mathcal{F}^{B}_{t}\vee\mathcal{H}_{t}',
+        )
+        == 'Fₜ = F^Bₜ ∨ Hₜ'
+    )
     assert (
         _format_arxiv_inline_math(
             r'\lbrace {m},{c},{k},{k}_{\mathrm{g}}\rbrace',
