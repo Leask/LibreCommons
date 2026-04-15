@@ -2681,6 +2681,7 @@ def _plain_text_simple_arxiv_math(
 
     commands = {
         r'\alpha': 'α',
+        r'\approx': '≈',
         r'\ast': '∗',
         r'\beta': 'β',
         r'\chi': 'χ',
@@ -2773,6 +2774,7 @@ def _plain_text_simple_arxiv_math(
         r'\max': 'max',
         r'\sup': 'sup',
         r'\sin': 'sin',
+        r'\simeq': '≃',
         r'\cos': 'cos',
         r'\exp': 'exp',
         r'\ln': 'ln',
@@ -2810,6 +2812,7 @@ def _plain_text_simple_arxiv_math(
     result = tex
     for command in sorted(commands, key=len, reverse=True):
         result = result.replace(command, commands[command])
+    result = result.replace('~', ' ')
     for spacing in (r'\,', r'\;', r'\:', r'\!', r'\quad', r'\qquad'):
         result = result.replace(spacing, ' ')
 
