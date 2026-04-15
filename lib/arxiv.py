@@ -2543,6 +2543,10 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     if plain is not None:
         return plain
 
+    plain = _plain_text_overline_product_arxiv_math(value)
+    if plain is not None:
+        return plain
+
     complex_markers = (
         r'\begin',
         r'\binom',
@@ -2569,6 +2573,63 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
         return None
 
     return _plain_text_simple_arxiv_math(value)
+
+
+def _plain_text_overline_product_arxiv_math(tex: str) -> Optional[str]:
+    atom_pattern = (
+        r'\\overline\{(\\[A-Za-z]+|[A-Za-z])\}'
+        r'(?:_\{([^{}]+)\}|_([A-Za-z0-9]))?'
+    )
+    match = re.fullmatch(atom_pattern, tex)
+    if match:
+        return _format_arxiv_overline_atom(
+            match.group(1),
+            match.group(2) or match.group(3),
+        )
+
+    match = re.fullmatch(
+        atom_pattern
+        + r'\s*=\s*\\prod_\{([^{}]+)\}\^\{([^{}]+)\}'
+        + r'(\\[A-Za-z]+|[A-Za-z])_\{([^{}]+)\}',
+        tex,
+    )
+    if not match:
+        return None
+
+    left = _format_arxiv_overline_atom(
+        match.group(1),
+        match.group(2) or match.group(3),
+    )
+    product_sub = _plain_text_simple_arxiv_math(match.group(4), max_length=20)
+    product_sup = _plain_text_simple_arxiv_math(match.group(5), max_length=20)
+    factor = _plain_text_simple_arxiv_math(match.group(6), max_length=20)
+    factor_sub = _plain_text_simple_arxiv_math(match.group(7), max_length=20)
+    if None in {left, product_sub, product_sup, factor, factor_sub}:
+        return None
+
+    return (
+        f'{left}=∏'
+        f'{_unicode_arxiv_script(product_sub, subscript=True)}'
+        f'{_unicode_arxiv_script(product_sup, subscript=False)}'
+        f' {factor}{_unicode_arxiv_script(factor_sub, subscript=True)}'
+    )
+
+
+def _format_arxiv_overline_atom(
+    base_tex: str,
+    subscript_tex: Optional[str],
+) -> Optional[str]:
+    base = _plain_text_simple_arxiv_math(base_tex, max_length=20)
+    if base is None or len(base) != 1:
+        return None
+
+    result = f'{base}\u0305'
+    if subscript_tex:
+        subscript = _plain_text_simple_arxiv_math(subscript_tex, max_length=20)
+        if subscript is None:
+            return None
+        result += _unicode_arxiv_script(subscript, subscript=True)
+    return result
 
 
 def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
@@ -2627,6 +2688,10 @@ def _plain_text_simple_arxiv_math(
     allow_large_operators: bool = False,
     max_length: int = 220,
 ) -> Optional[str]:
+    special = _plain_text_overline_product_arxiv_math(tex)
+    if special is not None:
+        return special
+
     blocked_commands = {
         r'\begin',
         r'\binom',

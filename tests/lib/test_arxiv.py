@@ -643,6 +643,13 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert _format_arxiv_inline_math(r'\omega_{\mathrm{def}}') == 'ω_def'
     assert _format_arxiv_inline_math(r'\dot{y}_{1}') == 'ẏ₁'
+    assert _format_arxiv_inline_math(r'\overline{\gamma}_{t}') == 'γ̅ₜ'
+    assert (
+        _format_arxiv_inline_math(
+            r'\overline{\gamma}_{t}=\prod_{i=1}^{t}\gamma_{i}',
+        )
+        == 'γ̅ₜ=∏ᵢ₌₁ᵗ γᵢ'
+    )
     assert _format_arxiv_inline_math(r'\bf w') == 'w'
     assert _format_arxiv_inline_math(r'S_{\bf w}') == 'S_w'
     assert _format_arxiv_inline_math(r'\mathbf{\lambda}_{0}') == 'λ₀'
