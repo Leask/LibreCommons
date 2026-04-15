@@ -3381,23 +3381,15 @@ def _demote_dense_display_math(markdown: str) -> str:
 
 def _should_preserve_arxiv_display_math(tex: str) -> bool:
     structural_markers = (
-        r'\begin',
-        r'\binom',
-        r'\frac',
         r'\int',
         r'\lim',
-        r'\mathbb',
-        r'\mathcal',
-        r'\mathbf',
         r'\prod',
+        r'\substack',
         r'\sum',
         r'\underset',
-        r'\overline',
         r'\overset',
-        r'\widehat',
-        r'\widetilde',
     )
-    return len(tex) > 240 or any(marker in tex for marker in structural_markers)
+    return any(marker in tex for marker in structural_markers)
 
 
 def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
