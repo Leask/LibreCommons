@@ -2836,10 +2836,10 @@ def test_format_display_math_normalizes_aligned_rows_for_github_katex():
     markdown = _format_arxiv_display_math(tex)
 
     assert markdown.count('$$') == 2
-    assert r'\begin{aligned}' in markdown
+    assert r'\begin{aligned}' not in markdown
     assert '{}=' not in markdown
-    assert 'A &= B' in markdown
-    assert '&= C' in markdown
+    assert 'A = B' in markdown
+    assert '{} = C' in markdown
 
 
 def test_normalize_arxiv_display_math_unwraps_resizebox_and_demotes_cases():

@@ -3006,14 +3006,14 @@ def _split_arxiv_aligned_display_math(tex: str) -> Optional[list[str]]:
         return None
 
     rows = [
-        _normalized_arxiv_aligned_display_row(row)
+        _plain_arxiv_aligned_display_row(row)
         for row in re.split(r'\\\\\s*', match.group(1))
     ]
     rows = [row for row in rows if row]
     if not rows:
         return [tex.strip()]
     if len(rows) == 1:
-        return [_plain_arxiv_aligned_display_row(rows[0])]
+        return rows
 
     blocks: list[str] = []
     chunk: list[str] = []
@@ -3021,13 +3021,13 @@ def _split_arxiv_aligned_display_math(tex: str) -> Optional[list[str]]:
     for row in rows:
         row_len = len(row)
         if chunk and (len(chunk) >= 6 or chunk_len + row_len > 2200):
-            blocks.append(_format_arxiv_aligned_display_chunk(chunk))
+            blocks.append(_format_arxiv_flat_aligned_display_chunk(chunk))
             chunk = []
             chunk_len = 0
         chunk.append(row)
         chunk_len += row_len
     if chunk:
-        blocks.append(_format_arxiv_aligned_display_chunk(chunk))
+        blocks.append(_format_arxiv_flat_aligned_display_chunk(chunk))
     return blocks
 
 
@@ -3047,20 +3047,20 @@ def _normalized_arxiv_aligned_display_row(row: str) -> str:
     return row
 
 
-def _format_arxiv_aligned_display_chunk(rows: list[str]) -> str:
-    return (
-        r'\begin{aligned}'
-        + '\n'
-        + '\\\\\n'.join(rows)
-        + '\n'
-        + r'\end{aligned}'
-    )
+def _format_arxiv_flat_aligned_display_chunk(rows: list[str]) -> str:
+    return r'\qquad '.join(rows)
 
 
 def _plain_arxiv_aligned_display_row(row: str) -> str:
     row = _normalized_arxiv_aligned_display_row(row)
     row = row.replace('&', ' ')
     row = re.sub(r'\s+', ' ', row).strip()
+    relation = (
+        r'=|<|>|\\leq|\\geq|\\le|\\ge|\\lt|\\gt|\\neq|\\ne|'
+        r'\\approx|\\sim|\\simeq|\\equiv|\\in|\\subset|\\subseteq'
+    )
+    if re.match(rf'^(?:{relation}|[+\-])', row):
+        row = f'{{}} {row}'
     return row
 
 
