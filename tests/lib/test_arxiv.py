@@ -4,14 +4,17 @@ import pytest
 
 from lib.arxiv import (
     ArxivOAIHarvester,
+    build_gcs_url,
+    download_arxiv_pdf,
+    pack_arxiv_html_markdown,
+)
+from lib.arxiv_html2md import (
     _clean_markdown_text,
     _format_arxiv_display_math,
     _format_arxiv_inline_math,
     _normalize_arxiv_math_tex,
     build_arxiv_html_url,
-    build_gcs_url,
-    download_arxiv_pdf,
-    pack_arxiv_html_markdown,
+    parse_arxiv_html_to_markdown,
 )
 
 
@@ -60,6 +63,39 @@ def test_format_arxiv_inline_math_simplifies_symbolic_algorithm_terms():
         _format_arxiv_inline_math(r'\nabla\mathcal{L}_{\text{dsc}}')
         == '∇L_dsc'
     )
+
+
+@pytest.mark.anyio
+async def test_parse_arxiv_html_to_markdown_without_storage():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <h1>Example Paper</h1>
+          <p>
+            Body text with
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <mi>x</mi>
+                <annotation encoding="application/x-tex">
+                  x_1
+                </annotation>
+              </semantics>
+            </math>.
+          </p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown = await parse_arxiv_html_to_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+    )
+
+    assert '# Example Paper' in markdown
+    assert 'Body text with' in markdown
+    assert 'x₁.' in markdown
 
 
 @pytest.mark.anyio
