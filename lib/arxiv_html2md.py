@@ -644,7 +644,10 @@ def _extract_arxiv_math_tex(math_node) -> str:
 
 def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = textwrap.dedent(tex).strip()
-    tex = html_lib.unescape(tex)
+    previous = None
+    while previous != tex:
+        previous = tex
+        tex = html_lib.unescape(tex)
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_TEX_COMMENT_RE.sub('', tex)
     tex = LATEX_CENTERING_RE.sub(' ', tex)
@@ -4476,10 +4479,19 @@ def _demote_dense_inline_math(markdown: str) -> str:
 
 def _demote_dense_display_math(markdown: str) -> str:
     inline_count = len(re.findall(r'(?<!\\)\$[^$\n]+?(?<!\\)\$', markdown))
-    display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
+    display_matches = list(re.finditer(r'\$\$\n?([\s\S]*?)\n?\$\$', markdown))
+    display_count = len(display_matches)
     renderer_count = inline_count + display_count
     renderer_target = 95
-    if renderer_count <= 105 and display_count <= 95:
+    has_github_hostile_display = any(
+        _looks_github_hostile_arxiv_display_math(match.group(1).strip())
+        for match in display_matches
+    )
+    if (
+        not has_github_hostile_display
+        and renderer_count <= 105
+        and display_count <= 95
+    ):
         return markdown
 
     structured_markers = (
@@ -4510,12 +4522,15 @@ def _demote_dense_display_math(markdown: str) -> str:
         allow_structured: bool,
     ) -> str:
         nonlocal renderer_count
-        if renderer_count <= renderer_target:
-            return match.group(0)
         tex = match.group(1).strip()
+        github_hostile = _looks_github_hostile_arxiv_display_math(tex)
+        if renderer_count <= renderer_target and not github_hostile:
+            return match.group(0)
         if _should_preserve_arxiv_display_math(tex):
             return match.group(0)
         if (
+            not github_hostile
+            and
             not allow_structured
             and (
                 len(tex) > 80
@@ -4524,13 +4539,7 @@ def _demote_dense_display_math(markdown: str) -> str:
             )
         ):
             return match.group(0)
-        plain = _plain_text_simple_arxiv_math(
-            tex,
-            allow_large_operators=True,
-            max_length=1600,
-        )
-        if plain is None:
-            plain = _plain_text_loose_arxiv_math(tex)
+        plain = _plain_text_display_arxiv_math(tex)
         if plain is None:
             return match.group(0)
         renderer_count -= 1
@@ -4550,6 +4559,54 @@ def _demote_dense_display_math(markdown: str) -> str:
     )
 
 
+def _looks_github_hostile_arxiv_display_math(tex: str) -> bool:
+    tex = html_lib.unescape(tex or '')
+    length = len(tex)
+    if not tex:
+        return False
+
+    if r'\begin{split}' in tex:
+        return True
+    if r'\begin{array}' in tex and length > 420:
+        return True
+
+    sum_count = tex.count(r'\sum')
+    frac_count = tex.count(r'\frac')
+    binom_count = tex.count(r'\binom')
+    left_right_count = tex.count(r'\left') + tex.count(r'\right')
+    bold_count = tex.count(r'\mathbf')
+    command_count = len(re.findall(r'\\[A-Za-z]+', tex))
+
+    if length > 1800 and command_count >= 12:
+        return True
+    if length > 850 and command_count >= 20:
+        return True
+    if length > 600 and frac_count >= 6:
+        return True
+    if length > 500 and bold_count >= 10:
+        return True
+    if length > 220 and sum_count >= 4 and frac_count >= 3:
+        return True
+    if length > 140 and sum_count >= 3 and binom_count >= 1:
+        return True
+    if length > 250 and sum_count >= 5:
+        return True
+    if length > 450 and left_right_count >= 6 and frac_count >= 2:
+        return True
+    return False
+
+
+def _plain_text_display_arxiv_math(tex: str) -> Optional[str]:
+    plain = _plain_text_simple_arxiv_math(
+        tex,
+        allow_large_operators=True,
+        max_length=2400,
+    )
+    if plain is None:
+        plain = _plain_text_loose_arxiv_math(tex, max_length=4000)
+    return plain
+
+
 def _should_preserve_arxiv_display_math(tex: str) -> bool:
     return (
         'The product' in tex
@@ -4561,7 +4618,11 @@ def _should_preserve_arxiv_display_math(tex: str) -> bool:
     )
 
 
-def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
+def _plain_text_loose_arxiv_math(
+    tex: str,
+    *,
+    max_length: int = 1600,
+) -> Optional[str]:
     value = _flatten_arxiv_math_environments(tex)
     value = value.replace(r'\ignorespaces', ' ')
     value = re.sub(
@@ -4714,7 +4775,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
     value = value.replace('{', '').replace('}', '')
     value = value.replace('&', ' ')
     value = re.sub(r'\s+', ' ', value).strip()
-    if not value or len(value) > 1600:
+    if not value or len(value) > max_length:
         return None
     return value
 
