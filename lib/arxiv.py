@@ -1158,7 +1158,10 @@ LATEX_CONTROL_SPACE_RE = re.compile(r'(?<!\\)\\(?=\s)')
 LATEX_LISTING_SET_RE = re.compile(
     r'\\lst@@@set@(?:language|numbers|frame|rulecolor)(?![A-Za-z])'
 )
-LATEX_ROW_SPACING_RE = re.compile(r'\\\\\s*\[[^\]]+\]')
+LATEX_ROW_SPACING_RE = re.compile(
+    r'\\\\\s*\[\s*[-+]?\d+(?:\.\d+)?'
+    r'(?:\s*(?:pt|em|ex|mu|mm|cm|in))?\s*\]'
+)
 LATEX_LOW_LEVEL_PICTURE_MARKERS = (
     r'\pgfpicture',
     r'\beginpgfpicture',
@@ -1183,13 +1186,49 @@ LATEX_LX_CREF_RE = re.compile(r'\\lx@cref\{[^{}]*\}\{([^{}]*)\}')
 LATEX_TEX_COMMENT_RE = re.compile(r'(?<!\\)%\s*')
 LATEX_BRACED_SIZE_DELIMITER_RE = re.compile(
     r'\\(big|Big|bigg|Bigg|bigl|bigr|Bigl|Bigr|'
-    r'biggl|biggr|Biggl|Biggr)\{([()\[\]|.,])\}'
+    r'biggl|biggr|Biggl|Biggr)\{([()/\[\]|.,])\}'
+)
+LATEX_BRACED_COMMAND_SIZE_DELIMITER_RE = re.compile(
+    r'\\(big|Big|bigg|Bigg|bigl|bigr|Bigl|Bigr|'
+    r'biggl|biggr|Biggl|Biggr)\{'
+    r'(\\(?:lbrace|rbrace|langle|rangle|lvert|rvert|'
+    r'lVert|rVert|vert|Vert|lfloor|rfloor|lceil|rceil)\s*)\}'
 )
 LATEX_MATHCHOICE_COLONEQQ = (
     r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
     r'{\vbox{\hbox{$\textstyle:$}}}'
     r'{\vbox{\hbox{$\scriptstyle:$}}}'
     r'{\vbox{\hbox{$\scriptscriptstyle:$}}}{=}}'
+)
+ARXIV_HEP_MACRO_REPLACEMENTS = {
+    r'\GeV': r'\mathrm{GeV}',
+    r'\TeV': r'\mathrm{TeV}',
+    r'\JPsi': r'J/\psi',
+    r'\MM': r'\mu^{+}\mu^{-}',
+    r'\EE': r'e^{+}e^{-}',
+    r'\PGm': r'\mu',
+    r'\Pe': r'e',
+    r'\PBp': r'B^{+}',
+    r'\PBpm': r'B^{\pm}',
+    r'\PBz': r'B^{0}',
+    r'\PB': r'B',
+    r'\PKp': r'K^{+}',
+    r'\PKpm': r'K^{\pm}',
+    r'\PKm': r'K^{-}',
+    r'\PK': r'K',
+    r'\Pp': r'p',
+    r'\PW': r'W',
+    r'\PGyP{2S}': r'\psi(2S)',
+    r'\PGfP{1020}': r'\phi(1020)',
+}
+ARXIV_HEP_MACRO_RE = re.compile(
+    '|'.join(
+        sorted(
+            (re.escape(key) for key in ARXIV_HEP_MACRO_REPLACEMENTS),
+            key=len,
+            reverse=True,
+        )
+    )
 )
 
 # default weights
@@ -2698,25 +2737,31 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\tfrac', r'\frac')
     tex = tex.replace(r'\dfrac', r'\frac')
     tex = tex.replace(r'\mathds', r'\mathbb')
+    tex = tex.replace(r'\mathbbm', r'\mathbb')
     tex = tex.replace(r'\SIUnitSymbolMicro', r'\mu')
     tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
     tex = tex.replace(r'\text{\times}', r'\times')
     tex = tex.replace(r'\mathdollar', r'\$')
-    tex = tex.replace(r'\#', r'\char35')
-    tex = tex.replace('#', r'\char35')
+    tex = tex.replace(r'\char35', r'\#')
+    tex = re.sub(r'(?<!\\)#', r'\\#', tex)
     tex = tex.replace(r'\leavevmode', ' ')
     tex = tex.replace(r'\nobreak', ' ')
+    tex = tex.replace(r'\ignorespaces', ' ')
     tex = tex.replace(r'\hfil', '')
     tex = tex.replace(r'\hfill', '')
     tex = tex.replace(r'\Coloneqq', r'\coloneqq')
+    tex = tex.replace(r'\degree', r'^{\circ}')
+    tex = tex.replace(r'\textdegree', r'^{\circ}')
     tex = re.sub(r'\\boldsymbol(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
+    tex = re.sub(r'\\boldmath\s*([A-Za-z])', r'\\mathbf{\1}', tex)
     tex = re.sub(r'\\textbf(?![A-Za-z])', r'\\mathbf', tex)
     tex = tex.replace(r'\!', '')
     tex = re.sub(r'\\bf\s+([A-Za-z]+)', r'\\mathbf{\1}', tex)
     tex = re.sub(r'\\rm\s+([A-Za-z]+)', r'\\mathrm{\1}', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = _collapse_arxiv_simple_mathchoices(tex)
     tex = _replace_arxiv_latex_command_arg(
         tex,
         r'\bf',
@@ -2732,11 +2777,16 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
         r'\cal',
         lambda content: rf'\mathcal{{{content}}}',
     )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\boldmath',
+        lambda content: rf'\mathbf{{{content}}}',
+    )
     tex = re.sub(r'\\cal(?![A-Za-z])\s*([A-Za-z])', r'\\mathcal{\1}', tex)
     tex = _replace_arxiv_latex_command_arg(
         tex,
         r'\mbox',
-        lambda content: _unwrap_arxiv_boxed_inline_math(
+        lambda content: _normalize_arxiv_boxed_inline_math(
             content,
             command=r'\mbox',
         ),
@@ -2744,11 +2794,20 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = _replace_arxiv_latex_command_arg(
         tex,
         r'\hbox',
-        lambda content: _unwrap_arxiv_boxed_inline_math(
+        lambda content: _normalize_arxiv_boxed_inline_math(
             content,
             command=r'\hbox',
         ),
     )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\aas@@fstack',
+        lambda content: content,
+    )
+    tex = _normalize_arxiv_underaccent_macros(tex)
+    tex = _normalize_arxiv_hep_macros(tex)
+    tex = re.sub(r'\\to(?=[A-Za-z])', r'\\to ', tex)
+    tex = re.sub(r'(\\prime(?:\\prime)?)(?=\d)', r'\1 ', tex)
     tex = _replace_arxiv_latex_command_arg(
         tex,
         r'\vphantom',
@@ -2822,10 +2881,20 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = LATEX_COLOR_RE.sub('', tex)
     tex = LATEX_VSKIP_RE.sub('', tex)
     tex = _normalize_arxiv_text_math_commands(tex)
+    tex = _normalize_arxiv_malformed_fraction_denominators(tex)
     tex = _simplify_arxiv_fraction_slash_layout(tex)
     tex = _replace_arxiv_low_level_picture_boxes(tex)
+    previous = None
+    while previous != tex:
+        previous = tex
+        tex = re.sub(
+            r'\\(?:hbox|vbox)(?:\s+to[0-9.]+pt)?\{'
+            r'\s*(\\mathrm\{diagram\})\s*\}',
+            r'\1',
+            tex,
+        )
     tex = _simplify_arxiv_tex_primitive_layout(tex)
-    tex = LATEX_BRACED_SIZE_DELIMITER_RE.sub(r'\\\1\2', tex)
+    tex = _normalize_arxiv_size_delimiters(tex)
     tex = re.sub(r'\\(?:qty|quantity)(?=[({\[])', '', tex)
     tex = tex.replace(r'\left\lt', r'\left<')
     tex = tex.replace(r'\right\gt', r'\right>')
@@ -2834,6 +2903,8 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\begin{cases}', r'\begin{aligned}')
     tex = tex.replace(r'\end{cases}', r'\end{aligned}')
     tex = _normalize_arxiv_brace_delimiters(tex)
+    tex = _normalize_arxiv_size_delimiters(tex)
+    tex = _normalize_arxiv_script_spacing(tex)
     tex = tex.replace('_{_}', r'_{\_}')
     tex = tex.replace('^{_}', r'^{\_}')
     tex = re.sub(r'(?<![A-Za-z\\])\*(?!\{)', r'\\ast ', tex)
@@ -2844,7 +2915,7 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     return re.sub(r'(?<!\\)\\\s*$', '', tex).strip()
 
 
-def _unwrap_arxiv_boxed_inline_math(content: str, *, command: str) -> str:
+def _normalize_arxiv_boxed_inline_math(content: str, *, command: str) -> str:
     stripped = content.strip()
     if (
         stripped.startswith('$')
@@ -2854,6 +2925,25 @@ def _unwrap_arxiv_boxed_inline_math(content: str, *, command: str) -> str:
         inner = stripped[1:-1].strip()
         if inner:
             return inner
+
+    inner = _strip_wrapping_arxiv_math_braces(stripped)
+    inner = inner.replace(r'\leavevmode', ' ')
+    inner = inner.replace(r'\nobreak', ' ')
+    inner = inner.replace(r'\ignorespaces', ' ')
+    inner = LATEX_CONTROL_SPACE_RE.sub(' ', inner)
+    inner = re.sub(r'[ \t]{2,}', ' ', inner).strip()
+    if not inner:
+        return ''
+
+    if any(
+        marker in inner
+        for marker in LATEX_LOW_LEVEL_PICTURE_MARKERS
+    ):
+        return r'\mathrm{diagram}'
+
+    if r'\mbox' not in inner and r'\hbox' not in inner:
+        return inner
+
     return f'{command}{{{content}}}'
 
 
@@ -2873,6 +2963,55 @@ def _normalize_arxiv_brace_delimiters(tex: str) -> str:
     tex = tex.replace(r'\{', r'\lbrace ')
     tex = tex.replace(r'\}', r'\rbrace ')
     return tex
+
+
+def _normalize_arxiv_size_delimiters(tex: str) -> str:
+    tex = LATEX_BRACED_SIZE_DELIMITER_RE.sub(
+        lambda match: rf'\{match.group(1)}{match.group(2)} ',
+        tex,
+    )
+    return LATEX_BRACED_COMMAND_SIZE_DELIMITER_RE.sub(
+        lambda match: rf'\{match.group(1)}{match.group(2).rstrip()} ',
+        tex,
+    )
+
+
+def _normalize_arxiv_script_spacing(tex: str) -> str:
+    return re.sub(r'(?:\\[,;:!])+[ \t]*(?=[_^])', '', tex)
+
+
+def _normalize_arxiv_underaccent_macros(tex: str) -> str:
+    tex = re.sub(
+        r'\\underaccent\{\s*\\bar\s*\}\{([^{}]+)\}',
+        r'\\underline{\1}',
+        tex,
+    )
+    tex = re.sub(
+        r'\\underaccent\{\s*\\bar\s*\}'
+        r'(\\(?:mathbf|mathcal|mathbb|mathrm|mathsf|mathbf)?'
+        r'(?:\{[^{}]+\}|[A-Za-z]+))',
+        r'\\underline{\1}',
+        tex,
+    )
+    tex = re.sub(
+        r'\\(mathbf|mathcal|mathbb|mathrm|mathsf)\{'
+        r'\\underline\{([^{}]+)\}\}',
+        r'\\underline{\\\1{\2}}',
+        tex,
+    )
+    return tex
+
+
+def _normalize_arxiv_hep_macros(tex: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        macro = match.group(0)
+        replacement = ARXIV_HEP_MACRO_REPLACEMENTS[macro]
+        next_char = match.string[match.end():match.end() + 1]
+        if next_char and next_char.isalpha() and not replacement.endswith(' '):
+            return f'{replacement} '
+        return replacement
+
+    return ARXIV_HEP_MACRO_RE.sub(replace, tex)
 
 
 def _format_arxiv_operatorname(content: str) -> str:
@@ -3067,9 +3206,220 @@ def _normalize_arxiv_text_math_commands(tex: str) -> str:
             break
 
         content = tex[content_start:cursor - 1]
-        spacing_text = {r'\,', r'\:', r'\;', r'\!', r'\ '}
-        command = r'\mathrm' if '\\' in content and content not in spacing_text else r'\text'
-        parts.append(f'{command}{{{content}}}')
+        parts.append(_format_arxiv_text_command_content(content))
+        index = cursor
+
+    return ''.join(parts)
+
+
+def _split_arxiv_text_content_math_segments(
+    content: str,
+) -> Optional[list[tuple[str, str]]]:
+    segments: list[tuple[str, str]] = []
+    index = 0
+    found_math = False
+
+    while index < len(content):
+        start = content.find('$', index)
+        while start >= 0 and _is_escaped_markdown_char(content, start):
+            start = content.find('$', start + 1)
+        if start < 0:
+            if index < len(content):
+                segments.append(('text', content[index:]))
+            break
+
+        end = content.find('$', start + 1)
+        while end >= 0 and _is_escaped_markdown_char(content, end):
+            end = content.find('$', end + 1)
+        if end < 0:
+            return None
+
+        if start > index:
+            segments.append(('text', content[index:start]))
+
+        body = content[start + 1:end].strip()
+        if body:
+            segments.append(('math', body))
+            found_math = True
+        index = end + 1
+
+    return segments if found_math else None
+
+
+def _leading_arxiv_text_prefix_end(content: str) -> int:
+    index = 0
+    last_safe = 0
+
+    while index < len(content):
+        char = content[index]
+        if char == '\\':
+            break
+        if char in '{}_^':
+            if (
+                char == '{'
+                and content.startswith('{}', index)
+            ):
+                after = index + 2
+                while after < len(content) and content[after].isspace():
+                    after += 1
+                if after < len(content) and content[after] in '_^':
+                    break
+            break
+
+        if char.isalpha():
+            next_index = index + 1
+            while next_index < len(content) and content[next_index].isspace():
+                next_index += 1
+            if next_index < len(content) and content[next_index] in '_^':
+                break
+
+        index += 1
+        last_safe = index
+
+    return last_safe
+
+
+def _format_arxiv_text_command_content(content: str) -> str:
+    content = _strip_wrapping_arxiv_math_braces(content)
+    content = content.replace(r'\leavevmode', ' ')
+    content = content.replace(r'\nobreak', ' ')
+    content = content.replace(r'\ignorespaces', ' ')
+    content = content.replace(r'\&', '&')
+    content = content.replace('{}', '')
+    content = re.sub(r'[ \t]{2,}', ' ', content).strip()
+    if not content:
+        return ''
+    if content == r'\$':
+        return r'\$'
+
+    mixed_segments = _split_arxiv_text_content_math_segments(content)
+    if mixed_segments is not None:
+        parts = []
+        for kind, segment in mixed_segments:
+            if kind == 'text':
+                if segment.strip():
+                    parts.append(rf'\text{{{segment}}}')
+                continue
+            segment = _normalize_arxiv_math_tex(segment, display=False)
+            if segment:
+                parts.append(segment)
+        return ''.join(parts)
+
+    spacing_text = {r'\,', r'\:', r'\;', r'\!', r'\ '}
+    match = re.match(
+        r'^(.*?[-/])([A-Za-z](?:\{\})?(?:[_^][\s\S]+))$',
+        content,
+    )
+    if match and match.group(1).strip():
+        return rf'\text{{{match.group(1)}}}{match.group(2)}'
+
+    match = re.match(
+        r'^([A-Za-z][A-Za-z0-9+\-]*)(?:\{\})?((?:[_^][\s\S]+))$',
+        content,
+    )
+    if match:
+        return rf'\text{{{match.group(1)}}}{match.group(2)}'
+
+    prefix_end = _leading_arxiv_text_prefix_end(content)
+    if 0 < prefix_end < len(content):
+        prefix = content[:prefix_end]
+        suffix = content[prefix_end:].lstrip()
+        if prefix.strip() and ' ' not in suffix:
+            return rf'\text{{{prefix}}}{suffix}'
+
+    if '\\' in content and content not in spacing_text:
+        return rf'\mathrm{{{content}}}'
+    return rf'\text{{{content}}}'
+
+
+def _strip_arxiv_mathchoice_branch_layout(branch: str) -> str:
+    current = branch.strip()
+    previous = None
+
+    while current and current != previous:
+        previous = current
+
+        if (
+            current.startswith('$')
+            and current.endswith('$')
+            and current.count('$') == 2
+        ):
+            current = current[1:-1].strip()
+            continue
+
+        current = _strip_wrapping_arxiv_math_braces(current)
+
+        match = re.match(r'^\\(?:hbox|vbox)(?:\s+to[0-9.]+pt)?\{', current)
+        if match:
+            open_brace = current.find('{', match.start())
+            content, group_end = _read_arxiv_latex_group(current, open_brace)
+            if content is not None and group_end == len(current):
+                current = content.strip()
+                continue
+
+        current = current.replace(r'\displaystyle', ' ')
+        current = current.replace(r'\textstyle', ' ')
+        current = current.replace(r'\scriptstyle', ' ')
+        current = current.replace(r'\scriptscriptstyle', ' ')
+        current = LATEX_CONTROL_SPACE_RE.sub(' ', current)
+        current = re.sub(r'[ \t]{2,}', ' ', current).strip()
+
+    return current
+
+
+def _collapse_arxiv_simple_mathchoices(tex: str) -> str:
+    marker = r'\mathchoice'
+    parts = []
+    index = 0
+
+    while index < len(tex):
+        start = tex.find(marker, index)
+        if start < 0:
+            parts.append(tex[index:])
+            break
+
+        parts.append(tex[index:start])
+        cursor = start + len(marker)
+        groups = []
+        valid = True
+
+        for _ in range(4):
+            while cursor < len(tex) and tex[cursor].isspace():
+                cursor += 1
+            content, group_end = _read_arxiv_latex_group(tex, cursor)
+            if content is None:
+                valid = False
+                break
+            groups.append(content)
+            cursor = group_end
+
+        if not valid:
+            parts.append(tex[start:])
+            break
+
+        normalized = [
+            _strip_arxiv_mathchoice_branch_layout(content)
+            for content in groups
+        ]
+        first = normalized[0]
+        if (
+            first
+            and all(item == first for item in normalized[1:])
+            and len(first) <= 32
+            and not any(
+                marker in first
+                for marker in (
+                    r'\hbox',
+                    r'\vbox',
+                    r'\mathchoice',
+                    r'\begin',
+                    r'\end',
+                )
+            )
+        ):
+            parts.append(first)
+        else:
+            parts.append(tex[start:cursor])
         index = cursor
 
     return ''.join(parts)
@@ -3114,6 +3464,81 @@ def _replace_arxiv_low_level_picture_boxes(tex: str) -> str:
 
 def _simplify_arxiv_fraction_slash_layout(tex: str) -> str:
     return re.sub(r'\\left/\{\}\\right\.', '/', tex)
+
+
+def _read_arxiv_math_argument_token(
+    tex: str,
+    start: int,
+) -> tuple[Optional[str], int]:
+    if start >= len(tex):
+        return None, start
+
+    if tex[start] == '{':
+        return _read_arxiv_latex_group(tex, start)
+
+    if tex[start] == '\\':
+        command_match = re.match(r'\\[A-Za-z]+', tex[start:])
+        if command_match is None:
+            return tex[start:start + 2], min(len(tex), start + 2)
+
+        token_end = start + command_match.end()
+        while token_end < len(tex) and tex[token_end].isspace():
+            token_end += 1
+
+        if token_end < len(tex) and tex[token_end] == '{':
+            _, group_end = _read_arxiv_latex_group(tex, token_end)
+            if group_end != token_end:
+                return tex[start:group_end], group_end
+        return tex[start:token_end], token_end
+
+    token_match = re.match(r'[A-Za-z0-9.]+', tex[start:])
+    if token_match is not None:
+        token_end = start + token_match.end()
+        return tex[start:token_end], token_end
+    return None, start
+
+
+def _normalize_arxiv_malformed_fraction_denominators(tex: str) -> str:
+    parts = []
+    index = 0
+
+    while index < len(tex):
+        start = tex.find(r'\frac', index)
+        if start < 0:
+            parts.append(tex[index:])
+            break
+
+        parts.append(tex[index:start])
+        cursor = start + len(r'\frac')
+        numerator, cursor = _read_arxiv_latex_group(tex, cursor)
+        if numerator is None:
+            parts.append(tex[start:])
+            break
+
+        denom_start = cursor
+        while denom_start < len(tex) and tex[denom_start].isspace():
+            denom_start += 1
+        if denom_start >= len(tex):
+            parts.append(tex[start:cursor])
+            break
+        if tex[denom_start] == '{':
+            parts.append(tex[start:denom_start])
+            index = denom_start
+            continue
+
+        denominator, denom_end = _read_arxiv_math_argument_token(
+            tex,
+            denom_start,
+        )
+        if denominator is None:
+            parts.append(tex[start:cursor])
+            index = cursor
+            continue
+
+        parts.append(rf'\frac{{{numerator}}}{{{denominator}}}')
+        index = denom_end
+
+    return ''.join(parts)
 
 
 def _simplify_arxiv_tex_primitive_layout(tex: str) -> str:
@@ -3194,7 +3619,15 @@ def _format_arxiv_inline_math(tex: str, *, prefer_math: bool = False) -> str:
 def _format_arxiv_inline_math_delimited(tex: str) -> str:
     if not tex:
         return ''
-    tex = tex.replace('$', r'\$')
+    if re.match(r'^(?:[0-9]|\\\$|[+\-.](?=\d))', tex):
+        tex = '{}' + tex
+    escaped = []
+    for index, char in enumerate(tex):
+        if char == '$' and not _is_escaped_markdown_char(tex, index):
+            escaped.append(r'\$')
+            continue
+        escaped.append(char)
+    tex = ''.join(escaped)
     return f'${tex}$'
 
 
@@ -4048,6 +4481,7 @@ def _plain_text_simple_arxiv_math(
         r'\ge': '≥',
         r'\gt': '>',
         r'\cdot': '·',
+        r'\#': '#',
         r'\char35': '#',
         r'\dots': '…',
         r'\ldots': '…',
@@ -4332,6 +4766,7 @@ def _plain_text_simple_arxiv_atom(tex: str) -> Optional[str]:
         r'\delta': 'δ',
         r'\ddagger': '‡',
         r'\dagger': '†',
+        r'\degree': '°',
         r'\epsilon': 'ε',
         r'\varepsilon': 'ε',
         r'\eta': 'η',
@@ -5678,6 +6113,8 @@ def _clean_markdown_text(markdown: str) -> str:
     markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
     markdown = re.sub(r'(?m)^[ \t]*\\justify[ \t]*\n?', '', markdown)
     markdown = _normalize_arxiv_publisher_metadata(markdown)
+    markdown = _normalize_arxiv_latex_metadata(markdown)
+    markdown = re.sub(r'(?<=\S)\s*\$\\\$\s*(?=\S)', ' & ', markdown)
     markdown = _drop_empty_markdown_images(markdown)
     markdown = _clean_arxiv_fenced_code_math(markdown)
     markdown = _normalize_arxiv_list_markers(markdown)
@@ -5694,6 +6131,8 @@ def _clean_markdown_text(markdown: str) -> str:
     markdown, fenced_code_blocks = _protect_markdown_fenced_code_blocks(
         markdown,
     )
+    markdown = _escape_arxiv_currency_dollars(markdown)
+    markdown = _rewrite_markdown_display_math(markdown)
     markdown = _rewrite_markdown_inline_math(markdown)
     markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
     markdown = re.sub(
@@ -5759,6 +6198,98 @@ def _restore_markdown_fenced_code_blocks(
 ) -> str:
     for key, block in protected_blocks.items():
         markdown = markdown.replace(key, block)
+    return markdown
+
+
+def _escape_arxiv_currency_dollars(markdown: str) -> str:
+    parts = []
+    index = 0
+
+    while index < len(markdown):
+        if (
+            markdown[index] != '$'
+            or _is_escaped_markdown_char(markdown, index)
+            or (index + 1 < len(markdown) and markdown[index + 1] == '$')
+            or index + 1 >= len(markdown)
+            or not markdown[index + 1].isdigit()
+        ):
+            parts.append(markdown[index])
+            index += 1
+            continue
+
+        next_dollar = index + 1
+        while next_dollar < len(markdown):
+            if markdown[next_dollar] == '\n':
+                next_dollar = -1
+                break
+            if (
+                markdown[next_dollar] == '$'
+                and not _is_escaped_markdown_char(markdown, next_dollar)
+            ):
+                break
+            next_dollar += 1
+
+        if next_dollar == -1 or next_dollar >= len(markdown):
+            parts.append(r'\$')
+            index += 1
+            continue
+
+        body = markdown[index + 1:next_dollar].strip()
+        if _looks_like_arxiv_inline_math_body(body):
+            parts.append('$')
+        else:
+            parts.append(r'\$')
+        index += 1
+
+    return ''.join(parts)
+
+
+def _looks_like_arxiv_inline_math_body(body: str) -> bool:
+    if not body:
+        return False
+    if re.search(r'\\[A-Za-z]+|[_^{}=<>]|\\[<>]|[+\-*/]', body):
+        return True
+    if len(body) <= 24 and re.fullmatch(r'[\d., ]+', body):
+        return True
+    if ' ' not in body and len(body) <= 16:
+        return True
+    return False
+
+
+def _rewrite_markdown_display_math(markdown: str) -> str:
+    protected_blocks: dict[str, str] = {}
+
+    def protect(match: re.Match[str]) -> str:
+        placeholder = (
+            f'ARXIVDISPLAYPROTECTED{len(protected_blocks):06d}'
+        )
+        protected_blocks[placeholder] = match.group(0)
+        return placeholder
+
+    markdown = re.sub(
+        r'(?ms)^`{3,}[^\n]*\n.*?^`{3,}\s*$',
+        protect,
+        markdown,
+    )
+    markdown = re.sub(r'(?P<fence>`+)([^\n]*?)(?P=fence)', protect, markdown)
+
+    def replace_display(match: re.Match[str]) -> str:
+        tex = _normalize_arxiv_math_tex(
+            match.group(1).strip(),
+            display=True,
+        )
+        if not tex:
+            return match.group(0)
+        return f'$$\n{tex}\n$$'
+
+    markdown = re.sub(
+        r'\$\$\s*([\s\S]*?)\s*\$\$',
+        replace_display,
+        markdown,
+    )
+
+    for placeholder, block in protected_blocks.items():
+        markdown = markdown.replace(placeholder, block)
     return markdown
 
 
@@ -5828,6 +6359,81 @@ def _normalize_arxiv_publisher_metadata(markdown: str) -> str:
     )
     markdown = re.sub(r'(?m)^[ \t]*\{paper\}[ \t]*\n?', '', markdown)
     return markdown
+
+
+def _normalize_arxiv_latex_metadata(markdown: str) -> str:
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\newaliascnt[^\n]*\n?',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\aliascntreset[^\n]*\n?',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\cmsNoteHeader[ \t]*\n'
+        r'(?:[ \t]*[A-Z0-9-]+[ \t]*\n)?',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\tensordelimiter[ \t]*\n'
+        r'(?:[ \t]*[?†‡*]+[ \t]*\n)*',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\(?:pubdiscuss|published|introduction)[ \t]*\n?',
+        '',
+        markdown,
+    )
+    markdown = markdown.replace(r'\published', '')
+    markdown = markdown.replace(r'\pubdiscuss', '')
+    markdown = markdown.replace(r'\introduction', '')
+    markdown = re.sub(
+        r'(?m)^[ \t]*\[\s*\\compact\s*\][ \t]*\n?',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'\[\^\\faExternalLink\]\(([^)\n]+)\)',
+        r' [link](\1)',
+        markdown,
+    )
+    markdown = re.sub(r'\\Author(?:\[[^\]]*\])*', '\n', markdown)
+    markdown = re.sub(r'\\(?:cmsAuthorMark|cmsorcid|orcidlink)[0-9-]*', '', markdown)
+    markdown = re.sub(r'\[\d+\]\[[^\]]+\]', '', markdown)
+    markdown = re.sub(r'(?m)^[ \t]*(\d+)\](?=\S)', '', markdown)
+    markdown = _normalize_arxiv_affiliation_blocks(markdown)
+    markdown = re.sub(r'(?m)^[ \t]*\\(?:cmsinstitute)[ \t]*\n?', '\n', markdown)
+    markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
+    return markdown
+
+
+def _normalize_arxiv_affiliation_blocks(markdown: str) -> str:
+    pattern = re.compile(
+        r'(?ms)^[ \t]*\\affiliation[ \t]*\n+'
+        r'(?P<body>.*?)(?=^[ \t]*\\affiliation\b|^#{1,6}\s|\Z)',
+    )
+
+    def replace(match: re.Match[str]) -> str:
+        body = match.group('body').strip()
+        if not body:
+            return '\n'
+        body = re.sub(r'^\[[^\]]+\]', '', body)
+        body = body.replace('\n', ' ')
+        body = body.replace(r'\&', '&')
+        body = re.sub(r'(?<!\\)\$\\\$\s*', '& ', body)
+        body = re.sub(r'\b[a-zA-Z]+=', '', body)
+        body = re.sub(r'\s*,\s*', ', ', body)
+        body = re.sub(r'\s+', ' ', body).strip(' ,')
+        if not body:
+            return '\n'
+        return f'\n{body}\n\n'
+
+    return pattern.sub(replace, markdown)
 
 
 def _normalize_arxiv_list_markers(markdown: str) -> str:
@@ -5990,6 +6596,7 @@ def _should_preserve_arxiv_display_math(tex: str) -> bool:
 
 def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
     value = _flatten_arxiv_math_environments(tex)
+    value = value.replace(r'\ignorespaces', ' ')
     value = re.sub(
         r'\\begin\{(?:array|cases|bmatrix|pmatrix|matrix|gathered)\}'
         r'(?:\{[^{}]*\})?',
@@ -6007,6 +6614,8 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         value,
     )
     value = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', value)
+    value = re.sub(r'\\aas@@fstack\{([^{}]+)\}', r'\1', value)
+    value = re.sub(r'\\boldmath\s*([A-Za-z])', r'\1', value)
     value = re.sub(
         r'\\(?:text|textbf|textsf|textnormal|mathrm|mathbbm)\{([^{}]+)\}',
         r' \1 ',
@@ -6104,6 +6713,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\rVert': '‖',
         r'\mid': '|',
         r'\cdot': '·',
+        r'\#': '#',
         r'\NN': 'ℕ',
         r'\QQ': 'ℚ',
         r'\RR': 'ℝ',
@@ -6120,6 +6730,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\;': ' ',
         r'\:': ' ',
         r'\!': '',
+        r'\degree': '°',
         r'\overline': '',
     }
     value = _replace_arxiv_tex_commands(value, replacements)

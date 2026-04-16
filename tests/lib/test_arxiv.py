@@ -1831,6 +1831,61 @@ def test_clean_markdown_demotes_table_phantom_math():
     assert '| 1 | -58.0 | 24.8±3.3 |' in cleaned
 
 
+def test_clean_markdown_strips_latex_metadata_leaks():
+    markdown = (
+        '\\cmsNoteHeader\n'
+        'BPH-22-005\n\n'
+        '\\Author\n\n'
+        '[1][alice@example.com]Alice Example '
+        '\\Author[2][bob@example.com]Bob Example\n\n'
+        '1]Department of Testing\n'
+        '2]Institute of Examples\n\n'
+        '\\pubdiscuss\\published\n\n'
+        '\\tensordelimiter\n\n'
+        '\\newaliascnt\n'
+        'thmCtlma\n'
+        '\\aliascntresetthethmCt\n\n'
+        '\\affiliation\n\n'
+        '[inst1]organization=Example University,addressline=42 Main St,'
+        'city=Toronto,country=Canada\n\n'
+        'Repository[^\\faExternalLink](https://example.com/repo)\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert r'\cmsNoteHeader' not in cleaned
+    assert r'\Author' not in cleaned
+    assert r'\pubdiscuss' not in cleaned
+    assert r'\published' not in cleaned
+    assert r'\tensordelimiter' not in cleaned
+    assert r'\newaliascnt' not in cleaned
+    assert r'\aliascntreset' not in cleaned
+    assert r'\affiliation' not in cleaned
+    assert 'Alice Example' in cleaned
+    assert 'Bob Example' in cleaned
+    assert 'Department of Testing' in cleaned
+    assert 'Institute of Examples' in cleaned
+    assert 'Example University, 42 Main St, Toronto, Canada' in cleaned
+    assert '[link](https://example.com/repo)' in cleaned
+
+
+def test_clean_markdown_normalizes_affiliation_currency_and_math_dollars():
+    markdown = (
+        '\\affiliation\n\n'
+        '[inst2]organization=Center for Astrophysics,'
+        'addressline=Harvard $\\$ Smithsonian\n\n'
+        'Kathy has $300 USD and pays $5 per item.\n\n'
+        'Math stays as $20\\times\\mathdollar 0.01=\\mathdollar 0.20$.\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert 'Center for Astrophysics, Harvard & Smithsonian' in cleaned
+    assert r'\$300 USD' in cleaned
+    assert r'\$5 per item' in cleaned
+    assert '$20\\times\\mathdollar 0.01=\\mathdollar 0.20$' in cleaned
+
+
 def test_clean_markdown_separates_adjacent_inline_math():
     cleaned = _clean_markdown_text(r'foo $\alpha$$\beta$ bar')
 
@@ -1986,7 +2041,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'B_{U_{k}}\gt 0\rbrace /m',
             display=False,
         )
-        == r'\mathrm{\char35}\lbrace 1\leq k\leq m\colon '
+        == r'\mathrm{\#}\lbrace 1\leq k\leq m\colon '
         r'B_{U_{k}}\gt 0\rbrace /m'
     )
     assert (
@@ -1994,7 +2049,7 @@ def test_normalize_arxiv_math_for_github_katex():
             r'(n+1)\left(\#\mathrm{Sub}^{\prime}(\mathbf{s})+1\right)',
             display=False,
         )
-        == r'(n+1)\left(\char35\mathrm{Sub}^{\prime}(\mathbf{s})+1\right)'
+        == r'(n+1)\left(\#\mathrm{Sub}^{\prime}(\mathbf{s})+1\right)'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -2009,6 +2064,34 @@ def test_normalize_arxiv_math_for_github_katex():
             display=False,
         )
         == r'log T_{\mathrm{eff}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\dot{\epsilon}\mbox{for l\leq L_{\mathrm{D}}\approx\lambda}',
+            display=True,
+        )
+        == r'\dot{\epsilon}for l\leq L_{\mathrm{D}}\approx\lambda'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'{{\mbox{\boldmathJ}}}(q)',
+            display=False,
+        )
+        == r'{\mathbf{J}}(q)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\psi_{0}=-31.10\degree',
+            display=False,
+        )
+        == r'\psi_{0}=-31.10^{\circ}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'7\aas@@fstack{\prime\prime}0\times 7\aas@@fstack{\prime\prime}6',
+            display=False,
+        )
+        == r'7\prime\prime 0\times 7\prime\prime 6'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -2102,14 +2185,42 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _normalize_arxiv_math_tex(
+            r'\text{There is $1\leq j\leq k$ such that}',
+            display=False,
+        )
+        == r'\text{There is }1\leq j\leq k\text{ such that}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'[\dot{\tilde{x}}_{i}]_{i=3}^{n}\\[-2.0pt]y',
+            display=True,
+        )
+        == r'[\dot{\tilde{x}}_{i}]_{i=3}^{n}\\y'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\left(\frac{\nu}{{\rm GHz}}\right)^{0.1}',
+            display=False,
+        )
+        == r'\left(\frac{\nu}{\mathrm{GHz}}\right)^{0.1}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'2A\big{/}B',
+            display=False,
+        )
+        == r'2A\big/ B'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
             r'\mathcal{T}_{11}='
             r'\Biggl{\{}\left(\begin{array}[]{ccc}a&0\\' '\n'
             r'&0\end{array}\right)|\enspace a\in A\Biggl{\}}',
             display=False,
         )
         == r'\mathcal{T}_{11}='
-        r'\Biggl{\lbrace }\left(\begin{array}{ccc}a&0\\' '\n'
-        r'&0\end{array}\right)|\enspace a\in A\Biggl{\rbrace }'
+        r'\Biggl\lbrace \left(\begin{array}{ccc}a&0\\' '\n'
+        r'&0\end{array}\right)|\enspace a\in A\Biggl\rbrace'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -2183,6 +2294,58 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _normalize_arxiv_math_tex(
+            r'\mathrm{mode}\Big{\lbrace }x\Big{\rbrace }',
+            display=True,
+        )
+        == r'\mathrm{mode}\Big\lbrace x\Big\rbrace'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\big{\langle}x\big{\rangle}+\Big{\Vert }y\Big{\Vert }',
+            display=True,
+        )
+        == r'\big\langle x\big\rangle +\Big\Vert y\Big\Vert'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\Theta_{L}(\tau)\quad\text{with a_{m}=|L(2m)|}',
+            display=True,
+        )
+        == r'\Theta_{L}(\tau)\quad\text{with }a_{m}=|L(2m)|'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\Delta\mathbf{K}_{\text{{WS{}_{2}}}}',
+            display=False,
+        )
+        == r'\Delta\mathbf{K}_{\text{WS}_{2}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathbf{\underaccent{\bar}{F}}+\underaccent{\bar}\mathcal{A}',
+            display=False,
+        )
+        == r'\underline{\mathbf{F}}+\underline{\mathcal{A}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathcal{L}^{\PGm}_{\text{low-q^{2}}}(N_{\PBp\to\PKp\MM})',
+            display=False,
+        )
+        == (
+            r'\mathcal{L}^{\mu}_{\text{low-}q^{2}}'
+            r'(N_{B^{+}\to K^{+}\mu^{+}\mu^{-}})'
+        )
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathbf{q}\,^{\prime}(t+\Delta t)',
+            display=False,
+        )
+        == r'\mathbf{q}^{\prime}(t+\Delta t)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
             r'\lx@cref{creftypecap~refnum}{def:open-cactus}',
             display=False,
         )
@@ -2218,6 +2381,15 @@ def test_normalize_arxiv_math_for_github_katex():
     assert (
         _normalize_arxiv_math_tex(f'|P|{mathchoice_coloneqq}t', display=False)
         == r'|P|\coloneqq t'
+    )
+    mathchoice_perp = (
+        r'\mathop{\mathchoice{\vbox{ \perp }}{\vbox{ \textstyle\perp }}'
+        r'{\vbox{ \scriptstyle\perp }}'
+        r'{\vbox{ \scriptscriptstyle\perp }}}\displaylimits_{i=1}^{m}R_{i}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(mathchoice_perp, display=True)
+        == r'\mathop{\perp}\displaylimits_{i=1}^{m}R_{i}'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -2295,7 +2467,7 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'o(\dim(S_{2}(N)))') == 'o(dim(S₂(N)))'
     assert _format_arxiv_inline_math(r'\beta_{d}\leq\frac{5}{6}') == 'β_d≤5/6'
     assert _format_arxiv_inline_math(r'd\gg 0') == 'd≫0'
-    assert _format_arxiv_inline_math(r'\char35Z_{D}(T)\gg T^{r_{D}}') == '#Z_D(T)≫Tʳ_D'
+    assert _format_arxiv_inline_math(r'\#Z_{D}(T)\gg T^{r_{D}}') == '#Z_D(T)≫Tʳ_D'
     assert _format_arxiv_inline_math(r'\gcd(a,b,c)=1') == 'gcd(a,b,c)=1'
     assert _format_arxiv_inline_math(r'(a,b,c)\not\in U_{D}') == '(a,b,c)∉U_D'
     assert (
