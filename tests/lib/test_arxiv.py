@@ -2073,6 +2073,23 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _normalize_arxiv_math_tex(
+            r'\begin{aligned}'
+            r'A & = & B\\'
+            r'= & C\\'
+            r'-D'
+            r'\end{aligned}',
+            display=True,
+        )
+        == '\\begin{aligned}\n'
+        r'A &= B'
+        '\\\\\n'
+        r'&= C'
+        '\\\\\n'
+        r'{}-D'
+        '\n\\end{aligned}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
             r'\mathrm{\#}\lbrace 1\leq k\leq m\colon '
             r'B_{U_{k}}\gt 0\rbrace /m',
             display=False,

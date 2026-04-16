@@ -669,7 +669,50 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = LATEX_ROW_SPACING_RE.sub(lambda _match: r'\\', tex)
     tex = _normalize_arxiv_latexml_listing_tex(tex)
     tex = _simplify_arxiv_katex_tex(tex)
+    if display:
+        tex = _normalize_arxiv_aligned_rows(tex)
     return tex.strip()
+
+
+def _normalize_arxiv_aligned_rows(tex: str) -> str:
+    return re.sub(
+        r'\\begin\{aligned\}\s*([\s\S]*?)\s*\\end\{aligned\}',
+        _normalize_arxiv_aligned_match,
+        tex,
+    )
+
+
+def _normalize_arxiv_aligned_match(match: re.Match[str]) -> str:
+    rows = [
+        _normalize_arxiv_aligned_row(row.strip())
+        for row in re.split(r'\\\\\s*', match.group(1))
+        if row.strip()
+    ]
+    if not rows:
+        return r'\begin{aligned}\end{aligned}'
+    return '\\begin{aligned}\n' + '\\\\\n'.join(rows) + '\n\\end{aligned}'
+
+
+def _normalize_arxiv_aligned_row(row: str) -> str:
+    relation = (
+        r'=|<|>|\\leq|\\geq|\\le|\\ge|\\lt|\\gt|\\neq|\\ne|'
+        r'\\approx|\\sim|\\simeq|\\equiv|\\in|\\subset|\\subseteq'
+    )
+    row = re.sub(
+        rf'\s*&\s*({relation})\s*&\s*',
+        lambda found: f' &{found.group(1)} ',
+        row,
+        count=1,
+    )
+    row = re.sub(
+        rf'^\s*({relation})\s*&\s*',
+        lambda found: f'&{found.group(1)} ',
+        row,
+        count=1,
+    )
+    if re.match(r'^[=+\-]', row):
+        row = '{}' + row
+    return row
 
 
 def _normalize_arxiv_latexml_listing_tex(tex: str) -> str:
