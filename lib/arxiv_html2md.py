@@ -3020,7 +3020,7 @@ def _split_arxiv_aligned_display_math(tex: str) -> Optional[list[str]]:
     chunk_len = 0
     for row in rows:
         row_len = len(row)
-        if chunk and (len(chunk) >= 6 or chunk_len + row_len > 2200):
+        if chunk and (len(chunk) >= 4 or chunk_len + row_len > 1000):
             blocks.append(_format_arxiv_flat_aligned_display_chunk(chunk))
             chunk = []
             chunk_len = 0
