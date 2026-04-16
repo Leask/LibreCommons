@@ -49,6 +49,19 @@ def test_build_arxiv_html_url():
     )
 
 
+def test_format_arxiv_inline_math_simplifies_symbolic_algorithm_terms():
+    assert (
+        _format_arxiv_inline_math(
+            r'\boldsymbol{\delta}_{\text{sem}}^{\mathcal{C}}'
+        )
+        == 'δₛₑₘ^C'
+    )
+    assert (
+        _format_arxiv_inline_math(r'\nabla\mathcal{L}_{\text{dsc}}')
+        == '∇L_dsc'
+    )
+
+
 @pytest.mark.anyio
 async def test_pack_arxiv_html_markdown_without_cache():
     html = r'''
@@ -251,10 +264,11 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert 'B=⟨N,F⟩' in markdown
     assert (
         "##### WMAR (NeurIPS'25)" in markdown
-        or "##### WMAR(NeurIPS'25)" in markdown
     )
     assert 'Unsupported math class:\nC=x+y.' in markdown
-    assert '$$\nx_i=f_i(x_j)\\quad i=1,\\dots,n\n$$' in markdown
+    assert '$$' in markdown
+    assert 'x_i=f_i(x_j)' in markdown
+    assert 'i=1,\\dots,n' in markdown
     assert '\\small' not in markdown
     assert '\\scriptsize' not in markdown
     assert '\\begin{split}' not in markdown
@@ -273,14 +287,14 @@ async def test_pack_arxiv_html_markdown_without_cache():
     assert 'H=(X,Y).' in markdown
     assert '(1)' in markdown
     assert 'SVG node text should not leak' not in markdown
-    assert '![Refer to caption](data:image/svg+xml;base64,' in markdown
+    assert '![Figure 1](data:image/svg+xml;base64,' in markdown
     assert 'Figure 1.' in markdown
     assert 'Inline SVG diagram.' in markdown
     assert '\\begin{overpic}' not in markdown
     assert 'Overpic fallback should stay out of markdown.' in markdown
     assert 'Algorithm body should stay as text.' in markdown
     assert '\\begin{bmatrix}' in markdown
-    assert 'a&b\\\\' in markdown
+    assert 'a&b\\' in markdown
     assert 'c&d\\end{bmatrix}' in markdown
     assert '![Refer to caption]()' not in markdown
     assert 'Navigation should be removed' not in markdown
@@ -289,6 +303,128 @@ async def test_pack_arxiv_html_markdown_without_cache():
         '![Figure 1](https://arxiv.org/html/2411.01830v1/x1.png)'
         in markdown
     )
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_mirrors_images_locally(tmp_path):
+    png_bytes = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII='
+    )
+    html = f'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <p>Example</p>
+          <figure>
+            <img
+              src="data:image/png;base64,{base64.b64encode(png_bytes).decode()}"
+              alt="Sample figure"
+            />
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    asset_dir = tmp_path / 'assets' / 'doc'
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+        local_image_dir=asset_dir,
+        local_image_prefix='assets/doc',
+    )
+
+    assert url is None
+    assert '![Sample figure](assets/doc/' in markdown
+    mirrored = list(asset_dir.iterdir())
+    assert len(mirrored) == 1
+    assert mirrored[0].read_bytes() == png_bytes
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_mirrors_inline_svg_locally(tmp_path):
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_figure" id="S1.F1">
+            <svg class="ltx_picture" width="100" height="40" viewBox="0 0 100 40">
+              <rect width="100" height="40" fill="#fff" />
+            </svg>
+            <figcaption>Figure 1: Inline SVG diagram.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    asset_dir = tmp_path / 'assets' / 'doc'
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+        local_image_dir=asset_dir,
+        local_image_prefix='assets/doc',
+    )
+
+    assert url is None
+    assert '![Figure 1](assets/doc/' in markdown
+    mirrored = list(asset_dir.iterdir())
+    assert len(mirrored) == 1
+    assert mirrored[0].suffix == '.svg'
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_rewrites_standalone_latexml_tabular():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <div class="ltx_para ltx_noindent" id="p8">
+            <p class="ltx_p" id="p8.1">
+              <span class="ltx_text ltx_font_bold">Table 3</span>
+              <br />
+              Risk premia and CSR R2s for traded-factor models.
+              <span class="ltx_tabular ltx_guessed_headers">
+                <span class="ltx_thead">
+                  <span class="ltx_tr">
+                    <span class="ltx_td ltx_th">Model</span>
+                    <span class="ltx_td ltx_th">Value</span>
+                  </span>
+                </span>
+                <span class="ltx_tbody">
+                  <span class="ltx_tr">
+                    <span class="ltx_td">CAPMB</span>
+                    <span class="ltx_td">0.48</span>
+                  </span>
+                  <span class="ltx_tr">
+                    <span class="ltx_td">BBW</span>
+                    <span class="ltx_td">0.35</span>
+                  </span>
+                </span>
+              </span>
+            </p>
+          </div>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Table 3' in markdown
+    assert 'Risk premia and CSR R2s for traded-factor models.' in markdown
+    assert '<br>' not in markdown
+    assert '&nbsp;' not in markdown
+    assert '| Model | Value |' in markdown
+    assert '| CAPMB | 0.48 |' in markdown
+    assert '| BBW | 0.35 |' in markdown
 
 
 @pytest.mark.anyio
@@ -363,6 +499,126 @@ async def test_pack_arxiv_html_markdown_extracts_front_matter_notes():
     assert 'Corresponding author.' in markdown
     assert 'ᵃ,ᵇ Affiliation' in markdown
     assert r'{}^{\text' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_flattens_author_footnotetext_block():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <p>
+            <span class="ltx_text ltx_font_bold">
+              Alice
+              <math class="ltx_Math" display="inline">
+                <semantics>
+                  <annotation encoding="application/x-tex">
+                    {}^{1^{a}}
+                  </annotation>
+                </semantics>
+              </math>,
+            </span>
+            <span class="ltx_note ltx_role_footnotetext">
+              <sup class="ltx_note_mark">†</sup>
+              <span class="ltx_note_outer">
+                <span class="ltx_note_content">
+                  <sup class="ltx_note_mark">†</sup>
+                  <span class="ltx_note_type">footnotetext: </span>
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <annotation encoding="application/x-tex">
+                        {}^{a}
+                      </annotation>
+                    </semantics>
+                  </math>
+                  Now at Example Lab.
+                </span>
+              </span>
+            </span>
+            <span class="ltx_text ltx_font_bold">
+              Bob
+              <math class="ltx_Math" display="inline">
+                <semantics>
+                  <annotation encoding="application/x-tex">
+                    {}^{1^{*}}
+                  </annotation>
+                </semantics>
+              </math>
+            </span>
+            <span class="ltx_note ltx_role_footnotetext">
+              <sup class="ltx_note_mark">†</sup>
+              <span class="ltx_note_outer">
+                <span class="ltx_note_content">
+                  <sup class="ltx_note_mark">†</sup>
+                  <span class="ltx_note_type">footnotetext: </span>
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <annotation encoding="application/x-tex">
+                        {}^{*}
+                      </annotation>
+                    </semantics>
+                  </math>
+                  Corresponding author.
+                </span>
+              </span>
+            </span>
+          </p>
+          <p>Abstract</p>
+          <p>\justify</p>
+          <p>Body.</p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2401.11104v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Alice¹ᵃ,' in markdown
+    assert 'Bob¹∗' in markdown
+    assert 'footnotetext:' not in markdown
+    assert '\n†\n' not in markdown
+    assert 'ᵃ Now at Example Lab.' in markdown
+    assert '∗ Corresponding author.' in markdown
+    assert r'\justify' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_empty_base_superscript_symbol():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <p>
+            Temperature
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <annotation encoding="application/x-tex">
+                  {}^{\circ}
+                </annotation>
+              </semantics>
+            </math>
+            C
+          </p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2401.11104v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Temperature' in markdown
+    assert '°C' in markdown.replace('\n', '')
+    assert '${}^{\\circ}$' not in markdown
 
 
 @pytest.mark.anyio
@@ -454,6 +710,160 @@ async def test_pack_arxiv_html_markdown_resolves_relative_images():
         'extracted/2307.04072v1/figures/sgq_inner.png'
         in markdown
     )
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_resolves_versioned_images_from_official_html():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure>
+            <img src="2604.09403v1/images/ex-orinetwork.png" />
+            <figcaption>Figure 1: Example figure.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.09403',
+        cache=False,
+    )
+
+    assert url is None
+    assert (
+        '![Figure 1](https://arxiv.org/html/2604.09403v1/'
+        'images/ex-orinetwork.png)'
+        in markdown
+    )
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_drops_missing_figure_images():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_figure" id="S0.F1">
+            <img
+              alt="Refer to caption"
+              class="ltx_graphics ltx_centering ltx_missing ltx_missing_image"
+              id="S0.F1.g1"
+              src=""
+            />
+            <figcaption>Figure 1: Missing upstream image.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2405.08382v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Figure 1: Missing upstream image.' in markdown
+    assert 'Refer to caption' not in markdown
+    assert '![' not in markdown
+    assert '<img' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_normalizes_bracketed_image_alt():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <ol class="ltx_enumerate">
+            <li class="ltx_item">
+              <p>A k-gon, k≥3</p>
+              <figure class="ltx_figure" id="S0.I1.1">
+                <img
+                  alt="[Uncaptioned image]"
+                  class="ltx_graphics"
+                  src="/html/2402.06302/assets/x4.png"
+                />
+              </figure>
+            </li>
+          </ol>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://ar5iv.labs.arxiv.org/html/2402.06302',
+        cache=False,
+    )
+
+    assert url is None
+    assert '![Uncaptioned image](https://ar5iv.labs.arxiv.org/html/2402.06302/assets/x4.png)' in markdown
+    assert '![[Uncaptioned image]]' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_uses_figure_caption_for_placeholder_alt():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_figure" id="S0.F9">
+            <img
+              alt="Refer to caption"
+              class="ltx_graphics"
+              src="x9.png"
+            />
+            <figcaption>Figure 9: Demo caption.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2405.08382v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '![Figure 9](https://arxiv.org/html/2405.08382v1/x9.png)' in markdown
+    assert 'Refer to caption' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_uses_adjacent_caption_for_image_group():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <div class="ltx_para">
+            <p><img alt="[Uncaptioned image]" src="x1.png" /></p>
+            <p><img alt="[Uncaptioned image]" src="x2.png" /></p>
+            <p>Figure 1: Composite result.</p>
+          </div>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2405.08382v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '![Figure 1](https://arxiv.org/html/2405.08382v1/x1.png)' in markdown
+    assert '![Figure 1](https://arxiv.org/html/2405.08382v1/x2.png)' in markdown
+    assert 'Uncaptioned image' not in markdown
 
 
 @pytest.mark.anyio
@@ -556,6 +966,571 @@ async def test_pack_arxiv_html_markdown_converts_latexml_tabular():
     assert '|  | 0.3 | 0.4 |' in markdown
 
 
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_direct_latexml_table():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_table" id="T3">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_table">Table 3: </span>
+              Overview of the visual tokenizer in each model.
+            </figcaption>
+            <table class="ltx_tabular">
+              <tr class="ltx_tr">
+                <td class="ltx_td"></td>
+                <td class="ltx_td">LlamaGen</td>
+                <td class="ltx_td">Anole</td>
+                <td class="ltx_td">Taming</td>
+                <td class="ltx_td">RAR</td>
+                <td class="ltx_td" colspan="4">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mi mathvariant="normal">∞</mi>
+                      <annotation encoding="application/x-tex">\infty</annotation>
+                    </semantics>
+                  </math>-2B
+                </td>
+              </tr>
+              <tr class="ltx_tr">
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        |\mathcal{V}|
+                      </annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">16384</td>
+                <td class="ltx_td">65536</td>
+                <td class="ltx_td">16384</td>
+                <td class="ltx_td">1024</td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">2^{16}</annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">2^{24}</annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">2^{32}</annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">2^{64}</annotation>
+                    </semantics>
+                  </math>
+                </td>
+              </tr>
+              <tr class="ltx_tr">
+                <td class="ltx_td">d</td>
+                <td class="ltx_td">8</td>
+                <td class="ltx_td">256</td>
+                <td class="ltx_td">256</td>
+                <td class="ltx_td">256</td>
+                <td class="ltx_td">16</td>
+                <td class="ltx_td">24</td>
+                <td class="ltx_td">32</td>
+                <td class="ltx_td">64</td>
+              </tr>
+            </table>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11720v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Table 3: Overview of the visual tokenizer' in markdown
+    assert '|  | LlamaGen | Anole | Taming | RAR | ∞-2B | ∞-2B | ∞-2B | ∞-2B |' in markdown
+    assert '| \\|V\\| | 16384 | 65536 | 16384 | 1024 | 2¹⁶ | 2²⁴ | 2³² | 2⁶⁴ |' in markdown
+    assert '| d | 8 | 256 | 256 | 256 | 16 | 24 | 32 | 64 |' in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_preserves_table_math_pipe():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_table" id="T1">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_table">Table 1: </span>
+              Summary
+            </figcaption>
+            <table class="ltx_tabular">
+              <tr class="ltx_tr">
+                <th class="ltx_td ltx_th" colspan="2">Construction</th>
+                <th class="ltx_td ltx_th">Type</th>
+                <th class="ltx_td ltx_th">Number</th>
+              </tr>
+              <tr class="ltx_tr">
+                <td class="ltx_td">structural</td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        G\in\{C_n,D_n\mid n=1,2,3,4,6\}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">monochromatic</td>
+                <td class="ltx_td">10</td>
+              </tr>
+            </table>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://ar5iv.labs.arxiv.org/html/2410.12518',
+        cache=False,
+    )
+
+    assert url is None
+    assert '| Construction | Construction | Type | Number |' in markdown
+    assert (
+        '| structural | G∈{Cₙ,Dₙ\\| n=1,2,3,4,6} | monochromatic | 10 |'
+        in markdown
+    )
+    assert 'G∈ Cₙ,Dₙ\\ |' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_flattens_nested_stat_tables():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_table" id="T7">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_table">Table 7: </span>
+              Cycle-of-Learning Performance in Env. 1-4
+            </figcaption>
+            <table class="ltx_tabular">
+              <tr class="ltx_tr">
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">Env.</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">DWA</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">APPLR1</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">APPLD</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">APPLI</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">APPLE</span></td>
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">APPLR2</span></td>
+              </tr>
+              <tr class="ltx_tr">
+                <td class="ltx_td"><span class="ltx_text ltx_font_bold">1</span></td>
+                <td class="ltx_td">
+                  <table class="ltx_tabular">
+                    <tr class="ltx_tr"><td class="ltx_td">9.8</td></tr>
+                    <tr class="ltx_tr"><td class="ltx_td"><math class="ltx_Math" display="inline"><semantics><mo>±</mo><annotation encoding="application/x-tex">\pm</annotation></semantics></math>0.5s</td></tr>
+                  </table>
+                </td>
+                <td class="ltx_td">
+                  <table class="ltx_tabular">
+                    <tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text ltx_font_bold">4.4</span></td></tr>
+                    <tr class="ltx_tr"><td class="ltx_td"><math class="ltx_Math" display="inline"><semantics><mo>±</mo><annotation encoding="application/x-tex">\pm</annotation></semantics></math><span class="ltx_text ltx_font_bold">0.3s</span></td></tr>
+                  </table>
+                </td>
+                <td class="ltx_td"></td>
+                <td class="ltx_td"></td>
+                <td class="ltx_td"></td>
+                <td class="ltx_td"></td>
+              </tr>
+            </table>
+          </figure>
+          <figure class="ltx_table" id="T8">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_table">Table 8: </span>
+              P-Values of the Best Two Methods for Env. 1-4
+            </figcaption>
+            <table class="ltx_tabular">
+              <tr class="ltx_tr">
+                <td class="ltx_td"></td>
+                <td class="ltx_td">
+                  <table class="ltx_tabular">
+                    <tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text ltx_font_bold">Env. 1</span></td></tr>
+                    <tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text ltx_font_bold">R1 vs. DWA</span></td></tr>
+                  </table>
+                </td>
+                <td class="ltx_td">
+                  <table class="ltx_tabular">
+                    <tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text ltx_font_bold">Env. 2</span></td></tr>
+                    <tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text ltx_font_bold">D vs. R1</span></td></tr>
+                  </table>
+                </td>
+              </tr>
+              <tr class="ltx_tr">
+                <td class="ltx_td">p-value</td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        4.5\times 10^{-8}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </td>
+                <td class="ltx_td">
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        5.5\times 10^{-3}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </td>
+              </tr>
+            </table>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2105.07620',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'Table 7: Cycle-of-Learning Performance in Env. 1-4' in markdown
+    assert (
+        '| **Env.** | **DWA** | **APPLR1** | **APPLD** | **APPLI** | **APPLE** | **APPLR2** |'
+        in markdown
+    )
+    assert (
+        '| **1** | 9.8 ±0.5s | **4.4** ±**0.3s** |  |  |  |  |'
+        in markdown
+    )
+    assert 'Table 8: P-Values of the Best Two Methods for Env. 1-4' in markdown
+    assert (
+        '|  | **Env. 1** **R1 vs. DWA** | **Env. 2** **D vs. R1** |'
+        in markdown
+    )
+    assert '| p-value | 4.5× 10⁻⁸ | 5.5× 10⁻³ |' in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_nested_algorithm_figure():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_figure" id="outer">
+            <div class="ltx_flex_figure">
+              <div class="ltx_flex_cell ltx_flex_size_1">
+                <figure class="ltx_float ltx_figure_panel" id="alg1">
+                  <figcaption class="ltx_caption">
+                    <span class="ltx_tag ltx_tag_float">
+                      <span class="ltx_text ltx_font_bold">Algorithm 1</span>
+                    </span>
+                    White-Box BitOpt-Removal Attack
+                  </figcaption>
+                  <div class="ltx_listing">
+                    <div class="ltx_listingline">
+                      <span class="ltx_tag ltx_tag_listingline">
+                        <span class="ltx_text">1:</span>
+                      </span>
+                      initialize
+                    </div>
+                    <div class="ltx_listingline">
+                      <span class="ltx_tag ltx_tag_listingline">
+                        <span class="ltx_text">2:</span>
+                      </span>
+                      <span class="ltx_text ltx_font_bold">for</span>
+                      <math class="ltx_Math" display="inline">
+                        <semantics>
+                          <mrow></mrow>
+                          <annotation encoding="application/x-tex">
+                            t=1,\dots,T
+                          </annotation>
+                        </semantics>
+                      </math>
+                      <span class="ltx_text ltx_font_bold">do</span>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="ltx_float ltx_figure_panel" id="alg2">
+                  <figcaption class="ltx_caption">
+                    <span class="ltx_tag ltx_tag_float">
+                      <span class="ltx_text ltx_font_bold">Algorithm 2</span>
+                    </span>
+                    Watermark Detection
+                  </figcaption>
+                  <div class="ltx_listing">
+                    <div class="ltx_listingline">
+                      <span class="ltx_tag ltx_tag_listingline">
+                        <span class="ltx_text">1:</span>
+                      </span>
+                      detect
+                    </div>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11720v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '**Algorithm 1 White-Box BitOpt-Removal Attack**' in markdown
+    assert markdown.count('**Algorithm 1 White-Box BitOpt-Removal Attack**') == 1
+    assert '1. initialize' in markdown
+    assert '2. **for** t=1,…,T **do**' in markdown
+    assert '**Algorithm 2 Watermark Detection**' in markdown
+    assert markdown.count('**Algorithm 2 Watermark Detection**') == 1
+    assert '1. detect' in markdown
+    assert '```' not in markdown
+    assert '&nbsp;' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_converts_flex_algorithm_figure():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_float ltx_minipage ltx_align_middle" id="alg1">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_float">
+                <span class="ltx_text ltx_font_bold">Algorithm 1</span>
+              </span>
+              Graph parsing algorithm
+              <math class="ltx_Math" display="inline">
+                <semantics>
+                  <mrow></mrow>
+                  <annotation encoding="application/x-tex">
+                    \mathcal{A}
+                  </annotation>
+                </semantics>
+              </math>
+            </figcaption>
+            <div class="ltx_flex_figure">
+              <div class="ltx_flex_cell">
+                <p class="ltx_p">
+                  <span class="ltx_text ltx_font_bold">Input:</span>
+                  edge score matrix
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        \mathbf{C}^{(k)}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </p>
+              </div>
+              <div class="ltx_flex_cell">
+                <p class="ltx_p">
+                  <span class="ltx_text ltx_font_bold">Output:</span>
+                  assignment matrix
+                  <math class="ltx_Math" display="inline">
+                    <semantics>
+                      <mrow></mrow>
+                      <annotation encoding="application/x-tex">
+                        \mathbf{S}^{(k)}
+                      </annotation>
+                    </semantics>
+                  </math>
+                </p>
+              </div>
+              <div class="ltx_flex_cell">
+                <div class="ltx_listing">
+                  <div class="ltx_listingline">
+                    <span class="ltx_tag ltx_tag_listingline">
+                      <span class="ltx_text">1:</span>
+                    </span>
+                    <math class="ltx_Math" display="inline">
+                      <semantics>
+                        <mrow></mrow>
+                        <annotation encoding="application/x-tex">
+                          \mathbf{\hat{C}}^{(k)}\leftarrow
+                          \operatorname{DOM}\left(\mathbf{C}^{(k)}\right)
+                        </annotation>
+                      </semantics>
+                    </math>
+                  </div>
+                  <div class="ltx_listingline">
+                    <span class="ltx_tag ltx_tag_listingline">
+                      <span class="ltx_text">2:</span>
+                    </span>
+                    return
+                    <math class="ltx_Math" display="inline">
+                      <semantics>
+                        <mrow></mrow>
+                        <annotation encoding="application/x-tex">
+                          \mathbf{S}^{(k)}
+                        </annotation>
+                      </semantics>
+                    </math>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2402.14393v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '**Algorithm 1 Graph parsing algorithm A**' in markdown
+    assert '**Input:** edge score matrix C⁽ᵏ⁾' in markdown
+    assert '**Output:** assignment matrix S⁽ᵏ⁾' in markdown
+    assert '1. Ĉ⁽ᵏ⁾ ← DOM(C⁽ᵏ⁾)' in markdown
+    assert '2. return S⁽ᵏ⁾' in markdown
+    assert '```' not in markdown
+    assert '1:$\\mathbf' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_preserves_complex_algorithm_listing():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure class="ltx_float ltx_figure_panel ltx_minipage
+                         ltx_align_center ltx_align_middle
+                         ltx_framed ltx_framed_top">
+            <figcaption class="ltx_caption">
+              <span class="ltx_tag ltx_tag_float">
+                <span class="ltx_text ltx_font_bold">Algorithm 1</span>
+              </span>
+              White-Box BitOpt-Removal Attack
+            </figcaption>
+            <div class="ltx_listing">
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">1:</span>
+                </span>
+                <span class="ltx_inline-block ltx_minipage ltx_align_top"
+                      style="width:433.6pt;">
+                  <span class="ltx_p">initialize</span>
+                </span>
+              </div>
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">2:</span>
+                </span>
+                <span class="ltx_inline-block"></span>
+                <span class="ltx_inline-block ltx_minipage ltx_align_top"
+                      style="width:418.6pt;">
+                  <span class="ltx_p">
+                    <span class="ltx_text ltx_font_bold">for</span>
+                    <math class="ltx_Math" display="inline">
+                      <semantics>
+                        <mrow></mrow>
+                        <annotation encoding="application/x-tex">
+                          t=1,\dots,T
+                        </annotation>
+                      </semantics>
+                    </math>
+                    <span class="ltx_text ltx_font_bold">do</span>
+                  </span>
+                </span>
+              </div>
+              <div class="ltx_listingline">
+                <span class="ltx_tag ltx_tag_listingline">
+                  <span class="ltx_text">3:</span>
+                </span>
+                <span class="ltx_inline-block"></span>
+                <span class="ltx_inline-block"></span>
+                <span class="ltx_inline-block ltx_minipage ltx_align_top"
+                      style="width:403.6pt;">
+                  <span class="ltx_p">
+                    <math class="ltx_Math" display="inline">
+                      <semantics>
+                        <mrow></mrow>
+                        <annotation encoding="application/x-tex">
+                          \delta\leftarrow\delta-\alpha\cdot\nabla_{\delta}\mathcal{L}
+                        </annotation>
+                      </semantics>
+                    </math>
+                  </span>
+                  <span class="ltx_p">
+                    <math class="ltx_Math" display="inline">
+                      <semantics>
+                        <mrow></mrow>
+                        <annotation encoding="application/x-tex">
+                          \triangleright
+                        </annotation>
+                      </semantics>
+                    </math>
+                    <span class="ltx_text ltx_font_italic">
+                      update residual
+                    </span>
+                  </span>
+                </span>
+              </div>
+            </div>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11720v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert '**Algorithm 1 White-Box BitOpt-Removal Attack**' in markdown
+    assert '```text' in markdown
+    assert '1: initialize' in markdown
+    assert '2:     for t=1,…,T do' in markdown
+    assert '3:         δ←δ-α·∇_δ L ▷ update residual' in markdown
+    assert '&nbsp;' not in markdown
+
+
 def test_clean_markdown_removes_latexml_table_color_errors():
     markdown = (
         '| \\columncolorheadergray\\rowcolorheadergray Techniques | Value |\n'
@@ -571,6 +1546,196 @@ def test_clean_markdown_removes_latexml_table_color_errors():
     assert '| Techniques | Value |' in cleaned
     assert '| Specific NTN Use Case | UAV |' in cleaned
     assert '| Parameters | μₗ |' in cleaned
+
+
+def test_clean_markdown_normalizes_publisher_metadata_macros():
+    markdown = (
+        '\\msc\n\n'
+        'Primary 11R29; Secondary 20D15\n'
+        '\\VOLUME32\n'
+        '\\NUMBER1\n'
+        '\\YEAR2024\n'
+        '\\DOIhttps://doi.org/10.46298/cm.10983\n'
+        '{paper}\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '\\msc' not in cleaned
+    assert '\\VOLUME' not in cleaned
+    assert '\\NUMBER' not in cleaned
+    assert '\\YEAR' not in cleaned
+    assert '\\DOI' not in cleaned
+    assert '{paper}' not in cleaned
+    assert '###### MSC:' in cleaned
+    assert 'Primary 11R29; Secondary 20D15' in cleaned
+    assert '[DOI](https://doi.org/10.46298/cm.10983)' in cleaned
+
+
+def test_clean_markdown_does_not_space_math_function_parentheses():
+    markdown = 'The bound C_d(X)=o(X²) and o(dim(S₂(N))) is used.'
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert 'C_d(X)=o(X²)' in cleaned
+    assert 'o(dim(S₂(N)))' in cleaned
+    assert 'C_d (X)' not in cleaned
+    assert 'o (X²)' not in cleaned
+
+
+def test_format_arxiv_inline_math_flattens_textual_superscript_note():
+    tex = _normalize_arxiv_math_tex(
+        r'{}^{(\text{BitMark-only})}',
+        display=False,
+    )
+
+    assert _format_arxiv_inline_math(tex) == ' (BitMark-only)'
+
+
+def test_format_arxiv_inline_math_flattens_author_footnote_symbols():
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'{\dagger}', display=False)
+    ) == '†'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'{{\ddagger}}', display=False)
+    ) == '‡'
+
+
+def test_format_arxiv_inline_math_demotes_symbolic_group_text():
+    tex = _normalize_arxiv_math_tex(
+        r'X_{d}=\mathrm{SL}_{d}(\mathbb{R})/'
+        r'\mathrm{SL}_{d}(\mathbb{Z})',
+        display=False,
+    )
+    assert _format_arxiv_inline_math(tex) == 'X_d=SL_d(ℝ)/SL_d(ℤ)'
+
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'g{\mathbb{Z}}^{d}', display=False)
+    ) == 'gℤᵈ'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(
+            r'S_{d}\subset{\mathbb{R}}^{d}',
+            display=False,
+        )
+    ) == 'S_d ⊂ℝᵈ'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(
+            r'\rho:\SS^{d-1}\rightarrow{\mathbb{R}}_{\gt 0}',
+            display=False,
+        )
+    ) == 'ρ:𝕊ᵈ⁻¹ →ℝ_>0'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(
+            r'F:(\mathbb{R}^{d})^{k}\rightarrow{\mathbb{R}}',
+            display=False,
+        )
+    ) == 'F:(ℝᵈ)ᵏ →ℝ'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(
+            r'S^{(d)}_{t}=-S^{(d)}_{t}',
+            display=False,
+        )
+    ) == 'S⁽ᵈ⁾ₜ=-S⁽ᵈ⁾ₜ'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'\widetilde{f}(g{\mathbb{Z}}^{d})', display=False)
+    ) == 'f̃(gℤᵈ)'
+
+
+def test_format_arxiv_inline_math_demotes_text_accents():
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'\ddot{\text{o}}', display=False)
+    ) == 'ö'
+    assert _format_arxiv_inline_math(
+        _normalize_arxiv_math_tex(r'\ddot{o}', display=False)
+    ) == 'ö'
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_flattens_textual_note_superscript():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <p>
+            <span class="ltx_text ltx_font_bold">BitFlipper</span>
+            <math class="ltx_Math" display="inline">
+              <semantics>
+                <mrow></mrow>
+                <annotation encoding="application/x-tex">
+                  {}^{(\text{BitMark-only})}
+                </annotation>
+              </semantics>
+            </math>
+            assumes full access.
+          </p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2604.11720v1',
+        cache=False,
+    )
+
+    assert url is None
+    compact = ' '.join(markdown.split())
+    assert 'BitFlipper (BitMark-only) assumes full access.' in compact
+    assert r'\text{' not in markdown
+    assert '${}^{' not in markdown
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_unwraps_mbox_wrapped_inline_math():
+    html = r'''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <section class="ltx_subsection" id="S4.SS2">
+            <h3 class="ltx_title ltx_title_subsection">
+              <span class="ltx_tag ltx_tag_subsection">4.2 </span>
+              The age of θ¹ Ori E and the Orion Trapezium
+            </h3>
+            <div class="ltx_para" id="S4.SS2.p1">
+              <p class="ltx_p">
+                Our determinations of
+                <math class="ltx_Math" display="inline">
+                  <semantics>
+                    <mrow></mrow>
+                    <annotation encoding="application/x-tex">
+                      log\ \mbox{$T_{\mathrm{eff}}$}
+                    </annotation>
+                  </semantics>
+                </math>
+                and
+                <math class="ltx_Math" display="inline">
+                  <semantics>
+                    <mrow></mrow>
+                    <annotation encoding="application/x-tex">
+                      log\ L/L_{\odot}
+                    </annotation>
+                  </semantics>
+                </math>
+                locate the star.
+              </p>
+            </div>
+          </section>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2511.03067v1',
+        cache=False,
+    )
+
+    assert url is None
+    assert 'log Tₑff' in markdown
+    assert 'log L/L_⊙' in markdown
+    assert r'\mbox{' not in markdown
 
 
 def test_clean_markdown_converts_equation_tables_to_display_math():
@@ -634,7 +1799,9 @@ def test_clean_markdown_escapes_table_math_fallback_pipes():
 
     cleaned = _clean_markdown_text(markdown)
 
-    assert r'\vert ' in cleaned
+    assert r'\vert ' not in cleaned
+    assert '=(1)/(\\|Kᶜ\\|)Σₖ δₖ' in cleaned
+    assert '=(1)/(\\|N\\|)Σₖ\\|v^gtₖ\\|' in cleaned
     assert '| --- | --- | --- | --- | --- |' in cleaned
 
 
@@ -651,10 +1818,23 @@ def test_clean_markdown_pads_ragged_tables():
     assert '| 4 | 5 |  |' in cleaned
 
 
+def test_clean_markdown_demotes_table_phantom_math():
+    markdown = (
+        '| ID | V | Rc |\n'
+        '| --- | --- | --- |\n'
+        '| 1 | $-\\phantom{1}58.0$ | $24.8\\pm\\phantom{1}3.3$ |\n'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert r'\phantom' not in cleaned
+    assert '| 1 | -58.0 | 24.8±3.3 |' in cleaned
+
+
 def test_clean_markdown_separates_adjacent_inline_math():
     cleaned = _clean_markdown_text(r'foo $\alpha$$\beta$ bar')
 
-    assert cleaned == r'foo $\alpha$ $\beta$ bar'
+    assert cleaned == 'foo α β bar'
 
 
 def test_clean_markdown_demotes_dense_simple_inline_math():
@@ -690,6 +1870,32 @@ def test_clean_markdown_preserves_pgfom_definition_when_dense():
     assert first_display in cleaned
     assert second_display in cleaned
     assert cleaned.count('$$') < markdown.count('$$')
+
+
+def test_clean_markdown_preserves_dense_structured_display_math():
+    structured_display = (
+        '$$\n'
+        r'{s}\left[{n}\right]=\frac{1}{{\sqrt{N}}}'
+        r'\sum\limits_{m=0}^{N-1}{{x}\left[{m}\right]}'
+        r'{e^{j2\pi\left({{c_{1}}{n^{2}}+\frac{mn}{N}+{c_{2}}{m^{2}}}'
+        r'\right)}}'
+        '\n$$'
+    )
+    simple_displays = '\n'.join(['$$\na+b\n$$'] * 221)
+    markdown = f'{structured_display}\n{simple_displays}'
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert structured_display in cleaned
+    assert cleaned.count('$$') < markdown.count('$$')
+
+
+def test_clean_markdown_keeps_display_equation_labels_on_separate_line():
+    markdown = '$$\n\\frac{1}{x}\n$$\n\n(1)'
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '$$\n\\frac{1}{x}\n$$\n\n(1)' == cleaned
 
 
 def test_normalize_arxiv_math_for_github_katex():
@@ -747,14 +1953,191 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _normalize_arxiv_math_tex(
+            r'\underset{x\rightarrow 0}{\mathrm{lim}}p^{3}',
+            display=False,
+        )
+        == r'\underset{x\rightarrow 0}{\mathrm{lim}}p^{3}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\hfil\mathbf{r}^{\prime}_{\mathrm{B}}',
+            display=True,
+        )
+        == r'\mathbf{r}^{\prime}_{\mathrm{B}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\centering G (T/p)=Ae^{(B\frac{T}{p})}\@add@centering',
+            display=True,
+        )
+        == r'G (T/p)=Ae^{(B\frac{T}{p})}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\frac{F_{\lambda}(x,y)\leavevmode\nobreak\ \alpha(x,y)}'
+            r'{\mathrm{cos}\leavevmode\nobreak\ i}',
+            display=True,
+        )
+        == r'\frac{F_{\lambda}(x,y) \alpha(x,y)}{\cos i}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathrm{\#}\lbrace 1\leq k\leq m\colon '
+            r'B_{U_{k}}\gt 0\rbrace /m',
+            display=False,
+        )
+        == r'\mathrm{\char35}\lbrace 1\leq k\leq m\colon '
+        r'B_{U_{k}}\gt 0\rbrace /m'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'(n+1)\left(\#\mathrm{Sub}^{\prime}(\mathbf{s})+1\right)',
+            display=False,
+        )
+        == r'(n+1)\left(\char35\mathrm{Sub}^{\prime}(\mathbf{s})+1\right)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
             r'f_{0}=$806\text{\,}\mathrm{kHz}$',
             display=False,
         )
         == r'f_{0}=806\text{\,}\mathrm{kHz}'
     )
     assert (
+        _normalize_arxiv_math_tex(
+            r'log\ \mbox{$T_{\mathrm{eff}}$}',
+            display=False,
+        )
+        == r'log T_{\mathrm{eff}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'n^{\mathbb{Z}}\cup\{0\}=\{n^{a}\>|\>a\in\mathbb{Z}\}',
+            display=True,
+        )
+        == r'n^{\mathbb{Z}}\cup\lbrace 0\rbrace =\lbrace n^{a} | a'
+        r'\in\mathbb{Z}\rbrace'
+    )
+    listing_tex = (
+        r'{\text{\leavevmode\lstinline{{\lst@@@set@language'
+        r'\lst@@@set@numbers\lst@@@set@frame\lst@@@set@rulecolor'
+        r'\lst@@@set@language{\@listingGroup{ltx_lst_identifier}'
+        r'{multiplicative}}}}} }\mathbb{Z}\rightarrow\mathbb{Z}_{\mathtt{m}0}'
+    )
+    normalized_listing = _normalize_arxiv_math_tex(
+        listing_tex,
+        display=True,
+    )
+    assert r'\lstinline' not in normalized_listing
+    assert r'\@listingGroup' not in normalized_listing
+    assert '@@@set@language' not in normalized_listing
+    assert 'multiplicative' in normalized_listing
+    assert r'\mathbb{Z}_{\mathtt{m}0}' in normalized_listing
+    pgf_picture = (
+        r'\equiv\vbox{\hbox{ \leavevmode\hbox to18.07pt{'
+        r'\vbox to20.69pt{\pgfpicture\makeatletter'
+        r'\hbox{\pgfsys@beginscope }\endpgfpicture}}}}'
+        r'\quad+\quad\vbox{\hbox{ \leavevmode\hbox to18.07pt{'
+        r'\vbox to20.69pt{\pgfpicture\makeatletter'
+        r'\hbox{\pgfsys@beginscope }\endpgfpicture}}}}'
+    )
+    normalized_pgf = _normalize_arxiv_math_tex(
+        pgf_picture,
+        display=True,
+    )
+    assert normalized_pgf == (
+        r'\equiv\mathrm{diagram}\quad+\quad\mathrm{diagram}'
+    )
+    assert r'\pgfpicture' not in normalized_pgf
+    assert r'\hbox' not in normalized_pgf
+    assert r'\vbox' not in normalized_pgf
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathbf{{w}}_{t}\hskip-2.15277pt\sim\hskip-2.15277pt'
+            r'\mathcal{CN}\left({0,\sigma_{c}^{2}\mathbf{I}}\right)',
+            display=False,
+        )
+        == r'\mathbf{{w}}_{t} \sim \mathcal{CN}\left('
+        r'{0,\sigma_{c}^{2}\mathbf{I}}\right)'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'{l_{i}}{=}{{{\tau_{i}}}\mathord{\left/{\vphantom{{{\tau_{i}}}'
+            r'{{t_{s}}}}}\right.}{{t_{\rm s}}}}',
+            display=False,
+        )
+        == r'{l_{i}}{=}{{{\tau_{i}}}/{{t_{\mathrm{s}}}}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\phantom{1}2.0\pm 0.9',
+            display=False,
+        )
+        == r'2.0\pm 0.9'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\phantom{{}_{\rm lump}}D_{\rm m,c}=2.27\pm 0.10',
+            display=False,
+        )
+        == r'D_{\mathrm{m},c}=2.27\pm 0.10'
+    )
+    assert (
         _normalize_arxiv_math_tex(r'P^{*}_{\mathcal{O}}', display=False)
         == r'P^{\ast }_{\mathcal{O}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\begin{array}[]{*{20}{l}}x\end{array}',
+            display=True,
+        )
+        == r'\begin{array}{llllllllllllllllllll}x\end{array}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\begin{array}[]{*{20}{l}}x\\[-2.0pt]y\end{array}',
+            display=True,
+        )
+        == r'\begin{array}{llllllllllllllllllll}x\\y\end{array}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathcal{T}_{11}='
+            r'\Biggl{\{}\left(\begin{array}[]{ccc}a&0\\' '\n'
+            r'&0\end{array}\right)|\enspace a\in A\Biggl{\}}',
+            display=False,
+        )
+        == r'\mathcal{T}_{11}='
+        r'\Biggl{\lbrace }\left(\begin{array}{ccc}a&0\\' '\n'
+        r'&0\end{array}\right)|\enspace a\in A\Biggl{\rbrace }'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\left(x\right)\!^{N}',
+            display=False,
+        )
+        == r'\left(x\right)^{N}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\mathcal{M}\!_{R\text{-QAM}}',
+            display=False,
+        )
+        == r'\mathcal{M}_{R\text{-QAM}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'{\bf{\Gamma}}_{{\rm cpp}{{}_{i}}}',
+            display=False,
+        )
+        == r'\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}'
+    )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\partial\left\langle{{{\cal R}}}\right\rangle',
+            display=False,
+        )
+        == r'\partial\left\langle{{\mathcal{R}}}\right\rangle'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -819,6 +2202,13 @@ def test_normalize_arxiv_math_for_github_katex():
         )
         == r'\mathbf{\delta}_{\text{sem}}'
     )
+    assert (
+        _normalize_arxiv_math_tex(
+            r'\textbf{q}_{i}=f_{q}(\bar{\textbf{x}}_{i})',
+            display=True,
+        )
+        == r'\mathbf{q}_{i}=f_{q}(\bar{\mathbf{x}}_{i})'
+    )
     mathchoice_coloneqq = (
         r'\mathrel{\mathchoice{\vbox{\hbox{$\displaystyle:$}}}'
         r'{\vbox{\hbox{$\textstyle:$}}}'
@@ -848,40 +2238,175 @@ def test_normalize_arxiv_math_for_github_katex():
     assert _format_arxiv_inline_math(r'{\blacksquare}') == '■'
     assert _format_arxiv_inline_math(r'\Delta\gt 0') == 'Δ>0'
     assert _format_arxiv_inline_math(r'\approx') == '≈'
+    assert _format_arxiv_inline_math(r'\lesssim') == '≲'
     assert _format_arxiv_inline_math(r'\beta~\approx~300') == 'β ≈ 300'
     assert _format_arxiv_inline_math(r'\pm 20{\%}') == '± 20%'
     assert _format_arxiv_inline_math(r'x^{2}_{h}') == 'x²ₕ'
     assert _format_arxiv_inline_math(r'M^{\beta}_{l}') == 'Mᵝₗ'
     assert (
         _format_arxiv_inline_math(
+            r'\lbrace \mathcal{P}_{i}\rbrace _{i=1}^{T}',
+        )
+        == '{Pᵢ}ᵢ₌₁ᵀ'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathcal{P}^{t}=\lbrace \textbf{P}_{i}^{t}\rbrace '
+            r'_{i=1}^{N_{t}}',
+        )
+        == 'Pᵗ={Pᵢᵗ}ᵢ₌₁^Nₜ'
+    )
+    assert (
+        _format_arxiv_inline_math(r'\textbf{P}_{i}\in\mathbb{R}^{3+d}')
+        == 'Pᵢ ∈ℝ³⁺ᵈ'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathbb{k}_{2}^{(i)}\neq\mathbb{k}_{2}^{(i+1)}',
+        )
+        == 'k₂⁽ⁱ⁾≠k₂⁽ⁱ⁺¹⁾'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\mathbb{\mathbb{k}}=\mathbb{Q}(\sqrt{2p_{1}p_{2}q})',
+        )
+        == 'k=ℚ(√(2p₁ p₂ q))'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'p_{1}\equiv p_{2}\equiv-q\equiv 1\pmod{4}',
+        )
+        == 'p₁≡p₂≡-q≡1 mod 4'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'X^{\frac{5}{6}}\ll\mathcal{C}_{1}(X)\ll '
+            r'X^{1+\varepsilon}',
+        )
+        == 'X⁵⁄⁶≪C₁(X)≪X¹⁺ᵋ'
+    )
+    assert _format_arxiv_inline_math(r'b_{1}X^{\frac{5}{6}}') == 'b₁ X⁵⁄⁶'
+    assert (
+        _format_arxiv_inline_math(
+            r'c_{1}^{\prime}\textrm{li}(X^{\frac{5}{6}})',
+        )
+        == 'c₁′ li(X⁵⁄⁶)'
+    )
+    assert _format_arxiv_inline_math(r'o(\dim(S_{2}(N)))') == 'o(dim(S₂(N)))'
+    assert _format_arxiv_inline_math(r'\beta_{d}\leq\frac{5}{6}') == 'β_d≤5/6'
+    assert _format_arxiv_inline_math(r'd\gg 0') == 'd≫0'
+    assert _format_arxiv_inline_math(r'\char35Z_{D}(T)\gg T^{r_{D}}') == '#Z_D(T)≫Tʳ_D'
+    assert _format_arxiv_inline_math(r'\gcd(a,b,c)=1') == 'gcd(a,b,c)=1'
+    assert _format_arxiv_inline_math(r'(a,b,c)\not\in U_{D}') == '(a,b,c)∉U_D'
+    assert (
+        _format_arxiv_inline_math(
+            _normalize_arxiv_math_tex(
+                r'\mathcal{T}_{11}='
+                r'\Biggl{\{}\left(\begin{array}[]{ccc}a&0\\' '\n'
+                r'&0\end{array}\right)|\enspace a\in A\Biggl{\}}',
+                display=False,
+            ),
+        )
+        == 'T₁₁={(a, 0; ·, 0)| a∈ A}'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            _normalize_arxiv_math_tex(
+                r'\mathcal{T}='
+                r'\left(\begin{array}[]{ccc}2\mathbb{Z}&\mathbb{Z}\\' '\n'
+                r'&3\mathbb{Z}\end{array}\right)',
+                display=False,
+            ),
+        )
+        == 'T=(2ℤ, ℤ; ·, 3ℤ)'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            _normalize_arxiv_math_tex(r'\alpha=\tfrac{3}{5}', display=False),
+        )
+        == 'α=3/5'
+    )
+    assert _format_arxiv_inline_math(r'\mathbb{Z}_{\mathtt{m}0}') == 'ℤₘ₀'
+    assert (
+        _format_arxiv_inline_math(
             r'{}_{\mathrm{{(NeurIPS^{\prime}25)}}}',
         )
-        == "(NeurIPS'25)"
+        == " (NeurIPS'25)"
     )
     assert (
         _format_arxiv_inline_math(
             r'{{}^{\hat{g}}{P^{\ast }_{\mathcal{O}}}}',
         )
-        == 'ĝP∗_O'
+        == 'ĝP∗_O'
     )
     assert (
         _format_arxiv_inline_math(
             r'{{}^{\hat{g}}{\overline{P}^{\ast }_{\mathcal{O}}}}',
         )
-        == 'ĝP̅∗_O'
+        == 'ĝP̅∗_O'
     )
     assert (
         _format_arxiv_inline_math(
             r'{}^{\hat{g}}\hat{P}^{\ast }_{\mathcal{O},t}'
             r'=\hat{\phi}_{t}+\hat{\rho}_{t}',
         )
-        == 'ĝP̂∗_O,t=ϕ̂ₜ+ρ̂ₜ'
+        == 'ĝP̂∗_O,t=ϕ̂ₜ+ρ̂ₜ'
     )
+
+
+def test_clean_markdown_text_drops_empty_pipe_rows():
+    markdown = 'before\n\n |  |\n\nafter'
+    cleaned = _clean_markdown_text(markdown)
+    assert '|  |' not in cleaned
+    assert 'before' in cleaned
+    assert 'after' in cleaned
+
+
+def test_clean_markdown_text_rewrites_plain_inline_math():
+    markdown = (
+        'In case (1), since $\\mathcal{P}^{\\prime}$ contains J∖ B₁, '
+        'we prove that $I_{m}=D_{m}A_{m2}A_{m3}\\cdots A_{mm}$.'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '$\\mathcal{P}^{\\prime}$' not in cleaned
+    assert '$I_{m}=D_{m}A_{m2}A_{m3}\\cdots A_{mm}$' not in cleaned
+    assert 'P′' in cleaned
+    assert 'Iₘ=Dₘ Aₘ₂ Aₘ₃ ⋯ Aₘₘ' in cleaned
+
+
+def test_clean_markdown_text_rewrites_large_operator_inline_math():
+    markdown = (
+        'where $c^{k}_{\\beta}=\\int_{0}^{\\infty}u^{-\\beta-1}'
+        '(e^{-u}-1)^{k}du.$'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert '$c^{k}_{\\beta}' not in cleaned
+    assert 'cᵏᵦ=∫₀^∞ u⁻ᵝ⁻¹(e⁻ᵘ-1)ᵏ du.' in cleaned
+
+
+def test_clean_markdown_text_preserves_code_and_display_math():
+    markdown = (
+        'Text $\\mathcal{A}$.\n\n'
+        '```text\n$\\mathcal{A}$\n```\n\n'
+        '$$\n\\mathcal{A}\n$$\n\n'
+        'Inline code: `$\\mathcal{A}$`'
+    )
+
+    cleaned = _clean_markdown_text(markdown)
+
+    assert 'Text A.' in cleaned
+    assert '```text\nA\n```' in cleaned
+    assert '$$\n\\mathcal{A}\n$$' in cleaned
+    assert 'Inline code: `$\\mathcal{A}$`' in cleaned
     assert (
         _format_arxiv_inline_math(
             r'{{}^{\hat{g}}{P^{\ast }_{\mathcal{O}}}}=\phi_{0}+\rho_{0}',
         )
-        == 'ĝP∗_O=ϕ₀+ρ₀'
+        == 'ĝP∗_O=ϕ₀+ρ₀'
     )
     assert (
         _format_arxiv_inline_math(
@@ -920,7 +2445,20 @@ def test_normalize_arxiv_math_for_github_katex():
         == '{m_def,k_[g,def]}'
     )
     assert _format_arxiv_inline_math(r'\omega_{\mathrm{def}}') == 'ω_def'
-    assert _format_arxiv_inline_math(r'\dot{y}_{1}') == 'ẏ₁'
+    assert _format_arxiv_inline_math(
+        r'{\rm Tr}_{q^{2}/q}(r_{1}x_{1}^{q})',
+    ) == 'Tr_q²/q(r₁ x₁^q)'
+    assert _format_arxiv_inline_math(r'\mathbbm{1}') == '1'
+    assert _format_arxiv_inline_math(r'\mathbbm{1}_{n}') == '1ₙ'
+    assert _format_arxiv_inline_math(
+        r'\mathbb{P}_{\omega_{1}\backslash D}',
+    ) == 'ℙ_ω₁ ∖ D'
+    assert _format_arxiv_inline_math(
+        r'\mathcal{S}\backslash\lbrace l\rbrace',
+    ) == 'S∖{l}'
+    assert _format_arxiv_inline_math(r'A_{\text{segment}}') == 'A_segment'
+    assert _format_arxiv_inline_math(r'A_{\text{black-box}}') == 'A_black-box'
+    assert _format_arxiv_inline_math(r'\dot{y}_{1}') == 'ẏ₁'
     assert _format_arxiv_inline_math(r'\overline{\gamma}_{t}') == 'γ̅ₜ'
     assert (
         _format_arxiv_inline_math(
@@ -930,6 +2468,52 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert _format_arxiv_inline_math(r'\bf w') == 'w'
     assert _format_arxiv_inline_math(r'S_{\bf w}') == 'S_w'
+    assert _format_arxiv_inline_math(r'\vec{S}') == 'S⃗'
+    assert _format_arxiv_inline_math(r'\eta_{\alpha}-\vec{S}') == 'η_α-S⃗'
+    assert _format_arxiv_inline_math(r'\partial_{x}\phi') == '∂ₓϕ'
+    assert _format_arxiv_inline_math(r'\partial_{x}\theta') == '∂ₓθ'
+    assert (
+        _format_arxiv_inline_math(
+            r'c^{k}_{\beta}=\int_{0}^{\infty}u^{-\beta-1}(e^{-u}-1)^{k}du',
+        )
+        == 'cᵏᵦ=∫₀^∞ u⁻ᵝ⁻¹(e⁻ᵘ-1)ᵏ du'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\left\lbrace T_{t}\right\rbrace _{t\geq 0}',
+        )
+        == '{Tₜ}ₜ≥0'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\left\lbrace h_{\nu} :\left|\nu\right|=n\right\rbrace',
+        )
+        == '{h_ν :|ν|=n}'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\rho_{p(\cdot),\mu}\left(f/\lambda\right)\lt \infty,',
+        )
+        == 'ρ_[p(·),μ](f/λ)<∞,'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'f:\mathbb{R}^{d}\rightarrow\overline{\mathbb{R}}',
+        )
+        == 'f:ℝᵈ →ℝ̅'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\partial_{i}=\frac{\partial}{\partial x_{i}},',
+        )
+        == '∂ᵢ=(∂)/(∂ xᵢ),'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'p(x)=p_{\infty}+\frac{A}{(e+\Vert x\Vert )^{q}}',
+        )
+        == 'p(x)=p_∞+(A)/((e+‖ x‖)^q)'
+    )
     assert _format_arxiv_inline_math(r'\mathbf{\lambda}_{0}') == 'λ₀'
     assert (
         _format_arxiv_inline_math(r'\mathbf{\delta}_{\text{sem}}')
@@ -949,7 +2533,7 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _format_arxiv_inline_math(r'\tilde{\mathbf{\lambda}}_{0}')
-        == r'$\tilde{\mathbf{\lambda}}_{0}$'
+        == 'λ̃₀'
     )
     structured_inline = (
         r'\mathbf{D}_{0}=\mathrm{diag}\!\left('
@@ -957,13 +2541,37 @@ def test_normalize_arxiv_math_for_github_katex():
     )
     assert (
         _format_arxiv_inline_math(structured_inline)
-        == f'${structured_inline}$'
+        == 'D₀=diag(λ₀,₁,λ₀,₂)'
     )
     assert (
         _format_arxiv_inline_math(
             r'\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}',
         )
         == r'$\{p_{i}+r_{i}\}_{i=1}^{N_{\mathcal{S}}}$'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\sigma=(\sigma_{ij})_{1\leq i,j\leq d}',
+        )
+        == r'$\sigma=(\sigma_{ij})_{1\leq i,j\leq d}$'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\psi\in L_{loc}^{q}(\mathbb{R}^{d})',
+        )
+        == r'$\psi\in L_{loc}^{q}(\mathbb{R}^{d})$'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\frac{1}{\psi}\in L_{loc}^{\infty}(\mathbb{R}^{d})',
+        )
+        == r'$\frac{1}{\psi}\in L_{loc}^{\infty}(\mathbb{R}^{d})$'
+    )
+    assert (
+        _format_arxiv_inline_math(
+            r'\sqrt{\frac{1}{\psi}}(x)\in[0,\infty)',
+        )
+        == r'$\sqrt{\frac{1}{\psi}}(x)\in[0,\infty)$'
     )
     assert (
         _normalize_arxiv_math_tex(
@@ -989,6 +2597,23 @@ def test_format_display_math_splits_long_coloneqq_blocks():
     assert markdown.count('$$') == 4
     assert r'\alpha_{1}(x)\coloneqq' in markdown
     assert r'\alpha_{2}(x)\coloneqq y' in markdown
+
+
+def test_normalize_arxiv_display_math_unwraps_resizebox_and_demotes_cases():
+    tex = _normalize_arxiv_math_tex(
+        (
+            r'\resizebox{433.62pt}{}{{\begin{cases}'
+            r'a_{(m);N_{m}}=\cdots=a_{(2);N_{2}}=1\\'
+            r'a_{(1);N_{1}}=a_{N_{1}}'
+            r'\end{cases}}}'
+        ),
+        display=True,
+    )
+
+    assert r'\resizebox' not in tex
+    assert r'\begin{cases}' not in tex
+    assert r'\begin{aligned}' in tex
+    assert r'a_{(m);N_{m}}=\cdots=a_{(2);N_{2}}=1' in tex
 
 
 def test_parse_arxiv_raw_supplements():

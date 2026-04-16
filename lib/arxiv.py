@@ -15,6 +15,7 @@ import sys
 import tempfile
 import textwrap
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Dict, List, Optional, Sequence, Tuple, Union
@@ -1133,6 +1134,7 @@ DATA_URL_RE = re.compile(
     r'^data:(?P<mime>[^;,]+)?(?P<encoding>;base64)?,(?P<data>.*)$',
     re.IGNORECASE | re.DOTALL,
 )
+_ARXIV_COMMAND_BOUNDARY = '\ue000'
 LATEX_SIZE_COMMAND_RE = re.compile(
     r'\\(?:tiny|scriptsize|footnotesize|small|normalsize|'
     r'large|Large|LARGE|huge|Huge)(?![A-Za-z])\s*'
@@ -1140,12 +1142,29 @@ LATEX_SIZE_COMMAND_RE = re.compile(
 LATEX_RAISEBOX_RE = re.compile(r'\\raisebox\{[^{}]*\}\{([^{}]*)\}')
 LATEX_TEXTTT_RE = re.compile(r'\\texttt\{([^{}]*)\}')
 LATEX_TEXTSC_RE = re.compile(r'\\textsc\{([^{}]*)\}')
-LATEX_ARRAY_OPTION_RE = re.compile(
-    r'\\begin\{array\}\[[^\]]*\](\{[^{}]*\})'
+LATEX_ARRAY_OPTION_RE = re.compile(r'\\begin\{array\}\[[^\]]*\]')
+LATEX_REPEAT_ARRAY_ALIGN_RE = re.compile(
+    r'\\begin\{array\}\{\*\{(\d+)\}\{([lcr])\}\}'
 )
 LATEX_PENALTY_RE = re.compile(r'\\penalty\s*\d+\s*')
 LATEX_KERN_RE = re.compile(
     r'\\kern\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
+)
+LATEX_HSKIP_RE = re.compile(
+    r'\\hskip\s*[-+]?\d+(?:\.\d+)?\s*(?:pt|em|ex|mu|mm|cm|in)?'
+)
+LATEX_CENTERING_RE = re.compile(r'\\(?:@add@)?centering(?![A-Za-z])')
+LATEX_CONTROL_SPACE_RE = re.compile(r'(?<!\\)\\(?=\s)')
+LATEX_LISTING_SET_RE = re.compile(
+    r'\\lst@@@set@(?:language|numbers|frame|rulecolor)(?![A-Za-z])'
+)
+LATEX_ROW_SPACING_RE = re.compile(r'\\\\\s*\[[^\]]+\]')
+LATEX_LOW_LEVEL_PICTURE_MARKERS = (
+    r'\pgfpicture',
+    r'\beginpgfpicture',
+    r'\pgfsys@',
+    r'\lxSVG@',
+    r'\endpgfpicture',
 )
 LATEX_COLOR_RE = re.compile(r'\\color(?:\[[^\]]+\])?\{[^{}]*\}')
 LATEX_DEFINECOLOR_RE = re.compile(
@@ -2238,7 +2257,7 @@ def _build_arxiv_note_paragraph(content):
 
     fragment = BeautifulSoup(str(content), 'html.parser')
     content_node = fragment.select_one('.ltx_note_content') or fragment
-    for selector in ('.ltx_note_mark', '.ltx_tag_note'):
+    for selector in ('.ltx_note_mark', '.ltx_tag_note', '.ltx_note_type'):
         for node in content_node.select(selector):
             node.decompose()
 
@@ -2258,6 +2277,10 @@ def _build_arxiv_note_paragraph(content):
 
 
 def _format_arxiv_note_marker(note) -> str:
+    classes = set(note.get('class') or [])
+    if 'ltx_role_footnotetext' in classes:
+        return ''
+
     marker_node = note.find('sup', class_='ltx_note_mark', recursive=False)
     marker = marker_node.get_text('', strip=True) if marker_node else ''
     marker = marker.strip()
@@ -2295,9 +2318,128 @@ def _drop_arxiv_unrenderable_images(root) -> None:
     unsupported_extensions = {'.eps', '.ps'}
     for tag in list(root.find_all(['img', 'source'])):
         src = tag.get('src') or ''
+        classes = set(tag.get('class') or [])
+        if not src.strip():
+            tag.decompose()
+            continue
+        if 'ltx_missing_image' in classes or 'ltx_missing' in classes:
+            tag.decompose()
+            continue
         path = urlsplit(src).path.lower()
         if os.path.splitext(path)[1] in unsupported_extensions:
             tag.decompose()
+
+
+def _normalize_arxiv_image_alt_texts(root) -> None:
+    for img in root.find_all('img'):
+        alt = img.get('alt')
+        if alt is None:
+            continue
+        alt = re.sub(r'\s+', ' ', alt).strip()
+        if re.fullmatch(r'\[[^\[\]\n]+\]', alt):
+            alt = alt[1:-1].strip()
+        img['alt'] = alt
+
+
+def _is_placeholder_arxiv_image_alt(alt: Optional[str]) -> bool:
+    normalized = re.sub(r'\s+', ' ', str(alt or '')).strip().lower()
+    return normalized in {'', 'refer to caption', 'uncaptioned image', 'image'}
+
+
+def _build_arxiv_image_alt_from_text(text: str) -> Optional[str]:
+    text = re.sub(r'\s+', ' ', text).strip()
+    if not text:
+        return None
+
+    match = re.match(
+        r'(?i)^(figure|fig\.?|table|algorithm|listing)\s*([A-Za-z0-9.-]+)',
+        text,
+    )
+    if match:
+        label = match.group(1).lower()
+        if label.startswith('fig'):
+            label = 'Figure'
+        else:
+            label = label.capitalize()
+        number = match.group(2).rstrip('.:)')
+        if number:
+            return f'{label} {number}'
+        return label
+
+    if len(text) <= 120:
+        return text
+    return f"{text[:117].rstrip()}..."
+
+
+def _build_arxiv_caption_image_alt(caption) -> Optional[str]:
+    if caption is None:
+        return None
+    return _build_arxiv_image_alt_from_text(caption.get_text(' ', strip=True))
+
+
+def _looks_like_arxiv_caption_text(text: str) -> bool:
+    return bool(
+        re.match(
+            r'(?i)^(figure|fig\.?|table|algorithm|listing)\s*[A-Za-z0-9.-]+',
+            re.sub(r'\s+', ' ', text).strip(),
+        )
+    )
+
+
+def _is_arxiv_image_only_block(node) -> bool:
+    if node is None or node.name not in {'p', 'div'}:
+        return False
+    if not node.find('img'):
+        return False
+    return not node.get_text(' ', strip=True)
+
+
+def _bind_arxiv_figure_image_alts(root) -> None:
+    for figure in root.find_all('figure'):
+        caption = figure.find('figcaption')
+        alt = _build_arxiv_caption_image_alt(caption)
+        if not alt:
+            continue
+
+        for img in figure.find_all('img'):
+            current = img.get('alt')
+            if _is_placeholder_arxiv_image_alt(current):
+                img['alt'] = alt
+
+
+def _bind_arxiv_adjacent_caption_image_alts(root) -> None:
+    seen_blocks = set()
+
+    for block in root.find_all(['p', 'div']):
+        marker = id(block)
+        if marker in seen_blocks or not _is_arxiv_image_only_block(block):
+            continue
+
+        group = [block]
+        seen_blocks.add(marker)
+        sibling = block.find_next_sibling()
+
+        while sibling is not None and _is_arxiv_image_only_block(sibling):
+            group.append(sibling)
+            seen_blocks.add(id(sibling))
+            sibling = sibling.find_next_sibling()
+
+        if sibling is None:
+            continue
+
+        caption_text = sibling.get_text(' ', strip=True)
+        if not _looks_like_arxiv_caption_text(caption_text):
+            continue
+
+        alt = _build_arxiv_image_alt_from_text(caption_text)
+        if not alt:
+            continue
+
+        for image_block in group:
+            for img in image_block.find_all('img'):
+                current = img.get('alt')
+                if _is_placeholder_arxiv_image_alt(current):
+                    img['alt'] = alt
 
 
 def _normalize_arxiv_latexml_lists(root) -> None:
@@ -2342,15 +2484,33 @@ def _drop_arxiv_list_markers(root) -> None:
 def _absolute_arxiv_html_links(root, base_url: str) -> None:
     page_url = base_url.rstrip('/')
     page_base_url = f'{page_url}/'
-    page_id = urlsplit(page_url).path.rsplit('/', 1)[-1]
+    parsed = urlsplit(page_url)
+    path_after_html = parsed.path.split('/html/', 1)
+    page_token = path_after_html[1].strip('/') if len(path_after_html) == 2 else ''
+    last_segment = page_token.rsplit('/', 1)[-1]
+    html_root_url = f'{parsed.scheme}://{parsed.netloc}/html/'
 
     for tag in root.find_all(['a', 'img', 'source']):
         attr = 'href' if tag.name == 'a' else 'src'
         value = tag.get(attr)
         if not value or value.startswith(('data:', 'mailto:', '#')):
             continue
-        if page_id and value.startswith(f'{page_id}/'):
-            tag[attr] = urljoin(page_url, value)
+
+        if (
+            page_token
+            and (
+                value.startswith(f'{page_token}/')
+                or value.startswith(f'{page_token}v')
+                or (
+                    last_segment
+                    and (
+                        value.startswith(f'{last_segment}/')
+                        or value.startswith(f'{last_segment}v')
+                    )
+                )
+            )
+        ):
+            tag[attr] = urljoin(html_root_url, value)
         else:
             tag[attr] = urljoin(page_base_url, value)
 
@@ -2369,6 +2529,7 @@ def _replace_arxiv_inline_svg_figures(root) -> None:
         caption = figure.find('figcaption')
         if caption is not None:
             caption.extract()
+        alt = _build_arxiv_caption_image_alt(caption) or 'Figure'
 
         svg_markup = _serialize_arxiv_svg(svg)
         src = 'data:image/svg+xml;base64,' + base64.b64encode(
@@ -2378,7 +2539,7 @@ def _replace_arxiv_inline_svg_figures(root) -> None:
         fragment = BeautifulSoup('', 'html.parser')
         img = fragment.new_tag('img')
         img['src'] = src
-        img['alt'] = 'Refer to caption'
+        img['alt'] = alt
 
         figure.clear()
         figure.append(img)
@@ -2446,30 +2607,168 @@ def _normalize_arxiv_math_tex(tex: str, *, display: bool) -> str:
     tex = html_lib.unescape(tex)
     tex = tex.replace('\xa0', ' ')
     tex = LATEX_TEX_COMMENT_RE.sub('', tex)
+    tex = LATEX_CENTERING_RE.sub(' ', tex)
     tex = LATEX_SIZE_COMMAND_RE.sub('', tex)
     tex = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', tex)
     tex = LATEX_TEXTSC_RE.sub(r'\\mathrm{\1}', tex)
-    tex = LATEX_ARRAY_OPTION_RE.sub(r'\\begin{array}\1', tex)
+    tex = LATEX_ARRAY_OPTION_RE.sub(r'\\begin{array}', tex)
+    tex = LATEX_REPEAT_ARRAY_ALIGN_RE.sub(
+        lambda match: (
+            r'\begin{array}{'
+            + match.group(2) * min(int(match.group(1)), 32)
+            + '}'
+        ),
+        tex,
+    )
     tex = LATEX_PENALTY_RE.sub('', tex)
+    tex = tex.replace(r'\leavevmode', ' ')
+    tex = tex.replace(r'\nobreak', ' ')
+    tex = LATEX_CONTROL_SPACE_RE.sub(' ', tex)
+    tex = LATEX_HSKIP_RE.sub(' ', tex)
     tex = LATEX_KERN_RE.sub('', tex)
+    tex = LATEX_ROW_SPACING_RE.sub(lambda _match: r'\\', tex)
+    tex = _normalize_arxiv_latexml_listing_tex(tex)
     tex = _simplify_arxiv_katex_tex(tex)
     return tex.strip()
 
 
+def _normalize_arxiv_latexml_listing_tex(tex: str) -> str:
+    markers = (
+        r'\lstinline',
+        r'\@listingGroup',
+        r'\lst@@@set@',
+    )
+    if not any(marker in tex for marker in markers):
+        return tex
+
+    tex = LATEX_LISTING_SET_RE.sub('', tex)
+    tex = _replace_arxiv_latex_two_command_args(
+        tex,
+        r'\@listingGroup',
+        lambda _group, content: content,
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\lstinline',
+        _normalize_arxiv_latexml_listing_inline_content,
+    )
+    tex = LATEX_LISTING_SET_RE.sub('', tex)
+    tex = _replace_arxiv_latex_two_command_args(
+        tex,
+        r'\@listingGroup',
+        lambda _group, content: content,
+    )
+    tex = tex.replace(r'\textunderscore', r'\_')
+    return re.sub(r'[ \t]{2,}', ' ', tex).strip()
+
+
+def _normalize_arxiv_latexml_listing_inline_content(content: str) -> str:
+    content = _strip_wrapping_arxiv_math_braces(content)
+    content = LATEX_LISTING_SET_RE.sub('', content)
+    content = _replace_arxiv_latex_two_command_args(
+        content,
+        r'\@listingGroup',
+        lambda _group, inner: inner,
+    )
+    content = content.replace(r'\leavevmode', ' ')
+    content = content.replace(r'\nobreak', ' ')
+    content = content.replace(r'\textunderscore', r'\_')
+    content = LATEX_CONTROL_SPACE_RE.sub(' ', content)
+    content = re.sub(r'[ \t]+', ' ', content).strip()
+    return re.sub(r'\\_\s+', r'\\_', content)
+
+
 def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\|', r'\Vert ')
+    tex = tex.replace(r'\>', ' ')
     tex = tex.replace(r'\begin{dcases}', r'\begin{cases}')
     tex = tex.replace(r'\end{dcases}', r'\end{cases}')
+    tex = _unwrap_arxiv_latex_nary_command(
+        tex,
+        r'\resizebox',
+        group_count=3,
+        content_group=2,
+    )
+    tex = _unwrap_arxiv_latex_nary_command(
+        tex,
+        r'\scalebox',
+        group_count=2,
+        content_group=1,
+    )
+    tex = tex.replace(r'\tfrac', r'\frac')
+    tex = tex.replace(r'\dfrac', r'\frac')
     tex = tex.replace(r'\mathds', r'\mathbb')
     tex = tex.replace(r'\SIUnitSymbolMicro', r'\mu')
     tex = tex.replace(r'\SIUnitSymbolOhm', r'\Omega')
     tex = tex.replace(r'\text{\times}', r'\times')
     tex = tex.replace(r'\mathdollar', r'\$')
+    tex = tex.replace(r'\#', r'\char35')
+    tex = tex.replace('#', r'\char35')
+    tex = tex.replace(r'\leavevmode', ' ')
+    tex = tex.replace(r'\nobreak', ' ')
+    tex = tex.replace(r'\hfil', '')
+    tex = tex.replace(r'\hfill', '')
     tex = tex.replace(r'\Coloneqq', r'\coloneqq')
     tex = re.sub(r'\\boldsymbol(?![A-Za-z])', r'\\mathbf', tex)
     tex = re.sub(r'\\bm(?![A-Za-z])', r'\\mathbf', tex)
+    tex = re.sub(r'\\textbf(?![A-Za-z])', r'\\mathbf', tex)
+    tex = tex.replace(r'\!', '')
+    tex = re.sub(r'\\bf\s+([A-Za-z]+)', r'\\mathbf{\1}', tex)
+    tex = re.sub(r'\\rm\s+([A-Za-z]+)', r'\\mathrm{\1}', tex)
     tex = re.sub(r'\\Tr(?![A-Za-z])', r'\\operatorname{Tr}', tex)
     tex = tex.replace(LATEX_MATHCHOICE_COLONEQQ, r'\coloneqq ')
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\bf',
+        lambda content: rf'\mathbf{{{content}}}',
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\rm',
+        lambda content: rf'\mathrm{{{content}}}',
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\cal',
+        lambda content: rf'\mathcal{{{content}}}',
+    )
+    tex = re.sub(r'\\cal(?![A-Za-z])\s*([A-Za-z])', r'\\mathcal{\1}', tex)
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\mbox',
+        lambda content: _unwrap_arxiv_boxed_inline_math(
+            content,
+            command=r'\mbox',
+        ),
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\hbox',
+        lambda content: _unwrap_arxiv_boxed_inline_math(
+            content,
+            command=r'\hbox',
+        ),
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\vphantom',
+        lambda _content: '',
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\hphantom',
+        lambda _content: '',
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\phantom',
+        lambda _content: '',
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\mathord',
+        lambda content: content,
+    )
     tex = tex.replace(r'\displaystyle', '')
     tex = _replace_arxiv_latex_command_arg(
         tex,
@@ -2480,6 +2779,11 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
         tex,
         r'\operatorname',
         _format_arxiv_operatorname,
+    )
+    tex = re.sub(
+        r'\\mathrm\{(sin|cos|tan|log|ln|exp|min|max|sup|inf)\}',
+        lambda match: '\\' + match.group(1),
+        tex,
     )
     tex = re.sub(
         r'\\begin\{subarray\}\{[clr]\}([\s\S]*?)\\end\{subarray\}',
@@ -2504,8 +2808,13 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     )
     tex = re.sub(
         r'(?<![_^A-Za-z])'
-        r'\{\\(mathbf|mathbb|mathcal|mathrm|mathsf)\{([^{}]+)\}\}',
+        r'\{\\(mathbf|mathbb|mathcal|mathtt|mathrm|mathsf)\{([^{}]+)\}\}',
         r'\\\1{\2}',
+        tex,
+    )
+    tex = re.sub(
+        r'(\\underset\{[^{}]+\})(\\(?:mathrm|operatorname|text)\{[^{}]+\})',
+        r'\1{\2}',
         tex,
     )
     tex = LATEX_DEFINECOLOR_RE.sub('', tex)
@@ -2513,6 +2822,8 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = LATEX_COLOR_RE.sub('', tex)
     tex = LATEX_VSKIP_RE.sub('', tex)
     tex = _normalize_arxiv_text_math_commands(tex)
+    tex = _simplify_arxiv_fraction_slash_layout(tex)
+    tex = _replace_arxiv_low_level_picture_boxes(tex)
     tex = _simplify_arxiv_tex_primitive_layout(tex)
     tex = LATEX_BRACED_SIZE_DELIMITER_RE.sub(r'\\\1\2', tex)
     tex = re.sub(r'\\(?:qty|quantity)(?=[({\[])', '', tex)
@@ -2520,14 +2831,30 @@ def _simplify_arxiv_katex_tex(tex: str) -> str:
     tex = tex.replace(r'\right\gt', r'\right>')
     tex = tex.replace(r'\llbracket', '[')
     tex = tex.replace(r'\rrbracket', ']')
+    tex = tex.replace(r'\begin{cases}', r'\begin{aligned}')
+    tex = tex.replace(r'\end{cases}', r'\end{aligned}')
     tex = _normalize_arxiv_brace_delimiters(tex)
     tex = tex.replace('_{_}', r'_{\_}')
     tex = tex.replace('^{_}', r'^{\_}')
-    tex = re.sub(r'(?<![A-Za-z])\*', r'\\ast ', tex)
+    tex = re.sub(r'(?<![A-Za-z\\])\*(?!\{)', r'\\ast ', tex)
     tex = tex.replace('<', r'\lt ')
     tex = tex.replace('>', r'\gt ')
     tex = re.sub(r'(?<!\\)\$', '', tex)
+    tex = re.sub(r'[ \t]{2,}', ' ', tex)
     return re.sub(r'(?<!\\)\\\s*$', '', tex).strip()
+
+
+def _unwrap_arxiv_boxed_inline_math(content: str, *, command: str) -> str:
+    stripped = content.strip()
+    if (
+        stripped.startswith('$')
+        and stripped.endswith('$')
+        and stripped.count('$') == 2
+    ):
+        inner = stripped[1:-1].strip()
+        if inner:
+            return inner
+    return f'{command}{{{content}}}'
 
 
 def _normalize_arxiv_brace_delimiters(tex: str) -> str:
@@ -2642,6 +2969,9 @@ def _read_arxiv_latex_group(
     cursor = open_index + 1
     while cursor < len(tex) and depth:
         char = tex[cursor]
+        if char == '\\':
+            cursor += 2
+            continue
         if char == '{':
             depth += 1
         elif char == '}':
@@ -2651,6 +2981,58 @@ def _read_arxiv_latex_group(
     if depth:
         return None, open_index
     return tex[open_index + 1:cursor - 1], cursor
+
+
+def _unwrap_arxiv_latex_nary_command(
+    tex: str,
+    command: str,
+    *,
+    group_count: int,
+    content_group: int,
+) -> str:
+    marker = command
+    parts = []
+    index = 0
+
+    while index < len(tex):
+        start = tex.find(marker, index)
+        if start < 0:
+            parts.append(tex[index:])
+            break
+
+        command_end = start + len(marker)
+        if (
+            command_end < len(tex)
+            and tex[command_end].isalpha()
+        ):
+            parts.append(tex[index:command_end])
+            index = command_end
+            continue
+
+        parts.append(tex[index:start])
+        groups = []
+        cursor = command_end
+        valid = True
+
+        for _ in range(group_count):
+            while cursor < len(tex) and tex[cursor].isspace():
+                cursor += 1
+            content, group_end = _read_arxiv_latex_group(tex, cursor)
+            if content is None:
+                valid = False
+                break
+            groups.append(content)
+            cursor = group_end
+
+        if not valid:
+            parts.append(tex[start:])
+            break
+
+        inner = _strip_wrapping_arxiv_math_braces(groups[content_group])
+        parts.append(inner)
+        index = cursor
+
+    return ''.join(parts)
 
 
 def _normalize_arxiv_text_math_commands(tex: str) -> str:
@@ -2693,6 +3075,47 @@ def _normalize_arxiv_text_math_commands(tex: str) -> str:
     return ''.join(parts)
 
 
+def _replace_arxiv_low_level_picture_boxes(tex: str) -> str:
+    if not any(marker in tex for marker in LATEX_LOW_LEVEL_PICTURE_MARKERS):
+        return tex
+
+    parts = []
+    index = 0
+    command_re = re.compile(r'\\(?:hbox|vbox)(?![A-Za-z])')
+    while index < len(tex):
+        match = command_re.search(tex, index)
+        if not match:
+            parts.append(tex[index:])
+            break
+
+        parts.append(tex[index:match.start()])
+        open_brace = tex.find('{', match.end())
+        if open_brace < 0:
+            parts.append(tex[match.start():])
+            break
+
+        content, group_end = _read_arxiv_latex_group(tex, open_brace)
+        if content is None:
+            parts.append(tex[match.start():])
+            break
+
+        full_box = tex[match.start():group_end]
+        if any(
+            marker in full_box
+            for marker in LATEX_LOW_LEVEL_PICTURE_MARKERS
+        ):
+            parts.append(r'\mathrm{diagram}')
+        else:
+            parts.append(full_box)
+        index = group_end
+
+    return ''.join(parts)
+
+
+def _simplify_arxiv_fraction_slash_layout(tex: str) -> str:
+    return re.sub(r'\\left/\{\}\\right\.', '/', tex)
+
+
 def _simplify_arxiv_tex_primitive_layout(tex: str) -> str:
     if r'\hbox' not in tex and r'\vbox' not in tex:
         return tex
@@ -2724,9 +3147,43 @@ def _math_placeholder(index: int) -> str:
     return f'ARXIVMATHPLACEHOLDER{index:06d}'
 
 
+def _should_preserve_arxiv_inline_math(tex: str) -> bool:
+    if not tex:
+        return False
+
+    if re.search(
+        r'\)\s*_\{[^{}]*,[^{}]*(?:\\leq|\\geq|\\lt|\\gt|=|<|>)'
+        r'[^{}]*\}',
+        tex,
+    ):
+        return True
+
+    if re.search(
+        r'(?:^|\\(?:in|notin)\s+)'
+        r'(?:L|H|W|B|F|C)'
+        r'(?:_\{[^{}]+\})?'
+        r'(?:\^\{[^{}]+\})?'
+        r'(?:_\{[^{}]+\})?'
+        r'\s*\(',
+        tex,
+    ):
+        return True
+
+    if (
+        r'\in' in tex
+        and any(marker in tex for marker in (r'\frac', r'\sqrt'))
+        and re.search(r'\\(?:in|notin)\s*[\[(]', tex)
+    ):
+        return True
+
+    return False
+
+
 def _format_arxiv_inline_math(tex: str, *, prefer_math: bool = False) -> str:
     tex = _flatten_arxiv_math_environments(tex)
     tex = re.sub(r'\s+', ' ', tex).strip()
+    if prefer_math or _should_preserve_arxiv_inline_math(tex):
+        return _format_arxiv_inline_math_delimited(tex)
     if not prefer_math:
         plain = _plain_text_arxiv_math(tex)
         if plain is not None:
@@ -2739,6 +3196,19 @@ def _format_arxiv_inline_math_delimited(tex: str) -> str:
         return ''
     tex = tex.replace('$', r'\$')
     return f'${tex}$'
+
+
+def _replace_arxiv_tex_commands(
+    value: str,
+    replacements: dict[str, str],
+) -> str:
+    result = value
+    for command in sorted(replacements, key=len, reverse=True):
+        pattern = re.escape(command)
+        if re.fullmatch(r'\\[A-Za-z]+', command):
+            pattern += r'(?![A-Za-z])'
+        result = re.sub(pattern, lambda _: replacements[command], result)
+    return result
 
 
 def _plain_text_arxiv_math(tex: str) -> Optional[str]:
@@ -2780,7 +3250,19 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     if match:
         return _unicode_arxiv_script(match.group(1), subscript=False)
 
+    plain = _plain_text_author_superscript_arxiv_math(value)
+    if plain is not None:
+        return plain
+
+    plain = _plain_text_text_subscript_arxiv_math(value)
+    if plain is not None:
+        return plain
+
     plain = _plain_text_textual_note_arxiv_math(value)
+    if plain is not None:
+        return plain
+
+    plain = _plain_text_empty_base_superscript_arxiv_math(value)
     if plain is not None:
         return plain
 
@@ -2796,9 +3278,54 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     if plain is not None:
         return plain
 
+    plain = _plain_text_matrix_heavy_arxiv_math(value)
+    if plain is not None:
+        return plain
+
     plain = _plain_text_overline_product_arxiv_math(value)
     if plain is not None:
         return plain
+
+    plain = _plain_text_symbolic_inline_arxiv_math(value)
+    if plain is not None:
+        return plain
+
+    blocked_simple_markers = (
+        r'\begin',
+        r'\binom',
+        r'\int',
+        r'\lim',
+        r'\prod',
+        r'\substack',
+        r'\sum',
+    )
+    if not _has_any_arxiv_latex_command(value, blocked_simple_markers):
+        plain = _plain_text_simple_arxiv_math(value, max_length=80)
+        if plain is not None:
+            return plain
+
+    large_operator_markers = (
+        r'\int',
+        r'\lim',
+        r'\prod',
+        r'\sum',
+    )
+    structured_markers = (
+        r'\begin',
+        r'\binom',
+        r'\substack',
+    )
+    if (
+        _has_any_arxiv_latex_command(value, large_operator_markers)
+        and not _has_any_arxiv_latex_command(value, structured_markers)
+    ):
+        plain = _plain_text_simple_arxiv_math(
+            value,
+            allow_large_operators=True,
+            max_length=220,
+        )
+        if plain is not None:
+            return plain
 
     complex_markers = (
         r'\begin',
@@ -2811,6 +3338,7 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
         r'\lim',
         r'\mathcal',
         r'\mathbb',
+        r'\mathtt',
         r'\mathbf',
         r'\mathrm',
         r'\overline',
@@ -2819,7 +3347,7 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     )
     if (
         len(value) > 32
-        or any(marker in value for marker in complex_markers)
+        or _has_any_arxiv_latex_command(value, complex_markers)
         or value.count('_') + value.count('^') > 2
         or value.count('{') + value.count('}') > 4
     ):
@@ -2828,17 +3356,85 @@ def _plain_text_arxiv_math(tex: str) -> Optional[str]:
     return _plain_text_simple_arxiv_math(value)
 
 
+def _plain_text_symbolic_inline_arxiv_math(tex: str) -> Optional[str]:
+    simple_markers = (
+        r'\bar',
+        r'\hat',
+        r'\mathbf',
+        r'\mathbb',
+        r'\mathcal',
+        r'\mathtt',
+        r'\mathrm',
+        r'\mathsf',
+        r'\overline',
+        r'\textbf',
+        r'\tilde',
+        r'\widehat',
+        r'\widetilde',
+    )
+    if not _has_any_arxiv_latex_command(tex, simple_markers):
+        return None
+
+    blocked_markers = (
+        r'\begin',
+        r'\binom',
+        r'\frac',
+        r'\int',
+        r'\left',
+        r'\lim',
+        r'\prod',
+        r'\right',
+        r'\sqrt',
+        r'\substack',
+        r'\sum',
+    )
+    if _has_any_arxiv_latex_command(tex, blocked_markers):
+        return None
+
+    plain = _plain_text_simple_arxiv_math(tex, max_length=180)
+    if plain is None:
+        return None
+    if not re.search(r'[A-Za-z0-9ℂℕℚℝℤ𝔸𝔼𝔽ℙ𝕊𝕋]', plain):
+        return None
+    return plain
+
+
+def _has_arxiv_latex_command(tex: str, command: str) -> bool:
+    return re.search(rf'{re.escape(command)}(?![A-Za-z])', tex) is not None
+
+
+def _has_any_arxiv_latex_command(tex: str, commands: Sequence[str]) -> bool:
+    return any(_has_arxiv_latex_command(tex, command) for command in commands)
+
+
 def _plain_text_textual_note_arxiv_math(tex: str) -> Optional[str]:
     match = re.fullmatch(r'\{\}[_^]\{([\s\S]+)\}', tex)
     if not match:
         return None
 
     body = match.group(1).strip()
-    text_match = re.fullmatch(
-        r'\\(?:mathrm|text|textnormal)\{([\s\S]+)\}',
-        body,
-    )
-    if not text_match:
+    wrappers = []
+    while True:
+        text_match = re.fullmatch(
+            r'\\(?:mathrm|text|textnormal)\{([\s\S]+)\}',
+            body,
+        )
+        if text_match:
+            break
+
+        if len(body) < 2:
+            return None
+
+        if body[0] == '(' and body[-1] == ')':
+            wrappers.append(('(', ')'))
+            body = body[1:-1].strip()
+            continue
+
+        if body[0] == '[' and body[-1] == ']':
+            wrappers.append(('[', ']'))
+            body = body[1:-1].strip()
+            continue
+
         return None
 
     label = text_match.group(1).strip()
@@ -2853,7 +3449,93 @@ def _plain_text_textual_note_arxiv_math(tex: str) -> Optional[str]:
         return None
 
     plain = plain.replace('′', "'")
-    return plain
+    for left, right in reversed(wrappers):
+        plain = f'{left}{plain}{right}'
+    return f' {plain}'
+
+
+def _plain_text_text_subscript_arxiv_math(tex: str) -> Optional[str]:
+    stripped = _strip_wrapping_arxiv_math_braces(tex)
+    match = re.fullmatch(
+        r'(\\[A-Za-z]+|[A-Za-z])'
+        r'_\{\\(?:mathrm|text|textnormal)\{([^{}]+)\}\}',
+        stripped,
+    )
+    if not match:
+        return None
+
+    base = _plain_text_simple_arxiv_math(match.group(1), max_length=20)
+    label = _plain_text_simple_arxiv_math(
+        match.group(2),
+        allow_large_operators=True,
+        max_length=80,
+    )
+    if base is None or label is None:
+        return None
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*', label):
+        return None
+    return f'{base}_{label}'
+
+
+def _plain_text_author_superscript_arxiv_math(tex: str) -> Optional[str]:
+    stripped = _strip_wrapping_arxiv_math_braces(tex)
+    match = re.fullmatch(r'\{\}\^\{([0-9]+)\^\{([^{}]+)\}\}', stripped)
+    if not match:
+        return None
+
+    primary = _unicode_arxiv_script(match.group(1), subscript=False)
+    secondary_raw = match.group(2).strip()
+    secondary_raw = secondary_raw.replace(r'\ast', '*')
+    secondary_raw = secondary_raw.replace(' ', '')
+    if secondary_raw == '*':
+        secondary = '∗'
+    else:
+        secondary = _unicode_arxiv_script(secondary_raw, subscript=False)
+        if secondary.startswith('^'):
+            secondary = secondary[1:]
+
+    if not primary or not secondary:
+        return None
+    return f'{primary}{secondary}'
+
+
+def _plain_text_empty_base_superscript_arxiv_math(
+    tex: str,
+) -> Optional[str]:
+    stripped = _strip_wrapping_arxiv_math_braces(tex)
+    if not stripped.startswith('{}^{'):
+        return None
+
+    body, index = _extract_arxiv_math_braced_content(stripped, 3)
+    if body is None or index != len(stripped):
+        return None
+
+    body = body.strip()
+    symbol_map = {
+        r'\ast': '∗',
+        r'\circ': '°',
+        r'\dagger': '†',
+        r'\ddagger': '‡',
+        r'\star': '⋆',
+    }
+    if body in symbol_map:
+        return symbol_map[body]
+
+    plain = _plain_text_simple_arxiv_math(body, max_length=20)
+    if plain is None:
+        return None
+    if plain == '∘':
+        return '°'
+
+    script = _unicode_arxiv_script(plain, subscript=False)
+    if script.startswith('^'):
+        script = script[1:]
+    if script:
+        return script
+
+    if plain in {'*', '†', '‡'}:
+        return plain
+    return None
 
 
 def _plain_text_prescripted_arxiv_math(tex: str) -> Optional[str]:
@@ -3067,6 +3749,7 @@ def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
         r'\mathrm',
         r'\lbrace',
         r'\rbrace',
+        r'\textbf',
         r'\dot',
     )
     if not any(marker in tex for marker in light_markers):
@@ -3106,21 +3789,162 @@ def _plain_text_light_arxiv_math(tex: str) -> Optional[str]:
     return plain
 
 
+def _plain_text_matrix_heavy_arxiv_math(tex: str) -> Optional[str]:
+    if not re.search(
+        r'\\begin\{(?:array|matrix|pmatrix|bmatrix)\}',
+        tex,
+    ):
+        return None
+
+    plain = _plain_text_simple_arxiv_math(
+        tex,
+        allow_large_operators=True,
+        max_length=280,
+    )
+    return plain
+
+
+def _replace_simple_arxiv_inline_matrices(tex: str) -> str:
+    if r'\begin{' not in tex:
+        return tex
+
+    pattern = re.compile(
+        r'(?:\\left(?P<open>[\(\[\{]))?\s*'
+        r'\\begin\{(?P<env>array|matrix|pmatrix|bmatrix)\}'
+        r'(?:\{[^{}]*\})?'
+        r'(?P<body>[\s\S]*?)'
+        r'\\end\{(?P=env)\}'
+        r'\s*(?:\\right(?P<close>[\)\]\}]))?'
+    )
+
+    def render_cell(cell: str) -> str:
+        cell = _strip_wrapping_arxiv_math_braces(cell).strip()
+        if not cell:
+            return '·'
+
+        plain = _plain_text_simple_arxiv_math(
+            cell,
+            allow_large_operators=True,
+            max_length=80,
+        )
+        if plain is None:
+            plain = _plain_text_loose_arxiv_math(cell)
+        if plain is None:
+            plain = (
+                cell.replace(r'\enspace', ' ')
+                .replace(r'\quad', ' ')
+                .replace(r'\qquad', ' ')
+            )
+            plain = re.sub(
+                r'\\(?:text|textrm|textbf|textsf|mathrm|mathcal|mathbb)'
+                r'\{([^{}]+)\}',
+                r'\1',
+                plain,
+            )
+            plain = _replace_arxiv_tex_commands(
+                plain,
+                {
+                    r'\in': '∈',
+                    r'\lbrace': '{',
+                    r'\rbrace': '}',
+                    r'\lt': '<',
+                    r'\gt': '>',
+                },
+            )
+            plain = plain.replace('\\', '')
+            plain = plain.replace('{', '').replace('}', '')
+            plain = re.sub(r'\s+', ' ', plain).strip()
+
+        return plain or '·'
+
+    def replace(match: re.Match[str]) -> str:
+        body = match.group('body')
+        rows = [
+            [cell.strip() for cell in row.split('&')]
+            for row in re.split(r'(?<!\\)\\\\', body)
+            if row.strip()
+        ]
+        if not rows:
+            return match.group(0)
+
+        max_col = max(
+            (
+                max(
+                    (
+                        index
+                        for index, cell in enumerate(row)
+                        if cell.strip()
+                    ),
+                    default=-1,
+                )
+                for row in rows
+            ),
+            default=-1,
+        )
+        if max_col < 0:
+            return match.group(0)
+
+        normalized_rows = [
+            [render_cell(cell) for cell in row[:max_col + 1]]
+            for row in rows
+        ]
+        matrix = '; '.join(', '.join(row) for row in normalized_rows)
+
+        left = match.group('open')
+        right = match.group('close')
+        if left is None or right is None:
+            env = match.group('env')
+            if env == 'bmatrix':
+                left, right = '[', ']'
+            else:
+                left, right = '(', ')'
+
+        return f'{left}{matrix}{right}'
+
+    previous = None
+    while previous != tex:
+        previous = tex
+        tex = pattern.sub(replace, tex)
+    return tex
+
+
 def _plain_text_simple_arxiv_math(
     tex: str,
     *,
     allow_large_operators: bool = False,
     max_length: int = 220,
 ) -> Optional[str]:
+    def format_fraction(numerator: str, denominator: str) -> str:
+        simple = r'[-+]?\d+(?:\.\d+)?'
+        if (
+            re.fullmatch(simple, numerator.strip())
+            and re.fullmatch(simple, denominator.strip())
+        ):
+            return f'{numerator.strip()}/{denominator.strip()}'
+        return f'({numerator})/({denominator})'
+
     special = _plain_text_overline_product_arxiv_math(tex)
     if special is not None:
         return special
 
     tex = _replace_simple_arxiv_accent_commands(tex)
+    tex = _replace_simple_arxiv_blackboard_commands(tex)
+    tex = _replace_simple_arxiv_inline_matrices(tex)
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\boldsymbol',
+        lambda content: content,
+    )
+    tex = tex.replace(r'\biggl', '')
+    tex = tex.replace(r'\biggr', '')
+    tex = tex.replace(r'\Biggl', '')
+    tex = tex.replace(r'\Biggr', '')
+    tex = tex.replace(r'\enspace', ' ')
 
     blocked_commands = {
         r'\begin',
         r'\binom',
+        r'\substack',
     }
     if not allow_large_operators:
         blocked_commands.update({
@@ -3134,14 +3958,30 @@ def _plain_text_simple_arxiv_math(
         return None
 
     tex = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', tex)
-    tex = re.sub(r'\\(?:text|textsf)\{\{([^{}]+)\}\}', r'\1', tex)
-    tex = re.sub(r'\\(?:text|textsf)\{([^{}]+)\}', r'\1', tex)
+    tex = tex.replace(r'\lbrace', '⟪')
+    tex = tex.replace(r'\rbrace', '⟫')
     tex = re.sub(
-        r'\\frac\{([^{}]+)\}\{([^{}]+)\}',
-        lambda match: f'({match.group(1)})/({match.group(2)})',
+        r'\\(?:mathtt|textrm|text|textbf|textsf)\{\{([^{}]+)\}\}',
+        r'\1',
         tex,
     )
-    tex = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', tex)
+    tex = re.sub(
+        r'\\(?:mathtt|textrm|text|textbf|textsf)\{([^{}]+)\}',
+        r'\1',
+        tex,
+    )
+    tex = _replace_arxiv_latex_two_command_args(
+        tex,
+        r'\frac',
+        format_fraction,
+    )
+    tex = _replace_arxiv_latex_command_arg(
+        tex,
+        r'\sqrt',
+        lambda content: f'√({content})',
+    )
+    tex = tex.replace(r'\not\in', r'\notin')
+    tex = re.sub(r'\\pmod\{([^{}]+)\}', r' mod \1', tex)
     tex = re.sub(r'\\overset\{\\infty\}\{=\}', '≍', tex)
     tex = re.sub(
         r'\\underset\{[^{}]+\}\{\\(?:longrightarrow|to)\}',
@@ -3154,12 +3994,13 @@ def _plain_text_simple_arxiv_math(
         tex,
     )
     tex = re.sub(
-        r'([_^])\{\\(?:mathrm|text|textsf)\{([^{}]+)\}\}',
+        r'([_^])\{\\(?:mathtt|mathrm|text|textbf|textsf)\{([^{}]+)\}\}',
         r'\1{\2}',
         tex,
     )
     tex = re.sub(
-        r'([_^]\{\\(?:mathrm|text|textsf)\{[^{}]+\}\})(?=[A-Za-z\\])',
+        r'([_^]\{\\(?:mathtt|mathrm|text|textbf|textsf)\{[^{}]+\}\})'
+        r'(?=[A-Za-z\\])',
         r'\1 ',
         tex,
     )
@@ -3179,9 +4020,12 @@ def _plain_text_simple_arxiv_math(
         r'\chi': 'χ',
         r'\Delta': 'Δ',
         r'\delta': 'δ',
+        r'\ddagger': '‡',
+        r'\dagger': '†',
         r'\epsilon': 'ε',
         r'\varepsilon': 'ε',
         r'\eta': 'η',
+        r'\equiv': '≡',
         r'\gamma': 'γ',
         r'\Gamma': 'Γ',
         r'\kappa': 'κ',
@@ -3195,6 +4039,8 @@ def _plain_text_simple_arxiv_math(
         r'\infty': '∞',
         r'\lambda': 'λ',
         r'\Lambda': 'Λ',
+        r'\lesssim': '≲',
+        r'\gtrsim': '≳',
         r'\leq': '≤',
         r'\le': '≤',
         r'\lt': '<',
@@ -3202,6 +4048,7 @@ def _plain_text_simple_arxiv_math(
         r'\ge': '≥',
         r'\gt': '>',
         r'\cdot': '·',
+        r'\char35': '#',
         r'\dots': '…',
         r'\ldots': '…',
         r'\neq': '≠',
@@ -3210,8 +4057,10 @@ def _plain_text_simple_arxiv_math(
         r'\preceq': '≼',
         r'\prec': '≺',
         r'\succeq': '≽',
+        r'\subset': '⊂',
         r'\subseteq': '⊆',
         r'\subsetneq': '⊊',
+        r'\backslash': '∖',
         r'\setminus': '∖',
         r'\sqcup': '⊔',
         r'\cup': '∪',
@@ -3222,6 +4071,8 @@ def _plain_text_simple_arxiv_math(
         r'\iff': '⇔',
         r'\implies': '⇒',
         r'\hookrightarrow': '↪',
+        r'\ll': '≪',
+        r'\gg': '≫',
         r'\leftarrow': '←',
         r'\rightarrow': '→',
         r'\leftrightarrow': '↔',
@@ -3240,6 +4091,8 @@ def _plain_text_simple_arxiv_math(
         r'\limsup': 'limsup',
         r'\lim': 'lim',
         r'\int': '∫',
+        r'\dim': 'dim',
+        r'\gcd': 'gcd',
         r'\underbrace': '',
         r'\overbrace': '',
         r'\langle': '⟨',
@@ -3259,16 +4112,26 @@ def _plain_text_simple_arxiv_math(
         r'\Bigr': '',
         r'\big': '',
         r'\Big': '',
+        r'\biggl': '',
+        r'\biggr': '',
+        r'\Biggl': '',
+        r'\Biggr': '',
         r'\mathcal': '',
         r'\mathbb': '',
+        r'\mathbbm': '',
+        r'\mathtt': '',
         r'\mathbf': '',
         r'\bm': '',
         r'\bf': '',
+        r'\rm': '',
         r'\mathrm': '',
+        r'\textrm': '',
         r'\mathsf': '',
+        r'\textbf': '',
         r'\NN': 'ℕ',
         r'\QQ': 'ℚ',
         r'\RR': 'ℝ',
+        r'\SS': '𝕊',
         r'\ZZ': 'ℤ',
         r'\wzmZZ': 'ℤₘ₀',
         r'\maxid': 'maxid',
@@ -3287,6 +4150,7 @@ def _plain_text_simple_arxiv_math(
         r'\cal': '',
         r'\mu': 'μ',
         r'\nu': 'ν',
+        r'\nabla': '∇',
         r'\omega': 'ω',
         r'\Omega': 'Ω',
         r'\phi': 'ϕ',
@@ -3295,6 +4159,7 @@ def _plain_text_simple_arxiv_math(
         r'\pi': 'π',
         r'\Pi': 'Π',
         r'\pm': '±',
+        r'\partial': '∂',
         r'\psi': 'ψ',
         r'\rho': 'ρ',
         r'\sigma': 'σ',
@@ -3313,9 +4178,8 @@ def _plain_text_simple_arxiv_math(
         r'\lbrace': '{',
         r'\rbrace': '}',
     }
-    result = tex
-    for command in sorted(commands, key=len, reverse=True):
-        result = result.replace(command, commands[command])
+    result = _replace_arxiv_tex_commands(tex, commands)
+    result = result.replace(_ARXIV_COMMAND_BOUNDARY, '')
     result = result.replace('~', ' ')
     for spacing in (r'\,', r'\;', r'\:', r'\!', r'\quad', r'\qquad'):
         result = result.replace(spacing, ' ')
@@ -3348,8 +4212,25 @@ def _plain_text_simple_arxiv_math(
         result,
     )
     result = result.replace('{', '').replace('}', '')
+    result = result.replace('⟪', '{')
+    result = result.replace('⟫', '}')
     result = re.sub(r'\s+', ' ', result).strip()
-    result = re.sub(r'\s*([<>=≤≥≠])\s*', r'\1', result)
+    result = re.sub(r'([A-Za-z0-9α-ωΑ-Ωϕφθ∞̅\]₀-₉]+)\s+\(', r'\1(', result)
+    result = re.sub(r'\(\s+', '(', result)
+    result = re.sub(r'\s+\)', ')', result)
+    result = result.replace('{ ', '{').replace(' }', '}')
+    script_chars = (
+        '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'
+        'ᵦᵧᵨᵩ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉʰⁱʲᵏˡᵐⁿ'
+        'ᵒᵖʳˢᵗᵀᵘᵛˣᵝᵞᵟᶿ'
+    )
+    result = re.sub(rf'\}}\s+([{script_chars}])', r'}\1', result)
+    result = re.sub(r'\s*([<>=≤≥≠≡≪≫∉])\s*', r'\1', result)
+    result = re.sub(
+        rf'∂([{script_chars}]+)\s+(?=[A-Za-zα-ωΑ-Ωϕφθ])',
+        r'∂\1',
+        result,
+    )
     result = result.replace('⟨ ', '⟨').replace(' ⟩', '⟩')
     if not result:
         return ''
@@ -3360,18 +4241,55 @@ def _plain_text_simple_arxiv_math(
     return result
 
 
+def _replace_simple_arxiv_blackboard_commands(tex: str) -> str:
+    blackboard = {
+        'A': '𝔸',
+        'C': 'ℂ',
+        'E': '𝔼',
+        'F': '𝔽',
+        'N': 'ℕ',
+        'P': 'ℙ',
+        'Q': 'ℚ',
+        'R': 'ℝ',
+        'T': '𝕋',
+        'Z': 'ℤ',
+    }
+    previous = None
+    while previous != tex:
+        previous = tex
+        tex = re.sub(
+            r'\\mathbb\{([A-Za-z])\}',
+            lambda match: (
+                (
+                    _ARXIV_COMMAND_BOUNDARY
+                    if re.search(r'\\[A-Za-z]+$', match.string[:match.start()])
+                    else ''
+                )
+                + blackboard.get(match.group(1), match.group(1))
+            ),
+            tex,
+        )
+    return tex
+
+
 def _replace_simple_arxiv_accent_commands(tex: str) -> str:
     accent_map = {
+        'ddot': '\u0308',
+        'dot': '\u0307',
         'hat': '\u0302',
         'widehat': '\u0302',
+        'vec': '\u20d7',
         'bar': '\u0305',
         'overline': '\u0305',
         'tilde': '\u0303',
         'widetilde': '\u0303',
     }
     pattern = re.compile(
-        r'\\(hat|widehat|bar|overline|tilde|widetilde)\{'
-        r'\s*([A-Za-z]|\\[A-Za-z]+)\s*'
+        r'\\(ddot|dot|hat|widehat|vec|bar|overline|tilde|widetilde)\{'
+        r'\s*([A-Za-z]|\\[A-Za-z]+|'
+        r'\\(?:mathbf|mathbb|mathrm|mathcal|mathsf|mathtt|text|textbf|'
+        r'textnormal|textsf)'
+        r'\{(?:[A-Za-z]|\\[A-Za-z]+)\})\s*'
         r'\}',
     )
 
@@ -3379,7 +4297,10 @@ def _replace_simple_arxiv_accent_commands(tex: str) -> str:
         base = _plain_text_simple_arxiv_atom(match.group(2))
         if base is None:
             return match.group(0)
-        return f'{base}{accent_map[match.group(1)]}'
+        return unicodedata.normalize(
+            'NFC',
+            f'{base}{accent_map[match.group(1)]}',
+        )
 
     previous = None
     while previous != tex:
@@ -3390,12 +4311,27 @@ def _replace_simple_arxiv_accent_commands(tex: str) -> str:
 
 def _plain_text_simple_arxiv_atom(tex: str) -> Optional[str]:
     tex = tex.strip()
+    blackboard_match = re.fullmatch(r'\\mathbb\{([A-Za-z])\}', tex)
+    if blackboard_match:
+        return _replace_simple_arxiv_blackboard_commands(tex)
+
+    text_match = re.fullmatch(
+        r'\\(?:mathbf|mathbb|mathrm|mathcal|mathsf|mathtt|text|textbf|'
+        r'textnormal|textsf)'
+        r'\{([A-Za-z]|\\[A-Za-z]+)\}',
+        tex,
+    )
+    if text_match:
+        return _plain_text_simple_arxiv_atom(text_match.group(1))
+
     command_map = {
         r'\alpha': 'α',
         r'\beta': 'β',
         r'\chi': 'χ',
         r'\Delta': 'Δ',
         r'\delta': 'δ',
+        r'\ddagger': '‡',
+        r'\dagger': '†',
         r'\epsilon': 'ε',
         r'\varepsilon': 'ε',
         r'\eta': 'η',
@@ -3413,6 +4349,7 @@ def _plain_text_simple_arxiv_atom(tex: str) -> Optional[str]:
         r'\Phi': 'Φ',
         r'\pi': 'π',
         r'\Pi': 'Π',
+        r'\partial': '∂',
         r'\psi': 'ψ',
         r'\rho': 'ρ',
         r'\sigma': 'σ',
@@ -3420,6 +4357,7 @@ def _plain_text_simple_arxiv_atom(tex: str) -> Optional[str]:
         r'\tau': 'τ',
         r'\Theta': 'Θ',
         r'\theta': 'θ',
+        r'\SS': '𝕊',
         r'\xi': 'ξ',
         r'\zeta': 'ζ',
     }
@@ -3469,6 +4407,7 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
         'γ': 'ᵧ',
         'ρ': 'ᵨ',
         'φ': 'ᵩ',
+        '/': '/',
         ',': ',',
         '.': '.',
     }
@@ -3512,7 +4451,9 @@ def _unicode_arxiv_script(text: str, *, subscript: bool) -> str:
         'β': 'ᵝ',
         'γ': 'ᵞ',
         'δ': 'ᵟ',
+        'ε': 'ᵋ',
         'θ': 'ᶿ',
+        '/': '⁄',
         ',': ',',
         '.': '.',
     }
@@ -3684,49 +4625,339 @@ def _clean_latexml_inline_markdown(text: str) -> str:
 
 
 def _format_latexml_algorithm_line(line_node) -> Optional[str]:
-    tag = line_node.select_one('.ltx_tag_listingline')
+    fragment = BeautifulSoup(str(line_node), 'html.parser')
+    normalized = fragment.select_one('.ltx_listingline')
+    if normalized is None:
+        return None
+
+    tag = normalized.select_one('.ltx_tag_listingline')
     line_no = tag.get_text('', strip=True).rstrip(':') if tag else ''
-    pieces = []
-    for child in line_node.children:
-        classes = set(getattr(child, 'get', lambda *_: None)('class') or [])
-        if 'ltx_tag_listingline' in classes:
-            continue
-        pieces.append(_latexml_inline_to_markdown(child))
-    text = _clean_latexml_inline_markdown(''.join(pieces))
+    if tag is not None:
+        tag.decompose()
+
+    text = _format_arxiv_latexml_node_text(normalized)
     if not text:
         return None
-    if line_no:
+
+    if line_no.isdigit():
         return f'{line_no}. {text}'
+    if line_no:
+        return f'{line_no}: {text}'
     return text
 
 
-def _replace_arxiv_algorithm_figures(root, register) -> None:
-    for figure in root.select('figure.ltx_float_algorithm'):
-        listing = figure.select_one('.ltx_listing')
-        if not listing:
-            continue
+def _is_complex_arxiv_algorithm_listing(listing) -> bool:
+    if listing.select_one(
+        '.ltx_inline-block, .ltx_minipage, .ltx_rule, .ltx_equation'
+    ) is None:
+        return False
+    return any(
+        line.select_one('.ltx_minipage, .ltx_inline-block')
+        is not None
+        for line in listing.select('.ltx_listingline')
+    )
 
-        caption = figure.select_one('figcaption')
-        caption_text = caption.get_text(' ', strip=True) if caption else ''
+
+def _extract_arxiv_listing_line_minipage_width(line_node) -> Optional[float]:
+    for child in line_node.find_all('span', recursive=False):
+        classes = set(child.get('class') or [])
+        if 'ltx_minipage' not in classes:
+            continue
+        style = child.get('style') or ''
+        match = re.search(r'width:([0-9.]+)pt', style)
+        if match is None:
+            continue
+        try:
+            return float(match.group(1))
+        except ValueError:
+            return None
+    return None
+
+
+def _count_arxiv_listing_line_leading_spacers(line_node) -> int:
+    children = [
+        child
+        for child in line_node.children
+        if not isinstance(child, NavigableString) or child.strip()
+    ]
+    count = 0
+    for child in children[1:]:
+        if not getattr(child, 'name', None):
+            break
+        classes = set(child.get('class') or [])
+        if 'ltx_inline-block' not in classes or 'ltx_minipage' in classes:
+            break
+        if child.get_text('', strip=True):
+            break
+        count += 1
+    return count
+
+
+def _estimate_arxiv_listing_indent_level(
+    line_node,
+    *,
+    max_width: Optional[float],
+    width_step: float,
+) -> int:
+    leading_spacers = _count_arxiv_listing_line_leading_spacers(line_node)
+    if leading_spacers <= 0:
+        return 0
+
+    width = _extract_arxiv_listing_line_minipage_width(line_node)
+    if width is None or max_width is None or width_step <= 0:
+        return 1
+
+    level = int(round((max_width - width) / width_step))
+    return max(1, level)
+
+
+def _prune_arxiv_algorithm_line_layout_nodes(line_node) -> None:
+    for rule in line_node.select('.ltx_rule'):
+        rule.decompose()
+
+    for equation in line_node.select('.ltx_equation'):
+        if equation.find('math') is None:
+            equation.decompose()
+
+    for inline_block in list(line_node.select('span.ltx_inline-block')):
+        classes = set(inline_block.get('class') or [])
+        if 'ltx_minipage' in classes:
+            continue
+        if inline_block.get_text('', strip=True):
+            continue
+        inline_block.decompose()
+
+
+def _format_arxiv_latexml_code_text(node) -> str:
+    if isinstance(node, NavigableString):
+        return _format_latexml_text(str(node))
+
+    if not getattr(node, 'name', None):
+        return ''
+
+    classes = set(node.get('class') or [])
+    if node.name == 'annotation':
+        return ''
+    if node.name in {'svg', 'g', 'path'}:
+        return ''
+    if 'ltx_rule' in classes:
+        return ''
+    if 'ltx_tag_listingline' in classes:
+        return ''
+    if node.name == 'math' or 'ltx_Math' in classes:
+        tex = _extract_arxiv_math_tex(node)
+        tex = _normalize_arxiv_math_tex(
+            tex,
+            display=node.get('display') == 'block',
+        )
+        return _plain_text_arxiv_code_math(tex)
+    if node.name == 'br':
+        return ' '
+
+    rendered = ''.join(
+        _format_arxiv_latexml_code_text(child)
+        for child in node.children
+    )
+    rendered = rendered.replace('&nbsp;', ' ')
+    rendered = rendered.replace('\u200b', '')
+    rendered = re.sub(r'[ \t]+', ' ', rendered)
+    rendered = re.sub(r'\s+([,.;:])', r'\1', rendered)
+    return rendered
+
+
+def _format_latexml_algorithm_code_line(
+    line_node,
+    *,
+    max_width: Optional[float],
+    width_step: float,
+) -> Optional[str]:
+    indent_level = _estimate_arxiv_listing_indent_level(
+        line_node,
+        max_width=max_width,
+        width_step=width_step,
+    )
+
+    fragment = BeautifulSoup(str(line_node), 'html.parser')
+    normalized = fragment.select_one('.ltx_listingline')
+    if normalized is None:
+        return None
+
+    tag = normalized.select_one('.ltx_tag_listingline')
+    line_no = tag.get_text('', strip=True).rstrip(':') if tag else ''
+    if tag is not None:
+        tag.decompose()
+
+    _prune_arxiv_algorithm_line_layout_nodes(normalized)
+    text = _format_arxiv_latexml_code_text(normalized)
+    text = re.sub(r'\s+', ' ', text).strip()
+    if not text:
+        return None
+
+    indent = '    ' * indent_level
+    if line_no:
+        return f'{line_no}: {indent}{text}'
+    return f'{indent}{text}' if indent else text
+
+
+def _format_arxiv_complex_algorithm_listing(listing) -> Optional[str]:
+    listing_lines = list(listing.select('.ltx_listingline'))
+    if not listing_lines:
+        return None
+
+    widths = [
+        width
+        for line_node in listing_lines
+        for width in [_extract_arxiv_listing_line_minipage_width(line_node)]
+        if width is not None
+    ]
+    max_width = max(widths) if widths else None
+    unique_widths = sorted({round(width, 1) for width in widths}, reverse=True)
+    width_gaps = [
+        round(left - right, 1)
+        for left, right in zip(unique_widths, unique_widths[1:])
+        if left - right > 0.5
+    ]
+    significant_width_gaps = [
+        gap
+        for gap in width_gaps
+        if gap >= 3.0
+    ]
+    width_step = min(significant_width_gaps) if significant_width_gaps else 15.0
+
+    lines = [
+        formatted
+        for line_node in listing_lines
+        for formatted in [
+            _format_latexml_algorithm_code_line(
+                line_node,
+                max_width=max_width,
+                width_step=width_step,
+            )
+        ]
+        if formatted
+    ]
+    if not lines:
+        return None
+
+    return _format_arxiv_fenced_code('\n'.join(lines), language='text')
+
+
+def _append_arxiv_algorithm_blocks(node, blocks) -> None:
+    if isinstance(node, NavigableString):
+        return
+
+    classes = set(node.get('class') or [])
+    if 'ltx_listing' in classes:
+        if _is_complex_arxiv_algorithm_listing(node):
+            code_block = _format_arxiv_complex_algorithm_listing(node)
+            if code_block:
+                blocks.append(('code', code_block))
+            return
         lines = [
             formatted
-            for line in listing.select('.ltx_listingline')
+            for line in node.select('.ltx_listingline')
             for formatted in [_format_latexml_algorithm_line(line)]
             if formatted
         ]
-        if not lines:
+        if lines:
+            blocks.append(('steps', '\n'.join(lines)))
+        return
+
+    if node.name == 'figcaption':
+        return
+
+    if node.name == 'p':
+        text = _format_arxiv_latexml_node_text(node).strip()
+        if text:
+            blocks.append(('text', text))
+        return
+
+    child_blocks = [
+        child
+        for child in node.children
+        if not isinstance(child, NavigableString)
+        and (
+            child.name in {'div', 'p', 'section', 'figure'}
+            or 'ltx_listing' in (child.get('class') or [])
+        )
+    ]
+    if child_blocks:
+        for child in child_blocks:
+            _append_arxiv_algorithm_blocks(child, blocks)
+        return
+
+    text = _format_arxiv_latexml_node_text(node).strip()
+    if text:
+        blocks.append(('text', text))
+
+
+def _build_arxiv_algorithm_markdown_block(figure) -> Optional[str]:
+    caption = figure.find('figcaption', recursive=False)
+    if caption is None:
+        return None
+
+    raw_caption_text = caption.get_text(' ', strip=True)
+    if not raw_caption_text or not re.match(r'(?i)^algorithm\b', raw_caption_text):
+        return None
+    caption_text = _format_arxiv_latexml_node_text(caption).replace('**', '')
+    if not caption_text:
+        caption_text = raw_caption_text
+
+    blocks = []
+    for child in figure.find_all(recursive=False):
+        if child is caption:
+            continue
+        _append_arxiv_algorithm_blocks(child, blocks)
+
+    if not blocks:
+        return None
+
+    block = []
+    if caption_text:
+        block.append(f'**{caption_text}**')
+        block.append('')
+
+    for index, (_, content) in enumerate(blocks):
+        if index:
+            block.append('')
+        block.append(content)
+
+    return '\n'.join(block)
+
+
+def _replace_arxiv_algorithm_figures(root, register) -> None:
+    for figure in root.select('figure'):
+        if _build_arxiv_algorithm_markdown_block(figure) is not None:
+            continue
+        if figure.find('figcaption', recursive=False) is not None:
+            continue
+        if figure.find(class_='ltx_listing', recursive=False) is not None:
+            continue
+        if figure.find('img') is not None or figure.find('table') is not None:
             continue
 
-        if caption:
-            caption.decompose()
+        nested_figures = figure.find_all('figure')
+        if not nested_figures:
+            continue
 
-        block = []
-        if caption_text:
-            block.append(f'**{caption_text}**')
-            block.append('')
-        block.extend(lines)
-        replacement = '\n\n' + '\n'.join(block) + '\n\n'
-        listing.replace_with(NavigableString(register(replacement)))
+        nested_blocks = [
+            block
+            for nested in nested_figures
+            for block in [_build_arxiv_algorithm_markdown_block(nested)]
+            if block
+        ]
+        if not nested_blocks or len(nested_blocks) != len(nested_figures):
+            continue
+
+        replacement = '\n\n' + '\n\n'.join(nested_blocks) + '\n\n'
+        figure.replace_with(NavigableString(register(replacement)))
+
+    for figure in root.select('figure'):
+        block = _build_arxiv_algorithm_markdown_block(figure)
+        if block is None:
+            continue
+        replacement = '\n\n' + block + '\n\n'
+        figure.replace_with(NavigableString(register(replacement)))
 
 
 def _replace_arxiv_latexml_listings(root, register) -> None:
@@ -3856,6 +5087,99 @@ def _replace_arxiv_latexml_tables(root, register) -> None:
         figure.replace_with(NavigableString(register(table)))
 
 
+def _replace_arxiv_latexml_standalone_tabulars(root, register) -> None:
+    processed_containers: set[int] = set()
+    for tabular in root.select('.ltx_tabular'):
+        if tabular.find_parent(class_='ltx_tabular') is not None:
+            continue
+
+        figure = tabular.find_parent('figure')
+        if figure is not None and _has_arxiv_latexml_class(figure, 'ltx_table'):
+            continue
+
+        equation_table = tabular.find_parent('table')
+        if equation_table is not None and (
+            _has_arxiv_latexml_class(equation_table, 'ltx_equation')
+            or _has_arxiv_latexml_class(equation_table, 'ltx_equationgroup')
+        ):
+            continue
+
+        container = _find_arxiv_latexml_tabular_container(tabular)
+        if container is None or id(container) in processed_containers:
+            continue
+
+        block = _format_arxiv_latexml_standalone_tabular_block(
+            container,
+            tabular,
+        )
+        if block is None:
+            continue
+
+        processed_containers.add(id(container))
+        container.replace_with(NavigableString(register(block)))
+
+
+def _find_arxiv_latexml_tabular_container(tabular):
+    for ancestor in tabular.parents:
+        if isinstance(ancestor, NavigableString):
+            continue
+        if ancestor.name == 'figure' and _has_arxiv_latexml_class(
+            ancestor,
+            'ltx_table',
+        ):
+            return None
+        if ancestor.name == 'table' and (
+            _has_arxiv_latexml_class(ancestor, 'ltx_equation')
+            or _has_arxiv_latexml_class(ancestor, 'ltx_equationgroup')
+        ):
+            return None
+        if ancestor.name == 'p' and _has_arxiv_latexml_class(ancestor, 'ltx_p'):
+            return ancestor
+        if ancestor.name == 'div' and _has_arxiv_latexml_class(
+            ancestor,
+            'ltx_para',
+        ):
+            return ancestor
+    return None
+
+
+def _format_arxiv_latexml_standalone_tabular_block(
+    container,
+    tabular,
+) -> Optional[str]:
+    rows = _extract_arxiv_latexml_table_rows(tabular)
+    if len(rows) < 2:
+        return None
+
+    markdown = _format_arxiv_markdown_table(rows)
+    if not markdown:
+        return None
+
+    fragment = BeautifulSoup(str(container), 'html.parser')
+    clone = None
+    container_id = container.get('id')
+    if container_id:
+        clone = fragment.find(id=container_id)
+    if clone is None:
+        clone = fragment.find(container.name)
+    if clone is None:
+        return None
+
+    for nested in clone.select('.ltx_tabular'):
+        nested.decompose()
+    caption_text = _format_arxiv_latexml_node_text(clone)
+    caption_text = caption_text.replace('<br>', ' ')
+    caption_text = caption_text.replace('<br/>', ' ')
+    caption_text = caption_text.replace('&nbsp;', ' ')
+    caption_text = re.sub(r'\s+', ' ', caption_text).strip()
+
+    parts = []
+    if caption_text:
+        parts.extend([caption_text, ''])
+    parts.append(markdown)
+    return '\n\n' + '\n'.join(parts) + '\n\n'
+
+
 def _format_arxiv_latexml_table_figure(figure, tabular) -> Optional[str]:
     rows = _extract_arxiv_latexml_table_rows(tabular)
     if len(rows) < 2:
@@ -3887,8 +5211,15 @@ def _extract_arxiv_latexml_table_rows(tabular) -> list[list[str]]:
         for row in section.find_all(recursive=False):
             if _has_arxiv_latexml_class(row, 'ltx_tr'):
                 raw_rows.append(row)
-    if not raw_rows and _has_arxiv_latexml_class(tabular, 'ltx_tr'):
-        raw_rows = [tabular]
+    if not raw_rows:
+        if _has_arxiv_latexml_class(tabular, 'ltx_tr'):
+            raw_rows = [tabular]
+        else:
+            raw_rows = [
+                child
+                for child in tabular.find_all(recursive=False)
+                if _has_arxiv_latexml_class(child, 'ltx_tr')
+            ]
 
     active_rowspans: dict[int, int] = {}
     rows = []
@@ -3945,8 +5276,30 @@ def _extract_arxiv_latexml_table_rows(tabular) -> list[list[str]]:
     column_count = max((len(row) for row in rows), default=0)
     if column_count <= 1:
         return []
-    return [
+    rows = [
         row + [''] * (column_count - len(row))
+        for row in rows
+    ]
+    return _drop_empty_arxiv_table_columns(rows)
+
+
+def _drop_empty_arxiv_table_columns(rows: list[list[str]]) -> list[list[str]]:
+    if not rows:
+        return rows
+
+    width = max((len(row) for row in rows), default=0)
+    keep_indexes = [
+        index
+        for index in range(width)
+        if any(
+            index < len(row) and row[index].strip()
+            for row in rows
+        )
+    ]
+    if not keep_indexes:
+        return rows
+    return [
+        [row[index] for index in keep_indexes]
         for row in rows
     ]
 
@@ -3961,6 +5314,13 @@ def _format_arxiv_latexml_node_text(node) -> str:
 
 
 def _arxiv_latexml_span_count(node, class_prefix: str) -> int:
+    attr_name = (
+        'colspan' if class_prefix == 'ltx_colspan' else 'rowspan'
+    )
+    attr_value = node.get(attr_name)
+    if attr_value and str(attr_value).isdigit():
+        return max(1, int(attr_value))
+
     for class_name in node.get('class') or []:
         match = re.fullmatch(rf'{re.escape(class_prefix)}_(\d+)', class_name)
         if match:
@@ -4087,23 +5447,33 @@ def _format_arxiv_latexml_equation_table(table) -> Optional[str]:
     return f'\n\n{_format_arxiv_display_blocks(body)}{tag_text}\n\n'
 
 
-def _replace_arxiv_math_nodes(root) -> dict[str, str]:
-    replacements = {}
+def _replace_arxiv_math_nodes(
+    root,
+    *,
+    register=None,
+    include_algorithm_figures: bool = True,
+) -> dict[str, str]:
+    replacements = {} if register is None else None
 
-    def register(replacement: str) -> str:
+    def local_register(replacement: str) -> str:
+        assert replacements is not None
         placeholder = _math_placeholder(len(replacements))
         replacements[placeholder] = replacement
         return placeholder
 
-    _replace_arxiv_latexml_listings(root, register)
-    _replace_arxiv_algorithm_figures(root, register)
-    _replace_arxiv_latexml_tables(root, register)
+    register_fn = register or local_register
+
+    _replace_arxiv_latexml_listings(root, register_fn)
+    if include_algorithm_figures:
+        _replace_arxiv_algorithm_figures(root, register_fn)
+    _replace_arxiv_latexml_tables(root, register_fn)
+    _replace_arxiv_latexml_standalone_tabulars(root, register_fn)
 
     for table in root.select('table.ltx_equation, table.ltx_equationgroup'):
         replacement = _format_arxiv_latexml_equation_table(table)
         if replacement is None:
             continue
-        table.replace_with(NavigableString(register(replacement)))
+        table.replace_with(NavigableString(register_fn(replacement)))
 
     for math_node in root.select('math'):
         is_display = math_node.get('display') == 'block'
@@ -4121,9 +5491,9 @@ def _replace_arxiv_math_nodes(root) -> dict[str, str]:
                 tex,
                 prefer_math=is_table_math,
             )
-        math_node.replace_with(NavigableString(register(replacement)))
+        math_node.replace_with(NavigableString(register_fn(replacement)))
 
-    return replacements
+    return replacements or {}
 
 
 def _decode_image_data_url(src: str) -> tuple[bytes, str]:
@@ -4167,6 +5537,35 @@ def _image_content_type(content_type: str, ext: str) -> str:
     return 'application/octet-stream'
 
 
+async def _load_arxiv_image_bytes(
+    src: str,
+    *,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+    attempts: int = 3,
+) -> tuple[bytes, str]:
+    if src.startswith('data:'):
+        return _decode_image_data_url(src)
+
+    last_exc = None
+    for attempt in range(1, attempts + 1):
+        try:
+            response = await fetch_async(src, timeout=timeout)
+            content_type = response.headers.get('Content-Type', '')
+            if 'image/' not in content_type.lower():
+                raise ValueError(
+                    f'Unexpected image content type {content_type or "unknown"}'
+                )
+            return response.content, content_type
+        except Exception as exc:
+            last_exc = exc
+            if attempt >= attempts:
+                break
+            await asyncio.sleep(min(0.5 * attempt, 1.5))
+
+    assert last_exc is not None
+    raise last_exc
+
+
 async def _cache_arxiv_html_images(
     root,
     bucket_name: str,
@@ -4179,15 +5578,10 @@ async def _cache_arxiv_html_images(
             continue
 
         try:
-            if src.startswith('data:'):
-                data, content_type = _decode_image_data_url(src)
-            else:
-                response = await fetch_async(src, timeout=timeout)
-                content_type = response.headers.get('Content-Type', '')
-                if 'image/' not in content_type.lower():
-                    continue
-                data = response.content
-
+            data, content_type = await _load_arxiv_image_bytes(
+                src,
+                timeout=timeout,
+            )
             ext = _guess_image_extension(content_type, src)
             upload_type = _image_content_type(content_type, ext)
             image_hash = hashlib.sha256(data).hexdigest()
@@ -4203,7 +5597,77 @@ async def _cache_arxiv_html_images(
         except Exception as exc:
             logger.warning(
                 'arXiv HTML image cache failed src=%s error=%s',
+                _summarize_arxiv_image_src(src),
+                exc,
+            )
+
+    return image_count
+
+
+def _build_local_arxiv_image_filename(
+    src: str,
+    ext: str,
+    data: bytes,
+) -> str:
+    safe_ext = re.sub(r'[^A-Za-z0-9]+', '', ext).lower() or 'bin'
+    if src.startswith('data:'):
+        return f'{hashlib.sha256(data).hexdigest()[:16]}.{safe_ext}'
+
+    basename = os.path.basename(urlsplit(src).path).strip()
+    if len(basename) > 120:
+        return f'{hashlib.sha256(data).hexdigest()[:16]}.{safe_ext}'
+    if basename:
+        stem, original_ext = os.path.splitext(basename)
+        safe_stem = re.sub(r'[^A-Za-z0-9._-]+', '-', stem).strip('-._')
+        if safe_stem:
+            return f'{safe_stem}.{safe_ext}'
+        if original_ext:
+            return f'{hashlib.sha256(data).hexdigest()[:16]}.{safe_ext}'
+    return f'{hashlib.sha256(data).hexdigest()[:16]}.{safe_ext}'
+
+
+def _summarize_arxiv_image_src(src: str) -> str:
+    if src.startswith('data:'):
+        return f'data:{hashlib.sha256(src.encode("utf-8")).hexdigest()[:12]}'
+    return src
+
+
+async def _mirror_arxiv_html_images_locally(
+    root,
+    local_dir: Union[str, os.PathLike[str]],
+    *,
+    url_prefix: Optional[str] = None,
+    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+) -> int:
+    image_count = 0
+    os.makedirs(local_dir, exist_ok=True)
+
+    for img in root.find_all('img'):
+        src = img.get('src')
+        if not src:
+            continue
+
+        try:
+            data, content_type = await _load_arxiv_image_bytes(
                 src,
+                timeout=timeout,
+            )
+            ext = _guess_image_extension(content_type, src)
+            filename = _build_local_arxiv_image_filename(src, ext, data)
+            output_path = os.path.join(local_dir, filename)
+            if not os.path.exists(output_path):
+                with open(output_path, 'wb') as fh:
+                    fh.write(data)
+
+            if url_prefix:
+                img['src'] = f"{url_prefix.rstrip('/')}/{filename}"
+            else:
+                img['src'] = filename
+            image_count += 1
+        except Exception as exc:
+            logger.warning(
+                'arXiv HTML local image mirror failed src=%s error=%s',
+                _summarize_arxiv_image_src(src),
                 exc,
             )
 
@@ -4212,6 +5676,8 @@ async def _cache_arxiv_html_images(
 
 def _clean_markdown_text(markdown: str) -> str:
     markdown = LATEX_TABLE_COLOR_MARKDOWN_RE.sub('', markdown)
+    markdown = re.sub(r'(?m)^[ \t]*\\justify[ \t]*\n?', '', markdown)
+    markdown = _normalize_arxiv_publisher_metadata(markdown)
     markdown = _drop_empty_markdown_images(markdown)
     markdown = _clean_arxiv_fenced_code_math(markdown)
     markdown = _normalize_arxiv_list_markers(markdown)
@@ -4220,11 +5686,34 @@ def _clean_markdown_text(markdown: str) -> str:
     lines = _normalize_blank_header_tables(lines)
     lines = _demote_arxiv_table_inline_math(lines)
     lines = _normalize_arxiv_markdown_table_widths(lines)
+    lines = [
+        line for line in lines
+        if not re.fullmatch(r'[ \t]*\|\s*(?:\|\s*)+', line)
+    ]
     markdown = '\n'.join(lines)
+    markdown, fenced_code_blocks = _protect_markdown_fenced_code_blocks(
+        markdown,
+    )
+    markdown = _rewrite_markdown_inline_math(markdown)
     markdown = re.sub(r'(?<!\n)\$\$(?!\n)', '$ $', markdown)
+    markdown = re.sub(
+        r'(?<=[A-Za-z0-9\]\)])(?=\([A-Z][a-z][^)\n]{0,80}\))',
+        ' ',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?<=[^\s$])\s{2,}(?=\([A-Za-z0-9])',
+        ' ',
+        markdown,
+    )
     superscript_chars = (
         '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾'
-        'ᵃᵇᶜᵈᵉʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛˣᵝᵞᵟᶿ'
+        'ᵃᵇᶜᵈᵉʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛˣᵝᵞᵟᶿ∗†‡°'
+    )
+    markdown = re.sub(
+        rf'\n(?=[{superscript_chars},.]+\n)',
+        '',
+        markdown,
     )
     markdown = re.sub(
         rf'(?m)^([{superscript_chars},.]+)\n(?=[A-Za-z])',
@@ -4238,8 +5727,107 @@ def _clean_markdown_text(markdown: str) -> str:
     )
     markdown = _demote_dense_inline_math(markdown)
     markdown = _demote_dense_display_math(markdown)
+    markdown = _restore_markdown_fenced_code_blocks(
+        markdown,
+        fenced_code_blocks,
+    )
     markdown = re.sub(r'\n{4,}', '\n\n\n', markdown)
     return markdown.strip()
+
+
+def _protect_markdown_fenced_code_blocks(
+    markdown: str,
+) -> tuple[str, dict[str, str]]:
+    protected_blocks = {}
+
+    def protect(match: re.Match[str]) -> str:
+        key = f'ARXIVFENCEDCODEPLACEHOLDER{len(protected_blocks):06d}'
+        protected_blocks[key] = match.group(0)
+        return key
+
+    markdown = re.sub(
+        r'(?ms)^`{3,}[^\n]*\n.*?^`{3,}\s*$',
+        protect,
+        markdown,
+    )
+    return markdown, protected_blocks
+
+
+def _restore_markdown_fenced_code_blocks(
+    markdown: str,
+    protected_blocks: dict[str, str],
+) -> str:
+    for key, block in protected_blocks.items():
+        markdown = markdown.replace(key, block)
+    return markdown
+
+
+def _rewrite_markdown_inline_math(markdown: str) -> str:
+    protected_blocks: dict[str, str] = {}
+
+    def protect(match: re.Match[str]) -> str:
+        placeholder = (
+            f'ARXIVMARKDOWNPROTECTED{len(protected_blocks):06d}'
+        )
+        protected_blocks[placeholder] = match.group(0)
+        return placeholder
+
+    markdown = re.sub(
+        r'(?ms)^`{3,}[^\n]*\n.*?^`{3,}\s*$',
+        protect,
+        markdown,
+    )
+    markdown = re.sub(r'\$\$\n?[\s\S]*?\n?\$\$', protect, markdown)
+    markdown = re.sub(r'(?P<fence>`+)([^\n]*?)(?P=fence)', protect, markdown)
+
+    def replace_inline(match: re.Match[str]) -> str:
+        tex = _normalize_arxiv_math_tex(
+            match.group(1).strip(),
+            display=False,
+        )
+        formatted = _format_arxiv_inline_math(tex)
+        if (
+            not formatted
+            or (
+                formatted.startswith('$')
+                and formatted.endswith('$')
+            )
+        ):
+            return match.group(0)
+        if (
+            match.end() < len(match.string)
+            and match.string[match.end()] == '$'
+            and not formatted.endswith(' ')
+        ):
+            formatted = f'{formatted} '
+        return formatted
+
+    markdown = re.sub(
+        r'(?<!\\)\$([^$\n]+?)(?<!\\)\$',
+        replace_inline,
+        markdown,
+    )
+
+    for placeholder, block in protected_blocks.items():
+        markdown = markdown.replace(placeholder, block)
+
+    return markdown
+
+
+def _normalize_arxiv_publisher_metadata(markdown: str) -> str:
+    markdown = re.sub(r'(?m)^[ \t]*\\msc[ \t]*$', '###### MSC:', markdown)
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\(?:VOLUME|NUMBER|YEAR)\d+[ \t]*\n?',
+        '',
+        markdown,
+    )
+    markdown = re.sub(
+        r'(?m)^[ \t]*\\DOI(https?://\S+)[ \t]*$',
+        r'[DOI](\1)',
+        markdown,
+    )
+    markdown = re.sub(r'(?m)^[ \t]*\{paper\}[ \t]*\n?', '', markdown)
+    return markdown
 
 
 def _normalize_arxiv_list_markers(markdown: str) -> str:
@@ -4294,6 +5882,14 @@ def _drop_empty_markdown_images(markdown: str) -> str:
     return re.sub(r'(?m)^[ \t]*!\[[^\]\n]*\]\(\)[ \t]*\n?', '', markdown)
 
 
+def _normalize_markdown_image_alts(markdown: str) -> str:
+    return re.sub(
+        r'!\[\[([^\]\n]+)\]\]\(([^)\n]+)\)',
+        r'![\1](\2)',
+        markdown,
+    )
+
+
 def _demote_dense_inline_math(markdown: str) -> str:
     inline_matches = list(re.finditer(r'(?<!\\)\$([^$\n]+?)(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
@@ -4341,13 +5937,38 @@ def _demote_dense_display_math(markdown: str) -> str:
         tex = match.group(1).strip()
         if _should_preserve_arxiv_display_math(tex):
             return match.group(0)
+        structured_markers = (
+            r'\begin',
+            r'\left',
+            r'\right',
+            r'\frac',
+            r'\sqrt',
+            r'\sum',
+            r'\prod',
+            r'\int',
+            r'\lim',
+            r'\mathbf',
+            r'\mathbb',
+            r'\mathcal',
+            r'\mathrm',
+            r'\operatorname',
+            r'\overline',
+            r'\widehat',
+            r'\widetilde',
+            r'\\',
+            '&',
+        )
+        if (
+            len(tex) > 80
+            or any(marker in tex for marker in structured_markers)
+            or tex.count('_') + tex.count('^') > 2
+        ):
+            return match.group(0)
         plain = _plain_text_simple_arxiv_math(
             tex,
             allow_large_operators=True,
             max_length=900,
         )
-        if plain is None:
-            plain = _plain_text_loose_arxiv_math(tex)
         if plain is None:
             return match.group(0)
         renderer_count -= 1
@@ -4386,15 +6007,41 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         value,
     )
     value = re.sub(r'\\sqrt\{([^{}]+)\}', r'√\1', value)
-    value = re.sub(r'\\(?:text|textsf|textnormal|mathrm)\{([^{}]+)\}', r'\1', value)
-    value = re.sub(r'\\(?:mathbf|mathbb|mathcal|mathsf)\{([^{}]+)\}', r'\1', value)
-    value = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r'\1', value)
+    value = re.sub(
+        r'\\(?:text|textbf|textsf|textnormal|mathrm|mathbbm)\{([^{}]+)\}',
+        r' \1 ',
+        value,
+    )
+    value = re.sub(
+        r'\\(?:mathbf|mathbb|mathcal|mathsf)\{([^{}]+)\}',
+        r' \1 ',
+        value,
+    )
+    value = re.sub(r'\\operatorname\*?\{([^{}]+)\}', r' \1 ', value)
 
     replacements = {
+        r'\mathbf': '',
+        r'\mathbb': '',
+        r'\mathbbm': '',
+        r'\mathcal': '',
+        r'\mathsf': '',
+        r'\rm': '',
+        r'\mathrm': '',
+        r'\textbf': '',
+        r'\operatorname': '',
+        r'\hat': '',
+        r'\bar': '',
+        r'\tilde': '',
+        r'\widetilde': '',
+        r'\underline': '',
+        r'\bm': '',
+        r'\bf': '',
+        r'\cal': '',
         r'\alpha': 'α',
         r'\beta': 'β',
         r'\gamma': 'γ',
         r'\delta': 'δ',
+        r'\Delta': 'Δ',
         r'\epsilon': 'ε',
         r'\varepsilon': 'ε',
         r'\kappa': 'κ',
@@ -4411,6 +6058,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\chi': 'χ',
         r'\omega': 'ω',
         r'\infty': '∞',
+        r'\emptyset': '∅',
         r'\in': '∈',
         r'\neq': '≠',
         r'\ne': '≠',
@@ -4421,6 +6069,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\lt': '<',
         r'\gt': '>',
         r'\subseteq': '⊆',
+        r'\backslash': '∖',
         r'\setminus': '∖',
         r'\cup': '∪',
         r'\cap': '∩',
@@ -4431,13 +6080,21 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\rightarrow': '→',
         r'\leftarrow': '←',
         r'\Rightarrow': '⇒',
+        r'\left': '',
+        r'\right': '',
+        r'\triangleright': '▷',
+        r'\prime': '′',
         r'\sum': 'Σ',
         r'\prod': 'Π',
         r'\int': '∫',
         r'\lim': 'lim',
+        r'\max': 'max',
+        r'\min': 'min',
         r'\exp': 'exp',
         r'\ln': 'ln',
         r'\log': 'log',
+        r'\dots': '…',
+        r'\ldots': '…',
         r'\langle': '⟨',
         r'\rangle': '⟩',
         r'\lbrace': '{',
@@ -4450,6 +6107,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\NN': 'ℕ',
         r'\QQ': 'ℚ',
         r'\RR': 'ℝ',
+        r'\SS': '𝕊',
         r'\ZZ': 'ℤ',
         r'\wzmZZ': 'ℤₘ₀',
         r'\maxid': 'maxid',
@@ -4457,13 +6115,14 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\princfilter': 'princfilter',
         r'\quad': ' ',
         r'\qquad': ' ',
+        r'\enspace': ' ',
         r'\,': ' ',
         r'\;': ' ',
         r'\:': ' ',
         r'\!': '',
+        r'\overline': '',
     }
-    for command in sorted(replacements, key=len, reverse=True):
-        value = value.replace(command, replacements[command])
+    value = _replace_arxiv_tex_commands(value, replacements)
 
     value = re.sub(r'\\[A-Za-z]+\*?', '', value)
     value = value.replace('\\', '')
@@ -4563,7 +6222,12 @@ def _split_arxiv_markdown_table_row(line: str) -> Optional[list[str]]:
             current.append(body[index])
             index += 1
             continue
-        if body[index] == '|' and not in_code_math and not in_inline_math:
+        if (
+            body[index] == '|'
+            and not in_code_math
+            and not in_inline_math
+            and not _is_escaped_markdown_char(body, index)
+        ):
             cells.append(''.join(current))
             current = []
         else:
@@ -4747,8 +6411,14 @@ def _normalize_arxiv_markdown_table_block_widths(
 
 
 def _format_arxiv_table_math_cell(match: re.Match[str]) -> str:
-    tex = match.group(1).strip()
+    tex = _normalize_arxiv_math_tex(
+        match.group(1).strip(),
+        display=False,
+    )
     tex = re.sub(r'^\\displaystyle\s*', '', tex)
+    # Table escaping turns literal math pipes into \|; true TeX \| has already
+    # been normalized to \Vert before this markdown cleanup pass.
+    tex = tex.replace(r'\|', '|')
     plain = _plain_text_simple_arxiv_math(
         tex,
         allow_large_operators=True,
@@ -4809,16 +6479,33 @@ async def pack_arxiv_html_markdown(
     *,
     document_id: Optional[str] = None,
     cache: bool = True,
+    local_image_dir: Optional[Union[str, os.PathLike[str]]] = None,
+    local_image_prefix: Optional[str] = None,
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> tuple[str, Optional[str]]:
     """Clean arXiv HTML, upload embedded images, and cache Markdown."""
     soup = BeautifulSoup(html, 'html.parser')
     base_url = _resolve_arxiv_html_base_url(soup, source_url)
     root = _select_arxiv_html_root(soup)
+    math_replacements = {}
+
+    def register_math_replacement(replacement: str) -> str:
+        placeholder = _math_placeholder(len(math_replacements))
+        math_replacements[placeholder] = replacement
+        return placeholder
+
+    _replace_arxiv_algorithm_figures(root, register_math_replacement)
     _clean_arxiv_html_root(root)
     _absolute_arxiv_html_links(root, base_url)
+    _normalize_arxiv_image_alt_texts(root)
     _replace_arxiv_inline_svg_figures(root)
-    math_replacements = _replace_arxiv_math_nodes(root)
+    _bind_arxiv_figure_image_alts(root)
+    _bind_arxiv_adjacent_caption_image_alts(root)
+    _replace_arxiv_math_nodes(
+        root,
+        register=register_math_replacement,
+        include_algorithm_figures=False,
+    )
 
     bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
     if cache:
@@ -4827,6 +6514,13 @@ async def pack_arxiv_html_markdown(
                 'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
             )
         await _cache_arxiv_html_images(root, bucket_name, timeout=timeout)
+    elif local_image_dir:
+        await _mirror_arxiv_html_images_locally(
+            root,
+            local_image_dir,
+            url_prefix=local_image_prefix,
+            timeout=timeout,
+        )
 
     markdown = html_to_markdown(
         str(root),
@@ -4839,6 +6533,7 @@ async def pack_arxiv_html_markdown(
     markdown = LATEX_RAISEBOX_RE.sub(r'\1', markdown)
     markdown = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', markdown)
     markdown = _clean_markdown_text(markdown)
+    markdown = _normalize_markdown_image_alts(markdown)
 
     if cache and document_id:
         doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
@@ -4865,6 +6560,8 @@ async def html_and_pack_arxiv_markdown(
     *,
     document_id: Optional[str] = None,
     cache: bool = True,
+    local_image_dir: Optional[Union[str, os.PathLike[str]]] = None,
+    local_image_prefix: Optional[str] = None,
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> tuple[str, Optional[str]]:
     """Fetch official arXiv HTML and pack it like the PDF OCR path."""
@@ -4880,6 +6577,8 @@ async def html_and_pack_arxiv_markdown(
         source_url,
         document_id=document_id or f'arxiv:id:{base_id}',
         cache=cache,
+        local_image_dir=local_image_dir,
+        local_image_prefix=local_image_prefix,
         timeout=timeout,
     )
 
