@@ -3006,16 +3006,33 @@ def _split_arxiv_aligned_display_math(tex: str) -> Optional[list[str]]:
         return None
 
     rows = [
-        _plain_arxiv_aligned_display_row(row)
+        _normalized_arxiv_aligned_display_row(row)
         for row in re.split(r'\\\\\s*', match.group(1))
     ]
     rows = [row for row in rows if row]
-    return rows or [tex.strip()]
+    if not rows:
+        return [tex.strip()]
+    if len(rows) == 1:
+        return [_plain_arxiv_aligned_display_row(rows[0])]
+
+    blocks: list[str] = []
+    chunk: list[str] = []
+    chunk_len = 0
+    for row in rows:
+        row_len = len(row)
+        if chunk and (len(chunk) >= 6 or chunk_len + row_len > 2200):
+            blocks.append(_format_arxiv_aligned_display_chunk(chunk))
+            chunk = []
+            chunk_len = 0
+        chunk.append(row)
+        chunk_len += row_len
+    if chunk:
+        blocks.append(_format_arxiv_aligned_display_chunk(chunk))
+    return blocks
 
 
-def _plain_arxiv_aligned_display_row(row: str) -> str:
+def _normalized_arxiv_aligned_display_row(row: str) -> str:
     row = _normalize_arxiv_aligned_row(row.strip())
-    row = row.replace('&', ' ')
     row = re.sub(r'\s+', ' ', row).strip()
     if not row:
         return ''
@@ -3026,7 +3043,24 @@ def _plain_arxiv_aligned_display_row(row: str) -> str:
     if re.fullmatch(rf'\{{\}}\s*(?:{relation})?', row):
         return ''
     if re.match(rf'^(?:{relation}|[+\-])', row):
-        return f'{{}} {row}'
+        row = f'{{}} {row}'
+    return row
+
+
+def _format_arxiv_aligned_display_chunk(rows: list[str]) -> str:
+    return (
+        r'\begin{aligned}'
+        + '\n'
+        + '\\\\\n'.join(rows)
+        + '\n'
+        + r'\end{aligned}'
+    )
+
+
+def _plain_arxiv_aligned_display_row(row: str) -> str:
+    row = _normalized_arxiv_aligned_display_row(row)
+    row = row.replace('&', ' ')
+    row = re.sub(r'\s+', ' ', row).strip()
     return row
 
 
