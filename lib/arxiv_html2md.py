@@ -4435,8 +4435,8 @@ def _demote_dense_inline_math(markdown: str) -> str:
     inline_matches = list(re.finditer(r'(?<!\\)\$([^$\n]+?)(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = len(inline_matches) + display_count
-    renderer_target = 450
-    if renderer_count <= 700:
+    renderer_target = 130
+    if renderer_count <= 140:
         return markdown
 
     def replace_inline(match: re.Match[str]) -> str:
