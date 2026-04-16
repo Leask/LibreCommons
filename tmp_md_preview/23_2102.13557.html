@@ -1,0 +1,3146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>23_2102.13557</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+thmCtlma
+
+# A local characterization for the Cuntz semigroup of AI-algebras
+
+Eduard Vilalta
+E. Vilalta, Departament de Matemàtiques,
+Universitat Autònoma de Barcelona,
+08193 Bellaterra, Barcelona, Spain
+[evilalta@mat.uab.cat](mailto:evilalta@mat.uab.cat)
+
+###### Abstract.
+
+We give a local characterization for the Cuntz semigroup of AI-algebras building upon Shen’s characterization of dimension groups. Using this result, we provide an abstract characterization for the Cuntz semigroup of AI-algebras.
+
+###### Key words and phrases:
+
+C∗-algebras, Cuntz semigroups, AI-algebras
+
+###### 2010 Mathematics Subject Classification:
+
+Primary
+46L05, 46L85, 06F05. Secondary
+06A06,
+46L80,
+19K99.
+
+The author was partially supported by MINECO (grant No. PRE2018-083419 and No. MTM2017-83487-P), and by the Comissionat per Universitats i Recerca de la Generalitat de Catalunya (grant No. 2017SGR01725).
+
+## 1. Introduction
+
+The Cuntz semigroup of a C∗-algebra A, denoted by Cu(A), is a powerful invariant introduced by Cuntz in [[Cun78](#bib.bibx10)] that generalizes the construction of the Murray-von Neumann semigroup of projections. In fact, for the class of simple, nuclear Z-stable C∗-algebras, the Cuntz semigroup functor is, suitably interpreted, equivalent to the Elliott invariant (see [[ADPS14](#bib.bibx1)]).
+
+There are a number of regularity properties formulated for Cuntz semigroups that appear in the classification program of simple C∗-algebras. Among them, almost unperforation stands out, as it appeared in Toms’ example [[Tom08](#bib.bibx27)] to distinguish two simple C∗-algebras that otherwise agreed on their Elliott invariant and many reasonable extensions of it. It also features prominently in the Toms-Winter conjecture (see [[Win12](#bib.bibx30)], [[Rør04](#bib.bibx21)], [[CET+19](#bib.bibx6)], [[KR14](#bib.bibx15)], [[Sat12](#bib.bibx23)] and [[TWW15](#bib.bibx28)]). Recently, new structural properties for the Cuntz semigroup of C∗-algebras of stable rank one have been uncovered, which lead to the solution of three open problems for this class [[APRT21](#bib.bibx2)].
+
+In [[CEI08](#bib.bibx9)], some of the properties of Cu(A) were abstracted into a category of semigroups, termed Cu, in order to reflect its continuous nature; see [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras") below. One of the relevant notions while studying the objects in Cu, often called Cu-semigroups, is that of compact containment, in symbols ≪, which is the analogue of the compact containment relation in the lattice of open sets of a compact topological space (see, for example, [[GHK+03](#bib.bibx13), Proposition I-1.22.1]). Projections in a C∗-algebra are the natural examples (and in relevant cases the only examples) of compact elements, that is, elements that are ≪-below themselves. For a C∗-algebra A of stable rank one, Cu(A) further satisfies a weaker form of cancellation, as proved in [[RW10](#bib.bibx22), Theorem 4.3]; see [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+The Cuntz semigroup of a C∗-algebra is not usually algebraically ordered (it is, for example, in the finite-dimensional situation). However, an appropriate substitute for this property was proved in [[RW10](#bib.bibx22)], and has been termed since axiom (O5) (see also [[Rob13](#bib.bibx18), Proposition 5.1.1]).
+
+The Cuntz semigroup has also been succesfully used in the classification of certain non-simple C∗-algebras. Namely, Robert used it in [[Rob12](#bib.bibx17)] to classify, up to approximate unitary equivalence, \*-homomorphisms from a limit of one-dimensional NCCW complexes to a C∗-algebra of stable rank one. He subsequently obtained a classification of 1-dimensional NCCW complexes with trivial K₁-group using their Cuntz semigroup.
+
+In [[CE08](#bib.bibx7)], Ciuperca and Elliott established a one-to-one correspondence between the so-called Thomsen semigroup and the Cuntz semigroup, which as a consequence yielded a classification of all separable AI-algebras by means of their Cuntz semigroup; see also [[Tho92](#bib.bibx26)].
+
+We focus in this paper on (separable) AI-algebras, and more concretely on the range problem for the Cuntz semigroup for this class, that is, to determine a natural set of properties that a Cu-semigroup S must satisfy in order to be isomorphic to Cu(A) for such a C∗-algebra A. In order to ease the notation, we will say that a C∗-algebra is an AI-algebra if it is \*-isomorphic to an inductive limit of the form $\lim_{n}C[0,1]\otimes F_{n}$ with Fₙ finite dimensional for every n.
+
+Our line of attack consists of adapting the strategy used to obtain a local characterization of dimension groups due to Shen [[She79](#bib.bibx25), Theorem 3.1], which was then utilized in the Effros-Handelman-Shen theorem [[EHS80](#bib.bibx12), Theorem 2.2]. More explicitly, recall that as a combination of these two results one obtains that a countable unperforated ordered (abelian) group G is order isomorphic to the ordered K₀-group of an AF-algebra if and only if, for every order homomorphism φ:ℤʳ → G and element $\alpha\in\ker(\varphi)$, there exist order homomorphisms θ,ϕ such that the diagram
+
+
+$$
+\textstyle{\mathbb{Z}^{r} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\theta}\quad \textstyle{G}\quad \textstyle{\mathbb{Z}^{s} }\quad \scriptstyle{\phi}
+$$
+
+
+commutes and $\alpha\in\ker(\theta)$.
+
+Following the structure of the proof of the abovementioned result (but with additional care), we give a local characterization for the Cuntz semigroup of AI-algebras; see Theorem [C](#theoremintro3 "Theorem C (4.3, 4.3). ‣ 1. Introduction ‣ A local characterization for the Cuntz semigroup of AI-algebras") below. We briefly discuss some of the details:
+
+There are two key ingredients that lead to the proof of our main result. The first one is a suitable analogue for Cu-semigroups of the well known fact that every element of a group is the image of 1∈ℤ through a group homomorphism.
+
+###### Theorem A (cf [3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras")).
+
+Let S be a Cu-semigroup satisfying (O5) and weak cancellation, and let Lsc([0,1],ℕ̅) be the Cu-semigroup of lower-semicontinuous functions [0,1]→ℕ̅. Then, given an element s and a compact element p in S such that s≤p, there exists a Cu-morphism Lsc([0,1],ℕ̅)→ S mapping χ_[(0,1]] to s and 1 to p.
+
+Given a Cu-semigroup S, in [Section 4](#S4 "4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we study Cauchy sequences (φᵢ)ᵢ of Cu-morphisms, where φᵢ :Lsc([0,1],ℕ̅)→ S for each i, with respect to the distance introduced in [[CE08](#bib.bibx7)] (see also [[CES11](#bib.bibx8)] and [[RS10](#bib.bibx19)]). We show that, under certain conditions, such sequences have a unique limit.
+
+###### Theorem B (cf [4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")).
+
+Let S be a weakly cancellative Cu-semigroup satisfying (O5), and consider a sequence of Cu-morphisms φᵢ :Lsc([0,1],ℕ̅)→ S such that d(φᵢ,φᵢ₊₁)&lt;εᵢ with (εᵢ)ᵢ strictly decreasing and Σᵢ₌₁^∞ εᵢ&lt;∞. Also, assume that φᵢ(1)=φᵢ₊₁(1) for each i.
+
+Then, there exists a unique Cu-morphism φ:Lsc([0,1],ℕ̅)→ S with d(φ,φᵢ)→ 0 and φ(1)=φᵢ(1) for every i.
+
+Since countably generated Cu-semigroups are generally far bigger than countably generated groups (the former being usually uncountable and the latter being always countable), one cannot hope to obtain an exact analogue of Shen’s theorem [[She79](#bib.bibx25), Theorem 3.1] with a commutative diagram. Instead, what one does get is an approximate version of it.
+
+###### Theorem C ([4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), [4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")).
+
+Let S be a countably based Cu-semigroup satisfying weak cancellation and (O5) where every compactly bounded element is bounded by a compact. Then, S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if for every Cu-morphism φ:Lsc([0,1],ℕ̅)ʳ → S, every ε&gt;0 and every triple x,x′,y in Lsc([0,1],ℕ̅)ʳ such that x≪x′ with φ(x′)≪φ(y), there exist Cu-morphisms θ,ϕ such that the diagram
+
+
+$$
+\textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\theta}\quad \textstyle{S}\quad \textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{s} }\quad \scriptstyle{\phi}
+$$
+
+
+satisfies:
+
+1. d(ϕθ,φ)&lt;ε.
+2. θ(x)≪θ(y).
+3. φ(1ⱼ)=ϕθ(1ⱼ) for every 1≤j≤r.
+
+Finally, in [Section 5](#S5 "5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we introduce *property I* (see [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")) and provide, using a discrete version of Theorem [C](#theoremintro3 "Theorem C (4.3, 4.3). ‣ 1. Introduction ‣ A local characterization for the Cuntz semigroup of AI-algebras") (see [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")), an abstract characterization for the Cuntz semigroup of AI-algebras.
+
+###### Theorem D ([5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")).
+
+Let S be a Cu-semigroup. Then, S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if S is countably based, compactly bounded and it satisfies (O5), (O6), weak cancellation, and property I.
+
+Acknowledgments. This paper constitutes a part of the Ph.D. dissertation of the author. He is grateful to his advisor Francesc Perera for his guidance and many fruitful discussions on the subject.
+
+## 2. Preliminaries
+
+Let S be a positively ordered monoid and let x,y be elements in S. Recall that we write x≪y, and say that x is *compactly contained in* (or *way-below*) y, if for every increasing sequence (zₙ)ₙ whose supremum exists and is such that y≤sup zₙ, we have x≤zₙ for some n∈ℕ.
+
+###### \thepgrCt.
+
+As defined in [[CEI08](#bib.bibx9)], a *Cu-semigroup* S is a positively ordered monoid that satisfies the following properties:
+
+- Every increasing sequence in S has a supremum.
+- Every element in S can be written as the supremum of an ≪-increasing sequence.
+- For every x′≪x and y′≪y, we have x′+y′≪x+y.
+- For every pair of increasing sequences (xₙ)ₙ and (yₙ)ₙ we have supₙ xₙ+supₙ yₙ=supₙ(xₙ+yₙ)ₙ.
+
+The category Cu is defined as the subcategory of positively ordered monoids whose objects are Cu-semigroups and whose morphisms are positively ordered monoid morphisms preserving the way-below relation and suprema of increasing sequences. The morphisms in Cu are usually referred to as *Cu-morphisms*.
+
+###### \thepgrCt.
+
+It was proven in [[CEI08](#bib.bibx9)] that there exists a functor between the category of C∗-algebras and Cu. We briefly recall the construction here:
+
+Given two positive elements a,b in a C∗-algebra A, we say that a is *Cuntz subequivalent* to b, denoted by $a\precsim b$, if there exists a sequence (rₙ)ₙ in A such that a=lim rₙ brₙ∗. The elements a,b are said to be *Cuntz equivalent* if $a\precsim b$ and $b\precsim a$.
+
+The *Cuntz semigroup* of A, denoted by Cu(A), is defined as the quotient $(A\otimes\mathcal{K})_{+}/\sim$. Writting the class of a positive element a by [a], the Cuntz semigroup of A becomes a Cu-semigroup when endowed with the order induced by $\precsim$ and the addition induced by [a]+[b]=[a, 0; 0, b].
+
+Given a \*-homomorphism φ: A→ B, let φ also denote the amplification $\varphi\colon A\otimes\mathcal{K}\to B\otimes\mathcal{K}$. Then, φ induces a Cu-morphism between Cu(A) and Cu(B), denoted by Cu(φ), by sending an element [a]∈Cu(A) to [φ(a)].
+
+By [[APT18](#bib.bibx4), Corollary 3.2.9], the category Cu has inductive limits and the functor Cu: C∗ →Cu is continuous.
+
+###### \thepgrCt.
+
+The Cuntz semigroup of a C∗-algebra always satisfies the following additional properties (see [[APT18](#bib.bibx4), Proposition 4.6] and [[Rob13](#bib.bibx18), Proposition 5.1.1] respectively):
+
+1. Given x+y≤z, x′≪x and y′≪y, there exists c such that x′+c≤z≤x+c and y′≪c.
+2. Given x′≪x≤y+z there exist elements v≤x,y and w≤x,z such that x′≤v+w.
+
+A Cu-semigroup is said to be *countably based* if it contains a countable sup-dense subset, that is to say a countable subset such that each element in the semigroup can be written as the supremum of an increasing sequence of elements in the subset. Every separable C∗-algebra has a countably based Cuntz semigroup; see, for example, [[APS11](#bib.bibx3)].
+
+Also recall that a Cu-semigroup is *weakly cancellative*  if x≪y whenever x+z≪y+z. It was proven in [[RW10](#bib.bibx22), Theorem 4.3] that stable rank one C∗-algebras have weakly cancellative Cuntz semigroups.
+
+###### \thepgrCt.
+
+We say that a C∗-algebra is an AI-algebra if it is \*-isomorphic to an inductive limit of the form $\lim_{n}C[0,1]\otimes F_{n}$ with Fₙ finite dimensional for every n∈ℕ.
+
+AI-algebras were classified in [[CE08](#bib.bibx7)] using the Cuntz semigroup. In fact, following the proof of [[RLL00](#bib.bibx20), Proposition 7.2.8] and using the result from [[CE08](#bib.bibx7)] one can also prove the next theorem, where recall that Cu(C[0,1]) is Cu-isomorphic to Lsc([0,1],ℕ̅), the Cu-semigroup of lower-semicontinuous functions [0,1]→ℕ̅ (see, for example, [[APS11](#bib.bibx3), Theorem 3.4]).
+
+###### Theorem \thethmCt.
+
+The Cuntz semigroup of an AI-algebra is Cu-isomorphic to the inductive limit of a system of the form (Lsc([0,1],ℕ̅)ᵏᵢ,φᵢ). Conversely, for every inductive system (Lsc([0,1],ℕ̅)ᵏᵢ,φᵢ) there exists an AI-algebra such that its Cuntz semigroup is Cu-isomorphic to the limit of the system.
+
+It is readily checked that finite sums of elements of the form
+
+
+$$
+\chi_{(t,1]},\quad\chi_{(s,t)},\quad\chi_{[0,t)},\,\,\,\text{and}\,\,\,1
+$$
+
+
+are a basis for Lsc([0,1],ℕ̅).
+
+###### Definition \thedfnCt.
+
+An element in Lsc([0,1],ℕ̅) will be called a *basic indicator function* if it is of the form χ_[(t,1]], χ₍ₛ,ₜ₎, χ_[[0,t)] or 1 for some s,t.
+
+Also, we will say that an element f∈Lsc([0,1],ℕ̅) is *basic* if it is the finite sum of basic indicator functions.
+
+Given any M∈ℕ, we say that an element in Lsc([0,1],ℕ̅)^M is a *basic indicator function* (resp. *basic element*) if each of its components is a basic indicator function (resp. basic element).
+
+###### Remark \thermkCt.
+
+Let F be the free abelian semigroup generated by the basic indicator functions (as symbols) on Lsc([0,1],ℕ̅). Given two elements g,h∈ F, we write g∼₀ h if and only if there exist f∈ F and two open intervals U,V such that g=f+χ_U+χ_V and h=f+χ_U∪ V+χ_U∩ V. We write f∼ g if f=g, f∼₀ g or if g∼₀ f.
+
+Let ≃ be the transitive relation induced by ∼. Then, the quotient F/≃ is isomorphic to the monoid of basic elements in Lsc([0,1],ℕ̅), since for any f,g∈Lsc([0,1],ℕ̅) we have f+g=f∨ g+f∧ g. Indeed, this is related to distributive lattice ordered semigroups, as defined in [[Vil21](#bib.bibx29), Definition 4.1], and is generally true in Lsc(X,ℕ̅).
+
+###### Notation \thentnCt.
+
+Given ε&gt;0 and 0≤a&lt;b≤1, we define the ε-retraction of the intervals (a,b), (a,1] and [0,b) as
+
+
+(a+ε,b-ε), (a+ε,1], and [0,b-ε)
+
+
+respectively.
+
+Given an interval U, we denote by R_ε(U) its ε-retraction. Also, given a finite disjoint union of intervals, we define its ε-retraction to be the finite disjoint union of the ε-retractions of the intervals.
+
+Given a basic indicator function χ_U, we define R_ε(χ_U)=χ_R_ε(U).
+Whenever we do not need to specify ε, we will simply write R(χ_U). Also, if ε&gt;0 is such that R_ε(U)=∅, it will be understood that R_ε(χ_U)=0.
+
+## 3. Lifting morphisms
+
+Given a group G and an element g∈ G, there always exists a group morphism ℤ→ G mapping 1 to g. Even though this is trivial, it is a key feature in both Shen’s and Effros-Handelman-Shen’s theorems (see [[She79](#bib.bibx25)] and [[EHS80](#bib.bibx12)] respectively).
+
+In this section, we study an analogue of such a property in the category Cu. Namely, given a Cu-semigroup S and an element s∈ S, we wish to prove that, under the right assumptions, there exists a Cu-morphism Lsc([0,1],ℕ̅)→ S mapping χ_[(0,1]] to s. In fact, we will prove more:
+
+###### Theorem \thethmCt.
+
+Let S be a weakly cancellative Cu-semigroup satisfying (O5). Then, given a finite ≪-increasing sequence s₁≪⋯≪sₙ and a compact element p such that sₙ≤p, there exists a Cu-morphism ϕ:Lsc([0,1],ℕ̅)→ S such that ϕ(χ_[(n-k/n,1]])=sₖ and ϕ(1)=p.
+
+Recall that in a locally small category an object G is called a *generator* if for every pair of morphisms g,f: X→ Y there exists a morphism h: G→ X such that $g\circ h\neq f\circ h$.
+
+The proof of [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") will rely on the fact that the sub-Cu-semigroup of Lsc([0,1],ℕ̅) defined as G={f∈Lsc([0,1],ℕ̅)| f(0)=0,f increasing} is a generator for the category Cu (see [[Sch18](#bib.bibx24), Section 5.2]). In particular, [[APT20](#bib.bibx5), Proposition 2.10] and [[Sch18](#bib.bibx24), Lemma 5.16] imply that, given any Cu-semigroup S and any finite ≪-increasing sequence s₁≪⋯≪sₙ, there always exists a Cu-morphism G→ S mapping χ_[(n-k/n,1]] to sₖ for every k.
+
+Thus, the theorem will follow if we can prove that certain Cu-morphisms G→ S can be lifted to Cu-morphisms Lsc([0,1],ℕ̅)→ S. This is done in [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Some remarks are in order:
+
+###### Remark \thermkCt.
+
+1. A Cu-morphism from G to a Cu-semigroup S may not always be liftable.
+
+   For example, set S=Lsc([0,1],ℕ̅). Take ∞∈Lsc([0,1],ℕ̅) and let α:G→ S be a Cu-morphism with α(χ_[(0,1]])=∞. Recall that such a map must exist because G is a generator.
+
+   If such a map could be lifted, one would have
+
+
+∞=α(χ_[[0,1)])≪α(1)≤∞,
+
+
+   which would imply that ∞ is compact, a contradiction.
+2. Even if a map can be lifted, the lift may not necessarily be unique. As an example, for every n∈ℕ define the Cu-morphism iₙ :Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅) as
+
+
+$$
+i_{n}(\chi_{[0,b)})=(n-1)+\chi_{[0,b)},\quad i_{n}(\chi_{(a,1]})=\chi_{(a,1]},\quad i_{n}(\chi_{(a,b)})=\chi_{(a,b)},
+$$
+
+
+   and iₙ(1)=n.
+
+   Then, iₙ|_G=iₙ₊₁|_G for every n, so each iₙ is a lift of the inclusion G→Lsc([0,1],ℕ̅).
+
+Given a Cu-semigroup S satisfying weak cancellation, we know that for any compact element p and any pair of elements a,b∈ S such that p+a≤p+b, we have a≤b. Indeed, taking a′≪a, one has p+a′≪p+b. Applying weak cancellation, we obtain a′≪b for any a′≪a and, consequently, a≤b.
+
+In particular, this implies that if p+a=p+b, we must have a=b. This fact will be used repeatedly in the proof of the following lemma.
+
+We will also consider the ordered set {χ_[(t,1]],χ_[[0,t)],1} _[t∈[0,1]] with the order inherited from Lsc([0,1],ℕ̅). Note that in this set suprema of increasing sequences always exist.
+
+Indeed, every increasing sequence (sₙ)ₙ is of one of the following forms
+
+
+$$
+s_{n}=1\text{for every}n,\quad s_{n}=\chi_{(a_{n},1]}\text{with}a_{n+1}\leq a_{n},\,\,\,\text{or}\,\,\,s_{n}=\chi_{[0,b_{n})}\text{with}b_{n}\leq b_{n+1}\,,
+$$
+
+
+with supremum 1, $\chi_{(\inf(b_{n}),1]}$ and χ_[0,sup(aₙ)) respectively. Note that all three elements belong to our set.
+
+###### Lemma 3.1.
+
+Let S be a Cu-semigroup satisfying (O5) and weak cancellation, and let
+
+
+$$
+\phi\colon\lbrace \chi_{(t,1]},\chi_{[0,t)},1\rbrace _{t\in[0,1]}\to S
+$$
+
+
+be an order and suprema preserving map such that for every t≤s&lt;t′ we have
+
+
+$$
+\phi(\chi_{[0,t)})+\phi(\chi_{(s,1]})\leq\phi(1)\ll\phi(1)\leq\phi(\chi_{[0,t^{\prime})})+\phi(\chi_{(s,1]}).
+$$
+
+
+Then, there is a unique Cu-morphism from Lsc([0,1],ℕ̅) to S lifting ϕ. Conversely, for any Cu-morphism ϕ from Lsc([0,1],ℕ̅) to S, the previous condition holds.
+
+###### Proof.
+
+Necessity is clear, so we only need to prove the other implication. That is to say, we need to define a Cu-morphism Lsc([0,1],ℕ̅)→ S, which we will also call ϕ, extending the inital assignments.
+
+First, note that ϕ(χ_[(t,1]]),ϕ(χ_[[0,t)])≤ϕ(1) for every t. Also, given any t′&gt;t and s′&lt;s, we can apply weak cancellation to the inequalities
+
+
+$$
+\phi(\chi_{[0,t)})+\phi(\chi_{(t,1]})\leq\phi(1)\ll\phi(1)\leq\phi(\chi_{[0,t^{\prime})})+\phi(\chi_{(t,1]}),\quad \phi(\chi_{[0,s)})+\phi(\chi_{(s,1]})\leq\phi(1)\ll\phi(1)\leq\phi(\chi_{[0,s)})+\phi(\chi_{(s^{\prime},1]}),
+$$
+
+
+to obtain ϕ(χ_[[0,t)])≪ϕ(χ_[0,t′)) and ϕ(χ_[(s,1]])≪ϕ(χ_(s′,1]).
+
+Let s&lt;t. Then, since ϕ(1)≤ϕ(χ_[(s,1]])+ϕ(χ_[[0,t)]), we know by (O5) and using that ϕ(1) is compact that there exists an element x∈ S such that
+
+
+ϕ(1)+x=ϕ(χ_[(s,1]])+ϕ(χ_[[0,t)]).
+
+
+Note that this element is unique by the remark preceding the lemma. Thus, we can define ϕ(χ₍ₛ,ₜ₎)=x.
+
+Now let s&lt;t in [0,1] and let y≪ϕ(χ₍ₛ,ₜ₎). Then, we have
+
+
+$$
+\phi(1)+y\ll\phi(1)+\phi(\chi_{(s,t)})=\phi(\chi_{(s,1]})+\phi(\chi_{[0,t)})\leq\phi(\chi_{(s,1]})+\phi(1)\,,\phi(\chi_{[0,t)})+\phi(1).
+$$
+
+
+By weak cancellation, one gets y≪ϕ(χ_[(s,1]]),ϕ(χ_[[0,t)]). Taking the supremum on y, one obtains ϕ(χ₍ₛ,ₜ₎)≤ϕ(χ_[(s,1]]),ϕ(χ_[[0,t)]).
+
+Also, given s′&lt;s&lt;t&lt;t′, we have, using as proved above that ϕ(χ_[(s,1]])≪ϕ(χ_(s′,1]) and ϕ(χ_[[0,t)])≪ϕ(χ_[0,t′)),
+
+
+$$
+\phi(1)+\phi(\chi_{(s,t)})=\phi(\chi_{(s,1]})+\phi(\chi_{[0,t)})\ll\phi(\chi_{(s^{\prime},1]})+\phi(\chi_{[0,t^{\prime})})=\phi(1)+\phi(\chi_{(s^{\prime},t^{\prime})}).
+$$
+
+
+Applying weak cancellation once again, we get ϕ(χ₍ₛ,ₜ₎)≪ϕ(χ_(s′,t′)).
+
+Further, given any increasing sequence tₙ → t and any decreasing sequence sₙ → s, we have
+
+
+$$
+\phi(\chi_{(s,t)})+\phi(1)=\phi(\chi_{[0,t)})+\phi(\chi_{(s,1]})=\sup_{n}(\phi(\chi_{[0,t_{n})})+\phi(\chi_{(s_{n},1]}))\quad =\sup_{n}(\phi(1)+\phi(\chi_{(s_{n},t_{n})}))=\phi(1)+\sup_{n}\phi(\chi_{(s_{n},t_{n})}).
+$$
+
+
+By the remark preceding the lemma, one gets ϕ(χ₍ₛ,ₜ₎)=supₙ ϕ(χ_(sₙ,tₙ)).
+
+Claim 1 Given any two open intervals U,V, one has ϕ(χ_U)+ϕ(χ_V)=ϕ(χ_U∪ V)+ϕ(χ_U∩ V).
+
+###### Proof.
+
+Assume that U,V are of the form U=(s,t), V=(s′,t′) with s≤s′≤t≤t′.
+
+Then, one has
+
+
+$$
+\phi(\chi_{U})+\phi(\chi_{V})+2\phi(1)=\phi(\chi_{[0,t)})+\phi(\chi_{(s,1]})+\phi(\chi_{[0,t^{\prime})})+\phi(\chi_{(s^{\prime},1]})\quad =\phi(\chi_{(s,t^{\prime})})+\phi(\chi_{(s^{\prime},t)})+2\phi(1),
+$$
+
+
+which implies ϕ(χ_U)+ϕ(χ_V)=ϕ(χ_U∪ V)+ϕ(χ_U∩ V), as required.
+
+All the other cases are proven analogously.
+∎
+
+Let B be the set of basic elements in Lsc([0,1],ℕ̅). By [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras") and Claim 1, we can now extend ϕ to a monoid morphism ϕ: B→ S.
+
+Since ϕ is additive and retractions are applied to each connected component (see [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras")), note that we have supₙ ϕ(χ_R₁/ₙ(U))=ϕ(χ_U) for every open subset U⊂[0,1] that can be written as the finite disjoint union of intervals.
+
+Claim 2
+Given a finite strictly increasing sequence s₀&lt;⋯&lt;sₙ in [0,1], we have
+
+
+$$
+\phi(\chi_{[0,s_{0}}))+\phi(\chi_{(s_{0},s_{1})})+\cdots+\phi(\chi_{(s_{n-1},s_{n})})+\phi(\chi_{(s_{n},1]})\leq\phi(1)\quad \leq\phi(\chi_{[0,s_{1}}))+\phi(\chi_{(s_{0},s_{2})})+\cdots+\phi(\chi_{(s_{n-2},s_{n})})+\phi(\chi_{(s_{n-1},1]})
+$$
+
+
+In particular, given U,V open subsets that can be written as the finite disjoint union of open intervals, we have ϕ(χ_U)≤ϕ(χ_V) whenever U⊂ V and ϕ(χ_U)≪ϕ(χ_V) whenever $U\Subset V$.
+
+###### Proof.
+
+Using the equality ϕ(χ₍ₛ,ₜ₎)+ϕ(1)=ϕ(χ_[[0,t)])+ϕ(χ_[(s,1]]) at the first step, and the inequality ϕ(χ_[[0,s)])+ϕ(χ_[(s,1]])≤ϕ(1) at the second step, we get
+
+
+$$
+\phi(\chi_{[0,s_{0}}))+\phi(\chi_{(s_{0},s_{1})})+\cdots+\phi(\chi_{(s_{n-1},s_{n})})+\phi(\chi_{(s_{n},1]})+n\phi(1)\quad =\sum_{i=0}^{n}\phi(\chi_{[0,s_{i})})+\phi(\chi_{(s_{i},1]})\leq(n+1)\phi(1).
+$$
+
+
+Similarly, but now using ϕ(χ_[[0,t)])+ϕ(χ_[(s,1]])≥ϕ(1) for every s&lt;t at the second step, we have
+
+
+$$
+\phi(\chi_{[0,s_{1}}))+\phi(\chi_{(s_{0},s_{2})})+\cdots+\phi(\chi_{(s_{n-2},s_{n})})+\phi(\chi_{(s_{n-1},1]})+(n-1)\phi(1)\quad =\sum_{i=1}^{n}\phi(\chi_{[0,s_{i+1})})+\phi(\chi_{(s_{i}-1,1]})\geq n\phi(1).
+$$
+
+
+Since ϕ(1) is compact, we can apply weak cancellation to cancel nϕ(1) in the first inequality and (n-1)ϕ(1) in the second. This proves the first part of the claim.
+
+Given a subset Y⊂[0,1], let Int(Y) denote its interior. Then, given $U\Subset V$ as in the statement, and using the result above in both inequalities, one has
+
+
+$$
+\phi(\chi_{U})+\phi(\chi_{\mathrm{Int}([0,1]-U)})\leq\phi(1)\leq\phi(\chi_{V})+\phi(\chi_{\mathrm{Int}([0,1]-U)}).
+$$
+
+
+Applying weak cancellation once again, we have ϕ(χ_U)≪ϕ(χ_V).
+
+If U⊂ V, take n&gt;0 and note that $R_{1/n}(U)\Subset U\subset V$. Thus, we have ϕ(χ_R₁/ₙ(U))≪ϕ(χ_V). Taking the supremum on n one obtains the required result.
+∎
+
+Now let f,g∈ B, and note that f≤g (resp. f≪g) if and only if {f≥k} ⊂{g≥k} for every k≤sup(g) (resp. $\lbrace f\geq k\rbrace \Subset\lbrace g\geq k\rbrace$). Since ϕ is additive, it follows from Claim 2 that ϕ preserves both the order and the ≪-relation.
+
+Take f∈ B, which can be written as f=Σᵢ χ_Uᵢ with Uᵢ finite disjoint unions of intervals, and let fₙ be Σᵢ χ_R₁/ₙ(Uᵢ), which is still an element in B with fₙ≪fₙ₊₁ for all n. Clearly, since ϕ is additive and supₙ fₙ=f, we have that ϕ(fₙ) is an ≪-increasing sequence with supremum ϕ(f).
+
+Thus, given an increasing sequence (f′ₘ)ₘ in B with supremum f, we have that for every n there exists some m with
+
+
+$$
+f_{n}\leq f^{\prime}_{m}\leq f.
+$$
+
+
+Since ϕ preserves the order, one gets ϕ(fₙ)≤ϕ(f′ₘ)≤ϕ(f). Taking suprema, it follows that supₘ ϕ(f′ₘ)=ϕ(f) whenever f′ₘ is an increasing sequence with supremum f.
+
+Finally, since every element in Lsc([0,1],ℕ̅) can be written as the supremum of an ≪-increasing sequence of elements in B, we can define ϕ:Lsc([0,1],ℕ̅)→ S as ϕ(g)=supₙ ϕ(gₙ) for gₙ ≪-increasing sequence in B with supremum g.
+
+It is now easy to check that ϕ is a Cu-morphism (see, for example, the proof of [[Vil21](#bib.bibx29), Theorem 4.40]). Note that it is a lift for our previously defined map ϕ: B→ S because we already know that supₘ ϕ(f′ₘ)=ϕ(f) whenever f′ₘ is an increasing sequence with supremum f.
+∎
+
+Recall that G is the sub-Cu-semigroup of Lsc([0,1],ℕ̅) defined as
+
+
+$$
+\mathcal{G}=\lbrace f\in\mathrm{Lsc}([0,1],\overline{\mathbb{N}})\mid f(0)=0,f\text{increasing}\rbrace .
+$$
+
+
+###### Proposition \theprpCt.
+
+Let S be a Cu-semigroup satisfying (O5) and weak cancellation, and let α:G→ S be a Cu-morphism such that α(χ_[(0,1]])≤p with p a compact element in S.
+
+Then, there exists a unique Cu-morphism ϕ:Lsc([0,1],ℕ̅)→ S extending α such that ϕ(1)=p.
+
+###### Proof.
+
+We will show that there exists a map
+
+
+$$
+\phi\colon\lbrace \chi_{(t,1]},\chi_{[0,t)},1\rbrace _{t\in[0,1]}\to S
+$$
+
+
+satisfying the conditions in [Lemma 3.1](#S3.Thmlma1 "Lemma 3.1. ‣ 3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"). The result will then follow from the application of this lemma.
+
+First, set ϕ(1)=p and ϕ(χ_[(s,1]])=α(χ_[(s,1]]) for every s.
+
+Take t∈(0,1] and consider a strictly increasing sequence sₙ → t. Since ϕ(χ_(sₙ₊₁,1])≪ϕ(χ_(sₙ,1])≪ϕ(1) for every n, we know by (O5) that there exist elements xₙ such that
+
+
+$$
+\phi(\chi_{(s_{n+1},1]})+x_{n}\leq\phi(1)\leq\phi(\chi_{(s_{n},1]})+x_{n}
+$$
+
+
+for every n.
+
+Using ϕ(1)≪ϕ(1) and weak cancellation, one gets from
+
+
+$$
+\phi(\chi_{(s_{n+1},1]})+x_{n}\leq\phi(1)\leq\phi(\chi_{(s_{n+1},1]})+x_{n+1}
+$$
+
+
+that xₙ≪xₙ₊₁. Let x=sup xₙ.
+
+Now take t′≥t, and consider an stricly increasing sequence s′ₙ → t′. Using the same argument, we obtain an associated ≪-increasing sequence (yₙ)ₙ.
+
+Further, note that for every n there must exist some m≥n such that s′ₘ≥sₙ₊₁. Using this at the third step we obtain
+
+
+$$
+\phi(\chi_{(s_{n+1},1]})+x_{n}\leq\phi(1)\leq\phi(\chi_{(s^{\prime}_{m},1]})+y_{m}\leq\phi(\chi_{(s_{n+1},1]})+y_{m}.
+$$
+
+
+Applying weak cancellation and taking suprema over m, one obtains x≤supₘ yₘ.
+
+This argument shows that we can define ϕ(χ_[[0,t)]) as x (by taking t′=t), and that ϕ(χ_[[0,t)])≤ϕ(χ_[0,t′)) whenever t′≥t. Thus, ϕ is order preserving.
+
+With the previous notation, note that, for any t′&lt;t, we get
+
+
+$$
+\phi(\chi_{(t,1]})+x_{n}\leq\phi(\chi_{(s_{n+1},1]})+x_{n}\leq\phi(1)\leq\phi(\chi_{(s_{n},1]})+x_{n}\leq\phi(\chi_{(t^{\prime},1]})+x_{n},
+$$
+
+
+for some large enough n such that sₙ&gt;t′.
+
+This shows that ϕ(χ_[(t,1]])+ϕ(χ_[[0,t)])≤ϕ(1)≤ϕ(χ_(t′,1])+ϕ(χ_[[0,t)]) whenever t′&lt;t.
+
+Now take an increasing sequence tₘ → t. In order to show that supₘ ϕ(χ_[0,tₘ))=ϕ(χ_[[0,t)]), we only need to prove supₘ ϕ(χ_[0,tₘ))≥ϕ(χ_[[0,t)]), as we already know that ϕ is order preserving.
+
+Using the same notation as above, let sₙ → t be a strictly increasing sequence and let xₙ ∈ S be their associated elements. Since sₙ is strictly increasing, we must have that for every n there exists m≥n such that sₙ₊₁&lt;tₘ. Using that ϕ(1)≤ϕ(χ_(t′,1])+ϕ(χ_[[0,t)]) whenever t′&lt;t in the second inequality, we get
+
+
+$$
+\phi(\chi_{(s_{n+1},1]})+x_{n}\leq\phi(1)\leq\phi(\chi_{(s_{n+1},1]})+\phi(\chi_{[0,t_{m})}).
+$$
+
+
+By weak cancellation and taking suprema, we have supₘ ϕ(χ_[0,tₘ))≥supₙ xₙ=ϕ(χ_[[0,t)]). This shows that ϕ also preserves suprema and, consequently, that [Lemma 3.1](#S3.Thmlma1 "Lemma 3.1. ‣ 3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") can be applied.
+
+We now get a (unique) Cu-morphism ϕ:Lsc([0,1],ℕ̅)→ S extending our map ϕ. Since, by construction, ϕ(χ_[(s,1]])=α(χ_[(s,1]]) for every s and the submonoid of G generated by {χ_[(s,1]]}ₛ is sup-dense in G, it follows that ϕ extends α as desired.
+∎
+
+## 4. Cauchy sequences and a local characterization
+
+We now turn our attention to the proof of the main result of this paper, [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), and its discrete counterpart, [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). Since countably based Cu-semigroups are usually far bigger than countably generated groups (for instance, a countably based Cu-semigroup is not generally countable), one cannot hope to get an exact analogue of [[She79](#bib.bibx25), Theorem 3.1]. Instead, one has to make do with an approximate version of it.
+
+This is why we define a distance on the morphisms from Lsc([0,1],ℕ̅) to a Cu-semigroup S.
+
+### 4.1. Distance between maps
+
+Let φ₁,φ₂ :Lsc([0,1],ℕ̅)→ S be Cu-morphisms with φ₁(1)=φ₂(1). We define the distance between φ₁ and φ₂ as
+
+
+$$
+d(\varphi_{1},\varphi_{2}):=\inf\lbrace \epsilon\in[0,1]\mid\varphi_{1}(\chi_{(t+\epsilon,1]})\leq\varphi_{2}(\chi_{(t,1]})\,,\,\varphi_{2}(\chi_{(t+\epsilon,1]})\leq\varphi_{1}(\chi_{(t,1]})\quad\forall t\in[0,1]\rbrace .
+$$
+
+
+Note that the distance between φ₁,φ₂ is the distance between φ₁|_Lsc((0,1],ℕ̅),φ₂|_Lsc((0,1],ℕ̅) considered in [[CE08](#bib.bibx7)] and [[CES11](#bib.bibx8)] (see also [[RS10](#bib.bibx19)]).
+
+###### Remark \thermkCt.
+
+Let s,t∈[0,1] with s-t&gt;d(φ₁,φ₂). Then, we have
+
+
+$$
+\varphi_{1}(\chi_{(s,1]})\ll\varphi_{2}(\chi_{(t,1]}),\,\,\,\text{and}\,\,\,\varphi_{2}(\chi_{(s,1]})\ll\varphi_{1}(\chi_{(t,1]}).
+$$
+
+
+Indeed, given η&gt;0 such that s-t&gt;η&gt;d(φ₁,φ₂), we have
+
+
+$$
+\varphi_{1}(\chi_{(s,1]})\ll\varphi_{1}(\chi_{(t+\eta,1]})\leq\varphi_{2}(\chi_{(t,1]}),\,\,\,\text{and}\,\,\,\varphi_{2}(\chi_{(s,1]})\ll\varphi_{2}(\chi_{(t+\eta,1]})\leq\varphi_{1}(\chi_{(t,1]}).
+$$
+
+
+This remark will be used throughout the section.
+
+Under the hypothesis of weak cancellation, Ciuperca and Elliott proved in [[CE08](#bib.bibx7), Theorem 4.1] that their distance is a metric. To see that our distance is also a metric, we recall the following result:
+
+###### Lemma 4.1.
+
+Let S be a Cu-semigroup satisfying weak cancellation and (O5). If two Cu-morphisms φ₁, φ₂ from Lsc([0,1],ℕ̅) to S agree on Lsc((0,1],ℕ̅) and 1, they are the same.
+
+###### Proof.
+
+If φ₁,φ₂ agree on Lsc((0,1],ℕ̅), then they also agree on the sub-Cu-semigroup G consisting of increasing lower-semicontinuous functions.
+
+Thus, since φ₁(1)=φ₂(1), we know from [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") that there exists a unique lift for φ₁|_G sending 1 to φ₁(1), which, by uniqueness, must be the same for φ₂|_G that sends 1 to φ₂(1).
+
+By [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"), this shows φ₁=φ₂.
+∎
+
+Following [[CES11](#bib.bibx8)], one can generalize the previous notion of distance to pairs of morphisms from finite direct sums of Lsc([0,1],ℕ̅) to S.
+
+###### Definition \thedfnCt.
+
+Let S be a Cu-semigroup. Let L=⊕ᵢ₌₁ʳ Lᵢ with Lᵢ=Lsc([0,1],ℕ̅) for each i, and consider a pair of morphisms φ₁,φ₂ : L→ S with φ₁(1ᵢ)=φ₂(1ᵢ) for each i≤r.
+
+We define the distance between φ₁ and φ₂ as
+
+
+$$
+d(\varphi_{1},\varphi_{2}):=\sup_{1\leq i\leq r}d(\varphi_{1}|_{L_{i}},\varphi_{2}|_{L_{i}}).
+$$
+
+
+###### Remark \thermkCt.
+
+Note that d(·,·) is clearly a metric as well.
+
+###### Lemma 4.2.
+
+Let φ₁,φ₂ :Lsc([0,1],ℕ̅)→ S with S a weakly cancellative Cu-semigroup. If d(φ₁,φ₂)≤ε with φ₁(1)=φ₂(1), then for every basic indicator function f∈Lsc([0,1],ℕ̅), as defined in [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we have
+
+
+$$
+\varphi_{1}(R_{\epsilon}(f))\leq\varphi_{2}(f),\,\,\,\text{and}\,\,\,\varphi_{2}(R_{\epsilon}(f))\leq\varphi_{1}(f),
+$$
+
+
+where R_ε denotes the ε-retraction of f; see [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+###### Proof.
+
+We will only prove one of the inequalities, since the other one is proved analogously.
+
+If f=1 or f=χ_[(s,1]] for some s∈[0,1], the result follows from the definition of distance.
+
+Else, if f=χ₍ₛ,ₜ₎ for some s&lt;t, let η&gt;0 and note that
+
+
+$$
+R_{\epsilon+\eta}(f)+\chi_{(t-\epsilon-\eta,1]}=\chi_{(s+\eta+\epsilon,t-\eta-\epsilon)}+\chi_{(t-\eta-\epsilon,1]}\ll\chi_{(s+\epsilon,1]}=R_{\epsilon}(\chi_{(s,1]}).
+$$
+
+
+Therefore, using that φ₁,φ₂ are Cu-morphisms at the first and third steps and the assumption that d(φ₁,φ₂)≤ε at the second and fourth steps, we get
+
+
+$$
+\varphi_{1}(R_{\epsilon+\eta}(f))+\varphi_{1}(\chi_{(t-\epsilon-\eta,1]})\ll\varphi_{1}(R_{\epsilon}(\chi_{(s,1]})\leq\varphi_{2}(\chi_{(s,1]})\quad \leq\varphi_{2}(\chi_{(s,t)})+\varphi_{2}(\chi_{(t-\eta,1]})\leq\varphi_{2}(f)+\varphi_{1}(\chi_{(t-\epsilon-\eta,1]}).
+$$
+
+
+Applying weak cancellation we get φ₁(R_ε+η(f))≪φ₂(f). Since sup_η→ 0 R_ε+η(f)=R_ε(f), it follows that φ₁(R_ε(f))≤φ₂(f) as required.
+
+Finally, if f=χ_[[0,t)] for some t∈[0,1], let η&gt;0 and note that, arguing as above and using φ₁(1)=φ₂(1),
+
+
+$$
+\varphi_{1}(R_{\epsilon+\eta}(f))+\varphi_{2}(\chi_{(t-\eta,1]})\leq\varphi_{1}(R_{\epsilon+\eta}(f))+\varphi_{1}(\chi_{(t-\epsilon-\eta,1]})\ll\varphi_{1}(1)\quad =\varphi_{2}(1)\leq\varphi_{2}(\chi_{[0,t)})+\varphi_{2}(\chi_{(t-\epsilon,1]})=\varphi_{2}(f)+\varphi_{2}(\chi_{(t-\epsilon,1]})
+$$
+
+
+As before, we get φ₁(R_ε+η(f))≪φ₂(f) for every η&gt;0 and, consequently, φ₁(R_ε(f))≤φ₂(f).
+∎
+
+### 4.2. Cauchy sequences and their limits
+
+In this section we will prove that suitable Cauchy sequences of Cu-morphisms φᵢ :Lsc([0,1],ℕ̅)→ S have a limit. From this point onwards, and until the end of the section, S will denote a Cu-semigroup satisfying (O5) and weak cancellation.
+
+The following lemmas will be of importance:
+
+###### Lemma 4.3.
+
+Suppose that f′≪f in Lsc([0,1],ℕ̅) and let ϕ:Lsc([0,1],ℕ̅)→ S be a Cu-morphism. Then, there exists ε=ε(f,f′)&gt;0 and f^′′ ∈Lsc([0,1],ℕ̅) such that
+
+1. f′≪f^′′≪f.
+2. For every Cu-morphism φ:Lsc([0,1],ℕ̅)→ S with ϕ(1)=φ(1) and d(ϕ,φ)&lt;ε, we have ϕ(f′)≪φ(f^′′)≪ϕ(f).
+
+###### Proof.
+
+First, let us prove the result when f′,f are basic indicator functions. If f′=f=1, the result follows trivially.
+
+If f′=χ_[(t,1]] and f=χ_[(s,1]] with t&gt;s, let ε&gt;0 be such that s&lt;s+2ε&lt;t. Then, if d(ϕ,φ)&lt;ε, one has, using [Subsection 4.1](#S4.SS1 "4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") at the last step,
+
+
+$$
+\phi(\chi_{(t,1]})\ll\phi(\chi_{(s+2\epsilon,1]})\leq\varphi(\chi_{(s+\epsilon,1]})\ll\phi(\chi_{(s,1]}),
+$$
+
+
+so we can set f^′′=χ_[(s+ε,1]].
+
+If f=χ_[[0,t)] and f′=χ_[[0,s)] with t&gt;s, we can take ε as before to get, if d(ϕ,φ)&lt;ε and using [Lemma 4.2](#S4.Thmlma2 "Lemma 4.2. ‣ 4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") at the first step, that
+
+
+$$
+\phi(\chi_{[0,s)})\ll\varphi(\chi_{[0,s+\epsilon)})\ll\phi(\chi_{[0,s+2\epsilon)})\ll\phi(\chi_{[0,t)})
+$$
+
+
+whenever d(ϕ,φ)&lt;ε. This shows that we can set f^′′=χ_[[0,s+ε)].
+
+Finally, given f=χ₍ₛ,ₜ₎ and f′=χ_(s′,t′) with s&lt;s′&lt;t′&lt;t, let ε&gt;0 be such that s&lt;s′-2ε and t′&lt;t′+2ε&lt;t. Then, if d(ϕ,φ)&lt;ε, we have
+
+
+$$
+\phi(1)+\phi(\chi_{(s^{\prime},t^{\prime})})=\phi(\chi_{(s^{\prime},1]})+\phi(\chi_{[0,t^{\prime})})\ll\varphi(\chi_{(s^{\prime}-\epsilon,1]})+\varphi(\chi_{[0,t^{\prime}+\epsilon)})\quad =\varphi(1)+\varphi(\chi_{(s^{\prime}-\epsilon,t^{\prime}+\epsilon)})=\varphi(\chi_{(s^{\prime}-\epsilon,1]})+\varphi(\chi_{[0,t^{\prime}+\epsilon)})\quad \ll\phi(\chi_{(s^{\prime}-2\epsilon,1]})+\phi(\chi_{[0,t^{\prime}+2\epsilon)})\ll\phi(\chi_{(s,1]})+\phi(\chi_{[0,t)})=\phi(1)+\phi(\chi_{(s,t)}).
+$$
+
+
+In particular, one gets
+
+
+$$
+\phi(1)+\phi(f^{\prime})\ll\varphi(1)+\varphi(\chi_{(s^{\prime}-\epsilon,t^{\prime}+\epsilon)})\ll\phi(1)+\phi(f).
+$$
+
+
+Applying weak cancellation, we have
+
+
+$$
+\phi(f^{\prime})\ll\varphi(\chi_{(s^{\prime}-\epsilon,t^{\prime}+\epsilon)})\ll\phi(f)
+$$
+
+
+and in this case we set f^′′=χ_(s′-ε,t′+ε).
+
+Now, given any pair f′≪f, let g,g′ ∈Lsc([0,1],ℕ̅) be such that f′≪g′≪g≪f with g′=Σᵢ₌₁ⁿ hᵢ′, g=Σᵢ₌₁ⁿ hᵢ and hᵢ′≪hᵢ basic indicators for each i. This can be done because the finite sums of basic indicators are a basis for Lsc([0,1],ℕ̅).
+
+Since hᵢ′≪hᵢ, it follows from our previous case that there exist εᵢ=εᵢ(hᵢ,hᵢ′) and hᵢ^′′ with hᵢ′≪hᵢ^′′≪hᵢ and such that, whenever d(φ,ϕ)&lt;εᵢ and φ(1)=ϕ(1), we have
+
+
+$$
+\phi(h_{i}^{\prime})\ll\varphi(h_{i}^{\prime\prime})\ll\phi(h_{i}).
+$$
+
+
+Let $\epsilon=\epsilon(f,f^{\prime})=\min(\epsilon_{i})$ and set f^′′=Σᵢ hᵢ^′′.
+
+Now let φ be a Cu-morphism such that d(φ,ϕ)&lt;ε and ϕ(1)=φ(1). Since d(φ,ϕ)&lt;ε≤εᵢ for every i, we have
+
+
+$$
+\phi(h_{i}^{\prime})\ll\varphi(h_{i}^{\prime\prime})\ll\phi(h_{i})
+$$
+
+
+for every i.
+
+Thus, one gets
+
+
+$$
+\phi(f^{\prime})\ll\phi(g^{\prime})=\sum_{i}\phi(h_{i}^{\prime})\ll\sum_{i}\varphi(h_{i}^{\prime\prime})=\varphi(f^{\prime\prime})\ll\sum_{i}\phi(h_{i})=\phi(g)\ll\phi(f)
+$$
+
+
+as required.
+∎
+
+###### Corollary \thecorCt.
+
+Let f,g,h∈Lsc([0,1],ℕ̅) and let ϕ:Lsc([0,1],ℕ̅)→ S be such that f≪h and ϕ(h)≪ϕ(g). Then, there exists ε=ε(f,g,h)&gt;0 such that, for every φ:Lsc([0,1],ℕ̅)→ S with ϕ(1)=φ(1) and d(ϕ,φ)&lt;ε, we have φ(f)≪φ(g).
+
+In fact, there exists f^′′ such that f≪f^′′ and φ(f^′′)≪φ(g).
+
+###### Proof.
+
+Let ε(h,f)&gt;0 and f^′′ ∈ S be the number and element given by [Lemma 4.3](#S4.Thmlma3 "Lemma 4.3. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") applied to f≪h. Also, for every g′≪g, let ε(g,g′)&gt;0 and g^′′ be a choice of number and element given by [Lemma 4.3](#S4.Thmlma3 "Lemma 4.3. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") applied to g′≪g.
+
+Set $\epsilon=\epsilon(f,g,h)=\min(\epsilon(h,f)\,,\,\sup\lbrace \epsilon(g,g^{\prime})\,\mid\,\phi(h)\ll\phi(g^{\prime})\rbrace )$.
+
+Take a Cu-morphism φ:Lsc([0,1],ℕ̅)→ S with ϕ(1)=φ(1) and d(ϕ,φ)&lt;ε. Thus, there exists an element g′≪g with ϕ(h)≪ϕ(g′) such that d(ϕ,φ)&lt;ε(g,g′),ε(h,f).
+
+Using [Lemma 4.3](#S4.Thmlma3 "Lemma 4.3. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") at the first and third step, we have
+
+
+$$
+\varphi(f^{\prime\prime})\ll\phi(h)\ll\phi(g^{\prime})\ll\varphi(g^{\prime\prime})\ll\varphi(g)
+$$
+
+
+as desired.
+
+Note, in particular, that φ(f)≪φ(g) because f≪f^′′.
+∎
+
+###### Lemma 4.4.
+
+Let n∈ℕ and ε∈(0,1]. Also, let tᵢ=i/n be a partition of [0,1] and consider two Cu-morphisms φ₁,φ₂ :Lsc([0,1],ℕ̅)→ S such that φ₁(1)=φ₂(1),
+
+
+$$
+\varphi_{1}(\chi_{(t_{i}+\epsilon,1]})\leq\varphi_{2}(\chi_{(t_{i},1]}),\,\,\,\text{and}\,\,\,\varphi_{2}(\chi_{(t_{i}+\epsilon,1]})\leq\varphi_{1}(\chi_{(t_{i},1]})
+$$
+
+
+for every 0≤i≤n.
+
+Then, d(φ₁,φ₂)≤ε+1/n.
+
+###### Proof.
+
+Let t∈[0,1] and take i minimal such that t≤tᵢ. Thus, tᵢ≤t+1/n.
+
+We have, using our assumptions and that φᵢ are Cu-morphisms,
+
+
+$$
+\varphi_{1}(\chi_{(t+1/n+\epsilon,1]})\leq\varphi_{1}(\chi_{(t_{i}+\epsilon,1]})\leq\varphi_{2}(\chi_{(t_{i},1]})\leq\varphi_{2}(\chi_{(t,1]}).
+$$
+
+
+By an analogous argument, one sees that φ₂(χ_[(t+1/n+ε,1]])≤φ₁(χ_[(t,1]]) as required.
+∎
+
+###### Proposition \theprpCt.
+
+Let ε&gt;0 and let ϕ:Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅) be a Cu-morphism. There exists ε′&gt;0 such that, for any pair of Cu-morphisms φ₁,φ₂ :Lsc([0,1],ℕ̅)→ S with φ₁(1)=φ₂(1) and at distance at most ε′, we have
+
+
+d(φ₁ ϕ,φ₂ ϕ)&lt;ε.
+
+
+###### Proof.
+
+We begin the proof with the following claim:
+
+Claim.
+For every t∈[0,1] there exists ε(t)&gt;0 such that, for every pair of Cu-morphisms φ₁,φ₂ :Lsc([0,1],ℕ̅)→ S with φ₁(1)=φ₂(1) and at distance at most ε(t), we have
+
+
+$$
+\varphi_{1}(\phi(\chi_{(t+\epsilon/2,1]}))\leq\varphi_{2}(\phi(\chi_{(t,1]})),\,\,\,\text{and}\,\,\,\varphi_{2}(\phi(\chi_{(t+\epsilon/2,1]}))\leq\varphi_{1}(\phi(\chi_{(t,1]})).
+$$
+
+
+###### Proof.
+
+Let t∈[0,1] and consider the basic indicators χ_[(t,1]] and χ_[(t+ε/2,1]] of Lsc([0,1],ℕ̅). Since χ_[(t,1]],χ_[(t+ε/2,1]]≪1, it follows that ϕ(χ_[(t,1]]),ϕ(χ_[(t+ε/2,1]])≤m for some m∈ℕ.
+
+Thus, since we also know that ϕ(χ_[(t+ε/2,1]])≪ϕ(χ_[(t,1]]), there exist functions fᵢ,gᵢ ∈Lsc([0,1],ℕ̅) with fᵢ≪gᵢ≪1 such that ϕ(χ_[(t+ε/2,1]])=Σᵢ≤m fᵢ and ϕ(χ_[(t,1]])=Σᵢ≤m gᵢ (see, for example, [[Vil21](#bib.bibx29), Lemma 4.19]).
+
+Also, since fᵢ≪gᵢ≪1 for every i, there exist basic indicators aᵢ,ⱼ such that
+
+
+$$
+f_{i}\ll a_{i,1}+\cdots+a_{i,k(i)}\ll g_{i}
+$$
+
+
+for every i.
+
+Therefore, for every i≤m there exists δᵢ such that
+
+
+$$
+f_{i}\ll R_{\delta_{i}}(a_{i,1})+\cdots+R_{\delta_{i}}(a_{i,k(i)})\ll a_{i,1}+\cdots+a_{i,k(i)}\ll g_{i}.
+$$
+
+
+Set $\epsilon(t)=\min(\delta_{i})$. By [Lemma 4.2](#S4.Thmlma2 "Lemma 4.2. ‣ 4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), for every pair of Cu-morphisms φ₁,φ₂ with φ₁(1)=φ₂(1) and at distance at most ε(t), we have
+
+
+$$
+\varphi_{1}(f_{i})\leq\varphi_{1}(R_{\delta_{i}}(a_{i,1}))+\cdots+\varphi_{1}(R_{\delta_{i}}(a_{i,k(i)}))\leq\varphi_{2}(a_{i,1})+\cdots+\varphi_{2}(a_{i,k(i)})\ll\varphi_{2}(g_{i}).
+$$
+
+
+Adding these inequalities, one gets
+
+
+$$
+\varphi_{1}(\phi(\chi_{(t+\epsilon/2,1]}))\leq\varphi_{2}(\phi(\chi_{(t,1]}))
+$$
+
+
+and, by an analogous argument, we also have φ₂(ϕ(χ_[(t+ε/2,1]]))≤φ₁(ϕ(χ_[(t,1]])) as required.
+∎
+
+Let n∈ℕ be such that 1/n≤ε/2, and consider the partition tᵢ=i/n of [0,1].
+
+By the claim, for every i there exists ε(tᵢ) such that
+
+
+$$
+\varphi_{1}(\phi(\chi_{(t_{i}+\epsilon/2,1]}))\leq\varphi_{2}(\phi(\chi_{(t_{i},1]}))\,,\,\varphi_{2}(\phi(\chi_{(t_{i}+\epsilon/2,1]}))\leq\varphi_{1}(\phi(\chi_{(t_{i},1]}))
+$$
+
+
+whenever d(φ₁ ϕ,φ₂ ϕ)&lt;ε(tᵢ).
+
+Define $\epsilon^{\prime}=\min(\epsilon(t_{i}))$. Then, by [Lemma 4.4](#S4.Thmlma4 "Lemma 4.4. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we get d(φ₁ ϕ,φ₂ ϕ)≤ε/2+1/n≤ε as desired.
+∎
+
+###### Corollary \thecorCt.
+
+Let L=⊕ᵢ₌₁ʳ Lsc([0,1],ℕ̅) and L′=⊕ⱼ₌₁ˢ Lsc([0,1],ℕ̅). Then, for any ε&gt;0 and ϕ: L→ L′, there exists ε′&gt;0 such that, for any pair of morphisms φ₁,φ₂ : L′ → S with d(φ₁,φ₂)&lt;ε′ and φ₁(1ⱼ)=φ₂(1ⱼ) for every j, we have
+
+
+d(φ₁ ϕ,φ₂ ϕ)&lt;ε.
+
+
+Now let φᵢ :Lsc([0,1],ℕ̅)→ S be such that d(φᵢ,φᵢ₊₁)&lt;εᵢ with εᵢ strictly decreasing and R:=Σᵢ₌₁^∞ εᵢ&lt;∞. Also, assume that φᵢ(1)=φᵢ₊₁(1) for every i.
+
+Define Rᵢ:=Σₖ₌₁ⁱ εₖ and let t∈[0,1]. Using [Subsection 4.1](#S4.SS1 "4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we have
+
+
+$$
+\varphi_{1}(\chi_{(t+R,1]})\ll\varphi_{2}(\chi_{(t+R-R_{1},1]})\ll\varphi_{3}(\chi_{(t+R-R_{2},1]})\ll\cdots\ll\varphi_{i+1}(\chi_{(t+R-R_{i},1]})\ll\cdots
+$$
+
+
+because (t+R-Rᵢ)-(t+R-Rᵢ₊₁)=εᵢ&gt;d(φᵢ,φᵢ₊₁).
+
+Thus, the sequence (φᵢ₊₁(χ_(t+R-Rᵢ,1]))ᵢ is ≪-increasing, and we can consider its supremum. For each t, we define φ(χ_[(t,1]]):=supᵢ φᵢ₊₁(χ_(t+R-Rᵢ,1]).
+
+We will now see that φ induces a Cu-morphism, and that such morphism is the limit of our sequence. That is to say, we will see that the Cauchy sequences with summable distances have a limit.
+
+###### Proposition \theprpCt.
+
+Retain the above assumptions. Then:
+
+1. The sequence (φᵢ)ᵢ induces a Cu-morphism φ:Lsc([0,1],ℕ̅)→ S.
+2. d(φ,φᵢ)→ 0 as i tends to infinity.
+
+###### Proof.
+
+We prove each claim separately: (i) First we will see that the map φ:{χ_[(t,1]]}ₜ → S preserves order, suprema and the way-below relation. Thus, let χ_[(s,1]]≤χ_[(t,1]], which happens if and only if s≥t. Then, since s+R-Rᵢ≥t+R-Rᵢ for each i, we have
+
+
+$$
+\varphi_{i+1}(\chi_{(s+R-R_{i},1]})\leq\varphi_{i+1}(\chi_{(t+R-R_{i},1]})
+$$
+
+
+for every i, and hence φ(χ_[(s,1]])≤φ(χ_[(t,1]]).
+
+If χ_[(s,1]]≪χ_[(t,1]], we know that s-t=d for some d&gt;0.
+
+Thus, since R-Rᵢ → 0, there exists some k∈ℕ such that d&gt;2(R-Rₖ₋₁). Also, note that for every i&gt;k, one has
+
+
+$$
+d(\varphi_{i+1},\varphi_{k})\leq d(\varphi_{i+1},\varphi_{i})+\cdots+d(\varphi_{k+1},\varphi_{k})\quad \lt \epsilon_{i}+\cdots+\epsilon_{k}=R_{i}-R_{k-1}\leq R-R_{k-1}.
+$$
+
+
+Therefore, one has
+
+
+$$
+\varphi_{i+1}(\chi_{(s+R-R_{i},1]})=\varphi_{i+1}(\chi_{(t+d+R-R_{i},1]})\ll\varphi_{k}(\chi_{(t+d+R_{k-1}-R_{i},1]})\leq\varphi_{k}(\chi_{(t+R-R_{k-1},1]}),
+$$
+
+
+where in the second step we have used (t+d+R-Rᵢ)-(t+d+Rₖ₋₁-Rᵢ)=R-Rₖ₋₁&gt;d(φᵢ,φₖ), and in the third step we have used d≥2(R-Rₖ₋₁)≥(R-Rₖ₋₁)+(Rᵢ-Rₖ₋₁).
+
+This shows that φ(χ_[(s,1]])≤φₖ(χ_(t+R-Rₖ₋₁,1])≪φ(χ_[(t,1]]).
+
+Now let (tₙ)ₙ be a decreasing sequence converging to t. Since t≤tₙ for each n, it follows that
+
+
+$$
+\sup_{n}\varphi(\chi_{(t_{n},1]})\leq\varphi(\chi_{(t,1]}).
+$$
+
+
+Conversely, let k∈ℕ be fixed and take i&gt;k. Recall from the previous argument that we have d(φᵢ₊₁,φₖ₊₁)&lt;Rᵢ-Rₖ. Set ε=Rᵢ-Rₖ-d(φᵢ₊₁,φₖ₊₁)&gt;0.
+
+Since tₙ-t is positive and tends to zero, there exists n such that ε&gt;tₙ-t. In particular, one gets
+
+
+$$
+(t+R-R_{k})-(t_{n}+R-R_{i})=(t-t_{n})+R_{i}-R_{k}\gt -\epsilon+R_{i}-R_{k}=d(\varphi_{i+1},\varphi_{k+1}).
+$$
+
+
+Using [Subsection 4.1](#S4.SS1 "4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we get
+
+
+$$
+\varphi_{k+1}(\chi_{(t+R-R_{k},1]})\ll\varphi_{i+1}(\chi_{(t_{n}+R-R_{i},1]})\leq\varphi(\chi_{(t_{n},1]})\leq\sup_{n}\varphi(\chi_{(t_{n},1]}).
+$$
+
+
+This shows that φ(χ_[(t,1]])≤supₙ φ(χ_(tₙ,1]) and, consequently,
+supₙ φ(χ_(tₙ,1])=φ(χ_[(t,1]]).
+
+Now recall that G is the sub-Cu-semigroup of increasing lower-semicontinuous functions in (0,1] (see [[Sch18](#bib.bibx24), Section 5.2]). Using a similar argument to that of [Lemma 3.1](#S3.Thmlma1 "Lemma 3.1. ‣ 3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"), one can see that any order, suprema and ≪-preserving map {χ_[(t,1]]}ₜ → S can be lifted uniquely to a Cu-morphism G→ S. In fact, note that in this case the argument is simpler, since G can be seen to be the sup-completion of the free abelian semigroup generated by
+{χ_[(t,1]]}ₜ.
+
+Thus, let φ:G→ S be the unique Cu-morphism lifting our map φ:{χ_[(t,1]]}ₜ → S.
+
+Finally, we know by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") that φ has a unique lift φ:Lsc([0,1],ℕ̅)→ S such that φ(1)=φᵢ(1) for all i. (ii) Fix ε∈(0,1]. We will find m∈ℕ such that d(φ,φₘ)≤ε.
+
+Since lim Rⱼ=R, there exists j₀ ∈ℕ such that for every j≥j₀ we have 0≤R-Rⱼ≤ε/2. Thus, one gets
+
+
+$$
+\varphi_{j}(\chi_{(t+\epsilon/2,1]})\leq\varphi_{j}(\chi_{(t+R-R_{j},1]})\leq\varphi(\chi_{(t,1]})
+$$
+
+
+for every j≥j₀ and t∈[0,1].
+
+Now let n∈ℕ be such that 1/n≤ε/2 and consider the elements tᵢ=i/n of [0,1]. For every i we have φ(χ_(tᵢ+ε/2,1])≪φ(χ_(tᵢ,1]) and thus, by the definition of φ, there exists jᵢ such that
+
+
+$$
+\varphi(\chi_{(t_{i}+\epsilon/2,1]})\leq\varphi_{j_{i}}(\chi_{(t_{i}+R-R_{j_{i}-1},1]}).
+$$
+
+
+Let m=max(j₀,j₁,⋯,jₙ). Then,
+
+
+$$
+\varphi_{m}(\chi_{(t+\epsilon/2,1]})\leq\varphi(\chi_{(t,1]}),\text{since}m\geq j_{0},\,\,\,\text{and}\,\,\,\quad \varphi(\chi_{(t_{i}+\epsilon/2,1]})\leq\varphi_{j_{i}}(\chi_{(t_{i}+R-R_{j_{i}-1},1]})\leq\varphi_{m}(\chi_{(t_{i}+R-R_{m-1},1]})\leq\varphi_{m}(\chi_{(t_{i},1]}).
+$$
+
+
+Thus, we have by [Lemma 4.4](#S4.Thmlma4 "Lemma 4.4. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that d(φ,φₘ)≤ε/2+1/n≤ε.
+∎
+
+Using [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we can prove the following result.
+
+###### Theorem \thethmCt.
+
+Let L=⊕ⱼ₌₁ʳ Lⱼ with Lⱼ=Lsc([0,1],ℕ̅) for each j, and let φᵢ : L→ S be a sequence of Cu-morphisms such that d(φᵢ,φᵢ₊₁)&lt;εᵢ with (εᵢ) strictly decreasing and Σᵢ₌₁^∞ εᵢ&lt;∞. Also, assume that φᵢ(1ⱼ)=φᵢ₊₁(1ⱼ) for each i,j.
+
+Then, there exists a unique Cu-morphism φ: L→ S satisfying d(φ,φᵢ)→ 0 and φ(1ⱼ)=φᵢ(1ⱼ) for every j≤r.
+
+###### Proof.
+
+For each fixed j≤r, apply the previous proposition to the sequence (φᵢ τⱼ)ᵢ, where τⱼ : Lⱼ → L is the canonical inclusion. This produces a Cu-morphism φ⁽ʲ⁾ such that d(φᵢ τⱼ,φ⁽ʲ⁾)→ 0 for each j.
+
+The Cu-morphism φ:=φ⁽¹⁾ ⊕⋯⊕φ⁽ʳ⁾ : L→ S satisfies d(φ,φᵢ)→ 0 as required.
+
+To prove uniqueness, let ϕ: L→ S be a Cu-morphism with d(φᵢ,ϕ)→ 0 and ϕ(1ⱼ)=φᵢ(1ⱼ) for every j≤r. Using the triangle inequality, we obtain
+
+
+d(φ,ϕ)≤d(φ,φᵢ)+d(φᵢ,ϕ)→ 0.
+
+
+This shows that d(φ,ϕ)=0 and, consequently, φ=ϕ.
+∎
+
+### 4.3. A local characterization for AI-algebras
+
+In order to ease the notation, in this subsection we will denote the Cuntz semigroup Lsc([0,1],ℕ̅) by L.
+
+###### Lemma 4.5.
+
+Let S be a Cu-semigroup satisfying (O5) and weak cancellation. Let (nᵢ)ᵢ be a sequence in ℕ and consider a pair of sequences φᵢ : Lⁿᵢ→ S and σᵢ₊₁,ᵢ : Lⁿᵢ→ Lⁿᵢ₊₁ of Cu-morphisms. Let σᵢ,ⱼ denote the composition $\sigma_{j,j-1}\circ\cdots\circ\sigma_{i+1,i}$.
+
+If there exists a strictly decreasing sequence (εᵢ)ᵢ with
+
+
+$$
+d(\varphi_{j}\sigma_{j,i},\varphi_{j+1}\sigma_{j+1,i})\lt \epsilon_{i}/2^{j},\,\,\,\text{and}\,\,\,\varphi_{j+1}\sigma_{j+1,i}(1_{k})=\varphi_{j}\sigma_{j,i}(1_{k})\text{for each}k\leq n_{i},
+$$
+
+
+then we can find a Cu-morphism ϕ:lim(Lⁿᵢ,σᵢ₊₁,ᵢ)→ S such that its canonical morphisms ϕᵢ : Lⁿᵢ→ S are the limits of the sequences (φⱼ σⱼ,ᵢ)ⱼ.
+
+###### Proof.
+
+By [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), each sequence (φⱼ σⱼ,ᵢ)ⱼ has a limit, which we denote by ϕᵢ : Lⁿᵢ→ S.
+
+We will now see that ϕᵢ₊₁ σᵢ₊₁,ᵢ=ϕᵢ for each i. Thus, we will obtain a Cu-morphism ϕ:lim Lⁿᵢ→ S, as required.
+
+Fix i∈ℕ and take any ε&gt;0. Let δ&gt;0 be the distance given by [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for the morphism σᵢ₊₁,ᵢ and distance ε. Since ϕᵢ is the limit of the sequence (φⱼ σⱼ,ᵢ)ⱼ, we can take j such that
+
+
+$$
+d(\phi_{i},\varphi_{j}\sigma_{j,i})\lt \epsilon,\,\,\,\text{and}\,\,\,d(\phi_{i+1},\varphi_{j}\sigma_{j,i+1})\lt \delta.
+$$
+
+
+We have
+
+
+$$
+d(\phi_{i},\phi_{i+1}\sigma_{i+1,i})\leq d(\phi_{i},\varphi_{j}\sigma_{j,i})+d(\varphi_{j}\sigma_{j,i},\phi_{i+1}\sigma_{i+1,i})\quad =d(\phi_{i},\varphi_{j}\sigma_{j,i})+d(\varphi_{j}\sigma_{j,i+1}\sigma_{i+1,i},\phi_{i+1}\sigma_{i+1,i})\lt 2\epsilon.
+$$
+
+
+Consequently, ϕᵢ=ϕᵢ₊₁ σᵢ₊₁,ᵢ for every i and this induces a morphism ϕ from the limit lim(Lⁿᵢ,σᵢ₊₁,ᵢ) to S.
+∎
+
+We are now ready to prove the main result of the paper, which gives a characterization of the Cuntz semigroup of AI-algebras in terms of
+certain decompositions of suitable Cu-morphisms.
+
+###### Definition \thedfnCt.
+
+We will say that a Cu-semigroup S is *compactly bounded* if every compactly contained element in S is bounded by a compact. That is, for every element a such that a≪b for some b∈ S, there exists a compact element p≥a.
+
+The following proof combines some ideas from [[She79](#bib.bibx25), Theorem 3.1] and [[Nad92](#bib.bibx16), Chapter 12, Section 3].
+
+###### Theorem \thethmCt.
+
+Let S be a countably based and compactly bounded Cu-semigroup satisfying weak cancellation and (O5). Then, S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if for every Cu-morphism φ:Lsc([0,1],ℕ̅)ʳ → S, for every finite subset F⊂Lsc([0,1],ℕ̅)ʳ and every ε&gt;0, there exist s≥1 and Cu-morphisms θ: Lʳ → Lˢ, ϕ: Lˢ → S, such that the diagram
+
+
+$$
+\textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\theta}\quad \textstyle{S}\quad \textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{s} }\quad \scriptstyle{\phi}
+$$
+
+
+satisfies:
+
+1. d(ϕθ,φ)&lt;ε.
+2. For every x,x′,y∈ F, we have θ(x)≪θ(y) whenever x≪x′ and φ(x′)≪φ(y).
+3. φ(1ⱼ)=ϕθ(1ⱼ) for every 1≤j≤r.
+
+###### Proof.
+
+Let S be isomorphic the Cuntz semigroup of an AI-algebra A, and let φ, F and ε be as in the statement of the theorem. Since $S\cong\mathrm{Cu}(A)$, we know by [[CE08](#bib.bibx7), Theorem 12.1] that this map lifts to a \*-homomorphism g: B→ A, where B is a direct sum of interval algebras and A is the limit of an inductive system (Bᵢ,fᵢ₊₁,ᵢ) with Bᵢ a direct sum of interval algebras for each i.
+
+By [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), for every triple of elements x,x′,y∈ F with x≪x′ and φ(x′)≪φ(y), there exists ε(x,x′,y) such that whenever d(φ,ψ)&lt;ε(x,x′,y) and φ(1ⱼ)=ψ(1ⱼ) for every j, we have ψ(x)≪ψ(y).
+
+Since the cardinality of F is finite, so is the number of way-below relations between its elements. This means that the number $\epsilon_{F}=\min(\epsilon,1,\epsilon(x,x^{\prime},y))$ is strictly positive.
+
+Since Bᵢ is projective (see, for example, [[EK86](#bib.bibx11), Section 3]), there is a \*-homomorphism h: B→ Bᵢ such that ‖ g(x)-fᵢ h(x)‖&lt;ε_F for every x∈ B. Here, fᵢ : Bᵢ → A is the canonical map. In particular, since ε_F&lt;1, it follows that g(p) is Murray-Von Neumann equivalent to fᵢ h(p) for every projection p∈ B.
+
+Applying the functor Cu we obtain the following diagram
+
+
+$$
+\textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\mathrm{Cu}(h)}\quad \textstyle{S}\quad \textstyle{\mathrm{Cu}(B_{i}) }\quad \scriptstyle{\mathrm{Cu}(f_{i})}
+$$
+
+
+Since the norm ‖ g-fᵢ h‖ is an upper bound for d(φ,Cu(h)Cu(fᵢ)) (see, for example, [[RS10](#bib.bibx19), Lemma 1]), we get d(φ,Cu(fᵢ)Cu(h))&lt;ε_F&lt;ε. Moreover, since being Murray-Von Neumann equivalent implies being Cuntz equivalent, one also gets φ(1ₖ)=Cu(fᵢ)Cu(h)(1ₖ) for every k≤r.
+
+By the choice of ε_F, we also have that Cu(fᵢ)Cu(h)(x)≪Cu(fᵢ)Cu(h)(y) for every triple x,x′,y∈ F with x≪x′ and φ(x′)≪φ(y).
+
+Finally, note that Cu(fᵢ):Cu(Bᵢ)→ S is the canonical morphism from Cu(Bᵢ) to the limit $\lim\mathrm{Cu}(B_{i})\cong\mathrm{Cu}(A)\cong S$. Thus, we know that Cu(fᵢ)Cu(h)(x)≪Cu(fᵢ)Cu(h)(y) if and only if there exists i(x,y)≥i with Cu(f_[i(x,y),i])Cu(h)(x)≪Cu(f_[i(x,y),i])Cu(h)(y).
+
+Since F is finite, so is the supremum j of all the i(x,y)’s with x,y∈ F. Setting θ:=Cu(fⱼ,ᵢ)Cu(h) and ϕ:=Cu(fⱼ), we have
+
+1. d(ϕθ,φ)=d (Cu(fⱼ)Cu(fⱼ,ᵢ)Cu(h),φ)=d (Cu(fᵢ)Cu(h),φ)&lt;ε.
+2. For every triple x,x′,y∈ F such that x≪x′ and φ(x′)≪φ(y), we get
+
+
+$$
+\mathrm{Cu}(f_{i})\mathrm{Cu}(h)(x)\ll\mathrm{Cu}(f_{i})\mathrm{Cu}(h)(y).
+$$
+
+
+   By our choice of j, it follows that
+
+
+$$
+\theta(x)=\mathrm{Cu}(f_{j,i})\mathrm{Cu}(h)(x)\ll\mathrm{Cu}(f_{j,i})\mathrm{Cu}(h)(y)=\theta(y).
+$$
+
+
+3. ϕθ(1ₖ)=Cu(fᵢ)Cu(h)(1ₖ)=φ(1ₖ) for every k≤r.
+
+as required.
+
+We are now left to prove the other implication.
+
+Let s₁,s₂,⋯ be a countable basis for S, where we may assume sᵢ ∈ S_≪ for each i, and consider a Cu-morphism ψᵢ :Lsc([0,1],ℕ̅)→ S such that ψᵢ(χ_[(0,1]])=sᵢ. Such a morphism can always be found by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") and the fact that all compactly contained elements in S are bounded by a compact. Also, denote by ρᵢ :Lsc([0,1],ℕ̅)ⁱ → S the direct sum ρᵢ=ψ₁ ⊕⋯⊕ψᵢ.
+
+For every j∈ℕ, fix a countable and ordered basis for Lʲ. By ”the first i basic elements in Lʲ” we will mean the first i elements of the fixed ordered basis of Lʲ.
+
+The idea of the proof is as follows:
+
+We will first define inductively Cu-morphisms σᵢ₊₁,ᵢ : Lⁿᵢ→ Lⁿᵢ₊₁ and φᵢ : Lⁿᵢ→ S such that:
+
+1. There exists a decreasing sequence of positive elements (εᵢ) tending to 0 such that, for every i, there exists a Cu-morphism θᵢ : Lⁿᵢ₋₁⊕ Lⁱ → Lⁿᵢ with d(φᵢ₋₁ ⊕ρᵢ,φᵢ θᵢ)&lt;εᵢ.
+2. For every fixed i, we have
+
+
+$$
+d(\varphi_{j}\sigma_{j,i},\varphi_{j+1}\sigma_{j+1,i})\lt \epsilon_{i}/2^{j},\,\,\,\text{and}\,\,\,\varphi_{j+1}\sigma_{j+1,i}(1_{k})=\varphi_{j}\sigma_{j,i}(1_{k})
+$$
+
+
+   for each k≤nᵢ. Here, σᵢ,ⱼ denotes the composition $\sigma_{j,j-1}\circ\cdots\circ\sigma_{i+1,i}$.
+3. For every fixed k, we also have d(φⱼ σⱼ,ₖ θₖ,φⱼ₊₁ σⱼ₊₁,ₖ θₖ)&lt;εₖ/2ʲ.
+4. For each i, let Fᵢ be the finite set consisting of the images of the first i basic elements of Lⁿᵣ through σᵢ,ᵣ for each r≤i. Then, for every x,x′,y∈ Fᵢ satisfying φᵢ(x′)≪φᵢ(y) with x≪x′, we have σᵢ₊₁,ᵢ(x)≪σᵢ₊₁,ᵢ(y).
+
+Condition (ii)’ and [Lemma 4.5](#S4.Thmlma5 "Lemma 4.5. ‣ 4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") will provide a limit morphism ϕ:lim Lⁿᵢ→ S with the canonical morphisms ϕᵢ : Lⁿᵢ→ S being the limits of the sequences (φⱼ σⱼ,ᵢ)ⱼ.
+
+Conditions (i)’ and (iii)’ will imply that ϕ is surjective. Condition (iv)’ will be used to prove that ϕ is also an order embedding, thus showing the desired result.
+
+Set φ₁:=ρ₁ and take some fixed i∈ℕ. Assume that for each k≤i-1 the elements εₖ, the morphisms σₖ,ₖ₋₁, φₖ and θₖ and the sets Fₖ₋₁ have been defined so that conditions (i)-(iv) above are satisfied.
+
+For every k≤i-1, let δₖ be the distance given in [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") such that for any pair of morphisms ζ₁,ζ₂ : Lⁿᵢ₋₁→ S at distance less than δₖ, we have
+
+
+$$
+d(\zeta_{1}\sigma_{i-1,k},\zeta_{2}\sigma_{i-1,k})\lt \epsilon_{k}/2^{i},\,\,\,\text{and}\,\,\,d(\zeta_{1}\sigma_{i-1,k}\theta_{k},\zeta_{2}\sigma_{i-1,k}\theta_{k})\lt \epsilon_{k}/2^{i}.
+$$
+
+(4.1)
+
+
+Set $\epsilon_{i}:=\min_{1\leq k\leq i-1}\lbrace \delta_{k},\epsilon_{k}\rbrace \gt 0$. As defined above, let Fᵢ₋₁ be the set that contains, for each r≤i-1, the image through σᵢ₋₁,ᵣ of i-1 distinct basic elements of Lⁿᵣ.
+
+Let τᵢ₋₁ : Lⁿᵢ₋₁→ Lⁿᵢ₋₁⊕ Lⁱ be the canonical inclusion, and let F=τᵢ₋₁(Fᵢ₋₁).
+
+By our assumptions, we can find morphisms φᵢ,θᵢ such that the diagram
+
+
+$$
+\textstyle{L^{n_{i-1}}\oplus L^{i} }\quad \scriptstyle{\varphi_{i-1}\oplus\rho_{i}}\quad \scriptstyle{\theta_{i}}\quad \textstyle{S}\quad \textstyle{L^{n_{i}} }\quad \scriptstyle{\varphi_{i}}
+$$
+
+
+satisfies conditions (i)-(iii) in the statement of the theorem with distance εᵢ and finite set F.
+
+Define $\sigma_{i,i-1}:=\theta_{i}\circ\tau_{i-1}$, and note that condition (i)’ is immediately satisfied. Also, condition (iv)’ is satisfied by construction.
+
+
+$$
+\textstyle{L^{n_{i-1}} }\quad \scriptstyle{\tau_{i-1}}\quad \scriptstyle{\sigma_{i,i-1}}\quad \scriptstyle{\varphi_{i-1}}\quad \textstyle{L^{n_{i-1}}\oplus L^{i} }\quad \scriptstyle{\varphi_{i-1}\oplus\rho_{i}}\quad \scriptstyle{\theta_{i}}\quad \textstyle{S}\quad \textstyle{L^{n_{i}} }\quad \scriptstyle{\varphi_{i}}
+$$
+
+
+Furthermore, since τᵢ₋₁ is an inclusion, we have by [Subsection 4.1](#S4.SS1 "4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and ρᵢ τᵢ₋₁=0 that
+
+
+$$
+d(\varphi_{i}\sigma_{i,i-1},\varphi_{i-1})=d(\varphi_{i}\theta_{i}\tau_{i-1},(\varphi_{i-1}\oplus\rho_{i})\tau_{i-1})\leq d(\varphi_{i}\theta_{i},\varphi_{i-1}\oplus\rho_{i})\lt \epsilon_{i}\leq\delta_{k}
+$$
+
+
+for each k.
+
+By the choice of δₖ made in ([4.1](#S4.E1 "In Proof. ‣ 4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")), one gets
+
+
+$$
+d(\varphi_{i}\sigma_{i,k},\varphi_{i-1}\sigma_{i-1,k})=d(\varphi_{i}\sigma_{i,i-1}\sigma_{i-1,k},\varphi_{i-1}\sigma_{i-1,k})\lt \epsilon_{k}/2^{i}.
+$$
+
+
+Moreover, as φᵢ σᵢ,ᵢ₋₁(1ⱼ)=φᵢ₋₁(1ⱼ) for every j≤nᵢ₋₁, condition (ii)’ also holds. An analogous argument shows that (iii)’ holds.
+
+This finishes the inductive argument.
+
+By [Lemma 4.5](#S4.Thmlma5 "Lemma 4.5. ‣ 4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), condition (ii)’ induces a Cu-morphism ϕ:lim Lⁿᵢ→ S with the canonical morphisms ϕᵢ : Lⁿᵢ→ S being the limits of the sequences (φⱼ σⱼ,ᵢ)ⱼ.
+
+To see that ϕ is surjective, first note that, for every i∈ℕ and for every ε&gt;0, there exists j∈ℕ such that d(ϕᵢ θᵢ,φⱼ σⱼ,ᵢ θᵢ)&lt;ε. This is due to [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and because d(ϕᵢ,φⱼ σⱼ,ᵢ) tends to 0 as j tends to infinity.
+
+Thus, we get
+
+
+$$
+d(\varphi_{i}\theta_{i},\phi_{i}\theta_{i})\leq d(\varphi_{i}\theta_{i},\varphi_{i+1}\sigma_{i+1,i}\theta_{i})+\cdots+d(\varphi_{j-1}\sigma_{j-1,i}\theta_{i},\varphi_{j}\sigma_{j,i}\theta_{i})+d(\varphi_{j}\sigma_{j,i}\theta_{i},\phi_{i}\theta_{i})\quad \leq\frac{\epsilon_{i}}{2^{i}}+\cdots+\frac{\epsilon_{i}}{2^{j-1}}+\epsilon\leq 2\epsilon_{i}+\epsilon,
+$$
+
+
+where we have used property (iii)’ to bound all but the last element.
+
+Since this holds for every ε, one gets d(φᵢ θᵢ,ϕᵢ θᵢ)≤2εᵢ. In particular, the distance is strictly decreasing on i.
+
+Now let sᵢ be a basic element of S and let x∈ S be such that x≪sᵢ. We have x≪ψᵢ(χ_[(0,1]]) and, consequently, there exists s,t∈(0,1] such that
+
+
+$$
+x\ll\psi_{i}(\chi_{(t+2s,1]})\ll\psi_{i}(\chi_{(t,1]})\ll\psi_{i}(\chi_{(0,1]}).
+$$
+
+
+Note that, for every k&gt;i, we have
+
+
+$$
+d(\varphi_{k-1}\oplus\rho_{k},\phi_{k}\theta_{k})\leq d(\varphi_{k-1}\oplus\rho_{k},\varphi_{k}\theta_{k})+d(\varphi_{k}\theta_{k},\phi_{k}\theta_{k})\lt \epsilon_{k}+2\epsilon_{k}=3\epsilon_{k},
+$$
+
+
+where in the previous bound we have used condition (i)’ and the inequality obtained above.
+
+Thus, there exists a large enough k so that d(φₖ₋₁ ⊕ρₖ,ϕₖ θₖ)&lt;s.
+
+Since k&gt;i, we know that (φₖ₋₁ ⊕ρₖ)ηᵢ=ψᵢ, where ηᵢ : L→ Lⁿₖ₋₁⊕ Lᵏ is the canonical inclusion in the (nₖ₋₁+i)-th L-summand.
+
+Thus, we have
+
+
+$$
+x\ll\psi_{i}(\chi_{(t+2s,1]})=(\varphi_{k-1}\oplus\rho_{k})\eta_{i}(\chi_{(t+2s,1]})\ll\phi_{k}\theta_{k}\eta_{i}(\chi_{(t+s,1]})\quad \ll(\varphi_{k-1}\oplus\rho_{k})\eta_{i}(\chi_{(t,1]})=\psi_{i}(\chi_{(t,1]}).
+$$
+
+
+This shows that for every i and every x≪sᵢ, there exist some k with x≪ϕₖ(l)≪sᵢ with l∈ Lⁿₖ. Consequently, ϕ is surjective.
+
+We will now prove that ϕ is an order-embedding. To do this, we will denote by [a] the elements in lim Lⁿᵢ coming from some block Lⁿᵢ of the direct limit.
+
+Take $x,y\in\lim L^{n_{i}}$ such that ϕ(x)≤ϕ(y). Let a∈ Lⁿₛ be a basic element with [a]≪x. Also, take [z],[z′] such that [a]≪[z′]≪[z]≪x with z,z′ ∈ L^n_s′ basic elements as well. Finally, take b∈ Lⁿₖ a basic element such that [b]≪y and ϕ([z])≪ϕ([b])≪ϕ(y).
+
+We can assume that, for a large enough i, we have σᵢ,ₛ(a),σᵢ,ₖ(b),σ_i,s′(z),σ_i,s′(z′)∈ Lⁿᵢ with
+
+
+$$
+\sigma_{i,s}(a)\ll\sigma_{i,s^{\prime}}(z^{\prime})\ll\sigma_{i,s^{\prime}}(z),\,\,\,\text{and}\,\,\,\phi_{i}(\sigma_{i,s^{\prime}}(z))\ll\phi_{i}(\sigma_{i,k}(b)).
+$$
+
+
+Thus, since we have d(ϕᵢ,φⱼ σⱼ,ᵢ)→ 0, it follows from [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that
+
+
+$$
+\varphi_{j}\sigma_{j,i}(\sigma_{i,s^{\prime}}(z^{\prime}))\ll\varphi_{j}\sigma_{j,i}(\sigma_{i,k}(b))
+$$
+
+
+for every sufficiently large j.
+
+Also, since z,z′,a,b are basic elements in their respective blocks, we can take j large enough so that we also have σ_j,s′(z),σ_j,s′(z′),σⱼ,ₛ(a),σⱼ,ₖ(b)∈ Fⱼ.
+
+Therefore, since σⱼ,ₛ(a)≪σ_j,s′(z′) and φⱼ(σ_j,s′(z′))≪φⱼ(σⱼ,ₖ(b)), it follows from condition (iv) that σⱼ₊₁,ⱼ(σⱼ,ₛ(a))≪σⱼ₊₁,ⱼ(σⱼ,ₖ(b)). That is to say, we have
+
+
+σⱼ₊₁,ₛ(a)≪σⱼ₊₁,ₖ(b)
+
+
+and thus [a]≪[b]≪y.
+
+Since x can be written as the supremum of an ≪-increasing sequence ([xₙ]) with xₙ basic elements, it follows from the previous argument that [xₙ]≪y for every n. Taking the supremum, one gets x≤y as required.
+
+We now have $S\cong\lim_{i}L^{n_{i}}$, and the desired result follows from [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+∎
+
+The following result shows that we only need to focus on one ≪-relation instead of working with a finite subset F and all of its ≪-relations.
+
+###### Proposition \theprpCt.
+
+Let S be a countably based and compactly bounded Cu-semigroup satisfying weak cancellation and (O5). Then, S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if for every Cu-morphism φ:Lsc([0,1],ℕ̅)ʳ → S, every ε&gt;0 and every triple x,x′,y in Lsc([0,1],ℕ̅)ʳ such that x≪x′ with φ(x′)≪φ(y), there exist Cu-morphisms θ,ϕ such that the diagram
+
+
+$$
+\textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\theta}\quad \textstyle{S}\quad \textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{s} }\quad \scriptstyle{\phi}
+$$
+
+
+satisfies:
+
+1. d(ϕθ,φ)&lt;ε.
+2. θ(x)≪θ(y).
+3. φ(1ⱼ)=ϕθ(1ⱼ) for every 1≤j≤r.
+
+###### Proof.
+
+One direction follows trivially from [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), so we only need to prove the other. To do this, we will see that the conditions in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") are satisfied.
+
+Let φ:Lsc([0,1],ℕ̅)ʳ → S and define the following set
+
+
+$$
+\mathcal{R}\varphi=\lbrace (x,x^{\prime},y)\in(\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r})^{3}\mid x\ll x^{\prime}\text{with}\varphi(x^{\prime})\ll\varphi(y)\rbrace .
+$$
+
+
+Let R={(xᵢ,xᵢ′,yᵢ)} be a finite subset of Rφ (note that some xᵢ’s, xᵢ′’s and yⱼ’s might coincide). We will prove by induction on the cardinality of R that given any φ:Lsc([0,1],ℕ̅)ʳ → S, any ε&gt;0 and any finite subset R⊂Rφ there exist morphisms θ,ϕ such that
+
+1. d(ϕθ,φ)&lt;ε.
+2. θ(x)≪θ(y) for every (x,x′,y)∈ R.
+3. φ(1ⱼ)=ϕθ(1ⱼ) for every 1≤j≤r.
+
+Note that, given any finite subset F⊂Lsc([0,1],ℕ̅)ʳ, the set F³ ∩Rφ is finite. Thus, our result will follow from this fact.
+
+For n=1, the results holds by assumption.
+
+Now assume that for every k≤n-1, the desired result has been proven for every Cu-morphism φ:Lsc([0,1],ℕ̅)ʳ → S, for every ε&gt;0 and every finite subset R⊂Rφ such that |R|=k. Fix any Cu-morphism φ:Lsc([0,1],ℕ̅)ʳ → S, any ε&gt;0 and any finite subset R⊂Rφ with |R|=n.
+
+As before, write R={(x₁,x₁′,y₁),⋯,(xₙ,xₙ′,yₙ)}. By [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), there exist elements xᵢ^′′ with xᵢ≪xᵢ^′′≪xᵢ and a bound δ&gt;0 such that, for any Cu-morphism ψ:Lsc([0,1],ℕ̅)ʳ → S with d(ψ,φ)&lt;δ and ψ(1ⱼ)=ϕ(1ⱼ) for each j, we have ψ(x^′′ᵢ)≪ψ(yᵢ).
+
+Set $\epsilon^{\prime}:=\min\lbrace \epsilon/2,\delta\rbrace \gt 0$, and apply the induction hypothesis to φ, ε′ and the set {(x₁,x₁^′′,y₁)}. Thus, we get Cu-morphisms
+
+
+$$
+\theta_{1}\colon\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{r}\to\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{t},\,\,\,\text{and}\,\,\,\phi_{1}\colon\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{t}\to S
+$$
+
+
+such that
+
+1. d(ϕ₁ θ₁,φ)&lt;ε′.
+2. θ₁(x₁)≪θ₁(y₁).
+3. φ(1ⱼ)=ϕ₁ θ₁(1ⱼ) for every 1≤j≤r.
+
+In particular, note that (i) implies that (θ₁(xᵢ),θ₁(xᵢ^′′),θ₁(yᵢ))∈Rϕ₁ for every i≤n. Indeed, we have ϕ₁ θ₁(xᵢ)≪ϕ₁ θ₁(xᵢ^′′) and φ(xᵢ^′′)≪φ(yᵢ). Since d(ϕ₁ θ₁,φ)&lt;ε′&lt;δ, we get ϕ₁ θ₁(xᵢ^′′)≪ϕ₁ θ(yᵢ). Therefore, we have
+
+
+$$
+\theta_{1}(x_{i})\ll\theta_{1}(x_{i}^{\prime\prime}),\,\,\,\text{and}\,\,\,\phi_{1}\theta_{1}(x_{i}^{\prime\prime})\ll\phi_{1}\theta(y_{i}),
+$$
+
+
+which shows that (θ₁(xᵢ),θ₁(xᵢ^′′),θ₁(yᵢ))∈Rϕ₁ as desired.
+
+Now take the finite subset R₁={(θ₁(xᵢ),θ₁(xᵢ^′′),θ₁(yᵢ))}₂≤i≤n, which has cardinality n-1. Let ν be the bound given in [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for the morphism θ₁ and the constant ε/2.
+
+Then, applying the induction hypothesis to ϕ₁, ν&gt;0 and R₁ we get Cu-morphisms θ₂,ϕ₂ with
+
+1. d(ϕ₂ θ₂,ϕ₁)&lt;ν.
+2. θ₂ θ₁(xᵢ)≪θ₂ θ₁(yᵢ) for every 1≤i≤n. For i=1, this is because θ₁(x₁)≪θ₁(y₁).
+3. ϕ₁(1ⱼ)=ϕ₂ θ₂(1ⱼ) for every 1≤j≤t.
+
+Since d(ϕ₂ θ₂,ϕ₁)&lt;ν, we have by [Subsection 4.2](#S4.SS2 "4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that d(ϕ₂ θ₂ θ₁,ϕ₁ θ₁)&lt;ε/2. In this situation, we get
+
+
+$$
+d(\varphi,\phi_{2}\theta_{2}\theta_{1})\leq d(\varphi,\phi_{1}\theta_{1})+d(\phi_{2}\theta_{2}\theta_{1},\phi_{1}\theta_{1})\lt \epsilon.
+$$
+
+
+Finally, given any 1ⱼ ∈Lsc([0,1],ℕ̅)ʳ, write θ₁(1ⱼ)=k₁1₁+⋯+kₜ1ₜ ∈Lsc([0,1],ℕ̅)ᵗ. We have
+
+
+$$
+\varphi(1_{j})=\phi_{1}\theta_{1}(1_{j})=\phi_{1}(k_{1}1_{1}+\cdots+k_{t}1_{t})=k_{1}\phi_{1}(1_{1})+\cdots+k_{t}\phi_{1}(1_{t})\quad =k_{1}\phi_{2}\theta_{2}(1_{1})+\cdots+k_{t}\phi_{2}\theta_{2}(1_{t})=\phi_{2}\theta_{2}\theta_{1}(1_{j}).
+$$
+
+
+This shows that ϕ:=ϕ₂ and θ:=θ₂ θ₁ satisfy the required properties.
+∎
+
+We will now reduce the hypothesis of the theorem further, by showing that we can discretize [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and that one only needs to focus on a particular kind of elements x,x′,y. More explicitly, we will later prove the following:
+
+Given any l∈ℕ, let Cₗ^M={χˢ_[(i/l,1]]}ᵢ,ₛ ∪{1ₛ} ⊂Lsc([0,1],ℕ̅)^M, where 1ₛ and χˢ_[(i/l,1]] denote the unit and the element χ_[(i/l,1]] in the s-th summand respectively for every s≤M. Also, let Bₗ^M be the additive span of the elements in Cₗ^M.
+
+###### Theorem \thethmCt.
+
+Let S be a countably based and compactly bounded Cu-semigroup satisfying weak cancellation and (O5). Then, S is the Cuntz semigroup of an AI-algebra if and only if for every Cu-morphism
+φ:Lsc([0,1],ℕ̅)^M → S, every l∈ℕ and every triple of elements x,x′,y∈ Bₗ^M such that x≪x′ with φ(x′)≪φ(y), there exist Cu-morphisms θ,ϕ such that the diagram
+
+
+$$
+\textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{M} }\quad \scriptstyle{\varphi}\quad \scriptstyle{\theta}\quad \textstyle{S}\quad \textstyle{\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{N} }\quad \scriptstyle{\phi}
+$$
+
+
+satisfies:
+
+1. φ(χˢ_[((i+1)/l,1]])≪ϕθ(χˢ_[(i/l,1]]) and ϕθ(χˢ_[((i+1)/l,1]])≪φ(χˢ_[(i/l,1]]) for every χˢ_[(i/l,1]] ∈ Cₗ^M.
+2. θ(x)≪θ(y).
+3. φ(1ₛ)=ϕθ(1ₛ) for every s≤M.
+
+###### Example \theexaCt.
+
+Let Z be the Jiang-Su algebra (as introduced in [[JS99](#bib.bibx14)]) and let Z be its Cuntz semigroup. It is known that Z is Cu-isomorphic to ℕ⊔(0,∞], where the elements in ℕ are compact and the ones in (0,∞] are not. For more details, see [[APT18](#bib.bibx4), Paragraph 7.3.2].
+
+We will show that Z does not satisfy the conditions in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). This is trivial since Z is not an AI-algebra, but we give here an explicit proof.
+
+Let l≥3 and let φ:Lsc([0,1],ℕ̅)→ Z be any Cu-morphism such that φ(χ_[(k/l,1]])=1′-k/l and φ(1)=1. At least one such morphism exists by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"), since (1′-k/l)ₖ ⊂ Z is a rapidly decreasing sequence bounded by the compact 1.
+
+We have that φ(1)=1≪3/2=3φ(χ_[(1/2,1]]). Then, if Z were to satisfy the previous theorem, we would get morphisms θ:Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅)^N and ϕ:Lsc([0,1],ℕ̅)^N → Z such that d(ϕθ,φ)&lt;1/2, θ(1)≪θ(3χ_[(1/2,1]]) and ϕθ(1)=φ(1).
+
+Note that one also has ϕ(θ(1)∧ 1)=φ(1)=1, where the infimum is taken componentwise. Moreover, since θ(1)≪3θ(χ_[(1/2,1]]), we have θ(1)∧ 1≪3θ(χ_[(1/2,1]])∧ 1 and, consequently, $\text{supp}(\theta(1)\wedge 1)\subset\text{supp}(\theta(\chi_{(1/2,1]})\wedge 1)$. This implies θ(χ_[(1/2,1]])∧ 1=θ(1)∧ 1.
+
+But now we have
+
+
+$$
+\phi(\theta(\chi_{(1/2,1]})\wedge 1)=\phi(\theta(1)\wedge 1)=\varphi(1)\gg\varphi(\chi_{(0,1]})\gg\phi\theta(\chi_{(1/2,1]})\geq\phi(\theta(\chi_{(1/2,1]})\wedge 1),
+$$
+
+
+where in the second inequality we have used d(φ,ϕθ)&lt;1/2.
+
+We obtain that φ(χ_[(0,1]])=1′ is compact, a contradiction.
+
+Recall from [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras") that an element in Lsc([0,1],ℕ̅) is said to be basic if it can be written as a finite sum of basic indicator functions. In particular, a basic element f satisfies $\min(f)=f(0)$ if and only if it can be written as a finite sum of elements of the form 1,χ_[(·,1]] and χ_[(·,·)]. Similarly, f is increasing if and only if it can be written as a finite sum of elements of the form 1 and χ_[(·,1]].
+
+###### Lemma 4.6.
+
+Let x≪y be basic elements in Lsc([0,1],ℕ̅). Then, there exists basic increasing elements a and d such that x+a≪d≪y+a.
+
+The same holds, component-wise, for elements x≪y in Lsc([0,1],ℕ̅)^M_≪ for every M∈ℕ.
+
+###### Proof.
+
+We will first prove the following claim.
+
+Claim Given a basic element x and a basic indicator y such that x≪y≤1 there exist basic increasing elements a,d such that x+a≪d≪y+a.
+
+###### Proof.
+
+Write x=Σᵢ χ_Uᵢ and y=χ_V with Uᵢ,V intervals. Note that, since x≤1, we may assume the intervals Uᵢ to be pairwise disjoint.
+
+If V=[0,1] (i.e. y=1), we can take a=0 and d=y, so we assume otherwise.
+
+If V is of the form [0,t) for some t, let ε&gt;0 be small enough so that $\sqcup_{i}U_{i}\Subset[0,t-\epsilon)$. Set d=1 and a=χ_[(t-ε,1]]. One clearly has Σᵢ χ_Uᵢ+a≪d≪χ_V+a.
+
+If there exists some s so that V=(s,1], let ε&gt;0 be such that Σᵢ χ_Uᵢ≪χ_[(s+ε,1]]. Set a=0 and d=χ_[(s+ε,1]].
+
+Finally, if V=(s,t) for some s&lt;t, take ε,δ&gt;0 small enough so that
+
+
+$$
+\sqcup_{i}U_{i}\Subset(s+\epsilon,1],\,\,\,\text{and}\,\,\,(\sqcup_{i}U_{i})\cap(t-\epsilon,1]=\emptyset.
+$$
+
+
+Set a=(t-ε,1] and d=(s+ε,1]. By construction, one gets Σᵢ χ_Uᵢ+a≪d≪y+a as required.
+∎
+
+Given two basic elements x≪y in Lsc([0,1],ℕ̅), we know that these can be written as x=Σᵢ χ_Uᵢ and y=Σᵢ χ_Vᵢ with χ_Uᵢ≪χ_Vᵢ, where χ_Uᵢ is a basic element (since Uᵢ may not be an interval) and χ_Vᵢ is a basic indicator function.
+
+For every i, the previous claim gives us basic increasing elements aᵢ,dᵢ such that
+
+
+$$
+\chi_{U_{i}}+a_{i}\ll d_{i}\ll\chi_{V_{i}}+a_{i}.
+$$
+
+
+Set a=Σᵢ aᵢ and d=Σᵢ dᵢ, where note that x+a≪d≪y+a. Since every sum of basic increasing elements is again basic and increasing, the result follows.
+
+To see that the same result holds in Lsc([0,1],ℕ̅)^M for every M, simply apply everything componentwise.
+∎
+
+###### Proposition \theprpCt.
+
+Let S be a countably based and compactly bounded Cu-semigroup satisfying (O5) and weak cancellation.
+
+If conditions (i)-(iii) of [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") are satisfied for every Cu-morphism φ, for every ε&gt;0 and any triple of basic increasing elements a,a′,b such that a≪a′ with φ(a′)≪φ(b), then S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra.
+
+###### Proof.
+
+Let φ:Lsc([0,1],ℕ̅)ʳ → S be a Cu-morphism and take ε&gt;0.
+
+Also let x,x′,y be basic elements with x≪x′ and φ(x′)≪φ(y). We will prove that conditions (i)-(iii) in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") hold for these elements. Since basic elements are sup-dense, this will show that S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra.
+
+Take y′≪y with φ(x′)≪φ(y′). Now apply [Lemma 4.6](#S4.Thmlma6 "Lemma 4.6. ‣ 4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") to obtain basic increasing elements d,f,a,b such that
+
+
+x+a≪d≪x′+a, and y′+b≪f≪y+b,
+
+
+where by an increasing element we mean an element that is increasing in each component.
+
+Thus, there exists r,t&gt;0 such that R₂ₜ(a),R₂ᵣ(b) are still basic increasing elements with
+
+
+$$
+x+a\ll R(d)\ll d\leq x^{\prime}+R_{2t}(a),\,\,\,\text{and}\,\,\,y^{\prime}+b\ll f\leq y+R_{2r}(b)
+$$
+
+
+for some retraction R(d) of d.
+
+Thus, we have the following
+
+
+$$
+\varphi(d+b)\leq\varphi(x^{\prime}+R_{2t}(a)+b)\leq\varphi(y^{\prime}+R_{2t}(a)+b)\ll\varphi(f+R_{t}(a)).
+$$
+
+
+Note that the elements R(d)+Rᵣ(b), d+b and f+Rₜ(a) are a triple of basic increasing elements such that
+
+
+R(d)+Rᵣ(b)≪d+b, and φ(d+b)≪φ(f+Rₜ(a)).
+
+
+Thus, we get by assumption that there exist Cu-morphisms θ and ϕ satisfying conditions (i)-(iii) in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for x=R(d)+Rᵣ(b) and y=f+Rₜ(a). Using this at the second step, one obtains
+
+
+$$
+\theta(x+a+R_{2r}(b))\ll\theta(R(d)+R_{r}(b))\ll\theta(f+R_{t}(a))\leq\theta(y+R_{2r}(b)+a).
+$$
+
+
+Applying weak cancellation to the previous inequality, we get θ(x)≪θ(y) as required.
+∎
+
+###### Proof.
+
+[of [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")]
+
+The forward implication follows trivially from [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") by taking ε&lt;1/l and applying [Lemma 4.2](#S4.Thmlma2 "Lemma 4.2. ‣ 4.1. Distance between maps ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") to prove condition (i).
+
+To show the converse, we know by [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that it is enough to show that conditions (i)-(iii) of [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") are satisfied for every morphism φ:Lsc([0,1],ℕ̅)^M → S, for every ε&gt;0 and every triple of basic increasing elements x,x′,y such that x≪x′ with φ(x′)≪φ(y).
+
+Let l∈ℕ be large enough such that 2/l&lt;ε and x,x′,y∈ B^Mₗ. By assumption, we obtain Cu-morphisms ϕ and θ satisfying conditions (i)-(iii) in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). In particular, condition (i) states that
+
+
+$$
+\varphi(\chi^{s}_{((i+1)/l,1]})\ll\phi\theta(\chi^{s}_{(i/l,1]}),\,\,\,\text{and}\,\,\,\phi\theta(\chi^{s}_{((i+1)/l,1]})\ll\varphi(\chi^{s}_{(i/l,1]})
+$$
+
+
+for every χˢ_[(i/l,1]] ∈ Cₗ^M.
+
+Thus, it follows from [Lemma 4.4](#S4.Thmlma4 "Lemma 4.4. ‣ 4.2. Cauchy sequences and their limits ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that d(φ,ϕθ)&lt;1/l+1/l=2/l&lt;ε. This shows that condition (i) of [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") is satisfied.
+
+Conditions (ii) and (iii) from [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") coincide. Using [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we have that S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra, as desired.
+∎
+
+## 5. An abstract characterization
+
+The aim of this section is to provide an abstract characterization for the Cuntz semigroups of AI-algebras using [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). The property used in this characterization will be Property I, as defined below; see [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). One could possibly use [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") to prove other, maybe simpler, characterizations; see [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+### 5.1. The sets Ωₙ and Xₙ
+
+Let Ωₙ={-∞,0,⋯,n,∞}. For α,α′ ∈Ωₙ, we define α′ ≺α if α′=α=-∞, or α′=α=∞ or α′≤α with α′≠α
+
+Let udiag(Ωₙ ×Ωₙ) be the subset of Ωₙ ×Ωₙ consisting of the pairs (α,β) with $\alpha\lneq\beta$. Define Xₙ as the free abelian monoid on udiag(Ωₙ ×Ωₙ). In Xₙ we denote the unit by (0,0).
+
+Given w,(α,β)∈ Xₙ, write w≺(α,β) if and only if w=(0,0) or else there exist elements (αᵢ,βᵢ) in udiag(Ωₙ ×Ωₙ) such that
+
+
+$$
+\alpha\prec\alpha_{1}\prec\beta_{1}\prec\alpha_{2}\prec\cdots\prec\alpha_{m}\prec\beta_{m}\prec\beta
+$$
+
+
+and w=Σ(αᵢ,βᵢ). In particular, (α′,β′)≺(α,β) if and only if α≺α′ ≺β′ ≺β.
+
+Also, set (0,0)≺(0,0).
+
+More generally, given w,v∈ Xₙ, we write w≺ v if there exist (possibly repeated and zero) elements wᵢ ∈ Xₙ and $(\alpha_{i},\beta_{i})\in\text{udiag}(\Omega_{n}\times\Omega_{n})\cup\lbrace (0,0)\rbrace$ such that w=Σ wᵢ, v=Σ(αᵢ,βᵢ) and wᵢ ≺(αᵢ,βᵢ) as above for every i.
+
+Note that ≺ is trivially compatible with addition.
+
+###### Lemma 5.1.
+
+Let n∈ℕ and let w,v,(α,β) be elements in Xₙ. We have
+
+1. If w=Σ(γⱼ,δⱼ)≺(α,β), there exists at most one γⱼ with α=γⱼ=-∞ (resp. at most one δⱼ with β=δⱼ=∞).
+2. w+(-∞,∞)≺(-∞,∞) if and only if w=(0,0).
+3. w+(-∞,∞)≺ v+(-∞,∞) if and only if w≺ v.
+
+###### Proof.
+
+For (i), we may assume that w=Σⱼ≤m(γⱼ,δⱼ)≺(α,β) with α≺γ₁ ≺⋯≺δₘ ≺β and (γⱼ,δⱼ)≠(0,0) for every j. If some γⱼ is such that γⱼ=-∞, we have
+
+
+$$
+\alpha=\gamma_{1}=\delta_{1}=\cdots=\gamma_{j}=-\infty.
+$$
+
+
+However, we know that γ₁≠δ₁. This implies that j=1 and, consequently, that γⱼ is unique.
+
+An analogous argument proves that if δⱼ=∞ for some j, we must have j=m.
+
+In particular this implies that, whenever w≺(α,β), w has a summand of the form (-∞,∞) if and only if w=(-∞,∞)=(α,β).
+
+Thus, it follows that w+(-∞,∞)≺(-∞,∞) if and only if w=(0,0).
+
+Finally, to prove (iii), let v′=v+(-∞,∞) and write v′=Σᵢ≤k(αᵢ,βᵢ) and w=Σᵢ≤k wᵢ in such a way that w₁+(-∞,∞)≺(α₁,β₁) and wᵢ ≺(αᵢ,βᵢ) for i≥2.
+
+From the first inequality and the definition of ≺ we have w₁=(0,0) and (α₁,β₁)=(-∞,∞). Therefore, we get v=Σᵢ≥2(αᵢ,βᵢ).
+
+Using that ≺ is trivially compatible with addition, it follows that
+
+
+$$
+w=\sum_{i\geq 1}w_{i}=\sum_{i\geq 2}w_{i}\prec\sum_{i\geq 2}v_{i}=v
+$$
+
+
+as required.
+∎
+
+###### Lemma 5.2.
+
+With the above notation, ≺ is a transitive and antisymmetric relation.
+
+###### Proof.
+
+First note that, given any two pairs w₁ ≺ v₁ and w₂ ≺ v₂, one clearly has w₁+w₂ ≺ v₁+v₂.
+
+Thus, let w≺ v and v≺ u, which by definition means that w=Σ wᵢ, v=Σ(αᵢ,βᵢ)=Σⱼ vⱼ and u=Σⱼ(γⱼ,δⱼ) such that
+
+
+$$
+w_{i}\prec(\alpha_{i},\beta_{i}),\,\,\,\text{and}\,\,\,v_{j}\prec(\gamma_{j},\delta_{j})
+$$
+
+
+for every i,j, and where we may assume (αᵢ,βᵢ),(γⱼ,δⱼ) non-zero for every i,j.
+
+Also, for every wᵢ≠0, write wᵢ=Σₖ(ζₖ,ᵢ,ηₖ,ᵢ). Define $\min(w_{i})$ and max(wᵢ) as the minimum of the ζₖ,ᵢ and the maximum of the ηₖ,ᵢ with respect to ≺ respectively. Note that such elements exist by the definition of wᵢ ≺(αᵢ,βᵢ).
+
+For every j, let Iⱼ be such that Σ_i∈ Iⱼ(αᵢ,βᵢ)=vⱼ, and define Iⱼ={i∈ Iⱼ | wᵢ≠0}.
+Using our first observation, we get
+
+
+$$
+\sum_{i\in\tilde{I}_{j}}w_{i}=\sum_{i\in I_{j}}w_{i}\prec\sum_{i\in I_{j}}(\alpha_{i},\beta_{i})\prec(\gamma_{j},\delta_{j}).
+$$
+
+
+Note that if Iⱼ is empty, so is Ĩⱼ, and so Σ_i∈ Iⱼwᵢ=(0,0)≺(γⱼ,δⱼ). Else, if Iⱼ is not empty, there exists an ordering i₁,⋯,iᵣ of Ĩⱼ such that
+
+
+$$
+\gamma_{j}\prec\alpha_{i_{1}}\prec\min(w_{i_{1}})\prec\zeta_{k,i_{1}}\prec\eta_{k,i_{1}}\prec\max(w_{i_{1}})\prec\beta_{i_{1}}\quad \prec\cdots\prec\alpha_{i_{r}}\prec\min(w_{i_{r}})\prec\zeta_{k,i_{r}}\prec\eta_{k,i_{r}}\prec\max(w_{i_{r}})\prec\beta_{i_{r}}\prec\delta_{j}
+$$
+
+
+Thus, given wⱼ=Σ_i∈ Iⱼwᵢ, we have wⱼ≺(γⱼ,δⱼ). Since w=Σwⱼ, it follows that w≺ u. This shows that ≺ is transitive.
+
+To see that ≺ is antisymmetric first note that, by transitivity and (i)-(ii) in [Lemma 5.1](#S5.Thmlma1 "Lemma 5.1. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), given elements w=(α,β) and v∈ Xₙ, we have w≺ v≺ w if and only if w=v=(-∞,∞) or if w=v=0.
+
+Let w∈ Xₙ and let m be the number of non-zero summands of w. We will now prove by induction on m that w≺ v≺ w if and only if w=v=m(-∞,∞). Thus, assume that for a fixed m we have proven that w≺ v≺ w implies w=v=(m-1)(-∞,∞) for any w having m-1 non-zero summands and any v.
+
+Take w=Σᵢ≤m(αᵢ,βᵢ) and v=Σⱼ≤k(γⱼ,δⱼ), where we assume that all summands are non-zero. Then, set i₁=1 and find j₁ such that (α_i₁,β_i₁)≺(γ_j₁,δ_j₁). This can be done because w≺ v.
+
+Now let i₂ be such that
+
+
+$$
+(\alpha_{i_{1}},\beta_{i_{1}})\prec(\gamma_{j_{1}},\delta_{j_{1}})\prec(\alpha_{i_{2}},\beta_{i_{2}}),
+$$
+
+
+which exists because v≺ w. Note that, if i₂=i₁, we would have
+
+
+$$
+(\alpha_{i_{2}},\beta_{i_{2}})\prec(\gamma_{j_{1}},\delta_{j_{1}})\prec(\alpha_{i_{2}},\beta_{i_{2}}).
+$$
+
+
+This in turn would imply (α_i₂,β_i₂)=(γ_j₁,δ_j₁)=(-∞,∞). By [Lemma 5.1](#S5.Thmlma1 "Lemma 5.1. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") (iii), we could cancel this summand from w and v and apply induction to conclude that w=v=m(-∞,∞).
+
+Thus, we assume i₂≠i₁. Following this construction, one obtains an ordering i₁,⋯,iₙ of {1,⋯,n} and pairwise different integers j₁,⋯,jₙ such that
+
+
+$$
+(\alpha_{i_{1}},\beta_{i_{1}})\prec(\gamma_{j_{1}},\delta_{j_{1}})\prec\cdots\prec(\alpha_{i_{n}},\beta_{i_{n}})\prec(\gamma_{j_{n}},\delta_{j_{n}}).
+$$
+
+
+Since v≺ w, there must exists some s≤n such that (γ_jₙ,δ_jₙ)≺(αₛ,βₛ) and, since i₁,⋯,iₙ is an ordering of {1,⋯,n}, we must have s=jₗ for some l≤n.
+
+This implies
+
+
+$$
+(\alpha_{i_{l}},\beta_{i_{l}})\prec(\gamma_{j_{l}},\delta_{j_{l}})\prec(\alpha_{i_{l}},\beta_{i_{l}})
+$$
+
+
+and, by the same argument as before, we get w=v=m(-∞,∞) as desired.
+∎
+
+In Xₙ, we write $w\approxeq v$ if w=v or else there exist z∈ Xₙ and α≺γ≺β≺δ in Ωₙ such that
+
+
+$$
+w=z+(\alpha,\beta)+(\gamma,\delta),\,\,\,\text{and}\,\,\,v=z+(\alpha,\delta)+(\gamma,\beta)
+$$
+
+
+or
+
+
+$$
+v=z+(\alpha,\beta)+(\gamma,\delta),\,\,\,\text{and}\,\,\,w=z+(\alpha,\delta)+(\gamma,\beta).
+$$
+
+
+Note that, with z=0, this yields $(\alpha,\beta)+(\gamma,\delta)\approxeq(\alpha,\delta)+(\gamma,\beta)$.
+
+Given two elements w,v∈ Xₙ, we write w≃ v if and only if there exists w₁,⋯,wₘ ∈ Xₙ such that $w\approxeq w_{1}\approxeq\cdots\approxeq w_{m}\approxeq v$.
+
+This construction tries to mimic the relation defined in [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+###### Lemma 5.3.
+
+≃ is an equivalence relation compatible with addition.
+
+###### Proof.
+
+First note that ≃ is transitive, symmetric and reflexive by construction, so we only need to prove that it is compatible with addition.
+
+To see this, first take $w\approxeq v$ with w≠v, where we may assume that there exist z∈ Xₙ and α≺γ≺β≺δ in Ωₙ such that
+
+
+$$
+w=z+(\alpha,\beta)+(\gamma,\delta),\,\,\,\text{and}\,\,\,v=z+(\alpha,\delta)+(\gamma,\beta).
+$$
+
+
+Thus, given any w′ ∈ Xₙ, we have
+
+
+$$
+w+w^{\prime}=(z+w^{\prime})+(\alpha,\beta)+(\gamma,\delta),\,\,\,\text{and}\,\,\,v+w^{\prime}=(z+w^{\prime})+(\alpha,\delta)+(\gamma,\beta),
+$$
+
+
+which shows $w+w^{\prime}\approxeq v+w^{\prime}$. Trivially, if w=v, we also have $w+w^{\prime}\approxeq v+w^{\prime}$ for any w′.
+
+Therefore, given $w\approxeq v$ and $w^{\prime}\approxeq v^{\prime}$, we get $w+w^{\prime}\approxeq v+w^{\prime}\approxeq v+v^{\prime}$, which implies w+w′ ≃ v+v′.
+
+Now let w≃ v and w′ ≃ v′. Then, there exist w₁,⋯,wₘ and w′₁,⋯,w′_m′ such that
+
+
+$$
+w\approxeq w_{1}\approxeq\cdots\approxeq w_{m}\approxeq v,\,\,\,\text{and}\,\,\,w^{\prime}\approxeq w^{\prime}_{1}\approxeq\cdots\approxeq w^{\prime}_{m^{\prime}}\approxeq v^{\prime}.
+$$
+
+
+Since $w\approxeq v$ whenever w=v, we may assume m=m′. Thus, we have
+
+
+$$
+w+w^{\prime}\approxeq w_{1}+w_{1}^{\prime}\approxeq\cdots\approxeq w_{m}+w_{m}^{\prime}\approxeq v+v^{\prime},
+$$
+
+
+which implies w+w′ ≃ v+v′ as required.
+∎
+
+### 5.2. Chainable subsets
+
+Given a Cu-semigroup S with weak cancellation, we will say that an additive map F: Xₙ → S is an I-morphism if $F(q)\ll F(t)$ whenever q≺ t and $F(q)=F(t)$ whenever q≃ t.
+
+Note that this implies $F((0,0))+F((-\infty,\infty))=F((-\infty,\infty))\ll F((-\infty,\infty))$ and, by weak cancellation, $F((0,0))=0$.
+
+###### Definition \thedfnCt.
+
+Let H be a subsemigroup of a Cu-semigroup S, and let e be a compact element in H. We say that H is an (n,e)-chainable subset if there exists a surjective I-morphism F: Xₙ → S with $F(X_{n})\subset H$ satisfying the following properties:
+
+1. $F((-\infty,\infty))=e$
+2. $F((\alpha,\beta))+F((\beta,\infty))\leq F((\alpha,\infty))$
+3. For every m≥1 there exists an I-morphism F′ : Xₘₙ → S such that $F^{\prime}((m\alpha,m\beta))=F((\alpha,\beta))$ for every α,β∈Ωₙ with α≺β.
+
+###### Remark \thermkCt.
+
+Given a Cu-morphism φ: S→ T and an (n,e)-chainable subsemigroup H of S, it is clear that φ(H) is a (n,φ(e))-chainable subset of T.
+
+###### Remark \thermkCt.
+
+Let H be a subsemigroup of S. Then, H is (n,e)-chainable if and only if H is the additive span of a finite subset H₀, containing and bounded by e, such that there exists a surjective map $F_{0}\colon\text{udiag}(\Omega_{n}\times\Omega_{n})\cup\lbrace (0,0)\rbrace \to H_{0}$ satisfying the following properties:
+
+1. $F_{0}(-\infty,\infty)=e$.
+2. $F_{0}((\alpha,\beta))+F_{0}((\beta,\infty))\leq F_{0}((\alpha,\infty))$.
+3. $F_{0}((\alpha,\beta))+F_{0}((\gamma,\delta))=F_{0}((\alpha,\delta))+F_{0}((\gamma,\beta))$ whenever α≺γ≺β≺δ.
+4. Σᵢ₌₁ᵐ F₀((αᵢ,βᵢ))≪F₀((α,β)) whenever Σᵢ₌₁ᵐ(αᵢ,βᵢ)≺(α,b).
+5. For every m≥1 there exists an I-morphism F′ : Xₘₙ → S such that $F^{\prime}((m\alpha,m\beta))=F((\alpha,\beta))$ for every α,β∈Ωₙ.
+
+#### 5.2.1. Examples
+
+###### Example \theexaCt.
+
+The additive span of a compact element e (i.e. the set of finite multiples of e) is (n,e)-chainable for every n.
+
+###### Proof.
+
+Given any n≥0, one can define the additive map F: Xₙ → H as $F((\alpha,\beta))=e$ if β=∞ and $F((\alpha,\beta))=0$ otherwise.
+
+Using [Lemma 5.1](#S5.Thmlma1 "Lemma 5.1. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") (i), it is easy to see that, if w≺ v, then the number of summands of the form (α,∞) of w must be less than or equal to that of v. This shows $F(w)\ll F(v)$ whenever w≺ v.
+
+Also, given α≺γ≺β≺δ in Ωₙ, either δ≠∞, in which case
+
+
+F((α,β)+(γ,δ))=0=F((α,δ)+(γ,β)),
+
+
+or δ=∞ and
+
+
+F((α,β)+(γ,δ))=e=F((α,δ)+(γ,β)).
+
+
+This implies $F(w)=F(v)$ whenever w≃ v and, consequently, that F is an I-morphism.
+
+Note that properties (i) and (ii) of [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") follow by construction and that, for property (iii), we can simply define F′ : Xₙₘ → H analogously to F.
+∎
+
+Let S=Lsc([0,1],ℕ̅), and let Lₙ be the additive span of {1,χ₍ᵢ/ₙ,ⱼ/ₙ₎,χ_[(i/n,1]],χ_[[0,j/n)]}ᵢ,ⱼ. We will now show that Lₙ is (n,1)-chainable.
+
+###### Notation \thentnCt.
+
+Given two elements α≺β in Ωₙ, we denote by (α/n,β/n) the interval
+
+
+(α/n,β/n)∩[0,1]
+
+
+in [0,1].
+
+For example, (α/n,∞/n) corresponds to (α/n,1] whenever α≠-∞ and (-∞/n,∞/n) corresponds to [0,1].
+
+###### Proposition \theprpCt.
+
+Let S=Lsc([0,1],ℕ̅) and let n∈ℕ. Then, Lₙ is (n,1)-chainable.
+
+###### Proof.
+
+Following [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), define the additive map F: Xₙ → Lₙ as $F((\alpha,\beta))=\chi_{(\alpha/n,\beta/n)}$. We will now check that F is an I-morphism:
+
+First, note that given α,γ≺β,δ with $F((\alpha,\beta)+(\gamma,\delta))=F((\alpha,\delta)+(\gamma,\beta))$ if and only if
+
+
+$$
+(\alpha/n,\beta/n)\cup(\gamma/n,\delta/n)=(\alpha/n,\delta/n)\cup(\gamma/n,\beta/n),\quad (\alpha/n,\beta/n)\cap(\gamma/n,\delta/n)=(\alpha/n,\delta/n)\cap(\gamma/n,\beta/n).
+$$
+
+
+Using that F is additive, one can check that this is equivalent to
+$(\alpha,\beta)+(\gamma,\delta)\approxeq(\alpha,\delta)+(\gamma,\beta)$. Thus, using the additivity of F once again, we get $F(q)=F(t)$ whenever q≃ t.
+
+Now, let Σᵢ₌₁ᵐ(αᵢ,βᵢ)≺(α,β), which by definition implies that, after a possible reordering, we have α≺α₁ ≺β₁ ≺α₂ ≺⋯≺αₘ ≺βₘ ≺β. This implies
+
+
+$$
+\cup(\alpha_{i}/n,\beta_{i}/n)\Subset(\alpha/n,\beta/n)\,\,\,\text{and}\,\,\,(\alpha_{i}/n,\beta_{i}/n)\cap(\alpha_{j}/n,\beta_{j}/n)=\emptyset
+$$
+
+
+for every pair i≠j.
+
+Thus, one gets
+
+
+$$
+F\left(\sum_{i=1}^{m}(\alpha_{i},\beta_{i})\right)=\sum_{i=1}^{m}\chi_{(\alpha_{i}/n,\beta_{i}/n)}\ll\chi_{(\alpha/n,\beta/n)}=F((\alpha,\beta)),
+$$
+
+
+which shows that $F(q)\ll F(t)$ whenever q≺ t. Indeed, we know by definition that q≺ t if and only if q=Σᵢ≤k wᵢ and t=Σᵢ≤k(αᵢ,βᵢ) with wᵢ ≺(αᵢ,βᵢ) for every i. By our previous argument we have $F(w_{i})\ll v_{i}$ and, since F is additive, it follows that $F(q)\ll F(t)$.
+
+Finally, note that conditions (i)(for e=1) and (ii) in [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") are satisfied by construction, and that for every m≥1 we can define the map F′ : Xₙₘ → Lₙₘ analogously to F. This shows that Lₙ is (n,1)-chainable.
+∎
+
+Our aim now is to show that the I-morphism F defined in the previous proposition satisfies $F(q)=F(t)$ if and only if q≃ t.
+
+###### Lemma 5.4.
+
+Let U,V be open sets of [0,1] such that
+
+
+$$
+U=\sqcup_{i\leq N}(\alpha_{i}/n,\beta_{i}/n),\,\,\,\text{and}\,\,\,V=\sqcup_{j\leq M}(\gamma_{j}/n,\delta_{j}/n)
+$$
+
+
+with αᵢ,βᵢ,γⱼ,δⱼ ∈Ωₙ and the convention of [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Then, given the finite number of elements ((εₖ,ζₖ))ₖ,((ηₗ,θₗ))ₗ ∈ Xₙ such that
+
+
+$$
+U\cup V=\sqcup_{k}(\epsilon_{k}/n,\zeta_{k}/n),\,\,\,\text{and}\,\,\,U\cap V=\sqcup_{l}(\eta_{l}/n,\theta_{l}/n),
+$$
+
+
+we have Σᵢ(αᵢ,βᵢ)+Σⱼ(γⱼ,δⱼ)≃Σₖ(εₖ,ζₖ)+Σₗ(ηₗ,θₗ).
+
+###### Proof.
+
+We will prove the lemma by induction on M, the number of connected components of V.
+
+Thus, first assume that M=1. If U∩ V=∅, U⊂ V or V⊂ U, the result follows trivially (and we actually get an equality instead of ≃).
+
+If none of the above cases happens, note that there is at most one pair (αₛ,βₛ) such that
+
+
+$$
+\alpha_{s}\prec\gamma_{1}\prec\beta_{s}\prec\delta_{1}
+$$
+
+
+and at most one pair (αᵣ,βᵣ) such that
+
+
+$$
+\gamma_{1}\prec\alpha_{r}\prec\delta_{1}\prec\beta_{r}.
+$$
+
+
+We will prove the result assuming that both such pairs exist, since the remaining cases can be checked analogously. Also, without loss of generality, we can assume that our first pair is
+(α₁,β₁). We let the other pair be (αᵣ,βᵣ).
+
+Then, by the definition of ≃ and since it is compatible with addition (see [Lemma 5.3](#S5.Thmlma3 "Lemma 5.3. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")), we have
+
+
+$$
+(\alpha_{1},\beta_{1})+(\gamma_{1},\delta_{1})+(\alpha_{r},\beta_{r})\simeq(\alpha_{1},\delta_{1})+(\gamma_{1},\beta_{1})+(\alpha_{r},\beta_{r})\quad \simeq(\alpha_{1},\beta_{r})+(\alpha_{r},\delta_{1})+(\gamma_{1},\beta_{1})
+$$
+
+
+Thus, we get
+
+
+$$
+\sum_{i=1}^{N}(\alpha_{i},\beta_{i})+(\gamma_{1},\delta_{1})\simeq\left(\sum_{i\gt r}(\alpha_{i},\beta_{i})+(\alpha_{1},\beta_{r})\right)+\left(\sum_{1\lt i\lt r}(\alpha_{i},\beta_{i})+(\gamma_{1},\beta_{1})+(\alpha_{r},\delta_{1})\right)
+$$
+
+
+which gives us our required elements.
+
+Now fix some M and assume that the result holds for every U and V as in the statement of the lemma with V having at most M-1 connected components.
+
+Consider U=⊔ᵢ≤N(αᵢ/n,βᵢ/n) and V=⊔ⱼ≤M(γⱼ/n,δⱼ/n). Apply the induction hypothesis to U and V′=⊔ⱼ≤M-1(γⱼ/n,δⱼ/n), so as to obtain elements ((εₖ,ζₖ))ₖ,((ηₗ,θₗ))ₗ in Xₙ such that
+
+
+$$
+U\cup V^{\prime}=\sqcup_{k}(\epsilon_{k}/n,\zeta_{k}/n),\,\,\,\text{and}\,\,\,U\cap V^{\prime}=\sqcup_{l}(\eta_{l}/n,\theta_{l}/n),
+$$
+
+
+satisfying Σ(αᵢ,βᵢ)+Σ(γⱼ,δⱼ)≃Σ(εₖ,ζₖ)+Σ((ηₗ,θₗ)), which we call relation (1).
+
+Note that (ηₗ/n,θₗ/n)∩(γ_M/n,δ_M/n)=∅ for every l, as V′ ∩(γ_M/n,δ_M/n)=∅.
+
+Apply now the induction hypothesis to ⊔ₖ(εₖ/n,ζₖ/n) and (γ_M/n,δ_M/n). Thus, we obtain elements ((ε′_k′,ζ′_k′))_k′,((η′_l′,θ′_l′))_l′ satisfying
+
+
+$$
+\Big( \sqcup_{k}(\epsilon_{k}/n,\zeta_{k}/n)\Big) \cup(\gamma_{M}/n,\delta_{M}/n)=\sqcup_{k^{\prime}}(\epsilon^{\prime}_{k^{\prime}}/n,\zeta^{\prime}_{k^{\prime}}/n),\quad \Big( \sqcup_{k}(\epsilon_{k}/n,\zeta_{k}/n)\Big) \cap(\gamma_{M}/n,\delta_{M}/n)=\sqcup_{l^{\prime}}(\eta^{\prime}_{l^{\prime}}/n,\theta^{\prime}_{l^{\prime}}/n),
+$$
+
+
+and (γ_M,δ_M)+Σ(εₖ,ζₖ)≃Σ(ε′_k′,ζ′_k′)+Σ(η′_l′,θ′_l′), which we will refer to as relation (2).
+
+Therefore, we get
+
+
+$$
+U\cup V=\Big( \sqcup_{k}(\epsilon_{k}/n,\zeta_{k}/n)\Big) \cup(\gamma_{M}/n,\delta_{M}/n)\quad =\sqcup_{k^{\prime}}(\epsilon^{\prime}_{k^{\prime}}/n,\zeta^{\prime}_{k^{\prime}}/n)
+$$
+
+
+and
+
+
+$$
+U\cap V=\Big( \sqcup_{l}(\eta_{l}/n,\theta_{l}/n)\Big) \sqcup\Big( U\cap(\gamma_{M}/n,\delta_{M}/n)\Big) \quad =\Big( \sqcup_{l}(\eta_{l}/n,\theta_{l}/n)\Big) \sqcup\Big( (U\cup V^{\prime})\cap(\gamma_{M}/n,\delta_{M}/n)\Big) \quad =\Big( \sqcup_{l}(\eta_{l}/n,\theta_{l}/n)\Big) \sqcup\Big( \sqcup_{l^{\prime}}(\eta^{\prime}_{l^{\prime}}/n,\theta^{\prime}_{l^{\prime}}/n)\Big) .
+$$
+
+
+Now using relations (1), (2) and the fact that ≃ is compatible with addition, we get:
+
+
+$$
+\sum_{i}(\alpha_{i},\beta_{i})+\sum_{j\lt M}(\gamma_{j},\delta_{j})+(\gamma_{M},\delta_{M})\simeq\sum_{k}(\epsilon_{k},\zeta_{k})+\sum_{l}(\eta_{l},\theta_{l})+(\gamma_{M},\delta_{M})\quad \simeq\sum_{k^{\prime}}(\epsilon^{\prime}_{k^{\prime}},\zeta^{\prime}_{k^{\prime}})+\left(\sum_{l^{\prime}}(\eta^{\prime}_{l^{\prime}},\theta^{\prime}_{l^{\prime}})+\sum_{l}(\eta_{l},\theta_{l})\right),
+$$
+
+
+as desired.
+∎
+
+Recall that Lₙ is the additive span of {χ_[(α/n,β/n)]} _α,β∈Ωₙ. Thus, given any element f∈ Lₙ and any k≤sup(f), there exist αᵢ,ₖ,βᵢ,ₖ ∈Ωₙ such that
+
+
+$$
+\lbrace f\geq k\rbrace =\sqcup_{i}(\alpha_{i,k}/n,\beta_{i,k}/n).
+$$
+
+
+For every f∈ Lₙ, we define the element q_f ∈ Xₙ as q_f=Σᵢ,ₖ(αᵢ,ₖ,βᵢ,ₖ).
+
+Also recall that, by [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), Lₙ is (n,1)-chainable and that the I-morphism F: Xₙ → Lₙ defined by $F((\alpha,\beta))=\chi_{(\alpha/n,\beta/n)}$ is surjective.
+
+###### Lemma 5.5.
+
+With the above notation, let q∈ Xₙ and f=F(q). Then, q≃ q_f.
+
+In particular, since ≃ is transitive, one has $F(q)=F(t)$ if and only if q≃ t.
+
+###### Proof.
+
+Let q=Σᵢ≤m(εᵢ,ζᵢ) and f=F(q). As above, let αᵢ,ₖ,βᵢ,ₖ ∈Ωₙ be such that
+
+
+$$
+\lbrace f\geq k\rbrace =\sqcup_{i}(\alpha_{i,k}/n,\beta_{i,k}/n).
+$$
+
+
+for every k. We will prove the result by induction on m, the amount of summands of q:
+
+For m=1, the result is trivial since q=q_f. Thus, fix some m and assume that the result has been proven for every element with m-1 summands. Then, let q=Σᵢ≤m(εᵢ,ζᵢ) and, since ≃ is compatible with addition (see [Lemma 5.3](#S5.Thmlma3 "Lemma 5.3. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")), note that
+
+
+$$
+q\simeq q_{F(q^{\prime})}+(\epsilon_{1},\zeta_{1}),
+$$
+
+
+where q′=Σ₁&lt;i≤m(εᵢ,ζᵢ).
+
+By construction, the element q_F(q′) can be written as a sum Σₖ Σ_j∈ Jₖ(γⱼ,ₖ,δⱼ,ₖ) such that
+
+
+$$
+\lbrace F(q^{\prime})\geq k\rbrace =\sqcup_{j\in J_{k}}(\gamma_{j,k}/n,\delta_{j,k}/n).
+$$
+
+
+Set vₖ=Σ_j∈ Jₖ(γⱼ,ₖ,δⱼ,ₖ). By [Lemma 5.4](#S5.Thmlma4 "Lemma 5.4. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") applied to U={F(q′)≥1} and V=(ε₁/n,ζ₁/n), we get elements w₁ and u₁, corresponding to U∪ V and U∩ V respectively, such that
+
+
+$$
+v_{1}+(\epsilon_{1},\zeta_{1})\simeq w_{1}+u_{1}.
+$$
+
+
+Thus, we have q≃ q_F(q′)+(ε₁,ζ₁)=v₁+(ε₁,ζ₁)+Σ₁&lt;k vₖ ≃ w₁+u₁+Σ₁&lt;k vₖ.
+
+Applying F to q≃ q_F(q′)+(ε₁,ζ₁), one gets f=F(q′)+χ_(ε₁/n,ζ₁/n). Consequently U∪ V={f≥1} and therefore w₁=Σᵢ(αᵢ,₁,βᵢ,₁). We also get $F(u_{1})=\chi_{U\cap V}=\chi_{\lbrace F(q^{\prime})\geq 1\rbrace \cap(\epsilon_{1}/n,\zeta_{1}/n)}$.
+
+Now apply [Lemma 5.4](#S5.Thmlma4 "Lemma 5.4. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") again to U′=U∩ V and V′={F(q′)≥2}, thus getting w₂,u₂, corresponding to U′ ∪ V′ and U′ ∩ V′ respectively, such that u₁+v₂ ≃ w₂+u₂. Once again, we have w₂=Σᵢ(αᵢ,₂,βᵢ,₂)
+because
+
+
+$$
+U^{\prime}\cup V^{\prime}=\lbrace F(q^{\prime})\geq 2\rbrace \cup(\lbrace F(q^{\prime})\geq 1\rbrace \cap(\epsilon_{1}/n,\zeta_{1}/n))=\lbrace f\geq 2\rbrace ,
+$$
+
+
+and therefore q≃ w₁+u₁+v₂+Σₖ&gt;2 vₖ ≃ w₁+w₂+u₂+Σₖ&gt;2 vₖ.
+
+Repeating this process a finite number of times, one gets
+
+
+$$
+q\simeq q_{F(q^{\prime})}+(\epsilon_{1},\zeta_{1})\simeq w_{1}+u_{1}+\sum_{k\geq 2}v_{k}\quad \simeq w_{1}+w_{2}+u_{2}+\sum_{k\geq 3}v_{k}\simeq\cdots\simeq w_{1}+\cdots+w_{k+1}=q_{f}
+$$
+
+
+as desired.
+∎
+
+###### Remark \thermkCt.
+
+With the notation of [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), given q,t with $F(q)\ll F(t)$, we do not necessarily have that q≃ q′ ≺ t′ ≃ t.
+
+Consider, for example, the elements q=(1,2)+(2,3) and t=(0,4) in X₄. Clearly, we have $F(q)\ll F(t)$ but it is not true that q≃ q′ ≺ t′ ≃ t.
+
+Following the previous remark, we will now define a subset Lₙ⁰ of Lₙ such that, whenever q,t∈ Xₙ satisfy $F(q)\ll F(t)$, we have q≃ q′ ≺ t′ ≃ t.
+
+First, we note the following:
+
+###### Remark \thermkCt.
+
+Let χ_U,χ_V ∈ Lₙ with U,V intervals (i.e. of the form (α/n,β/n) for some α,β∈Ωₙ) and let 0&lt;ε&lt;1/2n. It is easy to check that R_ε(U∪ V)=R_ε(U)∪ R_ε(V) and R_ε(U∩ V)=R_ε(U)∩ R_ε(V), where R_ε(·) denotes the ε-retraction of unions of intervals as defined in [Section 2](#S2 "2. Preliminaries ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Thus, given any n&gt;0 and f∈ Lₙ with f=Σχ_Uᵢ, we have that
+
+
+$$
+\cup_{|I|=k}\cap_{i\in I}R_{\epsilon}(U_{i})=R_{\epsilon}(\cup_{|I|=k}\cap_{i\in I}U_{i})=R_{\epsilon}(\lbrace f\geq k\rbrace ),
+$$
+
+
+and, consequently,
+
+
+$$
+\sum_{i}\chi_{R_{\epsilon}(U_{i})}=\sum_{k}\chi_{\cup_{|I|=k}\cap_{i\in I}R_{\epsilon}(U_{i})}=\sum_{k}\chi_{R_{\epsilon}(\lbrace f\geq k\rbrace )}
+$$
+
+
+This implies that, for every 0&lt;ε&lt;1/2n, the function R_ε(f)=Σχ_R_ε(Uᵢ) does not depend on the expression of f as Σχ_Uᵢ. Note, however, that R_ε(f) may no longer belong to Lₙ.
+
+Also note that, for every f,g∈ Lₙ, we have R_ε(f)+R_ε(g)=R_ε(f+g).
+
+###### Definition \thedfnCt.
+
+For every n&gt;0, define Lₙ⁰ as the subset of Lₙ consisting of the functions f∈ Lₙ such that, for every k≤sup(f), the connected components (i.e. intervals) of the open subset {f≥k} are at pairwise distance at least 2/n.
+
+###### Lemma 5.6.
+
+Let f be an element in Lₙ. For every rational 0&lt;ε&lt;1/2n, there exists some m∈ℕ such that R_ε(f)∈ Lₘ⁰.
+
+###### Proof.
+
+Since f∈ Lₙ, we know that {f≥k} is a finite disjoint union of open intervals for every k≤sup(f). Thus, given any ε&gt;0, the ε-retractions of these intervals are at pairwise distance at least 2ε.
+
+If, additionally, ε&lt;1/2n and rational, we can write ε=m₁/m₂ for some m₁ and m₂&gt;1. Set m=nm₂&gt;n, and note that R_ε(f)∈ Lₘ.
+
+Further, the connected components of {R_ε(f)≥k} are at pairwise distance at least 4ε=4m₁/m₂&gt;2/m, as required.
+∎
+
+###### Lemma 5.7.
+
+Let f,g∈ Lₙ⁰. Then, f≪g if and only if q_f ≺ q_g, where q_f,q_g are the elements defined in [Lemma 5.5](#S5.Thmlma5 "Lemma 5.5. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+###### Proof.
+
+Let f,g∈ Lₙ⁰ and write, for every k≤max{sup(f),sup(g)},
+
+
+$$
+\lbrace f\geq k\rbrace =\sqcup_{i\in I_{k}}(\alpha_{i,k}/n,\beta_{i,k}/n),\,\,\,\text{and}\,\,\,\lbrace g\geq k\rbrace =\sqcup_{j\leq J_{k}}(\gamma_{j,k}/n,\delta_{j,k}/n)
+$$
+
+
+with Iₖ,Jₖ finite sets and αᵢ,ₖ, βᵢ,ₖ, γⱼ,ₖ, δⱼ,ₖ elements of Xₙ.
+
+Assume that f≪g, which implies (see, for instance, [[Vil21](#bib.bibx29), Lemma 4.19]) that $\lbrace f\geq k\rbrace \Subset\lbrace g\geq k\rbrace$ for every k. Thus, for every fixed k there exists a partition ⊔_j∈ JₖBⱼ,ₖ=Iₖ such that
+
+
+$$
+\sqcup_{i\in B_{j,k}}(\alpha_{i,k}/n,\beta_{i,k}/n)\Subset(\gamma_{j,k}/n,\delta_{j,k}/n)
+$$
+
+
+for every j∈ Jₖ.
+
+This implies that there is an ordering i₁,⋯,i_|Bⱼ,ₖ| of Bⱼ,ₖ such that
+
+
+$$
+\gamma_{j,k}\prec\alpha_{i_{1},k}\prec\beta_{i_{1},k}\leq\alpha_{i_{2},k}\prec\cdots\prec\beta_{i_{|B_{j,k}|-1},k}\leq\alpha_{i_{|B_{j,k}|},k}\prec\beta_{i_{|B_{j,k}|},k}\prec\delta_{j,k}.
+$$
+
+
+Additionally, since f∈ Lₙ⁰, we know that we cannot have β_iₛ,k=α_iₛ₊₁,k for any s&lt;|Bⱼ,ₖ|. Thus, one gets
+
+
+$$
+\gamma_{j,k}\prec\alpha_{i_{1},k}\prec\beta_{i_{1},k}\prec\alpha_{i_{2},k}\prec\cdots\prec\beta_{i_{|B_{j,k}|-1},k}\prec\alpha_{i_{|B_{j,k}|},k}\prec\beta_{i_{|B_{j,k}|},k}\prec\delta_{j,k}
+$$
+
+
+and, consequently,
+
+
+$$
+\sum_{i\in B_{j,k}}(\alpha_{i,k},\beta_{i,k})\prec(\gamma_{j,k},\delta_{j,k}).
+$$
+
+
+Since ≺ is compatible with addition (see [Lemma 5.2](#S5.Thmlma2 "Lemma 5.2. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")), we get
+
+
+$$
+\sum_{i\in I_{k}}(\alpha_{i,k},\beta_{i,k})=\sum_{j\in J_{k}}\sum_{i\in B_{j,k}}(\alpha_{i,k},\beta_{i,k})\prec\sum_{j\in J_{k}}(\gamma_{j,k},\delta_{j,k})
+$$
+
+
+and thus q_f ≺ q_g as desired.
+
+The other implication follows from [Lemma 5.5](#S5.Thmlma5 "Lemma 5.5. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and the fact that the map F: Xₙ → Lₙ defined in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") is an I-morphism.
+∎
+
+###### Corollary \thecorCt.
+
+Let n∈ℕ and take q,t∈ Xₙ such that $F(q),F(t)\in L_{n}^{0}$. Then, $F(q)\ll F(t)$ if and only if q≃ q_f ≺ qₜ ≃ t.
+
+#### 5.2.2. Properties of chainable subsets
+
+Throughout this subsubsection, we will denote by H an (n,e)-chainable subsemigroup of a Cu-semigroup S and F will be its associated I-morphism.
+
+###### Definition \thedfnCt.
+
+Given any m≥1, let F: Xₘ → Lₘ be the I-morphism defined in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). We will denote by ρₘ the Cu-morphism ρₘ :Lsc([0,1],ℕ̅)→ S such that
+
+
+$$
+\rho_{m}(\chi_{(\alpha/nm,1]})=F^{\prime}((\alpha,\infty))
+$$
+
+
+for every α∈Ωₙₘ. Here, F′ : Xₙₘ → S denotes the map given by (iii) in [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Observe that ρₘ as defined above exists by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"), as the sequence (F′((α,∞)))_α is bounded by e and is ≪-decreasing. This is because (α,∞)≺(α-1,∞) for every α.
+
+Note that ρₘ depends on F′ (and not only on m) but, since this will not be used in the notes, we omit it in order to ease the notation.
+
+Note that, using (iii) in [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), one has
+
+
+$$
+\rho_{m}(\chi_{(\alpha/n,1]})=\rho_{m}(\chi_{(m\alpha/mn,1]})=F^{\prime}((m\alpha,\infty))=F((\alpha,\infty))
+$$
+
+
+for every m&gt;0 and α∈Ωₙ.
+
+###### Lemma 5.8.
+
+Let ε&gt;0 and let m≥ε⁻¹. Then, for any α,β≤n we have
+
+1. ρₘ(χ_[(α/n+ε,1]])≪F((α,∞))≪ρₘ(χ_[(α/n-ε,1]]), trivially.
+2. ρₘ(χ_[(α/n+ε,β/n-ε)])≪F((α,β))≪ρₘ(χ_[(α/n-ε,β/n+ε)]).
+3. ρₘ(χ_[[0,β/n-ε)])≪F((-∞,β))≪ρₘ(χ_[[0,β/n+ε)])
+
+###### Proof.
+
+We only prove (ii), since (i) is trivial and (iii) follows similarly:
+
+We know from (ii) in [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), and the observation prior to this lemma applied to (β,∞), that $F((\alpha,\beta))+\rho_{m}(\chi_{(\beta/n,1]})\leq\rho_{m}(\chi_{(\alpha/n,1]})$. Thus, one gets
+
+
+$$
+F((\alpha,\beta))+\rho_{m}(\chi_{(\beta/n,1]})\leq\rho_{m}(\chi_{(\alpha/n,1]})\ll\rho_{m}(\chi_{(\alpha/n-\epsilon,1]})\quad \leq\rho_{m}(\chi_{(\alpha/n-\epsilon,\beta/n+\epsilon)})+\rho_{m}(\chi_{(\beta/n,1]})
+$$
+
+
+for any ε&gt;0.
+
+By weak cancellation, we have $F((\alpha,\beta))\ll\rho_{m}(\chi_{(\alpha/n-\epsilon,\beta/n+\epsilon)})$.
+
+To see the other inequality, note that, since
+
+
+(mα,mβ)+(mβ-n,∞)≃(mα,∞)+(mβ-n,mβ),
+
+
+one has
+
+
+$$
+F((\alpha,\beta))+F^{\prime}((m\beta-n,\infty))=F^{\prime}((m\alpha,m\beta))+F^{\prime}((m\beta-n,\infty))\quad =F^{\prime}((m\alpha,\infty))+F^{\prime}(m\beta-n,m\beta)\quad \geq F^{\prime}((m\alpha,\infty))=F((\alpha,\infty)).
+$$
+
+
+Using the fact that ρₘ is a Cu-morphism at the first step and the above inequality at the third step, we get
+
+
+$$
+\rho_{m}(\chi_{(\alpha/n+1/m,\beta/n-1/m)})+\rho_{m}(\chi_{(\beta/n-1/m,1]})\ll\rho_{m}(\chi_{(\alpha/n,1]})=F((\alpha,\infty))\quad \leq F((\alpha,\beta))+\rho_{m}(\chi_{(\beta/n-1/m,1]}).
+$$
+
+
+Applying weak cancellation, one gets
+
+
+$$
+F((\alpha,\beta))\gg\rho_{m}(\chi_{(\alpha/n+1/m,\beta/n-1/m)})\geq\rho_{m}(\chi_{(\alpha/n+\epsilon,\beta/n-\epsilon)}),
+$$
+
+
+since ε&gt;1/m.
+∎
+
+Let f∈ Xₙ and write f as Σᵢ₌₁ᵏ(αᵢ,βᵢ). Also, consider g=Σᵢ₌₁ᵏ χ_Uᵢ∈Lsc([0,1],ℕ̅) with Uᵢ=(αᵢ/n,βᵢ/n). Then, the previous lemma shows that for every ε&gt;0 there exists a sufficiently large m such that ρₘ(R_ε(g))≪F(f)≪ρₘ(N_ε(g)), where R_ε(g) and N_ε(g) denote the functions Σᵢ₌₁ᵏ χ_R_ε(Uᵢ) and Σᵢ₌₁ᵏ χ_N_ε(Uᵢ) respectively. Recall that R_ε(a,b)=(a+ε,b-ε) and N_ε(a,b)=(a-ε,b+ε).
+
+###### Lemma 5.9.
+
+Let S be a Cu-semigroup and H an (n,e)-chainable subset of S with associated I-morphism F: Xₙ → H. Then, given any finite family {qᵢ ≺ tᵢ} _[i=1,⋯,N] in Xₙ, there exist functions fᵢ,gᵢ ∈Lsc([0,1],ℕ̅) for i≤N such that
+
+1. fᵢ≪gᵢ for all i.
+2. ρₘ(fᵢ)≪F(qᵢ)≪ρₘ(gᵢ)≪F(tᵢ) for all i and for every sufficiently large m.
+3. fᵢ=fⱼ (resp. fᵢ=gⱼ, gᵢ=gⱼ) whenever qᵢ=qⱼ (resp. qᵢ=tⱼ, tᵢ=tⱼ) for i,j≤N.
+
+In fact, given the I-morphism G: Xₙ →Lsc([0,1],ℕ̅) defined in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), one can take fᵢ=R_ε(G(qᵢ)) and gᵢ=R_ε(G(tᵢ)) for ε&lt;1/4n.
+
+###### Proof.
+
+For every i, write qᵢ=Σ_[j≤M,k≤K](αⱼ,ₖⁱ,βⱼ,ₖⁱ) and tᵢ=Σⱼ≤M(αⱼⁱ,βⱼⁱ) such that
+
+
+$$
+\alpha_{j}^{i}\prec\alpha_{j,1}^{i}\prec\beta_{j,1}^{i}\prec\cdots\prec\beta_{j,K}^{i}\prec\beta_{j}^{i}
+$$
+
+
+for every j, where it is understood that K depends on i and j, and M depends on i (see the definitions before [Lemma 5.1](#S5.Thmlma1 "Lemma 5.1. ‣ 5.1. The sets Ω_𝑛 and 𝑋_𝑛 ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")).
+
+Define the open subsets Uⱼ,ₖⁱ=(αⱼ,ₖⁱ/n,βⱼ,ₖⁱ/n) and Uⱼⁱ=(αⱼⁱ/n,βⱼⁱ/n). Let G: Xₙ →Lsc([0,1],ℕ̅) be the I-morphism obtained in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), which is defined as G(α,β)=χ_[(α/n,β/n)].
+
+Since
+
+
+$$
+\sum_{k}(\alpha_{j,k}^{i},\beta_{j,k}^{i})\prec(\alpha_{j}^{i},\beta_{j}^{i}),
+$$
+
+
+we can apply G to obtain
+
+
+$$
+\sum_{k}\chi_{U_{j,k}^{i}}\ll\chi_{U_{j}^{i}}
+$$
+
+
+for every i,j.
+
+Set ε&lt;1/4n, and consider Vⱼⁱ=R_ε(Uⱼⁱ), the ε-retraction of Uⱼⁱ. Note that, for every α≺α′ ≺β′ ≺β in Ωₙ, we have $(\alpha^{\prime}/n-\epsilon,\beta^{\prime}/n+\epsilon)\Subset(\alpha/n+\epsilon,\beta/n-\epsilon)$ in [0,1]. This implies
+
+
+$$
+\sum_{k}\chi_{U_{j,k}^{i}}\ll\sum_{k}\chi_{N_{\epsilon}(U_{j,k}^{i})}\ll\chi_{V_{j}^{i}}
+$$
+
+
+for every i,j.
+
+Now set Vⱼ,ₖⁱ=R_ε(Uⱼ,ₖⁱ) and let m≥4n. Then, using [Lemma 5.8](#S5.Thmlma8 "Lemma 5.8. ‣ 5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") at the first, second, and last steps, and the fact that ρₘ is a Cu-morphism at the third, we get
+
+
+$$
+\sum_{k}\rho_{m}(\chi_{V_{j,k}^{i}})\ll\sum_{k}F((\alpha_{j,k}^{i},\beta_{j,k}^{i}))\ll\sum_{k}\rho_{m}(\chi_{N_{\epsilon}(U_{j,k}^{i})})\ll\rho_{m}(\chi_{V_{j}^{i}})\ll F((\alpha_{j}^{i},\beta_{j}^{i})).
+$$
+
+
+Define fᵢ=Σ_[j≤M,k≤K] χ_Vⱼ,ₖⁱ and gᵢ=Σⱼ≤M χ_Vⱼⁱ. By adding on j in the previous inequality, one gets
+
+
+$$
+\rho_{m}(f_{i})\ll F(q_{i})\ll\rho_{m}(g_{i})\ll F(t_{i}),
+$$
+
+
+which is condition (ii).
+
+By the comments above, we also have Σₖ χ_Vⱼ,ₖⁱ≪Σₖ χ_Uⱼ,ₖⁱ≪χ_Vⱼⁱ, which implies condition (i) in the same fashion.
+
+Condition (iii) follows by construction, since we have applied the same retraction to all the elements.
+∎
+
+###### Remark \thermkCt.
+
+Given Σᵢ(αᵢ,βᵢ)≃Σⱼ(γⱼ,δⱼ) in Xₙ, we have
+
+
+$$
+\sum_{i}\chi_{(\alpha_{i}/n+\epsilon,\beta_{i}/n-\epsilon)}=\sum_{j}\chi_{(\gamma_{j}/n+\epsilon,\delta_{j}/n-\epsilon)}
+$$
+
+
+in Lsc([0,1],ℕ̅) for every positive ε&lt;1/2n.
+
+Indeed, Σᵢ(αᵢ βᵢ)≃Σⱼ(γⱼ,δⱼ) implies Σᵢ χ_(αᵢ/n,βᵢ/n)=Σⱼ χ_(γⱼ/n,δⱼ/n) in Lsc([0,1],ℕ̅) by [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Since R_ε(f) is well defined for any f∈ Lₙ, we get
+
+
+$$
+\sum_{i}\chi_{(\alpha_{i}/n+\epsilon,\beta_{i}/n-\epsilon)}=R_{\epsilon}\left(\sum_{i}\chi_{(\alpha_{i}/n,\beta_{i}/n)}\right)=R_{\epsilon}\left(\sum_{j}(\gamma_{j},\delta_{j})\right)=\sum_{j}\chi_{(\gamma_{j}/n+\epsilon,\delta_{j}/n-\epsilon)}.
+$$
+
+
+### 5.3. Properties I₀ and I
+
+In this last section we introduce property I₀, which provides a characterization for when a Cu-semigroup is Cu-isomorphic to an inductive limit of the form limₙ Lsc([0,1],ℕ̅). We also introduce property I, which leads to a characterization of when a Cu-semigroup is Cu-isomorphic to the Cuntz semigroup of an AI-algebra.
+
+#### 5.3.1. Property I₀
+
+###### Definition \thedfnCt.
+
+We say that a Cu-semigroup S has the *reduced I₀* property if, given any sequence 0=zₗ≪zₗ₋₁≪zₗ₋₂≪⋯≪z₀≪z₋∞=p≪p and r≪t such that r=Σᵢ∈ I zᵢ and t=Σⱼ∈ J zⱼ with I,J multisets of {-∞,0,⋯,l}, there exists k∈ℕ and an (n,e)-chainable subsemigroup H⊂ S with associated I-morphism F and p=ke such that:
+
+1. There exists a sequence aₗ₋₁ ≺⋯≺ a₀ ≺ k(-∞,∞) in Xₙ such that zᵢ≪F(aᵢ₋₁)≪zᵢ₋₁ for every i.
+2. There exist a,b∈ Xₙ such that Σᵢ∈ I aᵢ ≃ a≺ b≃Σⱼ∈ J aⱼ.
+
+Recall that given any l,M∈ℕ, the subset Cₗ^M of Lsc([0,1],ℕ̅)^M is defined as Cₗ^M={χˢ_[(i/l,1]]}ᵢ,ₛ ∪{1ₛ}, where 1ₛ and χˢ_[(i/l,1]] denote the unit and the element χ_[(i/l,1]] in the s-th summand respectively. Also recall that we denote by Bₗ^M the additive span of the elements in Cₗ^M.
+
+###### Proposition \theprpCt.
+
+Let φ:Lsc([0,1],ℕ̅)→ S be a Cu-morphism, and assume that S has the reduced I₀ property. Then, for every l∈ℕ and x,x′,y∈ Bₗ¹ with x≪x′ and φ(x′)≪φ(y), there exist Cu-morphisms θ:Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅) and ϕ:Lsc([0,1],ℕ̅)→ S satisfying the conditions in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). That is to say, we have
+
+1. φ(χ_[((i+1)/l,1]])≪ϕθ(χ_[(i/l,1]]) and ϕθ(χ_[((i+1)/l,1]])≪φ(χ_[(i/l,1]]) for every i&lt;l.
+2. θ(x)≪θ(y).
+3. φ(1)=ϕθ(1).
+
+###### Proof.
+
+Given a Cu-morphism φ:Lsc([0,1],ℕ̅)→ S and a fixed l∈ℕ, consider the elements xᵢ=φ(χ_[(i/l,1]]) and set x₋∞=φ(1). Also,
+set r=φ(x′) and t=φ(y).
+
+Let I,J be the multisets of {-∞,0,⋯,l} such that x′=Σᵢ∈ I χ_[(i/l,1]] and y=Σⱼ∈ J χ_[(j/l,1]], where it is understood that χ_[(-∞/l,1]]=1. Thus, we can write r,t as r=Σᵢ∈ I xᵢ and t=Σⱼ∈ J xⱼ.
+
+Let zᵢ=φ(χ_[(i/2l,1]]) for every i≤2l, and let p=x₋∞=φ(1), so that we have
+
+
+$$
+0=x_{l}=z_{2l}\ll z_{2l-1}\ll\cdots\ll z_{0}=x_{0}\ll x_{-\infty}=p.
+$$
+
+
+Since z₂ᵢ=xᵢ for every i≤l, we also get r=Σᵢ∈ I z₂ᵢ and t=Σⱼ∈ J z₂ⱼ.
+
+By the reduced I₀ property applied to {zᵢ}₀≤i≤2l and r≪t, there exist k∈ℕ, a compact element e such that p=ke, an (n,e)-chainable subsemigroup H and an associated I-morphism F with a sequence a₂ₗ ≺⋯≺ a₀ in Xₙ such that
+
+
+$$
+z_{i}\ll F(a_{i-1})\ll z_{i-1}.
+$$
+
+
+By condition (ii) in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), there also exist a,b∈ Xₙ with Σᵢ∈ I a₂ᵢ ≃ a≺ b≃Σⱼ∈ J a₂ⱼ.
+
+Note, in particular, that
+
+
+$$
+x_{i}=z_{2i}\ll F(a_{2i-1})\ll F(a_{2(i-1)})\ll z_{2(i-1)}=x_{i-1}
+$$
+
+
+for every i.
+
+Consider the finite family of ≺-relations
+
+
+$$
+\lbrace a_{i}\prec a_{i-1}\rbrace _{i}\cup\lbrace a_{0}\prec k(-\infty,\infty)\rbrace \cup\lbrace a\prec b\rbrace .
+$$
+
+
+By [Lemma 5.9](#S5.Thmlma9 "Lemma 5.9. ‣ 5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), if G: Xₙ →Lsc([0,1],ℕ̅) is the I-morphism defined in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), there exists a large enough m∈ℕ such that the functions fᵢ=R_ε(G(aᵢ)), f=R_ε(G(a)) and g=R_ε(G(b)) satisfy
+
+
+$$
+f_{i}\ll f_{i-1}\ll k1,\quad \rho_{m}(f_{i})\ll F(a_{i})\ll\rho_{m}(f_{i-1})\ll F(a_{i-1}),\quad f\ll g,\quad \rho_{m}(f)\ll F(a)\ll\rho_{m}(g)\ll F(b)
+$$
+
+
+for every i, where recall that ρₘ is the Cu-morphism defined in [subsubsection 5.2.2](#S5.SS2.SSS2 "5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Furthermore, since Σᵢ∈ I a₂ᵢ ≃ a, we get Σ G(a₂ᵢ)=G(a). By the argument in [subsubsection 5.2.2](#S5.SS2.SSS2 "5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we get Σ R_ε(G(a₂ᵢ))=R_ε(G(a)), that is, Σᵢ∈ I f₂ᵢ=f. Similarly, we also have Σⱼ∈ J f₂ⱼ=g.
+
+Thus, for every i≤n, one gets
+
+
+$$
+x_{i}\ll F(a_{2i-1})\ll\rho_{m}(f_{2(i-1)})\ll F(a_{2(i-1)})\ll x_{i-1}.
+$$
+
+
+Define the Cu-morphism θ:Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅) as θ(χ_[(i/l,1]])=f₂ᵢ and θ(1)=k1. This can be done by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras") because {f₂ᵢ}ᵢ is a decreasing sequence bounded by k1.
+
+Note that we have
+
+
+$$
+\theta(x)\ll\theta(x^{\prime})=\sum_{i\in I}f_{2i}=f\ll g=\sum_{j\in J}f_{2j}=\theta(y),
+$$
+
+
+and thus condition (ii) of the proposition is satisfied.
+
+Set ϕ=ρₘ, so that we get ϕθ(1)=kρₘ(1)=ke=p=φ(1). By construction, one also has
+
+
+$$
+\varphi(\chi_{(i/l,1]})=x_{i}\ll F(a_{2i-1})\ll\rho_{m}(f_{2(i-1)})\quad =\phi(\theta(\chi_{((i-1)/l,1]}))\ll F(a_{2(i-1)})\ll x_{i-1}=\varphi(\chi_{((i-1)/l,1]}),
+$$
+
+
+which implies condition (i) in the proposition.
+∎
+
+We now strengthen the previous property.
+
+###### Definition \thedfnCt.
+
+We say that S satisfies *property I₀* if, given any finite number of decreasing sequences of the form 0=zₗ,ₛ≪zₗ₋₁,ₛ≪⋯≪z₀,ₛ≪z_[-∞,s]=pₛ≪pₛ, s≤M, and any pair r≪t such that r=Σₛ≤M Σᵢ∈ I zᵢ,ₛ and t=Σₛ≤M Σⱼ∈ J zⱼ,ₛ with I,J (possibly empty) multisets of {-∞,0,⋯,l}, there exists an (n,e)-chainable subsemigroup H with associated I-morphism F:
+
+1. For each s there exists kₛ ∈ℕ such that pₛ=kₛ e.
+2. There exist sequences aₗ₋₁,ₛ ≺⋯≺ a₀,ₛ ≺ kₛ(-∞,∞) in Xₙ such that zᵢ,ₛ≪F(aᵢ₋₁,ₛ)≪zᵢ₋₁,ₛ for every i,s.
+3. There exist a,b∈ Xₙ such that Σ_[s≤M,i∈ I] aᵢ,ₛ ≃ a≺ b≃Σ_[s≤M,j∈ J] aⱼ,ₛ.
+
+###### Lemma 5.10.
+
+Property I₀ goes through inductive limits.
+
+###### Proof.
+
+Let S=limₘ Sₘ be an inductive limit of Cu-semigroups Sₘ satisfying property I₀, and let zᵢ,ₛ,pₛ,r,t be as in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). Given f∈ Sₘ, we will denote by [f] the image of f through the limit morphism from Sₘ to S.
+
+Then, there exists a large enough m and elements gᵢ,ₛ,fᵢ,ₛ,eₛ ∈ Sₘ such that:
+
+
+$$
+g_{i,s}\ll f_{i,s}\ll g_{i-1,s}\ll f_{i-1,s}\ll e_{s}\ll e_{s},\quad z_{i,s}\ll[g_{i-1,s}]\ll[f_{i-1,s}]\ll z_{i-1,s}\,\,,\,p_{s}=[e_{s}],\quad \sum_{s}\sum_{i\in I}f_{i,s}\ll\sum_{s}\sum_{j\in J}f_{j,s},\quad \sum_{s}\sum_{i\in I}[f_{i,s}]\ll r\ll\sum_{s}\sum_{j\in J}[f_{j,s}]\ll t.
+$$
+
+
+Since Sₘ satisfies property I₀, we can find an (n,e)-chainable subset H with eₛ=kₛ e such that:
+
+1. There exist sequences aₗ₋₁,ₛ ≺ bₗ₋₁,ₛ ≺ aₗ₋₂,ₛ ≺⋯≺ a₀,ₛ ≺ kₛ(-∞,∞) in Xₙ such that
+
+
+$$
+g_{i,s}\ll F(a_{i,s})\ll f_{i,s}\ll F(b_{i,s})\ll g_{i-1,s}
+$$
+
+
+   in Sₘ for every i,s.
+2. There exist a,b∈ Xₙ such that Σ_[s≤M,i∈ I] aᵢ,ₛ ≃ a≺ b≃Σ_[s≤M,j∈ J] aⱼ,ₛ.
+
+Therefore, one gets fᵢ,ₛ≪[F(aᵢ₋₁,ₛ)]≪fᵢ₋₁,ₛ for every i,s and pₛ=kₛ[e] for every s.
+
+By [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), [H] is an (n,[e])-chainable subset of S, and it satisfies the required properties by the previous considerations.
+∎
+
+###### Example \theexaCt.
+
+Let S be an inductive limit of the form S=limₘ Sₘ , with Sₘ=ℕ for every m. Then S satisfies property I₀.
+
+To prove this, it is enough to show by [Lemma 5.10](#S5.Thmlma10 "Lemma 5.10. ‣ 5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that ℕ satisfies property I₀.
+
+Thus, let zᵢ,ₛ,pₛ,r,t be as in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), and note that there exist positive integers kᵢ,ₛ≤kᵢ₋₁,ₛ such that zᵢ,ₛ=kᵢ,ₛ1 for every i,s. There also exist integers kₛ such that pₛ=kₛ1.
+
+Set H=ℕ, which is the additive span of 1. Then, it follows from [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that H is (n,1)-chainable for every n. Take n=1 and let F: X₁ → H be as in [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), where note that condition (i) in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") is satisfied by construction.
+
+Consider the elements aᵢ,ₛ=kᵢ₋₁,ₛ(-∞,∞), whose image through F is kᵢ₋₁,ₛ1. This implies condition (ii) in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Also, since Σ_[s≤M,i∈ I] kᵢ,ₛ≤Σ_[s≤M,j∈ J] kⱼ,ₛ, we clearly have
+
+
+$$
+\sum_{s\leq M,i\in I}k_{i,s}(-\infty,\infty)\prec\sum_{s\leq M,j\in J}k_{j,s}(-\infty,\infty).
+$$
+
+
+Letting a=Σ_[s≤M,i∈ I] kᵢ,ₛ(-∞,∞) and b=Σ_[s≤M,j∈ J] kⱼ,ₛ(-∞,∞), condition (iii) also follows.
+
+###### Example \theexaCt.
+
+Every Cu-semigroup S of the form S=limₘ Sₘ , with Sₘ=Lsc([0,1],ℕ̅) for every m, satisfies property I₀.
+
+As in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), by [Lemma 5.10](#S5.Thmlma10 "Lemma 5.10. ‣ 5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") we only need to prove that Lsc([0,1],ℕ̅) satisfies property I₀.
+
+Thus, take sequences
+
+
+$$
+0=z_{l,s}\ll z_{l-1,s}\ll\cdots\ll z_{0,s}\ll z_{-\infty,s}=p_{s}\ll p_{s},\,s\leq M
+$$
+
+
+and a pair r≪t with r=Σ_[s≤M,i∈ I] zᵢ,ₛ and t=Σ_[s≤M,j∈ J] zⱼ,ₛ in Lsc([0,1],ℕ̅).
+
+Let Lₘ be the subsets of Lsc([0,1],ℕ̅) defined above [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). Then, since ∪ₘ Lₘ is dense in Lsc([0,1],ℕ̅), there exist decreasing sequences fₗ₋₁,ₛ≪⋯≪f₀,ₛ in Lₘ such that
+
+
+$$
+z_{i,s}\ll f_{i-1,s}\ll z_{i-1,s}
+$$
+
+
+and Σ_[s≤M,i∈ I] fᵢ,ₛ≪Σ_[s≤M,j∈ J] fⱼ,ₛ. Also take kₛ ∈ℕ such that kₛ1=pₛ.
+
+Take a positive rational ε&lt;1/2n small enough so that
+
+
+$$
+z_{i,s}\ll R_{\epsilon}(f_{i-1,s})\ll z_{i-1,s}
+$$
+
+
+and
+
+
+$$
+\sum_{s\leq M,i\in I}R_{\epsilon}(f_{i,s})=R_{\epsilon}\left(\sum_{s\leq M,i\in I}f_{i,s}\right)\ll R_{\epsilon}\left(\sum_{s\leq M,j\in J}f_{j,s}\right)=\sum_{s\leq M,j\in J}R_{\epsilon}(f_{j,s}),
+$$
+
+
+where the equalities follow from [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Define gᵢ,ₛ=R_ε(fᵢ,ₛ) and note that, by [Lemma 5.6](#S5.Thmlma6 "Lemma 5.6. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), there exists some n∈ℕ such that
+
+
+$$
+g_{i,s},\sum_{s\leq M,i\in I}g_{i,s},\sum_{s\leq M,j\in J}g_{j,s}\in L_{n}^{0}.
+$$
+
+
+Recall from [subsubsection 5.2.1](#S5.SS2.SSS1 "5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that Lₙ is (n,1)-chainable, and let F: Xₙ → Lₙ be the I-morphism obtained in its proof, that is, the I-morphism induced by $F((\alpha,\beta))=\chi_{(\alpha/n,\beta/n)}$.
+
+Set G_I=Σ_[s≤M,i∈ I] gᵢ,ₛ and G_J=Σ_[s≤M,j∈ J] gⱼ,ₛ, so that G_I≪G_J. By [Lemma 5.7](#S5.Thmlma7 "Lemma 5.7. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), the elements q_gᵢ,ₛ, q_G_I, q_G_J∈ Xₙ satisfy
+
+
+$$
+q_{g_{i,s}}\prec q_{g_{i-1,s}},\,\,\,\text{and}\,\,\,q_{G_{I}}\prec q_{G_{J}}.
+$$
+
+
+Set aᵢ,ₛ=q_gᵢ,ₛ, a=q_G_I and b=q_G_J. By [Lemma 5.5](#S5.Thmlma5 "Lemma 5.5. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), $F(a_{i,s})=g_{i,s}$, $F(a)=G_{I}$ and $F(b)=G_{J}$.
+
+Using this, we now have
+$F(a)=\sum_{s\leq M,i\in I}F(a_{i,s})$, $F(b)=\sum_{s\leq M,j\in J}F(a_{j,s})$ and zᵢ,ₛ≪gᵢ₋₁,ₛ=F(aᵢ₋₁,ₛ)≪zᵢ₋₁,ₛ for every i,s. Since $F(\sum_{s,i}a_{i,s})=G_{I}$ and $F(\sum_{s,j}a_{j,s})=G_{J}$, it follows from [Lemma 5.5](#S5.Thmlma5 "Lemma 5.5. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that Σₛ,ᵢ aᵢ,ₛ ≃ a and, by [Lemma 5.7](#S5.Thmlma7 "Lemma 5.7. ‣ 5.2.1. Examples ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), that Σₛ,ⱼ aⱼ,ₛ ≺ b. Therefore, we have
+
+
+$$
+\sum_{s\leq M,i\in I}a_{i,s}\simeq a\prec b\simeq\sum_{s\leq M,j\in J}a_{j,s},
+$$
+
+
+which finishes the proof.
+
+###### Example \theexaCt.
+
+The Cu-semigroup Lsc([0,1],ℕ̅)⊕Lsc([0,1],ℕ̅) does not satisfy property I₀. To see this, simply consider the sequences (0,0)≪(1,0) and (0,0)≪(0,1) and set r=t=(0,0).
+
+If Lsc([0,1],ℕ̅)⊕Lsc([0,1],ℕ̅) were to satisfy property I₀, in particular it would have a compact element e such that (1,0)=k₁ e and (0,1)=k₂ e for some k₁,k₂ ∈ℕ. Clearly, this is not possible.
+
+Note that the same argument works for ℕ̅⊕ℕ̅.
+
+###### Theorem \thethmCt.
+
+Let S be a Cu-semigroup. Then, S is Cu-isomorphic to an inductive limit of the form limLsc([0,1],ℕ̅) if and only if S
+is countably based, compactly bounded (see [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras")) and it satisfies (O5), (O6), weak cancellation, and property I₀.
+
+###### Proof.
+
+The proof of one implication is analogous to the proof of [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), so we omit it.
+
+The other implication is the previous example, together with the well known fact that (O5), (O6), weak cancellation and being countably based go through inductive limits (see, for example, [[APT18](#bib.bibx4), Chapter 4]). Clearly, being compactly bounded also goes through inductive limits, which finishes the proof.
+∎
+
+#### 5.3.2. Property I
+
+###### Definition \thedfnCt.
+
+We say that a Cu-semigroup S satisfies *property I* if, given any finite number of decreasing sequences of the form 0=zₗ,ₛ≪zₗ₋₁,ₛ≪⋯≪z₀,ₛ≪z_[-∞,s]=pₛ≪pₛ, 1≤s≤M, and any pair r≪t with r=Σ_[s≤M,i∈ I] zᵢ,ₛ and t=Σ_[s≤M,j∈ J] zⱼ,ₛ, there exist finitely many subsemigroups Hₖ ⊂ S such that each Hₖ is (nₖ,eₖ)-chainable with associated I-morphism Fₖ and:
+
+1. Each compact pₛ can be written as a linear combination of {eₖ}ₖ, pₛ=Σₖ mₖ,ₛ eₖ.
+2. There exist sequences aₗ₋₁,ₛ⁽ᵏ⁾ ≺⋯≺ a₀,ₛ⁽ᵏ⁾ ≺ mₖ,ₛ(-∞,∞) in X_nₖ such that
+
+
+$$
+z_{i,s}\ll\sum_{k}F_{k}(a_{i-1,s}^{(k)})\ll z_{i-1,s}
+$$
+
+
+   for every i,s.
+3. For each k, there exist aₖ,bₖ ∈ X_nₖ such that
+
+
+$$
+\sum_{s\leq M,i\in I}a_{i,s}^{(k)}\simeq a_{k}\prec b_{k}\simeq\sum_{s\leq M,j\in J}a_{j,s}^{(k)}.
+$$
+
+
+###### Remark \thermkCt.
+
+If a Cu-semigroup satisfies property I₀, then it clearly also satisfies property I.
+
+###### Lemma 5.11.
+
+Property I goes through inductive limits.
+
+###### Proof.
+
+We follow the proof of [Lemma 5.10](#S5.Thmlma10 "Lemma 5.10. ‣ 5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"):
+
+Let S=lim Sₘ with Sₘ Cu-semigroups satisfying property I.
+
+As in [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), consider decreasing sequences of the form
+
+
+$$
+0=z_{l,s}\ll z_{l-1,s}\ll\cdots\ll z_{0,s}\ll z_{-\infty,s}=p_{s}\ll p_{s},\,1\leq s\leq M,
+$$
+
+
+and a pair of elements r≪t with r=Σ_[s≤M,i∈ I] zᵢ,ₛ and t=Σ_[s≤M,j∈ J] zⱼ,ₛ.
+
+Then, for a large enough m, there exist elements fᵢ,ₛ,gᵢ,ₛ,qₛ ∈ Sₘ such that
+
+
+$$
+g_{i,s}\ll f_{i,s}\ll g_{i-1,s}\ll f_{i-1,s}\ll q_{s}\ll q_{s},\quad z_{i,s}\ll[g_{i-1,s}]\ll[f_{i-1,s}]\ll z_{i-1,s}\,\,,\,p_{s}=[q_{s}],\quad \sum_{s}\sum_{i\in I}f_{i,s}\ll\sum_{s}\sum_{j\in J}f_{j,s},\quad \sum_{s}\sum_{i\in I}[f_{i,s}]\ll r\ll\sum_{s}\sum_{j\in J}[f_{j,s}]\ll t,
+$$
+
+
+where as in [Lemma 5.10](#S5.Thmlma10 "Lemma 5.10. ‣ 5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") [f] denotes the image of f through the limit morphism from Sₘ to S.
+
+Since Sₘ satisfies property I, we can find a (nₖ,eₖ)-chainable subsets Hₖ such that:
+
+1. Each compact qₛ can be written as a linear combination of {eₖ}ₖ, qₛ=Σₖ mₖ,ₛ eₖ.
+2. There exist sequences aₗ₋₁,ₛ⁽ᵏ⁾ ≺ bₗ₋₁,ₛ⁽ᵏ⁾ ≺ aₗ₋₂,ₛ⁽ᵏ⁾ ≺⋯≺ a₀,ₛ⁽ᵏ⁾ ≺ mₖ,ₛ(-∞,∞) in X_nₖ such that
+
+
+$$
+g_{i,s}\ll\sum_{k}F_{k}(a_{i,s}^{(k)})\ll f_{i,s}\ll\sum_{k}F_{k}(b_{i,s}^{(k)})\ll g_{i-1,s}
+$$
+
+
+   in Sₘ for every i,s.
+3. There exist aₖ,bₖ ∈ X_nₖ such that Σ_[s≤M,i∈ I] aᵢ,ₛ⁽ᵏ⁾ ≃ a≺ b≃Σ_[s≤M,j∈ J] aⱼ,ₛ⁽ᵏ⁾.
+
+It is now easy to check that the semigroups [Hₖ], the elements aᵢ,ₛ⁽ᵏ⁾ and the compacts [eₖ] satisfy the desired properties for our original pair of elements and sequences.
+
+Recall that [Hₖ] is an (nₖ,[eₖ])-chainable subsemigroup of S by [Subsection 5.2](#S5.SS2 "5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+∎
+
+The following lemma exemplifies one of the differences between property I₀ and property I, since, from [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we know that property I₀ is not preserved under direct sums.
+
+###### Lemma 5.12.
+
+If S,T are Cu-semigroups satisfying property I, their direct sum S⊕ T also satisfies property I.
+
+###### Proof.
+
+Given a finite number of decreasing sequences in S⊕ T of the form
+
+
+$$
+0=z_{l,s}\ll z_{l-1,s}\ll\cdots\ll z_{0,s}\ll z_{-\infty,s}=p_{s}\ll p_{s},\,1\leq s\leq M,
+$$
+
+
+and a pair r≪t with r=Σ_[s≤M,i∈ I] zᵢ,ₛ and t=Σ_[s≤M,j∈ J] zⱼ,ₛ, write zᵢ,ₛ=(vᵢ,ₛ,wᵢ,ₛ) with vᵢ,ₛ ∈ S and wᵢ,ₛ ∈ T. Also set qₛ ∈ S_c and tₛ ∈ T_c such that pₛ=(qₛ,tₛ).
+
+Thus, one gets the following decreasing sequences
+
+
+$$
+0=v_{l,s}\ll v_{l-1,s}\ll\cdots\ll v_{0,s}\ll v_{-\infty,s}=q_{s}\ll q_{s},\,1\leq s\leq M,\quad 0=w_{l,s}\ll w_{l-1,s}\ll\cdots\ll w_{0,s}\ll w_{-\infty,s}=t_{s}\ll t_{s},\,1\leq s\leq M,
+$$
+
+
+in S and T respectively.
+
+Using that S satisfies property I, we obtain (nₖ,eₖ)-chainable subsemigroups Hₖ of S and elements aᵢ,ₛ⁽ᵏ⁾ ∈ X_nₖ satisfying the conditions in [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for the above sequences in S and the pair Σ_[s≤M,i∈ I] vᵢ,ₛ, Σ_[s≤M,j∈ J] vⱼ,ₛ.
+
+Similarly, we find (mₗ,fₗ)-chainable subsemigroups Uₗ of T and elements bᵢ,ₛ⁽ˡ⁾ ∈ X_mₗ satisfying the conditions in [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for the sequences in T and the pair Σ_[s≤M,i∈ I] wᵢ,ₛ, Σ_[s≤M,j∈ J] wⱼ,ₛ.
+
+It is easy to check that Hₖ ⊕ 0 and 0⊕ Tₗ are (nₖ,(eₖ,0)) and (mₗ,(0,fₗ)) chainable subsemigroups of S⊕ T respectively. Moreover, it is also clear that these subsemigroups with the elements aᵢ,ₛ⁽ᵏ⁾ ∈ X_nₖ and bᵢ,ₛ⁽ˡ⁾ ∈ X_mₗ satisfy the conditions of property I for our original sequences and pairs of elements.
+∎
+
+###### Example \theexaCt.
+
+1. Let S be the Cuntz semigroup of an AF-algebra. Then S satisfies property I.
+2. The Cuntz semigroup of an AI-algebra satisfies property I.
+
+Indeed, by combining [Lemma 5.11](#S5.Thmlma11 "Lemma 5.11. ‣ 5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and [Lemma 5.12](#S5.Thmlma12 "Lemma 5.12. ‣ 5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") it suffices to show that ℕ̅ and Lsc([0,1],ℕ̅) satisfy property I. This follows from Examples [5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and [5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), as both semigroups satisfy property I₀.
+
+###### Theorem \thethmCt.
+
+Let S be a Cu-semigroup. Then, S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if S is countably based, compactly bounded and it satisfies (O5), (O6), weak cancellation, and property I.
+
+###### Proof.
+
+If S is Cu-isomorphic to the Cuntz semigroup of an AI-algebra, then it is well known that S is countably based, compactly bounded and satisfies (O5), (O6), and weak cancellation.
+
+It follows from [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") that S satisfies property I.
+
+Conversely, assume that S is countably based, compactly bounded and satisfies (O5), (O6), weak cancellation, and property I. We will use [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") to show that S is the Cuntz semigroup of an AI-algebra.
+
+More explicitly, given a morphism φ:Lsc([0,1],ℕ̅)^M → S, an integer l∈ℕ and a triple x,x′,y∈ Bₗ^M such that x≪x′ with φ(x′)≪φ(y), we will construct Cu-morphisms
+
+
+$$
+\theta\colon\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{M}\to\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{N},\,\,\,\text{and}\,\,\,\phi\colon\mathrm{Lsc}([0,1],\overline{\mathbb{N}})^{N}\to S
+$$
+
+
+such that the following properties are satisfied:
+
+1. φ(χˢ_[((i+1)/l,1]])≪ϕθ(χˢ_[(i/l,1]]) and ϕθ(χˢ_[((i+1)/l,1]])≪φ(χˢ_[(i/l,1]]) for every χˢ_[(i/l,1]] ∈ Cₗ^M.
+2. θ(x)≪θ(y).
+3. φ(1ₛ)=ϕθ(1ₛ) for every s≤M.
+
+We generalize the proof of [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"):
+
+For every i≤n and s≤M, consider the elements xᵢ,ₛ=φ(χˢ_[(i/l,1]]) and set x_[-∞,s]=φ(1ₛ). Also,
+set r=φ(x′) and t=φ(y).
+
+Let I,J be the multisets of {-∞,0,⋯,l} such that
+
+
+$$
+x^{\prime}=\sum_{s\leq M,i\in I}\chi_{(i/l,1]}^{s},\,\,\,\text{and}\,\,\,y=\sum_{s\leq M,j\in J}\chi_{(j/l,1]}^{s},
+$$
+
+
+where it is understood that χ_[(-∞/l,1]]ˢ=1ₛ. Thus, we can write r,t as r=Σ_[s≤M,i∈ I] xᵢ,ₛ and t=Σ_[j≤M,j∈ J] xⱼ,ₛ.
+
+Let zᵢ,ₛ=φ(χ_[(i/2l,1]]ˢ) for every i≤2l, and let pₛ=x_[-∞,s]=φ(1ₛ), so that we have
+
+
+$$
+0=x_{l,s}=z_{2l,s}\ll z_{2l-1,s}\ll\cdots\ll z_{0,s}=x_{0,s}\ll x_{-\infty,s}=p_{s}.
+$$
+
+
+Since z₂ᵢ,ₛ=xᵢ,ₛ for every i≤l, we also get r=Σ_[s≤M,i∈ I] z₂ᵢ,ₛ and t=Σ_[s≤M,j∈ J] z₂ⱼ,ₛ.
+
+Apply property I to (zᵢ,ₛ)ᵢ,ₛ and r≪t to obtain (nₖ,eₖ)-chainable subsemigroup Hₖ and sequences a₂ₗ,ₛ⁽ᵏ⁾ ≺⋯≺ a₀,ₛ⁽ᵏ⁾ in X_nₖ satisfying conditions (i)-(iii) in [subsubsection 5.3.2](#S5.SS3.SSS2 "5.3.2. Property I ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"). In particular, note that
+
+
+$$
+x_{i,s}=z_{2i,s}\ll\sum_{k}F_{k}(a_{2i-1,s}^{(k)})\ll z_{2i-1,s}\ll\sum_{k}F_{k}(a_{2(i-1),s}^{(k)})\ll z_{2(i-1),s}=x_{i-1,s}.
+$$
+
+
+Now fix k&lt;∞ and consider the finite family of ≺-relations
+
+
+$$
+\lbrace a_{i,s}^{(k)}\prec a_{i-1,s}^{(k)}\rbrace _{s,i}\cup\lbrace a_{0,s}^{(k)}\prec m_{k,s}(-\infty,\infty)\rbrace _{s}\cup\lbrace a_{k}\prec b_{k}\rbrace
+$$
+
+
+given by property I.
+
+By using the same argument as in [subsubsection 5.3.1](#S5.SS3.SSS1 "5.3.1. Property I₀ ‣ 5.3. Properties I₀ and I ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we obtain an integer Nₖ and elements fᵢ,ₛ⁽ᵏ⁾, fₖ and gₖ in Lsc([0,1],ℕ̅) such that
+
+
+$$
+f_{i,s}^{(k)}\ll f_{i-1,s}^{(k)}\ll m_{k,s},\quad \rho_{N_{k}}(f_{i,s}^{(k)})\ll F_{k}(a_{i,s}^{(k)})\ll\rho_{N_{k}}(f_{i-1,s}^{(k)})\ll F_{k}(a_{i-1,s}^{(k)}),\quad f_{k}\ll g_{k}),\quad \rho_{N_{k}}(f_{k})\ll F_{k}(a_{k})\ll\rho_{N_{k}}(g_{k})\ll F_{k}(b_{k}),
+$$
+
+
+where the Cu-morphism ρ_Nₖ:Lsc([0,1],ℕ̅)→ S is as defined in [subsubsection 5.2.2](#S5.SS2.SSS2 "5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") for Hₖ. Recall, in particular, that ρ_Nₖ(1)=eₖ.
+
+Combining [Lemma 5.9](#S5.Thmlma9 "Lemma 5.9. ‣ 5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras") and [subsubsection 5.2.2](#S5.SS2.SSS2 "5.2.2. Properties of chainable subsets ‣ 5.2. Chainable subsets ‣ 5. An abstract characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras"), we have
+
+
+$$
+\sum_{(i,s)\in I}f_{2i,s}^{(k)}=f_{k}\ll g_{k}=\sum_{(j,s)\in J}f_{2j,s}^{(k)}.
+$$
+
+
+Let ϕ=⊕ₖ ρ_Nₖ:Lsc([0,1],ℕ̅)^N → S, and define fᵢ,ₛ=Σₖ fᵢ,ₛ⁽ᵏ⁾1ₖ and mₛ=Σₖ mₖ,ₛ1ₖ, where given h∈Lsc([0,1],ℕ̅) we denote by h1ₖ the function in Lsc([0,1],ℕ̅)^N whose k-th component is h and the rest are null.
+
+Note that fᵢ,ₛ≪fᵢ₋₁,ₛ≪mₛ for each i and s. Further, we have by construction that ϕ(1ₖ)=eₖ.
+
+By (ii) of property I, we get
+
+
+$$
+x_{i,s}\ll\phi(f_{2(i-1),s})\ll x_{i-1,s}
+$$
+
+
+for every i,s.
+
+For each s≤M, define θₛ :Lsc([0,1],ℕ̅)→Lsc([0,1],ℕ̅)^N as the Cu-morphism that sends χ_[(i/l,1]] to f₂ᵢ,ₛ and 1 to mₛ. As mentioned, θₛ exists by [Section 3](#S3 "3. Lifting morphisms ‣ A local characterization for the Cuntz semigroup of AI-algebras"), as {f₂ᵢ,ₛ}ᵢ is a ≪-decreasing sequence bounded by 1mₛ.
+
+Let θ=⊕ₛ≤M θₛ. We have
+
+
+$$
+\theta(x)\ll\theta(x^{\prime})=\sum_{(i,s)\in I}f_{(2i,s)}=\sum_{k}f_{k}\ll\sum_{k}g_{k}=\sum_{(j,s)\in I}f_{(2j,s)}=\theta(y),
+$$
+
+
+which implies condition (ii) in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+Also, for every fixed s, we get
+
+
+$$
+\varphi(1_{s})=p_{s}=\sum_{k}m_{k,s}e_{k}=\sum_{k}m_{k,s}\phi(1_{k})=\phi(m_{s})=\phi(\theta(1)),
+$$
+
+
+which is condition (iii) in [Subsection 4.3](#S4.SS3 "4.3. A local characterization for AI-algebras ‣ 4. Cauchy sequences and a local characterization ‣ A local characterization for the Cuntz semigroup of AI-algebras").
+
+To see condition (i) simply note that, since xᵢ,ₛ≪ϕ(f₂₍ᵢ₋₁₎,ₛ)≪xᵢ₋₁,ₛ, we have by definition that
+
+
+$$
+\varphi(\chi^{s}_{(i/l,1]})=x_{i,s}\ll\phi(\theta(\chi_{(i/l,1]}))\ll x_{i-1,s}=\varphi(\chi^{s}_{((i-1)/l,1]})
+$$
+
+
+as required.
+∎
+
+In [[Vil21](#bib.bibx29), Section 6] three new properties that every Cuntz semigroup of an AI-algebra satisfies are introduced. It would be interesting to know whether such properties lead to a characterization:
+
+###### Question \theqstCt.
+
+Let S be a countably based and compactly bounded Cu-semigroup. Is S Cu-isomorphic to the Cuntz semigroup of an AI-algebra if and only if S satisfies (O5), (O6), weak cancellation, and the three properties defined in [[Vil21](#bib.bibx29), Definitions 6.1, 6.9 and 6.13]?
+
+Note that a similar characterization is indeed possible for unital commutative AI-algebras; see [[Vil21](#bib.bibx29), Theorem 5.19].
+
+## References
+
+- [ADPS14]
+
+  R. Antoine, M. Dadarlat,
+  F. Perera, and
+  L. Santiago, Recovering the Elliott invariant
+  from the Cuntz semigroup, *Trans. Amer. Math. Soc.* 366 (2014), 2907–2922.
+- [APRT21]
+
+  R. Antoine, F. Perera,
+  L. Robert, and H. Thiel,
+  C∗-algebras of stable rank one and their Cuntz semigroups, Duke Math. J. (to
+  appear), preprint (arXiv: arXiv:1809.03984 [math.OA]), 2021.
+- [APS11]
+
+  R. Antoine, F. Perera, and
+  L. Santiago, Pullbacks, $C(X)$-algebras, and
+  their Cuntz semigroup, *J. Funct. Anal.* 260 (2011),
+  2844–2880.
+- [APT18]
+
+  R. Antoine, F. Perera, and
+  H. Thiel, Tensor products and regularity properties
+  of Cuntz semigroups, *Mem. Amer. Math. Soc.* 251 (2018),
+  viii+191.
+- [APT20]
+
+  R. Antoine, F. Perera, and
+  H. Thiel, Abstract bivariant Cuntz semigroups,
+  *Int. Math. Res. Not. IMRN* (2020), 5342–5386.
+- [CET+19]
+
+  J. Castillejos,
+  S. Evington, A. Tikuisis,
+  S. White, and W. Winter,
+  Nuclear dimension of simple C∗-algebras, preprint (arXiv:1901.05853 [math.OA]),
+  2019.
+- [CE08]
+
+  A. Ciuperca and G. Elliott,
+  A remark on invariants for C∗-algebras of stable rank one, *Int. Math. Res.
+  Not. IMRN* (2008), Art. ID rnm 158, 33.
+- [CES11]
+
+  A. Ciuperca, G. A. Elliott,
+  and L. Santiago, On inductive limits of type-I
+  C∗-algebras with one-dimensional spectrum, *Int. Math. Res. Not. IMRN* (2011), 2577–2615.
+- [CEI08]
+
+  K. T. Coward, G. A.
+  Elliott, and C. Ivanescu, The Cuntz
+  semigroup as an invariant for C∗-algebras, *J. Reine Angew. Math.*
+  623 (2008), 161–193.
+- [Cun78]
+
+  J. Cuntz, Dimension functions on simple C∗-algebras,
+  *Math. Ann.* 233 (1978), 145–153.
+- [EK86]
+
+  E. G. Effros and
+  J. Kaminker, Homotopy continuity and shape theory
+  for C∗-algebras, in *Geometric methods in operator algebras (Kyoto,
+  1983)*, *Pitman Res. Notes Math. Ser.* 123, Longman Sci. Tech.,
+  Harlow, 1986, pp. 152–180.
+- [EHS80]
+
+  E. G. Effros, D. E.
+  Handelman, and C. L. Shen, Dimension
+  groups and their affine representations, *Amer. J. Math.* 102 (1980), 385–407.
+- [GHK+03]
+
+  G. Gierz, K. H. Hofmann,
+  K. Keimel, J. D. Lawson,
+  M. Mislove, and D. S.
+  Scott, *Continuous lattices and domains*, *Encyclopedia of
+  Mathematics and its Applications* 93, Cambridge University Press,
+  Cambridge, 2003.
+- [JS99]
+
+  X. Jiang and H. Su, On a
+  simple unital projectionless C∗-algebra, *Amer. J. Math.* 121 (1999), 359–413.
+- [KR14]
+
+  E. Kirchberg and
+  M. Rørdam, Central sequence C∗-algebras and tensorial
+  absorption of the Jiang-Su algebra, *J. Reine Angew. Math.*
+  695 (2014), 175–214.
+- [Nad92]
+
+  S. Nadler, *Continuum theory: An introduction*,
+  *Monographs and textbooks in pure and applied mathematics* 158,
+  M. Dekker, 1992.
+- [Rob12]
+
+  L. Robert, Classification of inductive limits of
+  1-dimensional NCCW complexes, *Adv. Math.* 231 (2012),
+  2802–2836.
+- [Rob13]
+
+  L. Robert, The cone of functionals on the Cuntz
+  semigroup, *Math. Scand.* 113 (2013), 161–186.
+- [RS10]
+
+  L. Robert and L. Santiago,
+  Classification of C∗-homomorphisms from $C_{0}(0,1]$ to a
+  C∗-algebra, *J. Funct. Anal.* 258 (2010), 869–892.
+- [RLL00]
+
+  M. Rørdam, F. Larsen,
+  and N. Laustsen, *An introduction to
+  K-theory for C∗-algebras*, *London Mathematical Society Student Texts*
+  49, Cambridge University Press, Cambridge, 2000.
+- [Rør04]
+
+  M. Rørdam, The stable and the real rank of
+  Z-absorbing C∗-algebras, *Internat. J. Math.* 15 (2004), 1065–1084.
+- [RW10]
+
+  M. Rørdam and W. Winter,
+  The Jiang-Su algebra revisited, *J. Reine Angew. Math.*
+  642 (2010), 129–155.
+- [Sat12]
+
+  Y. Sato, Trace spaces of simple nuclear C∗-algebras with
+  finite-dimensional extreme boundary, preprint (arXiv:1209.3000 [math.OA]),
+  2012.
+- [Sch18]
+
+  C. Schons, Categorical aspects of Cuntz semigroups,
+  Master thesis, 2018.
+- [She79]
+
+  C.-L. Shen, On the classification of the ordered
+  groups associated with the approximately finite dimensional C∗-algebras,
+  *Duke Math. J.* 46 (1979), 613–633.
+- [Tho92]
+
+  K. Thomsen, Inductive limits of interval algebras:
+  unitary orbits of positive elements, *Math. Ann.* 293 (1992),
+  47–63.
+- [Tom08]
+
+  A. S. Toms, An infinite family of non-isomorphic
+  C∗-algebras with identical K-theory, *Trans. Amer. Math. Soc.*
+  360 (2008), 5343–5354.
+- [TWW15]
+
+  A. S. Toms, S. White, and
+  W. Winter, Z-stability and
+  finite-dimensional tracial boundaries, *Int. Math. Res. Not. IMRN* (2015), 2702–2727.
+- [Vil21]
+
+  E. Vilalta, The Cuntz semigroup of unital
+  commutative AI-algebras, in preparation, 2021.
+- [Win12]
+
+  W. Winter, Nuclear dimension and
+  Z-stability of pure C∗-algebras, *Invent. Math.* 187 (2012), 259–342.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

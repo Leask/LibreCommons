@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>32_2108.04713</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+On the pathwise uniqueness for a class of degenerate Itô-stochastic differential equations¹
+
+The research of Haesung Lee was supported by Basic Science Research Program through the National Research Foundation of Korea (NRF) funded by the Ministry of Education (2020R1A6A3A01096151).
+
+Mathematics Subject Classification (2020): Primary 60H10, 47D07, Secondary 35B65, 60J60
+
+Haesung Lee
+
+Abstract.
+We show pathwise uniqueness for a class of degenerate Itô-SDE among all of its weak solutions that spend zero time at the points of degeneracy of the dispersion matrix. Consequently, by the Yamada-Watanabe Theorem and a weak existence result, the pathwise unique solutions can be shown to be strong and to exist. The main tools to show pathwise uniqueness are inequalities associated with maximal functions and a Krylov type estimate derived from elliptic regularity and uniqueness in law.
+
+
+Keywords: pathwise uniqueness, degenerate Itô-SDE, Krylov type estimate, uniqueness in law, maximal function
+
+## 1 Introduction
+
+An Itô-SDE whose diffusion coefficient is not locally uniformly elliptic is called a degenerate Itô-SDE and in this paper, we aim to show pathwise uniqueness for a class of such SDEs on ℝᵈ with d≥3. In [[13](#bib.bib13)], a Krylov type estimate induced by a parabolic regularity result on ℝᵈ is essentially used to show pathwise uniqueness for a class of non-degenerate Itô-SDEs with singular drift coefficients. However, it is not clear how such an estimate can be derived when the diffusion coefficient is not locally uniformly elliptic. Recently in [[7](#bib.bib7)], using elliptic and parabolic regularity results and generalized Dirichlet form theory, the existence and uniqueness in law of a quite large class of degenerate Itô-SDEs with fully discontinuous coefficients was shown (see Theorem [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries")). This leads us to explore a subclass of degenerate Itô-SDE for which a Krylov type estimate can be concluded from resolvent regularity.
+
+Let us introduce our main results. For some y∈ℝᵈ, we deal with the following time-homogeneous degenerate Itô-SDE
+
+
+$$
+X_{t}=y+\int_{0}^{t}\sqrt{\frac{1}{\psi}}\,(X_{s})\cdot\sigma(X_{s})dW_{s}+\int_{0}^{t}\mathbf{G}(X_{s})ds,\quad 0\leq t\lt \infty,\;
+$$
+
+(1)
+
+
+where (Wₜ)ₜ≥0 is a d-dimensional standard Brownian motion and the degeneracy stems from √((1)/(ψ)). Now consider (H1): d≥3, $\mathbf{G}=(g_{1},\ldots,g_{d})\in L^{\infty}_{loc}(\mathbb{R}^{d},\mathbb{R}^{d})$ and $A=(a_{ij})_{1\leq i,j\leq d}$ is a symmetric matrix of functions with $a_{ji}=a_{ij}\in H_{loc}^{1,2d+2}(\mathbb{R}^{d})\cap C(\mathbb{R}^{d})$ for all 1≤i,j≤d such that for every open ball B⊂ℝᵈ, there exist constants λ_B,Λ_B&gt;0 with
+
+
+$$
+\lambda_{B}\Vert \xi\Vert ^{2}\leq\langle A(x)\xi,\xi\rangle\leq\Lambda_{B}\Vert \xi\Vert ^{2},\quad\text{for all}\xi\in\mathbb{R}^{d},\;x\in B.
+$$
+
+
+$\sigma=(\sigma_{ij})_{1\leq i,j\leq d}$ is a matrix of continuous functions with σσᵀ=A. $\psi\in L_{loc}^{q}(\mathbb{R}^{d})$ for some q&gt;2d+2 with ψ&gt;0 a.e., $\frac{1}{\psi}\in L_{loc}^{\infty}(\mathbb{R}^{d})$, and $\sqrt{\frac{1}{\psi}}(x)\in[0,\infty)$ for any x∈ℝᵈ.
+
+
+If (H1) holds and ψ, σ and G are as in (H1), then we will consider the following conditions. (H2):
+There exist constants N₀ ∈ℕ and M&gt;0 such that for a.e. $x\in{\mathbb{R}}^{d}\setminus\overline{B}_{N_{0}}$
+
+
+$$
+-\frac{\langle\frac{1}{\psi}(x)A(x)x,x\rangle}{\left\Vert x\right\Vert ^{2}}+\frac{\mathrm{trace}(\frac{1}{\psi}(x)A(x))}{2}+\big\langle \mathbf{G}(x),x\big\rangle \leq M\Vert x\Vert ^{2}(\ln\Vert x\Vert +1).
+$$
+
+(2) (H3): There exists an open set E in ℝᵈ such that for any open ball U with U̅⊂ E,
+
+
+$$
+0\lt \inf_{U}\psi\leq\sup_{U}\psi\lt \infty.
+$$
+
+
+(H4): For some $\widetilde{q}\in(\frac{d}{2},\infty)$, √((1)/(ψ))·σᵢⱼ ∈ H^[1,2q̃]ₗoc(ℝᵈ) and gᵢ ∈ H^[1,q̃]ₗoc(ℝᵈ) for all 1≤i,j≤d.
+
+
+Then our main result is stated as follows.
+
+###### Theorem 1.1
+
+Assume (H1)–(H4) and let E be as in (H3). Then for y∈ E, pathwise uniqueness holds for ([1](#S1.E1 "In 1 Introduction")) in the following sense. If (Ω̃,F̃,ℙ̃_y,(F̃ₜ)ₜ≥0,(X̃ᵏₜ)ₜ≥0,(W̃ₜ)ₜ≥0), k∈{1,2}
+are weak solutions to ([1](#S1.E1 "In 1 Introduction")) satisfying both
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace \sqrt{\frac{1}{\psi}}=0\rbrace }(\widetilde{X}^{k}_{s})ds=0,\quad\widetilde{\mathbb{P}}_{y}\text{-a.s},
+$$
+
+(3)
+
+
+then
+
+
+$$
+\widetilde{\mathbb{P}}_{y}(\widetilde{X}_{t}^{1}=\widetilde{X}_{t}^{2},\;t\geq 0)=1.
+$$
+
+(4)
+
+
+Moreover, for y∈ E and a d-dimensional Brownian motion (W̃ₜ)ₜ≥0 on a probability space (Ω̃,F̃,ℙ̃),
+there exists a strong solution (Y^yₜ)ₜ≥0 to ([1](#S1.E1 "In 1 Introduction")) satisfying
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace \sqrt{\frac{1}{\psi}}=0\rbrace }(Y^{y}_{s})ds=0,\quad\widetilde{\mathbb{P}}\text{-a.s.}
+$$
+
+
+The main ingredient for the proof of Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") is a new Krylov type estimate (Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates")) which is derived from uniqueness in law (Theorem [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries")) and elliptic regularity results for the resolvent (see ([9](#S3.E9 "In 3 Krylov type estimates"))). Additionally, we adapt a technique used in [[13](#bib.bib13), Proof of Theorem 2.2] and well-known inequalities for the Hardy–Littlewood maximal function (Proposition [2.1](#S2.Thmdefn1 "Proposition 2.1 ‣ 2 Preliminaries")). As a concrete application of Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction"), we obtain the following result.
+
+###### Corollary 1.2
+
+Let d≥3 and $\alpha\in[0,\frac{d}{2d+2})$ be a constant, $\mathbf{G}=(g_{1},\ldots,g_{d})\in L^{\infty}_{loc}(\mathbb{R}^{d},\mathbb{R}^{d})$ satisfying that for some constants N₀ ∈ℕ and M&gt;0,
+
+
+$$
+\langle\mathbf{G}(x),x\big\rangle \leq M\Vert x\Vert ^{2}(\ln\Vert x\Vert +1),\qquad\text{for a.e.}x\in{\mathbb{R}}^{d}\setminus\overline{B}_{N_{0}}
+$$
+
+
+and that for some ε&gt;0 gᵢ ∈ H¹,⁽ᵈ⁾⁄⁽²⁾⁺ᵋₗoc(ℝᵈ) for all 1≤i≤d. Then for y∈ℝᵈ ∖{0}, pathwise uniqueness holds for
+
+
+$$
+X_{t}=y+\int_{0}^{t}\Vert X_{s}\Vert ^{\frac{\alpha}{2}}\cdot id\;dW_{s}+\int_{0}^{t}\mathbf{G}(X_{s})ds,\quad 0\leq t\lt \infty\;
+$$
+
+(5)
+
+
+in the following sense. If (Ω̃,F̃,ℙ̃_y,(F̃ₜ)ₜ≥0,(X̃ᵏₜ)ₜ≥0,(W̃ₜ)ₜ≥0), k∈{1,2} are weak solutions to ([5](#S1.E5 "In Corollary 1.2 ‣ 1 Introduction")) satisfying both
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace 0\rbrace }(\widetilde{X}^{k}_{s})ds=0,\quad\widetilde{\mathbb{P}}_{y}\text{-a.s},
+$$
+
+
+then ([4](#S1.E4 "In Theorem 1.1 ‣ 1 Introduction")) follows. Moreover, for y∈ℝᵈ ∖{0} and a d-dimensional Brownian motion (W̃ₜ)ₜ≥0 on a probability space (Ω̃,F̃,ℙ̃) there exists a strong solution (Y^yₜ)ₜ≥0 to ([5](#S1.E5 "In Corollary 1.2 ‣ 1 Introduction")) satisfying
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace 0\rbrace }(Y^{y}_{s})ds=0,\quad\widetilde{\mathbb{P}}\text{-a.s.}
+$$
+
+
+To the author’s knowledge, Engelbert and Schmidt first showed in [[3](#bib.bib3)] the existence and uniqueness in law of one-dimensional SDEs without drift among the solutions that spend zero time at the zeros of dispersion coefficients. In subsequent studies, they presented in [[4](#bib.bib4)] and [[5](#bib.bib5)] a sufficient condition for the existence of a pathwise unique and strong solution for one-dimensional SDEs with general drift. As another related literature, we refer to [[8](#bib.bib8)] and [[2](#bib.bib2)] dealing with similar types of results above. Although here formally similar results are shown for d≥3, the used methods completely differ from [[8](#bib.bib8)], [[2](#bib.bib2)], [[3](#bib.bib3)], [[4](#bib.bib4)], [[5](#bib.bib5)] in that we ultimately develop a new Krylov type estimate by using elliptic regularity and uniqueness in law.
+
+In Section [2](#S2 "2 Preliminaries"), we introduce well-known results about the Hardy–Littlewood maximal function and briefely explain the results of [[7](#bib.bib7)], where the existence and uniqueness in law of weak solutions to ([1](#S1.E1 "In 1 Introduction")) are shown. In Section [3](#S3 "3 Krylov type estimates"), we prove the already mentioned a new Krylov type estimate for weak solutions to ([1](#S1.E1 "In 1 Introduction")) satisfying ([3](#S1.E3 "In Theorem 1.1 ‣ 1 Introduction")). Finally, in Section [4](#S4 "4 Pathwise uniqueness") we present the proofs of Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") and Corollary [1.2](#S1.Thmdefn2 "Corollary 1.2 ‣ 1 Introduction") and some examples where Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") is applied.
+
+## 2 Preliminaries
+
+For basic notations which are not defined in this paper, we refer to [[6](#bib.bib6), Notations and Conventions].
+For r&gt;0 and x∈ℝᵈ, denote by $B_{r}(x)$ the open ball with radius r with center 0 and let Bᵣ=Bᵣ(0).
+Weak and strong solutions to Itô-SDEs are defined as in [[6](#bib.bib6), Definition 3.50]. For a matrix of functions $B=(b_{ij})_{1\leq i,j\leq d}$, we write
+‖ B‖=(Σᵢ,ⱼ₌₁ᵈ|bᵢⱼ|²)¹⁄². Denote the d× d identity matrix by id. M denotes the Hardy–Littlewood maximal operator defined by
+
+
+$$
+\mathcal{M}f(x)=\sup_{r\gt 0}\,\frac{1}{dx(B_{r}(x))}\int_{B_{r}(x)}|f(y)|dy,\qquad f\in L^{1}_{loc}(\mathbb{R}^{d}),\;\,x\in{\mathbb{R}}^{d}.
+$$
+
+
+The following well-known results are crucially used in the proof of Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction").
+
+###### Proposition 2.1
+
+- If $f\in L^{r}(\mathbb{R}^{d})$ with r∈(1,∞], then $\mathcal{M}f\in L^{r}(\mathbb{R}^{d})$ and there exists a constant c_[d,r]&gt;0 which only depends on d and r such that
+
+
+$$
+\Vert \mathcal{M}f\Vert _{L^{r}(\mathbb{R}^{d})}\leq c_{d,r}\Vert f\Vert _{L^{r}(\mathbb{R}^{d})}.
+$$
+
+
+- There exists a constant c̃_d&gt;0 which only depends on d such that for any $f\in C_{0}^{1}(\mathbb{R}^{d})$ and x,y∈ℝᵈ it holds
+
+
+$$
+|f(x)-f(y)|\leq\widetilde{c}_{d}\Vert x-y\Vert (\mathcal{M}\Vert \nabla f\Vert (x)+\mathcal{M}\Vert \nabla f\Vert (y)).
+$$
+
+
+Proof.
+(i) directly follows from [[11](#bib.bib11), Chapter 1, 1.3, Theorem 1 (c)]. For the proof of (ii), let us choose a measurable set A⊂ℝᵈ in [[14](#bib.bib14), Lemma 3.5] such that dx(A)=0 and that
+
+
+$$
+|f(z)-f(w)|\leq 2^{d}\Vert z-w\Vert \left(\mathcal{M}\Vert \nabla f\Vert (z)+\mathcal{M}\Vert \nabla f\Vert (w)\right),\quad\forall z,w\in{\mathbb{R}}^{d}\setminus A.
+$$
+
+(6)
+
+
+Since $\Vert \nabla f\Vert \in C(\mathbb{R}^{d})$, it holds ‖ ∇ f‖ (x)≤M‖ ∇ f‖ (x) for all x∈ℝᵈ. Thus, by [[1](#bib.bib1), Lemma 3.4] we obtain $\mathcal{M}\Vert \nabla f\Vert \in C(\mathbb{R}^{d})$, hence the assertion follows from ([6](#S2.E6 "In 2 Preliminaries")) and the continuity of f.
+
+$\Box$
+
+
+Under the assumption (H1), by [[7](#bib.bib7), Theorem 4] there exists μ=ρψ dx with $\rho\in H^{1,2d+2}_{loc}(\mathbb{R}^{d})\cap C(\mathbb{R}^{d})$ and ρ(x)&gt;0 for all x∈ℝᵈ such that
+
+
+$$
+\int_{\mathbb{R}^{d}}\langle\mathbf{G}-\frac{1}{2\psi}\nabla A-\frac{1}{2\rho\psi}A\nabla\rho,\nabla f\rangle d\mu=0,\quad\forall f\in C_{0}^{\infty}(\mathbb{R}^{d}).
+$$
+
+
+Moreover, by [[7](#bib.bib7), Theorem 3] there exists a sub-Markovian C₀-semigroup of contractions (T̅ₜ)ₜ&gt;0 on $L^{1}(\mathbb{R}^{d},\mu)$ whose generator extends (L,C₀^∞(ℝᵈ)), where
+
+
+$$
+Lf=\frac{1}{2}\text{trace}(\frac{1}{\psi}A\nabla^{2}f)+\langle\mathbf{G},\nabla f\rangle,\quad f\in C_{0}^{\infty}(\mathbb{R}^{d}).
+$$
+
+
+Through Riesz–Thorin interpolation, (T̅ₜ)ₜ&gt;0 restricted to $L^{1}(\mathbb{R}^{d},\mu)_{b}$ can be extended to a sub-Markovian C₀-semigroup of contractions on each $L^{r}(\mathbb{R}^{d},\mu)$, r∈[1,∞) and to a sub-Markovian semigroup of contractions on $L^{\infty}(\mathbb{R}^{d},\mu)$. We donote all these by (Tₜ)ₜ&gt;0. Denote by (G_α)_α&gt;0 the sub-Markovian C₀-resolvent of contractions on each $L^{r}(\mathbb{R}^{d},\mu)$, r∈[1,∞) and the sub-Markovian resolvent of contractions on $L^{\infty}(\mathbb{R}^{d},\mu)$ associated with (Tₜ)ₜ&gt;0, i.e.
+
+
+$$
+G_{\alpha}f:=\int_{0}^{\infty}e^{-\alpha s}T_{s}fds,\;\qquad f\in\cup_{r\in[1,\infty]}L^{r}(\mathbb{R}^{d},\mu).
+$$
+
+
+Then by [[7](#bib.bib7), Theorems 5, 6], there exist (R_α)_α&gt;0 and (Pₜ)ₜ&gt;0 such that for any α,t&gt;0 and f∈B_b(ℝᵈ)
+
+
+$$
+R_{\alpha}f\in C(\mathbb{R}^{d}),\;\;P_{\cdot}f\in C(\mathbb{R}^{d}\times(0,\infty))\;\;\text{and}\;\;R_{\alpha}f=G_{\alpha}f,\;\;\;P_{t}g=T_{t}g\quad\mu\text{-a.e.}
+$$
+
+
+Moreover, it follows from [[7](#bib.bib7), Theorem 7] that there exists a Hunt process
+
+
+$$
+\mathbb{M}=\left(\Omega,\mathcal{F},(\mathcal{F}_{t})_{t\geq 0},(X_{t})_{t\geq 0},(\mathbb{P}_{x})_{x\in{\mathbb{R}}^{d}}\right)
+$$
+
+
+with state space ℝᵈ and life time $\zeta=\inf\lbrace t\geq 0:X_{t}=\Delta\rbrace$ satisfying that
+
+
+$$
+\mathbb{P}_{x}\left(\lbrace \omega\in\Omega:X_{\cdot}(\omega)\in C([0,\infty),\mathbb{R}^{d}),\;X_{t}(\omega)=\Delta\;\text{for all}t\geq\zeta\rbrace \right)=1,\quad\forall x\in{\mathbb{R}}^{d},
+$$
+
+
+where Δ is a point at infinity and that for all f∈B_b(ℝᵈ),  t,α&gt;0 and x∈ℝᵈ,
+
+
+$$
+P_{t}f(x)=\mathbb{E}_{x}[f(X_{t})],\quad R_{\alpha}f(x)=\mathbb{E}_{x}\left[\int_{0}^{\infty}e^{-\alpha s}f(X_{s})ds\right],
+$$
+
+(7)
+
+
+where 𝔼ₓ is the expectation with respect to ℙₓ defined on (Ω,F). Under the assumptions (H1) and (H2), using a similar method to [[6](#bib.bib6), Lemma 3.26], we obtain that M is non-explosive, i.e. ℙₓ(ζ=∞)=1 for all x∈ℝᵈ (equivalently, (Tₜ)ₜ&gt;0 is conservative, i.e. Tₜ1_ℝᵈ=1, μ-a.e. for all t&gt;0).
+As a direct consequence of [[7](#bib.bib7), Theorems 8, 12, Lemma 2 and Remark 2] and the above, we then obtain the following theorem.
+
+###### Theorem 2.2
+
+Assume (H1)–(H2) and let M=(Ω,F,(Fₜ)ₜ≥0,(Xₜ)ₜ≥0,(ℙₓ)_x∈ℝᵈ) be the Hunt process defined above. Then there exists an (Fₜ)ₜ≥0-Brownian motion (Wₜ)ₜ≥0 such that
+for any y∈ℝᵈ, (Ω,F,ℙ_y,(Fₜ)ₜ≥0,(Xₜ)ₜ≥0,(Wₜ)ₜ≥0) is a weak solution to ([1](#S1.E1 "In 1 Introduction")) satisfying
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace \sqrt{\frac{1}{\psi}}=0\rbrace }(X_{s})ds=0,\quad\mathbb{P}_{y}\text{-a.s}.
+$$
+
+
+Furthermore if for some y∈ℝᵈ there exists a weak solution (Ω̃,F̃,ℙ̃_y,(F̃ₜ)ₜ≥0,(X̃ₜ)ₜ≥0,(W̃ₜ)ₜ≥0) to ([1](#S1.E1 "In 1 Introduction")) such that
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace \sqrt{\frac{1}{\psi}}=0\rbrace }(\widetilde{X}_{s})ds=0,\quad\widetilde{\mathbb{P}}_{y}\text{-a.s.},
+$$
+
+(8)
+
+
+then
+
+
+$$
+\mathbb{P}_{y}\circ X^{-1}=\widetilde{\mathbb{P}}_{y}\circ\widetilde{X}^{-1},\quad\text{on}\mathcal{B}(C([0,\infty),\mathbb{R}^{d})).
+$$
+
+
+###### Remark 2.3
+
+In Theorem [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries"), the assumption d≥3 of (H1) can be replaced by d=2. However, we point out that d≥3 of (H1) is needed for all other results of this paper. Moreover, in order to obtain Theorem [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries"), the condition in (H1) that σᵢⱼ is continuous for all 1≤i,j≤d can be replaced by the condition that σᵢⱼ is locally bounded and measurable for all 1≤i,j≤d.
+
+## 3 Krylov type estimates
+
+###### Theorem 3.1
+
+Assume (H1) and (H3) and let E be as in (H3). Let $\widetilde{q}\in(\frac{d}{2},\infty)$, y∈ E, t&gt;0 and B be an open ball in ℝᵈ. Let M=(Ω,F,(Fₜ)ₜ≥0,(Xₜ)ₜ≥0,(ℙₓ)_x∈ℝᵈ) be the Hunt process of Section [2](#S2 "2 Preliminaries"). Then for any f∈ L^q̃(ℝᵈ)₀ with supp(fdx)⊂ B, there exists a constant C_[y,B,q̃]&gt;0 which is independent of f and t&gt;0 such that
+
+
+$$
+\mathbb{E}_{y}\left[\int_{0}^{t}f(X_{s})ds\right]\leq e^{t}C_{y,B,\widetilde{q}}\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}.
+$$
+
+
+Proof.
+Let (G_α)_α&gt;0 be the resolvent defined on ∪_[r∈[1,∞]] Lʳ(ℝᵈ,μ) as in Section [2](#S2 "2 Preliminaries").
+Since E is an open subset of ℝᵈ and y∈ E, there exist open balls U₁ and U₂ such that $y\in U_{1}\subset\overline{U}_{1}\subset U_{2}\subset\overline{U}_{2}\subset E$. First assume $f\in C_{0}^{\infty}(\mathbb{R}^{d})$ with supp(f)⊂ B.
+Then by the proof of [[7](#bib.bib7), Theorem 5] (cf. [[7](#bib.bib7), Theorem 3 (c)]), $G_{1}f\in H^{1,2}(U_{2})$ and
+
+
+$$
+\begin{aligned}
+\int_{U_{2}}\big\langle \frac{1}{2}\rho A\nabla G_{1}f,\nabla\varphi\big\rangle dx-\int_{U_{2}}\langle\rho\psi\mathbf{B},\nabla G_{1}f\rangle\varphi\,dx+\int_{U_{2}}(\alpha\rho\psi G_{1}f)\,\varphi dx\\
+\qquad=\int_{U_{2}}(\rho\psi f)\,\varphi dx,\qquad\;\forall\varphi\in C_{0}^{\infty}(U_{2}),
+\end{aligned}
+$$
+
+
+where B=G-(1)/(2ψ)(∇ A+(1)/(ρ)A∇ρ). Note that d≥3 implies 1-(1)/(2d+2)&gt;(2)/(d)&gt;(1)/(q̃). By [[7](#bib.bib7), Theorems 2, 5], (H3) and the $L^{1}(\mathbb{R}^{d},\mu)$-contraction property of (α G_α)_α&gt;0, there exists a constant C₁&gt;0 which only depends on the coefficients A, G, ψ and U₁, U₂, q̃, d such that
+
+
+$$
+\begin{aligned}
+\Vert R_{1}f\Vert _{C(\overline{U}_{1})} &amp; \leq &amp; C_{1}\big( \Vert G_{1}f\Vert _{L^{1}(U_{2})}+\Vert \rho\psi f\Vert _{L^{\widetilde{q}}(U_{2})}\big)\\
+\leq &amp; C_{1}\big( (\inf_{U_{2}}\rho\psi)^{-1}\Vert G_{1}f\Vert _{L^{1}(\mathbb{R}^{d},\mu)}+(\sup_{U_{2}}\rho\psi)\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}\big)\\
+\leq &amp; C_{1}\big( (\inf_{U_{2}}\rho\psi)^{-1}\Vert f\Vert _{L^{1}(\mathbb{R}^{d},\mu)}+(\sup_{U_{2}}\rho\psi)\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}\big)\\
+\leq &amp; C_{1}\big( (\inf_{U_{2}}\rho\psi)^{-1}\Vert \rho\psi\Vert _{L^{2d+2}(B)}\Vert f\Vert _{L^{\frac{2d+2}{2d+1}}(B)}+(\sup_{U_{2}}\rho\psi)\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}\big)\\
+\leq &amp; C_{1}C_{2}\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})},
+\end{aligned}
+$$
+
+(9)
+
+
+where $C_{2}:=(\inf_{U_{2}}\rho\psi)^{-1}\Vert \rho\psi\Vert _{L^{2d+2}(B)}dx(B)^{\frac{2d+1}{2d+2}-\frac{1}{\widetilde{q}}}+\sup_{U_{2}}\rho\psi$. Using the denseness of $C_{0}^{\infty}(B)$ in L^q̃(B), ([9](#S3.E9 "In 3 Krylov type estimates")) extends to f∈B_b(ℝᵈ)₀ with supp(fdx)⊂ B. By ([7](#S2.E7 "In 2 Preliminaries")) and ([9](#S3.E9 "In 3 Krylov type estimates")), it holds for any f∈B_b(ℝᵈ)₀ with supp(fdx)⊂ B
+
+
+$$
+\begin{aligned}
+\mathbb{E}_{y}\left[\int_{0}^{t}f(X_{s})ds\right] &amp; \leq &amp; e^{t}\mathbb{E}_{y}\left[\int_{0}^{\infty}e^{-s}|f|(X_{s})ds\right]\\
+= &amp; e^{t}R_{1}|f|(y)\leq e^{t}\Vert R_{1}|f|\Vert _{C(\overline{U}_{1})}\leq e^{t}C_{1}C_{2}\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}.
+\end{aligned}
+$$
+
+
+Finally, using monotone approximation, the assertion follows.
+$\Box$
+
+
+As a direct consequence of Theorems [3.1](#S3.Thmdefn1 "Theorem 3.1 ‣ 3 Krylov type estimates"), [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries"), we obtain the following.
+
+###### Corollary 3.2
+
+Assume (H1)–(H3) and let E be as in (H3). Let $\widetilde{q}\in(\frac{d}{2},\infty)$, y∈ E, t&gt;0 and B be an open ball in ℝᵈ. Let (Ω̃,F̃,ℙ̃_y,(F̃ₜ)ₜ≥0,(X̃ₜ)ₜ≥0,(W̃ₜ)ₜ≥0) be a weak solution to ([1](#S1.E1 "In 1 Introduction")) satisfying ([8](#S2.E8 "In Theorem 2.2 ‣ 2 Preliminaries")). Then for any f∈ L^q̃(ℝᵈ)₀ with supp(fdx)⊂ B, there exists a constant C_[y,B,q̃]&gt;0 which is independent of f and t&gt;0 such that
+
+
+$$
+\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t}f(\widetilde{X}_{s})ds\right]\leq e^{t}C_{y,B,\widetilde{q}}\Vert f\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})},
+$$
+
+
+where 𝔼̃_y is the expectation with respect to ℙ̃_y defined on (Ω̃,F̃).
+
+## 4 Pathwise uniqueness
+
+Proof of Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction").
+Fix y∈ E. For k∈{1,2}, let (Ω̃,F̃,ℙ̃_y,(F̃ₜ)ₜ≥0,(X̃ᵏₜ)ₜ≥0,(W̃ₜ)ₜ≥0) be weak solutions to ([1](#S1.E1 "In 1 Introduction")) satisfying ([3](#S1.E3 "In Theorem 1.1 ‣ 1 Introduction")) and let Z̃ₜ:=X̃ₜ¹-X̃ₜ², t≥0. Given n∈ℕ with n≥2 and y∈ Bₙ₋₁, set $\widetilde{D}^{k}_{n}:=\inf\lbrace t\geq 0\,:\widetilde{X}_{t}^{k}\in{\mathbb{R}}^{d}\setminus B_{n-1}\rbrace$ and $\widetilde{D}_{n}:=\widetilde{D}_{n}^{1}\wedge\widetilde{D}_{n}^{2}$. Let $\widehat{\sigma}=(\widehat{\sigma}_{ij})_{1\leq i,j\leq d}$ be defined by σ̂=√((1)/(ψ))·σ. By Itô’s formula, for any t≥0 it holds ℙ_y-a.s.
+
+
+$$
+\begin{aligned}
+\Vert \widetilde{Z}_{t\wedge D_{n}}\Vert ^{2} &amp; = &amp; 2\int_{0}^{t\wedge D_{n}}\widetilde{Z}_{s}\left(\widehat{\sigma}(\widetilde{X}^{1}_{s})-\widehat{\sigma}(\widetilde{X}^{2}_{s}\right)d\widetilde{W}_{s}+\int_{0}^{t\wedge D_{n}}\Vert \widehat{\sigma}(\widetilde{X}_{s}^{1})-\widehat{\sigma}(\widetilde{X}_{s}^{2})\Vert ^{2}ds\\
+\qquad+2\int_{0}^{t\wedge D_{n}}\langle\widetilde{Z}_{s},\mathbf{G}(\widetilde{X}_{s}^{1})-\mathbf{G}(\widetilde{X}_{s}^{2})\rangle ds.
+\end{aligned}
+$$
+
+
+Let σ̂ⁿᵢⱼ ∈ H^[1,2q̃](ℝᵈ)₀ be an extension of 1_Bₙσ̂ᵢⱼ ∈ H^[1,2q̃](Bₙ) satisfying supp(σ̂ᵢⱼⁿ dx)⊂ Bₙ₊₁ for each i,j∈{1,2… d}. Likewise, let gⁿᵢ ∈ H^[1,q̃](ℝᵈ)₀ be an extension of 1_Bₙgᵢ satisfying supp(gᵢⁿ)⊂ Bₙ₊₁ for each i∈{1,2… d} and let Gⁿ=(gⁿ₁,…,gⁿ_d). Given m∈ℕ, let $\eta_{m}\in C_{0}^{\infty}(B_{1/m})$ be a standard mollifier on ℝᵈ. Define
+
+
+$$
+\widehat{\sigma}^{n,m}_{ij}:=\widehat{\sigma}^{n}_{ij}\ast \eta_{m},\;\;g^{n,m}_{i}:=g^{n}_{i}\ast \eta_{m},\quad\text{for}i,j\in\lbrace 1,2,\ldots,d\rbrace ,
+$$
+
+
+where f*g is the convolution of f and g. Let $\widehat{\sigma}^{n,m}=(\widehat{\sigma}^{n,m}_{ij})_{1\leq i,j\leq d}$ and Gⁿ,ᵐ=(gⁿ,ᵐ₁,…,gⁿ,ᵐ_d).
+Set
+
+
+$$
+N_{t}:=M_{t}+A^{(1)}_{t}+A^{(2)}_{t}\;\text{and}\;N^{n}_{t}:=N_{t\wedge\widetilde{D}_{n}}\;\text{for}t\geq 0,
+$$
+
+
+where
+
+
+$$
+\begin{aligned}
+M_{t}:=2\int_{0}^{t}\frac{\widetilde{Z}_{s}\left(\widehat{\sigma}(\widetilde{X}^{1}_{s})-\widehat{\sigma}(\widetilde{X}^{2}_{s})\right)}{\Vert \widetilde{Z}_{s}\Vert ^{2}}d\widetilde{W}_{s},\;\;\;\;\;A^{(1)}_{t}:=\int_{0}^{t}\frac{\Vert \widehat{\sigma}(X_{s}^{1})-\widehat{\sigma}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}ds,\;\;\;\\
+\qquad\qquad A^{(2)}_{t}:=2\int_{0}^{t}\frac{\langle\widetilde{Z}_{s},\mathbf{G}(\widetilde{X}_{s}^{1})-\mathbf{G}(\widetilde{X}_{s}^{2})\rangle}{\Vert \widetilde{Z}_{s}\Vert ^{2}}ds,\qquad t\geq 0,
+\end{aligned}
+$$
+
+
+where 0/0:=0. Then for all t≥0 it holds
+
+
+$$
+\Vert \widetilde{Z}_{t\wedge D_{n}}\Vert ^{2}=\int_{0}^{t}\Vert \widetilde{Z}_{s\wedge D_{n}}\Vert ^{2}dN^{n}_{s},\quad\;\widetilde{\mathbb{P}}_{y}\text{-a.s.}
+$$
+
+(10)
+
+
+Let 𝔼̃_y be the expectation with respect to ℙ̃_y defined on (Ω̃,F̃).
+By Itô-isometry and Fatou’s Lemma, it holds
+
+
+$$
+\begin{aligned}
+\frac{1}{4}\widetilde{\mathbb{E}}_{y}\left[|M_{t\wedge\widetilde{D}_{n}}|^{2}\right] &amp; \leq &amp; \widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}ds\right]\\
+\leq &amp; \liminf_{\delta\rightarrow 0+}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right].
+\end{aligned}
+$$
+
+
+Using triangle inequality and Jensen’s inequality, we get
+
+
+$$
+\begin{aligned}
+\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\quad\leq 3\Bigg( \limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{1})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad+\sup_{m\in{\mathbb{N}}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad\qquad+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{2})-\widehat{\sigma}^{n}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]\Bigg) .
+\end{aligned}
+$$
+
+
+Using Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"),
+
+
+$$
+\begin{aligned}
+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{1})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]\\
+\quad\leq\limsup_{m\rightarrow\infty}\frac{1}{\delta^{2}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t}\Vert \widehat{\sigma}^{n}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{1})\Vert ^{2}ds\right]\qquad\\
+\quad\leq\limsup_{m\rightarrow\infty}\frac{C_{y,B_{n+1},\widetilde{q}}}{\delta^{2}}\sum_{i,j=1}^{d}\Vert (\widehat{\sigma}^{n}_{ij}-\widehat{\sigma}^{n,m}_{ij})\Vert _{L^{2\widetilde{q}}(\mathbb{R}^{d})}^{2}=0,
+\end{aligned}
+$$
+
+
+where C_y,Bₙ₊₁,q̃&gt;0 is a constant as in Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"). In the same way as above, we also get
+
+
+$$
+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{2})-\widehat{\sigma}^{n}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]=0.
+$$
+
+
+By Proposition [2.1](#S2.Thmdefn1 "Proposition 2.1 ‣ 2 Preliminaries") and Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"),
+
+
+$$
+\begin{aligned}
+\sup_{m\in{\mathbb{N}}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{1})-\widehat{\sigma}^{n,m}(\widetilde{X}_{s}^{2})\Vert ^{2}}{\Vert \widetilde{Z}_{s}\Vert ^{2}}1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\leq\sup_{m\in{\mathbb{N}}}\sum_{i,j=1}^{d}\widetilde{c}_{d}\,\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t}\Big( 1_{B_{n}}(\widetilde{X}^{1}_{s})\mathcal{M}\Vert \nabla\widehat{\sigma}_{ij}^{n,m}\Vert (\widetilde{X}_{s}^{1})+1_{B_{n}}(\widetilde{X}^{2}_{s})\mathcal{M}\Vert \nabla\widehat{\sigma}_{ij}^{n,m}\Vert (\widetilde{X}_{s}^{2})\Big) ^{2}ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\leq\sup_{m\in{\mathbb{N}}}\sum_{i,j=1}^{d}2e^{t}\,\widetilde{c}_{d}\,C_{y,B_{n+1},\widetilde{q}}\left(\Big\Vert 1_{B_{n}}\mathcal{M}\Vert \nabla\widehat{\sigma}_{ij}^{n,m}\Vert \Big\Vert ^{2}_{L^{2\widetilde{q}}(\mathbb{R}^{d})}+\Big\Vert 1_{B_{n}}\mathcal{M}\Vert \nabla\widehat{\sigma}_{ij}^{n,m}\Vert \Big\Vert ^{2}_{L^{2\widetilde{q}}(\mathbb{R}^{d})}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\leq 4e^{t}c^{2}_{d,2\widetilde{q}}\,\widetilde{c}_{d}\,C_{y,B_{n+1},\widetilde{q}}\sup_{m\in{\mathbb{N}}}\sum_{i,j=1}^{d}\Vert \nabla\widehat{\sigma}_{ij}^{n,m}\Vert ^{2}_{L^{2\widetilde{q}}(\mathbb{R}^{d})}\leq 4e^{t}c^{2}_{d,2\widetilde{q}}\,\widetilde{c}_{d}\,C_{y,B_{n+1},\widetilde{q}}\sum_{i,j=1}^{d}\Vert \nabla\widehat{\sigma}_{ij}^{n}\Vert ^{2}_{L^{2\widetilde{q}}(\mathbb{R}^{d})},
+\end{aligned}
+$$
+
+(11)
+
+
+where c_[d,2q̃], c̃_d&gt;0 are constants as in Proposition [2.1](#S2.Thmdefn1 "Proposition 2.1 ‣ 2 Preliminaries"). Therefore, 𝔼̃_y [|M_t∧ Dₙ|² ]&lt;∞. Analogously to the above,
+
+
+$$
+\widetilde{\mathbb{E}}_{y}\left[|A^{(1)}_{t\wedge\widetilde{D}_{n}}|\right]\leq 4e^{t}c^{2}_{d,2\widetilde{q}}\,\widetilde{c}_{d}\,C_{y,B_{n+1},\widetilde{q}}\sum_{i,j=1}^{d}\Vert \nabla\widehat{\sigma}_{ij}^{n}\Vert ^{2}_{L^{2\widetilde{q}}(\mathbb{R}^{d})}\lt \infty.
+$$
+
+
+Using Fatou’s Lemma,
+
+
+$$
+\begin{aligned}
+\frac{1}{2}\widetilde{\mathbb{E}}_{y}\left[|A^{(2)}_{t\wedge\widetilde{D}_{n}}|\right] &amp; \leq &amp; \widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }ds\right]\\
+\leq &amp; \liminf_{\delta\rightarrow 0+}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n}(X_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right],
+\end{aligned}
+$$
+
+
+and again as above, we have
+
+
+$$
+\begin{aligned}
+\qquad\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge D_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad\leq\Bigg( \limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{1})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad\qquad\quad+\sup_{m\in{\mathbb{N}}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n,m}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad\qquad\qquad+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n,m}(\widetilde{X}_{s}^{2})-\mathbf{G}^{n}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]\Bigg) .\quad
+\end{aligned}
+$$
+
+
+Using Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"),
+
+
+$$
+\begin{aligned}
+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{1})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]\\
+\leq\limsup_{m\rightarrow\infty}\frac{1}{\delta^{2}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t}\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{1})\Vert ds\right]\leq\limsup_{m\rightarrow\infty}\frac{e^{t}C_{y,B_{n+1},\widetilde{q}}}{\delta^{2}}\Vert \mathbf{G}^{n}-\mathbf{G}^{n,m}\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}=0,
+\end{aligned}
+$$
+
+
+and as before
+
+
+$$
+\limsup_{m\rightarrow\infty}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge\widetilde{D}_{n}}\frac{\Vert \mathbf{G}^{n}(\widetilde{X}_{s}^{2})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]=0.
+$$
+
+
+Using an estimate as in ([11](#S4.E11 "In 4 Pathwise uniqueness")), Proposition [2.1](#S2.Thmdefn1 "Proposition 2.1 ‣ 2 Preliminaries") and Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"), we obtain
+
+
+$$
+\sup_{m\in{\mathbb{N}}}\widetilde{\mathbb{E}}_{y}\left[\int_{0}^{t\wedge D_{n}}\frac{\Vert \mathbf{G}^{n,m}(\widetilde{X}_{s}^{1})-\mathbf{G}^{n,m}(\widetilde{X}_{s}^{2})\Vert }{\Vert \widetilde{Z}_{s}\Vert }1_{\lbrace \Vert \widetilde{Z}_{s}\Vert \gt \delta\rbrace }ds\right]\leq 2e^{t}c_{d,2\widetilde{q}}\,\widetilde{c}_{d}\,C_{y,B_{n+1},\widetilde{q}}\sum_{i=1}^{d}\Vert \nabla g_{i}\Vert _{L^{\widetilde{q}}(\mathbb{R}^{d})}.
+$$
+
+
+Therefore, 𝔼̃_y [|A⁽²⁾_t∧ Dₙ|]&lt;∞.
+Thus, applying [[10](#bib.bib10), page 378, (2.3) Proposition] to ([10](#S4.E10 "In 4 Pathwise uniqueness")), it follows that
+
+
+$$
+\Vert \widetilde{Z}_{t\wedge\widetilde{D}_{n}}\Vert ^{2}=\Vert \widetilde{Z}_{0}\Vert ^{2}\exp\left(M_{t\wedge\widetilde{D}_{n}}+A^{(1)}_{t\wedge\widetilde{D}_{n}}+A^{(2)}_{t\wedge\widetilde{D}_{n}}-\frac{1}{2}\langle M\rangle_{t\wedge\widetilde{D}_{n}}\right)=0,\quad\widetilde{\mathbb{P}}_{y}\text{-a.s.}
+$$
+
+
+Since D̃ₙ →∞  ℙ̃_y-a.s. as n→∞, letting n→∞ we obtain Z̃ₜ=0,  ℙ̃_y-a.s, so that pathwise uniqueness is shown. The existence of a strong solution (Y^yₜ)ₜ≥0 to ([1](#S1.E1 "In 1 Introduction")) follows from the Yamada-Watanabe Theorem ([[12](#bib.bib12), Corollary 1]).
+$\Box$
+
+
+Proof of Corollary [1.2](#S1.Thmdefn2 "Corollary 1.2 ‣ 1 Introduction").
+Let A=σ=id, √((1)/(ψ)) (x)=‖ x‖ ^α/2, x∈ℝᵈ and E=ℝᵈ ∖{0}. Then
+(H1)–(H4) are satisfied and the SDE ([1](#S1.E1 "In 1 Introduction")) becomes the SDE ([5](#S1.E5 "In Corollary 1.2 ‣ 1 Introduction")). Choose $q\in(2d+2,\frac{d}{\alpha})$ and $\widetilde{q}\in(\frac{d}{2},\frac{d}{2-\alpha}\wedge\frac{d}{2}+\varepsilon)$. Then $\psi\in L^{q}_{loc}(\mathbb{R}^{d})$
+√((1)/(ψ))∈ H^[1,2q̃]ₗoc(ℝᵈ) and gᵢ ∈ H^[1,q̃]ₗoc(ℝᵈ) for all 1≤i≤d. Therefore, the assertion follows from Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction"). $\Box$
+
+###### Remark 4.1
+
+In Theorems [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction"), [2.2](#S2.Thmdefn2 "Theorem 2.2 ‣ 2 Preliminaries") and Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates"), the condition (H2) can be replaced by any ohter condition that implies the non-explosion of M defined in Section [2](#S2 "2 Preliminaries") (cf. [[7](#bib.bib7)]).
+
+###### Example 4.2
+
+Let d≥3 and for some ε&gt;0 let $\mathbf{G}=(g_{1},\ldots,g_{d})\in L_{loc}^{\infty}(\mathbb{R}^{d},\mathbb{R}^{d})$ with gᵢ ∈ H¹,⁽ᵈ⁾⁄⁽²⁾⁺ᵋₗoc(ℝᵈ) for all 1≤i,j≤d. Consider the following Itô-SDE
+
+
+$$
+X_{t}=y+\int_{0}^{t}\sqrt{\frac{1}{\psi}}\,(X_{s})\cdot id\,dW_{s}+\int_{0}^{t}\mathbf{G}(X_{s})ds,\qquad 0\leq t\lt \infty,\;
+$$
+
+(12)
+
+
+where y and √((1)/(ψ)) are specified below in three different cases.
+
+- For $\alpha\in[0,\frac{d}{2d+2})$ and γ∈(0,∞), let
+
+
+$$
+\sqrt{\frac{1}{\psi}}(x):=\Vert x\Vert ^{\alpha/2}1_{\lbrace x\not=0\rbrace }(x)+\gamma 1_{\lbrace x=0\rbrace }(x),\quad x\in{\mathbb{R}}^{d}.
+$$
+
+
+  Then {√((1)/(ψ))=0}=∅. Thus by Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") (cf. proof of Corollary [1.2](#S1.Thmdefn2 "Corollary 1.2 ‣ 1 Introduction")), for y∈ℝᵈ ∖{0} pathwise uniqueness holds for ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) in the usual sense, i.e. if
+
+
+$$
+(\widetilde{\Omega},\widetilde{\mathcal{F}},\widetilde{\mathbb{P}}_{y},(\widetilde{\mathcal{F}}_{t})_{t\geq 0},(\widetilde{X}^{k}_{t})_{t\geq 0},(\widetilde{W}_{t})_{t\geq 0}),\quad k\in\lbrace 1,2\rbrace
+$$
+
+
+  are weak solutions to ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")), then
+
+
+$$
+\widetilde{\mathbb{P}}_{y}(\widetilde{X}_{t}^{1}=\widetilde{X}_{t}^{2},\;t\geq 0)=1.
+$$
+
+
+  Moreover, by Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") and Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates") for y∈ℝᵈ ∖{0} and a d-dimensional Brownian motion (W̃ₜ)ₜ≥0 on a probability space (Ω̃,F̃,ℙ̃)
+  there exists a strong solution (Y^yₜ)ₜ≥0 to ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) satisfying
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace 0\rbrace }(Y^{y}_{s})ds=0,\quad\widetilde{\mathbb{P}}\text{-a.s.}
+$$
+
+
+- Let $\alpha\in[0,\frac{d}{2d+2})$. For i∈ℕ∪{0}, let
+
+
+$$
+\phi_{i}(x)=\Vert x-2i\mathbf{e}_{1}\Vert ^{\frac{\alpha}{2}}1_{B_{1}(2i\mathbf{e}_{1})}(x),\quad x\in{\mathbb{R}}^{d},
+$$
+
+
+  where $B_{1}(2i\mathbf{e}_{1})$ denotes an open ball with center 2ie₁ and radius 1. Define
+
+
+$$
+\sqrt{\frac{1}{\psi}}(x):=1_{\mathbb{R}^{d}\setminus\bigcup_{i=0}^{\infty}B_{1}(2i\mathbf{e}_{1})}+\sum_{i=0}^{\infty}\phi_{i}(x),\qquad x\in{\mathbb{R}}^{d}.
+$$
+
+
+  Note that {√((1)/(ψ))=0}={2ie₁:i∈ℕ∪{0}}. Thus by Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") (cf. proof of Corollary [1.2](#S1.Thmdefn2 "Corollary 1.2 ‣ 1 Introduction")), for y∈ℝᵈ ∖{2ie₁:i∈ℕ∪{0}} pathwise uniqueness holds for ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) in the following sense, i.e. if
+
+
+$$
+(\widetilde{\Omega},\widetilde{\mathcal{F}},\widetilde{\mathbb{P}}_{y},(\widetilde{\mathcal{F}}_{t})_{t\geq 0},(\widetilde{X}^{k}_{t})_{t\geq 0},(\widetilde{W}_{t})_{t\geq 0}),\;\;k\in\lbrace 1,2\rbrace
+$$
+
+
+  are weak solutions to ([1](#S1.E1 "In 1 Introduction")) satisfying both
+
+
+$$
+\int_{0}^{\infty}1_{\bigcup_{i=0}^{\infty}\lbrace 2i\mathbf{e}_{1}\rbrace }(\widetilde{X}^{k}_{s})ds=0,\quad\widetilde{\mathbb{P}}_{y}\text{-a.s},
+$$
+
+
+  then
+
+
+$$
+\widetilde{\mathbb{P}}_{y}(\widetilde{X}_{t}^{1}=\widetilde{X}_{t}^{2},\;\;t\geq 0)=1.
+$$
+
+
+  Moreover, by Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") and Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates") for y∈ℝᵈ ∖{2ie₁:i∈ℕ∪{0}} and a d-dimensional Brownian motion (W̃ₜ)ₜ≥0 on a probability space (Ω̃,F̃,ℙ̃)
+  there exists a strong solution (Y^yₜ)ₜ≥0 to ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) satisfying
+
+
+$$
+\int_{0}^{\infty}1_{\lbrace 2i\mathbf{e}_{1}:i\in{\mathbb{N}}\cup\lbrace 0\rbrace \rbrace }(Y^{y}_{s})ds=0,\quad\widetilde{\mathbb{P}}\text{-a.s}.
+$$
+
+(13)
+
+
+- Let (γᵢ)ᵢ≥0 be a sequence with γᵢ ∈(0,∞) for all i∈ℕ∪{0}. For $\alpha\in[0,\frac{d}{2d+2})$ and i∈ℕ∪{0}, let ϕᵢ be defined as in (ii). Define
+
+
+$$
+\sqrt{\frac{1}{\psi}}(x):=1_{\mathbb{R}^{d}\setminus\bigcup_{i=0}^{\infty}B_{1}(2i\mathbf{e}_{1})}+\sum_{i=0}^{\infty}\gamma_{i}1_{\lbrace 2i\mathbf{e}_{1}\rbrace }+1_{\mathbb{R}^{d}\setminus\bigcup_{i=0}^{\infty}\lbrace 2i\mathbf{e}_{1}\rbrace }\left(\sum_{i=0}^{\infty}\phi_{i}(x)\right),\;\quad x\in{\mathbb{R}}^{d}.
+$$
+
+
+  Then {√((1)/(ψ))=0}=∅. Therefore, by Theorem [1.1](#S1.Thmdefn1 "Theorem 1.1 ‣ 1 Introduction") (cf. proof of Corollary [1.2](#S1.Thmdefn2 "Corollary 1.2 ‣ 1 Introduction")), for y∈ℝᵈ ∖{2ie₁:i∈ℕ∪{0}} pathwise uniqueness holds for ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) in the usual sense and by Corollary [3.2](#S3.Thmdefn2 "Corollary 3.2 ‣ 3 Krylov type estimates") there exists a strong solution (Y^yₜ)ₜ≥0 to ([12](#S4.E12 "In Example 4.2 ‣ 4 Pathwise uniqueness")) satisfying ([13](#S4.E13 "In item (ii) ‣ Example 4.2 ‣ 4 Pathwise uniqueness")).
+
+Acknowledgement:   The author would like to thank Professor Gerald Trutnau for helpful discussions and suggestions. Additionally, the author is grateful to the anonymous referee for reviewing the manuscript carefully and providing useful comments to improve the paper.
+
+## References
+
+- [1]
+
+  J. M. Aldaz, L. J. Pérez, Functions of bounded variation, the derivative of the one dimensional maximal function, and applications to inequalities. Trans. Amer. Math. Soc. 359 (2007), no. 5, 2443–2461.
+- [2]
+
+  R. Bass, Z-Q. Chen, One-dimensional stochastic differential equations with singular and degenerate coefficients, Sankhyā 67 (2005), no. 1, 19–45.
+- [3]
+
+  H. J. Engelbert, W. Schmidt,
+  On solutions of one-dimensional stochastic differential equations without drift, Z. Wahrsch. Verw. Gebiete 68 (1985), no. 3, 287–314.
+- [4]
+
+  H. J. Engelbert, W. Schmidt,
+  On one-dimensional stochastic differential equations with generalized drift, Stochastic differential systems (Marseille-Luminy, 1984), 143–155, Lect. Notes Control Inf. Sci., 69, Springer, Berlin, 1985.
+- [5]
+
+  H. J. Engelbert, W. Schmidt,
+  Strong Markov continuous local martingales and solutions of one-dimensional stochastic differential equations,
+  III. Math. Nachr. 151 (1991), 149–197.
+- [6]
+   H. Lee, W. Stannat, G. Trutnau, Analytic theory of Itô-stochastic differential equations with non-smooth coefficients, to appear in the SpringerBriefs in Probability and Mathematical Statistics, arXiv:2012.14410v4.
+- [7]
+   H. Lee, G. Trutnau, Well-posedness for a class of degenerate Itô Stochastic Differential Equations with fully discontinuous coefficients, Symmetry 2020, 12(4), 570, arXiv:1909.09430v2.
+- [8]
+
+  S. Manabe, T. Shiga, On one-dimensional stochastic differential equations with non-sticky boundary conditions, J. Math. Kyoto Univ. 13 (1973), 595–603.
+- [9]
+   N. V. Krylov, Controlled Diffusion Processes, Applications of Mathematics, 14. Springer-Verlag, New York-Berlin, 1980.
+- [10]
+
+  D. Revuz, M. Yor, Continuous martingales and Brownian motion, Springer Verlag, (2005).
+- [11]
+
+  E. M. Stein, Singular integrals and differentiability properties of functions, Princeton Mathematical Series, No. 30 Princeton University Press, Princeton, N.J. 1970.
+- [12]
+
+  T. Yamada, S. Watanabe, On the uniqueness of solutions of stochastic differential equations, J. Math. Kyoto Univ. 11, 155–167, (1971).
+- [13]
+
+  X. Zhang, Stochastic homeomorphism flows of SDEs with singular drifts and Sobolev diffusion coefficients, Electron. J. Probab. 16 (2011), no. 38, 1096–1116.
+- [14]
+
+  X. Zhang, Well-posedness and large deviation for degenerate SDEs with Sobolev coefficients, Rev. Mat. Iberoam. 29 (2013), no. 1, 25–52.
+
+Haesung Lee
+
+Department of Mathematics and Computer Science,
+
+Korea Science Academy of KAIST,
+
+105-47 Baegyanggwanmun-ro, Busanjin-gu,
+
+Busan 47162, Republic of Korea
+
+E-mail: fthslt14@gmail.com
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

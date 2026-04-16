@@ -1,0 +1,1318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>16_2604.10320</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Optimal Null-Constrained Source-Basis Sensing in a Time-Reversed Young Interferometer
+
+Jianming Wen
+[jwen7@binghamton.edu](https://arxiv.org/html/2604.10320v1/mailto:jwen7@binghamton.edu)
+Department of Electrical and Computer Engineering, Binghamton University, Binghamton, New York 13902, USA
+
+###### Abstract
+
+We develop a general theory of null-constrained parameter estimation in a time-reversed Young (TRY) interferometer, where measurement is performed through programmable source-basis encoding with a fixed detector. We address the fundamental question of how to design source patterns that enforce a true metrological null—vanishing nominal response at the operating point—while preserving finite first-order sensitivity to the parameter. Under a general shot-noise-limited channel model, we show that the optimal null-constrained receiver is obtained by projecting the derivative response onto the subspace orthogonal to the nominal background in the inverse-noise metric. This yields a constructive solution in which the optimal source-basis code is given by the inverse-noise-weighted derivative response with its background-parallel component removed. We further derive an exact and universal information-retention law: the locally accessible Fisher information is reduced by a factor 1-χ², where χ quantifies the inverse-noise overlap between the nominal and derivative response vectors. This result establishes a precise geometric interpretation of the cost of null enforcement. Numerical examples demonstrate the null-coded TRY receivers can retain nearly the full local information and can be accurately implemented using binary and positive-only source patterns. These findings identify source-basis null engineering as a distinct and practically viable modality for derivative-mode sensing, with implications for superresolution metrology and programmable optical measurement architectures.
+
+## I Introduction
+
+The fundamental limits of optical resolution are most fruitfully understood through parameter estimation rather than image formation alone. In this viewpoint, the central quantity is the Fisher information carried by the measurement record about the parameter of interest, which sets the ultimate precision through the Cramér–Rao bound [[3](#bib.bib3), [4](#bib.bib4), [5](#bib.bib5), [1](#bib.bib1), [2](#bib.bib2), [6](#bib.bib6)]. This perspective has led to a broad reexamination of how optical measurements should be designed near symmetric points and other operating conditions where conventional intensity-based readout can become locally uninformative [[6](#bib.bib6), [7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9), [10](#bib.bib10)].
+
+A recurring lesson from these developments is that the most useful local information is often carried not by the nominal intensity itself, but by how that intensity changes under a small parameter perturbation. Near a symmetry point, the direct signal can be dominated by a large background component, while the informative variation resides in derivative-like structure that is easily obscured in standard measurements [[6](#bib.bib6), [7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9), [10](#bib.bib10)]. This observation underlies several important superresolution and precision-sensing strategies, including spatial-mode demultiplexing, parity-sensitive detection, and nulling-based receivers [[11](#bib.bib11), [12](#bib.bib12), [13](#bib.bib13), [14](#bib.bib14), [15](#bib.bib15)]. Although these methods are physically diverse, they share a common principle: suppress the nominal background while preserving the component of the signal that changes most sensitively with the parameter.
+
+In many such schemes, interference plays a decisive role because it determines whether the measurement record contains sufficiently sharp signed structure to support derivative-sensitive estimation. In particular, the contrast or visibility of the underlying interference pattern controls how strongly parameter-dependent redistribution appears across the available measurement channels. When interference visibility is weak, the response becomes dominated by a slowly varying positive background, and the derivative channel tends to align more strongly with the nominal signal. When visibility is stronger, the response develops more pronounced alternating structure, which can increase the derivative content that is distinguishable from the background and thereby improve the effectiveness of null-constrained sensing. Thus, visibility is not merely an experimental quality factor; it directly influences the geometry of the estimation problem.
+
+A time-reversed Young (TRY) interferometer provides a fundamentally different physical realization of this general principle [[16](#bib.bib16), [17](#bib.bib17), [18](#bib.bib18)]. In contrast to the conventional Young geometry, where interference fringes are observed in the detection plane, the TRY configuration organizes the measurement directly in the source coordinate, using a fixed detector together with a programmable, point-addressable source plane [[16](#bib.bib16), [17](#bib.bib17), [18](#bib.bib18)]. This inversion turns the source plane itself into the measurement basis. As a result, measurement design is performed not through detector-side mode sorting or output-port engineering, but through controlled source-basis coding.
+
+Recent work [[18](#bib.bib18)] showed that this source-basis programmability enables differential encoding, in which two positive source patterns are combined to synthesize an antisymmetric response channel and thereby realize derivative-sensitive local estimation. That result established that TRY can access informative first-order structure without raster-style scanning and can outperform simple source-plane intensity sampling. At the same time, it left open a more stringent and practically important question: how should the source basis be designed when the receiver is required to operate at a true metrological null?
+
+This distinction is essential. A dark output alone does not guarantee a useful sensing configuration [[11](#bib.bib11), [13](#bib.bib13), [15](#bib.bib15)]. A single nonnegative intensity channel can vanish at an operating point yet remain even in the perturbation, so that its leading response is quadratic and does not preserve the sign of the parameter shift. By contrast, a metrologically useful null must satisfy two conditions simultaneously: the nominal response must vanish at the operating point, and the first derivative with respect to the parameter must remain finite. Such a receiver is not merely dark; it is locally informative.
+
+In the TRY architecture, this requirement becomes a source-basis design problem. Because the primitive record is distributed across addressable source channels, the null need not be tied to any individual dark physical port. Instead, it can be synthesized by combining multiple finite-flux channels so that the nominal output cancels while the derivative response survives. This turns null operation into a constrained coding problem in response space: one seeks source-basis weights that reject the background but preserves as much first-order sensitivity as possible.
+
+In this work, we develop a general theory of *null-constrained source-basis sensing* in a TRY interferometer. Under a shot-noise-limited channel model, we show that the optimal null-coded receiver is obtained by projecting the derivative response onto the subspace orthogonal to the nominal background in the inverse-noise metric. Equivalently, the optimal code is the *inverse-noise-weighted derivative response with its background-parallel component removed*. This identifies null-coded TRY metrology as a *source-basis realization of derivative-mode sensing* [[8](#bib.bib8), [12](#bib.bib12), [10](#bib.bib10)], implemented not through detection-mode projections but through programmable source-coordinate coding.
+
+The developed theory also yields an exact and compact information-retention law. We show that the locally accessible Fisher information under the null constraint is reduced from the unconstrained full-channel value by the factor 1-χ², where χ is the inverse-noise-metric overlap between the nominal and derivative response vectors. This result gives a precise geometric characterization of when null operation is essentially lossless and when it incurs a substantial penalty.
+
+Within this framework, interference visibility acquires a second and more structured meaning. Beyond controlling fringe contrast in the primitive channel pattern, it influences the overlap between the nominal response and the derivative response and therefore helps determine the information cost of null enforcement. Higher visibility generally sharpens the derivative-bearing interference structure and can reduce the degree to which the informative variation is masked by the nominal background, whereas lower visibility tends to wash out the signed interference content and can make the null-constrained projection less favorable. For this reason, visibility should be regarded as an estimation-relevant control parameter of the TRY architecture, not merely as a descriptive property of the underlying fringe pattern.
+
+The remainder of the paper develops this framework systematically. Section II introduces the primitive source-basis channel model and clarifies the role of interference structure and visibility in shaping the local response manifold. Section III defines a true differential null and distinguishes it from one-port darkness. Section IV derives the optimal null code and the exact information-retention law. Section V presents explicit TRY examples and quantitative comparisons, including how interference visibility affects code structure, retained information, and robustness under detuning. Section VI analyzes binary and positive-only implementations, and Section VII places the results in the broader context of nulling, superresolution, and programmable measurement design.
+
+## II Primitive Source-Basis Channel Model
+
+A TRY interferometer is naturally described in a source-basis representation, in which a fixed detector is paired with a programmable, point-addressable source plane [[16](#bib.bib16), [17](#bib.bib17)]. In this formulation, the measurement record is organized over source coordinate rather than an observation plane, and the source plane itself serves as the basis in which the measurement is defined. This representation makes clear that measurement design is carried out through source-basis coding rather than detector-side mode selection.
+
+### II.1 General channel model
+
+We discretize the source plane into M addressable channels centered at coordinates {xₘ}ₘ₌₁^M. For a given value of the unknown scalar parameter θ, the primitive measurement record consists of independent photon counts
+
+
+$$
+n_{m}\sim\mathrm{Pois}(\lambda_{m}(\theta)),\quad m=1,\dots,M,
+$$
+
+(1)
+
+
+where λₘ(θ) denotes the mean response of the mth source channel. Collecting these channel means into a vector,
+
+
+$$
+\mathbf{\lambda}(\theta)=\begin{pmatrix}\lambda_{1}(\theta)\\
+\lambda_{2}(\theta)\\
+\vdots\\
+\lambda_{M}(\theta)\end{pmatrix},
+$$
+
+(2)
+
+
+we obtain a complete statistical description of the primitive TRY measurement in the source basis [[18](#bib.bib18)].
+
+This formulation is deliberately model-independent. The null-coding theory developed below depends only on the local behavior of λ(θ) in a neighborhood of a chosen operating point θ₀. It therefore applies equally to analytically derived forward models, experimentally calibrated response functions, or numerically generated channel families.
+
+### II.2 Local expansion and noise structure
+
+We define the nominal response and its first two derivatives at the operating point θ₀ as
+
+
+$$
+\mathbf{\lambda}_{0}=\mathbf{\lambda}(\theta_{0}),\quad\mathbf{\lambda}_{1}=\left.\frac{d\mathbf{\lambda}}{d\theta}\right|_{\theta_{0}},\quad\mathbf{\lambda}_{2}=\left.\frac{d^{2}\mathbf{\lambda}}{d\theta^{2}}\right|_{\theta_{0}}.
+$$
+
+(3)
+
+
+For a small perturbation δ=θ-θ₀, the channel response admits the expansion
+
+
+$$
+\mathbf{\lambda}(\theta_{0}+\delta)=\mathbf{\lambda}_{0}+\mathbf{\lambda}_{1}\delta+\frac{1}{2}\mathbf{\lambda}_{2}\delta^{2}+O(\delta^{3}).
+$$
+
+(4)
+
+
+Under the independent Poisson model, the noise covariance is diagonal,
+
+
+$$
+\mathbf{D}(\theta)=\mathrm{diag}\big(\lambda_{m}(\theta)\big)^{M}_{m=1}=\mathrm{diag}\big(\lambda_{1}(\theta),\dots,\lambda_{M}(\theta)\big),
+$$
+
+(5)
+
+
+and at the operating point θ₀,
+
+
+$$
+\mathbf{D}_{0}=\mathrm{diag}(\lambda_{0,1},\dots,\lambda_{0,M}).
+$$
+
+(6)
+
+
+The Fisher information carried by the full primitive channel record at θ₀ is thus
+
+
+$$
+\mathcal{I}_{\mathrm{full}}(\theta_{0})=\sum_{m=1}^{M}\frac{[\lambda_{m}^{\prime}(\theta_{0})]^{2}}{\lambda_{m}(\theta_{0})}=\mathbf{\lambda}_{1}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1},
+$$
+
+(7)
+
+
+whose quantity provides the natural local benchmark against which all coded receivers will be compared.
+
+### II.3 Role of interference visibility in the local response geometry
+
+To make explicit how interference affects the null-coding problem, it is useful to introduce the phenomenological TRY forward law already used in earlier work [[18](#bib.bib18)],
+
+
+$$
+\lambda(x;\theta)=N_{0}\eta\,g(x-\theta)\left[1+V\cos(\kappa x+\phi_{0})\right],
+$$
+
+(8)
+
+
+with a Gaussian localized envelope
+
+
+$$
+g(x-\theta)=\exp\left[-\frac{(x-\theta)^{2}}{2\sigma^{2}}\right].
+$$
+
+(9)
+
+
+Here N₀ is the mean launched photon number per source-addressing interval, η is the overall detection efficiency, V is the fringe visibility, κ is the spatial frequency of the source-plane interference, and ϕ₀ is a phase offset, and σ is the width of the localized source-plane response. Moreover, for simplicity, θ here parameterizes the displacement of the localized source-response envelope relative to a fixed source-basis interference modulation; accordingly, the fringe factor cos(kx+ϕ₀) is taken to be stationary in the source coordinate. For the case where θ is meant to represent a literal translation of the entire source-plane intensity pattern, we leave the detailed treatment as an exercise to the reader.
+
+Sampling this field at the channel centers at xₘ gives the primitive means λₘ(θ)=λ(xₘ;θ). At the operating point θ₀,
+
+
+$$
+\lambda_{0,m}=N_{0}\eta\,g^{(0)}_{m}\left[1+V\cos(\kappa x_{m}+\phi_{0})\right],
+$$
+
+(10)
+
+
+where g⁽⁰⁾ₘ≡g(xₘ-θ₀). Because the parameter enters through a displacement of the localized envelope, the first derivative is
+
+
+$$
+\begin{aligned}
+\lambda_{1,m} &amp; =\frac{\partial\lambda(x_{m};\theta)}{\partial\theta}\bigg|_{\theta_{0}}\\
+=N_{0}\eta\frac{x_{m}-\theta_{0}}{\sigma^{2}}g^{(0)}_{m}\left[1+V\cos(\kappa x_{m}+\phi_{0})\right].
+\end{aligned}
+$$
+
+(11)
+
+
+This expression already shows an important point: in the present model, the parameter derivative is multiplicatively modulated by the same interference factor that appears in the nominal response. The visibility thus enters not only through the signal amplitude, but through the detailed channel-by-channel structure of both λ₀ and λ₁.
+
+The full-channel Fisher information (7) becomes
+
+
+$$
+\begin{aligned}
+\mathcal{I}_{\mathrm{full}}(\theta_{0}) &amp; =\sum^{M}_{m=1}\frac{\lambda^{2}_{1,m}}{\lambda_{0,m}}\\
+=N_{0}\eta\sum^{M}_{m=1}\frac{(x_{m}-\theta_{0})^{2}}{\sigma^{4}}g^{(0)}_{m}\left[1+V\cos(\kappa x_{m}+\phi_{0})\right].
+\end{aligned}
+$$
+
+(12)
+
+
+Hence, within this forward model, visibility changes the local information content directly by reweighting the contribution of each source channel.
+
+More importantly for the null-constrained problem developed later, visibility also affects the inverse-noise overlap between the nominal and derivative response vectors. The relevant inner product is
+
+
+$$
+\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}=\sum^{M}_{m=1}\lambda_{1,m},
+$$
+
+(13)
+
+
+which here becomes
+
+
+$$
+\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}=N_{0}\eta\sum^{M}_{m=1}\frac{x_{m}-\theta_{0}}{\sigma^{2}}g^{(0)}_{m}\left[1+V\cos(\kappa x_{m}+\phi_{0})\right].
+$$
+
+(14)
+
+
+This term is precisely the background-aligned component of the derivative response that must be removed by the optimal null code. The visibility V therefore influences the null penalty not abstractly, but through the weighted signed sum above.
+
+Several consequences immediately follow: (I) When V=0, the response reduces to a purely positive displaced envelope,
+
+
+$$
+\lambda_{0,m}=N_{0}\eta\,g^{(0)}_{m},\quad\lambda_{1,m}=N_{0}\eta\frac{x_{m}-\theta_{0}}{\sigma^{2}}g^{(0)}_{m}.
+$$
+
+(15)
+
+
+In this limit, the local geometry is controlled entirely by the envelope translation. For symmetric sampling about θ₀, the overlap sum can vanish by parity, but the derivative structure remains smooth and lacks interference-enhanced channel alternation. (II) When V&gt;0, the interference term redistributes both nominal flux and derivative weight across the source basis. This reshaping can either reduce or increase the overlap between λ₀ and λ₁, depending on κ,ϕ₀,θ₀, and the discretization. In particular, higher visibility tends to strengthen channel-to-channel contrast and can create derivative structure that is less background-like in the inverse-noise metric, thereby making null enforcement less costly. (III) The quantity that matters later is not visibility alone, but how visibility modifies the normalized overlap
+
+
+$$
+\chi=\frac{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1}}{\sqrt{(\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{0})(\mathbf{\lambda}_{1}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1})}}.
+$$
+
+(16)
+
+
+Accordingly, visibility should be viewed as a physical control parameter that shapes the response-space angle between λ₀ and λ₁, and thence the fraction of information retained under the null constraint. This quantitative link will be exploited later when we analyze the optimal null code and the exact retention law.
+
+### II.4 Scope of the TRY forward model
+
+The explicit model above will be used in later sections only as an illustrative channel family for numerical examples and physical interpretation. None of the general derivations below depends on the Gaussian envelope or cosine modulation specifically. The analytical theory requires only the local quantities λ₀,λ₁, and D₀. For this particular discretized model, however, the interference visibility also permits an exact analytical expression for the overlap parameter χ, which is derived in Appendix A and used later to interpret the visibility dependence of the numerical examples in Sec. V.
+
+## III Definition of a True Metrological Null
+
+A source-basis receiver in the TRY architecture is specified by a real-valued code vector
+
+
+$$
+\mathbf{w}=(w_{1},\dots,w_{M})^{T}
+$$
+
+(17)
+
+
+acting linearly on the primitive channel counts. The resulting coded observable is
+
+
+$$
+S_{\mathbf{w}}=\sum_{m=1}^{M}w_{m}n_{m}=\mathbf{w}^{T}\mathbf{n},
+$$
+
+(18)
+
+
+with mean and variance
+
+
+$$
+\langle S_{\mathbf{w}}(\theta)\rangle=\mathbf{w}^{T}\mathbf{\lambda}(\theta),\quad\mathrm{Var}[S_{\mathbf{w}}(\theta)]=\mathbf{w}^{T}\mathbf{D}(\theta)\mathbf{w},
+$$
+
+(19)
+
+
+where D(θ) is given by Eq. (5). This linear construction is the basic mechanism by which the TRY architecture turns programmable source patterns into effective measurement channels.
+
+### III.1 Null condition and local informativeness
+
+Let θ₀ denote the operating point. A *true metrological null* should satisfy not only the vanishing nominal output, but also nonvanishing first-order sensitivity to the parameter. We hence define a null-constrained receiver by the pair of conditions
+
+
+$$
+\mathbf{w}^{T}\mathbf{\lambda}_{0}=0,\quad\mathbf{w}^{T}\mathbf{\lambda}_{1}\neq 0,
+$$
+
+(20)
+
+
+where, as in Sec. IIB, λ₀=λ(θ₀) and λ₁=λ′(θ₀). The first condition enforces exact cancellation of the nominal response at θ₀. The second ensures that the coded observable remains locally informative: a small parameter displacement still produces a signed linear response.
+
+Indeed, for δ=θ-θ₀, the expansion of Sec. II gives
+
+
+$$
+\begin{aligned}
+\langle S_{\mathbf{w}}(\theta_{0}+\delta)\rangle &amp; =\mathbf{w}^{T}\mathbf{\lambda}_{0}+\mathbf{w}^{T}\mathbf{\lambda}_{1}\,\delta+\frac{1}{2}\mathbf{w}^{T}\mathbf{\lambda}_{2}\,\delta^{2}+O(\delta^{3})\\
+=\mathbf{w}^{T}\mathbf{\lambda}_{1}\,\delta+\frac{1}{2}\mathbf{w}^{T}\mathbf{\lambda}_{2}\,\delta^{2}+O(\delta^{3})\\
+\approx\mathbf{w}^{T}\mathbf{\lambda}_{1}\,\delta+O(\delta^{2}).
+\end{aligned}
+$$
+
+(21)
+
+
+Thus, a metrologically useful null is not merely dark: it is dark while preserving a signed linear response to small parameter displacements. This is the essential distinction between background suppression and local estimation capability.
+
+This definition is stronger than merely requiring a small output. It identifies the operating point as one of deliberate background rejection together with retained first-order information. In the present source-basis setting, the null is therefore not a passive feature of the channel response, but an actively engineered property of the coded observable.
+
+### III.2 Distinction from one-port darkness
+
+It is important to distinguish the present null condition from the more common notion of operating at a “dark” physical output [[11](#bib.bib11), [13](#bib.bib13), [15](#bib.bib15)]. A single nonnegative measurement channel μ(θ)≥0 may vanish at θ₀ and still fail to provide a useful signed first-order estimator. In a typical dark-port situation one has
+
+
+$$
+\mu(\theta_{0}+\delta)=a\,\delta^{2}+O(\delta^{4}),
+$$
+
+(22)
+
+
+so that the leading response is even in δ.
+
+Such a signal may still carry Fisher information in an idealized Poisson description, but it does not distinguish δ from -δ at leading order and therefore does not act as a linear local readout. By contrast, the null defined above is imposed on a differential observable synthesized from multiple finite-flux source channels, so that the nominal response cancels while the first-order derivative contribution survives. Thus, the relevant issue is not darkness alone, but whether the coded observable remains linearly informative about the parameter displacement. (The distinction between one-port darkness and the true differential null used here is discussed further in Appendix B.)
+
+This distinction is particularly important in the TRY setting. The objective is not merely to identify a low-output channel, but to construct a source-basis observable that rejects the background component of the record while preserving the part that changes linearly with the parameter.
+
+### III.3 Source-basis interpretation and connection to response geometry
+
+Because the TRY architecture is programmable in the source coordinate, the null is not tied to a fixed interferometric port. Instead, it is engineered through the code vector w. In response-space language, the condition wᵀ λ₀=0 means that the receiver is blind to the nominal source-basis response at θ₀, whereas wᵀ λ₁≠0 requires the same receiver to remain sensitive to the derivative direction.
+
+This directly connects Sec. III to the quantitative discussion in Sec. II.C. There, the interference structure and visibility were shown to shape the local geometry of λ₀ and λ₁, and in particular the normalized overlap χ (see Eq. (16)). A useful null is therefore possible only to the extent that the derivative response contains a component distinguishable from the nominal background in this inverse-noise geometry.
+
+When the derivative direction is strongly aligned with the background, null enforcement necessarily removes a large portion of the useful signal. When the two are nearly orthogonal, the null can be imposed with much less penalty. In this sense, null operation is not a binary property but a constrained design problem whose quality is governed by the response-space angle between λ₀ and λ₁.
+
+### III.4 Transition to optimal design
+
+The next question is therefore not whether a null can be imposed, but how to choose w so that the null-constrained receiver retains the maximum local sensitivity allowed by the primitive channel statistics. This requires optimizing the first-order response relative to the shot-noise level at the operating point. Section IV solves this problem exactly and shows that the optimal code is obtained by projecting the derivative response away from the nominal background in the inverse-noise metric.
+
+## IV Optimal Null Code and Exact Information Retention
+
+### IV.1 Local Fisher information of a coded observable
+
+We now determine the optimal source-basis code under the null constraint. For a small displacement δ=θ-θ₀, in Sec. III.A the coded observable responds as
+
+
+$$
+\langle S_{\mathbf{w}}(\theta_{0}+\delta)\rangle=\mathbf{w}^{T}\mathbf{\lambda}_{1}\delta+O(\delta^{2}),\;\mathrm{Var}[S_{\mathbf{w}}(\theta_{0})]=\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}.
+$$
+
+
+In the local Gaussian small-signal approximation, the Fisher information carried by the scalar observable S_w at θ₀ becomes
+
+
+$$
+\mathcal{I}_{\mathbf{w}}(\theta_{0})=\frac{[\partial_{\delta}\langle S_{\mathbf{w}}(\theta_{0}+\delta)\rangle]^{2}}{\mathrm{Var}[S_{\mathbf{w}}(\theta_{0})]}=\frac{(\mathbf{w}^{T}\mathbf{\lambda}_{1})^{2}}{\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}}.
+$$
+
+(23)
+
+
+This quantity should be distinguished from the full-channel Fisher information
+
+
+$$
+\mathcal{I}_{\mathrm{full}}(\theta_{0})=\mathbf{\lambda}^{T}_{1}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1},
+$$
+
+(24)
+
+
+introduced in Sec. II.B. The former quantifies the information captured by a specific coded receiver, whereas the latter is the total information available in the full primitive Poisson channel record.
+
+The Equations presented above may also be motivated from the local signal-to-noise ratio,
+
+
+$$
+\mathrm{SNR}_{\mathbf{w}}(\delta)\approx\frac{|\langle S_{\mathbf{w}}(\theta_{0}+\delta)\rangle|}{\sqrt{\mathrm{Var}[S_{\mathbf{w}}(\theta_{0})]}}=|\delta|\frac{|\mathrm{w}^{T}\mathbf{\lambda}_{1}|}{\sqrt{\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}}},
+$$
+
+(25)
+
+
+so that I_w(θ₀) is precisely the squared slope-to-noise ratio governing local resolution.
+
+Under the null constraint (20), the design problem becomes
+
+
+$$
+\max_{\mathbf{w}}\mathcal{I}_{\mathbf{w}}(\theta_{0})\;\;\text{subject to}\;\;\mathbf{w}^{T}\mathbf{\lambda}_{0}=0.
+$$
+
+
+Because I_w is invariant under an overall rescaling of w, one may impose the normalization
+
+
+$$
+\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}=1
+$$
+
+(26)
+
+
+without loss of generality. The optimization then becomes a constrained maximization of wᵀ λ₁. The detailed Lagrange-multiplier derivation can be found in Appendix C; here we quote the result and then interpret it.
+
+### IV.2 Optimal null code and the role of α
+
+The optimal null-constrained code is
+
+
+$$
+\mathbf{w}^{\star}\propto\mathbf{D}^{-1}_{0}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0}),
+$$
+
+(27)
+
+
+where
+
+
+$$
+\alpha=\frac{\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}}{\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{0}}.
+$$
+
+(28)
+
+
+This is the central constructive result. The vector $\mathbf{w}^{\star}$ is the actual source-basis code used to form the optimal coded observable $S_{\mathbf{w}^{\star}}$; in Sec. V it will be used directly to generate the source-basis patterns and sensitivity curves, including the code profiles shown in Fig. 3. So, $\mathbf{w}^{\star}$ is not just an intermediate algebraic object: it is the optimal receiver prescription produced by the theory.
+
+The coefficient α has a clear geometric meaning. It is the inverse-noise-metric projection coefficient of the derivative response onto the nominal background. Equivalently, αλ₀ is exactly the background-aligned component of λ₁ that must be removed in order to enforce the null. The larger |α| is, the larger the derivative component that is contaminated by the nominal response, and therefore the larger the penalty associated with null enforcement.
+
+This also clarifies the connection to Sec. II.C: the same overlap term λᵀ₀ D⁻¹₀ λ₁ in χ (Eq. (16)) that entered the visibility-sensitive discussion there now appears directly in the optimal subtraction coefficient α. Thus, interference structure and visibility influence the optimal null code through the amount of derivative response aligned with the background.
+
+### IV.3 Projection interpretation and relation to the full-channel limit
+
+In the absence of the null constraint, the optimal linear receiver aligns with the inverse-noise-weighted derivative direction D⁻¹₀ λ₁, and the corresponding maximum information is
+
+
+$$
+\mathcal{I}^{\mathrm{lin}}_{\max}=\mathbf{\lambda}^{T}_{1}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}=\mathcal{I}_{\mathrm{full}}(\theta_{0}).
+$$
+
+(29)
+
+
+The null constraint modifies this by requiring orthogonality to λ₀. The optimal code is thus obtained by removing from D⁻¹₀ λ₁ the component parallel to the nominal background. In this sense,
+
+
+$$
+\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}\to\mathbf{D}^{-1}_{0}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})\propto\mathbf{w}^{\star}
+$$
+
+(30)
+
+
+is an inverse-noise-weighted projection of the derivative response into the null-admissible subspace.
+
+This projection picture is shown schematically in Fig. 1. The derivative response is decomposed into background-parallel and background-orthogonal parts in the inverse-noise metric; the latter is exactly the component retained under the null constraint. This geometric decomposition becomes fully explicit in the whitened representation introduced next.
+
+![Figure 1](assets/16_2604.10320/fig1_null_geometry.png)
+
+
+Figure 1: Geometric interpretation of optimal null coding in inverse-noise-weighted response space. The derivative response λ̃₁ is decomposed into a component parallel to the nominal background λ̃₀ and an orthogonal component $\tilde{\mathbf{\lambda}}_{1,\perp}$. The null constraint removes the parallel part and retains only the orthogonal derivative component. The overlap parameter χ quantifies the angle between λ̃₀ and λ̃₁, yielding the retention law Iⁿᵘˡˡₘₐₓ/Iˡⁱⁿₘₐₓ=1-χ². Note that the figure is schematic and represents response-space geometry rather than the physical TRY layout.
+
+Under the null constraint, the maximum achievable local Fisher information accordingly becomes
+
+
+$$
+\mathcal{I}^{\mathrm{null}}_{\max}=\mathbf{\lambda}^{T}_{1}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}-\frac{(\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1})^{2}}{\mathbf{\lambda}^{T}_{0}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{0}}.
+$$
+
+(31)
+
+
+The second term is the information penalty associated with the background-aligned derivative component. It is exactly the piece removed by the coefficient α. This is also the point at which the physical discussion of Sec. II.C becomes operational: interference visibility and channel structure matter because they control the relative orientation of λ₀ and λ₁, and hence the size of the subtraction term.
+
+### IV.4 Whitened geometry and exact information-retention law
+
+A more transparent formulation is obtained by introducing the whitened vectors
+
+
+$$
+\tilde{\mathbf{\lambda}}_{0}=\mathbf{D}^{-1/2}_{0}\mathbf{\lambda}_{0},\quad\tilde{\mathbf{\lambda}}_{1}=\mathbf{D}^{-1/2}_{0}\mathbf{\lambda}_{1}.
+$$
+
+(32)
+
+
+These definitions make explicit the inverse-noise geometry already used in Sec. II.C. In particular,
+
+
+$$
+\tilde{\mathbf{\lambda}}_{0}^{T}\tilde{\mathbf{\lambda}}_{1}=\mathbf{\lambda}_{0}^{T}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1},
+$$
+
+(33)
+
+
+and
+
+
+$$
+\Vert \tilde{\mathbf{\lambda}}_{0}\Vert ^{2}=\mathbf{\lambda}_{0}^{T}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{0},\quad\Vert \tilde{\mathbf{\lambda}}_{1}\Vert ^{2}=\mathbf{\lambda}_{1}^{T}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{1}.
+$$
+
+(34)
+
+
+Thus, the normalized overlap introduced in Sec. II.C can be written equivalently as
+
+
+$$
+\chi=\frac{\tilde{\mathbf{\lambda}}_{0}^{T}\tilde{\mathbf{\lambda}}_{1}}{\Vert \tilde{\mathbf{\lambda}}_{0}\Vert \Vert \tilde{\mathbf{\lambda}}_{1}\Vert }.
+$$
+
+(35)
+
+
+The two definitions are in fact identical, since whitening converts the inverse-noise inner product into an ordinary Euclidean inner product.
+
+This representation also clarifies the physical meanings of the two norms. The quantity
+
+
+$$
+\Vert \tilde{\mathbf{\lambda}}_{1}\Vert ^{2}=\mathcal{I}_{\mathrm{full}}(\theta_{0})
+$$
+
+(36)
+
+
+is the full-channel Fisher information, while
+
+
+$$
+\Vert \tilde{\mathbf{\lambda}}_{0}\Vert ^{2}=\mathbf{\lambda}_{0}^{T}\mathbf{D}^{-1}_{0}\mathbf{\lambda}_{0}
+$$
+
+(37)
+
+
+is the noise-weighted magnitude of the nominal background.
+
+Now decompose the derivative response into components parallel and orthogonal to λ̃₀:
+
+
+$$
+\tilde{\mathbf{\lambda}}_{1}=\tilde{\mathbf{\lambda}}_{1,\parallel}+\tilde{\mathbf{\lambda}}_{1,\perp},\quad\tilde{\mathbf{\lambda}}_{1,\perp}\perp\tilde{\mathbf{\lambda}}_{0}.
+$$
+
+(38)
+
+
+The null constraint removes the parallel component, so that
+
+
+$$
+\mathcal{I}^{\mathrm{null}}_{\max}=\Vert \tilde{\mathbf{\lambda}}_{1,\perp}\Vert ^{2},\quad\mathcal{I}^{\mathrm{lin}}_{\max}=\Vert \tilde{\mathbf{\lambda}}_{1}\Vert ^{2}.
+$$
+
+(39)
+
+
+Using the orthogonal decomposition,
+
+
+$$
+\Vert \tilde{\mathbf{\lambda}}_{1}\Vert ^{2}=\Vert \tilde{\mathbf{\lambda}}_{1,\parallel}\Vert ^{2}+\Vert \tilde{\mathbf{\lambda}}_{1,\perp}\Vert ^{2},
+$$
+
+(40)
+
+
+one obtains
+
+
+$$
+\frac{\mathcal{I}^{\mathrm{null}}_{\max}}{\mathcal{I}^{\mathrm{lin}}_{\max}}=1-\chi^{2}.
+$$
+
+(41)
+
+
+This is the exact information-retention law. It shows that the null constraint removes precisely the fraction χ² of the available local Fisher information and retains the complementary fraction 1-χ². The exact information trade-off implied by the null constraint is summarized in Fig. 2. The retained fraction decreases quadratically as 1-χ², while the discarded fraction increases as χ², showing the cost of null enforcement is controlled entirely by the inverse-noise-metric overlap between the nominal and derivative response vectors.
+
+![Figure 2](assets/16_2604.10320/fig2_null_penalty.png)
+
+
+Figure 2: Exact information trade-off imposed by the null constraint.
+The retained fraction of local Fisher information is
+Iⁿᵘˡˡₘₐₓ/Iˡⁱⁿₘₐₓ=1-χ², while the discarded fraction is ΔI/Iˡⁱⁿₘₐₓ=χ². Here χ is the normalized inverse-noise overlap between the nominal response λ₀ and the derivative response λ₁. The result is universal; all system dependence enters only through χ.
+
+When χ≈ 0, the derivative response is nearly orthogonal to the nominal background, and null enforcement is essentially lossless. When |χ|≈ 1, the two are strongly aligned, and most of the information is discarded. Because χ is the same overlap quantity introduced in Sec. II.C, its value is shaped by the physical response structure of the TRY channel, including the interference modulation and visibility. In this way, the exact retention law connects the abstract projection geometry directly back to experimentally meaningful channel properties.
+
+## V Explicit TRY Example and quantitative comparisons
+
+To illustrate the null-constrained theory in a concrete setting, we return to the phenomenological TRY forward model introduced in Sec. II.C as well as in Ref. [[18](#bib.bib18)]. We discretize the source coordinate into M=121 equally spaced channels over the interval [-6,6], with spacing dx=0.1, and take the following parameter set
+
+
+$$
+N_{0}\eta=1,\;\;\sigma=1.2,\;\;V=0.85,\;\;\kappa=2.6,\;\;\phi_{0}=\frac{\pi}{5}.
+$$
+
+
+For simplicity, we choose the operating point θ₀=0. These parameters are not chosen to optimize performance but to provide a smooth and representative channel family in which the structure of the null-coded solution can be displayed transparently.
+
+### V.1 Structure of the optimal null code
+
+The structure of the optimal null code and its relation to the primitive channel response are demonstrated in Fig. 3. The figure displays the nominal response λ₀,ₘ, the derivative response λ₁,ₘ, the optimal real-valued code $w^{\star}_{m}$, and its binary approximation. This visualization makes clear how the optimal code inherits the derivative structure while removing the component aligned with the nominal background. The close correspondence is between $w^{\star}_{m}$ and the inverse-noise-weighted derivative direction [D⁻¹ λ₁]ₘ, not λ₁,ₘ itself. For the present forward model, since λ₁,ₘ=[(xₘ-θ₀)/σ²]λ₀,ₘ, one has [D⁻¹₀ λ₁]ₘ=(xₘ-θ₀)/σ². Thus, when α is small, the optimal null code is approximately an affine ramp across the source basis.
+
+![Figure 3](assets/16_2604.10320/fig3_optimal_code_profiles.png)
+
+
+Figure 3: Source-basis structure of the null-coded receiver for the explicit TRY model at the operating point θ₀=0. From top to bottom: nominal response λ₀,ₘ, derivative response λ₁,ₘ, optimal real-valued null code $w_{m}^{\star}\propto[\mathbf{D}^{-1}_{0}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})]_{m}$, and its binary approximation $w_{m}^{(\mathrm{bin})}=\mathrm{sgn}(w^{\star}_{m})$. For the present parameter set, the inverse-noise overlap χ is very small, so the subtraction term αλ₀ produces only a weak correction to the derivative pattern. Since λ₁,ₘ=[(xₘ-θ₀)/σ²]λ₀,ₘ, the inverse-noise-weighted derivative direction D⁻¹₀ λ₁ is approximately ramp-like, and the optimal null code is well captured by by its binary sign structure.
+
+Several features are evident. First, the dominant structure of $w^{\star}_{m}$ follows that of λ₁,ₘ, confirming that the information content of the measurement is carried by the derivative response. The subtraction term αλ₀ modifies this pattern only to the extent required to enforce the null condition. Second, for the present parameters, the overlap between λ₀ and λ₁ is very weak (as quantified by χ below), so the projection does not strongly distort the derivative structure. Consequently, the optimal code is already close to a sign pattern. Third, the binary approximation w⁽ᵇⁱⁿ⁾ₘ, obtained by retaining only the sign of $w^{\star}_{m}$, closely tracks the real-valued solution. This indicates that, in regimes where the derivative response is dominated by sign structure rather than amplitude variation, null coding can be implemented using simple two-level source patterns with minimal performance loss. These observations connect directly to the geometric picture of Sec. IV: the null constraint removes only the background-aligned component, leaving the orthogonal derivative structure largely intact.
+
+### V.2 Information retention and a TRY example
+
+The performance of the null-coded receiver is quantified by the exact retention law (41). For the representative discretized TRY model considered here with the above parameter set, and symmetric sampling about θ₀=0, the overlap is numerically very small:
+
+
+$$
+\chi\approx-1.23\times 10^{-2}.
+$$
+
+
+Accordingly, the null-constrained receiver retains essentially all of the locally available Fisher information,
+
+
+$$
+\frac{\mathcal{I}^{\mathrm{null}}_{\max}}{\mathcal{I}^{\mathrm{lin}}_{\max}}\approx 0.99985,
+$$
+
+
+so that the discarded fraction is only
+
+
+$$
+\frac{\Delta\mathcal{I}}{\mathcal{I}^{\mathrm{lin}}_{\max}}=\chi^{2}\approx 1.50\times 10^{-4}.
+$$
+
+
+Thus, for this operating point, the null constraint is nearly lossless. On the universal trade-off curve shown in Fig. 2, the TRY example discussed here thus lies extremely close to the χ=0 limit. The small value of χ reflects the favorable local response geometry of the channel family: the derivative response is already nearly orthogonal to the nominal background in the inverse-noise metric, so only a very weak background-aligned component must be removed by the null projection.
+
+This behavior is also consistent with the code profile in Fig. 3. Because the overlap is so small, the subtraction term αλ₀ produces only a minor correction to the derivative pattern, and the optimal null code remains visually close to λ₁.
+
+### V.3 Visibility dependence in the present example
+
+The detailed dependence of the overlap parameter on the visibility is given in Appendix A. For the current discretized model, the quantity χ(V) is determined by the visibility-dependent weighted sums entering
+
+
+$$
+\chi(V)=\frac{B_{0}+VB_{1}}{\sqrt{(A_{0}+VA_{1})(C_{0}+VC_{1})}}.
+$$
+
+(42)
+
+
+For the symmetric sampling assumed here, B₀=0, so
+
+
+$$
+\chi(V)=\frac{VB_{1}}{\sqrt{(A_{0}+VA_{1})(C_{0}+VC_{1})}}.
+$$
+
+(43)
+
+
+This form shows that the overlap vanishes at V=0 and, for the given parameter set, remains numerically small throughout the full visibility range 0≤V≤1. As a result, the corresponding retention fact
+
+
+$$
+1-\chi(V)^{2}
+$$
+
+
+stays very close to unity. In the present illustrative model, visibility reshapes the nominal and derivative response amplitudes and therefore changes the Fisher weights and overlap sums. However, because λ₁,ₘ/λ₀,ₘ=(xₘ-θ₀)/σ², the inverse-noise-weighted derivative direction retains a simple ramp-like form, and visibility affects the null penalty primarily through the weighted overlaps rather than a qualitative change of code shape.
+
+This point is important for interpreting the explicit TRY numerics. A high visibility does not by itself imply a large null penalty, nor does a low visibility necessarily imply poor null-constrained performance. What matters is how the visibility-modified channel weights affect the inverse-noise overlap between the nominal and derivative response vectors. In the present geometry, that overlap remains weak, so the null-coded receiver stays close to the nearly lossless regime.
+
+At the same time, the exact expression in Appendix A makes clear that this behavior is not universal for all parameter choices. Different operating points, phase offsets, fringe frequencies, or asymmetric sampling grids can produce substantially larger values of |χ|, in which case the information-retention curve would depart more visibly from unity. The current example should therefore be interpreted as a favorable local operating regime rather than a generic visibility trend.
+
+### V.4 Robustness under detuning
+
+The theory developed so far is local in θ, so it is important to examine how a code designed at θ₀ performs away from the point. For a fixed code w, we define the local Fisher information at a nearby parameter value as
+
+
+$$
+\mathcal{I}_{\mathbf{w}}(\theta)=\frac{(\mathbf{w}^{T}\mathbf{\lambda}_{1}(\theta))^{2}}{\mathbf{w}^{T}\mathbf{D}(\theta)\mathbf{w}}.
+$$
+
+(44)
+
+
+We compare four receiver scenarios: (i) the full-channel limit Iˡⁱⁿₘₐₓ(θ), (ii) the optimal null-coded receiver $\mathbf{w}^{\star}$ designed at θ₀, (iii) its binary approximation, and (iv) representative single-channel monitoring at bright and dark source positions.
+
+The resulting local Fisher information curves are shown in Fig. 4. For the TRY example considered here, the null-coded receiver is already nearly lossless at the operating point because the overlap parameter χ is very small. Figure 4 displays that this favorable operating-point geometry also leads to strong robustness under moderate detuning: the optimal null-coded receiver remains close to the full-channel benchmark over a finite neighborhood around θ₀.
+
+![Figure 4](assets/16_2604.10320/fig4_detuning_robustness.png)
+
+
+Figure 4: Local Fisher information as a function of parameter detuning δ=θ-θ₀ for different receiver strategies. Shown are the full-channel limit Iˡⁱⁿₘₐₓ(θ), the optimal null-coded receiver $\mathbf{w}^{\star}$, its binary approximation, and representative single-channel (bright and dark) measurements. For the TRY example considered in this work, the null-coded receiver is nearly lossless at the operating point and remains close to the full-channel benchmark over a finite detuning range. The binary approximation follows the optimal null code closely, while the single-channel strategies exhibit substantially reduced local sensitivity.
+
+The binary approximation closely tracks the real-valued optimum throughout the same detuning range. This confirms that, in the present region, the dominant information-bearing structure is encoded primarily in the sign pattern of the source-basis code rather than in finite amplitude modulation.
+
+By contrast, the representative bright-channel and dark-channel one-port strategies perform substantially worse. The bright-channel measurement does not reject the nominal background and thus mixes informative and noninformative response components, while the dark-channel measurement remains intrinsically weaker and does not provide the same robust linear sensitivity near the operating point.
+
+These comparisons highlight the practical advantage of source-basis null coding in the TRY architecture: for a favorable local response geometry, it combines nearly full information retention at the operating point with robustness under detuning and compatibility with simple binary implementations.
+
+## VI Binary Codes and Positive-Only Implementation
+
+The optimal null code derived in Sec. IV is generally real valued, whereas practical source modulation often imposes discrete or nonnegative constraints. It is thus important to determine how closely the ideal null-coded receiver can be approximated using experimentally accessible source patterns. As already indicated by the explicit example in Sec. V, the favorable operating-point geometry of the representative TRY channel family leads to an optimal code that is close to a sign pattern, suggesting that high performance should remain accessible even under practical implementation constraints.
+
+### VI.1 Binary approximation of the optimal code
+
+A natural discrete approximation is obtained by retaining only the sign structure of the optimal real-valued code (see Appendix D). Using the notation of Sec. IV, this yields the binary pattern
+
+
+$$
+w^{(\mathrm{bin})}_{m}=\mathrm{sgn}\Big([\mathbf{D}^{-1}_{0}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})]_{m}\Big).
+$$
+
+(45)
+
+
+The corresponding local Fisher information is
+
+
+$$
+\mathcal{I}_{\mathrm{bin}}(\theta_{0})=\frac{\Big[\big(\mathbf{w}^{(\mathrm{bin})}\big)^{T}\mathbf{\lambda}_{1}\Big]^{2}}{\big(\mathbf{w}^{(\mathrm{bin})}\big)^{T}\mathbf{D}_{0}\mathbf{w}^{(\mathrm{bin})}}\leq\mathcal{I}^{\mathrm{null}}_{\max}(\theta_{0}),
+$$
+
+(46)
+
+
+where the inequality follows because the real-valued code $\mathbf{w}^{\star}$ is optimal over the full continuous class.
+
+The relevant question is therefore not whether the binary code is exact, but how much performance is lost when only the channel polarity is retained. The example of Sec. V shows that this loss can be very small: the binary curve in Fig. 4 closely follows the real-valued optimum over the same detuning range, and the sign pattern shown in Fig. 3 already captures the dominant structure of the optimal code. These comparisons imply that the informative content of the receiver is often governed more by the spatial sign structure than by fine amplitude weighting.
+
+This is practically important. It means that the metrological advantage of null-coded sensing is not tied to high-precision analog control of every source channel. In favorable regimes, near-optimal performance can already be obtained using simple two-level source patterns, which substantially lowers the experimental burden.
+
+### VI.2 Positive-only realization via sequential coding
+
+In many experimental implementations, the source intensity must remain nonnegative in each exposure. A signed code must then be realized indirectly by decomposing it into positive and negative parts,
+
+
+$$
+w_{m}=w^{(+)}_{m}-w^{(-)}_{m},
+$$
+
+(47)
+
+
+with
+
+
+$$
+w^{(+)}_{m}=\max(w_{m},0),\quad w^{(-)}_{m}=\max(-w_{m},0),
+$$
+
+(48)
+
+
+so that
+
+
+$$
+w^{(+)}_{m}\geq 0,\quad w^{(-)}_{m}\geq 0,\quad w^{(+)}_{m}w^{(-)}_{m}=0.
+$$
+
+(49)
+
+
+The two nonnegative source patterns w⁽⁺⁾ and w⁽⁻⁾ are then applied sequentially, yielding total detected counts N₊ and N₋. The signed observable is reconstructed as
+
+
+$$
+S_{\mathrm{diff}}=N_{+}-\zeta N_{-},
+$$
+
+(50)
+
+
+where ζ=1 is the ideally balanced case, and more generally ζ can compensate for systematic imbalance between the two exposures, such as drifts in source power, detection efficiency, or acquisition time. A direct positive-only realization of the signed null code in this form is described in Appendix E.
+
+This construction follows the same basic logic as earlier differential source-basis encoding in the TRY architecture [[18](#bib.bib18)], but it is now applied to the optimal null-coded receiver. The null is hence not enforced by requiring any individual exposure to be dark. Rather, each exposure can remain strictly nonnegative and finite-flux, while the null emerges only after differential combination of the two measurements.
+
+The practical significance is that the optimal null-coded receiver remains implementable without negative source intensities and without continuously variable analog modulation. The essential ingredients are only nonnegative source patterns and sequential differencing of the resulting bright measurements.
+
+### VI.3 Practical implications
+
+Taken together, these observations show that source-basis null engineering in the TRY architecture is not simply a formal optimization result. Its core advantages—background cancellation, preserved first-order sensitivity, and strong local information capture—remain accessible even under experimentally realistic modulation constraints.
+
+The binary approximation demonstrates that the optimal receiver is often robust to coarse quantization of the source weights. The positive-only construction shows that even the signed nature of the null-coded observable does not require physically negative modulation; it can be synthesized from ordinary nonnegative exposures. In this sense, the practical receiver preserves the same conceptual structure established in Secs. III and IV: the useful observable is a coded differential combination of finite-flux source-basis measurements, not a single weak or dark branch.
+
+For this reason, the implementation constraints addressed here do not undermine the main message of the theory. Rather, they strengthen it by showing that the source-basis null can be realized in forms that are experimentally plausible while still retaining the essential performance benefits demonstrated in Sec. V.
+
+## VII Relation to Existing Null and Superresolution Strategies
+
+The use of nulls, antisymmetric channels, and derivative-sensitive measurements is a well-established theme in optical metrology and superresolution [[6](#bib.bib6), [7](#bib.bib7), [9](#bib.bib9), [12](#bib.bib12), [10](#bib.bib10), [11](#bib.bib11), [13](#bib.bib13)]. Methods such as spatial-mode demultiplexing, parity sorting, and nulling interferometry all build on the same broad insight: near symmetry points, conventional intensity measurements may fail to access the most informative degrees of freedom, whereas suitably engineered observables can isolate the variation that carries local parameter information. In that broad sense, the present work belongs to a larger family of background-rejecting, derivative-sensitive measurement strategies.
+
+At the same time, the specific role played by the null here is different from that in these earlier approaches. The central distinction is not merely that the receiver operates near a dark point, but that the null is engineered directly in a *programmable source basis*. The relevant comparison is therefore not only with nulling strategies in general, but also with where and how the informative measurement basis is physically constructed.
+
+### VII.1 Relation to derivative-mode and nulling strategies
+
+In conventional nulling interferometry and derivative-mode sensing, the measurement basis is typically defined on the detection side, either through optical interference, modal projection, or spatial sorting [[8](#bib.bib8), [12](#bib.bib12), [10](#bib.bib10), [11](#bib.bib11), [13](#bib.bib13), [15](#bib.bib15)]. The receiver isolates informative field components by acting on detected optical modes or image-plane signals after propagation.
+
+By contrast, in the TRY architecture developed here, the measurement basis is defined in the source coordinate through programmable weighting of source channels. The detector remains fixed, and the null is synthesized not by destructive interference at a detection port but by constructing a coded observable whose nominal response cancels while its first-order derivative response is retained. In this sense, detection-basis nulling is a projection performed on optical fields at the receiver, whereas source-basis nulling is a projection performed on the measured channel responses themselves. The two strategies are therefore governed by the same general objective—background rejection with preserved local sensitivity—but they realize that objective at different physical layers of the measurement process.
+
+For this reason, the optimal receiver derived here is best understood as a source-basis realization of derivative-mode sensing [[8](#bib.bib8), [12](#bib.bib12), [10](#bib.bib10)]. It embodies the same information principle that motivates antisymmetric and derivative-sensitive receivers—namely, isolation of informative variation from a dominant background–but it does so in a different physical layer. The informative observable is engineered through source-basis coding rather than through detection-side mode selection.
+
+This distinction matters both conceptually and practically. Conceptually, it shows that derivative-mode metrology need not be tied to a detector-mode basis. Practically, it opens a route to implementing derivative-sensitive receivers in systems where the source plane is easier to program than the detection optics.
+
+### VII.2 Relation to differential and computational imaging
+
+It is also useful to distinguish the present approach from broader classes of differential and computational measurement strategies. In many computational imaging and differential sensing methods [[19](#bib.bib19), [20](#bib.bib20), [21](#bib.bib21), [22](#bib.bib22), [23](#bib.bib23), [24](#bib.bib24), [25](#bib.bib25), [26](#bib.bib26)], useful signals are obtained by subtracting or combining multiple measurements taken under different illumination or acquisition conditions. At a superficial level, the positive-only sequential implementation of Sec. VI may appear similar, since it also forms an informative observable from a difference of finite-flux measurements.
+
+The key distinction is that the present work is not built around subtraction as a numerical post-processing step alone. Rather, the subtraction is dictated by an explicit metrological optimization problem. The code $\mathbf{w}^{\star}$ is chosen so that the resulting differential observable satisfies a true null condition and maximizes the local Fisher information subject to that constraint. In other words, the differencing rule is not heuristic; it is the optimal solution of a constrained information-theoretic design problem.
+
+This is also what differentiates the present approach from generic computational imaging ideas. The purpose is not to reconstruct a full image or invert a forward operator from multiple coded exposures. Instead, the goal is to engineer a single locally informative observable for parameter estimation. The framework is therefore inherently estimation-theoretic rather than image-reconstruction-based.
+
+### VII.3 Relation to structured illumination and resolution enhancement
+
+Structured illumination and related resolution-enhancement techniques also exploit source-side control [[27](#bib.bib27), [28](#bib.bib28)], so the distinction here should be stated clearly. In those methods, the illumination pattern is designed to mix spatial frequencies and shift otherwise inaccessible spectral content into the passband of the imaging system. Resolution enhancement is then achieved through reconstruction of the redistributed spectral information.
+
+The present work operates on a different principle. The null-coded TRY receiver is not based on frequency mixing, image reconstruction, or recovery of an extended spatial spectrum. Instead, it is formulated entirely as a local estimation problem. The purpose of source modulation here is not to encode high spatial frequencies for later inversion, but to construct an observable that is maximally sensitive to small parameter variations while remaining exactly null at the operating point. Thus, although both approaches involve structured source control, they belong to different conceptual categories: structured illumination modifies spectral accessibility for imaging, whereas source-basis null coding engineers the local information geometry of the measurement itself.
+
+### VII.4 Distinct contribution of the present work
+
+The novelty of the present work can be stated precisely: (i) It formulates null-constrained metrology in a programmable source basis within the time-reversed Young architecture. The null is not treated as an incidental dark operating condition, but as a design constraint imposed directly on the coded observable. (ii) It derives an explicit and constructive expression for the optimal null code under a general shot-noise-limited channel model. The resulting receiver is the inverse-noise-weighted derivative response with its background-parallel component removed. (iii) It establishes an exact and model-independent information-retention law, Iⁿᵘˡˡₘₐₓ/Iˡⁱⁿₘₐₓ=1-χ², which quantifies the metrological cost of imposing a null in terms of the inverse-noise-metric overlap between nominal and derivative responses. (iv) It shows that the resulting strategy remains compatible with experimentally realistic constraints, including binary source patterns and positive-only sequential implementation.
+
+Taken together, these results show that null-coded TRY metrology is not merely another instance of dark-port sensing, nor a reformulation of generic differential or computational imaging ideas. It is a distinct source-basis implementation of derivative-sensitive metrology, made possible by the programmable structure of the TRY platform.
+
+## VIII Conclusion
+
+In summary, we have developed a local theory of null-constrained source-basis metrology in a time-reversed Young interferometer. The central result is that a true metrological null is not simply a dark output, but a coded observable whose nominal response vanishes at the operating point while its first-order sensitivity remains finite.
+
+Within a general shot-noise-limited channel model, the optimal null-constrained receiver is obtained by removing from the inverse-noise-weighted derivative response the component aligned with the nominal background. This yields both a constructive source-basis code and an exact information-retention law, Iⁿᵘˡˡₘₐₓ/Iˡⁱⁿₘₐₓ=1-χ², which quantifies the metrological cost of imposing the null.
+
+The explicit TRY examples show that, for favorable local response geometry, the null-coded receiver can retain nearly all locally available information while remaining compatible with binary and positive-only implementations. These results establish source-basis null engineering as a distinct and practically meaningful capability of the TRY architecture.
+
+## Acknowledgments
+
+The author is grateful to Drs. B. He, Y. Zhai, and D. Zhang, and Ms. Y. Zhang for encouragement and useful conversations related to the results reported in this work. This work was partially supported by startup funds from Binghamton University and NSF ExpandQISE 2329027.
+
+## Appendix A Visibility Dependence of the Overlap Parameter
+
+In this appendix, we derive an explicit expression for the normalized inverse-noise overlap parameter χ as a function of the interference visibility V for the discretized TRY channel model introduced in Sec. II.
+
+Using Eqs. (8) and (9) of the forward model in Sec. II.C, we evaluate the channel responses at discrete positions xₘ and define
+
+
+$$
+y_{m}\equiv x_{m}-\theta_{0},\;g_{m}\equiv e^{-\frac{y_{m}^{2}}{2\sigma^{2}}},\;c_{m}\equiv\cos(\kappa x_{m}+\phi_{0}).
+$$
+
+(51)
+
+
+At the operating point θ₀, the nominal and derivative responses [Eqs. (10) and (11)] can be recast as
+
+
+$$
+\begin{aligned}
+\lambda_{0,m} &amp; =N_{0}\eta\,g_{m}(1+Vc_{m}),\\
+\lambda_{1,m} &amp; =N_{0}\eta\,\frac{y_{m}}{\sigma^{2}}\,g_{m}(1+Vc_{m}).
+\end{aligned}
+$$
+
+(52)
+
+
+Substituting them into the definition of χ [Eq. (16)], and using D₀=diag(λ₀,ₘ), one obtains
+
+
+$$
+\chi(V)=\frac{\sum_{m}\frac{y_{m}}{\sigma^{2}}\,g_{m}(1+Vc_{m})}{\sqrt{\left[\sum_{m}g_{m}(1+Vc_{m})\right]\left[\sum_{m}\frac{y_{m}^{2}}{\sigma^{4}}\,g_{m}(1+Vc_{m})\right]}}.
+$$
+
+(53)
+
+
+The overall factor N₀ η cancels identically.
+
+For notational compactness, one defines
+
+
+$$
+\begin{aligned}
+A_{0} &amp; =\sum_{m}g_{m}, &amp; A_{1} &amp; =\sum_{m}g_{m}c_{m},\\
+B_{0} &amp; =\frac{1}{\sigma^{2}}\sum_{m}y_{m}g_{m}, &amp; B_{1} &amp; =\frac{1}{\sigma^{2}}\sum_{m}y_{m}g_{m}c_{m},\\
+C_{0} &amp; =\frac{1}{\sigma^{4}}\sum_{m}y_{m}^{2}g_{m}, &amp; C_{1} &amp; =\frac{1}{\sigma^{4}}\sum_{m}y_{m}^{2}g_{m}c_{m}.
+\end{aligned}
+$$
+
+
+Then Eq. (A3) can be written exactly as
+
+
+$$
+\chi(V)=\frac{B_{0}+VB_{1}}{\sqrt{(A_{0}+VA_{1})(C_{0}+VC_{1})}}.
+$$
+
+(54)
+
+
+In the common case of symmetric sampling about θ₀, one has B₀=0, yielding
+
+
+$$
+\chi(V)=\frac{VB_{1}}{\sqrt{(A_{0}+VA_{1})(C_{0}+VC_{1})}}.
+$$
+
+(55)
+
+
+This expression shows that the visibility dependence of χ is governed by the weighted sums A₁, B₁, and C₁, which depend on the sampling grid, fringe phase ϕ₀, and spatial frequency κ. In particular, the overlap is not determined by V alone, but by how the interference modulation reshapes the relative weighting of the source channels in the inverse-noise metric.
+
+Finally, the corresponding information-retention fraction follows directly from
+
+
+$$
+\frac{\mathcal{I}_{\max}^{\mathrm{null}}}{\mathcal{I}_{\max}^{\mathrm{lin}}}=1-\chi(V)^{2},
+$$
+
+(56)
+
+
+which provides an explicit connection between visibility and null-constrained sensitivity.
+
+## Appendix B One-Port Dark Channels and Differential Nulls
+
+This appendix clarifies why a one-port dark response is not equivalent to the true differential null defined in Sec. III.
+
+Consider a single nonnegative measurement channel μ(θ)≥0 whose mean vanishes at the operating point θ₀. Expanding around θ₀ with δ=θ-θ₀, one typically has
+
+
+$$
+\mu(\theta_{0}+\delta)=a\delta^{2}+O(\delta^{4}),\quad a\gt 0.
+$$
+
+(57)
+
+
+The derivative of the mean is then
+
+
+$$
+\frac{d\mu(\theta_{0}+\delta)}{d\theta}=2a\delta+O(\delta^{3}).
+$$
+
+(58)
+
+
+Under a Poisson model, the corresponding Fisher information is
+
+
+$$
+\mathcal{I}_{\mathrm{1ch}}(\theta)=\frac{[d\mu(\theta)/d\theta]^{2}}{\mu(\theta)}.
+$$
+
+(59)
+
+
+Substituting the local expansions (B1) and (B2) gives
+
+
+$$
+\mathcal{I}_{\mathrm{1ch}}(\theta_{0}+\delta)=\frac{(2a\delta)^{2}}{a\delta^{2}}+O(\delta^{2})=4a+O(\delta^{2}),
+$$
+
+(60)
+
+
+for δ≠0. Thus, a dark point in a single channel does not by itself imply vanishing Fisher information. However, this does not make it equivalent to a useful differential null. The essential problem is that the leading response is even:
+
+
+$$
+\mu(\theta_{0}+\delta)=\mu(\theta_{0}-\delta).
+$$
+
+(61)
+
+
+As a result, the measurement does not distinguish the sign of the parameter shift at leading order and therefore cannot serve as a signed linear local readout. In addition, as δ→ 0, the useful signal is concentrated in a weak branch, making the operating point more fragile with respect to background contamination, detector imperfections, and model mismatch.
+
+By contrast, the differential null used in Sec. III satisfies
+
+
+$$
+\mathbf{w}^{T}\mathbf{\lambda}_{0}=0,\quad\mathbf{w}^{T}\mathbf{\lambda}_{1}\neq 0,
+$$
+
+
+so that
+
+
+$$
+\langle S_{\mathbf{w}}(\theta_{0}+\delta)\rangle=\mathbf{w}^{T}\mathbf{\lambda}_{1}\,\delta+O(\delta^{2}).
+$$
+
+
+The leading response is therefore linear and signed in δ. The null arises not from a vanishing one-port intensity, but from a differential combination of finite-flux channels whose nominal contributions cancel while the derivative-bearing part survives. This is the sense in which a true metrological null is fundamentally different from one-port darkness.
+
+## Appendix C Derivation of the Optimal Null Code
+
+In this appendix we derive the source-basis code that maximizes the local sensitivity under the null constraint. The problem is to optimize the quadratic ratio
+
+
+$$
+\mathcal{I}(\mathbf{w})=\frac{\left(\mathbf{w}^{T}\mathbf{\lambda}_{1}\right)^{2}}{\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}},
+$$
+
+(62)
+
+
+subject to wᵀ λ₀=0 (Eq. (20)). Here, again, λ₀=λ(θ₀) is the nominal response vector at the operating point, λ₁=∂_θ λ(θ)|_θ=θ₀ is the corresponding parameter-derivative vector, and D₀=diag(λ₀,₁,λ₀,₂,…,λ_[0,M])
+is the diagonal shot-noise matrix at θ₀.
+
+Because the functional in Eq. (C1) is homogeneous in w, the overall scale of the code does not affect the optimization. It is therefore convenient to impose the normalization
+
+
+$$
+\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}=1,
+$$
+
+(63)
+
+
+in which case maximizing I(w) is equivalent to maximizing the linear quantity wᵀ λ₁ under the two constraints in Eqs. (20) and (C2).
+We therefore introduce the Lagrangian
+
+
+$$
+\mathcal{L}=\mathbf{w}^{T}\mathbf{\lambda}_{1}-\frac{\beta}{2}\left(\mathbf{w}^{T}\mathbf{D}_{0}\mathbf{w}-1\right)-\gamma\,\mathbf{w}^{T}\mathbf{\lambda}_{0},
+$$
+
+(64)
+
+
+where β and γ are Lagrange multipliers.
+
+Stationarity with respect to w gives
+
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{w}}=\mathbf{\lambda}_{1}-\beta\mathbf{D}_{0}\mathbf{w}-\gamma\mathbf{\lambda}_{0}=0.
+$$
+
+(65)
+
+
+Solving for w yields
+
+
+$$
+\mathbf{w}=\beta^{-1}\mathbf{D}_{0}^{-1}\left(\mathbf{\lambda}_{1}-\gamma\mathbf{\lambda}_{0}\right).
+$$
+
+(66)
+
+
+The multiplier γ is then fixed by the null condition. Substituting Eq. (C5) into Eq. (20) gives
+
+
+$$
+\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\left(\mathbf{\lambda}_{1}-\gamma\mathbf{\lambda}_{0}\right)=0,
+$$
+
+(67)
+
+
+from which
+
+
+$$
+\gamma=\frac{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1}}{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{0}}.
+$$
+
+(68)
+
+
+Identifying this coefficient with the quantity denoted by α in the main text, we obtain the optimal null-code direction
+
+
+$$
+\mathbf{w}^{\star}\propto\mathbf{D}_{0}^{-1}\left(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0}\right),\quad\alpha=\frac{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1}}{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{0}},
+$$
+
+
+which are the exact expressions (27) and (28) quoted in Sec. IV.B of the main text.
+
+This result has a simple interpretation. The factor D₀⁻¹ weights each source-basis channel by the inverse of its shot-noise variance, while the subtraction of the αλ₀ term removes the component of the derivative response that lies parallel to the nominal background in the inverse-noise metric.
+The optimal null code therefore retains only the derivative component that survives the null constraint.
+
+Finally, substituting the above result back into the Rayleigh quotient in Eq. (C1) gives the maximal null-constrained sensitivity
+
+
+$$
+\mathcal{I}_{\mathrm{null}}^{\max}=\mathbf{\lambda}_{1}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1}-\frac{\left(\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{1}\right)^{2}}{\mathbf{\lambda}_{0}^{T}\mathbf{D}_{0}^{-1}\mathbf{\lambda}_{0}},
+$$
+
+
+which is the result (31) given in the main text to quantify the information retained under the null constraint.
+
+## Appendix D Sign of Binary Approximation
+
+The binary approximation to the optimal null code is obtained by taking the sign of the optimal real-valued solution:
+
+
+$$
+w_{m}^{(\mathrm{bin})}=+1,\left[\mathbf{D}_{0}^{-1}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})\right]_{m}\gt 0,\quad -1,\left[\mathbf{D}_{0}^{-1}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})\right]_{m}\lt 0,\quad 0,\left[\mathbf{D}_{0}^{-1}(\mathbf{\lambda}_{1}-\alpha\mathbf{\lambda}_{0})\right]_{m}=0.
+$$
+
+(69)
+
+
+This expression makes explicit that the binary code preserves only the sign structure of the optimal null code. As discussed in Sec. VI, this approximation is effective when the optimal solution is close to a sign pattern, which typically occurs when the overlap χ is small.
+
+## Appendix E Positive-Only Realization of a Signed Null Code
+
+The optimal null code derived in Sec. IV is generally signed. In many source-modulation platforms, however, each exposure must remain nonnegative. This appendix shows explicitly how the null-coded observable can nevertheless be implemented using only positive source patterns.
+
+For any real code vector w, one defines its positive and negative parts by w⁽⁺⁾ₘ and w⁽⁻⁾ₘ. Equivalently,
+
+
+$$
+\mathbf{w}=\mathbf{w}^{(+)}-\mathbf{w}^{(-)}.
+$$
+
+(70)
+
+
+The two nonnegative patterns w⁽⁺⁾ and w⁽⁻⁾ can then be applied in two sequential measurements. Let the corresponding detected counts be N₊ and N₋. A signed coded observable is reconstructed as S_diff=N₊-ζ N₋. The expectation value then becomes
+
+
+$$
+\langle S_{\mathrm{diff}}(\theta)\rangle=\big(\mathbf{w}^{(+)}-\zeta\mathbf{w}^{(-)}\big)^{T}\mathbf{\lambda}(\theta).
+$$
+
+(71)
+
+
+In the balanced ideal case ζ=1, this reduces to
+
+
+$$
+\langle S_{\mathrm{diff}}(\theta)\rangle=\mathbf{w}^{T}\mathbf{\lambda}(\theta),
+$$
+
+(72)
+
+
+so the sequential implementation reproduces exactly the same mean response as the signed code. In particular, if $\mathbf{w}=\mathbf{w}^{\star}$, then the differential observable inherits the null condition and first-order sensitivity as established in Secs. III and IV.
+
+This construction makes clear that the null does not require any single exposure to be dark, nor does it require physically negative source intensity. Each exposure remains nonnegative and finite-flux; the null emerges only after differential recombination. This is fully consistent with the source-basis interpretation of the TRY architecture and with the earlier differential source-basis framework [[18](#bib.bib18)] on which the present implementation builds.
+
+A practical consequence is that the signed structure of the optimal null-coded observable can be realized using standard nonnegative modulation hardware, with the main experimental requirements being sequential stability and calibration of the balancing factor ζ. In this sense, the positive-only construction is not an approximation to the theory, but a direct physical implementation of the same coded measurement principle.
+
+## References
+
+- [1]
+
+  E. Bettens, D. Van Dyck, A. J. den Dekker, J. Sijbers, and A. van den Bos,
+  Model-based two-object resolution from observations having counting statistics,
+  Ultramicroscopy 77, 37–48 (1999).
+- [2]
+
+  S. Ram, E. S. Ward, and R. J. Ober, Beyond Rayleigh’s criterion: A resolution measure with application to single-molecule microscopy, Proc. Natl. Acad. Sci. U.S.A. 103, 4457–4462 (2006).
+- [3]
+
+  C. W. Helstrom, *Quantum Detection and Estimation Theory* (Academic Press, New York, 1976).
+- [4]
+
+  S. M. Kay, *Fundamentals of Statistical Signal Processing: Estimation Theory* (Prentice Hall, Upper Saddle River, 1993).
+- [5]
+
+  H. L. Van Trees, *Optimum Array Processing: Part IV of Detection, Estimation, and Modulation Theory* (Wiley, New York, 2002).
+- [6]
+
+  M. Tsang, R. Nair, and X.-M. Lu, Quantum theory of superresolution for two incoherent optical point sources, Phys. Rev. X 6, 031033 (2016).
+- [7]
+
+  R. Nair and M. Tsang, Far-field superresolution of thermal electromagnetic sources at the quantum limit, Phys. Rev. Lett. 117, 190801 (2016).
+- [8]
+
+  R. Nair and M. Tsang, Interferometric superlocalization of two incoherent optical point sources, Opt. Express 24, 3684–3701 (2016).
+- [9]
+
+  M. Paúr, B. Stoklasa, Z. Hradil, L. L. Sánchez-Soto, and J. Řeháček, Achieving the ultimate optical resolution, Optica 3, 1144–1147 (2016).
+- [10]
+
+  M. Tsang, Subdiffraction incoherent optical imaging via spatial-mode demultiplexing: Semiclassical treatment, Phys. Rev. A 97, 023830 (2018).
+- [11]
+
+  E. Serabyn, Nulling interferometry: Working on the dark fringe, in *Optical and IR Interferometry from Ground and Space*, ASP Conference Series Vol. 194, edited by C. J. Merkle (Astronomical Society of the Pacific, San Francisco, 1999), pp. 437–448.
+- [12]
+
+  M. Tsang, Subdiffraction incoherent optical imaging via spatial-mode demultiplexing, New J. Phys. 19, 023054 (2017).
+- [13]
+
+  M.-A. Martinod, B. Norris, P. Tuthill, T. Lagadec, N. Jovanovic, N. Cvetojevic, S. Gross, A. Arriola, T. Gretzinger, M. J. Withford, O. Guyon, J. Lozi, S. Vievard, V. Deo, J. S. Lawrence, and S. Leon-Saval, Scalable photonic-based nulling interferometry with the dispersed multi-baseline GLINT instrument,
+  Nat. Commun. 12, 2465 (2021).
+- [14]
+
+  S. A. Wadood, K. Liang, Y. Zhou, J. Yang, M. A. Alonso, X.-F. Qian, T. Malhotra, S. M. H. Rafsanjani, A. N. Jordon, R. W. Boyd, and A. N. Vamivakas, Experimental demonstration of superresolution of partially coherent light sources using parity sorting,
+  Opt. Express 29, 22034–22043 (2021).
+- [15]
+
+  A. Sanny, L. Labadie, S. Gross, K. Barjot, R. Laugier, G. Garreau, M.-A. Martinod, D. Defrère, and M. J. Withford, Asgard/NOTT: L-band nulling interferometry at the VLTI,
+  Astronomy &amp; Astrophysics 705, A37 (2026).
+- [16]
+
+  J. Wen, Time-reversed Young’s experiment: Deterministic, diffractionless second-order interference effect, Opt. Commun. 597, 132612 (2025).
+- [17]
+
+  J. Wen, Metadata-conditioned coherence enables label-conditioned deterministic interference (submitted). https://doi.org/10.1364/opticaopen.31198534
+- [18]
+
+  J. Wen, Differential source-basis encoding for superresolved parameter estimation in a time-reversed Young interferometer, arXiv:2603.27407.
+- [19]
+
+  J. H. Shapiro, Computational ghost imaging, Phys. Rev. A 78, 061802(R) (2008).
+- [20]
+
+  Y. Bromberg, O. Katz, and Y. Silberberg, Ghost imaging with a single detector,
+  Phys. Rev. A 79, 053840 (2009).
+- [21]
+
+  B. I. Erkmen and J. H. Shapiro, Ghost imaging: from quantum to classical to computational, Adv. Opt. Photon. 2, 405–450 (2010).
+- [22]
+
+  F. Ferri, D. Magatti, L. A. Lugiato, and A. Gatti,
+  Differential ghost imaging, Phys. Rev. Lett. 104, 253603 (2010).
+- [23]
+
+  K.-H. Luo, B.-Q. Huang, W.-M. Zheng, and L.-A. Wu, Nonlocal imaging by conditional averaging of random reference measurements, Chin. Phys. Lett. 29, 074216 (2012).
+- [24]
+
+  J. Wen, Forming positive-negative images using conditioned partial measurements from reference arm in ghost imaging, J. Opt. Soc. Am. A 29, 1906–1911 (2012).
+- [25]
+
+  M. P. Edgar, G. M. Gibson, and M. J. Padgett, Principles and prospects for single-pixel imaging, Nat. Photonics 13, 13–20 (2019).
+- [26]
+
+  M.-J. Sun and J. M. Zhang, Single-pixel imaging and its applications in three-dimensional reconstruction: A brief review,
+  Sensors 19, 732 (2019).
+- [27]
+
+  M. G. L. Gustafsson, Surpassing the lateral resolution limit by a factor of two using structured illumination microscopy, J. Microscopy 198, 82–87 (2001).
+- [28]
+
+  M. G. L. Gustafsson, Nonlinear structured-illumination microscopy: Wide-field fluorescence imaging with theoretically unlimited resolution, Proc. Natl. Acad. Sci. U.S.A. 102, 13081–13086 (2005).
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

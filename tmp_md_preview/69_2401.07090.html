@@ -1,0 +1,2140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>69_2401.07090</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+BPH-22-005
+
+
+BPH-22-005
+
+# Test of lepton flavor universality in B^± → K^± μ⁺ μ⁻ and B^± → K^± e⁺ e⁻ decays in proton-proton collisions at √(s)=13TeV (July 5, 2024)
+
+###### Abstract
+
+A test of lepton flavor universality in B^± → K^± μ⁺ μ⁻ and B^± → K^± e⁺ e⁻ decays, as well as a measurement of differential and integrated branching fractions of a nonresonant B^± → K^± μ⁺ μ⁻ decay are presented. The analysis is made possible by a dedicated data set of proton-proton collisions at √(s)=13\TeVrecorded in 2018, by the CMS experiment at the LHC, using a special high-rate data stream designed for collecting about 10 billion unbiased \PQbhadron decays. The ratio of the branching fractions B(B^± → K^± μ⁺ μ⁻) to B(B^± → K^± e⁺ e⁻) is determined from the measured double ratio R(K) of these decays to the respective branching fractions of the $B^{\pm}\to J/\psiK^{\pm}$ with J/ψ→μ⁺ μ⁻ and e⁺ e⁻ decays, which allow for significant cancellation of systematic uncertainties. The ratio R(K) is measured in the range 1.1&lt;q²&lt;6.0GeV², where q is the invariant mass of the lepton pair, and is found to be R(K)=0.78⁺⁰.⁴⁷₋₀.₂₃, in agreement with the standard model expectation R(K)≈ 1. This measurement is limited by the statistical precision of the electron channel. The integrated branching fraction in the same q² range, B(B^± → K^± μ⁺ μ⁻)=(12.42± 0.68)× 10⁻⁸, is consistent with the present world-average value and has a comparable precision.
+
+## 0.1 Introduction
+
+In the standard model (SM) of particle physics [[1](https://arxiv.org/html/2401.07090v2#bib.bib1), [2](https://arxiv.org/html/2401.07090v2#bib.bib2), [3](https://arxiv.org/html/2401.07090v2#bib.bib3)], the charged leptons (electrons \Pe, muons \PGm, and \PGtleptons) have identical couplings to the gauge bosons and thus exhibit a similar behavior, up to the kinematic differences related to their different masses. This is commonly known as lepton flavor universality (LFU). Several tests of LFU have been performed in \PWand \PZboson decays, which are generally found to be in excellent agreement with the SM predictions [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)]. The only hint of possible LFU violation (LFUV), at 2.7 standard deviations (σ) in the decay of \PWbosons to \PGtvs. light leptons from the CERN LEP era [[5](https://arxiv.org/html/2401.07090v2#bib.bib5)], was ruled out by the ATLAS [[6](https://arxiv.org/html/2401.07090v2#bib.bib6)] and CMS [[7](https://arxiv.org/html/2401.07090v2#bib.bib7)] experiments at the CERN LHC.
+
+Rare \PQbhadron decays provide an excellent and complementary environment to test LFU. In particular, the B⁺ → K⁺ ℓ⁺ ℓ⁻ process where a bottom antiquark (\PAQb) decays into a strange antiquark (\PAQs) and a lepton (ℓ=μ or e) pair is forbidden at tree level and only proceeds via loop diagrams, \eg, the one shown in Fig. [1](https://arxiv.org/html/2401.07090v2#Ch0.F1 "Figure 1 ‣ 0.1 Introduction ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") (left). Therefore, the SM branching fractions (B) for these decays are very small (∼10-7) [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)]. This process is referred to as a $\PAQb\to\PAQs\ell^{+}\ell^{-}$ transition (in what follows, the charge-conjugated states are implied unless explicitly stated otherwise).
+
+Since both the electron and muon masses are negligible with respect to the \PBmeson mass, the available phase space for the two decays (B⁺ → K⁺ μ⁺ μ⁻ and B⁺ → K⁺ e⁺ e⁻) is the same to an excellent approximation, which makes the ratio of these branching fractions very close to unity in the SM. On the other hand, beyond-the-SM (BSM) physics processes could modify the corresponding branching fractions differently for different lepton species, as illustrated in Fig. [1](https://arxiv.org/html/2401.07090v2#Ch0.F1 "Figure 1 ‣ 0.1 Introduction ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") (right) for the case of a leptoquark with flavor-dependent couplings, thus resulting in LFUV in $\PAQb\to\PAQs\ell^{+}\ell^{-}$ transitions. A recent review of various BSM models describing LFUV in \PBmeson decays can be found in Ref. [[8](https://arxiv.org/html/2401.07090v2#bib.bib8)] and references therein, as well as in an extensive list of references in Ref. [[9](https://arxiv.org/html/2401.07090v2#bib.bib9)].
+
+![Figure 1](assets/69_2401.07090/x1.png)
+
+
+Figure 1: Representative Feynman diagrams for the decay of a \PBpmeson into a \PKpmeson and a lepton pair in the SM (left) and in a BSM scenario that introduces a leptoquark (LQ) with flavor-dependent couplings (right).
+
+A number of tests of LFUV have been performed at the \PB and charm factories [[10](https://arxiv.org/html/2401.07090v2#bib.bib10), [11](https://arxiv.org/html/2401.07090v2#bib.bib11), [12](https://arxiv.org/html/2401.07090v2#bib.bib12), [13](https://arxiv.org/html/2401.07090v2#bib.bib13), [14](https://arxiv.org/html/2401.07090v2#bib.bib14), [15](https://arxiv.org/html/2401.07090v2#bib.bib15), [16](https://arxiv.org/html/2401.07090v2#bib.bib16), [17](https://arxiv.org/html/2401.07090v2#bib.bib17), [18](https://arxiv.org/html/2401.07090v2#bib.bib18)], as well as at the LHC.
+Over the past decade, the LHCb experiment has reported mounting evidence for LFUV in B⁺ → K⁺ ℓ⁺ ℓ⁻ [[19](https://arxiv.org/html/2401.07090v2#bib.bib19), [20](https://arxiv.org/html/2401.07090v2#bib.bib20), [9](https://arxiv.org/html/2401.07090v2#bib.bib9)], B⁰ → K∗(892)⁰ ℓ⁺ ℓ⁻ [[21](https://arxiv.org/html/2401.07090v2#bib.bib21)], B⁰ → K zSℓ⁺ ℓ⁻, and B⁺ → K∗(892)⁺ ℓ⁺ ℓ⁻ [[22](https://arxiv.org/html/2401.07090v2#bib.bib22)] decays with the significance reaching 3.1σ in the first channel [[9](https://arxiv.org/html/2401.07090v2#bib.bib9)]. In these analyses the muon decays are measured to be suppressed compared to the electron ones. In addition, multiple measurements of branching fractions of several $\PAQb\to\PAQs\mu^{+}\mu^{-}$ decays by LHCb indicate their suppression with respect to the available SM predictions [[23](https://arxiv.org/html/2401.07090v2#bib.bib23), [24](https://arxiv.org/html/2401.07090v2#bib.bib24), [25](https://arxiv.org/html/2401.07090v2#bib.bib25), [26](https://arxiv.org/html/2401.07090v2#bib.bib26)]. These state-of-the-art predictions reflect a significant recent theoretical progress in understanding of the $\PAQb\to\PAQs\ell^{+}\ell^{-}$ transitions. Nevertheless, full control of nonperturbative QCD effects may be hard to achieve [[27](https://arxiv.org/html/2401.07090v2#bib.bib27), [28](https://arxiv.org/html/2401.07090v2#bib.bib28), [29](https://arxiv.org/html/2401.07090v2#bib.bib29)]. While the claim of possible LFUV in \PBmeson decays has largely disappeared in the latest LHCb publications [[30](https://arxiv.org/html/2401.07090v2#bib.bib30), [31](https://arxiv.org/html/2401.07090v2#bib.bib31)], the interest in $\PAQb\to\PAQs\ell^{+}\ell^{-}$ decays in general and in potential LFUV in these processes remains strong [[32](https://arxiv.org/html/2401.07090v2#bib.bib32)].
+
+In this paper we describe a search for LFUV in B⁺ → K⁺ ℓ⁺ ℓ⁻ decays using data collected by the CMS experiment at the LHC in 2018. A special trigger and storage strategy was used to collect a large unbiased sample of ∼10 billion \PQbhadron decays. We also report a measurement of the branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay, both differentially over the dimuon mass squared q² and integrated over two different q² ranges. The numeric values corresponding to figures and tables in this paper can be found in the HEPdata database [[33](https://arxiv.org/html/2401.07090v2#bib.bib33)].
+
+This paper is organized as follows. After discussing the measurement strategy in Section [0.2](https://arxiv.org/html/2401.07090v2#Ch0.S2 "0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), followed by the detector description in Section [0.3](https://arxiv.org/html/2401.07090v2#Ch0.S3 "0.3 The CMS detector ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), we introduce the data and simulated samples in Section [0.4](https://arxiv.org/html/2401.07090v2#Ch0.S4 "0.4 Data and simulated samples ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), and event reconstruction in Section [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). We discuss the maximum likelihood fit to the K⁺ ℓ⁺ ℓ⁻ invariant mass distributions in Section [0.6](https://arxiv.org/html/2401.07090v2#Ch0.S6 "0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), followed by the description of the systematic uncertainties in Section [0.7](https://arxiv.org/html/2401.07090v2#Ch0.S7 "0.7 Systematic uncertainties ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The results are presented in Section [0.8](https://arxiv.org/html/2401.07090v2#Ch0.S8 "0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), followed by the summary of the paper in Section [0.9](https://arxiv.org/html/2401.07090v2#Ch0.S9 "0.9 Summary ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). Additional plots and details of the R(K) measurement formalism can be found in Appendix [.10](https://arxiv.org/html/2401.07090v2#A0.S10 ".10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+## 0.2 Measurement strategy
+
+To maximize the sensitivity to LFUV in $\PAQb\to\PAQs\ell^{+}\ell^{-}$ decays, it is advantageous to use an observable that minimizes the theoretical uncertainty in its prediction. Given that the absolute $\PAQb\to\PAQs\ell^{+}\ell^{-}$ rates are poorly understood because of the potentially large long-range corrections [[27](https://arxiv.org/html/2401.07090v2#bib.bib27)], a more robust variable is the ratio of muon to electron decays within a certain range of the dilepton mass squared, q²ₘᵢₙ&lt;q²&lt;q²ₘₐₓ:
+
+
+$$
+R(K)_{\text{theory}}[q^{2}_{\text{min}},q^{2}_{\text{max}}]=\frac{\mathcal{B}(B^{+}\to K^{+}\mu^{+}\mu^{-})[q^{2}_{\text{min}},q^{2}_{\text{max}}]}{\mathcal{B}(B^{+}\to K^{+}e^{+}e^{-})[q^{2}_{\text{min}},q^{2}_{\text{max}}]}.
+$$
+
+(1)
+
+
+This ratio is very close to unity in the SM [[34](https://arxiv.org/html/2401.07090v2#bib.bib34), [35](https://arxiv.org/html/2401.07090v2#bib.bib35), [36](https://arxiv.org/html/2401.07090v2#bib.bib36), [37](https://arxiv.org/html/2401.07090v2#bib.bib37)] and known to a precision of about 1%. Furthermore, the experimental systematic uncertainties related to signal reconstruction and selection can be reduced by measuring R(K) as a double ratio normalized to the
+corresponding $B^{+}\to J/\psiK^{+}$ decay channels:
+
+
+$$
+R(K)(q^{2})[q^{2}_{\text{min}},q^{2}_{\text{max}}]=\left.\frac{\mathcal{B}(B^{+}\to K^{+}\mu^{+}\mu^{-})[q^{2}_{\text{min}},q^{2}_{\text{max}}]}{\mathcal{B}(B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+})}\middle/\frac{\mathcal{B}(B^{+}\to K^{+}e^{+}e^{-})[q^{2}_{\text{min}},q^{2}_{\text{max}}]}{\mathcal{B}(B^{+}\to J/\psi(e^{+}e^{-})K^{+})}\right..
+$$
+
+(2)
+
+
+This definition of R(K) benefits from the fact that the branching fractions B(J/ψ→μ⁺ μ⁻) and B(J/ψ→ e⁺ e⁻) are measured to be the same within a precision of about 0.7% [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)], which ensures that this extra normalization does not change the value of R(K) with respect to the definition in Eq. ([1](https://arxiv.org/html/2401.07090v2#Ch0.E1 "In 0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")). Additionally, since the leptons from the nonresonant B⁺ → K⁺ ℓ⁺ ℓ⁻ and the resonant B⁺ → J/ψ(ℓ⁺ ℓ⁻)K⁺ decays occupy a similar phase space, with a similar acceptance and efficiency after the final selection, most of the systematic uncertainties related to the lepton momentum scale and identification cancel in Eq. ([2](https://arxiv.org/html/2401.07090v2#Ch0.E2 "In 0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")), making it an excellent experimental observable directly related to R(K)ₜheory.
+
+The R(K) ratio in Eq. ([2](https://arxiv.org/html/2401.07090v2#Ch0.E2 "In 0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")) is measured in the q² region from 1.1 to 6.0GeV², referred to as the “low-q²” region, which is free of dilepton resonances. This choice is optimized to exclude the contributions of the ϕ(1020) and lighter resonances at the lower end of the q² spectrum, and the tail of the \JPsiresonance at the higher end. In addition, the chosen lower boundary reduces the kinematic difference between the muon and electron decay channels due to the differences in their masses.
+
+For the differential branching fraction measurement in the B⁺ → K⁺ μ⁺ μ⁻ channel, the q² range is extended downward by adding a q²&lt;0.98GeV² bin, below the ϕ(1020) resonance, and upward by introducing nine bins up to the kinematic limit of q²=22.9GeV², excluding the J/ψ and ψ(2S) resonance q² ranges. Furthermore, the low-q² region is split into five finer bins. The definition of the 15 q² bins used for the differential measurement is given in Section [0.8](https://arxiv.org/html/2401.07090v2#Ch0.S8 "0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") (Table [0.8.1](https://arxiv.org/html/2401.07090v2#Ch0.S8.SS1 "0.8.1 Measurement of the differential ℬ (\PBp→\"ERROR \PKp\" 𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")). The chosen binning ensures a sufficient number of events per bin to reliably extract the branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay and is similar to that used in the LHCb analysis [[24](https://arxiv.org/html/2401.07090v2#bib.bib24)], which presently dominates the precision of these differential branching fraction measurements [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)].
+
+In addition to the low-q² region, part of which is defined as the signal region (SR) as described in Section [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), two control regions (CRs) are defined based on the dilepton q², as follows.
+
+- \JPsi
+
+  CR: the 8.41&lt;q²&lt;10.24GeV² range is used for the B⁺ → J/ψ(ℓ⁺ ℓ⁻)K⁺ decay, which is the main normalization channel used in the R(K) measurement.
+- ψ(2S) CR: the 12.6&lt;q²&lt;14.44GeV² range is used for the B⁺ →ψ(2S)(ℓ⁺ ℓ⁻)K⁺ decay, which is the secondary normalization channel, used as an additional cross-check, with the R_ψ(2S) ratio defined as:
+
+
+$$
+R_{\psi(2S)}=\left.\frac{\mathcal{B}(B^{+}\to\psi(2S)(\mu^{+}\mu^{-})K^{+})}{\mathcal{B}(B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+})}\middle/\frac{\mathcal{B}(B^{+}\to\psi(2S)(e^{+}e^{-})K^{+})}{\mathcal{B}(B^{+}\to J/\psi(e^{+}e^{-})K^{+})}\right..
+$$
+
+(3)
+
+
+  This ratio is very close to unity in the SM and has been measured to a precision of about 8%, with the uncertainty dominated by the current precision of the measurement of the ψ(2S)→μ⁺ μ⁻ branching fraction [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)].
+
+The analysis is conducted using the “data blinding” concept [[38](https://arxiv.org/html/2401.07090v2#bib.bib38)]. In the muon channel, a random scale factor is initially applied to the nonresonant signal yields in each q² bin. In the electron channel, the K⁺ e⁺ e⁻ invariant mass spectrum in the vicinity of the \PBppeak in the low-q² region is initially kept blind. The entire analysis is optimized using simulated samples and resonant CRs, and the unblinding of the data in both channels is done only as the final step.
+
+## 0.3 The CMS detector
+
+The central feature of the CMS apparatus is a superconducting solenoid of 6\unitm internal diameter, providing a magnetic field of 3.8\unitT. Within the solenoid volume are a silicon pixel and strip tracker, a lead tungstate crystal electromagnetic calorimeter (ECAL), and a brass and scintillator hadron calorimeter, each composed of a barrel and two endcap sections. Forward calorimeters extend the pseudorapidity (η) coverage provided by the barrel and endcap detectors. The ECAL consists of 75 848 lead tungstate crystals, which provide coverage in a barrel region, $\abs{\eta}\lt 1.48$, and two endcap regions, ${}1.48\lt \abs{\eta}\lt 3.0$. Muons are measured in gas-ionization detectors embedded in the steel flux-return yoke outside the solenoid. The procedure followed for aligning the detector is described in Ref. [[39](https://arxiv.org/html/2401.07090v2#bib.bib39)].
+
+The silicon tracker measures charged particles within the range $\abs{\eta}\lt 3.0$. During the 2018 LHC running period, when the data used in this paper were recorded, the silicon tracker consisted of 1856 silicon pixel [[40](https://arxiv.org/html/2401.07090v2#bib.bib40)] and 15 148 silicon strip detector modules. For nonisolated particles with transverse momentum in the ${}1\lt \pt\lt 10\mathrm{GeV}$ range, the track resolutions are typically 1.5% in \ptand 20–75\mumin the transverse impact parameter [[41](https://arxiv.org/html/2401.07090v2#bib.bib41)]. Muons are measured in the $\abs{\eta}\lt 2.4$ range, with detection planes made using three technologies: drift tubes, cathode strip chambers, and resistive-plate chambers. Matching muons to tracks measured in the silicon tracker results in a relative transverse momentum resolution, for muons with \ptup to 100\GeV, of 1% in the barrel and 3% in the endcaps [[42](https://arxiv.org/html/2401.07090v2#bib.bib42)]. The efficiency to reconstruct and identify muons is greater than 96%. The electron momentum is estimated by combining the energy measurement in the ECAL with the momentum measurement in the tracker. The momentum resolution is typically better than 5% for electrons in the range ${}1\lt \pt\lt 10\mathrm{GeV}$. It is generally better in the barrel region than in the endcaps, and also depends on the bremsstrahlung energy emitted by the electron as it traverses the material in front of the ECAL [[43](https://arxiv.org/html/2401.07090v2#bib.bib43), [44](https://arxiv.org/html/2401.07090v2#bib.bib44), [45](https://arxiv.org/html/2401.07090v2#bib.bib45)].
+
+Events of interest are selected using a two-tiered trigger system. The first level (L1), composed of custom hardware processors, uses information from the calorimeters and muon detectors to select events at a rate of around 100\unitkHz within a fixed latency of 4\mus [[46](https://arxiv.org/html/2401.07090v2#bib.bib46)]. The second level, known as the high-level trigger (HLT), consists of a farm of processors running a version of the full event reconstruction software optimized for fast processing, and further reduces the event rate before data storage [[47](https://arxiv.org/html/2401.07090v2#bib.bib47)].
+
+A more detailed description of the CMS detector, together with a definition of the coordinate system used and the relevant kinematic variables, can be found in Ref. [[48](https://arxiv.org/html/2401.07090v2#bib.bib48)].
+
+## 0.4 Data and simulated samples
+
+### 0.4.1 \PB parking data sample
+
+For the purpose of this analysis, we deployed a novel trigger and data processing strategy in CMS during the 2018 data-taking period at the proton-proton (pp) center-of-mass energy of 13\TeV, referred to as “\PBparking”. This strategy enabled the collection of order 10¹⁰ unbiased \PQbhadron decays [[44](https://arxiv.org/html/2401.07090v2#bib.bib44)] by exploiting the fact that \PQbhadrons are predominately produced in pairs, and therefore one can trigger on one \PQbhadron of the pair using a specific decay mode (“tag-side” \PQbhadron), while the other \PQbhadron (“probe-side” \PQbhadron) decay is unbiased by the trigger.
+
+The trigger strategy relies on tag-side final states that include a muon with a relatively high \ptand a significant displacement from the pp collision point. This strategy is motivated by the significant fraction (nearly 40%) of \bbbarevents that include at least one muon from a \PQbhadron (or subsequent charm hadron) decay, combined with the relatively low rate of L1 single-muon triggers. In addition, the \PBparking strategy takes advantage of the gradual decrease of the L1 trigger rate and online computing resources use by the nominal CMS physics program as the instantaneous luminosity \lumidecreases during each LHC fill. To exploit the available L1 (HLT) bandwidth of up to 30 (5.4) kHz, the \PBparking trigger requirements were gradually relaxed during each LHC fill. This strategy does not affect the main, high-\ptphysics program of CMS, while offering a significant increase in the CMS potential in flavor physics, including the present R(K) measurement.
+
+
+| \lumi | L1 p^μ_T | HLT p^μ_T | HLT \PGmIPₛig | Purity | Peak HLT | ∫ Ldt |
+| --- | --- | --- | --- | --- | --- | --- |
+| $[10^{34}\unit{cm}^{-2}\unit{s}^{-1}]$ | thr. [GeV ns] | thr. [GeV ns] | thr. | [%] | rate [kHz] | [$\fbinv$] |
+| 1.7 | 12 | 12 | 6 | 92 | 1.5 | 34.7 |
+| 1.5 | 10 | 9 | 6 | 87 | 2.8 | 6.9+26.7 |
+| 1.3 | 9 | 9 | 5 | 86 | 3.0 | 20.9 |
+| 1.1 | 8 | 8 | 5 | 83 | 3.7 | 8.3 |
+| 0.9 | 7 | 7 | 4 | 59 | 5.4 | 6.9 |
+
+
+Table [0.4.1](https://arxiv.org/html/2401.07090v2#Ch0.S4.SS1 "0.4.1 \PB parking data sample ‣ 0.4 Data and simulated samples ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") summarizes the \PBparking muon trigger requirements imposed by the L1 and HLT algorithms. The L1 trigger logic requires the presence of a muon with $\abs{\eta}\lt 1.5$ and with a variable minimum \ptthreshold. These requirements help to control the L1 rate by removing events with muons at low \ptand large \absη, which are dominated by those produced in pileup interactions (additional minimum bias interactions within the same or adjacent bunch crossings). In addition, a single-muon L1 trigger with $\pt\gt 22\mathrm{GeV}$ in the full pseudorapidity range $\abs{\eta}\lt 2.4$ is used. Since the muon displacement information is not available at L1, only \ptand $\abs{\eta}$ thresholds are used to control the rate. At the HLT, the \ptthreshold is sharpened, given the more precise momentum reconstruction compared to that at L1, and a minimum requirement is imposed on the two-dimensional (2D) muon track impact parameter significance IPₛig, defined as the distance of closest approach of the track to the beam line (the measured line of the proton beams inside the CMS detector [[49](https://arxiv.org/html/2401.07090v2#bib.bib49)]), divided by its uncertainty. These triggers are “nested”, \ie, the most restrictive trigger is exposed to the largest integrated luminosity (∫ Ldt), while the looser ones have progressively higher efficiency but lower ∫ Ldt.
+
+The purity of the \PBparking sample is defined as the fraction of triggered events containing a \PQbhadron decay
+and is evaluated by counting the number of $B^{0}\to\PDstp\mu m\PAGnGm\to\PDz\PGp^{+}_{\text{soft}}\mu m\PAGnGm\to K^{-}\PGpp\PGp^{+}_{\text{soft}}\mu m\PAGnGm$ events, using the known \PBzmeson production fraction $f_{\PQd}$ and the relevant branching fractions [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)]. For the $\PGp^{+}_{\text{soft}}$, the \ptthreshold is set at 0.5\GeV. The purity is measured both in data and in simulation (described in Section [0.4.2](https://arxiv.org/html/2401.07090v2#Ch0.S4.SS2 "0.4.2 Event simulation ‣ 0.4 Data and simulated samples ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")), with good agreement between the two estimates. The purity ranges between 59 and 92%, depending on the trigger thresholds, with an average of ≈80% in the collected data set.
+
+The \PBparking data set corresponds to ∫ Ldt=41.6± 1.0\fbinv [[50](https://arxiv.org/html/2401.07090v2#bib.bib50)], about 30% less than the ∫ Ldt of 59.8\fbinvcollected with the main physics triggers operating during the entire 2018 data taking. It took about a year to fully reconstruct these data during the LHC Long Shutdown 2; hence the name: \PBparking.
+
+### 0.4.2 Event simulation
+
+Monte Carlo (MC) simulated samples are used to optimize the analysis and model various background sources. Signal and background processes are generated with \PYTHIA8.230 [[51](https://arxiv.org/html/2401.07090v2#bib.bib51)], including parton showering, fragmentation, and hadronization. The \PYTHIAoutput is interfaced with \EVTGEN1.3.0 [[52](https://arxiv.org/html/2401.07090v2#bib.bib52)], which simulates various \PQbhadron decays. The underlying event is also modeled with \PYTHIA, using the CP5 tune [[53](https://arxiv.org/html/2401.07090v2#bib.bib53)]. The parton distribution functions (PDFs) are taken from the NNPDF3.1 set [[54](https://arxiv.org/html/2401.07090v2#bib.bib54)]. Final-state photon radiation is modeled with \PHOTOS3.61 [[55](https://arxiv.org/html/2401.07090v2#bib.bib55)]. The B⁺ → K⁺ ℓ⁺ ℓ⁻ signal is generated with the BTOSLLBALL, setting 6, model of the \EVTGENdecay library, based on form-factors from Ref. [[56](https://arxiv.org/html/2401.07090v2#bib.bib56)]. While more precise form-factor determinations are now available both from light-cone sum rules [[57](https://arxiv.org/html/2401.07090v2#bib.bib57), [58](https://arxiv.org/html/2401.07090v2#bib.bib58)] and lattice QCD [[59](https://arxiv.org/html/2401.07090v2#bib.bib59)], we do not expect them to have a significant impact on the decay kinematics. Additionally, the following processes are simulated: the $B^{+}\to J/\psiK^{+}$ and B⁺ →ψ(2S)K⁺ resonant decays, and $B^{0}\to J/\psiK^{\ast}(892)^{0}$, B⁰ →ψ(2S)K∗(892)⁰, B⁰ → K∗(892)⁰ ℓ⁺ ℓ⁻, $B^{+}\to J/\psiK^{\ast}(892)^{+}$, B⁺ →ψ(2S)K∗(892)⁺, and B⁺ → K∗(892)⁺ ℓ⁺ ℓ⁻ backgrounds, as well as inclusive \PQbhadron samples, and Cabibbo-suppressed $B^{+}\to J/\psi\PGpp$, $B^{+}\to\psi(2S)\PGpp$, and $B^{+}\to\PGpp\ell^{+}\ell^{-}$ decays, with and without emulation of the trigger requirements. The CMS detector response is simulated using \GEANTfour [[60](https://arxiv.org/html/2401.07090v2#bib.bib60)]. All MC samples are reconstructed with the same software packages as used for collision data and include effects of pileup by overlaying simulated minimum bias events on the hard-scattering event, with the multiplicity distribution matching that in data.
+
+## 0.5 Event reconstruction and selection
+
+The particle-flow (PF) algorithm [[61](https://arxiv.org/html/2401.07090v2#bib.bib61)] aims to reconstruct and identify each individual particle (muon, electron, photon, and charged and neutral hadrons) in an event, with an optimized combination of information from the various elements of the CMS detector.
+
+Muons are identified as tracks in the silicon tracker consistent with either a track or several hits in the muon system, and associated with calorimeter deposits compatible with the muon hypothesis [[42](https://arxiv.org/html/2401.07090v2#bib.bib42)]. A muon that triggered the event readout is required to pass the “medium” muon identification criteria of Ref. [[42](https://arxiv.org/html/2401.07090v2#bib.bib42)]. As multiple pp collision vertices are reconstructed from each beam crossing, we select a single primary vertex (PV) as the one whose z position is closest to that of the point of closest approach of this muon to the beam line. In addition, for the electron channel, only electron candidates consistent with originating from this PV are considered. This procedure significantly reduces the contamination from pileup interactions. To simplify the trigger efficiency calculations, the muon channel analysis uses only one HLT path, which requires a muon with $\pt\gt 9\mathrm{GeV}$ and IPₛig&gt;6. This trigger was the highest threshold one during early \PBparking data taking, corresponding to $\int\;\mathcal{L}\mathrm{d}t=6.9\fbinv$, and then the second-highest for the rest of the data taking, accumulating an additional $\int\;\mathcal{L}\mathrm{d}t=26.7\fbinv$. Therefore, the ∫ Ldt used for the muon channel is ${}33.6\fbinv$, as shown in the second row of Table [0.4.1](https://arxiv.org/html/2401.07090v2#Ch0.S4.SS1 "0.4.1 \PB parking data sample ‣ 0.4 Data and simulated samples ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+The PF algorithm used for electron reconstruction imposes an implicit minimum electron $\pt$ requirement of 2GeV. To recover the efficiency loss for low-\pt(LP) electrons, an additional algorithm (“LP electron reconstruction”) was specifically developed. As is the case for the PF algorithm, in the LP algorithm, the determination of the charged-particle track parameters for electron candidates, in the presence of bremsstrahlung energy loss, relies on the use of a Gaussian sum filter [[43](https://arxiv.org/html/2401.07090v2#bib.bib43)]. The LP electron candidate reconstruction is started with a combination of two boosted decision trees (BDTs), which are trained on samples of low-$\pt$ electrons and result in looser reconstruction requirements than for the PF electrons. The LP electrons in this analysis are reconstructed down to 1\GeV, which ensures that they reach the ECAL. In case of duplicates, we preferentially select PF electrons over LP ones. To optimize the performance of the electron identification, several electron candidate characteristics are combined using a BDT into a single discriminating variable, referred to as ID, analogously to what was done in Ref. [[43](https://arxiv.org/html/2401.07090v2#bib.bib43)]. The ID BDTs are trained separately for PF and LP electrons. The PF electron ID BDTs were retrained specifically for this analysis to improve the performance at low \pt. The training was done separately for two ranges, ${}2\lt \pt\lt 5\mathrm{GeV}$ and $\pt\gt 5\mathrm{GeV}$, while a single training is used for the LP electron ID in the entire \ptrange. The input variables for the ID BDTs include both track-related quantities and calorimetric shower shapes, as well as variables related to the matching of the extrapolated track to the calorimeter cluster and the difference between the track momentum at the innermost and outermost tracker layers. The electron ID BDTs were trained with the XGBoost algorithm [[62](https://arxiv.org/html/2401.07090v2#bib.bib62)] on a simulated sample of B⁺ → J/ψ(e⁺ e⁻)K⁺ events. The electron \ptand η distributions of the training sample have been reweighted to reproduce those for the background, to avoid biases. The “tag-and-probe” method [[63](https://arxiv.org/html/2401.07090v2#bib.bib63)] using J/ψ→ e⁺ e⁻ decays in data is used to check the accuracy of the simulation for the ID BDT input variables, as well as for the output distribution. We find these variables for both the PF and LP electrons in data to be consistent with those in simulation, within statistical uncertainties.
+
+To measure R(K), we select events for which either a B⁺ → K⁺ μ⁺ μ⁻ candidate (used in the numerator of the R(K) ratio) is found on the tag side, \ie, a muon from the B⁺ → K⁺ μ⁺ μ⁻ candidate must satisfy the trigger conditions, or a B⁺ → K⁺ e⁺ e⁻ candidate (used in the denominator of the R(K) ratio) is found on the probe side. While using the tag side for the muon channel and probe side for the electron channel complicates the analysis, as the trigger efficiency does not cancel in the R(K) ratio, this choice ensures a large number of events collected in the B⁺ → K⁺ μ⁺ μ⁻ channel and not only maximizes the sensitivity of the R(K) measurement, but also enables high-precision measurements of the B⁺ → K⁺ μ⁺ μ⁻ branching fraction.
+
+The \PBpcandidates are formed using a pair of opposite-sign (OS) same-flavor leptons with an invariant mass below 5GeV and a positively charged track, to which the kaon mass is assigned. Several quality criteria are applied to each muon, electron, and track candidates to reduce the number of misreconstructed objects. Specifically, tracks are required to pass the “high-purity” track quality criteria [[64](https://arxiv.org/html/2401.07090v2#bib.bib64), [61](https://arxiv.org/html/2401.07090v2#bib.bib61)] with $\pt\gt 1\mathrm{GeV}$ and $\abs{\eta}\lt 2.4$. Since the triggering object is a muon, to reconstruct the B⁺ → K⁺ μ⁺ μ⁻ decay only one additional muon is needed. This muon is required to have OS with respect to the triggering muon, pass the “medium” muon identification criteria, have $\pt\gt 2\mathrm{GeV}$, and satisfy $\abs{\eta}\lt 2.4$. In the electron channel, in order to increase the purity of the sample, we require at least one of the electrons to be reconstructed with the PF algorithm. Both electrons are required to have $\abs{\eta}\lt 2.4$. The two electrons must have points of origin separated, along the beam line direction, by $\abs{\Delta z}\lt 1\unit{cm}$ and with $\abs{\Delta z}\lt 1\unit{cm}$ of the point of origin of the muon that triggered the event. At this stage, we apply only very loose requirements on the ID BDT output for the electrons, as it is used as an input to the multivariate analysis described below. The transverse momentum of the \PBpcandidate is required to exceed 3 and 1.75\GeVin the muon and electron channels, respectively.
+
+The tracks of the three particles forming the \PBpcandidate are fitted to a common vertex, using their measured momentum vectors with the corresponding uncertainties, to improve the mass measurement accuracy for both the \PBpcandidate and the lepton pair. The kinematic fit algorithm [[65](https://arxiv.org/html/2401.07090v2#bib.bib65)] constrains the tracks belonging to the \PBpcandidates to originate from a single vertex, and provides the vertex position, covariance matrix, and χ² of the fit. After the vertexing is performed, the particle trajectories are refitted using this secondary vertex (SV) as an additional constraint, and their momenta are recomputed. The masses of the particles (leptons and kaon) are fixed to their nominal values [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)]. A loose set of criteria is imposed on the SV fit probability, as well as the Lₓy/σₓy and cosα₂D(B⁺) variables described in Table [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The invariant mass of the \PBpcandidate is required to be in the range 5.0–5.6 (4.7–5.7)\GeVfor the muon (electron) channel. In addition, in the electron channel, the two electron candidates are fitted to a common vertex (“dielectron vertex”), which is used later in the analysis to define one of the discriminating variables, $\abs{d_{\text{3D}}(K^{+},\,e^{+}e^{-})}$, described in Table [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+A significant fraction of semileptonic decays of heavy-flavor hadrons, containing a semileptonic charm meson decay or a hadronic $\PDz\to K^{-}\PGpp$ decay, remains in the preselected sample. The hadronic \PDzdecays enter the sample because of misidentification of the \PKmor \PGppmeson as a lepton. Therefore, a charm veto is applied by requiring that, for a \PBpcandidate, the invariant mass of the track, using the pion mass assignment, and the OS lepton, using the kaon mass assignment, is larger than 2\GeV. In the electron channel, we additionally require the invariant mass of the track, using the kaon mass assignment, and the OS electron, using the pion mass assignment, to also be larger than 2\GeV. This additional selection is not applied in the muon channel, as the probability to reconstruct charged pions as muons is significantly smaller than that for kaons. Finally, to suppress events where a muon is misreconstructed as a kaon candidate, the track under the muon mass hypothesis and the OS muon belonging to a \PBpcandidate are required to have an invariant mass away from known dimuon resonances.
+
+The selected \PBpcandidates are binned in q², as described in Section [0.2](https://arxiv.org/html/2401.07090v2#Ch0.S2 "0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). Events in each q² bin can be further divided in regions based on the invariant mass of the \PBpcandidate. The region where genuine \PBpcandidates are expected, 5.07&lt;m_K⁺ ℓℓ&lt;5.49GeV, is denoted as the SR. The adjacent mass regions 4.90&lt;m_K⁺ μ⁺ μ⁻&lt;5.07 (4.91&lt;m_K⁺ e⁺ e⁻&lt;5.07)\GeVand 5.49&lt;m_K⁺ ℓℓ&lt;5.65GeV are designated as sidebands (SBs). The low-mass SB has a significant contamination from partially reconstructed \PBmeson decays, while the high-mass SB is dominated by combinatorial background.
+
+The final selection in each channel is based on a BDT, which combines several variables into a classifier built using the XGBoost package. The input variables used in the BDT are selected based on the forward elimination method (\ie, by adding one variable at a time and either keeping or dropping it based on the observed improvement in the performance) and are summarized in Table [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). In the electron channel, two independent BDTs are trained for the PF-PF and PF-LP categories using the same input variables. Given the significantly higher background in the electron channel, the corresponding BDTs have more input variables and have all the momenta variables normalized to the \PBpcandidate mass m_K⁺ e⁺ e⁻ to ensure that a BDT score selection does not introduce peaks in the invariant mass distributions (“mass sculpting”). Both muon and electron BDTs are tested thoroughly using data and simulated events to ensure that they do not introduce any mass sculpting. The BDTs are trained in a supervised manner with simulated B⁺ → K⁺ ℓ⁺ ℓ⁻ decays in the low-q² bin as signal and data events from the low-q² bin SBs as background.
+
+
+| Variable | Description |
+| --- | --- |
+| Common variables |  |
+| cosα₂D(B⁺) | Cosine of the angle in the plane transverse to the beams between the momentum vector of the \PBpcandidate and the line connecting the beam line and the SV. |
+| p(B⁺ vtx) | Probability of the SV kinematic fit. |
+| Lₓy/σₓy | Significance of the SV displacement in the transverse plane with respect to the beam line. |
+| $\pt(B^{+})$ | Transverse momentum of the \PBpcandidate; in the electron channel it is divided by m_K⁺ e⁺ e⁻. |
+| $\pt(K^{+})$ | Transverse momentum of the \PKpcandidate; in the electron channel it is divided by m_K⁺ e⁺ e⁻. |
+| Muon channel variables |  |
+| $\min\Delta R(\mu,K^{+})$ | $\Delta R=\sqrt{\smash[b]{(\Delta\eta)^{2}+(\Delta\phi)^{2}}}$ distance between the \PKpcandidate and the closest muon candidate. |
+| $\min\Delta z(\mu,K^{+})$ | Δ z distance between the points of origin of the \PKpcandidate and the closest muon candidate along the beam line direction. |
+| Iso(μₗead) | PF isolation for the \pt-leading muon candidate, defined as a scalar \ptsum all PF candidates, excluding the muon candidate itself, within Δ R&lt;0.4 of the muon candidate and corrected for pileup. |
+| Electron channel variables |  |
+| $\pt(e_{i})/m_{K^{+}e^{+}e^{-}},\newline i=1,2$ | Transverse momenta of the two electron candidates, divided by m_K⁺ e⁺ e⁻. |
+| Δ z(eᵢ,K⁺), i=1,2 | Longitudinal distance between the points of origin of each electron candidate and the kaon candidate. |
+| $\smash[b]{\frac{\abs{d_{\text{3D}}(K^{+},\,e^{+}e^{-})}}{\sigma_{\abs{d_{\text{3D}}(K^{+},\,e^{+}e^{-})}}}}$ | Kaon candidate 3D impact parameter significance with respect to the dielectron vertex. |
+| Δ R(e p,e m) | Δ R between the two electron candidates. |
+| Δ R(eᵢ,K⁺), i=1,2 | Δ R between each electron candidate and the kaon candidate. |
+| (\|p(e⁺ e⁻)×r\|-\|p(K⁺)×r\|)/(\|p(e⁺ e⁻)×r\|+\|p(K⁺)×r\|) | Asymmetry of the momentum of the dielectron system and that of the K⁺ momentum with respect to the \PBpcandidate trajectory, where r is a unit vector connecting the PV and SV. |
+| ID(eᵢ, i=1,2) | Electron ID BDT score for two electron candidates. |
+| I_Δ R=0.4ʳᵉˡ(eᵢ), i=1,2 &lt;br&gt;and I_Δ R=0.4ʳᵉˡ(K⁺) | Relative track-based isolation of the two electron candidates and the K⁺ candidate, respectively, defined as a scalar \ptsum of all additional tracks in a Δ R&lt;0.4 cone around the candidate, divided by the candidate’s $\pt$. |
+
+
+It is checked that the simulation describes the data well. The comparisons are performed for all BDT input variables, as well as the BDT output, using the ₛ Plot technique [[66](https://arxiv.org/html/2401.07090v2#bib.bib66)], where the reconstructed \PBpcandidate invariant mass is used as the discriminating variable. The test is performed on the B⁺ → J/ψ(ℓ⁺ ℓ⁻)K⁺ CRs, and good agreement between data and simulation is found for all three channels (muon, PF-PF, and PF-LP). After training, the BDT output is a continuous function, as shown in Fig. [2](https://arxiv.org/html/2401.07090v2#Ch0.F2 "Figure 2 ‣ 0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), where high (low) values correspond to signal-like (background-like) events. In this figure, the background sample is obtained by using the SR selection, with the inversion of the OS requirement for the two leptons (the same-sign CR). The optimal BDT working point (WP) is chosen to maximize the expected significance of the B⁺ → K⁺ ℓ⁺ ℓ⁻ signal in the low-q² region. In the muon channel, the same BDT selection is applied to the J/ψ and ψ(2S) CRs to allow for maximum cancellation of the systematic uncertainties, while in the electron channel, where the dominant uncertainty is statistical, a looser BDT WP is used for the resonance CRs to maximize the number of events in the normalization channel. The muon, PF-PF, and PF-LP channels are then combined statistically for the R(K) extraction.
+
+![Figure 2](assets/69_2401.07090/x2.png)
+
+![Figure 2](assets/69_2401.07090/x3.png)
+
+![Figure 2](assets/69_2401.07090/x4.png)
+
+Figure 2: Analysis BDT output for signal (MC simulation, in black) and background (same-sign dilepton data, in red) for the muon channel (left) and for the PF-PF (center) and PF-LP (right) electron channels. The histograms are normalized to unit area.
+
+The product of the detector acceptance A and efficiency ε is evaluated using simulated samples without the trigger requirements. For the muon channel, the trigger efficiency ε_trig, determined from simulated samples with and without the trigger requirement and no reconstruction requirements, is found to be approximately 0.4%. The low value of the trigger efficiency is mainly due to the muon \ptand displacement requirements. In the electron channel, since the B⁺ → K⁺ e⁺ e⁻ candidates are found on the probe side, the ε_trig component does not enter in the R(K) extraction, as it is measured to be the same for the low-q² and the \JPsiregions and hence cancels completely in the R(K) ratio.
+
+Slight differences between data and simulation in the muon channel are mitigated with scale factors (SFs) applied to simulated events, and the correction for the following effects are applied.
+
+- Trigger efficiency: The difference in the trigger response is corrected for by an SF, as a function of muon η, \pt, and the SV displacement significance Lₓy/σₓy. The SF is measured with a tag-and-probe method [[63](https://arxiv.org/html/2401.07090v2#bib.bib63)], exploiting the J/ψ→μ⁺ μ⁻ decays.
+- Muon identification efficiency: The quality criteria imposed on the muons may have different performance in data and simulation. This SF is measured with the tag-and-probe method.
+- BDT efficiency: The BDT is using input variables that have small differences between data and simulation. The corresponding SF is measured by comparing the BDT output for the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ events in data and simulation.
+- Pileup: Simulated events are reweighted to match the evolving pileup conditions of the analyzed data.
+- Higher-order corrections: Leading-order \PYTHIAsimulation is reweighted at the generator-level so that the \PBmeson \ptand rapidity spectra match those from fixed-order perturbative quantum chromodynamics calculations with resummation of large logarithms that arise from soft and collinear emissions [[67](https://arxiv.org/html/2401.07090v2#bib.bib67), [68](https://arxiv.org/html/2401.07090v2#bib.bib68)]. The reweighting is done using the fixed-order plus next-to-leading logarithmic (FONLL) calculations [[69](https://arxiv.org/html/2401.07090v2#bib.bib69), [70](https://arxiv.org/html/2401.07090v2#bib.bib70)], which are known to reproduce these spectra in data with high accuracy.
+
+It was found that applying the analogous SFs to the electron channel changes the measured value of R(K) by less than 1.2%, which has a negligible effect on the final result given the large statistical uncertainty in the electron channel. Therefore, the SFs are not applied in the electron channel. The measured Aεεₜrig in the muon channel for all q² bins, after applying these corrections, is shown in Fig. [.10.1](https://arxiv.org/html/2401.07090v2#A0.S10.F1 "10.1.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The Aεεₜrig or Aε values in the low-q² regions and two resonant CRs for the muon or electron channel are listed in Table [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") .
+
+
+| q² range | Muon Aεεₜrig [%] | PF-PF Aε [%] | PF-LP Aε [%] |
+| --- | --- | --- | --- |
+| Low q² | 0.0825± 0.0013 | 2.95± 0.07 | 1.50± 0.05 |
+| \JPsi | 0.0969± 0.0006 | 2.48± 0.03 | 1.08± 0.01 |
+| ψ(2S) | 0.1112± 0.0004 | 1.82± 0.02 | 0.68± 0.01 |
+
+
+## 0.6 Mass fit
+
+In each channel, the B⁺ → K⁺ ℓ⁺ ℓ⁻ signal yield is extracted from an unbinned maximum likelihood fit to the invariant mass spectrum of all \PBpcandidates that pass the selection criteria. Signal and background shapes are described by analytical functions or templates based on studies of simulated events, with their normalization factors free to vary in the fit to data. To allow a better description of the data, some parameters of the analytical functions are constrained within the uncertainties obtained from a fit to simulated samples, rather than being fixed. The same functional forms describing the various contributions are shown to work well in all q² bins in simulation; hence they are kept the same in the fit to data as well.
+
+### 0.6.1 Background composition
+
+While the background composition differs from one q² bin to another and from channel to channel, the background originates from the following common sources:
+
+- Combinatorial background: This background stems from the combination of objects from different \PQbhadron decays, or two muons from the same \PQbhadron decay chain, with a random track. The shape is extracted by exploiting the fact that this background dominates the upper \PBpmass SB, as well as the same-sign CR.
+- Partially reconstructed background: This background is dominated by the $B^{\ast 0/+}\to K^{\ast}(892)^{0/+}\PX$ decays, where \PXis \JPsi, ψ(2S), or a nonresonant ℓ⁺ ℓ⁻ pair. This background arises from $K^{\ast}(892)^{0}\to K^{+}\PGpm$, $K^{\ast}(892)^{+}\to K^{+}\PGpz$, and $K^{\ast}(892)^{+}\to K z\PGpp$ decays, where either the \PKpor \PGpptrack is used together with the dilepton system to build a \PBpcandidate, with the other decay particle being either lost or ignored. In the latter case, potentially two \PBpcandidates are reconstructed by combining the dilepton system with either of the two tracks; both have significantly lower mass than the nominal \PBpmeson mass due to the missing other particle, but still potentially contaminate the signal window in the Kℓ⁺ ℓ⁻ mass. Simulated $B^{\ast 0/+}\to K^{\ast}(892)^{0/+}\PX$ events are used to derive the invariant mass distributions of the partially reconstructed backgrounds.
+- Cabibbo-suppressed background: This background is present in both the resonant CRs and nonresonant SR, and it is very similar to the signal signature, just with the kaon replaced by a pion. This background cannot be discriminated from the signal decay and it is accounted for using simulated events.
+- Resonant background “leakage”: This background comes from the fact that leptons produced in the B⁺ → J/ψ(ℓ⁺ ℓ⁻)K⁺ and B⁺ →ψ(2S)(ℓ⁺ ℓ⁻)K⁺ decays can radiate final-state photons. In the case of muons, no photon recovery algorithm is used, so these photons are not accounted for in the muon momentum reconstruction; in the case of electrons, while most of these photons are picked by the Gaussian sum filter algorithm and added to the momentum of the reconstructed electrons, large-angle radiation may still be missed. These effects reduce the q² to lower values and generally result in migration of events across the q² bins. The finite detector resolution and a much larger branching fraction to the resonant mode can also contribute tails on the high side. This background source is significant only in the q² bins in the vicinity of the \JPsiand ψ(2S) resonances, and is estimated using simulated samples.
+- Other \PQbhadron decays: This is the most general background that includes all partially reconstructed \PQbhadron decays that do not fit in any of the previous categories. Depending on the q² bin, different specific decays dominate in this category. The shape of this background was evaluated using an inclusive sample of soft QCD processes generated with \PYTHIA, with a filter that selected \PQbhadron production. The m_K⁺ ℓℓ distribution in this sample was found to be well described by a falling exponential function in all q² bins.
+
+A potential peaking background in the electron channel could arise from hadrons misidentified as electrons in the all-hadronic decays of the type B⁺ → K⁺ h₁ h₂, where h1,2 are hadrons, dominated by $B^{+}\to K^{+}\PGpp\PGpm$ decays (with the branching fraction of ∼10⁻⁵, once the resonant charm $\PADz\PGpp$ contribution is subtracted). The peaking structure is particularly pronounced in the low-q² region where the dipion system generally has large momentum, and replacing it with the dielectron hypothesis consequently does not shift sizably the reconstructed invariant mass. This background, missed in early R(K) measurements [[19](https://arxiv.org/html/2401.07090v2#bib.bib19), [20](https://arxiv.org/html/2401.07090v2#bib.bib20), [9](https://arxiv.org/html/2401.07090v2#bib.bib9)], was largely responsible for the claimed anomaly, and after accounting for it, the R(K) value is found to be compatible with the SM expectation [[30](https://arxiv.org/html/2401.07090v2#bib.bib30), [31](https://arxiv.org/html/2401.07090v2#bib.bib31)]. In the present analysis, we have developed the identification of low-\ptelectrons and optimized the identification of PF electrons specifically to reduce the probability of such misidentification. A typical misidentification rate after the BDT selection is 10⁻³–10⁻⁴ per electron, making the misidentified-hadron background very small. Nevertheless, given the importance of the peaking background in the LHCb case, we have made an explicit estimate of potential contributions of the misidentified-hadron background. We use a large simulated sample of $B^{+}\to\PADz(\to K^{+}\PGpm)\PGpp$ decays without applying the charm veto (described in Section [0.5](https://arxiv.org/html/2401.07090v2#Ch0.S5 "0.5 Event reconstruction and selection ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")) to estimate the misidentification efficiency. In addition, we use a small simulated sample of charmless $B^{+}\to K^{+}\PGpm\PGpp$ decays to evaluate the charm veto efficiency for this mode. The study showed that the charm veto plus the identification requirements on PF and LP electrons work very well to suppress the misidentification background to a low level, as expected from squaring the misidentification probability and applying the relative branching fractions for the signal and background processes. The total estimated number of misidentified-hadron background events in the low-q² region after the full analysis selection is less than 0.3 events in each of the PF-PF and PF-LP categories. Compared to the expected signal yield, this peaking background corresponds to &lt;2 and &lt;6%, respectively, for the two categories, which is much smaller than the corresponding statistical uncertainty. As this background is also shown to be negligible in the muon channel, it is not included in the final results.
+
+### 0.6.2 Muon channel signal extraction
+
+In the muon channel, two independent unbinned maximum likelihood fits are performed to the \PBpcandidate invariant mass distribution: a “single” fit in the low-q² region and a “simultaneous” fit across the 15 q² bins. The former is used to measure R(K) and the integrated branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay, while the latter is used for the extraction of the differential branching fraction. While the two fits give consistent results in the low-q² region, both in terms of the central value and the uncertainty, the strategy of having two fits achieves greater similarity between the B⁺ → K⁺ μ⁺ μ⁻ and B⁺ → K⁺ e⁺ e⁻ channels and reduces the R(K) measurement uncertainty.
+
+In both the single fit of the low-q² region and the simultaneous fit, the signal is described with the sum of a double-sided Crystal Ball (DCB) function [[71](https://arxiv.org/html/2401.07090v2#bib.bib71), [72](https://arxiv.org/html/2401.07090v2#bib.bib72)] and a Gaussian function. All of the parameters of the DCB function are fixed based on simulation. The mean and the width of the Gaussian function in the single fit are free parameters. In the simultaneous fit, while the width is allowed to float, the mean of the Gaussian function is parameterized as a linear function of q² with a slope of 0.0014± 0.0012GeV⁻¹ to describe the observed dependence in simulation. The rest of the parameters in the simultaneous fit are treated the same way as in the single fit.
+
+- The $B^{+}\to K^{\ast}(892)^{0/+}\PX$ background is described by a DCB function with the shape fixed from simulation. In the simultaneous fit, an exponential function with parameters fixed from simulation is added to the DCB function to account for the \PBpcandidates built with the \PGpof the K st(892) decay in the 11.0–19.24GeV² q² range where the contribution of this component is significant.
+- The sum of the combinatorial and other \PBpmeson decays backgrounds is described with a single exponential function, except for the last q² bin of the simultaneous fit, where it is multiplied by m_K⁺ μ⁺ μ⁻-m_μ⁺ μ⁻-m_K⁺ to account for the phase space suppression.
+- The $B^{+}\to\PGpp\PX$ background is described by a DCB function with the shape and relative yield with respect to the $B^{+}\to K^{+}\PX$ signal fixed from simulation.
+- The \JPsi(ψ(2S)) resonant background leakage to nearby q² bins is described with a DCB function with the normalization as a free parameter of the fit and the shape parameters fixed by fitting simulated B⁺ → J/ψ(μ⁺ μ⁻)K⁺ (B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺) events in the specific q² bin. This contribution is included only in the simultaneous fit in the following q² bins: 6.0–7.0 and 7.0–8.0GeV² for the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ background, and 11.0–11.8, 11.8–12.5, and 14.82–16.0GeV² for the B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ background.
+
+For the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ CRs, the fit is kept as close as possible to the single fit in the low-q² region in terms of template functions and parameter treatment. Nevertheless, because of the much smaller radiative tail due to the tight 2.9&lt;m_μ⁺ μ⁻&lt;3.2GeV requirement in the \JPsiCR and the different background sources, some of the templates are different from the ones used for nonresonant signal. The signal is described by a sum of three Gaussian functions with all shape parameters constrained within the uncertainties from a fit to simulated data. The B⁺ → J/ψ(μ⁺ μ⁻)K∗(892)⁺ background is described with the sum of a DCB function and an exponential function, with all the shape parameters fixed from simulation, as in the 11.0–19.24GeV² q² range of the simultaneous fit.
+
+The B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ CR is not used directly in the analysis, but is utilized for several cross checks (such as the R_ψ(2S) measurement). For validation purposes, the functions used for the fit in the B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ CR are exactly the same as in the low-q² region, except for the B⁺ → J/ψ(μ⁺ μ⁻)K∗(892)⁺ background, which is described with the sum of a DCB function and an exponential function with all the shape parameters fixed from simulation, as in the 11–19.24GeV² q² range of the simultaneous fit.
+
+The functions used in the fit are summarized in Table LABEL:tab:fit\_function\_muons. The results of the unbinned maximum likelihood fit, with the systematic uncertainties represented by the nuisance parameters in the likelihood with Gaussian priors, are shown in Table [0.6.2](https://arxiv.org/html/2401.07090v2#Ch0.S6.SS2 "0.6.2 Muon channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") and Fig. [3](https://arxiv.org/html/2401.07090v2#Ch0.F3 "Figure 3 ‣ 0.6.2 Muon channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") for the low-q² bin and resonant CRs and in Table [0.8.1](https://arxiv.org/html/2401.07090v2#Ch0.S8.SS1 "0.8.1 Measurement of the differential ℬ (\PBp→\"ERROR \PKp\" 𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") and Figs. [.10.3](https://arxiv.org/html/2401.07090v2#A0.S10.F3 "10.3.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")–[.10.4](https://arxiv.org/html/2401.07090v2#A0.S10.F4 "10.4.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") for the simultaneous fit.
+
+
+| Process | B⁺ → K⁺ μ⁺ μ⁻ | B⁺ → J/ψ(μ⁺ μ⁻)K⁺ | B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ |
+| --- | --- | --- | --- |
+| Signal | DCB + Gaussian | Sum of 3 Gaussians | DCB + Gaussian |
+| Comb. &amp; other \PQbbkg. | Exponential† | Exponential | Exponential |
+| $B^{+}\to K^{\ast}(892)^{0/+}\PX$ | DCB (+ expon.) | DCB + exponential | DCB + exponential |
+| $B^{+}\to\PGpp\PX$ | DCB | DCB | DCB |
+| B⁺ → J/ψ(μ⁺ μ⁻)K⁺ | DCB (nearby q²) | \NA | \NA |
+| B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ | DCB (nearby q²) | \NA | \NA |
+
+
+| Channel | q² range [GeV ns²] | q² range [GeV ns²] | Yield | Yield |
+| --- | --- | --- | --- | --- |
+| B⁺ → K⁺ μ⁺ μ⁻ | 1.1– | 6.0 | 1267 ± | 55 |
+| B⁺ → J/ψ(μ⁺ μ⁻)K⁺ | 8.41– | 10.24 | 728 000 ± | 1000 |
+| B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ | 12.60– | 14.44 | 68 300 ± | 500 |
+
+
+![Figure 3](assets/69_2401.07090/x5.png)
+
+![Figure 3](assets/69_2401.07090/x6.png)
+
+![Figure 3](assets/69_2401.07090/x7.png)
+
+Figure 3: Results of an unbinned likelihood fit to the K⁺ μ⁺ μ⁻ invariant mass distributions in the low-q² bin (upper), and in the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ (lower left) and B⁺ →ψ(2S)(μ⁺ μ⁻)K⁺ (lower right) CRs. The error bars show the statistical uncertainty in data. The lower panels show the distribution of the pull, which is defined as the Poisson probability to observe the number of event counts in data, given the fit function, expressed in terms of the Gaussian significance.
+
+### 0.6.3 Electron channel signal extraction
+
+To extract the number of signal events, unbinned maximum likelihood fits to the \PBpcandidate invariant mass distribution are performed in three q² regions. The q² regions considered are: low-q² aiming at the signal B⁺ → K⁺ e⁺ e⁻ decay, and two CRs aiming at B⁺ → J/ψ(e⁺ e⁻)K⁺ and B⁺ →ψ(2S)(e⁺ e⁻)K⁺ decays. The high-q² bin, above the ψ(2S) resonance, has been studied, but the backgrounds in this bin are too large to extract the B⁺ → K⁺ e⁺ e⁻ signal reliably; consequently, it is not included in the analysis. Fits are done independently in the PF-PF and PF-LP categories. Signal shapes are described by either a DCB function or the sum of a one-sided Crystal Ball (CB) function [[71](https://arxiv.org/html/2401.07090v2#bib.bib71)] and a Gaussian function. The same background sources as in the muon channel also contribute here, albeit with different relative importance. The partially reconstructed background is similar to that in the muon channel. The combinatorial background is more prominent with respect to the muon channel, because of the higher fraction of hadrons misreconstructed as electrons. Finally, the other \PQbhadron decay background is represented by a separate template. In the electron channel, we use simulated distributions directly to construct various background templates. This is achieved using the kernel density estimator (KDE) method [[73](https://arxiv.org/html/2401.07090v2#bib.bib73)] applied to simulated events. The only exception is the combinatorial background, for which a simple exponential with the slope and normalization floating in the fit is used. The Cabibbo-suppressed decay background is negligible for the low-q² and ψ(2S) bins, and therefore is accounted for only in the B⁺ → J/ψ(e⁺ e⁻)K⁺ CR. The relative normalization of this background to the signal is fixed from simulation. The shapes of various backgrounds are fixed from simulation and the normalizations are free parameters of the fit, unless specified otherwise. The functions used in the fit are presented in Table [0.6.3](https://arxiv.org/html/2401.07090v2#Ch0.S6.SS3 "0.6.3 Electron channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). Figure [4](https://arxiv.org/html/2401.07090v2#Ch0.F4 "Figure 4 ‣ 0.6.3 Electron channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") shows the K⁺ e⁺ e⁻ invariant mass distribution for the electron channels in the three q² regions for the PF-PF and PF-LP categories. The signal yields in these regions are listed in Table [0.6.3](https://arxiv.org/html/2401.07090v2#Ch0.S6.SS3 "0.6.3 Electron channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+
+| Process | B⁺ → K⁺ e⁺ e⁻ | B⁺ → J/ψ(e⁺ e⁻)K⁺ | B⁺ →ψ(2S)(e⁺ e⁻)K⁺ |
+| --- | --- | --- | --- |
+| Signal | DCB function | CB + Gaussian | CB + Gaussian |
+| Comb. background | Exponential | Exponential | Exponential |
+| $B^{+}\to K^{\ast}(892)^{0/+}\PX$ | \NA | KDE template | KDE template |
+| $B^{+}\to\PGpp\PX$ | \NA | CB function | \NA |
+| B⁺ → J/ψ(e⁺ e⁻)K⁺ | KDE template | \NA | \NA |
+| Other \PQbdecays | \NA | KDE template | KDE template |
+
+
+| Channel | q² range [GeV ns²] | q² range [GeV ns²] | PF-PF yield | PF-PF yield | PF-LP yield | PF-LP yield |
+| --- | --- | --- | --- | --- | --- | --- |
+| B⁺ → K⁺ e⁺ e⁻ | 1.1– | 6.0 | 17.9 ± | 7.2 | 3.0 ± | 5.9 |
+| B⁺ → J/ψ(e⁺ e⁻)K⁺ | 8.41– | 10.24 | 4857 ± | 84 | 2098 ± | 58 |
+| B⁺ →ψ(2S)(e⁺ e⁻)K⁺ | 12.60– | 14.44 | 320 ± | 20 | 94 ± | 11 |
+
+
+![Figure 4](assets/69_2401.07090/x8.png)
+
+![Figure 4](assets/69_2401.07090/x9.png)
+
+![Figure 4](assets/69_2401.07090/x10.png)
+
+![Figure 4](assets/69_2401.07090/x11.png)
+
+![Figure 4](assets/69_2401.07090/x12.png)
+
+![Figure 4](assets/69_2401.07090/x13.png)
+
+Figure 4: The K⁺ e⁺ e⁻ invariant mass spectrum with the results of the fit shown with the red line in the low-q² region (upper row), B⁺ → J/ψ(e⁺ e⁻)K⁺ CR (middle row), and B⁺ →ψ(2S)(e⁺ e⁻)K⁺ CR (lower row) for the PF-PF (left column) and PF-LP (right column) categories. The shoulder below the nominal \PBpmeson mass for the ψ(2S) CR is due to the narrow q² range in this bin compared to the size of the radiative tail. Notations are as in Fig. [3](https://arxiv.org/html/2401.07090v2#Ch0.F3 "Figure 3 ‣ 0.6.2 Muon channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+## 0.7 Systematic uncertainties
+
+Statistical uncertainties in the signal yields are propagated into the measurement of R(K). The final statistical uncertainty in R(K) is dominated by the yield in the low-q² bin in the electron channel, which is of order of 40% (as can be seen in Fig. [4](https://arxiv.org/html/2401.07090v2#Ch0.F4 "Figure 4 ‣ 0.6.3 Electron channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")).
+
+Systematic uncertainties in this analysis fall into two categories: those due to the finite size of the signal MC samples used for the Aε estimates, which are statistical in nature, and those that reflect certain assumptions made in the analysis. Systematic uncertainties are calculated independently for the muon and electron channel parts of R(K), because they largely cancel in the single ratios, B⁺ → K⁺ ℓ⁺ ℓ⁻/B⁺ → J/ψ(ℓ⁺ ℓ⁻)K⁺, in each of the two channels. Consequently, only the uncertainties that do not cancel or cancel partially are discussed in this section. The uncertainties in the muon and electron channels are treated as uncorrelated, which is supported by the fact that the two channels have different sources of systematic uncertainties due to differences in the trigger, kinematics (because of the tag-side vs. probe-side selection), and lepton reconstruction. To evaluate the impact of a systematic source, the R(K) ratio is remeasured after changing the central value for the source under study by ±1σ. The difference between the modified and nominal values of the single ratio is used as the systematic uncertainty.
+
+### 0.7.1 Systematic uncertainties in the muon channel single ratio
+
+The dominant systematic uncertainties in the single ratio B⁺ → K⁺ μ⁺ μ⁻/B⁺ → J/ψ(μ⁺ μ⁻)K⁺, in order of importance, are as follows:
+
+- Parameterization of the background function of the B⁺ → K⁺ μ⁺ μ⁻ fit:
+  This uncertainty is estimated by using a falling tail of a Gaussian function instead of an exponential function to describe the dominant combinatorial plus other \PBmeson decays background. The effect is 1.8%.
+- Operating below the trigger plateau: The uncertainty in the trigger turn-on effects was estimated by repeating the measurement after tightening the offline requirements. The corresponding uncertainty is 1.3%.
+- Uncertainty in the FONLL scale factors: Simulated events are reweighted in \ptand rapidity of the \PBcandidate according to the FONLL predictions. The corresponding uncertainty is 0.9%.
+- Parameterization of the background function in the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ CR fit: The uncertainty is estimated the same way as in the SR. The effect is 0.6%.
+- Description of the \JPsimeson radiative tail: Events in the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ channel are selected using a fixed q² window. A mismodeling of the tail can lead to an incorrect calculation of efficiency. This effect is estimated by repeating the measurement in a larger q² window, by relaxing the lower boundary from 2.9 to 2.8\GeV. The effect is 0.5%.
+- Pileup: The pileup profile is reweighted using a ±4.6% variation in the total inelastic pp cross section [[74](https://arxiv.org/html/2401.07090v2#bib.bib74)]. The corresponding uncertainty is 0.4%.
+- Parameterization of the signal shape in the low-q² B⁺ → K⁺ μ⁺ μ⁻ fit: The uncertainty due to the signal description is estimated by adding an extra Gaussian function to the signal template and repeating the fit. The corresponding systematic uncertainty is 0.3%.
+- Uncertainty in the trigger scale factors: The combined statistical and systematic uncertainty from the SF measurement is obtained using the tag-and-probe method. The effect is 0.2%.
+- Parameterization of the signal shape in the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ fit: This uncertainty is evaluated in the same way as in the low-q² bin. The corresponding uncertainty is 0.1%.
+- The nonresonant B⁺ → K⁺ μ⁺ μ⁻ contribution in the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ CR: The predicted B⁺ → K⁺ μ⁺ μ⁻ contribution in the \JPsiq² range using \PYTHIAis subtracted from the signal yield. The effect is 0.1%.
+
+Other uncertainty sources were also studied (e.g., several SFs related to the BDT), but found to have a negligible effect (&lt;0.01%) and are therefore omitted. The systematic sources are treated as uncorrelated, and the overall uncertainty in the low-q² bin is found to be 2.6%. The statistical uncertainty in the same bin is 7.5% and the uncertainty from the limited size of the simulation sample used for the Aε calculations is 1.7%. The uncertainties in the B⁺ → K⁺ μ⁺ μ⁻/B⁺ → J/ψ(μ⁺ μ⁻)K⁺ ratio measurement are summarized in Table [0.7.1](https://arxiv.org/html/2401.07090v2#Ch0.S7.SS1 "0.7.1 Systematic uncertainties in the muon channel single ratio ‣ 0.7 Systematic uncertainties ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). For the differential branching fraction measurement the same systematic sources are evaluated in each q² bin and the resulting uncertainties are shown in Fig. [.10.2](https://arxiv.org/html/2401.07090v2#A0.S10.F2 "10.2.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). In most q² bins, the data statistical uncertainty is dominant.
+
+
+| Source | Impact on the R(K) ratio [%] |
+| --- | --- |
+| Background description, low-q² bin | 1.8 |
+| Trigger turn-on | 1.3 |
+| Reweighting in \ptand rapidity | 0.9 |
+| Background description, \JPsiCR | 0.6 |
+| \JPsimeson radiative tail description | 0.5 |
+| Pileup | 0.4 |
+| Signal shape description | 0.3 |
+| Trigger efficiency | 0.2 |
+| \JPsiresonance shape description | 0.1 |
+| Nonresonant contribution to the \JPsiCR | 0.1 |
+| Total systematic uncertainty | 2.6 |
+| Statistical uncertainty in MC samples | 1.7 |
+| Statistical uncertainty in data | 7.5 |
+| Total uncertainty | 8.1 |
+
+
+### 0.7.2 Systematic uncertainties in the electron channel single ratio
+
+Since the yield of B⁺ → K⁺ e⁺ e⁻ events in the low-q² bin is small, the overall uncertainty is dominated by the statistical uncertainty. The sources of systematic uncertainties in the electron channel are generally different from those in the muon channel, due to different kinematics and reconstruction performance.
+
+The dominant uncertainties in the single ratio B⁺ → K⁺ e⁺ e⁻/B⁺ → J/ψ(e⁺ e⁻)K⁺, in order of importance, are as follows:
+
+- Parameterization of signal and background shapes: Both the signal and background shapes in the fits of the low-q² SR and \JPsiCR are modified and the difference is taken as an uncertainty. The modification is done by replacing the KDE-based templates with analytical functions similar to the ones used in the muon channel. The signal description in the low-q² bin was modified by adding an extra Gaussian function, and the exponential describing the combinatorial background was replaced by a second-order Chebyshev polynomial. The combined uncertainty in the fit parameterization because of the signal and background variations is about 5% each in the PF-PF and PF-LP categories.
+- Constraint on the B⁺ → J/ψ(e⁺ e⁻)K⁺ contribution: The normalization of the \JPsimeson leakage background in the B⁺ → K⁺ e⁺ e⁻ channel in the low-q² region is constrained to the expected yield from the fit in the B⁺ → J/ψ(e⁺ e⁻)K⁺ CR. The uncertainty is dominated by the statistical uncertainty in the yield of this background and is estimated using pseudo-experiments, while the contribution from the radiative tail mismodeling is negligible. The uncertainty amounts to 4 (9)% in the PF-PF (PF-LP) category.
+- The BDT efficiency stability: The BDT WP is chosen to maximize the expected significance of the B⁺ → K⁺ e⁺ e⁻ signal in the low-q² region. A variation of the WP corresponding to a variation of ± 10% in the expected significance is chosen to evaluate the stability. The corresponding systematic uncertainty is 2 (5)% for the PF-PF (PF-LP) category.
+- The BDT cross-validation: To allow for the entire data set to be used both in the BDT training and testing, an eight-fold cross validation is used, resulting in eight different BDTs. The spread in the efficiency of these BDTs is used as the uncertainty, amounting to 2 (3)% in the PF-PF (PF-LP) category.
+- Triggers in the \PBparking data set: In the electron channel all the \PBparking triggers are used for the measurement. The small kinematical correlation between the tag and probe sides could have an impact on the R(K) value. Due to a complicated mixture of L1 and HLT triggers, some of which are prescaled as a function of the instantaneous luminosity, the composition in terms of trigger paths is different in simulated samples than in data. To account for this, the trigger efficiency ratio between the low-q² SR and \JPsiCR is estimated for several individual trigger paths and the variation of this ratio is taken as a systematic uncertainty amounting to 1 (4)% for the PF-PF (PF-LP) category.
+- The BDT scale factor: This SF accounts for the differences in the BDT WP efficiency between data and simulation. The efficiency of the nominal WP with respect to a loose selection, which is nearly fully efficient for signal, is computed in the \JPsiCR, and transferred to the low-q² bin using simulation. The uncertainty from this source is 1 (2)% in the PF-PF (PF-LP) category.
+- Description of the \JPsimeson radiative tail: This uncertainty is estimated in the same way as in the muon channel, except that the enlargement of the q² window is bigger in the case of electrons to account for the larger radiative tail. The effect is 1% for both PF-PF and PF-LP categories.
+
+Other sources of uncertainty have an impact of less than 1% on the B⁺ → K⁺ e⁺ e⁻/B⁺ → J/ψ(e⁺ e⁻)K⁺ ratio. The reason the uncertainties in the BDT performance are much larger in the electron channel than in the muon one is the much tighter WP used, which results in effectively smaller training samples and higher sensitivity to data-to-simulation differences in the tails of the distributions of the various input variables. All sources of systematic uncertainties are treated as uncorrelated, which results in an overall systematic uncertainty in the B⁺ → K⁺ e⁺ e⁻/B⁺ → J/ψ(e⁺ e⁻)K⁺ single ratio of 7 and 13% for the PF-PF and PF-LP categories, respectively. The systematic uncertainties are small compared to the statistical ones which are 40 (200)% for the PF-PF (PF-LP) channel. Table [0.7.2](https://arxiv.org/html/2401.07090v2#Ch0.S7.SS2 "0.7.2 Systematic uncertainties in the electron channel single ratio ‣ 0.7 Systematic uncertainties ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") summarizes the uncertainties in the electron channel.
+
+
+| Source | Impact on the R(K) ratio [%] PF-PF | Impact on the R(K) ratio [%] PF-LP |
+| --- | --- | --- |
+| Signal and background description | 5 | 5 |
+| \JPsievent leakage to the low-q² bin | 4 | 9 |
+| BDT efficiency stability | 2 | 5 |
+| BDT cross validation | 2 | 3 |
+| Trigger efficiency | 1 | 4 |
+| BDT data/simulation difference | 1 | 2 |
+| \JPsimeson radiative tail description | 1 | 1 |
+| Total systematic uncertainty | 7 | 13 |
+| Statistical and total uncertainty | 40 | 200 |
+
+
+## 0.8 Results
+
+In this section, we report the following results:
+
+- measurement of the differential branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay in the full q² range, excluding the \JPsiand ψ(2S) resonances;
+- measurement of the integrated branching fractions of the B⁺ → K⁺ μ⁺ μ⁻ decay in the low-q² region and in the full q² range; and
+- measurement of R(K) in the low-q² region.
+
+To validate the analysis procedure we performed several cross-checks, the two most important ones being the measurement of the R_ψ(2S) and R_J/ψ ratios. The former is defined by Eq. ([3](https://arxiv.org/html/2401.07090v2#Ch0.E3 "In 2nd item ‣ 0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")), \ie, exchanging the B⁺ → K⁺ ℓ⁺ ℓ⁻ decay by the B⁺ →ψ(2S)(ℓ⁺ ℓ⁻)K⁺ one. The latter is the ratio of the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ and B⁺ → J/ψ(e⁺ e⁻)K⁺ branching fractions. Both these ratios are expected and measured [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)] to be flavor-universal (\ie, equal to unity), with high precision. An important added value of the R_J/ψ cross-check is that various efficiencies and corrections that cancel out in the R(K) double ratio, only partially cancel or do not cancel in the R_J/ψ single ratio. Therefore, this cross check also validates the systematic uncertainties that cancel in the R(K) ratio.
+
+The results of our measurement in the combination of the PF-PF and PF-LP categories are: R_ψ(2S)=0.966⁺⁰.⁰⁷¹₋₀.₀₆₆ and R_J/ψ=1.006⁺⁰.⁰²⁰₋₀.₀₁₉, where the uncertainties shown are statistical only. Both the R_ψ(2S) and R_J/ψ measurements are consistent with unity within one standard deviation, with a precision of a few percent. The systematic uncertainty due to the lack of cancellation of various efficiencies and from sources discussed in Section [0.7](https://arxiv.org/html/2401.07090v2#Ch0.S7 "0.7 Systematic uncertainties ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"") for both ratios is estimated to be around 7%. Consistent results are obtained in the PF-PF and PF-LP categories separately, albeit with larger statistical uncertainties.
+
+### 0.8.1 Measurement of the differential B (\PBp→ K⁺ μ⁺ μ⁻)
+
+To reduce the systematic uncertainty, the differential branching fraction in each q² bin is normalized to B(B⁺ → J/ψ(μ⁺ μ⁻)K⁺),
+
+
+$$
+\mathcal{B}(B^{+}\to K^{+}\mu^{+}\mu^{-})[q^{2}_{\text{min}},q^{2}_{\text{max}}]=\frac{N_{B^{+}\to K^{+}\mu^{+}\mu^{-}}[q^{2}_{\text{min}},q^{2}_{\text{max}}]}{N_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}[8.41,10.24]\mathrm{GeV}^{2}}\quad \times\frac{(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}[8.41,10.24]\mathrm{GeV}^{2}}{(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to K^{+}\mu^{+}\mu^{-}}[q^{2}_{\text{min}},q^{2}_{\text{max}}]}\mathcal{B}(B^{+}\to J/\psiK^{+})\mathcal{B}(J/\psi\to\mu^{+}\mu^{-}),
+$$
+
+(4)
+
+
+where N_B⁺ → K⁺ μ⁺ μ⁻ and N_B⁺ → J/ψ(μ⁺ μ⁻)K⁺ are the measured yields from the fit in the q² region indicated in the brackets and B(B⁺ → J/ψ(μ⁺ μ⁻)K⁺) is the world-average value of the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ branching fraction [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)]. The measured differential branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay is summarized in Table [0.8.1](https://arxiv.org/html/2401.07090v2#Ch0.S8.SS1 "0.8.1 Measurement of the differential ℬ (\PBp→\"ERROR \PKp\" 𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The correlation matrix between the extracted values of the differential branching fraction in different q² bins is shown in Fig. [.10.5](https://arxiv.org/html/2401.07090v2#A0.S10.F5 "10.5.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+Since there are various and somewhat different theoretical predictions for the SM value of $\ddinline{\mathcal{B}(B^{+}\to K^{+}\mu^{+}\mu^{-})}{q^{2}}$, we compare our measurement with the predictions from the hepfit [[75](https://arxiv.org/html/2401.07090v2#bib.bib75), [76](https://arxiv.org/html/2401.07090v2#bib.bib76), [27](https://arxiv.org/html/2401.07090v2#bib.bib27), [77](https://arxiv.org/html/2401.07090v2#bib.bib77)] v1.0, superiso [[78](https://arxiv.org/html/2401.07090v2#bib.bib78), [79](https://arxiv.org/html/2401.07090v2#bib.bib79)] v4.1, flavio [[80](https://arxiv.org/html/2401.07090v2#bib.bib80)] v2.5.5, and eos [[81](https://arxiv.org/html/2401.07090v2#bib.bib81), [82](https://arxiv.org/html/2401.07090v2#bib.bib82)] v1.0.8 packages. These models rely on different approaches in evaluating the effects of nonlocal form-factor contributions, which is reflected in a sizable difference between the uncertainties in their predictions. None of the calculations can reliably describe the regions between the \JPsiand ψ(2S) resonances; hence the predictions are not shown in this q² range. In addition, the hepfit package only gives predictions for q²&lt;8GeV². The comparison of our measurement with the prediction of these models is shown in Fig. [5](https://arxiv.org/html/2401.07090v2#Ch0.F5 "Figure 5 ‣ 0.8.1 Measurement of the differential ℬ (\PBp→\"ERROR \PKp\" 𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The measured differential branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay is generally lower than the theoretical predictions for q²&lt;17GeV², which is consistent with the results reported by LHCb [[23](https://arxiv.org/html/2401.07090v2#bib.bib23), [24](https://arxiv.org/html/2401.07090v2#bib.bib24)].
+
+
+| q² range | q² range | Signal yield | Branching fraction |
+| --- | --- | --- | --- |
+| [GeV ns²] | [GeV ns²] |  | [10⁻⁸] |
+| 0.1– | 0.98 | 260± 20 | 2.91± 0.24 |
+| 1.1– | 2.0 | 197± 19 | 1.93± 0.20 |
+| 2.0– | 3.0 | 306± 23 | 3.06± 0.25 |
+| 3.0– | 4.0 | 260± 21 | 2.54± 0.23 |
+| 4.0– | 5.0 | 251± 23 | 2.47± 0.24 |
+| 5.0– | 6.0 | 264± 27 | 2.53± 0.27 |
+| 6.0– | 7.0 | 267± 21 | 2.50± 0.23 |
+| 7.0– | 8.0 | 256± 23 | 2.34± 0.25 |
+| 11.0– | 11.8 | 207± 19 | 1.62± 0.18 |
+| 11.8– | 12.5 | 172± 16 | 1.26± 0.14 |
+| 14.82– | 16.0 | 272± 20 | 1.83± 0.17 |
+| 16.0– | 17.0 | 246± 17 | 1.57± 0.15 |
+| 17.0– | 18.0 | 317± 19 | 2.11± 0.16 |
+| 18.0– | 19.24 | 242± 19 | 1.74± 0.15 |
+| 19.24– | 22.9 | 158± 19 | 2.02± 0.30 |
+
+
+![Figure 5](assets/69_2401.07090/x14.png)
+
+
+Figure 5: Comparison of the measured differential B⁺ → K⁺ μ⁺ μ⁻ branching fraction with the theoretical predictions obtained using hepfit, superIso, flavio, and eos packages. The hepfit predictions are available only for q²&lt;8GeV².
+
+### 0.8.2 Measurement of the integrated B (\PBp→ K⁺μ⁺ μ⁻)
+
+The low-q² region is especially interesting because it is not affected by higher-mass resonances and their interference effects. Consequently, the branching fraction of the B⁺ → K⁺ μ⁺ μ⁻ decay in this q² region can be measured with relatively little theoretical dependence, using Eq. ([4](https://arxiv.org/html/2401.07090v2#Ch0.E4 "In 0.8.1 Measurement of the differential ℬ (\PBp→\"ERROR \PKp\" 𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")) over the [1.1,6.0]GeV² q² range. In this range, the acceptance times efficiency is essentially independent of the q² value, as shown in Fig. [.10.1](https://arxiv.org/html/2401.07090v2#A0.S10.F1 "10.1.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). Therefore, any dependence on theory can only arise from residual differences in the kinematic distributions of the final-state particles between theory and data. Since the acceptance times efficiency is evaluated using events generated with the \EVTGENB⁺ → K⁺ μ⁺ μ⁻ model (discussed in Section [0.4.2](https://arxiv.org/html/2401.07090v2#Ch0.S4.SS2 "0.4.2 Event simulation ‣ 0.4 Data and simulated samples ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")), which has been tuned using e pe m experimental data, as well as lattice calculations, any such residual differences are expected to be minimal. The resulting measurement is
+
+
+$$
+\mathcal{B}(B^{+}\to K^{+}\mu^{+}\mu^{-})[1.1,6.0]\mathrm{GeV}^{2}\quad =(12.42\pm 0.54\stat\pm 0.11\,\text{(MC~stat)}\pm 0.40\syst)\times 10^{-8}=(12.42\pm 0.68)\times 10^{-8}.
+$$
+
+(5)
+
+
+This result is consistent with the present world-average value of (12.6± 1.2)× 10⁻⁸ [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)] in a very similar range, 1.0&lt;q²&lt;6.0GeV², and has a 40% smaller uncertainty. It is also consistent with and has a similar uncertainty as the LHCb measurement [[24](https://arxiv.org/html/2401.07090v2#bib.bib24)] in the 1.1&lt;q²&lt;6.0GeV² range, (11.86± 0.68)× 10⁻⁸, which presently dominates the world-average value. (The larger uncertainty in the world-average value is due to a scale factor of 1.9 introduced to address the tension between the individual results.) The comparison between our measurement and the theoretical predictions described above is shown in Table [0.8.2](https://arxiv.org/html/2401.07090v2#Ch0.S8.SS2 "0.8.2 Measurement of the integrated ℬ (\PBp→\"ERROR \PKp\"𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). All of the theoretical estimates are higher than our measurement in the low-q² region.
+
+In order to determine the integrated B(B⁺ → K⁺ μ⁺ μ⁻), the result of Eq. ([5](https://arxiv.org/html/2401.07090v2#Ch0.E5 "In 0.8.2 Measurement of the integrated ℬ (\PBp→\"ERROR \PKp\"𝝁⁺⁢𝝁⁻) ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")) must be divided by the fraction of events in the low-q² bin. This fraction cannot be taken directly from data because of the interference effects and resonant contributions. Two theoretical models are used to obtain the differential branching fraction distribution in the full q² range, based on the flavio and superiso packages. The resulting B(B⁺ → K⁺ μ⁺ μ⁻) integrated branching fractions are ${}43.5\pm 1.9\stat\pm 0.4\,\text{(MC~stat)}\pm 1.4\syst=43.5\pm 2.4$ (flavio) and ${}43.9\pm 1.9\stat\pm 0.4\,\text{(MC~stat)}\pm 1.4\syst=43.9\pm 2.4$ (superiso), where the theoretical model uncertainty is not included. Both results are in good agreement with the world-average value of (45.3± 3.5)× 10⁻⁸ [[4](https://arxiv.org/html/2401.07090v2#bib.bib4)], as well as with the LHCb measurement of (43.7± 2.7)× 10⁻⁸ that explicitly subtracts various resonant contributions [[83](https://arxiv.org/html/2401.07090v2#bib.bib83)]. For the calculation of the integrated branching fraction B(B⁺ → K⁺ μ⁺ μ⁻), only flavio and superiso are used because eos and hepfit do not provide predictions for the entire q² range.
+
+
+| Source | B(B⁺ → K⁺ μ⁺ μ⁻)[1.1,6.0]GeV² |
+| --- | --- |
+|  | [10⁻⁸] |
+| Measurement | 12.42± 0.68 |
+| eos | 18.9± 1.3 |
+| flavio | 17.1± 2.7 |
+| superiso | 16.5± 3.4 |
+| hepfit | 19.8± 7.3 |
+
+
+### 0.8.3 Measurement of R(K)
+
+For the R(K) measurement, both the B⁺ → K⁺ μ⁺ μ⁻ and B⁺ → K⁺ e⁺ e⁻ channels are used in the low-q² region, along with the B⁺ → J/ψ(μ⁺ μ⁻)K⁺ and B⁺ → J/ψ(e⁺ e⁻)K⁺ CRs, separately in the PF-PF and PF-LP electron channel categories and in their combination,. The details are given in Appendix [.10.2](https://arxiv.org/html/2401.07090v2#A0.S10.SS2 ".10.2 𝑅⁢(\"ERROR \PK\") measurement formalism ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The systematic uncertainties are incorporated into the likelihood function assuming Gaussian distributions. The correlation of a few minor uncertainties between the two channels were found to have a negligible effect on the results. A profile likelihood is used to obtain the confidence interval of the parameter of interest, R(K)⁻¹.
+
+The values of R(K)⁻¹ extracted in the PF-PF and PF-LP categories are 1.40⁺⁰.⁶³₋₀.₅₆ and 0.50⁺¹.⁰⁶₋₀.₈₈, respectively, where the uncertainties are statistical only. These values are consistent with each other and with unity. As expected from the corresponding signal yields, the PF-PF result is much more precise. The maximum likelihood fit for the combination of the PF-PF and PF-LP categories gives R(K)⁻¹=1.28⁺⁰.⁵³₋₀.₄₇, where the uncertainties are statistical only. The profile log likelihood of the combined fit, ln(L/Lₘᵢₙ), as a function of R(K)⁻¹ is shown in Fig. [6](https://arxiv.org/html/2401.07090v2#Ch0.F6 "Figure 6 ‣ 0.8.3 Measurement of 𝑅⁢(\"ERROR \PK\") ‣ 0.8 Results ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""). The measurement of R(K) and its 68% confidence interval can be obtained from those for R(K)⁻¹,
+
+
+$$
+R(K)=0.78^{+0.46}_{-0.23}\stat^{+0.09}_{-0.05}\syst=0.78^{+0.47}_{-0.23},
+$$
+
+(6)
+
+
+which is within one standard deviation from the SM prediction of approximately unity. A summary of the available R(K) measurements is shown in Fig. [.10.6](https://arxiv.org/html/2401.07090v2#A0.S10.F6 "10.6.Figure ‣ .10.1 Additional figures ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+![Figure 6](assets/69_2401.07090/x15.png)
+
+
+Figure 6: Log likelihood function from the fit profiled as a function of R(K)⁻¹. The dark and light grey area indicates the ± 1 and ± 2 σ bands respectively.
+
+## 0.9 Summary
+
+We have reported the first test of lepton flavor universality with the CMS experiment at the LHC in B^± → K^± μ⁺ μ⁻ and B^± → K^± e⁺ e⁻ decays, as well as a measurement of differential and integrated branching fractions of the nonresonant B^± → K^± μ⁺ μ⁻ decay. The analysis has been made possible by a dedicated data set of proton-proton collisions at √(s)=13TeV recorded in 2018, using a special high-rate data stream designed for collecting about 10 billion unbiased \PQbhadron decays. The ratio of the branching fractions B(B^± → K^± μ⁺ μ⁻) to B(B^± → K^± e⁺ e⁻) has been is determined from the measured double ratio R(K) of these decays to the respective branching fractions of the $B^{\pm}\to J/\psiK^{\pm}$ (J/ψ→μ⁺ μ⁻) and (J/ψ→ e⁺ e⁻) decays, which allow for significant cancellation of systematic uncertainties. The ratio R(K) has been measured in the range 1.1&lt;q²&lt;6.0GeV², where q is the invariant mass of the lepton pair, and was found to be R(K)=0.78⁺⁰.⁴⁷₋₀.₂₃, in agreement with the standard model expectation of ≈1. This measurement is limited by the statistical precision of the electron channel. The integrated branching fraction in the same q² range, B(B^± → K^± μ⁺ μ⁻)=(12.42± 0.68)× 10⁻⁸, is consistent with and has a comparable precision to the present world average. This work has demonstrated the flexibility of the CMS trigger and data acquisition system and has paved the way to many other studies of a large unbiased sample of \PQbhadron decays collected by CMS in 2018.
+
+###### Acknowledgements.
+
+We congratulate our colleagues in the CERN accelerator departments for the excellent performance of the LHC and thank the technical and administrative staffs at CERN and at other CMS institutes for their contributions to the success of the CMS effort. In addition, we gratefully acknowledge the computing centers and personnel of the Worldwide LHC Computing Grid and other centers for delivering so effectively the computing infrastructure essential to our analyses. Finally, we acknowledge the enduring support for the construction and operation of the LHC, the CMS detector, and the supporting computing infrastructure provided by the following funding agencies: SC (Armenia), BMBWF and FWF (Austria); FNRS and FWO (Belgium); CNPq, CAPES, FAPERJ, FAPERGS, and FAPESP (Brazil); MES and BNSF (Bulgaria); CERN; CAS, MoST, and NSFC (China); MINCIENCIAS (Colombia); MSES and CSF (Croatia); RIF (Cyprus); SENESCYT (Ecuador); MoER, ERC PUT and ERDF (Estonia); Academy of Finland, MEC, and HIP (Finland); CEA and CNRS/IN2P3 (France); SRNSF (Georgia); BMBF, DFG, and HGF (Germany); GSRI (Greece); NKFIH (Hungary); DAE and DST (India); IPM (Iran); SFI (Ireland); INFN (Italy); MSIP and NRF (Republic of Korea); MES (Latvia); LAS (Lithuania); MOE and UM (Malaysia); BUAP, CINVESTAV, CONACYT, LNS, SEP, and UASLP-FAI (Mexico); MOS (Montenegro); MBIE (New Zealand); PAEC (Pakistan); MES and NSC (Poland); FCT (Portugal); MESTD (Serbia); MCIN/AEI and PCTI (Spain); MOSTR (Sri Lanka); Swiss Funding Agencies (Switzerland); MST (Taipei); MHESI and NSTDA (Thailand); TUBITAK and TENMAK (Turkey); NASU (Ukraine); STFC (United Kingdom); DOE and NSF (USA).
+Individuals have received support from the Marie-Curie program and the European Research Council and Horizon 2020 Grant, contract Nos. 675440, 724704, 752730, 758316, 765710, 824093, and COST Action CA16108 (European Union); the Leventis Foundation; the Alfred P. Sloan Foundation; the Alexander von Humboldt Foundation; the Science Committee, project no. 22rl-037 (Armenia); the Belgian Federal Science Policy Office; the Fonds pour la Formation à la Recherche dans l’Industrie et dans l’Agriculture (FRIA-Belgium); the Agentschap voor Innovatie door Wetenschap en Technologie (IWT-Belgium); the F.R.S.-FNRS and FWO (Belgium) under the “Excellence of Science – EOS” – be.h project n. 30820817; the Beijing Municipal Science &amp; Technology Commission, No. Z191100007219010 and Fundamental Research Funds for the Central Universities (China); the Ministry of Education, Youth and Sports (MEYS) of the Czech Republic; the Shota Rustaveli National Science Foundation, grant FR-22-985 (Georgia); the Deutsche Forschungsgemeinschaft (DFG), under Germany’s Excellence Strategy – EXC 2121 “Quantum Universe” – 390833306, and under project number 400140256 - GRK2497; the Hellenic Foundation for Research and Innovation (HFRI), Project Number 2288 (Greece); the Hungarian Academy of Sciences, the New National Excellence Program - ÚNKP, the NKFIH research grants K 124845, K 124850, K 128713, K 128786, K 129058, K 131991, K 133046, K 138136, K 143460, K 143477, 2020-2.2.1-ED-2021-00181, and TKP2021-NKTA-64 (Hungary); the Council of Science and Industrial Research, India; ICSC – National Research Center for High Performance Computing, Big Data and Quantum Computing, funded by the NextGenerationEU program (Italy); the Latvian Council of Science; the Ministry of Education and Science, project no. 2022/WK/14, and the National Science Center, contracts Opus 2021/41/B/ST2/01369 and 2021/43/B/ST2/01552 (Poland); the Fundação para a Ciência e a Tecnologia, grant CEECIND/01334/2018 (Portugal); the National Priorities Research Program by Qatar National Research Fund; MCIN/AEI/10.13039/501100011033, ERDF “a way of making Europe”, and the Programa Estatal de Fomento de la Investigación Científica y Técnica de Excelencia María de Maeztu, grant MDM-2017-0765 and Programa Severo Ochoa del Principado de Asturias (Spain); the Chulalongkorn Academic into Its 2nd Century Project Advancement Project, and the National Science, Research and Innovation Fund via the Program Management Unit for Human Resources &amp; Institutional Development, Research and Innovation, grant B37G660013 (Thailand); the Kavli Foundation; the Nvidia Corporation; the SuperMicro Corporation; the Welch Foundation, contract C-1845; and the Weston Havens Foundation (USA)
+
+## References
+
+- [1]
+
+  S. L. Glashow, “Partial symmetries of weak interactions”,
+   Nucl. Phys.  22 (1961) 579,
+  [10.1016/0029-5582(61)90469-2](http://dx.doi.org/10.1016/0029-5582(61)90469-2).
+- [2]
+
+  S. Weinberg, “A model of leptons”,  Phys. Rev.
+  Lett.  19 (1967) 1264,
+  [10.1103/PhysRevLett.19.1264](http://dx.doi.org/10.1103/PhysRevLett.19.1264).
+- [3]
+
+  A. Salam, “Weak and electromagnetic interactions”,
+  N. Svartholm (Ed.), Proc. 8th Nobel Symp., Almqvist and Wiksell, Stockholm (1968) 367.
+- [4]
+
+  Particle Data Group, “Review of particle physics”,
+   PTEP  2022 (2022) 083C01,
+  [10.1093/ptep/ptac097](http://dx.doi.org/10.1093/ptep/ptac097).
+- [5]
+
+  ALEPH, DELPHI, L3, OPAL, LEP Electroweak Collaboration,
+  “Electroweak measurements in electron-positron collisions at W-boson-pair
+  energies at LEP”,  Phys. Rept.  532 (2013) 119,
+  [10.1016/j.physrep.2013.07.004](http://dx.doi.org/10.1016/j.physrep.2013.07.004),
+  [arXiv:1302.3415](http://www.arXiv.org/abs/1302.3415).
+- [6]
+
+  ATLAS Collaboration, “Test of the universality of τ and
+  μ lepton couplings in W-boson decays with the ATLAS detector”,
+   Nature Phys.  17 (2021) 813,
+  [10.1038/s41567-021-01236-w](http://dx.doi.org/10.1038/s41567-021-01236-w),
+  [arXiv:2007.14040](http://www.arXiv.org/abs/2007.14040).
+- [7]
+
+  CMS Collaboration, “Precision measurement of the \PW boson
+  decay branching fractions in proton-proton collisions at √(s) = 13
+  TeV”,  Phys. Rev. D  105 (2022) 072008,
+  [10.1103/PhysRevD.105.072008](http://dx.doi.org/10.1103/PhysRevD.105.072008),
+  [arXiv:2201.07861](http://www.arXiv.org/abs/2201.07861).
+- [8]
+
+  D. London and J. Matias, “B flavour anomalies: 2021
+  theoretical status report”,  Ann. Rev. Nucl. Part. Sci.
+  72 (2022) 37,
+  [10.1146/annurev-nucl-102020-090209](http://dx.doi.org/10.1146/annurev-nucl-102020-090209),
+  [arXiv:2110.13270](http://www.arXiv.org/abs/2110.13270).
+- [9]
+
+  LHCb Collaboration, “Test of lepton universality in
+  beauty-quark decays”,  Nature Phys.  18 (2022) 277,
+  [10.1038/s41567-021-01478-8](http://dx.doi.org/10.1038/s41567-021-01478-8),
+  [arXiv:2103.11769](http://www.arXiv.org/abs/2103.11769).
+- [10]
+
+  CLEO Collaboration, “First observation of $\Upsilon$(3S)
+  →τ⁺ τ⁻ and tests of lepton universality in $\Upsilon$
+  decays”,  Phys. Rev. Lett.  98 (2007) 052002,
+  [10.1103/PhysRevLett.98.052002](http://dx.doi.org/10.1103/PhysRevLett.98.052002),
+  [arXiv:hep-ex/0607019](http://www.arXiv.org/abs/hep-ex/0607019).
+- [11]
+
+  BaBar Collaboration, “Test of lepton universality in
+  $\Upsilon$(1S) decays at BaBar”,  Phys. Rev. Lett.
+  104 (2010) 191801,
+  [10.1103/PhysRevLett.104.191801](http://dx.doi.org/10.1103/PhysRevLett.104.191801),
+  [arXiv:1002.4358](http://www.arXiv.org/abs/1002.4358).
+- [12]
+
+  BaBar Collaboration, “Measurement of branching fractions and
+  rate asymmetries in the rare decays B→ K⁽∗) ℓ⁺ ℓ⁻”,
+   Phys. Rev. D  86 (2012) 032012,
+  [10.1103/PhysRevD.86.032012](http://dx.doi.org/10.1103/PhysRevD.86.032012),
+  [arXiv:1204.3933](http://www.arXiv.org/abs/1204.3933).
+- [13]
+
+  BESIII Collaboration, “Study of the $\PDz\to K^{-}\mu^{+}\nu_{\mu}$ dynamics and test of lepton flavor universality with
+  K⁻ ℓ⁺ ν_ℓ decays”,  Phys. Rev. Lett.  122 (2019) 011804,
+  [10.1103/PhysRevLett.122.011804](http://dx.doi.org/10.1103/PhysRevLett.122.011804),
+  [arXiv:1810.03127](http://www.arXiv.org/abs/1810.03127).
+- [14]
+
+  Belle Collaboration, “Test of lepton-flavor universality in
+  B→ K∗ ℓ⁺ ℓ⁻ decays at Belle”,  Phys. Rev.
+  Lett.  126 (2021) 161801,
+  [10.1103/PhysRevLett.126.161801](http://dx.doi.org/10.1103/PhysRevLett.126.161801),
+  [arXiv:1904.02440](http://www.arXiv.org/abs/1904.02440).
+- [15]
+
+  Belle Collaboration, “Test of lepton flavor universality and
+  search for lepton flavor violation in B→ Kℓℓ decays”,
+   JHEP  03 (2021) 105,
+  [10.1007/JHEP03(2021)105](http://dx.doi.org/10.1007/JHEP03(2021)105),
+  [arXiv:1908.01848](http://www.arXiv.org/abs/1908.01848).
+- [16]
+
+  Belle Collaboration, “First test of lepton flavor
+  universality in the charmed baryon decays $\PGOzc\to\PGOm\ell^{+}\nu_{\ell}$
+  using data of the Belle experiment”,  Phys. Rev. D  105 (2022) L091101,
+  [10.1103/PhysRevD.105.L091101](http://dx.doi.org/10.1103/PhysRevD.105.L091101),
+  [arXiv:2112.10367](http://www.arXiv.org/abs/2112.10367).
+- [17]
+
+  BESIII Collaboration, “Study of $\PGLpc\to\Lambda\mu^{+}\nu_{\mu}$ and test of lepton flavor universality with $\PGLpc\to\Lambda\ell^{+}\nu_{\ell}$ decays”, 2023.
+  [arXiv:2306.02624](http://www.arXiv.org/abs/2306.02624).
+- [18]
+
+  BESIII Collaboration, “Test of lepton universality and
+  measurement of the form factors of $\PDz\to K^{\ast }(892)^{-}\mu^{+}\nu_{\mu}$”,
+  2024. [arXiv:2403.10877](http://www.arXiv.org/abs/2403.10877).
+- [19]
+
+  LHCb Collaboration, “Test of lepton universality using
+  B⁺ → K⁺ ℓ⁺ ℓ⁻ decays”,  Phys. Rev. Lett.
+  113 (2014) 151601,
+  [10.1103/PhysRevLett.113.151601](http://dx.doi.org/10.1103/PhysRevLett.113.151601),
+  [arXiv:1406.6482](http://www.arXiv.org/abs/1406.6482).
+- [20]
+
+  LHCb Collaboration, “Search for lepton-universality
+  violation in B⁺ → K⁺ ℓ⁺ ℓ⁻ decays”,  Phys. Rev. Lett.
+   122 (2019) 191801,
+  [10.1103/PhysRevLett.122.191801](http://dx.doi.org/10.1103/PhysRevLett.122.191801),
+  [arXiv:1903.09252](http://www.arXiv.org/abs/1903.09252).
+- [21]
+
+  LHCb Collaboration, “Test of lepton universality with
+  B⁰ → K∗ 0 ℓ⁺ ℓ⁻ decays”,  JHEP  08 (2017) 055,
+  [10.1007/JHEP08(2017)055](http://dx.doi.org/10.1007/JHEP08(2017)055),
+  [arXiv:1705.05802](http://www.arXiv.org/abs/1705.05802).
+- [22]
+
+  LHCb Collaboration, “Tests of lepton universality using
+  B⁰ → K⁰_S ℓ⁺ ℓ⁻ and B⁺ → K∗ + ℓ⁺ ℓ⁻ decays”,
+   Phys. Rev. Lett.  128 (2022) 191802,
+  [10.1103/PhysRevLett.128.191802](http://dx.doi.org/10.1103/PhysRevLett.128.191802),
+  [arXiv:2110.09501](http://www.arXiv.org/abs/2110.09501).
+- [23]
+
+  LHCb Collaboration, “Measurement of the isospin asymmetry in
+  B→ K⁽∗) μ⁺ μ⁻ decays”,  JHEP  07 (2012)
+  133,
+  [10.1007/JHEP07(2012)133](http://dx.doi.org/10.1007/JHEP07(2012)133),
+  [arXiv:1205.3422](http://www.arXiv.org/abs/1205.3422).
+- [24]
+
+  LHCb Collaboration, “Differential branching fractions and
+  isospin asymmetries of B→ K⁽∗) μ⁺ μ⁻ decays”,
+  JHEP  06 (2014) 133,
+  [10.1007/JHEP06(2014)133](http://dx.doi.org/10.1007/JHEP06(2014)133),
+  [arXiv:1403.8044](http://www.arXiv.org/abs/1403.8044).
+- [25]
+
+  LHCb Collaboration, “Measurements of the S-wave fraction
+  in B⁰ → K⁺ π⁻ μ⁺ μ⁻ decays and the B⁰ → K∗(892)⁰ μ⁺ μ⁻ differential branching fraction”,  JHEP
+   11 (2016) 047,
+  [10.1007/JHEP11(2016)047](http://dx.doi.org/10.1007/JHEP11(2016)047),
+  [arXiv:1606.04731](http://www.arXiv.org/abs/1606.04731).
+  [Erratum: [10.1007/JHEP04(2017)142](https://arxiv.org/doi.org/10.1007/JHEP04(2017)142)].
+- [26]
+
+  LHCb Collaboration, “Branching fraction measurements of the
+  rare B⁰ₛ →ϕμ⁺ μ⁻ and B⁰ₛ → f₂′(1525)μ⁺ μ⁻
+  decays”,  Phys. Rev. Lett.  127 (2021) 151801,
+  [10.1103/PhysRevLett.127.151801](http://dx.doi.org/10.1103/PhysRevLett.127.151801),
+  [arXiv:2105.14007](http://www.arXiv.org/abs/2105.14007).
+- [27]
+
+  M. Ciuchini et al., “Charming penguins and lepton
+  universality violation in b→ sℓ⁺ ℓ⁻ decays”,  Eur.
+  Phys. J. C  83 (2023) 64,
+  [10.1140/epjc/s10052-023-11191-w](http://dx.doi.org/10.1140/epjc/s10052-023-11191-w),
+  [arXiv:2110.10126](http://www.arXiv.org/abs/2110.10126).
+- [28]
+
+  N. Gubernari, M. Reboud, D. van Dyk, and J. Virto, “Dispersive
+  analysis of B→ K⁽∗) and Bₛ →ϕ form factors”, 2023.
+  [arXiv:2305.06301](http://www.arXiv.org/abs/2305.06301).
+- [29]
+
+  N. Gubernari, “Theoretical predictions for $\PQb\to\PQs\mu^{+}\mu^{-}$ decays”, in  58th Rencontres de Moriond on
+  Cosmology.
+  2024.
+  [arXiv:2404.10043](http://www.arXiv.org/abs/2404.10043).
+- [30]
+
+  LHCb Collaboration, “Test of lepton universality in b→ sℓ⁺ ℓ⁻ decays”,  Phys. Rev. Lett.  131 (2023)
+  051803,
+  [10.1103/PhysRevLett.131.051803](http://dx.doi.org/10.1103/PhysRevLett.131.051803),
+  [arXiv:2212.09152](http://www.arXiv.org/abs/2212.09152).
+- [31]
+
+  LHCb Collaboration, “Measurement of lepton universality
+  parameters in B⁺ → K⁺ ℓ⁺ ℓ⁻ and B⁰ → K∗ 0 ℓ⁺ ℓ⁻
+  decays”,  Phys. Rev. D  108 (2023) 032002,
+  [10.1103/PhysRevD.108.032002](http://dx.doi.org/10.1103/PhysRevD.108.032002),
+  [arXiv:2212.09153](http://www.arXiv.org/abs/2212.09153).
+- [32]
+
+  S. Patnaik, L. Nayak, and R. Singh, “Assessing lepton flavor
+  universality violations in semileptonic decays”, 2023.
+  [arXiv:2308.05677](http://www.arXiv.org/abs/2308.05677).
+- [33]
+
+  HEPData record for this analysis, 2024.
+  [10.17182/hepdata.146018](http://dx.doi.org/10.17182/hepdata.146018).
+- [34]
+
+  G. Hiller and F. Kruger, “More model-independent analysis of
+  b→ s processes”,  Phys. Rev. D  69 (2004) 074020,
+  [10.1103/PhysRevD.69.074020](http://dx.doi.org/10.1103/PhysRevD.69.074020),
+  [arXiv:hep-ph/0310219](http://www.arXiv.org/abs/hep-ph/0310219).
+- [35]
+
+  M. Bordone, G. Isidori, and A. Pattori, “On the Standard
+  Model predictions for R_K and R_K∗”,  Eur. Phys. J. C
+   76 (2016) 440,
+  [10.1140/epjc/s10052-016-4274-7](http://dx.doi.org/10.1140/epjc/s10052-016-4274-7),
+  [arXiv:1605.07633](http://www.arXiv.org/abs/1605.07633).
+- [36]
+
+  G. Isidori, S. Nabeebaccus, and R. Zwicky, “QED corrections
+  in $\overline{B}\to\overline{K}\mathrm{\ell}^{+}\mathrm{\ell}^{-}$ at
+  the double-differential level”,  JHEP  12 (2020) 104,
+  [10.1007/JHEP12(2020)104](http://dx.doi.org/10.1007/JHEP12(2020)104),
+  [arXiv:2009.00929](http://www.arXiv.org/abs/2009.00929).
+- [37]
+
+  G. Isidori, D. Lancierini, S. Nabeebaccus, and R. Zwicky,
+  “QED in $\overline{B}\to\overline{K}\ell^{+}\ell^{-}$ LFU ratios: theory
+  versus experiment, a Monte Carlo study”,  JHEP  10 (2022) 146,
+  [10.1007/JHEP10(2022)146](http://dx.doi.org/10.1007/JHEP10(2022)146),
+  [arXiv:2205.08635](http://www.arXiv.org/abs/2205.08635).
+- [38]
+
+  A. Roodman, “Blind analysis in particle physics”, 2003.
+  [arXiv:physics/0312102](http://www.arXiv.org/abs/physics/0312102).
+- [39]
+
+  CMS Collaboration, “Strategies and performance of the CMS
+  silicon tracker alignment during LHC Run 2”,  Nucl. Instrum.
+  Meth. A  1037 (2022) 166795,
+  [10.1016/j.nima.2022.166795](http://dx.doi.org/10.1016/j.nima.2022.166795),
+  [arXiv:2111.08757](http://www.arXiv.org/abs/2111.08757).
+- [40]
+
+  CMS Tracker Group Collaboration, “The CMS Phase-1 pixel
+  detector upgrade”,  JINST  16 (2021) P02027,
+  [10.1088/1748-0221/16/02/P02027](http://dx.doi.org/10.1088/1748-0221/16/02/P02027),
+  [arXiv:2012.14304](http://www.arXiv.org/abs/2012.14304).
+- [41]
+
+  [CMS Collaboration, “Track impact
+  parameter resolution for the full pseudo rapidity coverage in the 2017
+  dataset with the CMS Phase-1 pixel detector”,](https://cds.cern.ch/record/2743740) CMS Detector Performance
+  Summary CMS-DP-2020-049, 2020.
+- [42]
+
+  CMS Collaboration, “Performance of the CMS muon detector
+  and muon reconstruction with proton-proton collisions at
+  √(s)=13TeV”,  JINST  13 (2018) P06015,
+  [10.1088/1748-0221/13/06/P06015](http://dx.doi.org/10.1088/1748-0221/13/06/P06015),
+  [arXiv:1804.04528](http://www.arXiv.org/abs/1804.04528).
+- [43]
+
+  CMS Collaboration, “Electron and photon reconstruction and
+  identification with the CMS experiment at the CERN LHC”,
+  JINST  16 (2021) P05014,
+  [10.1088/1748-0221/16/05/P05014](http://dx.doi.org/10.1088/1748-0221/16/05/P05014),
+  [arXiv:2012.06888](http://www.arXiv.org/abs/2012.06888).
+- [44]
+
+  CMS Collaboration, “Enriching the physics program of the
+  CMS experiment via data scouting and data parking”, 2024.
+  [arXiv:2403.16134](http://www.arXiv.org/abs/2403.16134).
+- [45]
+
+  [CMS Collaboration, “ECAL 2016
+  refined calibration and Run 2 summary plots”,](https://cds.cern.ch/record/2717925) CMS Detector Performance
+  Summary CMS-DP-2020-021, 2020.
+- [46]
+
+  CMS Collaboration, “Performance of the CMS Level-1 trigger
+  in proton-proton collisions at √(s)=13 TeV”,  JINST
+   15 (2020) P10017,
+  [10.1088/1748-0221/15/10/P10017](http://dx.doi.org/10.1088/1748-0221/15/10/P10017),
+  [arXiv:2006.10165](http://www.arXiv.org/abs/2006.10165).
+- [47]
+
+  CMS Collaboration, “The CMS trigger system”,
+  JINST  12 (2017) P01020,
+  [10.1088/1748-0221/12/01/P01020](http://dx.doi.org/10.1088/1748-0221/12/01/P01020),
+  [arXiv:1609.02366](http://www.arXiv.org/abs/1609.02366).
+- [48]
+
+  CMS Collaboration, “The CMS experiment at the CERN
+  LHC”,  JINST  3 (2008) S08004,
+  [10.1088/1748-0221/3/08/S08004](http://dx.doi.org/10.1088/1748-0221/3/08/S08004).
+- [49]
+
+  CMS Collaboration, “Description and performance of track and
+  primary-vertex reconstruction with the CMS tracker”,  JINST
+   9 (2014) P10009,
+  [10.1088/1748-0221/9/10/P10009](http://dx.doi.org/10.1088/1748-0221/9/10/P10009),
+  [arXiv:1405.6569](http://www.arXiv.org/abs/1405.6569).
+- [50]
+
+  [CMS Collaboration, “CMS
+  luminosity measurements for the 2018 data-taking period at √(s)=13TeV”,](https://cds.cern.ch/record/2676164) CMS Physics Analysis Summary CMS-PAS-LUM-18-001, 2018.
+- [51]
+
+  T. Sjöstrand et al., “An introduction to PYTHIA
+  8.2”,  Comput. Phys. Commun.  191 (2015) 159,
+  [10.1016/j.cpc.2015.01.024](http://dx.doi.org/10.1016/j.cpc.2015.01.024),
+  [arXiv:1410.3012](http://www.arXiv.org/abs/1410.3012).
+- [52]
+
+  D. J. Lange, “The EvtGen particle decay simulation
+  package”,  Nucl. Instrum. Meth. A  462 (2001) 152,
+  [10.1016/S0168-9002(01)00089-4](http://dx.doi.org/10.1016/S0168-9002(01)00089-4).
+- [53]
+
+  CMS Collaboration, “Extraction and validation of a new set
+  of CMS PYTHIA8 tunes from underlying-event measurements”,  Eur.
+  Phys. J. C  80 (2020) 4,
+  [10.1140/epjc/s10052-019-7499-4](http://dx.doi.org/10.1140/epjc/s10052-019-7499-4),
+  [arXiv:1903.12179](http://www.arXiv.org/abs/1903.12179).
+- [54]
+
+  NNPDF Collaboration, “Parton distributions from
+  high-precision collider data”,  Eur. Phys. J. C  77 (2017) 663,
+  [10.1140/epjc/s10052-017-5199-5](http://dx.doi.org/10.1140/epjc/s10052-017-5199-5),
+  [arXiv:1706.00428](http://www.arXiv.org/abs/1706.00428).
+- [55]
+
+  E. Barberio and Z. Wa̧s, “PHOTOS: a universal Monte
+  Carlo for QED radiative corrections. Version 2.0”,  Comput.
+  Phys. Commun.  79 (1994) 291,
+  [10.1016/0010-4655(94)90074-4](http://dx.doi.org/10.1016/0010-4655(94)90074-4).
+- [56]
+
+  P. Ball and R. Zwicky, “B_[d,s] →ρ,ω,K∗,ϕ decay form-factors from light-cone sum rules revisited”,
+  Phys. Rev. D  71 (2005) 014029,
+  [10.1103/PhysRevD.71.014029](http://dx.doi.org/10.1103/PhysRevD.71.014029),
+  [arXiv:hep-ph/0412079](http://www.arXiv.org/abs/hep-ph/0412079).
+- [57]
+
+  A. Bharucha, D. M. Straub, and R. Zwicky, “$B\to\PV\ell^{+}\ell^{-}$ in the Standard Model from light-cone sum rules”,
+   JHEP  08 (2016) 098,
+  [10.1007/JHEP08(2016)098](http://dx.doi.org/10.1007/JHEP08(2016)098),
+  [arXiv:1503.05534](http://www.arXiv.org/abs/1503.05534).
+- [58]
+
+  N. Gubernari, A. Kokulu, and D. van Dyk, “B→P and $B\to\PV$ form factors from B-meson light-cone
+  sum rules beyond leading twist”,  JHEP  01 (2019) 150,
+  [10.1007/JHEP01(2019)150](http://dx.doi.org/10.1007/JHEP01(2019)150),
+  [arXiv:1811.00983](http://www.arXiv.org/abs/1811.00983).
+- [59]
+
+  HPQCD Collaboration, “B→ K and $\PD\to K$ form
+  factors from fully relativistic lattice QCD”,  Phys. Rev. D
+   107 (2023) 014510,
+  [10.1103/PhysRevD.107.014510](http://dx.doi.org/10.1103/PhysRevD.107.014510),
+  [arXiv:2207.12468](http://www.arXiv.org/abs/2207.12468).
+- [60]
+
+  GEANT4 Collaboration, “\GEANTfour—a simulation
+  toolkit”,  Nucl. Instrum. Meth. A  506 (2003) 250,
+  [10.1016/S0168-9002(03)01368-8](http://dx.doi.org/10.1016/S0168-9002(03)01368-8).
+- [61]
+
+  CMS Collaboration, “Particle-flow reconstruction and global
+  event description with the CMS detector”,  JINST  12 (2017) P10003,
+  [10.1088/1748-0221/12/10/P10003](http://dx.doi.org/10.1088/1748-0221/12/10/P10003),
+  [arXiv:1706.04965](http://www.arXiv.org/abs/1706.04965).
+- [62]
+
+  T. Chen and C. Guestrin, “XGBoost: a scalable tree boosting
+  system”, 2016.
+  [arXiv:1603.02754](http://www.arXiv.org/abs/1603.02754).
+- [63]
+
+  CMS Collaboration, “Measurements of inclusive \PW and
+  \PZ cross sections in pp collisions at √(s)=7\TeV”,
+   JHEP  01 (2011) 080,
+  [10.1007/JHEP01(2011)080](http://dx.doi.org/10.1007/JHEP01(2011)080),
+  [arXiv:1012.2466](http://www.arXiv.org/abs/1012.2466).
+- [64]
+
+  CMS Collaboration, “CMS tracking performance results from
+  early LHC operation”,  Eur. Phys. J. C  70 (2010) 1165,
+  [10.1140/epjc/s10052-010-1491-3](http://dx.doi.org/10.1140/epjc/s10052-010-1491-3),
+  [arXiv:1007.1988](http://www.arXiv.org/abs/1007.1988).
+- [65]
+
+  K. Prokofiev and T. Speer, “A kinematic fit and a decay chain
+  reconstruction library”, in  Vol1 Proceedings of Computing in High
+  Energy and Nuclear Physics 2004.
+  2005.
+  CERN-2005-002.
+  [10.5170/CERN-2005-002.411](http://dx.doi.org/10.5170/CERN-2005-002.411).
+- [66]
+
+  M. Pivk and F. R. Le Diberder, “ₛ Plot: a statistical tool
+  to unfold data distributions”,  Nucl. Instrum. Meth. A
+  555 (2005) 356,
+  [10.1016/j.nima.2005.08.106](http://dx.doi.org/10.1016/j.nima.2005.08.106),
+  [arXiv:physics/0402083](http://www.arXiv.org/abs/physics/0402083).
+- [67]
+
+  M. Cacciari, M. Greco, and P. Nason, “The $\pt$ spectrum in
+  heavy-flavour hadroproduction”,  JHEP  05 (1998) 007,
+  [10.1088/1126-6708/1998/05/007](http://dx.doi.org/10.1088/1126-6708/1998/05/007),
+  [arXiv:hep-ph/9803400](http://www.arXiv.org/abs/hep-ph/9803400).
+- [68]
+
+  M. Cacciari, S. Frixione, and P. Nason, “The $\pt$ spectrum in
+  heavy-flavour photoproduction”,  JHEP  03 (2001) 006,
+  [10.1088/1126-6708/2001/03/006](http://dx.doi.org/10.1088/1126-6708/2001/03/006),
+  [arXiv:hep-ph/0102134](http://www.arXiv.org/abs/hep-ph/0102134).
+- [69]
+
+  M. Cacciari et al., “Theoretical predictions for charm and
+  bottom production at the LHC”,  JHEP  10 (2012) 137,
+  [10.1007/JHEP10(2012)137](http://dx.doi.org/10.1007/JHEP10(2012)137),
+  [arXiv:1205.6344](http://www.arXiv.org/abs/1205.6344).
+- [70]
+
+  M. Cacciari, M. L. Mangano, and P. Nason, “Gluon PDF
+  constraints from the ratio of forward heavy-quark production at the LHC at
+  √(s)=7 and 13\TeV”,  Eur. Phys. J. C  75 (2015)
+  610,
+  [10.1140/epjc/s10052-015-3814-x](http://dx.doi.org/10.1140/epjc/s10052-015-3814-x),
+  [arXiv:1507.06197](http://www.arXiv.org/abs/1507.06197).
+- [71]
+
+  [M. J.
+  Oreglia, “A study of the reactions ψ′ →γγψ”](http://www.slac.stanford.edu/pubs/cgi-wrap/getdoc/slac-r-236.pdf).
+  PhD thesis, Stanford University, 1980.
+  SLAC Report SLAC-R-236.
+- [72]
+
+  [J. E.
+  Gaiser, “Charmonium spectroscopy from radiative decays of \JPsi and
+  ψ′”](https://www.slac.stanford.edu/cgi-bin/getdoc/slac-r-255.pdf).
+  PhD thesis, Stanford University, 1982.
+  SLAC Report SLAC-R-255.
+- [73]
+
+  K. S. Cranmer, “Kernel estimation in high-energy physics”,
+   Comput. Phys. Commun.  136 (2001) 198,
+  [10.1016/S0010-4655(00)00243-5](http://dx.doi.org/10.1016/S0010-4655(00)00243-5),
+  [arXiv:hep-ex/0011057](http://www.arXiv.org/abs/hep-ex/0011057).
+- [74]
+
+  CMS Collaboration, “Measurement of the inelastic
+  proton-proton cross section at √(s)=13\TeV”,  JHEP
+   07 (2018) 161,
+  [10.1007/JHEP07(2018)161](http://dx.doi.org/10.1007/JHEP07(2018)161),
+  [arXiv:1802.02613](http://www.arXiv.org/abs/1802.02613).
+- [75]
+
+  J. de Blas et al., “HEPfit: a code for the
+  combination of indirect and direct constraints on high energy physics
+  models”,  Eur. Phys. J. C  80 (2020) 456,
+  [10.1140/epjc/s10052-020-7904-z](http://dx.doi.org/10.1140/epjc/s10052-020-7904-z),
+  [arXiv:1910.14012](http://www.arXiv.org/abs/1910.14012).
+- [76]
+
+  L. Alasfar et al., “B anomalies under the lens of
+  electroweak precision”,  JHEP  12 (2020) 016,
+  [10.1007/JHEP12(2020)016](http://dx.doi.org/10.1007/JHEP12(2020)016),
+  [arXiv:2007.04400](http://www.arXiv.org/abs/2007.04400).
+- [77]
+
+  M. Ciuchini et al., “Constraints on lepton universality
+  violation from rare \PB decays”,  Phys. Rev. D  107 (2023) 055036,
+  [10.1103/PhysRevD.107.055036](http://dx.doi.org/10.1103/PhysRevD.107.055036),
+  [arXiv:2212.10516](http://www.arXiv.org/abs/2212.10516).
+- [78]
+
+  F. Mahmoudi, “SuperIso: a program for calculating the
+  isospin asymmetry of B→ K∗ γ in the MSSM”,  Comput.
+  Phys. Commun.  178 (2008) 745,
+  [10.1016/j.cpc.2007.12.006](http://dx.doi.org/10.1016/j.cpc.2007.12.006),
+  [arXiv:0710.2067](http://www.arXiv.org/abs/0710.2067).
+- [79]
+
+  F. Mahmoudi, “SuperIso v2.3: a program for calculating
+  flavor physics observables in supersymmetry”,  Comput. Phys.
+  Commun.  180 (2009) 1579,
+  [10.1016/j.cpc.2009.02.017](http://dx.doi.org/10.1016/j.cpc.2009.02.017),
+  [arXiv:0808.3144](http://www.arXiv.org/abs/0808.3144).
+- [80]
+
+  D. M. Straub, “flavio: a Python package for flavour and
+  precision phenomenology in the Standard Model and beyond”, 2018.
+  [arXiv:1810.08132](http://www.arXiv.org/abs/1810.08132).
+- [81]
+
+  EOS Collaboration, “EOS: a software for flavor physics
+  phenomenology”,  Eur. Phys. J. C  82 (2022) 569,
+  [10.1140/epjc/s10052-022-10177-4](http://dx.doi.org/10.1140/epjc/s10052-022-10177-4),
+  [arXiv:2111.15428](http://www.arXiv.org/abs/2111.15428).
+- [82]
+
+  N. Gubernari, M. Reboud, D. van Dyk, and J. Virto, “Improved
+  theory predictions and global analysis of exclusive b→ sμ⁺ μ⁻
+  processes”,  JHEP  09 (2022) 133,
+  [10.1007/JHEP09(2022)133](http://dx.doi.org/10.1007/JHEP09(2022)133),
+  [arXiv:2206.03797](http://www.arXiv.org/abs/2206.03797).
+- [83]
+
+  LHCb Collaboration, “Measurement of the phase difference
+  between short- and long-distance amplitudes in the B⁺ → K⁺ μ⁺ μ⁻
+  decay”,  Eur. Phys. J. C  77 (2017) 161,
+  [10.1140/epjc/s10052-017-4703-2](http://dx.doi.org/10.1140/epjc/s10052-017-4703-2),
+  [arXiv:1612.06764](http://www.arXiv.org/abs/1612.06764).
+
+## .10 Appendix
+
+### .10.1 Additional figures
+
+In this section, we include auxiliary figures that are omitted from the main body of the paper.
+
+![10.1.Figure: The product of acceptance and efficiency ( 𝒜 ⁢ ϵ 𝒜 italic-ϵ \mathcal{A}\epsilon caligraphic_A italic_ϵ )...](assets/69_2401.07090/x16.png)
+
+
+10.1.Figure: The product of acceptance and efficiency (Aε) of the B⁺ → K⁺ μ⁺ μ⁻ channel, as a function of the muon pair q², as measured in simulated signal events, after all the corrections applied. Regions corresponding to resonances are displayed with red markers.
+
+![10.2.Figure: Relative uncertainties in the differential branching fraction measurement of \PBp → \PKp ⁢ \MM → \PBp \P...](assets/69_2401.07090/x17.png)
+
+
+10.2.Figure: Relative uncertainties in the differential branching fraction measurement of B⁺ → K⁺ μ⁺ μ⁻ per q² bin. Different colors correspond to data statistical, simulation statistical, and systematic uncertainties.
+
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x18.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x19.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x20.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x21.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x22.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x23.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x24.png)
+
+![10.3.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x25.png)
+
+10.3.Figure: The \PKp\MMinvariant mass distributions in various q² bins, with the result of the simultaneous fit overlaid in blue and the individual fit components as described in the legends for (from upper left to lower right): [0,0.98], [1.1,2.0], [2.0,3.0] [3.0,4.0], [4.0,5.0], [5.0,6.0], [6.0,7.0], and [7.0,8.0], q² bins. Notations are as in Fig. [3](https://arxiv.org/html/2401.07090v2#Ch0.F3 "Figure 3 ‣ 0.6.2 Muon channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x26.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x27.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x28.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x29.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x30.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x31.png)
+
+![10.4.Figure: The \PKp \MM invariant mass distributions in various q 2 superscript 𝑞 2 q^{2} italic_q start_POSTSUPERS...](assets/69_2401.07090/x32.png)
+
+10.4.Figure: The \PKp\MMinvariant mass distributions in various q² bins, with the result of the simultaneous fit overlaid in blue and the individual fit components as described in the legends for (from upper left to lower right): [11.0,11.8], [11.8,12.5], [14.82,16.0], [16.0,17.0], [17.0,18.0], [18.0,19.24], and [19.24,22.9]GeV² q² bins. Notations are as in Fig. [3](https://arxiv.org/html/2401.07090v2#Ch0.F3 "Figure 3 ‣ 0.6.2 Muon channel signal extraction ‣ 0.6 Mass fit ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"").
+
+![10.5.Figure: Correlation matrix for the differential branching fraction extraction between different q 2 superscript...](assets/69_2401.07090/x33.png)
+
+
+10.5.Figure: Correlation matrix for the differential branching fraction extraction between different q² bins in the simultaneous fit.
+
+![10.6.Figure: Summary of R ⁢ ( \PK ) 𝑅 \PK R(\PK) italic_R ( ) measurements from BaBar [ 12 ] , Belle [ 15 ] , and LHC...](assets/69_2401.07090/x34.png)
+
+
+10.6.Figure: Summary of R(K) measurements from BaBar [[12](https://arxiv.org/html/2401.07090v2#bib.bib12)], Belle [[15](https://arxiv.org/html/2401.07090v2#bib.bib15)], and LHCb [[19](https://arxiv.org/html/2401.07090v2#bib.bib19), [20](https://arxiv.org/html/2401.07090v2#bib.bib20), [9](https://arxiv.org/html/2401.07090v2#bib.bib9)] experiments, as well as the present CMS measurement. The pink data points of the first three LHCb measurements were superseded by the latest one, shown as the red point.
+
+### .10.2 R(K) measurement formalism
+
+The experimentally accessible equivalent of Eq. ([2](https://arxiv.org/html/2401.07090v2#Ch0.E2 "In 0.2 Measurement strategy ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")) can be written as follows, using the event yields N from the fits to the \PBcandidate mass spectra and the products of acceptances and efficiencies (Aεεₜrig in the muon channel and Aε in the electron channel):
+
+
+$$
+R(K)=\left(\frac{N_{B^{+}\to K^{+}\mu^{+}\mu^{-}}/N_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}}{N_{B^{+}\to K^{+}e^{+}e^{-}}/N_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}}}\right)\quad \times\left(\frac{(\mathcal{A}\epsilon)_{B^{+}\to K^{+}e^{+}e^{-}}/(\mathcal{A}\epsilon)_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}}}{(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to K^{+}\mu^{+}\mu^{-}}/(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}}\right).
+$$
+
+(7)
+
+
+In order to obtain the best fit value of R(K) and its confidence interval, the measured quantities N_B⁺ → K⁺ μ⁺ μ⁻ and N_B⁺ → K⁺ e⁺ e⁻ are expressed as
+
+
+$$
+N_{B^{+}\to K^{+}\mu^{+}\mu^{-}}=R_{\mathcal{B}}\frac{N_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}}{\mathcal{B}(J/\psi\to\mu^{+}\mu^{-})}\frac{(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to K^{+}\mu^{+}\mu^{-}}}{(\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}}}
+$$
+
+(8)
+
+
+and
+
+
+$$
+N_{B^{+}\to K^{+}e^{+}e^{-}}=R(K)^{-1}R_{\mathcal{B}}\frac{N_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}}}{\mathcal{B}(J/\psi\to e^{+}e^{-})}\cdot\frac{(\mathcal{A}\epsilon)_{B^{+}\to K^{+}e^{+}e^{-}}}{(\mathcal{A}\epsilon)_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}}},
+$$
+
+(9)
+
+
+where R_B=(B(B⁺ → K⁺ μ⁺ μ⁻))/(B(B⁺ → K⁺ J/ψ)). We note that R(K)⁻¹ is used as the parameter of interest instead of R(K) because this choice makes the likelihood significantly more Gaussian.
+
+A simultaneous fit is done using Eqs. ([8](https://arxiv.org/html/2401.07090v2#A0.E8 "In .10.2 𝑅⁢(\"ERROR \PK\") measurement formalism ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\""), [9](https://arxiv.org/html/2401.07090v2#A0.E9 "In .10.2 𝑅⁢(\"ERROR \PK\") measurement formalism ‣ .10 Appendix ‣ Test of lepton flavor universality in \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \MM\" and \"ERROR \PBpm\"→\"ERROR \PKpm\"⁢\"ERROR \EE\" decays in proton-proton collisions at √𝑠=13⁢\"ERROR \TeV\"")), with the likelihood function in each lepton channel defined as
+
+
+$$
+\mathcal{L}^{\mu}=\mathcal{L}_{\text{low-}q^{2}}^{\mu}(N_{B^{+}\to K^{+}\mu^{+}\mu^{-}})\mathcal{L}_{J/\psi}^{\mu}(N_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}})\quad \times G((\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to K^{+}\mu^{+}\mu^{-}})G((\mathcal{A}\epsilon\epsilon_{\text{trig}})_{B^{+}\to J/\psi(\mu^{+}\mu^{-})K^{+}})G(\mathcal{B}_{J/\psi}^{\mu}),
+$$
+
+(10)
+
+
+$$
+\mathcal{L}^{e}=\mathcal{L}_{\text{low-}q^{2}}^{e}(N_{B^{+}\to K^{+}e^{+}e^{-}})\mathcal{L}_{J/\psi}^{e}(N_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}})\quad \times G((\mathcal{A}\epsilon)_{B^{+}\to K^{+}e^{+}e^{-}})G((\mathcal{A}\epsilon)_{B^{+}\to J/\psi(e^{+}e^{-})K^{+}})G(\mathcal{B}_{J/\psi}^{e}),
+$$
+
+(11)
+
+
+where L_low-q²^ℓ and L_J/ψ^ℓ (ℓ=μ or e) are the mass fit likelihood function used in the low-q² and \JPsiregions, respectively, G is the Gaussian function with the mean at the nominal value of the argument and the RMS given by the corresponding uncertainty, and B_J/ψ^ℓ is the branching fraction of the J/ψ→ℓℓ decay. The value of R(K) is measured by maximizing the likelihood function L=L^μ Lᵉ, either for a single dielectron category or for the two categories simultaneously, which is achieved by taking Lᵉ=L^PF-PF L^PF-LP.
+
+## .11 The CMS Collaboration
+
+
+Yerevan Physics Institute, Yerevan, Armenia
+A. Hayrapetyan, A. Tumasyan
+
+
+Institut für Hochenergiephysik, Vienna, Austria
+W. Adam, J.W. Andrejkovic, T. Bergauer, S. Chatterjee, K. Damanakis, M. Dragicevic, P.S. Hussain, M. Jeitler, N. Krammer, A. LiX, D. LikoX, I. Mikulec, J. Schieck, R. Schöfbeck, D. Schwarz, M. Sonawane, S. Templ, W. Waltenberger, C.-E. Wulz
+
+
+Universiteit Antwerpen, Antwerpen, Belgium
+M.R. Darwish, T. Janssen, P. Van Mechelen
+
+
+Vrije Universiteit Brussel, Brussel, Belgium
+E.S. Bols, J. D’Hondt, S. Dansana, A. De Moor, M. Delcourt, H. El Faham, S. Lowette, I. Makarenko, D. Müller, A.R. Sahasransu, S. Tavernier, M. Tytgat, G.P. Van Onsem, S. Van Putte, D. Vannerom
+
+
+Université Libre de Bruxelles, Bruxelles, Belgium
+B. Clerbaux, A.K. Das, G. De Lentdecker, L. Favart, P. Gianneios, D. Hohov, J. Jaramillo, A. Khalilzadeh, K. Lee, M. Mahdavikhorrami, A. Malara, S. Paredes, N. Postiau, L. Thomas, M. Vanden Bemden, C. Vander Velde, P. Vanlaer
+
+
+Ghent University, Ghent, Belgium
+M. De Coen, D. Dobur, Y. Hong, J. Knolle, L. Lambrecht, G. Mestdach, K. Mota Amarilo, C. Rendón, A. Samalan, K. Skovpen, N. Van Den Bossche, J. van der LindenX, L. WezenbeekX
+
+
+Université Catholique de Louvain, Louvain-la-Neuve, Belgium
+A. Benecke, A. Bethani, G. Bruno, C. Caputo, C. Delaere, I.S. DonertasX, A. Giammanco, K. Jaffel, Sa. Jain, V. Lemaitre, J. Lidrych, P. Mastrapasqua, K. Mondal, T.T. TranX, S. Wertz
+
+
+Centro Brasileiro de Pesquisas Fisicas, Rio de Janeiro, Brazil
+G.A. Alves, E. Coelho, C. Hensel, T. Menezes De Oliveira, A. Moraes, P. Rebello Teles, M. Soeiro
+
+
+Universidade do Estado do Rio de Janeiro, Rio de Janeiro, Brazil
+W.L. Aldá Júnior, M. Alves Gallo Pereira, M. Barroso Ferreira Filho, H. Brandao MalbouissonX, W. Carvalho, J. Chinellato, E.M. Da Costa, G.G. Da Silveira, D. De Jesus Damiao, S. Fonseca De Souza, R. Gomes De Souza, J. Martins, C. Mora Herrera, L. Mundim, H. Nogima, J.P. Pinheiro, A. SantoroX, A. Sznajder, M. Thiel, A. Vilela Pereira
+
+
+Universidade Estadual Paulista, Universidade Federal do ABC, São Paulo, Brazil
+C.A. Bernardes, L. Calligaris, T.R. Fernandez Perez Tomei, E.M. Gregores, P.G. Mercadante, S.F. Novaes, B. Orzari, Sandra S. Padula
+
+
+Institute for Nuclear Research and Nuclear Energy, Bulgarian Academy of Sciences, Sofia, Bulgaria
+A. Aleksandrov, G. Antchev, R. Hadjiiska, P. Iaydjiev, M. Misheva, M. Shopova, G. Sultanov
+
+
+University of Sofia, Sofia, Bulgaria
+A. DimitrovX, L. Litov, B. Pavlov, P. Petkov, A. Petrov, E. Shumka
+
+
+Instituto De Alta Investigación, Universidad de Tarapacá, Casilla 7 D, Arica, Chile
+S. Keshri, S. Thakur
+
+
+Beihang University, Beijing, China
+T. Cheng, T. Javaid, L. Yuan
+
+
+Department of Physics, Tsinghua University, Beijing, China
+Z. Hu, J. Liu, K. Yi,
+
+
+Institute of High Energy Physics, Beijing, China
+G.M. Chen, H.S. Chen, M. Chen, F. Iemmi, C.H. Jiang, A. Kapoor, H. Liao, Z.-A. Liu, R. Sharma, J.N. Song, J. Tao, C. Wang, J. Wang, Z. Wang, H. Zhang
+
+
+State Key Laboratory of Nuclear Physics and Technology, Peking University, Beijing, China
+A. Agapitos, Y. Ban, A. Levin, C. Li, Q. Li, Y. Mao, S.J. QianX, X. Sun, D. Wang, H. Yang, L. Zhang, C. Zhou
+
+
+Sun Yat-Sen University, Guangzhou, China
+Z. You
+
+
+University of Science and Technology of China, Hefei, China
+N. Lu
+
+
+Nanjing Normal University, Nanjing, China
+G. Bauer
+
+
+Institute of Modern Physics and Key Laboratory of Nuclear Physics and Ion-beam Application (MOE) - Fudan University, Shanghai, China
+X. Gao, D. Leggat, H. Okawa
+
+
+Zhejiang University, Hangzhou, Zhejiang, China
+Z. Lin, C. Lu, M. Xiao
+
+
+Universidad de Los Andes, Bogota, Colombia
+C. Avila, D.A. Barbosa Trujillo, A. Cabrera, C. Florez, J. Fraga, J.A. Reyes Vega
+
+
+Universidad de Antioquia, Medellin, Colombia
+J. Mejia GuisaoX, F. Ramirez, M. RodriguezX, J.D. Ruiz Alvarez
+
+
+University of Split, Faculty of Electrical Engineering, Mechanical Engineering and Naval Architecture, Split, Croatia
+D. Giljanovic, N. Godinovic, D. Lelas, A. Sculac
+
+
+University of Split, Faculty of Science, Split, Croatia
+M. Kovac, T. Sculac
+
+
+Institute Rudjer Boskovic, Zagreb, Croatia
+P. Bargassa, V. Brigljevic, B.K. Chitroda, D. Ferencek, S. Mishra, A. Starodumov, T. Susa
+
+
+University of Cyprus, Nicosia, Cyprus
+A. Attikis, K. Christoforou, S. Konstantinou, J. Mousa, C. Nicolaou, F. Ptochos, P.A. Razis, H. Rykaczewski, H. Saka, A. Stepennov
+
+
+Charles University, Prague, Czech Republic
+M. Finger, M. Finger Jr., A. Kveton
+
+
+Escuela Politecnica Nacional, Quito, Ecuador
+E. Ayala
+
+
+Universidad San Francisco de Quito, Quito, Ecuador
+E. Carrera Jarrin
+
+
+Academy of Scientific Research and Technology of the Arab Republic of Egypt, Egyptian Network of High Energy Physics, Cairo, Egypt
+A.A. Abdelalim,, E. Salama,
+
+
+Center for High Energy Physics (CHEP-FU), Fayoum University, El-Fayoum, Egypt
+A. Lotfy, M.A. Mahmoud
+
+
+National Institute of Chemical Physics and Biophysics, Tallinn, Estonia
+K. Ehataht, M. Kadastik, T. Lange, S. Nandan, C. Nielsen, J. Pata, M. Raidal, L. Tani, C. VeelkenX
+
+
+Department of Physics, University of Helsinki, Helsinki, Finland
+H. Kirschenmann, K. Osterberg, M. Voutilainen
+
+
+Helsinki Institute of Physics, Helsinki, Finland
+S. Bharthuar, E. Brücken, F. Garcia, K.T.S. Kallonen, R. Kinnunen, T. Lampén, K. Lassila-Perini, S. Lehti, T. Lindén, L. Martikainen, M. Myllymäki, M.m. Rantanen, H. Siikonen, E. Tuominen, J. Tuominiemi
+
+
+Lappeenranta-Lahti University of Technology, Lappeenranta, Finland
+P. Luukka, H. Petrow
+
+
+IRFU, CEA, Université Paris-Saclay, Gif-sur-Yvette, France
+M. Besancon, F. Couderc, M. DejardinX, D. Denegri, J.L. Faure, F. FerriX, S. Ganjour, P. Gras, G. Hamel de Monchenault, V. LohezicX, J. Malcles, J. Rander, A. Rosowsky, M.Ö. Sahin, A. Savoy-Navarro, P. SimkinaX, M. Titov, M. Tornago
+
+
+Laboratoire Leprince-Ringuet, CNRS/IN2P3, Ecole Polytechnique, Institut Polytechnique de Paris, Palaiseau, France
+C. Baldenegro Barrera, F. Beaudette, A. Buchot PerraguinX, P. Busson, A. Cappati, C. Charlot, M. Chiusi, F. Damas, O. DavignonX, A. De Wit, B.A. Fontana Santos Alves, S. Ghosh, A. Gilbert, R. Granier de Cassagnac, A. Hakimi, B. Harikrishnan, L. Kalipoliti, G. Liu, J. MottaX, M. Nguyen, C. Ochando, L. Portales, R. Salerno, J.B. Sauvan, Y. Sirois, A. Tarabini, E. Vernazza, A. Zabi, A. Zghiche
+
+
+Université de Strasbourg, CNRS, IPHC UMR 7178, Strasbourg, France
+J.-L. Agram, J. Andrea, D. Apparu, D. Bloch, J.-M. Brom, E.C. Chabert, C. Collard, S. Falke, U. Goerlach, C. Grimault, R. Haeberle, A.-C. Le Bihan, M. Meena, G. Saha, M.A. Sessini, P. Van Hove
+
+
+Institut de Physique des 2 Infinis de Lyon (IP2I ), Villeurbanne, France
+S. Beauceron, B. Blancon, G. Boudoul, N. Chanon, J. Choi, D. Contardo, P. Depasse, C. DozenX, H. El Mamouni, J. Fay, S. Gascon, M. GouzevitchX, C. Greenberg, G. Grenier, B. Ille, I.B. Laktineh, M. Lethuillier, L. Mirabito, S. Perries, A. PurohitX, M. Vander Donckt, P. Verdier, J. Xiao
+
+
+Georgian Technical University, Tbilisi, Georgia
+D. Chokheli, I. Lomidze, Z. Tsamalaidze
+
+
+RWTH Aachen University, I. Physikalisches Institut, Aachen, Germany
+V. Botta, L. Feld, K. Klein, M. Lipinski, D. Meuser, A. Pauls, N. Röwert, M. Teroerde
+
+
+RWTH Aachen University, III. Physikalisches Institut A, Aachen, Germany
+S. Diekmann, A. Dodonova, N. Eich, D. Eliseev, F. Engelke, J. Erdmann, M. Erdmann, P. Fackeldey, B. Fischer, T. HebbekerX, K. Hoepfner, F. Ivone, A. Jung, M.y. Lee, L. Mastrolorenzo, F. Mausolf, M. Merschmeyer, A. Meyer, S. Mukherjee, D. Noll, F. Nowotny, A. Pozdnyakov, Y. Rath, W. Redjeb, F. Rehm, H. ReithlerX, U. Sarkar, V. Sarkisovi, A. Schmidt, A. Sharma, J.L. Spah, A. SteinX, F. Torres Da Silva De Araujo, L. Vigilante, S. Wiedenbeck, S. Zaleski
+
+
+RWTH Aachen University, III. Physikalisches Institut B, Aachen, Germany
+C. Dziwok, G. Flügge, W. Haj Ahmad, T. Kress, A. Nowack, O. Pooth, A. Stahl, T. Ziemons, A. Zotz
+
+
+Deutsches Elektronen-Synchrotron, Hamburg, Germany
+H. Aarup Petersen, M. Aldaya Martin, J. Alimena, S. Amoroso, Y. An, S. Baxter, M. Bayatmakou, H. Becerril GonzalezX, O. Behnke, A. Belvedere, S. Bhattacharya, F. Blekman, K. BorrasX, A. Campbell, A. Cardini, C. Cheng, F. ColombinaX, S. Consuegra Rodríguez, G. Correia Silva, M. De Silva, G. Eckerlin, D. Eckstein, L.I. Estevez Banos, O. Filatov, E. Gallo, A. GeiserX, A. Giraldi, G. Greau, V. Guglielmi, M. GuthoffX, A. Hinzmann, A. Jafari, L. Jeppe, N.Z. Jomhari, B. Kaech, M. Kasemann, C. Kleinwort, R. Kogler, M. Komm, D. Krücker, W. Lange, D. Leyva Pernia, K. Lipka, W. Lohmann, R. Mankel, I.-A. Melzer-PellmannX, M. Mendizabal Morentin, A.B. Meyer, G. MilellaX, A. Mussgiller, L.P. Nair, A. Nürnberg, Y. Otarid, J. Park, D. Pérez Adán, E. Ranken, A. RasperezaX, B. Ribeiro LopesX, J. Rübenach, A. Saggio, M. Scham,, S. Schnake, P. Schütze, C. Schwanenberger, D. Selivanova, K. Sharko, M. Shchedrolosiev, R.E. Sosa Ricardo, D. Stafford, F. Vazzoler, A. Ventura Barroso, R. Walsh, Q. Wang, Y. Wen, K. Wichmann, L. Wiens, C. Wissing, Y. Yang, A. Zimermmane Castro Santos
+
+
+University of Hamburg, Hamburg, Germany
+A. Albrecht, S. Albrecht, M. AntonelloX, S. Bein, L. Benato, S. Bollweg, M. Bonanomi, P. Connor, M. Eich, K. El MorabitX, Y. Fischer, A. Fröhlich, C. Garbers, E. Garutti, A. Grohsjean, M. Hajheidari, J. Haller, H.R. Jabusch, G. Kasieczka, P. Keicher, R. Klanner, W. Korcari, T. Kramer, V. Kutzner, F. Labe, J. Lange, A. Lobanov, C. Matthies, A. Mehta, L. Moureaux, M. Mrowietz, A. Nigamova, Y. Nissan, A. Paasch, K.J. Pena Rodriguez, T. QuadfaselX, B. Raciti, M. Rieger, D. Savoiu, J. Schindler, P. Schleper, M. Schröder, J. SchwandtX, M. Sommerhalder, H. Stadie, G. Steinbrück, A. Tews, M. Wolf
+
+
+Karlsruher Institut fuer Technologie, Karlsruhe, Germany
+S. Brommer, M. Burkart, E. Butz, T. Chwalek, A. Dierlamm, A. Droll, N. Faltermann, M. Giffels, A. GottmannX, F. Hartmann, R. Hofsaess, M. Horzela, U. Husemann, J. Kieseler, M. Klute, R. Koppenhöfer, J.M. Lawhorn, M. Link, A. Lintuluoto, S. Maier, S. Mitra, M. Mormile, Th. Müller, M. Neukum, M. Oh, M. Presilla, G. Quast, K. Rabbertz, B. RegneryX, N. Shadskiy, I. Shvetsov, H.J. Simonis, M. Toms, N. Trevisani, R. UlrichX, R.F. Von Cube, M. Wassmer, S. Wieland, F. Wittig, R. WolfX, X. ZuoX
+
+
+Institute of Nuclear and Particle Physics (INPP), NCSR Demokritos, Aghia Paraskevi, Greece
+G. Anagnostou, G. Daskalakis, A. Kyriakis, A. Papadopoulos, A. Stakia
+
+
+National and Kapodistrian University of Athens, Athens, Greece
+P. Kontaxakis, G. Melachroinos, A. Panagiotou, I. Papavergou, I. Paraskevas, N. Saoulidou, K. TheofilatosX, E. Tziaferi, K. Vellidis, I. Zisopoulos
+
+
+National Technical University of Athens, Athens, Greece
+G. Bakas, T. Chatzistavrou, G. Karapostoli, K. Kousouris, I. Papakrivopoulos, E. Siamarkou, G. Tsipolitis, A. Zacharopoulou
+
+
+University of Ioánnina, Ioánnina, Greece
+K. Adamidis, I. Bestintzanos, I. Evangelou, C. Foudas, C. Kamtsikis, P. Katsoulis, P. Kokkas, P.G. Kosmoglou Kioseoglou, N. Manthos, I. Papadopoulos, J. Strologas
+
+
+HUN-REN Wigner Research Centre for Physics, Budapest, Hungary
+M. Bartók, C. HajduX, D. Horvath,X, K. Márton, F. Sikler, V. Veszpremi
+
+
+MTA-ELTE Lendület CMS Particle and Nuclear Physics Group, Eötvös Loránd University, Budapest, Hungary
+M. Csanád, K. Farkas, M.M.A. Gadallah, Á. Kadlecsik, P. Major, K. Mandal, G. Pásztor, A.J. Rádl, G.I. Veres
+
+
+Faculty of Informatics, University of Debrecen, Debrecen, Hungary
+P. Raics, B. Ujvari, G. Zilizi
+
+
+Institute of Nuclear Research ATOMKI, Debrecen, Hungary
+G. Bencze, S. Czellar, J. Molnar, Z. Szillasi
+
+
+Karoly Robert Campus, MATE Institute of Technology, Gyongyos, Hungary
+T. Csorgo, F. Nemes, T. Novak
+
+
+Panjab University, Chandigarh, India
+J. Babbar, S. Bansal, S.B. Beri, V. Bhatnagar, G. Chaudhary, S. Chauhan, N. Dhingra, A. Kaur, A. Kaur, H. Kaur, M. Kaur, S. Kumar, K. Sandeep, T. Sheokand, J.B. Singh, A. SinglaX
+
+
+University of Delhi, Delhi, India
+A. Ahmed, A. Bhardwaj, A. Chhetri, B.C. Choudhary, A. Kumar, A. Kumar, M. NaimuddinX, K. Ranjan, S. Saumya
+
+
+Saha Institute of Nuclear Physics, HBNI, Kolkata, India
+S. Baradia, S. Barman, S. Bhattacharya, S. Dutta, S. Dutta, S. Sarkar
+
+
+Indian Institute of Technology Madras, Madras, India
+M.M. Ameen, P.K. Behera, S.C. Behera, S. Chatterjee, P. Jana, P. Kalbhor, J.R. Komaragiri, D. Kumar, L. Panwar, P.R. Pujahari, N.R. Saha, A. SharmaX, A.K. Sikdar, S. Verma
+
+
+Tata Institute of Fundamental Research-A, Mumbai, India
+S. Dugad, M. KumarX, G.B. Mohanty, P. Suryadevara
+
+
+Tata Institute of Fundamental Research-B, Mumbai, India
+A. Bala, S. Banerjee, R.M. Chatterjee, R.K. Dewanjee, M. Guchait, Sh. Jain, A. Jaiswal, S. Karmakar, S. KumarX, G. Majumder, K. Mazumdar, S. Parolia, A. Thachayath
+
+
+National Institute of Science Education and Research, An OCC of Homi Bhabha National Institute, Bhubaneswar, Odisha, India
+S. Bahinipati, C. Kar, D. Maity, P. Mal, T. Mishra, V.K. Muraleedharan Nair BindhuX, K. Naskar, A. Nayak, P. Sadangi, P. Saha, S.K. Swain, S. Varghese, D. Vats
+
+
+Indian Institute of Science Education and Research (IISER), Pune, India
+S. Acharya, A. Alpana, S. Dube, B. Gomber, B. Kansal, A. Laha, B. Sahu, S. Sharma, K.Y. Vaish
+
+
+Isfahan University of Technology, Isfahan, Iran
+H. Bakhshiansohi, E. Khazaie, M. Zeinali
+
+
+Institute for Research in Fundamental Sciences (IPM), Tehran, Iran
+S. ChenaraniX, S.M. Etesami, M. Khakzad, M. Mohammadi Najafabadi
+
+
+University College Dublin, Dublin, Ireland
+M. Grunewald
+
+
+INFN Sezione di Baria, Università di Barib, Politecnico di Baric, Bari, Italy
+M. Abbresciaa,b, R. Alya,c,, A. Colaleoa,b, D. Creanzaa,c, B. D’Anzia,b, N. De Filippisa,c, M. De Palmaa,b, A. Di Florioa,c, W. Elmetenaweea,b,, L. Fiorea, G. Iasellia,c, M. Loukaa,b, G. Maggia,c, M. Maggia, I. Margjekaa,b, V. Mastrapasquaa,b, S. Mya,b, S. Nuzzoa,b, A. Pellecchiaa,b, A. Pompilia,b, G. Pugliesea,c, R. Radognaa, G. Ramirez-Sancheza,c, D. Ramosa, A. Ranieria, L. Silvestrisa, F.M. Simonea,bX, Ü. Sözbilira, A. Stamerraa, R. Vendittia, P. Verwilligena, A. Zazaa,b
+
+
+INFN Sezione di Bolognaa, Università di Bolognab, Bologna, Italy
+G. Abbiendia, C. Battilanaa,b, D. Bonacorsia,b, L. Borgonovia, R. Campaninia,b, P. Capiluppia,b, A. Castroa,b, F.R. Cavalloa, M. Cuffiania,b, T. Diotalevia,b, F. Fabbria, A. Fanfania,b, D. Fasanellaa,b, P. Giacomellia, L. Giommia,b, C. Grandia, L. Guiduccia,b, S. Lo Meoa,, L. Lunertia,b, S. Marcellinia, G. MasettiaX, F.L. Navarriaa,b, A. Perrottaa, F. Primaveraa,b, A.M. Rossia,b, T. Rovellia,b, G.P. Sirolia,b
+
+
+INFN Sezione di Cataniaa, Università di Cataniab, Catania, Italy
+S. Costaa,b,, A. Di MattiaaX, R. Potenzaa,b, A. Tricomia,b,, C. Tuvea,b
+
+
+INFN Sezione di Firenzea, Università di Firenzeb, Firenze, Italy
+P. Assiourasa, G. Barbaglia, G. Bardellia,b, B. Camaiania,bX, A. Cassesea, R. Ceccarellia, V. Ciullia,b, C. Civininia, R. D’Alessandroa,b, E. Focardia,b, T. Kelloa, G. Latinoa,b, P. Lenzia,b, M. Lizzoa, M. Meschinia, S. Paolettia, A. Papanastassioua,b, G. Sguazzonia, L. Viliania
+
+
+INFN Laboratori Nazionali di Frascati, Frascati, Italy
+L. Benussi, S. Bianco, S. Meola, D. PiccoloX
+
+
+INFN Sezione di Genovaa, Università di Genovab, Genova, Italy
+P. Chatagnona, F. Ferroa, E. Robuttia, S. Tosia,b
+
+
+INFN Sezione di Milano-Bicoccaa, Università di Milano-Bicoccab, Milano, Italy
+A. Benagliaa, G. Boldrinia,bX, F. Brivioa, F. Cetorellia, F. De Guioa,b, M.E. Dinardoa,b, P. Dinia, S. Gennaia, R. Gerosaa,b, A. Ghezzia,b, P. Govonia,b, L. Guzzia, M.T. Lucchinia,b, M. Malbertia, S. Malvezzia, A. Massironia, D. Menascea, L. MoroniaX, M. Paganonia,bX, D. Pedrinia, B.S. Pinolinia, S. Ragazzia,b, T. Tabarelli de Fatisa,b, D. Zuoloa
+
+
+INFN Sezione di Napolia, Università di Napoli ’Federico II’b, Napoli, Italy; Università della Basilicatac, Potenza, Italy; Scuola Superiore Meridionale (SSM)d, Napoli, Italy
+S. BuontempoaX, A. Cagnottaa,b, F. Carnevalia,b, N. Cavalloa,c, F. Fabozzia,c, A.O.M. Iorioa,b, L. Listaa,b,, P. Paoluccia,, B. Rossia, C. Sciaccaa,b
+
+
+INFN Sezione di Padovaa, Università di Padovab, Padova, Italy; Università di Trentoc, Trento, Italy
+R. Ardinoa, P. AzziaX, N. Bacchettaa,, P. Bortignona, A. Bragagnoloa,b, R. Carlina,b, P. Checchiaa, T. Dorigoa, F. Gasparinia,bX, U. Gasparinia,b, E. Lusiania, M. Margonia,b, F. Marinia, A.T. Meneguzzoa,b, M. Migliorinia,b, F. Montecassianoa, J. Pazzinia,b, P. Ronchesea,b, R. Rossina,b, F. Simonettoa,b, G. Stronga, M. Tosia,b, A. Triossia,b, S. Venturaa, H. Yarara,b, M. Zanettia,b, P. Zottoa,b, A. Zucchettaa,b, G. Zumerlea,b
+
+
+INFN Sezione di Paviaa, Università di Paviab, Pavia, Italy
+S. Abu Zeida,, C. Aimèa,b, A. Braghieria, S. Calzaferria, D. FiorinaaX, P. Montagnaa,b, V. Rea, C. Riccardia,b, P. Salvinia, I. Vaia,b, P. Vituloa,b
+
+
+INFN Sezione di Perugiaa, Università di Perugiab, Perugia, Italy
+S. Ajmala,b, G.M. Bileia, D. Ciangottinia,b, L. Fanòa,bX, M. Magherinia,b, G. Mantovania,b, V. Mariania,b, M. MenichelliaX, F. Moscatellia,, A. Rossia,b, A. Santocchiaa,b, D. Spigaa, T. Tedeschia,b
+
+
+INFN Sezione di Pisaa, Università di Pisab, Scuola Normale Superiore di Pisac, Pisa, Italy; Università di Sienad, Siena, Italy
+P. Asenova,b, P. Azzurria, G. Bagliesia, R. Bhattacharyaa, L. Bianchinia,b, T. Boccalia, E. Bossinia, D. Bruschinia,c, R. CastaldiaX, M.A. Cioccia,b, M. Cipriania,b, V. D’Amantea,d, R. Dell’Orsoa, S. Donatoa, A. Giassia, F. Ligabuea,c, D. Matos Figueiredoa, A. Messineoa,b, M. Musicha,b, F. PallaaX, A. Rizzia,b, G. Rolandia,cX, S. Roy Chowdhurya, T. Sarkara, A. Scribanoa, P. Spagnoloa, R. Tenchinia, G. Tonellia,b, N. Turinia,d, A. Venturia, P.G. Verdinia
+
+
+INFN Sezione di Romaa, Sapienza Università di Romab, Roma, Italy
+P. Barriaa, M. Campanaa,bX, F. Cavallaria, L. Cunqueiro Mendeza,b, D. Del Rea,b, E. Di Marcoa, M. Diemoza, F. Erricoa,bX, E. Longoa,b, P. Meridiania, J. Mijuskovica,b, G. Organtinia,b, F. Pandolfia, R. Paramattia,b, C. Quarantaa,b, S. Rahatloua,b, C. Rovellia, F. Santanastasioa,b, L. Soffia
+
+
+INFN Sezione di Torinoa, Università di Torinob, Torino, Italy; Università del Piemonte Orientalec, Novara, Italy
+N. Amapanea,b, R. Arcidiaconoa,cX, S. Argiroa,b, M. Arneodoa,c, N. Bartosika, R. Bellana,b, A. Belloraa,b, C. Biinoa, C. Borcaa,b, N. Cartigliaa, M. Costaa,b, R. Covarellia,b, N. Demariaa, L. Fincoa, M. Grippoa,bX, B. Kiania,b, F. Leggera, F. Luongoa,b, C. Mariottia, L. Markovica,b, S. Masellia, A. Meccaa,b, E. Migliorea,b, M. Montenoa, R. MulargiaaX, M.M. Obertinoa,b, G. Ortonaa, L. Pachera,b, N. Pastronea, M. Pelliccionia, M. Ruspaa,c, F. Sivieroa,b, V. Solaa,bX, A. Solanoa,b, A. StaianoaX, C. Tarriconea,b, D. Trocinoa, G. Umoreta,b, E. Vlasova,b
+
+
+INFN Sezione di Triestea, Università di Triesteb, Trieste, Italy
+S. Belfortea, V. Candelisea,b, M. Casarsaa, F. CossuttiaX, K. De Leoa,bX, G. Della Riccaa,b
+
+
+Kyungpook National University, Daegu, Korea
+S. Dogra, J. Hong, C. Huh, B. Kim, D.H. Kim, J. Kim, H. Lee, S.W. Lee, C.S. Moon, Y.D. Oh, M.S. RyuX, S. Sekmen, Y.C. Yang
+
+
+Department of Mathematics and Physics - GWNU, Gangneung, Korea
+M.S. Kim
+
+
+Chonnam National University, Institute for Universe and Elementary Particles, Kwangju, Korea
+G. Bak, P. Gwak, H. Kim, D.H. Moon
+
+
+Hanyang University, Seoul, Korea
+E. AsilarX, D. Kim, T.J. Kim, J.A. Merlin
+
+
+Korea University, Seoul, Korea
+S. Choi, S. Han, B. Hong, K. Lee, K.S. Lee, S. Lee, J. Park, S.K. Park, J. Yoo
+
+
+Kyung Hee University, Department of Physics, Seoul, Korea
+J. Goh, S. Yang
+
+
+Sejong University, Seoul, Korea
+H. S. Kim, Y. Kim, S. Lee
+
+
+Seoul National University, Seoul, Korea
+J. Almond, J.H. Bhyun, J. Choi, W. Jun, J. Kim, S. Ko, H. Kwon, H. Lee, J. Lee, J. Lee, B.H. Oh, S.B. Oh, H. Seo, U.K. Yang, I. Yoon
+
+
+University of Seoul, Seoul, Korea
+W. Jang, D.Y. Kang, Y. Kang, S. Kim, B. Ko, J.S.H. Lee, Y. Lee, I.C. Park, Y. Roh, I.J. Watson
+
+
+Yonsei University, Department of Physics, Seoul, Korea
+S. Ha, H.D. Yoo
+
+
+Sungkyunkwan University, Suwon, Korea
+M. ChoiX, M.R. Kim, H. Lee, Y. Lee, I. Yu
+
+
+College of Engineering and Technology, American University of the Middle East (AUM), Dasman, Kuwait
+T. Beyrouthy, Y. Maghrbi
+
+
+Riga Technical University, Riga, Latvia
+K. Dreimanis, A. Gaile, G. Pikurs, A. Potrebko, M. Seidel, V. Veckalns
+
+
+University of Latvia (LU), Riga, Latvia
+N.R. Strautnieks
+
+
+Vilnius University, Vilnius, Lithuania
+M. Ambrozas, A. Juodagalvis, A. RinkeviciusX, G. Tamulaitis
+
+
+National Centre for Particle Physics, Universiti Malaya, Kuala Lumpur, Malaysia
+N. Bin Norjoharuddeen, I. Yusuff, Z. Zolkapli
+
+
+Universidad de Sonora (UNISON), Hermosillo, Mexico
+J.F. Benitez, A. Castaneda Hernandez, H.A. Encinas Acosta, L.G. Gallegos Maríñez, M. León CoelloX, J.A. Murillo Quijada, A. Sehrawat, L. Valencia PalomoX
+
+
+Centro de Investigacion y de Estudios Avanzados del IPN, Mexico City, Mexico
+G. Ayala, H. Castilla-Valdez, H. Crotte Ledesma, E. De La Cruz-Burelo, I. Heredia-De La Cruz, R. Lopez-Fernandez, C.A. Mondragon Herrera, A. Sánchez Hernández
+
+
+Universidad Iberoamericana, Mexico City, Mexico
+C. Oropeza Barrera, M. Ramírez García
+
+
+Benemerita Universidad Autonoma de Puebla, Puebla, Mexico
+I. Bautista, I. Pedraza, H.A. Salazar Ibarguen, C. Uribe Estrada
+
+
+University of Montenegro, Podgorica, Montenegro
+I. Bubanja, N. Raicevic
+
+
+University of Canterbury, Christchurch, New Zealand
+P.H. Butler
+
+
+National Centre for Physics, Quaid-I-Azam University, Islamabad, Pakistan
+A. Ahmad, M.I. Asghar, A. AwaisX, M.I.M. Awan, H.R. Hoorani, W.A. Khan
+
+
+AGH University of Krakow, Faculty of Computer Science, Electronics and Telecommunications, Krakow, Poland
+V. Avati, L. GrzankaX, M. Malawski
+
+
+National Centre for Nuclear Research, Swierk, Poland
+H. Bialkowska, M. Bluj, B. Boimska, M. GórskiX, M. Kazana, M. SzleperX, P. Zalewski
+
+
+Institute of Experimental Physics, Faculty of Physics, University of Warsaw, Warsaw, Poland
+K. Bunkowski, K. Doroba, A. Kalinowski, M. Konecki, J. Krolikowski, A. Muhammad
+
+
+Warsaw University of Technology, Warsaw, Poland
+K. Pozniak, W. Zabolotny
+
+
+Laboratório de Instrumentação e Física Experimental de Partículas, Lisboa, Portugal
+M. Araujo, D. Bastos, C. Beirão Da Cruz E Silva, A. Boletti, M. Bozzo, T. Camporesi, G. Da Molin, P. Faccioli, M. Gallinaro, J. Hollar, N. Leonardo, T. Niknejad, A. Petrilli, M. Pisano, J. Seixas, J. Varela, J.W. Wulff
+
+
+Faculty of Physics, University of Belgrade, Belgrade, Serbia
+P. Adzic, P. Milenovic
+
+
+VINCA Institute of Nuclear Sciences, University of Belgrade, Belgrade, Serbia
+M. Dordevic, J. Milosevic, V. Rekovic
+
+
+Centro de Investigaciones Energéticas Medioambientales y Tecnológicas (CIEMAT), Madrid, Spain
+M. Aguilar-Benitez, J. Alcaraz Maestre, Cristina F. Bedoya, M. Cepeda, M. Cerrada, N. Colino, B. De La Cruz, A. Delgado Peris, A. Escalante Del Valle, D. Fernández Del Val, J.P. Fernández RamosX, J. Flix, M.C. FouzX, O. Gonzalez Lopez, S. Goy Lopez, J.M. Hernandez, M.I. Josa, D. Moran, C. M. Morcillo PerezX, Á. Navarro Tobar, C. Perez Dengra, A. Pérez-Calero Yzquierdo, J. Puerta Pelayo, I. Redondo, D.D. Redondo Ferrero, L. Romero, S. Sánchez Navas, L. Urda Gómez, J. Vazquez Escobar, C. Willmott
+
+
+Universidad Autónoma de Madrid, Madrid, Spain
+J.F. de Trocóniz
+
+
+Universidad de Oviedo, Instituto Universitario de Ciencias y Tecnologías Espaciales de Asturias (ICTEA), Oviedo, Spain
+B. Alvarez Gonzalez, J. Cuevas, J. Fernandez Menendez, S. Folgueras, I. Gonzalez Caballero, J.R. González Fernández, E. Palencia Cortezon, C. Ramón Álvarez, V. Rodríguez Bouza, A. Soto Rodríguez, A. Trapote, C. Vico Villalba, P. Vischia
+
+
+Instituto de Física de Cantabria (IFCA), CSIC-Universidad de Cantabria, Santander, Spain
+S. BhowmikX, S. Blanco Fernández, J.A. Brochero Cifuentes, I.J. Cabrillo, A. Calderon, J. Duarte Campderros, M. Fernandez, G. Gomez, C. Lasaosa García, C. Martinez RiveroX, P. Martinez Ruiz del Arbol, F. Matorras, P. Matorras Cuevas, E. Navarrete Ramos, J. Piedra Gomez, L. Scodellaro, I. Vila, J.M. Vizan Garcia
+
+
+University of Colombo, Colombo, Sri Lanka
+M.K. JayanandaX, B. Kailasapathy, D.U.J. Sonnadara, D.D.C. Wickramarathna
+
+
+University of Ruhuna, Department of Physics, Matara, Sri Lanka
+W.G.D. DharmaratnaX, K. Liyanage, N. Perera, N. Wickramage
+
+
+CERN, European Organization for Nuclear Research, Geneva, Switzerland
+D. Abbaneo, C. AmendolaX, E. Auffray, G. Auzinger, J. Baechler, D. Barney, A. Bermúdez Martínez, M. Bianco, B. Bilin, A.A. Bin Anuar, A. Bocci, C. BottaX, E. BrondolinX, C. Caillol, G. Cerminara, N. Chernyavskaya, D. d’Enterria, A. Dabrowski, A. David, A. De Roeck, M.M. Defranchis, M. Deile, M. Dobson, L. ForthommeX, G. Franzoni, W. Funk, S. Giani, D. Gigi, K. Gill, F. Glege, L. Gouskos, M. Haranko, J. Hegeman, B. Huber, V. Innocente, T. James, P. Janot, S. Laurila, P. Lecoq, E. Leutgeb, C. Lourenço, B. Maier, L. Malgeri, M. Mannelli, A.C. Marini, M. Matthewman, F. Meijers, S. Mersi, E. Meschi, V. Milosevic, F. Monti, F. Moortgat, M. Mulders, I. Neutelings, S. Orfanelli, F. Pantaleo, G. Petrucciani, A. PfeifferX, M. Pierini, D. Piparo, H. Qu, D. Rabady, G. Reales Gutiérrez, M. Rovere, H. Sakulin, S. Scarfi, C. Schwick, M. Selvaggi, A. Sharma, K. Shchelina, P. SilvaX, P. Sphicas, A.G. Stahl LeitonX, A. Steen, S. Summers, D. Treille, P. Tropea, A. Tsirou, D. Walter, J. Wanczyk, J. Wang, S. Wuchterl, P. Zehetner, P. Zejdl, W.D. Zeuner
+
+
+Paul Scherrer Institut, Villigen, Switzerland
+T. Bevilacqua, L. Caminada, A. EbrahimiX, W. ErdmannX, R. Horisberger, Q. IngramX, H.C. Kaestli, D. Kotlinski, C. Lange, M. Missiroli, L. Noehte, T. Rohe
+
+
+ETH Zurich - Institute for Particle Physics and Astrophysics (IPA), Zurich, Switzerland
+T.K. AarrestadX, K. Androsov, M. Backhaus, A. Calandri, C. Cazzaniga, K. Datta, A. De Cosa, G. Dissertori, M. Dittmar, M. Donegà, F. Eble, M. Galli, K. Gedia, F. Glessgen, C. Grab, D. Hits, W. Lustermann, A.-M. Lyon, R.A. Manzoni, M. Marchegiani, L. Marchese, C. Martin Perez, A. Mascellani, F. Nessi-Tedaldi, F. Pauss, V. Perovic, S. Pigazzini, C. Reissel, T. Reitenspiess, B. Ristic, F. Riti, D. Ruini, R. Seidita, J. Steggemann, D. Valsecchi, R. Wallny
+
+
+Universität Zürich, Zurich, Switzerland
+C. AmslerX, P. Bärtschi, D. Brzhechko, M.F. Canelli, K. Cormier, J.K. Heikkilä, M. Huwiler, W. Jin, A. Jofrehei, B. Kilminster, S. Leontsinis, S.P. Liechti, A. Macchiolo, P. Meiring, U. Molinatti, A. Reimers, P. Robmann, S. Sanchez CruzX, M. Senger, Y. Takahashi, R. Tramontano
+
+
+National Central University, Chung-Li, Taiwan
+C. Adloff, D. Bhowmik, C.M. Kuo, W. Lin, P.K. Rout, P.C. Tiwari, S.S. Yu
+
+
+National Taiwan University (NTU), Taipei, Taiwan
+L. Ceard, Y. ChaoX, K.F. Chen, P.s. Chen, Z.g. Chen, A. De Iorio, W.-S. Hou, T.h. Hsu, Y.w. Kao, R. Khurana, G. Kole, Y.y. LiX, R.-S. Lu, E. Paganis, X.f. Su, J. Thomas-Wilsker, L.s. Tsai, H.y. Wu, E. Yazgan
+
+
+High Energy Physics Research Unit, Department of Physics, Faculty of Science, Chulalongkorn University, Bangkok, Thailand
+C. Asawatangtrakuldee, N. Srimanobhas, V. Wachirapusitanand
+
+
+Çukurova University, Physics Department, Science and Art Faculty, Adana, Turkey
+D. Agyel, F. BoranX, Z.S. Demiroglu, F. Dolek, I. Dumanoglu, E. Eskut, Y. Guler, E. Gurpinar Guler, C. Isik, O. Kara, A. Kayis Topaksu, U. Kiminsu, G. Onengut, K. Ozdemir, A. Polatoz, B. Tali, U.G. TokX, S. Turkcapar, E. Uslan, I.S. Zorbakir
+
+
+Middle East Technical University, Physics Department, Ankara, Turkey
+M. Yalvac
+
+
+Bogazici University, Istanbul, Turkey
+B. Akgun, I.O. Atakisi, E. GülmezX, M. Kaya, O. Kaya, S. Tekten
+
+
+Istanbul Technical University, Istanbul, Turkey
+A. Cakir, K. Cankocak,, Y. KomurcuX, S. Sen
+
+
+Istanbul University, Istanbul, Turkey
+O. Aydilek, S. Cerci, V. Epshteyn, B. Hacisahinoglu, I. Hos, B. Kaynak, S. Ozkorucuklu, O. Potok, H. Sert, C. Simsek, C. ZorbilmezX
+
+
+Yildiz Technical University, Istanbul, Turkey
+B. Isildak, D. Sunar Cerci
+
+
+Institute for Scintillation Materials of National Academy of Science of Ukraine, Kharkiv, Ukraine
+A. Boyaryntsev, B. Grynyov
+
+
+National Science Centre, Kharkiv Institute of Physics and Technology, Kharkiv, Ukraine
+L. Levchuk
+
+
+University of Bristol, Bristol, United Kingdom
+D. Anthony, J.J. Brooke, A. Bundock, F. Bury, E. Clement, D. Cussans, H. FlacherX, M. Glowacki, J. Goldstein, H.F. Heath, L. Kreczko, S. Paramesvaran, L. Robertshaw, S. Seif El Nasr-Storey, V.J. Smith, N. Stylianou, K. Walkingshaw Pass, R. WhiteX
+
+
+Rutherford Appleton Laboratory, Didcot, United Kingdom
+A.H. Ball, K.W. Bell, A. Belyaev, C. Brew, R.M. Brown, D.J.A. Cockerill, C. Cooke, K.V. Ellis, K. Harder, S. Harper, M.-L. Holmberg, J. LinacreX, K. Manolopoulos, D.M. Newbold, E. Olaiya, D. Petyt, T. Reis, G. Salvi, T. Schuh, C.H. Shepherd-Themistocleous, I.R. Tomalin, T. Williams
+
+
+Imperial College, London, United Kingdom
+R. Bainbridge, P. BlochX, C.E. Brown, O. Buchmuller, V. Cacchio, C.A. Carrillo Montoya, G.S. Chahal, D. Colling, J.S. Dancu, I. Das, P. Dauncey, G. Davies, J. Davies, M. Della Negra, S. Fayer, G. Fedi, G. Hall, M.H. Hassanshahi, A. Howard, G. Iles, M. Knight, J. Langford, J. León Holgado, L. Lyons, A.-M. Magnan, S. Malik, M. Mieskolainen, J. Nash, M. Pesaresi, B.C. Radburn-Smith, A. Richards, A. RoseX, K. Savva, C. Seez, R. Shukla, A. TapperX, K. Uchida, G.P. Uttley, L.H. Vage, T. Virdee, M. Vojinovic, N. Wardle, D. WinterbottomX
+
+
+Brunel University, Uxbridge, United Kingdom
+K. Coldham, J.E. Cole, A. Khan, P. Kyberd, I.D. ReidX
+
+
+Baylor University, Waco, Texas, USA
+S. Abdullin, A. Brinkerhoff, B. Caraway, J. Dittmann, K. Hatakeyama, J. Hiltbrand, B. McMaster, M. Saunders, S. Sawant, C. Sutantawibul, J. Wilson
+
+
+Catholic University of America, Washington, DC, USA
+R. Bartek, A. Dominguez, C. Huerta Escamilla, A.E. Simsek, R. Uniyal, A.M. Vargas Hernandez
+
+
+The University of Alabama, Tuscaloosa, Alabama, USA
+B. Bam, R. Chudasama, S.I. Cooper, S.V. Gleyzer, C.U. Perez, P. Rumerio, E. Usai, R. Yi
+
+
+Boston University, Boston, Massachusetts, USA
+A. Akpinar, D. Arcaro, C. Cosby, Z. DemiragliX, C. Erice, C. Fangmeier, C. Fernandez Madrazo, E. Fontanesi, D. Gastler, F. Golf, S. Jeon, I. Reed, J. Rohlf, K. Salyer, D. Sperka, D. Spitzbart, I. Suarez, A. Tsatsos, S. YuanX, A.G. ZecchinelliX
+
+
+Brown University, Providence, Rhode Island, USA
+G. Benelli, X. Coubez, D. Cutts, M. Hadley, U. Heintz, J.M. Hogan, T. Kwon, G. Landsberg, K.T. Lau, D. Li, J. Luo, S. Mondal, M. Narain${}^{\textrm{\textdagger}}$, N. Pervan, S. Sagir, F. Simpson, M. Stamenkovic, W.Y. Wong, X. Yan, W. Zhang
+
+
+University of California, Davis, Davis, California, USA
+S. AbbottX, J. Bonilla, C. Brainerd, R. Breedon, M. Calderon De La Barca Sanchez, M. Chertok, M. Citron, J. Conway, P.T. Cox, R. Erbacher, F. Jensen, O. Kukral, G. Mocellin, M. Mulhearn, D. Pellett, W. Wei, Y. Yao, F. Zhang
+
+
+University of California, Los Angeles, California, USA
+M. Bachtis, R. Cousins, A. Datta, G. Flores Avila, J. Hauser, M. Ignatenko, M.A. Iqbal, T. Lam, E. MancaX, A. Nunez Del Prado, D. Saltzberg, V. Valuev
+
+
+University of California, Riverside, Riverside, California, USA
+R. Clare, J.W. Gary, M. Gordon, G. Hanson, W. Si, S. Wimpenny${}^{\textrm{\textdagger}}$
+
+
+University of California, San Diego, La Jolla, California, USA
+J.G. Branson, S. Cittolin, S. Cooperstein, D. Diaz, J. Duarte, L. Giannini, J. Guiang, R. Kansal, V. Krutelyov, R. Lee, J. Letts, M. Masciovecchio, F. Mokhtar, S. Mukherjee, M. Pieri, M. Quinnan, B.V. Sathia Narayanan, V. Sharma, M. Tadel, E. Vourliotis, F. Würthwein, Y. Xiang, A. Yagil
+
+
+University of California, Santa Barbara - Department of Physics, Santa Barbara, California, USA
+A. Barzdukas, L. Brennan, C. Campagnari, A. Dorsett, J. Incandela, J. Kim, A.J. LiX, P. Masterson, H. Mei, J. RichmanX, U. Sarica, R. SchmitzX, F. Setti, J. Sheplock, D. Stuart, T.Á. Vámi, S. Wang
+
+
+California Institute of Technology, Pasadena, California, USA
+A. Bornheim, O. Cerri, A. Latorre, J. Mao, H.B. Newman, M. Spiropulu, J.R. VlimantX, C. Wang, S. Xie, R.Y. Zhu
+
+
+Carnegie Mellon University, Pittsburgh, Pennsylvania, USA
+J. Alison, S. An, M.B. Andrews, P. Bryant, M. Cremonesi, V. DuttaX, T. Ferguson, A. Harilal, C. Liu, T. Mudholkar, S. Murthy, P. PalitX, M. Paulini, A. Roberts, A. Sanchez, W. Terrill
+
+
+University of Colorado Boulder, Boulder, Colorado, USA
+J.P. Cumalat, W.T. Ford, A. Hart, A. Hassani, G. Karathanasis, E. MacDonald, N. Manganelli, A. Perloff, C. Savard, N. Schonbeck, K. StensonX, K.A. Ulmer, S.R. Wagner, N. Zipper
+
+
+Cornell University, Ithaca, New York, USA
+J. AlexanderX, S. Bright-Thonney, X. Chen, D.J. Cranshaw, J. Fan, X. Fan, D. Gadkari, S. Hogan, P. Kotamnives, J. Monroy, M. Oshiro, J.R. Patterson, J. Reichert, M. Reid, A. Ryd, J. Thom, P. Wittich, R. Zou
+
+
+Fermi National Accelerator Laboratory, Batavia, Illinois, USA
+M. Albrow, M. Alyari, O. Amram, G. Apollinari, A. Apresyan, L.A.T. Bauerdick, D. Berry, J. Berryhill, P.C. Bhat, K. Burkett, J.N. Butler, A. Canepa, G.B. Cerati, H.W.K. Cheung, F. Chlebana, G. Cummings, J. Dickinson, I. Dutta, V.D. Elvira, Y. FengX, J. Freeman, A. Gandrakota, Z. Gecse, L. Gray, D. Green, A. Grummer, S. Grünendahl, D. Guerrero, O. Gutsche, R.M. Harris, R. Heller, T.C. Herwig, J. Hirschauer, L. Horyn, B. Jayatilaka, S. Jindariani, M. Johnson, U. Joshi, T. Klijnsma, B. Klima, K.H.M. Kwok, S. LammelX, D. Lincoln, R. Lipton, T. Liu, C. Madrid, K. MaeshimaX, C. Mantilla, D. Mason, P. McBride, P. Merkel, S. MrennaX, S. Nahn, J. Ngadiuba, D. Noonan, V. Papadimitriou, N. Pastika, K. Pedro, C. Pena, F. Ravera, A. Reinsvold Hall, L. Ristori, E. Sexton-Kennedy, N. Smith, A. Soha, L. Spiegel, S. Stoynev, J. Strait, L. Taylor, S. Tkaczyk, N.V. Tran, L. UpleggerX, E.W. Vaandering, I. Zoi
+
+
+University of Florida, Gainesville, Florida, USA
+C. Aruta, P. AveryX, D. Bourilkov, L. CadamuroX, P. Chang, V. Cherepanov, R.D. Field, E. Koenig, M. Kolosova, J. Konigsberg, A. Korytov, K.H. Lo, K. Matchev, N. Menendez, G. Mitselmakher, K. Mohrman, A. Muthirakalayil Madhu, N. Rawal, D. Rosenzweig, S. Rosenzweig, K. Shi, J. Wang
+
+
+Florida State University, Tallahassee, Florida, USA
+T. Adams, A. Al Kadhim, A. Askew, S. Bower, R. Habibullah, V. Hagopian, R. Hashmi, R.S. KimX, S. Kim, T. Kolberg, G. Martinez, H. Prosper, P.R. Prova, M. Wulansatiti, R. Yohay, J. Zhang
+
+
+Florida Institute of Technology, Melbourne, Florida, USA
+B. Alsufyani, M.M. Baarmand, S. Butalla, T. Elkafrawy, M. Hohlmann, R. Kumar VermaX, M. Rahmani, E. Yanes
+
+
+University of Illinois Chicago, Chicago, USA, Chicago, USA
+M.R. Adams, A. Baty, C. Bennett, R. Cavanaugh, R. Escobar Franco, O. Evdokimov, C.E. Gerber, D.J. Hofman, J.h. Lee, D. S. Lemos, A.H. Merrit, C. Mills, S. Nanda, G. Oh, B. Ozek, D. Pilipovic, R. Pradhan, T. Roy, S. Rudrabhatla, M.B. Tonjes, N. Varelas, Z. Ye, J. Yoo
+
+
+The University of Iowa, Iowa City, Iowa, USA
+M. AlhusseiniX, D. Blend, K. Dilsiz, L. Emediato, G. Karaman, O.K. Köseyan, J.-P. Merlo, A. Mestvirishvili, J. Nachtman, O. Neogi, H. Ogul, Y. Onel, A. PenzoX, C. Snyder, E. Tiras
+
+
+Johns Hopkins University, Baltimore, Maryland, USA
+B. Blumenfeld, L. Corcodilos, J. Davis, A.V. Gritsan, L. Kang, S. Kyriacou, P. Maksimovic, M. Roguljic, J. Roskes, S. Sekhar, M. Swartz
+
+
+The University of Kansas, Lawrence, Kansas, USA
+A. Abreu, L.F. Alcerro Alcerro, J. AnguianoX, P. Baringer, A. Bean, Z. Flowers, D. Grove, J. King, G. Krintiras, M. Lazarovits, C. Le Mahieu, C. Lindsey, J. Marquez, N. Minafra, M. Murray, M. Nickel, M. Pitt, S. Popescu, C. Rogan, C. Royon, R. Salvatico, S. Sanders, C. Smith, Q. Wang, G. Wilson
+
+
+Kansas State University, Manhattan, Kansas, USA
+B. Allmond, A. Ivanov, K. KaadzeX, A. Kalogeropoulos, D. Kim, Y. Maravin, K. Nam, J. Natoli, D. Roy, G. SorrentinoX
+
+
+Lawrence Livermore National Laboratory, Livermore, California, USA
+F. Rebassoo, D. Wright
+
+
+University of Maryland, College Park, Maryland, USA
+A. Baden, A. BelloniX, Y.M. Chen, S.C. Eno, N.J. Hadley, S. Jabeen, R.G. KelloggX, T. Koeth, Y. Lai, S. Lascio, A.C. Mignerey, S. Nabili, C. Palmer, C. Papageorgakis, M.M. Paranjpe, L. Wang
+
+
+Massachusetts Institute of Technology, Cambridge, Massachusetts, USA
+J. Bendavid, I.A. Cali, M. D’Alfonso, J. Eysermans, C. Freer, G. Gomez-Ceballos, M. Goncharov, G. Grosso, P. Harris, D. Hoang, D. KovalskyiX, J. Krupa, L. Lavezzo, Y.-J. Lee, K. Long, C. Mironov, A. Novak, C. Paus, D. Rankin, C. Roland, G. Roland, S. Rothman, G.S.F. Stephans, Z. Wang, B. Wyslouch, T. J. Yang
+
+
+University of Minnesota, Minneapolis, Minnesota, USA
+B. Crossman, B.M. Joshi, C. Kapsiak, M. Krohn, D. Mahon, J. Mans, B. Marzocchi, S. Pandey, M. Revering, R. RusackX, R. SaradhyX, N. Schroeder, N. Strobbe, M.A. Wadud
+
+
+University of Mississippi, Oxford, Mississippi, USA
+L.M. Cremaldi
+
+
+University of Nebraska-Lincoln, Lincoln, Nebraska, USA
+K. Bloom, D.R. Claes, G. Haza, J. Hossain, C. Joo, I. Kravchenko, J.E. SiadoX, W. Tabb, A. Vagnerini, A. Wightman, F. Yan, D. Yu
+
+
+State University of New York at Buffalo, Buffalo, New York, USA
+H. Bandyopadhyay, L. Hay, I. Iashvili, A. Kharchilava, M. Morris, D. Nguyen, S. Rappoccio, H. Rejeb Sfar, A. Williams
+
+
+Northeastern University, Boston, Massachusetts, USA
+G. Alverson, E. Barberis, J. Dervan, Y. Haddad, Y. Han, A. KrishnaX, J. Li, M. Lu, G. Madigan, R. Mccarthy, D.M. Morse, V. Nguyen, T. Orimoto, A. Parker, L. Skinnari, A. Tishelman-Charny, B. Wang, D. WoodX
+
+
+Northwestern University, Evanston, Illinois, USA
+S. Bhattacharya, J. Bueghly, Z. Chen, S. Dittmer, K.A. Hahn, Y. Liu, Y. Miao, D.G. Monk, M.H. Schmitt, A. Taliercio, M. Velasco
+
+
+University of Notre Dame, Notre Dame, Indiana, USA
+G. Agarwal, R. Band, R. Bucci, S. Castells, A. Das, R. GoldouzianX, M. Hildreth, K.W. Ho, K. Hurtado Anampa, T. Ivanov, C. Jessop, K. Lannon, J. Lawrence, N. Loukas, L. Lutton, J. Mariano, N. Marinelli, I. Mcalister, T. McCauley, C. Mcgrady, C. Moore, Y. Musienko, H. Nelson, M. Osherson, A. Piccinelli, R. Ruchti, A. TownsendX, Y. Wan, M. Wayne, H. Yockey, M. Zarucki, L. Zygala
+
+
+The Ohio State University, Columbus, Ohio, USA
+A. Basnet, B. Bylsma, M. Carrigan, L.S. Durkin, C. Hill, M. Joyce, M. Nunez Ornelas, K. Wei, B.L. Winer, B. R. Yates
+
+
+Princeton University, Princeton, New Jersey, USA
+F.M. Addesa, H. Bouchamaoui, P. Das, G. Dezoort, P. Elmer, A. Frankenthal, B. Greenberg, N. Haubrich, G. Kopp, S. Kwan, D. Lange, A. Loeliger, D. Marlow, I. Ojalvo, J. Olsen, A. Shevelev, D. Stickland, C. Tully
+
+
+University of Puerto Rico, Mayaguez, Puerto Rico, USA
+S. Malik
+
+
+Purdue University, West Lafayette, Indiana, USA
+A.S. Bakshi, V.E. Barnes, S. Chandra, R. Chawla, S. Das, A. Gu, L. Gutay, M. Jones, A.W. Jung, D. Kondratyev, A.M. Koshy, M. LiuX, G. Negro, N. Neumeister, G. Paspalaki, S. Piperov, V. Scheurer, J.F. SchulteX, M. Stojanovic, J. Thieman, A. K. Virdi, F. Wang, W. Xie
+
+
+Purdue University Northwest, Hammond, Indiana, USA
+J. Dolen, N. Parashar, A. Pathak
+
+
+Rice University, Houston, Texas, USA
+D. Acosta, T. Carnahan, K.M. Ecklund, P.J. Fernández Manteca, S. Freed, P. Gardner, F.J.M. Geurts, W. Li, O. Miguel ColinX, B.P. Padley, R. Redjimi, J. Rotter, E. Yigitbasi, Y. ZhangX
+
+
+University of Rochester, Rochester, New York, USA
+A. Bodek, P. de Barbaro, R. DeminaX, J.L. Dulemba, A. Garcia-Bellido, O. Hindrichs, A. Khukhunaishvili, N. Parmar, P. Parygin, E. Popova, R. Taus
+
+
+The Rockefeller University, New York, New York, USA
+K. Goulianos
+
+
+Rutgers, The State University of New Jersey, Piscataway, New Jersey, USA
+B. Chiarito, J.P. ChouX, Y. Gershtein, E. Halkiadakis, M. HeindlX, D. Jaroslawski, O. Karacheban, I. Laflotte, A. Lath, R. Montalvo, K. Nash, H. Routray, S. Salur, S. Schnetzer, S. Somalwar, R. StoneX, S.A. Thayil, S. Thomas, J. Vora, H. Wang
+
+
+University of Tennessee, Knoxville, Tennessee, USA
+H. Acharya, D. Ally, A.G. Delannoy, S. Fiorendi, S. Higginbotham, T. Holmes, A.R. Kanuganti, N. Karunarathna, L. LeeX, E. NibigiraX, S. Spanier
+
+
+Texas A&amp;M University, College Station, Texas, USA
+D. Aebi, M. AhmadX, O. Bouhali, R. Eusebi, J. Gilmore, T. Huang, T. Kamon, H. Kim, S. Luo, R. Mueller, D. Overton, D. Rathjens, A. Safonov
+
+
+Texas Tech University, Lubbock, Texas, USA
+N. Akchurin, J. Damgov, V. Hegde, A. Hussain, Y. Kazhykarim, K. Lamichhane, S.W. Lee, A. Mankel, T. Peltola, I. Volobouev, A. Whitbeck
+
+
+Vanderbilt University, Nashville, Tennessee, USA
+E. Appelt, Y. Chen, S. Greene, A. Gurrola, W. Johns, R. Kunnawalkam Elayavalli, A. Melo, F. Romeo, P. Sheldon, S. Tuo, J. Velkovska, J. Viinikainen
+
+
+University of Virginia, Charlottesville, Virginia, USA
+B. Cardwell, B. Cox, J. Hakala, R. Hirosky, A. Ledovskoy, C. Neu, C.E. Perez Lara
+
+
+Wayne State University, Detroit, Michigan, USA
+P.E. Karchin
+
+
+University of Wisconsin - Madison, Madison, Wisconsin, USA
+A. Aravind, S. BanerjeeX, K. Black, T. Bose, S. Dasu, I. De Bruyn, P. EveraertsX, C. Galloni, H. He, M. Herndon, A. Herve, C.K. Koraka, A. Lanaro, R. Loveless, J. Madhusudanan SreekalaX, A. Mallampalli, A. MohammadiX, S. Mondal, G. Parida, L. Pétré, D. Pinna, A. Savin, V. Shang, V. Sharma, W.H. Smith, D. Teague, H.F. Tsoi, W. Vetens, A. Warden
+
+
+Authors affiliated with an institute or an international laboratory covered by a cooperation agreement with CERN
+S. AfanasievX, V. Andreev, Yu. Andreev, T. Aushev, M. Azarkin, A. Babaev, A. Belyaev, V. Blinov, E. Boos, V. Borshch, D. Budkouski, V. Bunichev, V. Chekhovsky, R. Chistov, M. Danilov, A. DermenevX, T. Dimova, D. Druzhkin, M. Dubinin, L. Dudko, A. ErshovX, G. Gavrilov, V. Gavrilov, S. Gninenko, V. Golovtcov, N. Golubev, I. Golutvin, I. Gorbunov, A. Gribushin, Y. Ivanov, V. KachanovX, V. Karjavine, A. Karneyeu, V. Kim, M. Kirakosyan, D. KirpichnikovX, M. Kirsanov, V. Klyukhin, O. Kodolova, V. Korenkov, A. Kozyrev, N. Krasnikov, A. Lanev, P. Levchenko, N. Lychkovskaya, V. Makarenko, A. Malakhov, V. Matveev, V. Murzin, A. Nikitenko,, S. Obraztsov, V. Oreshkin, V. Palichik, V. Perelygin, S. Petrushanko, S. PolikarpovX, V. Popov, O. Radchenko, M. Savina, V. Savrin, V. Shalaev, S. Shmatov, S. ShulhaX, Y. Skovpen, S. Slabospitskii, V. Smirnov, A. Snigirev, D. Sosnov, V. Sulimov, E. Tcherniaev, A. Terkulov, O. Teryaev, I. Tlisova, A. Toropin, L. Uvarov, A. Uzunian, A. Vorobyev${}^{\textrm{\textdagger}}$, N. Voytishin, B.S. Yuldashev, A. Zarubin, I. Zhizhin, A. Zhokin
+
+\cmsinstskip
+
+†: Deceased
+
+1Also at Yerevan State University, Yerevan, Armenia
+
+2Also at TU Wien, Vienna, Austria
+
+3Also at Institute of Basic and Applied Sciences, Faculty of Engineering, Arab Academy for Science, Technology and Maritime Transport, Alexandria, Egypt
+
+4Also at Ghent University, Ghent, Belgium
+
+5Also at Universidade Estadual de Campinas, Campinas, Brazil
+
+6Also at Federal University of Rio Grande do Sul, Porto Alegre, Brazil
+
+7Also at UFMS, Nova Andradina, Brazil
+
+8Also at Nanjing Normal University, Nanjing, China
+
+9Now at The University of Iowa, Iowa City, Iowa, USA
+
+10Also at University of Chinese Academy of Sciences, Beijing, China
+
+11Also at China Center of Advanced Science and Technology, Beijing, China
+
+12Also at University of Chinese Academy of Sciences, Beijing, China
+
+13Also at China Spallation Neutron Source, Guangdong, China
+
+14Now at Henan Normal University, Xinxiang, China
+
+15Also at Université Libre de Bruxelles, Bruxelles, Belgium
+
+16Also at an institute or an international laboratory covered by a cooperation agreement with CERN
+
+17Also at Helwan University, Cairo, Egypt
+
+18Now at Zewail City of Science and Technology, Zewail, Egypt
+
+19Also at British University in Egypt, Cairo, Egypt
+
+20Now at Ain Shams University, Cairo, Egypt
+
+21Also at Purdue University, West Lafayette, Indiana, USA
+
+22Also at Université de Haute Alsace, Mulhouse, France
+
+23Also at Department of Physics, Tsinghua University, Beijing, China
+
+24Also at The University of the State of Amazonas, Manaus, Brazil
+
+25Also at Erzincan Binali Yildirim University, Erzincan, Turkey
+
+26Also at University of Hamburg, Hamburg, Germany
+
+27Also at RWTH Aachen University, III. Physikalisches Institut A, Aachen, Germany
+
+28Also at Isfahan University of Technology, Isfahan, Iran
+
+29Also at Bergische University Wuppertal (BUW), Wuppertal, Germany
+
+30Also at Brandenburg University of Technology, Cottbus, Germany
+
+31Also at Forschungszentrum Jülich, Juelich, Germany
+
+32Also at CERN, European Organization for Nuclear Research, Geneva, Switzerland
+
+33Also at Institute of Physics, University of Debrecen, Debrecen, Hungary
+
+34Also at Institute of Nuclear Research ATOMKI, Debrecen, Hungary
+
+35Now at Universitatea Babes-Bolyai - Facultatea de Fizica, Cluj-Napoca, Romania
+
+36Also at Physics Department, Faculty of Science, Assiut University, Assiut, Egypt
+
+37Also at HUN-REN Wigner Research Centre for Physics, Budapest, Hungary
+
+38Also at Punjab Agricultural University, Ludhiana, India
+
+39Also at University of Visva-Bharati, Santiniketan, India
+
+40Also at Indian Institute of Science (IISc), Bangalore, India
+
+41Also at Birla Institute of Technology, Mesra, Mesra, India
+
+42Also at IIT Bhubaneswar, Bhubaneswar, India
+
+43Also at Institute of Physics, Bhubaneswar, India
+
+44Also at University of Hyderabad, Hyderabad, India
+
+45Also at Deutsches Elektronen-Synchrotron, Hamburg, Germany
+
+46Also at Department of Physics, Isfahan University of Technology, Isfahan, Iran
+
+47Also at Sharif University of Technology, Tehran, Iran
+
+48Also at Department of Physics, University of Science and Technology of Mazandaran, Behshahr, Iran
+
+49Also at Italian National Agency for New Technologies, Energy and Sustainable Economic Development, Bologna, Italy
+
+50Also at Centro Siciliano di Fisica Nucleare e di Struttura Della Materia, Catania, Italy
+
+51Also at Università degli Studi Guglielmo Marconi, Roma, Italy
+
+52Also at Scuola Superiore Meridionale, Università di Napoli ’Federico II’, Napoli, Italy
+
+53Also at Fermi National Accelerator Laboratory, Batavia, Illinois, USA
+
+54Also at Consiglio Nazionale delle Ricerche - Istituto Officina dei Materiali, Perugia, Italy
+
+55Also at Riga Technical University, Riga, Latvia
+
+56Also at Department of Applied Physics, Faculty of Science and Technology, Universiti Kebangsaan Malaysia, Bangi, Malaysia
+
+57Also at Consejo Nacional de Ciencia y Tecnología, Mexico City, Mexico
+
+58Also at Trincomalee Campus, Eastern University, Sri Lanka, Nilaveli, Sri Lanka
+
+59Also at Saegis Campus, Nugegoda, Sri Lanka
+
+60Also at National and Kapodistrian University of Athens, Athens, Greece
+
+61Also at Ecole Polytechnique Fédérale Lausanne, Lausanne, Switzerland
+
+62Also at Universität Zürich, Zurich, Switzerland
+
+63Also at Stefan Meyer Institute for Subatomic Physics, Vienna, Austria
+
+64Also at Laboratoire d’Annecy-le-Vieux de Physique des Particules, IN2P3-CNRS, Annecy-le-Vieux, France
+
+65Also at Near East University, Research Center of Experimental Health Science, Mersin, Turkey
+
+66Also at Konya Technical University, Konya, Turkey
+
+67Also at Izmir Bakircay University, Izmir, Turkey
+
+68Also at Adiyaman University, Adiyaman, Turkey
+
+69Also at Bozok Universitetesi Rektörlügü, Yozgat, Turkey
+
+70Also at Marmara University, Istanbul, Turkey
+
+71Also at Milli Savunma University, Istanbul, Turkey
+
+72Also at Kafkas University, Kars, Turkey
+
+73Now at stanbul Okan University, Istanbul, Turkey
+
+74Also at Hacettepe University, Ankara, Turkey
+
+75Also at Istanbul University - Cerrahpasa, Faculty of Engineering, Istanbul, Turkey
+
+76Also at Yildiz Technical University, Istanbul, Turkey
+
+77Also at Vrije Universiteit Brussel, Brussel, Belgium
+
+78Also at School of Physics and Astronomy, University of Southampton, Southampton, United Kingdom
+
+79Also at University of Bristol, Bristol, United Kingdom
+
+80Also at IPPP Durham University, Durham, United Kingdom
+
+81Also at Monash University, Faculty of Science, Clayton, Australia
+
+82Also at Università di Torino, Torino, Italy
+
+83Also at Bethel University, St. Paul, Minnesota, USA
+
+84Also at Karamanoğlu Mehmetbey University, Karaman, Turkey
+
+85Also at California Institute of Technology, Pasadena, California, USA
+
+86Also at United States Naval Academy, Annapolis, Maryland, USA
+
+87Also at Bingol University, Bingol, Turkey
+
+88Also at Georgian Technical University, Tbilisi, Georgia
+
+89Also at Sinop University, Sinop, Turkey
+
+90Also at Erciyes University, Kayseri, Turkey
+
+91Also at Horia Hulubei National Institute of Physics and Nuclear Engineering (IFIN-HH), Bucharest, Romania
+
+92Now at an institute or an international laboratory covered by a cooperation agreement with CERN
+
+93Also at Texas A&amp;M University at Qatar, Doha, Qatar
+
+94Also at Kyungpook National University, Daegu, Korea
+
+95Also at another institute or international laboratory covered by a cooperation agreement with CERN
+
+96Also at Universiteit Antwerpen, Antwerpen, Belgium
+
+97Also at Yerevan Physics Institute, Yerevan, Armenia
+
+98Also at Northeastern University, Boston, Massachusetts, USA
+
+99Also at Imperial College, London, United Kingdom
+
+100Also at Institute of Nuclear Physics of the Uzbekistan Academy of Sciences, Tashkent, Uzbekistan
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

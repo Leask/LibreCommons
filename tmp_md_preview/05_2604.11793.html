@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>05_2604.11793</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Disentangled Point Diffusion for Precise Object Placement
+
+Lyuxing He\*1, Eric Cai\*1, Shobhit Aggarwal1, Jianjun Wang2, David Held1
+\* Equal contribution1 The authors are with Carnegie Mellon University, Pittsburgh, USA.
+{lyuxingh, eycai, shobhita, dheld}@andrew.cmu.edu2 The author is with ABB Inc., USA.
+jianjun.wang@us.abb.comDavid Held holds concurrent appointments at CMU and as an Amazon Scholar. This paper describes work performed at CMU and is not associated with Amazon.
+
+###### Abstract
+
+Recent advances in robotic manipulation have highlighted the effectiveness of learning from demonstration. However, while end-to-end policies excel in expressivity and flexibility, they struggle both in generalizing to novel object geometries and in attaining a high degree of precision. An alternative, object-centric approach frames the task as predicting the placement pose of the target object, providing a modular decomposition of the problem. Building on this goal-prediction paradigm, we propose TAX-DPD, a hierarchical, disentangled point diffusion framework that achieves state-of-the-art performance in placement precision, multi-modal coverage, and generalization to variations in object geometries and scene configurations. We model global scene-level placements through a novel feed-forward Dense Gaussian Mixture Model (GMM) that yields a spatially dense prior over global placements; we then model the local object-level configuration through a novel disentangled point cloud diffusion module that separately diffuses the object geometry and the placement frame, enabling precise local geometric reasoning. Interestingly, we demonstrate that our point cloud diffusion achieves substantially higher accuracy than a prior approach based on SE(3)-diffusion, even in the context of rigid object placement. We validate our approach across a suite of challenging tasks in simulation and in the real-world on high-precision industrial insertion tasks. Furthermore, we present results on a cloth-hanging task in simulation, indicating that our framework can further relax assumptions on object rigidity. Visualizations and supplementary materials can be found on our project website: https://3dgp-icra2026.github.io/.
+
+## I INTRODUCTION
+
+Learning from demonstration has emerged as a popular paradigm for robotic manipulation [[44](#bib.bib1 "Learning fine-grained bimanual manipulation with low-cost hardware"), [45](#bib.bib7 "ALOHA unleashed: a simple recipe for robot dexterity"), [38](#bib.bib4 "TidyBot++: an open-source holonomic mobile manipulator for robot learning"), [10](#bib.bib3 "Universal manipulation interface: in-the-wild robot teaching without in-the-wild robots"), [39](#bib.bib5 "Gello: a general, low-cost, and intuitive teleoperation framework for robot manipulators"), [8](#bib.bib6 "Open-television: teleoperation with immersive active visual feedback"), [9](#bib.bib11 "Diffusion policy: visuomotor policy learning via action diffusion"), [43](#bib.bib12 "3D diffusion policy: generalizable visuomotor policy learning via simple 3d representations"), [32](#bib.bib13 "Behavior transformers: cloning k modes with one stone"), [20](#bib.bib14 "Behavior generation with latent actions")].
+While direct end-to-end visuomotor policy learning methods
+have produced impressive results across a diverse range of complex manipulation tasks,
+(e.g. shoelace tying [[45](#bib.bib7 "ALOHA unleashed: a simple recipe for robot dexterity")], sauce pouring [[9](#bib.bib11 "Diffusion policy: visuomotor policy learning via action diffusion")], laundry folding [[4](#bib.bib8 "π0: A vision-language-action flow model for general robot control")]), they have yet to display robust generalization to variations in object geometry, nor have they shown the precision required for low-tolerance tasks, such as industrial manufacturing or inserting a key into a lock.
+
+An alternative line of work is to modularly decompose the problem into *where* and *how*—first predicting a goal configuration (*where to place an object*) and then executing it with a low-level policy or motion planner (*how to place the object at that location*). Such a decomposition enables the system to reason more explicitly about object-centric geometry as a form of goal prediction [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion"), [27](#bib.bib18 "Tax-pose: task-specific cross-pose estimation for robot manipulation"), [16](#bib.bib19 "IMAGINATION policy: using generative point cloud models for learning manipulation policies"), [35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement"), [46](#bib.bib21 "AnyPlace: learning generalized object placement for robot manipulation"), [21](#bib.bib22 "StructDiffusion: language-guided creation of physically-valid structures using unseen objects"), [36](#bib.bib23 "Learning distributional demonstration spaces for task-specific cross-pose estimation"), [13](#bib.bib24 "Deep se (3)-equivariant geometric reasoning for precise placement tasks"), [34](#bib.bib25 "Neural descriptor fields: se (3)-equivariant object representations for manipulation"), [14](#bib.bib26 "Dense object nets: learning dense visual object descriptors by and for robotic manipulation"), [7](#bib.bib27 "DAP: diffusion-based affordance prediction for multi-modality storage")]. Recent methods further leveraged generative approaches to capture multi-modal placement distributions [[35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement"), [46](#bib.bib21 "AnyPlace: learning generalized object placement for robot manipulation"), [21](#bib.bib22 "StructDiffusion: language-guided creation of physically-valid structures using unseen objects"), [36](#bib.bib23 "Learning distributional demonstration spaces for task-specific cross-pose estimation"), [7](#bib.bib27 "DAP: diffusion-based affordance prediction for multi-modality storage")], providing multiple feasible solutions for tasks where diverse goal configurations are possible. Although these works show a high degree of sample efficiency and some degree of generalization to novel object geometries, they still do not achieve the precision required for very low-tolerance tasks.
+
+We posit that this limitation arises from the dominant reliance on SE(3)-based representations for goal prediction. Although an SE(3) pose is sufficient to represent the configuration of a single object, it is difficult to define a consistent SE(3) pose representation across a range of objects with varying geometries. An alternative approach is to predict the goal configuration via point cloud generation [[16](#bib.bib19 "IMAGINATION policy: using generative point cloud models for learning manipulation policies"), [6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion")], i.e. predicting the point cloud of the target object in the goal configuration. Point cloud generation avoids the need to define a consistent reference frame across a range of objects with varying geometries. From the generated point cloud, one can derive the SE(3) transformation to perform the precise placement. We show that point cloud generation leads to significantly more accurate object placement, even when placing a rigid object, when generalizing across a class of objects of varying geometry.
+
+However, we found that previous approaches to point cloud diffusion struggle to produce high-fidelity configurations when modeling multi-modal placements across large scenes. Our second insight is that explicitly decoupling point cloud diffusion into distinct problems of multi-modal coverage, shape prediction, and frame prediction can overcome these challenges. To materialize these insights, we propose TAX-DPD (TAsk-specific Cross-Geometry reasoning with Disentangled Point Diffusion), a hierarchical framework that operates in two stages: 1) global placement initialization, where a neural network is trained to predict a *Dense Gaussian Mixture Model (GMM)* to capture the multi-modal distribution of potential object placement positions across the scene, ensuring coverage over placement locations; and 2) local configuration refinement, where a novel *disentangled point diffusion* process predicts the object placement configuration, by separately denoising the object-centric geometry and object frame in the initialized placement frame. For rigid objects, we further recover the final SE(3) pose using a standard RANSAC-SVD alignment procedure. Concretely, our contributions are as follows:
+
+1. A novel global placement initialization method using a deep network to predict a Dense GMM to model multi-modal placement distributions at the scene-level.
+2. A novel local configuration refinement method using a disentangled point diffusion objective for the separate denoising of object geometry and placement frame, allowing for precise placement predictions.
+3. A broad suite of evaluations on simulation (mug-hanging, book-shelving, etc.) and real-world industrial insertion tasks, in which TAX-DPD achieves millimeter-level precision while also maintaining broad coverage for multi-modal tasks.
+
+## II RELATED WORK
+
+### II-A Point Cloud Generation.
+
+Recent advancements in generative modeling have significantly enhanced the synthesis of 3D point clouds. Methods based on unconditional generative models including VAEs [[5](#bib.bib31 "Generative and discriminative voxel modeling with convolutional neural networks"), [18](#bib.bib32 "Setvae: learning hierarchical composition for generative modeling of set-structured data")], GANs [[1](#bib.bib33 "Learning representations and generative models for 3d point clouds"), [33](#bib.bib35 "3d point cloud generative adversarial network based on tree structured graph convolutions"), [42](#bib.bib34 "Cpcgan: a controllable 3d point cloud generative adversarial network with semantic label generating")], and Diffusion Models [[22](#bib.bib36 "Diffusion probabilistic models for 3d point cloud generation"), [50](#bib.bib37 "Learning to generate realistic lidar point clouds"), [23](#bib.bib40 "Dit-3d: exploring plain diffusion transformers for 3d shape generation"), [24](#bib.bib41 "Fast training of diffusion transformer with extreme masking for 3d point clouds generation"), [17](#bib.bib42 "City3D: large-scale building reconstruction from airborne lidar point clouds")] have demonstrated the ability to produce diverse and high-fidelity 3D shapes. Building upon these foundations, recent works explored conditioning point clouds generation on auxiliary information such as images [[12](#bib.bib38 "Coherent 3d scene diffusion from a single rgb image")], textual descriptions [[25](#bib.bib39 "Point-e: a system for generating 3d point clouds from complex prompts"), [31](#bib.bib43 "Clip-forge: towards zero-shot text-to-shape generation")], partial point clouds [[19](#bib.bib44 "Diffusion probabilistic models for scene-scale 3d categorical data")], or a diverse set of inputs [[30](#bib.bib45 "Towards realistic scene generation with lidar diffusion models"), [48](#bib.bib46 "3D shape generation and completion through point-voxel diffusion")], allowing for more controlled and context-aware synthesis. The success of these models stems from their ability to learn a rich, continuous latent representation of 3D shapes. This capacity for learning the underlying manifold of 3D data endows them with strong generalization capabilities, enabling them to synthesize novel object instances that structurally adhere to learned geometric priors. While prior works generate 3D shapes for data synthesis, TAX-DPD generates task-specific point clouds conditioned on a scene to infer relative transformations for object manipulation.
+
+### II-B Relative Placement Tasks.
+
+Many placement tasks can be decomposed into predicting the geometric relationship between a pair of objects. Some prior work [[34](#bib.bib25 "Neural descriptor fields: se (3)-equivariant object representations for manipulation"), [14](#bib.bib26 "Dense object nets: learning dense visual object descriptors by and for robotic manipulation"), [27](#bib.bib18 "Tax-pose: task-specific cross-pose estimation for robot manipulation"), [13](#bib.bib24 "Deep se (3)-equivariant geometric reasoning for precise placement tasks")] explicitly model this relationship by learning either category-level descriptors or dense object correspondences, from which a task-specific SE(3) transformation between objects (i.e. a goal pose) can be predicted and executed on a robot. To better accommodate multi-modal placements, some prior work [[36](#bib.bib23 "Learning distributional demonstration spaces for task-specific cross-pose estimation"), [35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement"), [7](#bib.bib27 "DAP: diffusion-based affordance prediction for multi-modality storage"), [46](#bib.bib21 "AnyPlace: learning generalized object placement for robot manipulation")] adopt generative methods to learn placement distributions defined directly in the SE(3) space, from which a goal pose can be sampled. Similar to TAX-DPD, another line of works leverages point cloud generation and denoises goal states through dense point flow [[16](#bib.bib19 "IMAGINATION policy: using generative point cloud models for learning manipulation policies")] or point cloud diffusion [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion")]. In contrast, we propose a hierarchical point cloud generation framework with a novel disentangled diffusion objective over object geometry and placement frames, enabling robust handling of high-precision and multi-modal relative placement tasks and strong generalization to novel object geometries and scene configurations.
+
+## III Problem Statement
+
+### III-A Goal Prediction for Object Placement.
+
+In this paper, we focus on general object placement tasks, in which an object O must be manipulated into a precise configuration within a larger scene S (e.g. hanging a mug on one of multiple racks - see Fig. [3](#S4.F3 "Figure 3 ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement")). To solve this task, we predict the goal configuration of object O as a dense point cloud, i.e. the location that every point in object O must move to successfully complete the task. More formally, given point clouds P_O∈ℝ^N_O× 3 for the segmented object O and P_S∈ℝ^N_S× 3 for the scene S, we aim to predict a goal point cloud P̂∗_O∈ℝ^N_O× 3 such that (P̂∗_O,P_S) represents a valid placement of O. Since there are often multiple feasible placements for object O, we aim to learn a distribution over goal point clouds that we can sample from, i.e. P̂∗_O∼ f(P_O,P_S). We then move object O to the goal configuration given by P̂∗_O using motion planning or potentially a learned policy (see Appendix I on the project website for details).
+
+This formulation stands in contrast to many existing methods for object-centric placement, which represent goals explicitly as SE(3) transformations under a rigid object assumption. Our experiments indicate that, by predicting point cloud configurations instead of SE(3) poses, TAX-DPD demonstrates greater precision when the task requires generalization across variations in object geometry, for which a unified pose reference frame can be difficult to define. Furthermore, we show that this point cloud–based formulation can be naturally relaxed to the setting of placing non-rigid objects.
+
+### III-B Assumptions.
+
+Similar to prior works on relative placement [[34](#bib.bib25 "Neural descriptor fields: se (3)-equivariant object representations for manipulation"), [14](#bib.bib26 "Dense object nets: learning dense visual object descriptors by and for robotic manipulation"), [27](#bib.bib18 "Tax-pose: task-specific cross-pose estimation for robot manipulation"), [13](#bib.bib24 "Deep se (3)-equivariant geometric reasoning for precise placement tasks")], we assume the object O that is being manipulated is segmented from the rest of the scene S. During training, we assume access to a set of N demonstrations {(P_O⁽ⁿ⁾,P_S⁽ⁿ⁾,P∗_O⁽ⁿ⁾)}ₙ₌₁^N which indicate the initial object point cloud P_O⁽ⁿ⁾, the initial scene point cloud P_S⁽ⁿ⁾, and the point cloud of the object in a goal configuration P∗_O⁽ⁿ⁾. We further assume knowledge of the ground-truth correspondences between the initial object point cloud P_O⁽ⁿ⁾ and the goal point cloud P_O∗ (n), which (for rigid objects) can be obtained from the demonstrations using the robot kinematics.
+
+![Figure 2](assets/05_2604.11793/tax3dv2_method_full.png)
+
+
+Figure 2: Method Overview. (Left) Our *Global Placement Initialization* samples a rough global position using a novel dense GMM-based prediction module, a framework that models highly multi-modal placement distributions at the scene-level. (Right) Our *Local Configuration Refinement* then proceeds with a novel disentangled shape and reference frame diffusion that simultaneously allow precise and dense goal predictions.
+
+## IV Method
+
+To sample a goal configuration P̂∗_O∼ f(P_O,P_S), our approach builds on Denoising Diffusion Probabilistic Models (DDPM) [[15](#bib.bib28 "Denoising diffusion probabilistic models"), [26](#bib.bib29 "Improved denoising diffusion probabilistic models")], in which data samples x₀ are perturbed under a Markovian noising process q(xₜ|xₜ₋₁)=N(xₜ|√(1-βₜ)xₜ₋₁,βₜ I) and a network is trained to learn the reverse transitions p_θ(xₜ₋₁|xₜ)=N(xₜ₋₁|μ_θ(xₜ,t),σ²ₜ I). While Denoising Diffusion Probabilistic Models (DDPMs) have demonstrated a powerful capacity to learn rich geometric distributions in the point cloud generation domain [[22](#bib.bib36 "Diffusion probabilistic models for 3d point cloud generation"), [25](#bib.bib39 "Point-e: a system for generating 3d point clouds from complex prompts"), [48](#bib.bib46 "3D shape generation and completion through point-voxel diffusion"), [23](#bib.bib40 "Dit-3d: exploring plain diffusion transformers for 3d shape generation"), [24](#bib.bib41 "Fast training of diffusion transformer with extreme masking for 3d point clouds generation")], we find that prior works integrating them for goal-prediction in object manipulation [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion"), [16](#bib.bib19 "IMAGINATION policy: using generative point cloud models for learning manipulation policies"), [47](#bib.bib15 "3D-vla: a 3d vision-language-action generative world model")] struggle with obtaining high precision. To leverage the powerful capacity of point cloud diffusion for the distinct challenge of simultaneously achieving high precision, multi-modal coverage, and robustness to unseen object geometries, we propose the following two key methodological contributions (1 and 2), complemented by a rigid alignment procedure (3):
+
+1. Global placement initialization (Fig. [2](#S3.F2 "Figure 2 ‣ III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement"), left): We sample an approximate placement frame ĝ∈ℝ³ (i.e. the centroid of the object in the goal pose) from a dense Gaussian Mixture Model (GMM) that is predicted per scene by a network ĝ∼ f_global(P_O,P_S).
+2. Local placement refinement (Fig. [2](#S3.F2 "Figure 2 ‣ III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement"), right): We perform a disentangled point cloud diffusion in the reference frame ĝ. We decompose the prediction of the goal ĝP∗_O in the local placement frame ĝ into a mean-centered shape ϕ and an object frame ρ prediction, with ĝP∗_O=ϕ+ρ and P̂∗_O=^ĝ P̂∗_O+ĝ (detailed definitions in Sec. [IV-B](#S4.SS2 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement")). Following standard DDPM practice, we gradually denoise these variables via an iterative process: fₗocal(^ĝ P_O,^ĝ P_S,^ĝ P̂∗_O,t, t)→(ϕ̂ₜ₋₁, ρ̂ₜ₋₁), where t is the diffusion timestep.
+3. Rigid transformation estimation for rigid objects: We recover an SE(3) alignment between the input object point cloud and the predicted goal configuration using a RANSAC-SVD procedure. We direct the readers to Appendix III-E for implementation details.
+
+### IV-A Global Placement Initialization
+
+Point cloud diffusion models typically focus on generating a single-object in isolation [[22](#bib.bib36 "Diffusion probabilistic models for 3d point cloud generation"), [48](#bib.bib46 "3D shape generation and completion through point-voxel diffusion"), [25](#bib.bib39 "Point-e: a system for generating 3d point clouds from complex prompts")]. The object is often normalized to a fixed size [-1,1]³ to match the diffusion prior that noises the point cloud towards N(0,I). In the object placement setting, however, two scales must be considered: the size of the manipulated object and the size of the surrounding scene, which can be arbitrarily large relative to the object itself. Our intuition, supported by empirical results, suggests that this scale discrepancy introduces a fundamental conflict: normalizing by the object scale hinders the model’s ability to capture multi-modal placement distributions across the full scene, whereas normalizing by the scene scale reduces the model’s capacity to recover the object’s precise goal pose.
+
+To mitigate this issue, we propose a two-stage method: we first predict a local coordinate system (represented by the approximate placement frame ĝ), and then we predict the object pose in the reference frame of ĝ. Concretely, we consider the centroid of the object in any goal configuration μ=P̅∗_O to be a valid placement frame, and we aim in the first stage to learn a distribution f_global(P_O,P_S) over such placement frames.
+
+To model such a distribution, we learn a feedforward network f_global (see Fig. [2](#S3.F2 "Figure 2 ‣ III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement"), left) to output a spatially-grounded *Dense Gaussian Mixture Model (GMM)*, in which we predict one Gaussian for each point in the scene S. In particular, given the object and scene point clouds (P_O,P_S) as input, we predict for each scene point pᵢ ∈ P_S a mixing weight wᵢ ∈ℝ and a residual vector rᵢ ∈ℝ³, where pᵢ+rᵢ is the mean of the Gaussian corresponding to point pᵢ. At inference, we simply sample ĝ∼ f_global(P_O,P_S) from a categorical distribution over the Gaussian means {pᵢ+rᵢ} ^N_Sᵢ₌₁ parameterized by the mixing weights {wᵢ} ^N_Sᵢ₌₁, similar to standard GMMs. To train f_global, we use a negative log-likelihood loss computed using the learned mixing weights:
+
+
+$$
+\begin{aligned}
+\mathcal{L}_{\text{global}}(\mu) &amp; =-\log\sum_{i=1}^{N_{\mathcal{S}}}w_{i}\exp\left(-\frac{1}{2\sigma^{2}}\Vert p_{i}+r_{i}-\mu\Vert ^{2}\right)
+\end{aligned}
+$$
+
+(1)
+
+
+where μ=P̅∗_O is a ground-truth placement frame. In principle, the variances can also be learned, although we found this detrimental to training stability and unnecessary for approximate placement initialization.
+
+### IV-B Local Configuration Refinement
+
+Disentangled point diffusion. Our global placement initialization (Sec. [IV-A](#S4.SS1 "IV-A Global Placement Initialization ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement")) predicts a single point ĝ which approximates the centroid of the object in the goal configuration P∗_O. This prediction is largely adequate to resolve the placement multi-modality induced by the geometry of a scene S (e.g., selecting one of multiple mug-racks, or one of multiple pegs on a mug-rack), but cannot capture the precise geometric relationships needed to solve precise manipulation tasks (e.g. the object’s exact position and orientation).
+
+In order to estimate the precise object pose in the goal configuration, we need to estimate two things: (i) exactly where the object will be placed, i.e. translation, and (ii) the configuration of the object in the placement pose, i.e. rotation for a rigid object, or shape deformation for a deformable object (as we demonstrate in Appendix I on the project website).
+
+Therefore, we propose *Disentangled Point Diffusion* that disentangles the objective of predicting goal object configuration in point space into diffusing the object frame (i.e. translation) and diffusing the object shape in the goal configuration (i.e. rotation or object deformations). We express the ground-truth goal configuration as a sum of a mean-centered *shape* ϕ₀ and a *frame* ρ₀:
+
+
+$$
+\phi_{0}\coloneqq{{}^{\hat{g}}{P^{\ast }_{\mathcal{O}}}}-{{}^{\hat{g}}{\overline{P}^{\ast }_{\mathcal{O}}}}\in\mathbb{R}^{N_{\mathcal{O}}\times 3},\quad\rho_{0}\coloneqq{{}^{\hat{g}}{\overline{P}^{\ast }_{\mathcal{O}}}}\in\mathbb{R}^{3}
+$$
+
+(2)
+
+
+where ĝP∗_O is the ground-truth goal configuration of object O in frame ĝ, and ĝP̅∗_O is the centroid of the object in the ground-truth goal configuration in frame ĝ (i.e. the mean across the N_O object points). These terms are defined so that the ground-truth goal configuration can be computed as ĝP∗_O=ϕ₀+ρ₀, where ρ₀ ∈ℝ³ is broadcast to all N_O points during the addition. During diffusion noising and denoising, we similarly decompose the goal configuration:
+ĝP̂∗_O,t=ϕ̂ₜ+ρ̂ₜ, again broadcasting ρ̂ₜ across object points.
+
+We model two decoupled forward corruption processes with a shared noise schedule:
+
+
+$$
+\begin{aligned}
+\phi_{t} &amp; =\sqrt{\bar{\alpha}_{t}}\,\phi_{0}\;+\;\sqrt{1-\bar{\alpha}_{t}}\,\epsilon_{\phi},\quad\epsilon_{\phi}\sim\mathcal{N}(0,I)\\
+\rho_{t} &amp; =\sqrt{\bar{\alpha}_{t}}\,\rho_{0}\;+\;\sqrt{1-\bar{\alpha}_{t}}\,\epsilon_{\rho},\quad\epsilon_{\rho}\sim\mathcal{N}(0,I)
+\end{aligned}
+$$
+
+(3) (4)
+
+
+Both Eqns [3](#S4.E3 "In IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement") and [4](#S4.E4 "In IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement") apply per-point isotropic Gaussian noising following prior work [[22](#bib.bib36 "Diffusion probabilistic models for 3d point cloud generation"), [48](#bib.bib46 "3D shape generation and completion through point-voxel diffusion")] under the same schedule {α̅ₜ}ₜ. The reverse process is estimated by a dual-head denoiser operating in the local frame ĝ, i.e. fₗocal(^ĝ P_O,^ĝ P_S,^ĝ P̂∗_O,t, t)→(ϕ̂ₜ₋₁, ρ̂ₜ₋₁), where the inputs are the object and scene point clouds and the current estimate at denoising step t of the object in the goal configuration in frame ĝ: ĝP̂∗_O,t=ϕ̂ₜ+ρ̂ₜ. The network directly predicts the next-step disentangled estimates (ϕ̂ₜ₋₁,ρ̂ₜ₋₁), which are composed to yield the updated goal configuration ĝP̂∗_O,t-1=ϕ̂ₜ₋₁+ρ̂ₜ₋₁. Next we describe the inputs to the network that represents f_local, shown in Fig. [2](#S3.F2 "Figure 2 ‣ III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement") (right).
+
+Reconstruction embedding. Rather than encoding the denoised object and the scene separately (similar to [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion"), [35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement"), [46](#bib.bib21 "AnyPlace: learning generalized object placement for robot manipulation")]), we input to the diffusion model the reconstructed placement point cloud, consisting of the scene ĝP_S combined with the current denoised object in the predicted goal configuration ĝP̂∗_O,t. This combined point cloud (^ĝ P_S,^ĝ P̂∗_O,t) is processed by a single point cloud encoder to obtain per-point reconstruction embeddings {fᵢ} ^N_O+N_Sᵢ₌₁, allowing the network to more precisely model the geometric relationship between the object and the scene. We also separately compute per-point object embeddings {oⱼ} ^N_Oⱼ₌₁ by encoding the initial, mean-centered object point cloud ^OP_O=P_O-P̅_O. These object embedding tokens are used to predict the goal shape ϕ, which is also mean-centered.
+
+Deformation embedding. To reason more granularly about how object O must transform, f_local contains an additional deformation encoder that takes as input the per-point displacements ϕ̂ₜ-^OP_O between the current denoised and initial object shapes, and computes a per-point deformation embedding {dₖ} ^N_Oₖ₌₁. As ϕ̂ₜ and ^OP_O are both mean-centered, their difference explicitly models local transformations due to rotations or deformations.
+
+Rotation noise. To enable f_local to more precisely denoise pose transformations, we sample an additional rotation noise term εᵣₒₜ=Rϕ₀-ϕ₀,whereR is sampled from a distribution over SO(3). Consequently, our forward diffusion process for the shape ϕ₀ during training is: ϕₜ=√(α̅)ₜ ϕ₀+√(1-α̅ₜ)(ε_ϕ+εᵣₒₜ). The reverse process for the shape ϕ remains unchanged. Details for the rotation noise implementation can be found in Appendix III-B on the project website.
+
+Given the sampled global placement reference frame ĝ and the denoised local placement configuration ĝP̂∗_O, we can then compute the global predicted goal placement point cloud as P̂∗_O=^ĝ P̂∗_O+ĝ. The robot can then move the object to this pose, using either a learned goal-conditioned policy (Appendix I-B) or by estimating an SE(3) transformation (Appendix III-E) followed by motion planning.
+
+![Figure 3](assets/05_2604.11793/rpdiff_env.png)
+
+
+Figure 3: RPDiff Task Environments. (Top) Our experiments span various multi-modal placement tasks with significant object and scene variation. (Middle) TAX-DPD is able to precisely model goal configuration as point clouds. (Bottom) Successful executions of our model’s goal predictions.
+
+
+TABLE I: Ablations and Task Success Rates on RPDiff tasks.
+
+|  | Mug/EasyRack | Mug/MedRack | Mug/Multi-MedRack | Book/Shelf | Can/Cabinet | Average |
+| --- | --- | --- | --- | --- | --- | --- |
+| TAX3D [[6](#bib.bib17)] | 0.84 | 0.46 | 0.32 | 0.38 | 0.42 | 0.48 |
+| RPDiff [[35](#bib.bib20)] (w/o classifier-based reranking) | - | - | - | - | - | 0.83 |
+| RPDiff [[35](#bib.bib20)] | 0.92 | 0.83 | 0.86 | 0.94 | 0.85 | 0.88 |
+| *TAX-DPD (Ours)* w/o disentangled point diffusion | 0.97 | 0.74 | 0.61 | 0.53 | 0.77 | 0.72 |
+| *TAX-DPD (Ours)* w/ MLP encodings | 0.99 | 0.84 | 0.81 | 0.61 | 0.64 | 0.78 |
+| *TAX-DPD (Ours)* w/o GMM | **1.00** | 0.87 | 0.74 | 0.75 | 0.79 | 0.83 |
+| *TAX-DPD (Ours)* w/o recon. embedding | 0.98 | 0.91 | 0.80 | 0.78 | 0.83 | 0.86 |
+| *TAX-DPD (Ours)* w/o rot. noise | 0.94 | 0.85 | 0.73 | 0.96 | 0.91 | 0.88 |
+| *TAX-DPD (Ours)* w/o deform. embedding | 0.98 | 0.94 | 0.88 | 0.95 | 0.80 | 0.91 |
+| *TAX-DPD (Ours)* w/ SE(3) diffusion | 0.97 | 0.92 | 0.89 | 0.96 | 0.91 | 0.93 |
+| *TAX-DPD (Ours)* | **1.00** | **0.97** | **0.95** | **0.99** | **0.95** | **0.97** |
+
+
+### IV-C Additional Architecture &amp; Training Details.
+
+We compute reconstruction, object, and deformation embeddings each with a PointNet++ [[29](#bib.bib49 "Pointnet++: deep hierarchical feature learning on point sets in a metric space")] point cloud encoder. These embeddings are aggregated into object and scene tokens, and are passed as input along with a learnable frame token into a modified Diffusion Transformer (DiT) [[28](#bib.bib30 "Scalable diffusion models with transformers")], where the object tokens and frame token cross-attend to the scene tokens. The frame token is then decoded by the frame prediction head into ρ̂ₜ, and the object tokens are decoded by the shape prediction head into ϕ̂ₜ. The current denoised configuration ĝP̂∗_O,t=ρ̂ₜ+ϕ̂ₜ is passed back as input into the model for the next diffusion timestep.
+
+For efficiency and stable training, we do not sample ĝ from f_global when training f_local.
+Querying f_global for each training sample significantly increases training cost and may introduce mode mismatch, as predictions from f_global may fall into a different mode than the ground-truth placement P∗_O, forcing f_local to handle large translational errors rather than perform local shape refinements. Instead, we sample ĝ by adding noise to the ground-truth placement frame P̅∗_O, i.e. ĝₜᵣₐᵢₙ ∼N(P̅∗_O,Σ). For simplicity, we use Σ=I, though this parameter can be tuned to match the scale of the errors in f_global. In practice, the global stage only needs to place ĝ inside the basin where local refinement is effective, so this training scheme remains well aligned with the test-time objective while avoiding unnecessary global ambiguity. Additional architecture and training details can be found in Appendix II and III on the project website.
+
+## V Experiments
+
+We include experiments in both simulation on standard object placement benchmarks (Sec. [V-A](#S5.SS1 "V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement")) as well as real-world insertion for manufacturing-related tasks using the NIST-board (Sec. [V-B](#S5.SS2 "V-B Real-World Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement")). TAX-DPD can theoretically be applied to placement for non-rigid objects, since it makes no assumptions about SE(3) rigidity. See Appendix I for simulation results of placing non-rigid cloths on hangers. However, non-rigid placement in the real world is challenging due to the difficulty of 3D tracking of non-rigid objects; we leave handling of these issues for future work. We direct the reader to our project website for supplementary materials and video demonstrations.
+
+### V-A Simulation Experiments
+
+#### V-A1 Experimental Setup
+
+Our simulation experiments are conducted on the full suite of RPDiff [[35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement")] placement tasks, which are implemented in the PyBullet [[11](#bib.bib51 "PyBullet, a python module for physics simulation for games, robotics, and machine learning")] simulation engine and designed to evaluate precise relational object rearrangement in complex, multi-modal environments. The suite of tasks includes Mug/EasyRack, Mug/MedRack, Mug/Multi-MedRack, Book/Shelf, and Can/Cabinet, collectively spanning different degrees of placement precision, multi-modality, and geometric variations. Each task has the following objective: (1) hanging a mug on one rack with one peg, (2) hanging a mug on one rack with two pegs, (3) hanging a mug on multiple racks with two pegs, (4) inserting a book into a partially filled bookshelf, (5) stacking a can on top of a stack of cans or onto an open shelf. For detailed descriptions and visualizations of the RPDiff tasks, please refer to the RPDiff paper [[35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement")].
+
+#### V-A2 Evaluation and Metrics
+
+We adopt the insertion controller introduced in RPDiff to execute the predicted placements produced by TAX-DPD and the baselines. For each placement task, we evaluate success rates over 100 trials, where in each trial the scene configuration is generated by spawning randomly sampled meshes with randomized poses for both placement and scene objects from a held-out test suite (unseen during training). Success is determined by evaluating the final simulator state after the placement.
+
+#### V-A3 Baselines
+
+We compare TAX-DPD to RPDiff [[35](#bib.bib20 "Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement")] and TAX3D [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion")], two recent diffusion-based approaches that operate on distinct domains. RPDiff models object rearrangement as an iterative de-noising process directly in the space of rigid SE(3) transformations, which guides a perturbed transformation toward a valid placement using object-scene point clouds. To enhance generalization and precision, RPDiff crops a local point cloud context around the object based on heuristics and employs a separately trained success classifier to select the highest-scoring prediction for evaluation. We report RPDiff’s success rates presented in its original paper. In contrast, TAX3D operates as a diffusion model in 3D point space, predicting dense displacements for the object conditioned on the scene. Although originally designed for deformable objects, we train it on the same task suite and apply an identical rigid transformation estimation procedure (Appendix III-E) for a fair comparison.
+
+
+TABLE II: Additional Ablations Comparing Point Diffusion to SE(3) Diffusion on variations of the Mug Hanging task.
+
+|  | OneMug | ManyMugs |
+| --- | --- | --- |
+| *TAX-DPD (Ours)* w/ SE(3) diffusion | 0.97 | 0.89 |
+| *TAX-DPD (Ours)* (Point diffusion) | **0.98** | **0.95** |
+
+
+#### V-A4 Comparison between SE(3) diffusion and Point Cloud Diffusion
+
+Table [I](#S4.T1 "TABLE I ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement") reports success rates across the RPDiff task suite for baselines (top rows), our ablation variants (middle rows), and TAX-DPD (bottom row). TAX-DPD demonstrates superior performance over the RPDiff baseline, which diffuses in SE(3) space. We achieve an average success rate of 97%, establishing a significant 9% margin over RPDiff’s 88%. Specifically, in tasks characterized by significant geometric variations across unseen objects (e.g. Mug/EasyRack, Mug/MedRack, and Mug/Multi-MedRack), TAX-DPD consistently generates more feasible placements under these shape variations; in cluttered scenes requiring high precision (e.g. Book/Shelf and Can/Cabinet), our approach demonstrates a superior capacity for fine-grained local geometric reasoning, without requiring heuristic local cropping adopted in RPDiff. Furthermore, RPDiff trains a separate learned classifier to score sampled poses and takes the highest-ranking prediction for evaluation, while TAX-DPD directly evaluates sampled configurations in one-shot, without heuristic local cropping or classifier-based reranking. Compared to RPDiff without a classifier, which is a more direct comparison, our approach has an even larger performance gain of 14%.
+
+To isolate the benefits of diffusing in point space from other architectural choices,
+we create a controlled ablation by adapting our own method to perform diffusion directly
+on the SE(3) manifold (See Appendix III-C for implementation details). As shown in Table [I](#S4.T1 "TABLE I ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"), this variant, dubbed “TAX-DPD (Ours) w/ SE(3) diffusion”, underperforms our full method by an average of 4%, with this deterioration being most significant on mug-hanging tasks involving substantial object geometric variations. This result confirms that operating in point space is a key contributor to our model’s success.
+
+To further analyze *why* point cloud diffusion is preferable, we conduct a targeted analysis on two versions of the Mug/Multi-MedRack task. The first, which we term OneMug, uses a fixed mug geometry and a fixed set of racks to isolate the placement challenge from shape variation. The second, ManyMugs, is the original task featuring diverse, unseen geometries for both mugs and racks. As shown in Table [II](#S5.T2 "TABLE II ‣ V-A3 Baselines ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement"), the two methods perform comparably on OneMug (98% vs. 97%) when the object geometry has no variations. However, when faced with the diverse, unseen shapes of the ManyMugs task, TAX-DPD’s performance remains robust with only a small drop (98%→95%), whereas the SE(3) variant suffers a more significant deterioration (97%→89%). This aligns with our insight that point cloud diffusion, in contrast to SE(3) diffusion, supports reasoning about low-level object geometry, thereby facilitating more effective generalization to geometric variations in object manipulation.
+
+
+TABLE III: Task Success Rates and Precision Metrics on Real-World Insertion Tasks. For the multimodal Waterproof task, translation and rotation errors are omitted because there is no single canonical target pose.
+
+|  | Unimodal Waterproof | Unimodal Waterproof | Unimodal DSUB-25 | Unimodal DSUB-25 | Unimodal SSD | Unimodal SSD | Multimodal Waterproof |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+|  | TAX-Pose | *TAX-DPD (Ours)* | TAX-Pose | *TAX-DPD (Ours)* | TAX-Pose | *TAX-DPD (Ours)* | *TAX-DPD (Ours)* |
+| Success Rate | 80% (16/20) | **100% (20/20)** | **80% (16/20)** | **80% (16/20)** | 0% (0/20) | **85% (17/20)** | **90% (18/20)** |
+| Trans. Err. (mm) | 1.04 | **0.72** | **0.93** | 1.00 | 16.18 | **2.75** | - |
+| Rot. Err. (∘) | 1.64 | **1.18** | 3.16 | **1.36** | 13.81 | **2.77** | - |
+
+
+#### V-A5 Benefits of Global Placement Initialization
+
+![Figure 4](assets/05_2604.11793/coverage_precision.png)
+
+
+Figure 4: Coverage vs. Precision. We further evaluate TAX-DPD and the baselines on coverage and precision with increasing numbers of inference samples on the RPDiff task Book/Shelf.
+
+To understand the importance of global placement initialization, we also perform an ablation in which we remove the dense GMM and instead initialize the diffusion process at the centroid of the scene point cloud (“TAX-DPD (Ours) w/o GMM”). Table [I](#S4.T1 "TABLE I ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement") shows that this leads to a drop in performance of 14%. We further compute the coverage and precision of the Book/Shelf task for different values of K, which is defined as the number of predictions sampled (see Figure [4](#S5.F4 "Figure 4 ‣ V-A5 Benefits of Global Placement Initialization ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement")). Here, coverage measures the fraction of feasible ground-truths that are within a threshold distance of at least one of the K samples, while precision measures the fraction of the K sampled predictions that are within a threshold distance of one of the ground-truths. TAX-DPD achieves state-of-the-art *coverage* while maintaining high precision. In contrast, the ablation of our method without the GMM has a significant drop in both precision and coverage, highlighting the importance of the global placement initialization.
+
+#### V-A6 Benefits of Disentangled Point Diffusion
+
+To understand the importance of disentangled point diffusion, we perform an ablation in which we directly predict the goal configuration with point cloud diffusion (“TAX-DPD (Ours) w/o disentangled point diffusion”). As shown in Table [I](#S4.T1 "TABLE I ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"), removing disentangled point diffusion causes the most performance degradation of 25%, confirming that forcing the model to predict dense geometry and translation as a combined output is ineffective for point cloud diffusion approaches.
+
+#### V-A7 Ablation Study
+
+We further ablate the remaining design choices of TAX-DPD in Table [I](#S4.T1 "TABLE I ‣ IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"). Variants that replace the encoder with simple MLPs or remove reconstruction or deformation embeddings all degrade performance, indicating the need for expressive feature representations that capture fine-grained geometric structure for precise dense prediction. In addition, rotation noise perturbations are essential for learning diverse poses, and their removal lowers the average success rate to 88%, most notably in mug-hanging tasks.
+
+![(a) Unimodal Waterproof](assets/05_2604.11793/insertion-waterproof2.png) (a)
+
+Unimodal
+Waterproof
+
+![(a) Unimodal Waterproof](assets/05_2604.11793/insertion-dsub2.png) (b)
+
+Unimodal
+DSUB-25
+
+![(a) Unimodal Waterproof](assets/05_2604.11793/insertion-ssd2.png) (c)
+
+Unimodal
+SSD
+
+![(a) Unimodal Waterproof](assets/05_2604.11793/insertion_waterproof_mm2.png) (d)
+
+Multimodal
+Waterproof
+
+Figure 5: Insertion task rollouts. Selected TAX-DPD rollouts. Top: pre-insertion. Bottom: post-insertion.
+
+### V-B Real-World Experiments
+
+#### V-B1 Experimental Setup
+
+To examine whether TAX-DPD can reliably complete real-world placement tasks, we evaluate it on high-precision industrial tasks with three distinct connectors: the “Waterproof”, “DSUB-25”, and “SSD” connector from the NIST Assembly Task Board 1 [[3](#bib.bib55 "Assembly Performance Metrics and Test Methods")] (see Figure LABEL:fig:pull and Figure [5](#S5.F5 "Figure 5 ‣ V-A7 Ablation Study ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement")). Our setup uses a 6-DOF robot arm with a dual-camera system (wrist and side) to capture point clouds of the plug and the sockets.
+The primary challenge arises from significant, random perturbations to the connector’s initial configuration via varying the object’s initial pose in the gripper.
+For each task, we collect a dataset of 20 demonstrations of successful connection placements via teleoperations. More details about the real-world experiments can be found in Appendix IV.
+
+#### V-B2 Insertion Success Rate Results
+
+The results presented in Table [III](#S5.T3 "TABLE III ‣ V-A4 Comparison between SE(3) diffusion and Point Cloud Diffusion ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement") underscore the effectiveness of our approach. We achieved 80-100% success across four high-precision insertion tasks that necessitate positional accuracy at the millimeter scale and rotational error within a 1-2 degree tolerance, highlighting the difficulty of accomplishing the insertion tasks in an industrial setting. TAX-DPD also matches or dramatically outperforms TAX-Pose [[27](#bib.bib18 "Tax-pose: task-specific cross-pose estimation for robot manipulation")], a strong baseline tailored for unimodal relative placement tasks through learned soft correspondences. Notably, TAX-Pose fails all 20 SSD trials, producing extremely high errors. Because the SSD object is relatively tall, small rotation errors in the predicted bottom-face point cloud lead to large errors in the resulting gripper pose. TAX-DPD, on the other hand, is still able to achieve high success rates. Furthermore, in the multi-modal version of the Waterproof connector insertion task, our model still achieves a reliable success rate of 90%.
+
+## VI Conclusion
+
+We present a hierarchical goal prediction framework that pairs a scene-conditioned Dense GMM for global placement with a local point-cloud diffuser that jointly denoises the object geometry and frame in local coordinates. This design resolves scene-level multi-modality while preserving placement precision and generalizes across object geometries. In simulation (RPDiff), we attain state-of-the-art success rates, significantly outperforming prior work. Our analysis shows that point cloud diffusion significantly outperforms SE(3) diffusion especially when the task requires generalizing over variations in object geometry. On a millimeter-level industrial real world insertion challenge, TAX-DPD outperforms a strong baseline in both unimodal and multi-modal settings, achieving success rates between 80 and 100%.
+
+## VII Acknowledgments
+
+Supported by NSF CAREER Grant IIS-2046491. We also thank ABB Inc. for their support.
+
+## References
+
+- [1]
+  P. Achlioptas, O. Diamanti, I. Mitliagkas, and L. Guibas (2018)
+  Learning representations and generative models for 3d point clouds.
+  In International conference on machine learning,
+   pp. 40–49.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [2]
+  R. Antonova, P. Shi, H. Yin, Z. Weng, and D. K. Jensfelt (2021)
+  Dynamic environments with deformable objects.
+  In Thirty-fifth Conference on Neural Information Processing Systems Datasets and Benchmarks Track (Round 2),
+  Cited by: [§S1-A](#A1.SS1.p1.1 "S1-A Experimental Setup ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [3] (2018-05)
+  Assembly Performance Metrics and Test Methods.
+  NIST (en).
+  External Links: [Link](https://www.nist.gov/el/intelligent-systems-division-73500/robotic-grasping-and-manipulation-assembly/assembly)
+  Cited by: [§S4-A1](#A4.SS1.SSS1.p1.4 "S4-A1 Hardware ‣ S4-A Setup Descriptions ‣ Appendix S4 Real World Experiments Details ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-B1](#S5.SS2.SSS1.p1.1 "V-B1 Experimental Setup ‣ V-B Real-World Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [4]
+  K. Black, N. Brown, D. Driess, A. Esmail, M. Equi, C. Finn, N. Fusai, L. Groom, K. Hausman, B. Ichter, et al. (2024)
+  π₀: A vision-language-action flow model for general robot control.
+  arXiv preprint arXiv:2410.24164.
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [5]
+  A. Brock, T. Lim, J. M. Ritchie, and N. Weston (2016)
+  Generative and discriminative voxel modeling with convolutional neural networks.
+  arXiv preprint arXiv:1608.04236.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [6]
+  E. Cai, O. Donca, B. Eisner, and D. Held (2024)
+  Non-rigid relative placement through 3d dense diffusion.
+  In Conference on Robot Learning (CoRL),
+  Cited by: [§S1-E](#A1.SS5.p1.1 "S1-E Baselines ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [TABLE IV](#A1.T4.3.2.1 "In S1-E Baselines ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§I](#S1.p3.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-B](#S4.SS2.p5.7 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [TABLE I](#S4.T1.3.2.1 "In IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-A3](#S5.SS1.SSS3.p1.1 "V-A3 Baselines ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [7]
+  H. Chang, K. Boyalakuntla, Y. Liu, X. Zhang, L. Schramm, and A. Boularias (2024)
+  DAP: diffusion-based affordance prediction for multi-modality storage.
+  In 2024 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS),
+   pp. 9476–9481.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [8]
+  X. Cheng, J. Li, S. Yang, G. Yang, and X. Wang
+  Open-television: teleoperation with immersive active visual feedback.
+  In 8th Annual Conference on Robot Learning,
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [9]
+  C. Chi, S. Feng, Y. Du, Z. Xu, E. Cousineau, B. Burchfiel, and S. Song (2023)
+  Diffusion policy: visuomotor policy learning via action diffusion.
+  In Robotics: Science and Systems,
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [10]
+  C. Chi, Z. Xu, C. Pan, E. Cousineau, B. Burchfiel, S. Feng, R. Tedrake, and S. Song (2024)
+  Universal manipulation interface: in-the-wild robot teaching without in-the-wild robots.
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [11]
+  E. Coumans and Y. Bai (2016-2020)
+  PyBullet, a python module for physics simulation for games, robotics, and machine learning.
+  External Links: [Link](http://pybullet.org)
+  Cited by: [§S1-A](#A1.SS1.p1.1 "S1-A Experimental Setup ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-A1](#S5.SS1.SSS1.p1.1 "V-A1 Experimental Setup ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [12]
+  M. Dahnert, A. Dai, N. Müller, and M. Nießner (2024)
+  Coherent 3d scene diffusion from a single rgb image.
+  Advances in Neural Information Processing Systems 37,  pp. 23435–23463.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [13]
+  B. Eisner, Y. Yang, T. Davchev, M. Vecerik, J. Scholz, and D. Held
+  Deep se (3)-equivariant geometric reasoning for precise placement tasks.
+  In The Twelfth International Conference on Learning Representations,
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§III-B](#S3.SS2.p1.9 "III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [14]
+  P. R. Florence, L. Manuelli, and R. Tedrake (2018)
+  Dense object nets: learning dense visual object descriptors by and for robotic manipulation.
+  In Conference on Robot Learning,
+   pp. 373–385.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§III-B](#S3.SS2.p1.9 "III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [15]
+  J. Ho, A. Jain, and P. Abbeel (2020)
+  Denoising diffusion probabilistic models.
+  Advances in neural information processing systems 33,  pp. 6840–6851.
+  Cited by: [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [16]
+  H. Huang, K. Schmeckpeper, D. Wang, O. Biza, Y. Qian, H. Liu, M. Jia, R. Platt, and R. Walters (2024)
+  IMAGINATION policy: using generative point cloud models for learning manipulation policies.
+  In Proceedings of the Conference on Robot Learning,
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§I](#S1.p3.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [17]
+  J. Huang, J. Stoter, R. Peters, and L. Nan (2022)
+  City3D: large-scale building reconstruction from airborne lidar point clouds.
+  Remote Sensing 14 (9),  pp. 2254.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [18]
+  J. Kim, J. Yoo, J. Lee, and S. Hong (2021)
+  Setvae: learning hierarchical composition for generative modeling of set-structured data.
+  In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+   pp. 15059–15068.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [19]
+  J. Lee, W. Im, S. Lee, and S. Yoon (2023)
+  Diffusion probabilistic models for scene-scale 3d categorical data.
+  arXiv preprint arXiv:2301.00527.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [20]
+  S. Lee, Y. Wang, H. Etukuru, H. J. ovKim, N. M. M. Shafiullah, and L. Pinto (2024)
+  Behavior generation with latent actions.
+  In International Conference on Machine Learning,
+   pp. 26991–27008.
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [21]
+  W. Liu, Y. Du, T. Hermans, S. Chernova, and C. Paxton (2023)
+  StructDiffusion: language-guided creation of physically-valid structures using unseen objects.
+  In Robotics: Science and Systems,
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [22]
+  S. Luo and W. Hu (2021)
+  Diffusion probabilistic models for 3d point cloud generation.
+  In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition,
+   pp. 2837–2845.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-A](#S4.SS1.p1.2 "IV-A Global Placement Initialization ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-B](#S4.SS2.p4.9 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [23]
+  S. Mo, E. Xie, R. Chu, L. Hong, M. Niessner, and Z. Li (2023)
+  Dit-3d: exploring plain diffusion transformers for 3d shape generation.
+  Advances in neural information processing systems 36,  pp. 67960–67971.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [24]
+  S. Mo, E. Xie, Y. Wu, J. Chen, M. Nießner, and Z. Li (2024)
+  Fast training of diffusion transformer with extreme masking for 3d point clouds generation.
+  In European Conference on Computer Vision,
+   pp. 354–370.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [25]
+  A. Nichol, H. Jun, P. Dhariwal, P. Mishkin, and M. Chen (2022)
+  Point-e: a system for generating 3d point clouds from complex prompts.
+  arXiv preprint arXiv:2212.08751.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-A](#S4.SS1.p1.2 "IV-A Global Placement Initialization ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [26]
+  A. Q. Nichol and P. Dhariwal (2021)
+  Improved denoising diffusion probabilistic models.
+  In International conference on machine learning,
+   pp. 8162–8171.
+  Cited by: [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [27]
+  C. Pan, B. Okorn, H. Zhang, B. Eisner, and D. Held (2023)
+  Tax-pose: task-specific cross-pose estimation for robot manipulation.
+  In Conference on Robot Learning,
+   pp. 1783–1792.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§III-B](#S3.SS2.p1.9 "III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-B2](#S5.SS2.SSS2.p1.1 "V-B2 Insertion Success Rate Results ‣ V-B Real-World Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [28]
+  W. Peebles and S. Xie (2023)
+  Scalable diffusion models with transformers.
+  In Proceedings of the IEEE/CVF international conference on computer vision,
+   pp. 4195–4205.
+  Cited by: [§IV-C](#S4.SS3.p1.3 "IV-C Additional Architecture &amp; Training Details. ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [29]
+  C. R. Qi, L. Yi, H. Su, and L. J. Guibas (2017)
+  Pointnet++: deep hierarchical feature learning on point sets in a metric space.
+  Advances in neural information processing systems 30.
+  Cited by: [§S3-A](#A3.SS1.p1.6 "S3-A Global Placement Initialization - Architecture ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-C](#S4.SS3.p1.3 "IV-C Additional Architecture &amp; Training Details. ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [30]
+  H. Ran, V. Guizilini, and Y. Wang (2024)
+  Towards realistic scene generation with lidar diffusion models.
+  In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+   pp. 14738–14748.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [31]
+  A. Sanghi, H. Chu, J. G. Lambourne, Y. Wang, C. Cheng, M. Fumero, and K. R. Malekshan (2022)
+  Clip-forge: towards zero-shot text-to-shape generation.
+  In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+   pp. 18603–18613.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [32]
+  N. M. Shafiullah, Z. Cui, A. A. Altanzaya, and L. Pinto (2022)
+  Behavior transformers: cloning k modes with one stone.
+  Advances in neural information processing systems 35,  pp. 22955–22968.
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [33]
+  D. W. Shu, S. W. Park, and J. Kwon (2019)
+  3d point cloud generative adversarial network based on tree structured graph convolutions.
+  In Proceedings of the IEEE/CVF international conference on computer vision,
+   pp. 3859–3868.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [34]
+  A. Simeonov, Y. Du, A. Tagliasacchi, J. B. Tenenbaum, A. Rodriguez, P. Agrawal, and V. Sitzmann (2022)
+  Neural descriptor fields: se (3)-equivariant object representations for manipulation.
+  In 2022 International Conference on Robotics and Automation (ICRA),
+   pp. 6394–6400.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§III-B](#S3.SS2.p1.9 "III-B Assumptions. ‣ III Problem Statement ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [35]
+  A. Simeonov, A. Goyal, L. Manuelli, Y. Lin, A. Sarmiento, A. R. Garcia, P. Agrawal, and D. Fox (2023)
+  Shelving, stacking, hanging: relational pose diffusion for multi-modal rearrangement.
+  In Conference on Robot Learning,
+   pp. 2030–2069.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-B](#S4.SS2.p5.7 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [TABLE I](#S4.T1.3.3.1 "In IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [TABLE I](#S4.T1.3.4.1 "In IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-A1](#S5.SS1.SSS1.p1.1 "V-A1 Experimental Setup ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§V-A3](#S5.SS1.SSS3.p1.1 "V-A3 Baselines ‣ V-A Simulation Experiments ‣ V Experiments ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [36]
+  J. Wang, O. Donca, and D. Held (2024)
+  Learning distributional demonstration spaces for task-specific cross-pose estimation.
+  In 2024 IEEE International Conference on Robotics and Automation (ICRA),
+   pp. 15054–15060.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [37]
+  Y. Wang, Z. Wang, M. Nakura, P. Bhowal, C. Kuo, Y. Chen, Z. Erickson, and D. Held (2025)
+  ArticuBot: learning universal articulated object manipulation policy via large scale simulation.
+  arXiv preprint arXiv:2503.03045.
+  Cited by: [§S1-B](#A1.SS2.p2.5 "S1-B Goal-conditioned Policy Learning ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [38]
+  J. Wu, W. Chong, R. Holmberg, A. Prasad, Y. Gao, O. Khatib, S. Song, S. Rusinkiewicz, and J. Bohg
+  TidyBot++: an open-source holonomic mobile manipulator for robot learning.
+  In 8th Annual Conference on Robot Learning,
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [39]
+  P. Wu, Y. Shentu, Z. Yi, X. Lin, and P. Abbeel (2024)
+  Gello: a general, low-cost, and intuitive teleoperation framework for robot manipulators.
+  In 2024 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS),
+   pp. 12156–12163.
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [40]
+  Z. Xian and N. Gkanatsios (2023)
+  Chaineddiffuser: unifying trajectory diffusion and keypose prediction for robotic manipulation.
+  In Conference on Robot Learning/Proceedings of Machine Learning Research,
+  Cited by: [§S1-B](#A1.SS2.p2.5 "S1-B Goal-conditioned Policy Learning ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [41]
+  G. Xu, X. Wang, X. Ding, and X. Yang (2023)
+  Iterative geometry encoding volume for stereo matching.
+  In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition,
+   pp. 21919–21928.
+  Cited by: [§S4-A2](#A4.SS1.SSS2.p1.3 "S4-A2 Capturing Point Cloud ‣ S4-A Setup Descriptions ‣ Appendix S4 Real World Experiments Details ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [42]
+  X. Yang, Y. Wu, K. Zhang, and C. Jin (2021)
+  Cpcgan: a controllable 3d point cloud generative adversarial network with semantic label generating.
+  In Proceedings of the AAAI conference on artificial intelligence,
+  Vol. 35,  pp. 3154–3162.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [43]
+  Y. Ze, G. Zhang, K. Zhang, C. Hu, M. Wang, and H. Xu
+  3D diffusion policy: generalizable visuomotor policy learning via simple 3d representations.
+  In 2nd Workshop on Dexterous Manipulation: Design, Perception and Control (RSS),
+  Cited by: [§S1-B](#A1.SS2.p2.5 "S1-B Goal-conditioned Policy Learning ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [44]
+  T. Z. Zhao, V. Kumar, S. Levine, and C. Finn
+  Learning fine-grained bimanual manipulation with low-cost hardware.
+  In ICML Workshop on New Frontiers in Learning, Control, and Dynamical Systems,
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [45]
+  T. Z. Zhao, J. Tompson, D. Driess, P. Florence, S. K. S. Ghasemipour, C. Finn, and A. Wahid
+  ALOHA unleashed: a simple recipe for robot dexterity.
+  In 8th Annual Conference on Robot Learning,
+  Cited by: [§I](#S1.p1.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [46]
+  Y. Zhao, M. Bogdanovic, C. Luo, S. Tohme, K. Darvish, A. Aspuru-Guzik, F. Shkurti, and A. Garg (2025)
+  AnyPlace: learning generalized object placement for robot manipulation.
+  arXiv preprint arXiv:2502.04531.
+  Cited by: [§I](#S1.p2.1 "I INTRODUCTION ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§II-B](#S2.SS2.p1.1 "II-B Relative Placement Tasks. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-B](#S4.SS2.p5.7 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [47]
+  H. Zhen, X. Qiu, P. Chen, J. Yang, X. Yan, Y. Du, Y. Hong, and C. Gan (2024)
+  3D-vla: a 3d vision-language-action generative world model.
+  In International Conference on Machine Learning,
+   pp. 61229–61245.
+  Cited by: [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [48]
+  L. Zhou, Y. Du, and J. Wu (2021-10)
+  3D shape generation and completion through point-voxel diffusion.
+  In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV),
+   pp. 5826–5835.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-A](#S4.SS1.p1.2 "IV-A Global Placement Initialization ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV-B](#S4.SS2.p4.9 "IV-B Local Configuration Refinement ‣ IV Method ‣ Disentangled Point Diffusion for Precise Object Placement"),
+  [§IV](#S4.p1.4 "IV Method ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [49]
+  Y. Zhou, C. Barnes, J. Lu, J. Yang, and H. Li (2019)
+  On the continuity of rotation representations in neural networks.
+  In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition,
+   pp. 5745–5753.
+  Cited by: [§S3-D](#A3.SS4.p1.6 "S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement").
+- [50]
+  V. Zyrianov, X. Zhu, and S. Wang (2022)
+  Learning to generate realistic lidar point clouds.
+  In European Conference on Computer Vision,
+   pp. 17–35.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Point Cloud Generation. ‣ II RELATED WORK ‣ Disentangled Point Diffusion for Precise Object Placement").
+
+Supplementary Material
+
+## Appendix S1 Extension to Non-Rigid Placement Tasks
+
+### S1-A Experimental Setup
+
+Since our point cloud–based formulation for goal prediction does not assume object rigidity, our method can be naturally applied to deformable objects without requiring any architecture modifications. We validate this capability on a cloth hanging task from Dynamic Environments with Deformable Objects (DEDO) [[2](#bib.bib50 "Dynamic environments with deformable objects")] built on PyBullet physics engine [[11](#bib.bib51 "PyBullet, a python module for physics simulation for games, robotics, and machine learning")]. Specifically, we conduct experiments on a modified multi-hanger implementation of the HangProcCloth task, in which a procedurally generated cloth with two holes must be hung on one of the two hangers in the scene. The task explores multi-modal non-rigid placements under significant variation in object shape and scene layout (see Figure [6](#A1.F6 "Figure 6 ‣ S1-A Experimental Setup ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement")).
+
+![Figure 6](assets/05_2604.11793/dedo_env_compress.jpg)
+
+
+Figure 6: DEDO Task Environment. (Top) A visualization of the variation in configuration in the HangProcCloth-DH task. (Middle) Our method generalizes well to diverse cloth geometries. (Bottom) Successful placements with a goal-conditioned placement policy.
+
+### S1-B Goal-conditioned Policy Learning
+
+In RPDiff, the predicted goal configurations are executed via motion planning and task-specific primitives, or in other words using manually defined pre-placement offset poses based on task-dependent heuristics to avoid collisions during execution. However, in deformable settings, such heuristics and motion planning cannot guarantee success, since—unlike rigid objects where aligning a key part suffices—the object’s shape continuously changes under manipulation, making fixed pre-placement offsets unreliable.
+
+Alternatively, recent work [[37](#bib.bib10 "ArticuBot: learning universal articulated object manipulation policy via large scale simulation"), [40](#bib.bib54 "Chaineddiffuser: unifying trajectory diffusion and keypose prediction for robotic manipulation")] has demonstrated success with hierarchical policy learning with explicitly 3D high-level goals. ArticuBot [[37](#bib.bib10 "ArticuBot: learning universal articulated object manipulation policy via large scale simulation")], for example, predicts an action-centric high-level goal (represented directly in 3D as a set of gripper points) to condition a lower-level policy. We follow the similar ideology to train a placement policy conditioned on our predicted goal configuration P̂∗_O to accomplish the challenging deformable cloth hanging task. Specifically, we use an exceedingly simple framework in which we concatenate P̂∗_O to the point cloud observation input for 3D Diffusion Policy (DP3) [[43](#bib.bib12 "3D diffusion policy: generalizable visuomotor policy learning via simple 3d representations")]. To avoid iteratively denoising P̂∗_O during training, which can be slow, we condition on the ground-truth P∗_O when training the low-level policy, and condition on the predicted goal configuration P̂∗_O during task evaluation.
+
+### S1-C Demonstration Generation
+
+To collect demonstrations in the HangProcCloth environment, we design a task-specific expert policy that applies end-effector position control with soft constraints to (i) smoothly orient the cloth toward the hanger, (ii) maintain the gripper distance approximately equal to the cloth width, and (iii) keep the grippers at similar heights along the z-axis. Each demonstration provides data for two complementary objectives: for goal prediction, we collect triplets (P_O,P_S,P_O∗) where P_O∈ℝ^N_O× 3 is the segmented object point cloud, P_S∈ℝ^N_S× 3 is the scene point cloud, and P_O∗ ∈ℝ^N_O× 3 is the ground-truth goal configuration, as we defined earlier in the problem statement. For policy learning, we collect tuples ({oₜ}ₜ₌₁ᵀ,{aₜ}ₜ₌₁ᵀ,P_O∗) where oₜ ∈O are point cloud observations, aₜ ∈A are end-effector actions, and P_O∗ is the conditioning goal. These demonstrations allow us to train our method for predicting goal placement configuration for the cloth as well as a placement policy (goal conditioned 3D Diffusion Policy) to execute the prediction.
+
+### S1-D Evaluation and Metrics
+
+For the cloth hanging task, we evaluate success rates over 100 trials, where in each trial the initial pose of the cloth and the hangers are both randomized, and the cloth’s geometry is also randomized by varying the holes’ positions (unseen during training). Success is determined by evaluating the final simulator state, whether a hole of the cloth passes fully through the rod of one of the hangers in the scene after the trained placement policy executes the predicted placement configuration. Additionally, we quantify multimodal capture and placement precision via reporting Coverage RMSE, defined as the minimum point-wise root-mean-square error (RMSE) between a ground-truth goal configuration P_O∗ and a set of K predicted samples {P̂_O∗ (k)}ₖ₌₁^K, and Precision RMSE, defined as the minimum RMSE between a single predicted sample P̂_O∗ and a set of M ground-truth goal configurations {P_O∗ (m)}ₘ₌₁^M.
+
+### S1-E Baselines
+
+We train and compare against TAX3D [[6](#bib.bib17 "Non-rigid relative placement through 3d dense diffusion")], a point cloud diffusion approach for non-rigid, multi-modal placement. To ensure a fair comparison, during success rate evaluation we execute the predicted placements from TAX3D using the same learned placement policy described in Sec [S1-B](#A1.SS2 "S1-B Goal-conditioned Policy Learning ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement").
+
+
+TABLE IV: Ablations and Task Success Rates on modified DEDO HangProcCloth task.
+
+|  | SR | Cov. RMSE | Prec. RMSE |
+| --- | --- | --- | --- |
+| TAX3D [[6](#bib.bib17)] | 0.50 | 0.87 | 1.34 |
+| *Ours* w/o disentangled point diffusion | 0.73 | 0.82 | 1.16 |
+| *Ours* w/ MLP encodings | 0.76 | 0.96 | 1.04 |
+| *Ours* w/o GMM | 0.69 | 0.88 | 0.96 |
+| *Ours* w/o recon. embedding | 0.75 | 0.82 | 0.81 |
+| *Ours* w/o rot. noise | 0.64 | 0.64 | 0.95 |
+| *Ours* w/o deform. embedding | 0.71 | 0.96 | 0.95 |
+| *Ours* | **0.78** | **0.50** | **0.58** |
+
+
+### S1-F Results and Ablations
+
+As shown in Table [IV](#A1.T4 "TABLE IV ‣ S1-E Baselines ‣ Appendix S1 Extension to Non-Rigid Placement Tasks ‣ Disentangled Point Diffusion for Precise Object Placement"), our method achieves substantially better performance than the TAX3D baseline on the HangProcCloth task, improving success rate by a large margin (0.50 → 0.78) while also drastically reducing coverage RMSE (0.87 → 0.50) and precision RMSE (1.34 → 0.58). Removing *disentangled point diffusion* reduces success rate by 5 percents, while coverage and precision RMSE increase by 0.32 and 0.58, respectively. This highlights the critical role of explicitly separating frame and shape denoising rather than conflating them in a single point-space process. Similarly, removing the scene-conditioned *Dense GMM* for global initialization lowers success rate by 9 points and degrades both coverage and precision RMSE by 0.38 each, confirming its importance in capturing multimodality at the global scene level. All the remaining components also contribute meaningfully to performance. In particular, ablating the deformation embedding reduces success by 7 points and worsens coverage and precision RMSE by 0.46 and 0.37, a much larger relative effect than observed in rigid-object experiments. This underscores the value of explicitly encoding deformation-specific cues in non-rigid placement tasks, where object geometry evolves dynamically under manipulation.
+
+## Appendix S2 Training Details
+
+### S2-A Training Pre-processing
+
+#### S2-A1 Dataset Scaling
+
+As one of the motivating issues of our method, diffusing point clouds in the object placement setting is less feasible due to the scale mismatch between the object and the scene. To address this and ensure consistency across tasks, we standardize the input space by adaptively scaling both the scene and object point clouds based on task-specific statistics. Specifically, we compute normalization factors from the empirical distribution of point cloud scales for each task, allowing our method to operate in a unified and numerically stable space that maximizes the effectiveness of goal configuration prediction. The scale normalization of point clouds is done automatically for each batch.
+
+#### S2-A2 Point Cloud Downsampling
+
+For training, both the object and scene point clouds are downsampled using furthest point sampling. Depending on the scene complexity, we vary the number of sampled points to ensure minimal geometric information loss, preserving the structural features necessary for inferring the goal object configuration. We document the number of points for the objects and the scenes for each task in Table [VI](#A2.T6 "TABLE VI ‣ S2-B Hyper-parameters ‣ Appendix S2 Training Details ‣ Disentangled Point Diffusion for Precise Object Placement").
+
+#### S2-A3 Augmentation
+
+We additionally augment the scene, initial object, and goal configuration point clouds with the same rotation, which is uniformly sampled from [0,2π] about the z-axis.
+
+### S2-B Hyper-parameters
+
+We provide the hyper-parameters used for training and model configuration in Table [V](#A2.T5 "TABLE V ‣ S2-B Hyper-parameters ‣ Appendix S2 Training Details ‣ Disentangled Point Diffusion for Precise Object Placement"). These include both optimization settings (e.g., batch size, learning rate, weight decay) and architectural choices for the diffusion transformer backbone.
+
+
+TABLE V: Training and Model Hyper-parameters.
+
+| **Parameter** | **Value** |
+| --- | --- |
+| Batch size | 16 |
+| Learning rate | 1e-4 |
+| Learning rate warmup steps | 100 |
+| Weight decay | 1e-5 |
+| Epochs | 20,000 |
+| Number of DiT blocks | 5 |
+| Number of heads per block | 4 |
+| Hidden size per block | 128 |
+| Diffusion steps | 100 |
+
+
+TABLE VI: Point Cloud Downsampling per Task.
+
+| RPDiff-Mug/EasyRack | number of P_O points = 512 number of P_S points = 512 |
+| --- | --- |
+| RPDiff-Mug/MedRack | number of P_O points = 512 number of P_S points = 512 |
+| RPDiff-Mug/Multi-MedRack | number of P_O points = 512 number of P_S points = 1024 |
+| RPDiff-Book/Shelf | number of P_O points = 512 number of P_S points = 1024 |
+| RPDiff-Can/Cabinet | number of P_O points = 256 number of P_S points = 1024 |
+| DEDO-HangProcCloth | number of P_O points = 512 number of P_S points = 512 |
+
+
+## Appendix S3 Method Details
+
+### S3-A Global Placement Initialization - Architecture
+
+To predict the Dense GMM from which we sample ĝ, we use a simplified version of the point cloud diffusion architecture for local configuration refinement. Namely, we encode the object point cloud P_O and the scene point cloud P_S separately with PointNet++ [[29](#bib.bib49 "Pointnet++: deep hierarchical feature learning on point sets in a metric space")], before passing the object and scene tokens into a point cloud transformer. This transformer has the same underlying architecture as the modified DiT in local configuration refinement, with two exceptions: 1) the scene tokens cross-attend to the object tokens (rather than the object tokens cross-attending to the scene tokens), and 2) the timestep t is set to 0, since gloal placement initialization does not do any iterative denoising. The final scene tokens are then decoded by a pointwise MLP into per-point weights {wᵢ}ᵢ₌₁^N_S and per-point residuals {rᵢ}ᵢ₌₁^N_S, which parameterize our proposed Dense GMM..
+
+### S3-B Local Configuration Refinement - Rotation Noise
+
+During the forward diffusion process applied to the shape point cloud ϕ₀ ∈ℝ³× N, we inject both standard Gaussian noise and an additional rigid-body rotation noise. The perturbed shape at diffusion timestep t is defined as
+
+
+$$
+\phi_{t}=\sqrt{\bar{\alpha}_{t}}\,\phi_{0}+\sqrt{1-\bar{\alpha}_{t}}\,(\mathbf{\epsilon}_{\phi}+\mathbf{\epsilon}_{\mathrm{rot}})
+$$
+
+
+where α̅ₜ ∈(0,1) denotes the cumulative product of noise scheduling coefficients, ε_ϕ ∼N(0,I)∈ℝ³× N is the per-point i.i.d. Gaussian noise for the object shape forward corruption processes, and εᵣₒₜ ∈ℝ³× N represents the rigid-body rotation noise.
+
+To compute εᵣₒₜ, we first sample a random rotation axis u∈ℝ³ uniformly on the unit sphere, i.e.,
+
+
+$$
+\mathbf{u}\sim\mathcal{U}(\mathbb{S}^{2}),\quad\text{s.t.} \Vert \mathbf{u}\Vert _{2}=1
+$$
+
+
+and a rotation angle θ∈ℝ from a zero-mean Gaussian distribution,
+
+
+$$
+\theta\sim\mathcal{N}(0,\sigma_{\mathrm{rot}}^{2})
+$$
+
+
+We empirically set σᵣₒₜ=(π)/(4) (i.e., 45 degrees). Given (u,θ), we construct the corresponding rotation matrix R∈SO(3) using Rodrigues’ rotation formula:
+
+
+$$
+R=\mathbf{I}_{3}+\sin(\theta)[\mathbf{u}]_{\times}+(1-\cos(\theta))[\mathbf{u}]_{\times}^{2}
+$$
+
+
+where [u]_× ∈ℝ³× 3 is the skew-symmetric matrix of u:
+
+
+$$
+[\mathbf{u}]_{\times}=\begin{bmatrix}0&amp;-u_{3}&amp;u_{2}\\
+u_{3}&amp;0&amp;-u_{1}\\
+-u_{2}&amp;u_{1}&amp;0\end{bmatrix}
+$$
+
+
+We then define the rotation noise as the deviation between the rotated and original shape:
+
+
+$$
+\mathbf{\epsilon}_{\mathrm{rot}}=R\phi_{0}-\phi_{0}
+$$
+
+
+This term is added to the standard diffusion noise to encourage the model to denoise both pointwise and global rotational perturbations. We empirically found this modification help the denoiser to better model pose transformations of the placement objects.
+
+### S3-C Local Configuration Refinement - Token Mixing
+
+After point cloud encoding in local configuration refinement, we obtain reconstruction embeddings {fᵢ}ᵢ₌₁^N_O+N_S, object embeddings {oⱼ}ⱼ₌₁^N_O, and deformation embeddings {dₖ}ₖ₌₁^N_O. In particular, the reconstruction embeddings can be split into object-specific reconstruction embeddings {f^Oᵢ}ᵢ₌₁^N_O and scene-specific reconstruction embeddings {f^Sᵢ}ᵢ₌₁^N_S. With d denoting the dimension size of these embeddings, we concatenate the three sets of object-specific embeddings into object tokens T^O={[fᵢ^O, oᵢ, dᵢ]}ᵢ₌₁^N_O such that T^O∈ℝ^N_O× 3d, and directly use the scene-specific reconstruction embeddings as scene tokens T^S={fᵢ^S}ᵢ₌₁^N_S such that T^S∈ℝ^N_S× d.
+
+Before passing these tokens into the modified Point Cloud Diffusion Transformer, we project the object tokens T^O from a dimension size of 3d down to a dimension size of d with a pointwise MLP to match the scene tokens T^S. We refer to this step as “token mixing.”
+
+### S3-D Local Configuration Refinement - SE(3) Diffusion Ablation
+
+To adapt our local refinement stage to instead perform diffusion directly on the SE(3) manifold, we replace the object shape diffusion with a denoising process over the object’s orientation, while maintaining the rest of the architecture of local configuration refinement components unchanged. Following prior work, we represent the orientation in a 6D continuous rotation format [[49](#bib.bib57 "On the continuity of rotation representations in neural networks")], which allows for the application of a standard Gaussian-noise-based DDPM process in this Euclidean space. Specifically, let R̂ₜ₋₁ ∈SO(3) and t̂ₜ₋₁ ∈ℝ³ denote the denoised orientation and translation at step t-1 in the local frame ĝ.
+The denoiser predicts (R̂ₜ₋₁, t̂ₜ₋₁) from the current estimate at step t, and we compose
+
+
+$$
+\hat{\mathbf{T}}_{t-1}=\begin{bmatrix}\hat{\mathbf{R}}_{t-1}&amp;\hat{\mathbf{t}}_{t-1}\\
+\mathbf{0}^{\to p}&amp;1\end{bmatrix}\in\mathrm{SE}(3)
+$$
+
+
+Applying this transform to the initial object point cloud expressed in the ĝ-frame, ĝP_O, yields the denoised goal at step t-1:
+
+
+$$
+{}^{\hat{g}}\hat{P}^{\ast }_{\mathcal{O},\,t-1}=\hat{\mathbf{T}}_{t-1}\,{}^{\hat{g}}P_{\mathcal{O}}
+$$
+
+
+with all quantities defined in the local placement frame ĝ.
+
+![Figure 7](assets/05_2604.11793/data_collect.png)
+
+
+Figure 7: Data collection process for the vision-based insertion skill. The number of cycles, pose variation ranges, and setup parameters are defined using a YAML configuration file.
+
+
+TABLE VII: Additional Real-World Unimodal Insertion Tasks Results.
+
+|  |  | Waterproof TAX-Pose | Waterproof *Ours* | DSUB-25 TAX-Pose | DSUB-25 *Ours* | SSD TAX-Pose | SSD *Ours* |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Success | Trans. Err. (mm) | 0.99 | **0.72** | 0.75 | **0.53** | - | **1.72** |
+|  | Rot. Err. (∘) | 1.54 | **1.18** | 2.90 | **1.17** | - | **2.01** |
+| Failure | Trans. Err. (mm) | 1.35 (+0.36) | **-** (-) | **1.65** (+0.90) | 1.96 (+1.43) | 16.18 (-) | **6.94** (+5.22) |
+|  | Rot. Err. (∘) | 2.26 (+0.72) | **-** (-) | 4.20 (+1.30) | **1.73** (+0.56) | 13.81 (-) | **8.75** (+6.74) |
+
+
+![Figure 8](assets/05_2604.11793/vision_setup.png)
+
+
+Figure 8: The vision-based insertion requires two cameras, one on the end effector (wrist camera, Intel D405), and the other fixed to ground (side camera, ZEDX-Mini). The setup shows Yaskawa GP4 robot, and Robotiq HandE gripper.
+
+![Figure 8](assets/05_2604.11793/insertion_illustration.png)
+
+
+Figure 9: The conditioning scene is the receptacle or socket, and the object is the plug or connector. Random variations of ${}20^{\circ}$ y-axis rotation, 10mm x-axis translation, and 5mm x-axis translation are applied to the objects.
+
+### S3-E RANSAC
+
+Given the sampled global placement reference frame ĝ and the denoised local placement configuration ĝP̂∗_O, we can compute the global predicted goal placement point cloud as P̂∗_O=^ĝ P̂∗_O+ĝ. In our model design, each input point pᵢ ∈ P_O directly corresponds to a predicted goal point $\hat{p}^{\ast }_{i}\in\hat{P}^{\ast }_{\mathcal{O}}$.
+
+For some downstream applications, we may need to predict the final SE(3) pose of the target object.
+However, since our diffusion process denoises points independently, the predicted goal set may contain local inconsistencies and outliers that violate rigid-body constraints. To address this, we employ a RANSAC-SVD approach as a post-processing step that projects the noisy correspondences onto a single rigid-body transform. Specifically, RANSAC iteratively:
+
+1. samples a set of three correspondences {(pᵢ,p̂∗ᵢ)},
+2. estimates a candidate transformation T from these correspondences,
+3. evaluates inlier support by counting correspondences that satisfy ‖ Tpⱼ-p̂∗ⱼ ‖ ₂&lt;τ, where τ is a distance threshold.
+
+After N iterations, we select the transform with the largest inlier set, then re-estimate the final SE(3) transform using SVD over all inliers.
+
+## Appendix S4 Real World Experiments Details
+
+### S4-A Setup Descriptions
+
+#### S4-A1 Hardware
+
+The hardware setup is shown in Figure [9](#A3.F9 "Figure 9 ‣ S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement"). The robot uses a 6-DOF arm and a gripper to manipulate the objects. To get visual input for insertion pose estimation, our setup contains two cameras: one at the end effector (wrist camera, Intel D405), and the other fixed to the table on the side of the workspace (side camera, ZEDX-Mini)). The objects chosen to train and perform insertion tasks are connectors from the NIST Assembly Task Board 1 [[3](#bib.bib55 "Assembly Performance Metrics and Test Methods")]. Specifically, we perform experiments with the “Waterproof” connector, the “DSUB-25” connector, and the “SSD” connector. Each connector has two parts: the “object” O (the connector) and the “scene” S (the socket). The scene S is fixed in place on the table surface while the object O is grasped by the robot gripper. The robot aims to infer the correct placement pose to insert the object into the scene successfully.
+
+#### S4-A2 Capturing Point Cloud
+
+We use images from the stereo cameras and the deep stereo method IGEV [[41](#bib.bib56 "Iterative geometry encoding volume for stereo matching")] to provide depth estimation and therefore scene point clouds. When capturing the plug part of the connector (i.e. the object O), which is movable, the robot grasping the object O moves to an object-capturing pose such that the side camera, fixed to the ground, can capture the bottom surface of the connector, which is the contact interface for insertion. When capturing the receptacle part of the connector (i.e. the scene S), which is fixed, the robot then moves to a scene-capturing pose such that the in-hand camera can capture a close-up view of the receptacle’s opening surface, which serves as the insertion target for the plug. Both the object-capturing and scene-capturing poses are tuned such that the target objects can get close to the cameras to capture point clouds of a desired fidelity. Once the point clouds are captured, we further apply a heuristic 3D bounding box, manually defined based on the object geometries, to crop or segment the object and scene point clouds from the full observation.
+
+#### S4-A3 Generating Demonstration Data.
+
+Data is collected by making the robot perform the insertion task multiple times with pre-programmed poses and human instructions. Figure [7](#A3.F7 "Figure 7 ‣ S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement") shows how each cycle of data collection works, where we randomly add variations to the initial gripper pose to simulate various initial object configurations. Specifically, the variations are applied via randomly sampling the grasping pose of the gripper with varying rotations along the y-axis and translations along the x- and z-axis. The variation for the rotation around y-axis is $\pm 10^{\circ}$, translation around the x-axis is ± 5mm, and translation around the z-axis is +5mm (see Figure [9](#A3.F9 "Figure 9 ‣ S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement") for visualizations). Each demonstration is a triplet of (P_O, P_S, T∗_OS), where P_O is the initial object point cloud, P_S is the scene point cloud, and T∗_OS is the ground-truth transformation that aligns the object into its target configuration. The goal object point cloud is then given by P∗_O=T∗_OS· P_O, preserving per-point correspondence between the initial and goal object configurations. These variations increase the difficulty of the task by inducing diverse viewpoints (and therefore occlusions) in the observed object point clouds, which may appear partially visible or differently oriented across demonstrations. For all three types of connectors, we collect 20 demonstrations of successful connection placements, and we split them into 16 demos for training and 4 demos for validation.
+
+### S4-B Task Descriptions
+
+We designed unimodal and multi-modal placement tasks using these connectors. For the unimodal tasks, the robot inserts each of the three distinct NIST connectors into its single corresponding socket, with the primary challenge arising from significant, random perturbations to the connector’s initial configuration via varying the object’s initial pose in the gripper. The multi-modal task focuses on the “Waterproof” connector but increases scene complexity by introducing a second valid placement mode and geometrically distinct sockets as distractors. These tasks are exceptionally challenging, as it requires achieving millimeter-scale precision from partial and noisy point cloud inputs. This difficulty is compounded by the significant, randomized variations in the object’s starting pose, which create diverse and occluded viewpoints that are not well supported by the sparse training samples
+
+### S4-C Evaluation and Metrics
+
+To execute the predicted goal placement pose, we calculate the corresponding pre-insertion target gripper pose as an intermediate waypoint and execute the trajectory with the motion planner. We report success rates for both unimodal and multi-modal tasks, which is manually determined by observing whether the connector is inserted into the socket, with connector’s pins and boundary precisely aligned with the corresponding socket. For unimodal tasks, we additionally report the translation and rotation errors with respect to the predicted gripper pose to further quantify the precision of each model’s predictions and the demanding success criteria of the insertions. For all tasks, we evaluate on 20 trials with the random grasp variations shown in Figure [9](#A3.F9 "Figure 9 ‣ S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement").
+
+### S4-D Additional Results and Analysis
+
+To more thoroughly investigate the precision requirements of these tasks, we further separate the trials from the unimodal insertion tasks into successes and failures, and evaluate average translation and rotation error amongst those groups. The numbers in the red parentheses () indicate the average error differential between failures and successes, and the dashes “-” indicate results where no corresponding successes or failures were recorded. As Table [VII](#A3.T7 "TABLE VII ‣ S3-D Local Configuration Refinement - SE(3) Diffusion Ablation ‣ Appendix S3 Method Details ‣ Disentangled Point Diffusion for Precise Object Placement") indicates, both Waterproof and DSUB-25 require extremely precise translation accuracy within ∼1 mm. Waterproof similarly requires rotation accuracy of $\sim 1^{\circ}$, with DSUB-25 requiring $\lt 2^{\circ}$ rotation error. Although SSD appears more error tolerant, it is in fact the most challenging task due to its geometry: the SSD object is relatively tall, and even small rotation errors in the point cloud prediction of its bottom face amplify into large errors in the predicted gripper pose.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

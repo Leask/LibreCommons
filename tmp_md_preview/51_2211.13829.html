@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>51_2211.13829</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Learning-enhanced Nonlinear Model Predictive Control using Knowledge-based Neural Ordinary Differential Equations and Deep Ensembles
+
+\NameKong Yao Chee \Emailckongyao@seas.upenn.edu
+
+\NameM. Ani Hsieh \Emailm.hsieh@seas.upenn.edu
+
+\NameNikolai Matni \Emailnmatni@seas.upenn.edu
+
+\addrUniversity of Pennsylvania
+
+ Philadelphia
+
+ PA 19104
+
+###### Abstract
+
+Nonlinear model predictive control (MPC) is a flexible and increasingly popular framework used to synthesize feedback control strategies that can satisfy both state and control input constraints. In this framework, an optimization problem, subjected to a set of dynamics constraints characterized by a nonlinear dynamics model, is solved at each time step. Despite its versatility, the performance of nonlinear MPC often depends on the accuracy of the dynamics model. In this work, we leverage deep learning tools, namely knowledge-based neural ordinary differential equations (KNODE) and deep ensembles, to improve the prediction accuracy of this model. In particular, we learn an ensemble of KNODE models, which we refer to as the KNODE ensemble, to obtain an accurate prediction of the true system dynamics. This learned model is then integrated into a novel learning-enhanced nonlinear MPC framework. We provide sufficient conditions that guarantees asymptotic stability of the closed-loop system and show that these conditions can be implemented in practice. We show that the KNODE ensemble provides more accurate predictions and illustrate the efficacy and closed-loop performance of the proposed nonlinear MPC framework using two case studies.
+
+###### keywords:
+
+Nonlinear model predictive control, deep learning, neural ordinary differential equations, deep ensembles
+
+## 1 Introduction
+
+Advances in nonlinear optimization algorithms and improvements in hardware computational power, nonlinear model predictive control (MPC) is proliferating across a range of autonomous systems applications, e.g., [chowdhri2021integrated, yao2021state]. For similar reasons, deep learning tools are also becoming prevalent, particularly in the context of learning dynamical system representations. These tools can be used to extract meaningful information of the system from data, which is then incorporated into the dynamics models for MPC. Within the MPC framework, the models are deployed to predict the system dynamics, which consequently enables accurate closed-loop performance. Despite a surge in recent literature, the choice of deep learning tools and how they can be seamlessly integrated to learn dynamics models within the MPC framework remains a relatively open problem ([mesbah2022fusion]). In this work, we present a novel learning-enhanced nonlinear MPC framework that uses a suite of deep learning techniques to enhance the accuracy of the dynamics model, which improves the performance of the closed-loop system.
+
+Related Works.
+Learning-based model predictive control (LMPC) is a fast-growing research area and a variety of topics have been studied in recent literature. Here, we highlight recent developments, particularly in the context of learning nonlinear dynamics models, and refer interested readers to recent reviews by [hewing2020learning] and [mesbah2022fusion]. There are a number of works, e.g., [kabzan2019learning], [maddalena2020learning], [torrente2021data], that adopt a non-parametric approach to learning dynamics models, before incorporating them into an MPC framework. However, it is well known that non-parametric models such as Gaussian processes may not be amenable to large amounts of data. Hence, a data selection strategy may be required to distill the relevant data for training and deployment. On the other hand, parametric models such as feedforward neural networks (NNs) and its variants, have also been explored within the LMPC context. [chen2020transfer] use NNs to model heating, ventilation and air-conditioning systems (HVAC) within smart buildings and integrate it into an MPC scheme. [son2022learning] utilized NNs to learn the model-plant mismatch and applied it into an offset-free MPC scheme. Architectural variants such as recurrent neural networks and long short-term memory networks have also been considered in LMPC, e.g., [terzi2021learning, wu2021statistical, saviolo2022physics]. These networks are structurally more complex and incur significant computational costs when integrated with a model predictive controller. In general, literature that apply ensemble methods in the context of LMPC seem to be sparser. [kusiak2010modeling] use NN ensembles to model HVAC systems and use it in a particle swarm optimization problem. However, these processes operate at slower time scales and may not be suitable for fast-paced applications. A related concept is scenario-based MPC, e.g., [bernardini2009scenario, schildbach2014scenario], where scenarios are sampled from a given distribution and used in linear models within an MPC framework. One difference in this approach is that these scenarios collected from the system are in terms of the uncertainty and not of the states and control inputs. A second difference is in the formulation of the optimization problem, where the scenarios are considered simultaneously, instead of fusing them using a selected strategy, which is more common in ensemble methods. For a recent review on ensemble methods in deep learning, we refer the readers to [ganaie2021ensemble].
+
+Contributions. Knowledge-based neural ordinary differential equations (KNODE), which comprises of a nominal first-principles model and a neural ordinary differential equation (NODE) component, are used to extract dynamics models which are then utilized within a MPC framework ([chee2022knode]). In this work, we leverage the fact that KNODE models are relatively lightweight and introduce deep ensembling to enhance the learned dynamics model. We show that this provides more accurate state predictions and improves closed-loop performance. Our contributions in this work are three-fold. First, we present a novel learning-enhanced nonlinear MPC framework, leveraging concepts in deep learning, namely KNODEs and deep ensembles. These tools allow us to assimilate data into the learned model in a systematic and amenable manner, which in turn provides an accurate representation of the system dynamics and improves closed-loop performance. Second, for our proposed framework, we provide sufficient conditions that render the closed-loop system under the proposed MPC framework asymptotically stable. We show that these conditions, when applied with our proposed framework, are practical and can be implemented readily. Third, using two case studies, we demonstrate the efficacy and versatility of our proposed framework.
+
+## 2 Problem Framework and Preliminaries
+
+Consider a discrete-time, nonlinear system with the following dynamics,
+
+
+$$
+x^{+}=f(x,u),\vspace{-0.2cm}
+$$
+
+(1)
+
+
+where x,x⁺ ∈ℝⁿ are the current and successor states, u∈ℝᵐ is the control input to the system and it is assumed that f is twice continuously differentiable. To control the system, we consider a nonlinear MPC framework that generates a sequence of optimal control inputs, which operates in a receding horizon manner. First, a dynamics model is constructed using first principles or prior knowledge of the system. Using this model, together with information on the state and control input constraints, we formulate the following finite horizon constrained optimal control problem,
+
+
+$$
+\begin{aligned}
+\;\underset{U}{\text{minimize}}\quad\; &amp; \sum_{i=0}^{N-1}q\left(x_{i},u_{i}\right)+p(x_{N})\\
+x_{i+1}=\hat{f}(x_{i},u_{i}),\quad\forall\,i=0,\dotsc,N-1,\\
+x_{i}\in\mathcal{X},\quad u_{i}\in\mathcal{U},\quad\forall\,i=0,\dotsc,N-1,\\
+x_{N}\in\mathcal{X}_{f},\quad x_{0}=x(k),
+\end{aligned}
+$$
+
+(2a) (2b) (2c) (2d)
+
+
+where N is the horizon, q(xᵢ,uᵢ) and p(x_N) are the state and terminal state costs, and the sets X, U and X_f denote the constraint sets for the states, control inputs and the terminal state respectively. At each time step k, using state measurements x(k), we solve \eqrefeq:ftocp and obtain a sequence of optimal control inputs, $U^{\star}:=\lbrace u_{0}^{\star},\dotsc,u_{N-1}^{\star}\rbrace$. We apply the first vector in this sequence $u_{0}^{\star}(x(k))$ to the system as the control action. Hence, the control law is expressed as $u(k)=u_{0}^{\star}(x(k))$ and the closed-loop system is given as $x^{+}=f(x,u_{0}^{\star}(x)):=f_{cl}(x)$.
+
+If the dynamics model in \eqrefeq:mpc\_model\_intro represents the system \eqrefeq:dynamics with sufficient accuracy, we can expect the MPC framework to perform well. However, like many models, it is unlikely for the dynamics model to capture the true dynamics perfectly. To improve upon this dynamics model, we utilize deep learning tools to enhance its accuracy within the MPC framework. We first adopt a NODE formulation to represent any unknown, poorly modeled, and/or residual dynamics. During training, we combine this NODE model with a nominal model derived from prior knowledge to learn a hybrid KNODE model. This allows us to get a more accurate representation of the true dynamics in \eqrefeq:dynamics. Next, instead of learning a single KNODE model, we learn an ensemble of KNODE models, which we denote as a KNODE ensemble. Through experiments, we show that the KNODE ensemble provides better accuracy and generalization in terms of state predictions and better closed-loop performance in terms of trajectory tracking.
+
+Notation. ℝ and ℝⁿ denote the set of real numbers and the n-dimensional vector space of real numbers. We use ||·|| to denote the Euclidean and spectral norm for vectors and matrices respectively. Bᵣ denotes a closed ball in ℝⁿ centered at the origin, i.e., Bᵣ:={x∈ℝⁿ | ||x||≤r}. For a matrix A∈ℝⁿ× n, A≽ 0 and $A\succ 0$ imply that A is positive semi-definite and positive definite respectively.
+
+## 3 KNODE Ensembles
+
+### 3.1 Knowledge-based Neural Ordinary Differential Equations
+
+For many electro-mechanical and robotic systems, it is relatively straightforward to obtain a model of the system, using first principles and prior knowledge. However, in the presence of uncertainty and modeling errors, it is challenging to assess if this derived model is sufficiently accurate, especially if it is applied within a model-based control framework such as nonlinear MPC. On the other hand, when the true system is operating in its specified environment, we can collect useful data that inform us about its underlying dynamics. The KNODE framework ([jiahao2021knowledge]) provides a systematic approach to fuse the model obtained from first principles with the collected data. In this framework, we consider the following continuous-time representation of the true system,
+
+
+$$
+\dot{{x}}={f}_{c}(x,u)=\hat{{f}_{c}}({x},{u})+d_{c}({x},{u}),
+$$
+
+(3)
+
+
+where the subscript c denotes the continuous-time nature and is used to distinguish these models from their discretized counterparts. The function f_c(x,u) is a nominal model derived from prior knowledge. The dynamics of the true system f_c(x,u) differs from that of the nominal model and this difference is represented by the unknown, residual dynamics, d_c(x,u). We parameterize these unknown dynamics using a NODE with parameters θ, denoted by d_[θ,c](x,u). The model f̂_c(x,u)+d_[θ,c](x,u) is jointly known as the KNODE model. To train this model, the first step is to collect a dataset Dₜᵣₐᵢₙ:={(xᵢ,uᵢ)}ᵢ₌₁^M that consists of M data samples. Each of these samples contains the state measurement xᵢ and the control input uᵢ, sampled at times {tᵢ}ᵢ₌₁^M. For each data sample in Dₜᵣₐᵢₙ and with the nominal model f_c, we generate one-step state predictions,
+
+
+$$
+\Hat{{x}}_{{i+1}}={x}_{i}+\int^{t_{i+1}}_{t_{i}}\hat{f_{c}}({x}_{i},{u}_{i})+d_{\theta,c}({x}_{i},{u}_{i})\,dt,\vspace{-0.3cm}
+$$
+
+(4)
+
+
+where the integral is computed with a numerical method, e.g., the explicit 4ᵗʰ order Runge-Kutta (RK4) method. Next, we define a loss function that characterizes the mean-squared errors across the predicted and measured states,
+
+
+$$
+\mathcal{L}({\theta}):=\frac{1}{M-1}\sum^{M}_{i=2}\left\Vert \hat{{x}}_{i}-{{x}}_{i}\right\Vert ^{2}.\vspace{-0.3cm}
+$$
+
+(5)
+
+
+To obtain a set of optimal parameters ${\theta}^{\star}$, the model is put through a backpropagation procedure, where the gradients of the loss function with respect to the parameters are computed with automatic differentiation and applied in an optimization routine, Adam ([Kingma2015AdamAM]). After training, we obtain a KNODE model, $\hat{{f_{c}}}({x},{u})+d_{{\theta}^{\star},c}({x},{u})$. It has been shown that a single KNODE model provides predictions of higher accuracy as compared to the nominal model, as described in [chee2022knode] and [jiahao2022online]. In this work, we propose an enhancement by learning an ensemble of KNODE models, instead of a single model.
+
+### 3.2 Deep Ensembles
+
+To improve upon the prediction accuracy and to reduce the variance of the predictions, we introduce a further enhancement to the KNODE model. Inspired by deep ensembling methods such as those described by [lakshminarayanan2017simple] and [wilson2020bayesian], we construct a deep ensemble of KNODE models. It has been shown that ensembles provide improvements across a variety of classification and regression tasks in a number of application areas, e.g., see reviews in [dietterich2000ensemble], [ganaie2021ensemble]. In our proposed framework, we adopt a randomized approach where each model in the KNODE ensemble is trained with the same training dataset, with the parameters in each model initialized at random. To promote diversity in the ensemble, we allow the models to have different network architectures. The ensemble residual dynamics is obtained by computing a weighted average across the individual models, i.e., $d_{ens,c}:=\sum_{j=1}^{L}\alpha_{j}d_{\theta^{\star}_{j},c}$, where L is the number of models in the ensemble and {αᵢ}ⱼ₌₁^L are weights for the models in the ensemble, with Σⱼ αⱼ=1. This formulation can also be interpreted as a form of stacked regression ([ganaie2021ensemble]). Two variants of the KNODE ensemble are proposed. In the first variant, equal weights are assigned to each model in the ensemble. For the second variant, we compute a set of weights for the models through an optimization problem. Specifically, we formulate and solve the following problem across a hold-out dataset, Dᵥ:={(xᵢ,uᵢ)}ᵢ₌₁^Mᵥ,
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

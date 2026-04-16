@@ -1,0 +1,1270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>21_2101.11861</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma
+
+Yuki Usui
+Faculty of Science, Yamaguchi University, Yamaguchi 753-8511, Japan
+[i007de@yamaguchi-u.ac.jp](mailto:i007de@yamaguchi-u.ac.jp)
+
+Masahiko Ueda
+Graduate School of Sciences and Technology for Innovation, Yamaguchi University, Yamaguchi 753-8511, Japan
+[m.ueda@yamaguchi-u.ac.jp](mailto:m.ueda@yamaguchi-u.ac.jp)
+
+###### Abstract
+
+We investigate the repeated prisoner’s dilemma game where both players alternately use reinforcement learning to obtain their optimal memory-one strategies.
+We theoretically solve the simultaneous Bellman optimality equations of reinforcement learning.
+We find that the Win-stay Lose-shift strategy, the Grim strategy, and the strategy which always defects can form symmetric equilibrium of the mutual reinforcement learning process amongst all deterministic memory-one strategies.
+
+###### keywords:
+
+Repeated prisoner’s dilemma game; Reinforcement learning
+
+## 1 Introduction
+
+The prisoner’s dilemma game describes a dilemma where rational behavior of each player cannot achieve a favorable situation for both players [[1](#bib.bib1)].
+In the game, each player chooses cooperation or defection.
+Each player can obtain more payoff by taking defection than by taking cooperation regardless of the opponent’s action.
+Then, mutual defection is realized as a result of rational thought of both players, while payoffs of both players increase when both players choose cooperation.
+Although the Nash equilibrium of the one-shot game is mutual defection, when the game is infinitely repeated, it has been known that mutual cooperation can be achieved as the Nash equilibrium.
+This fact is known as the folk theorem.
+Because the repeated version of the prisoner’s dilemma game is also simple, it has substantially been investigated [[2](#bib.bib2)].
+
+Recently, reinforcement learning technique attracts much attentions in the context of game theory [[3](#bib.bib3), [4](#bib.bib4), [5](#bib.bib5), [6](#bib.bib6), [7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9), [10](#bib.bib10), [11](#bib.bib11)].
+In reinforcement learning, a player gradually learns his/her optimal strategy against his/her opponents.
+Both learning by a single player and learning by several players have been investigated.
+Because rationality of players is bounded in reality, modeling of players as learning agents is crucial [[12](#bib.bib12)].
+It is also significant in the context of reinforcement learning, since the original reinforcement learning was formulated for Markov decision process with stationary environments [[13](#bib.bib13)].
+Because the existence of multiple agents in game theory leads to non-stationarity of environments for each player, the standard application of reinforcement learning to games breaks down [[4](#bib.bib4), [14](#bib.bib14)], and further theoretical understanding of reinforcement learning in game theory is needed.
+Moreover, since the acquisition process of optimal strategies in reinforcement learning is generally different from that in evolutionary game theory [[15](#bib.bib15)], accumulating knowledge about equilibrium in each learning dynamics is needed.
+
+In this paper, we investigate the situation where both players alternately learn their optimal strategies by using reinforcement learning in the repeated prisoner’s dilemma game.
+We theoretically derive equilibrium points of mutual reinforcement learning where both players take the same deterministic strategy.
+We find that the strategy which always defects (All-D), the Win-stay Lose-Shift (WSLS) strategy [[16](#bib.bib16)], and the Grim strategy can form such symmetric equilibrium amongst all memory-one deterministic strategies.
+
+This paper is organized as follows.
+In Section [2](#S2 "2 Model ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we introduce the repeated prisoner’s dilemma game, and players using reinforcement learning.
+In Section [3](#S3 "3 Results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we theoretically derive deterministic optimal strategies against the strategy of a learning opponent.
+In Section [4](#S4 "4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we provide numerical results by using Q-learning which support our theoretical results.
+Section [5](#S5 "5 Conclusion ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma") is devoted to conclusion.
+
+## 2 Model
+
+We consider the repeated prisoner’s dilemma game [[3](#bib.bib3)].
+There are two players in the game, and each player is described as 1 and 2.
+Each player chooses cooperation (C) or defection (D) on every trial.
+The action of player a is written as σₐ ∈{C,D}, and we collectively write σ:=(σ₁,σ₂).
+The payoff of player a∈{1,2} when the state is σ is described as rₐ (σ).
+The payoffs in the prisoner’s dilemma game are defined as
+
+
+$$
+=
+$$
+
+(5)
+
+
+with T&gt;R&gt;P&gt;S and 2R&gt;T+S.
+We consider the situation where both players use memory-one strategies.
+The memory-one strategy of player a is described as the conditional probability Tₐ (σₐ|σ′) of taking action σₐ when the state in the previous round is σ′.
+(In this paper, we investigate only the game with perfect monitoring, where players can perfectly observe the actions of both players in the previous round.)
+Then, when we define the probability distribution of a state σ′ at time t by P(σ′,t), the time evolution of this system is described as the Markov chain
+
+
+$$
+\begin{aligned}
+P\left(\mathbf{\sigma},t+1\right) &amp; = &amp; \sum_{\mathbf{\sigma}^{\prime}}T\left(\mathbf{\sigma}|\mathbf{\sigma}^{\prime}\right)P\left(\mathbf{\sigma}^{\prime},t\right)
+\end{aligned}
+$$
+
+(6)
+
+
+with the transition probability
+
+
+$$
+\begin{aligned}
+T\left(\mathbf{\sigma}|\mathbf{\sigma}^{\prime}\right) &amp; := &amp; \prod_{a=1}^{2}T_{a}\left(\sigma_{a}|\mathbf{\sigma}^{\prime}\right).
+\end{aligned}
+$$
+
+(7)
+
+
+Below we introduce the notation -a:={1,2} ∖ a.
+
+We consider the situation that both players learn their strategies by reinforcement learning [[13](#bib.bib13)].
+We assume that two players alternately learn and update their strategies [[17](#bib.bib17)], that is, player 1 first learns her strategy against a fixed initial strategy of player 2, then player 2 learns his strategy against the strategy of player 1, then player 1 learns her strategy against the strategy of player 2, and so on.
+In other words, the two players infinitely repeat the infinitely repeated game, and their strategies are updated after each repeated game is played and their long-term payoffs are calculated.
+We assume that the strategy of player 1 is updated in n-th game with n=2m-1 (m∈ℕ) and the strategy of player 2 is updated in n-th game with n=2m (m∈ℕ).
+We write the strategies of player a at n-th game as T⁽ⁿ⁾ₐ (σₐ|σ′).
+
+In reinforcement learning, each player learns mapping (called policy) from a state to his/her action so as to maximize his/her expected future reward.
+In our memory-one situation, a state and an action of player a are regarded as the state σ′ in the previous round and the action σₐ in the present round, respectively.
+We define the action-value function of player a as
+
+
+$$
+\begin{aligned}
+Q_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right) &amp; := &amp; \mathbb{E}\left[\left.\sum_{k=0}^{\infty}\gamma^{k}r_{a}(t+k+1)\right|\sigma_{a}(t+1)=\sigma_{a}^{(1)},\mathbf{\sigma}(t)=\mathbf{\sigma}^{(0)}\right],
+\end{aligned}
+$$
+
+
+where γ is a discounting factor satisfying 0≤γ&lt;1.
+The action σₐ(t) represents the action of player a at round t.
+Similarly, the payoff rₐ(t) represents the payoff of player a at round t, that is, rₐ(t):=rₐ (σ(t)).
+Due to the Markov property, the action-value function Q obeys the Bellman equation against a fixed strategy T₋ₐ of the opponent:
+
+
+$$
+\begin{aligned}
+Q_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right) &amp; = &amp; \sum_{\sigma_{-a}^{(1)}}T_{-a}\left(\sigma_{-a}^{(1)}|\mathbf{\sigma}^{(0)}\right)r_{a}\left(\mathbf{\sigma}^{(1)}\right)\\
++\gamma\sum_{\sigma_{a}^{(2)}}\sum_{\sigma_{-a}^{(1)}}T_{a}\left(\sigma_{a}^{(2)}|\mathbf{\sigma}^{(1)}\right)T_{-a}\left(\sigma_{-a}^{(1)}|\mathbf{\sigma}^{(0)}\right)Q_{a}\left(\sigma_{a}^{(2)},\mathbf{\sigma}^{(1)}\right).
+\end{aligned}
+$$
+
+
+It has been known that the optimal value of Q obeys the following Bellman optimality equation:
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right) &amp; = &amp; \sum_{\sigma_{-a}^{(1)}}T_{-a}\left(\sigma_{-a}^{(1)}|\mathbf{\sigma}^{(0)}\right)r_{a}\left(\mathbf{\sigma}^{(1)}\right)+\gamma\sum_{\sigma_{-a}^{(1)}}T_{-a}\left(\sigma_{-a}^{(1)}|\mathbf{\sigma}^{(0)}\right)\max_{\sigma_{a}^{(2)}}Q^{\ast }_{a}\left(\sigma_{a}^{(2)},\mathbf{\sigma}^{(1)}\right)
+\end{aligned}
+$$
+
+
+with the support
+
+
+$$
+\begin{aligned}
+\mathrm{supp}T_{a}\left(\left.\cdot\right|\mathbf{\sigma}^{(0)}\right) &amp; = &amp; \arg\max_{\sigma}Q^{\ast }_{a}\left(\sigma,\mathbf{\sigma}^{(0)}\right).
+\end{aligned}
+$$
+
+(11)
+
+
+In other words, in the optimal policy against T₋ₐ, player a takes the action σₐ which maximizes the value of Q∗ₐ (·,σ⁽⁰⁾) when the state at the previous round is σ⁽⁰⁾.
+
+In sum, in the (2m-1)-th game, player 1 learns T⁽²ᵐ⁻¹⁾₁(σ₁|σ′) against T⁽²ᵐ⁻²⁾₂(σ₂|σ′) by calculating Q∗ (2m-1)₁(σ,σ⁽⁰⁾), where Q∗ (n)ₐ (σ,σ⁽⁰⁾) represents the optimal action-value function of player a in the n-th game.
+In the 2m-th game, player 2 learns T⁽²ᵐ⁾₂(σ₂|σ′) against T⁽²ᵐ⁻¹⁾₁(σ₁|σ′) by calculating Q∗ (2m)₂(σ,σ⁽⁰⁾).
+We are interested in the fixed points of the dynamics, that is, T⁽∞)ₐ (σₐ|σ′) and Q∗ (∞)ₐ (σ,σ⁽⁰⁾).
+
+In this paper, we investigate only situations that the support ([11](#S2.E11 "In 2 Model ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma")) contains only one action, that is, we investigate only deterministic strategies.
+Because the number of deterministic memory-one strategies in the repeated prisoner’s dilemma game is sixteen, we check whether each deterministic strategy forms equilibrium or not.
+
+## 3 Results
+
+We consider symmetric solutions of Eq. (LABEL:eq:bellman), that is,
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(\sigma_{1}^{(1)},\mathbf{\sigma}^{(0)}\right) &amp; = &amp; \sum_{\sigma_{2}^{(1)}}T_{2}\left(\sigma_{2}^{(1)}|\mathbf{\sigma}^{(0)}\right)r_{1}\left(\mathbf{\sigma}^{(1)}\right)+\gamma\sum_{\sigma_{2}^{(1)}}T_{2}\left(\sigma_{2}^{(1)}|\mathbf{\sigma}^{(0)}\right)\max_{\sigma_{1}^{(2)}}Q^{\ast }_{1}\left(\sigma_{1}^{(2)},\mathbf{\sigma}^{(1)}\right)
+\end{aligned}
+$$
+
+
+with
+
+
+$$
+\begin{aligned}
+T_{2}\left(C|C,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,C)\gt Q^{\ast }_{1}(D,C,C)\right)\\
+T_{2}\left(C|C,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,C)\gt Q^{\ast }_{1}(D,D,C)\right)\\
+T_{2}\left(C|D,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,D)\gt Q^{\ast }_{1}(D,C,D)\right)\\
+T_{2}\left(C|D,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,D)\gt Q^{\ast }_{1}(D,D,D)\right)
+\end{aligned}
+$$
+
+(13) (14) (15) (16)
+
+
+where I(⋯) is the indicator function that returns 1 when ⋯ holds and 0 otherwise.
+Then, Eq. (LABEL:eq:bellman) becomes
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(C,C,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,C)\gt Q^{\ast }_{1}(D,C,C)\right)\left\lbrace R+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,C,C)\lt Q^{\ast }_{1}(D,C,C)\right)\left\lbrace S+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(C,C,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,C)\gt Q^{\ast }_{1}(D,D,C)\right)\left\lbrace R+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,D,C)\lt Q^{\ast }_{1}(D,D,C)\right)\left\lbrace S+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(C,D,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,D)\gt Q^{\ast }_{1}(D,C,D)\right)\left\lbrace R+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,C,D)\lt Q^{\ast }_{1}(D,C,D)\right)\left\lbrace S+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(C,D,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,D)\gt Q^{\ast }_{1}(D,D,D)\right)\left\lbrace R+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,D,D)\lt Q^{\ast }_{1}(D,D,D)\right)\left\lbrace S+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,C,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(D,C,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,C)\gt Q^{\ast }_{1}(D,C,C)\right)\left\lbrace T+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,C,C)\lt Q^{\ast }_{1}(D,C,C)\right)\left\lbrace P+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(D,C,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,C)\gt Q^{\ast }_{1}(D,D,C)\right)\left\lbrace T+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,D,C)\lt Q^{\ast }_{1}(D,D,C)\right)\left\lbrace P+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(D,D,C\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,C,D)\gt Q^{\ast }_{1}(D,C,D)\right)\left\lbrace T+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,C,D)\lt Q^{\ast }_{1}(D,C,D)\right)\left\lbrace P+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,D)\right\rbrace
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+Q^{\ast }_{1}\left(D,D,D\right) &amp; = &amp; \mathbb{I}\left(Q^{\ast }_{1}(C,D,D)\gt Q^{\ast }_{1}(D,D,D)\right)\left\lbrace T+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,C)\right\rbrace\\
+\qquad+\mathbb{I}\left(Q^{\ast }_{1}(C,D,D)\lt Q^{\ast }_{1}(D,D,D)\right)\left\lbrace P+\gamma\max_{\sigma}Q^{\ast }_{1}(\sigma,D,D)\right\rbrace .
+\end{aligned}
+$$
+
+
+For simplicity, we introduce the following notation:
+
+
+$$
+\begin{aligned}
+q_{1} &amp; := &amp; Q^{\ast }_{1}\left(C,C,C\right)\\
+q_{2} &amp; := &amp; Q^{\ast }_{1}\left(C,C,D\right)\\
+q_{3} &amp; := &amp; Q^{\ast }_{1}\left(C,D,C\right)\\
+q_{4} &amp; := &amp; Q^{\ast }_{1}\left(C,D,D\right)\\
+q_{5} &amp; := &amp; Q^{\ast }_{1}\left(D,C,C\right)\\
+q_{6} &amp; := &amp; Q^{\ast }_{1}\left(D,C,D\right)\\
+q_{7} &amp; := &amp; Q^{\ast }_{1}\left(D,D,C\right)\\
+q_{8} &amp; := &amp; Q^{\ast }_{1}\left(D,D,D\right).
+\end{aligned}
+$$
+
+(25)
+
+
+We consider the following sixteen situations separately.
+
+### 3.1 Case 1: q₁&gt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&gt;q₈
+
+For this case, the strategy obtained by reinforcement learning is the All-C strategy.
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{5}=q_{6}=q_{7}=q_{8} &amp; = &amp; T+\frac{\gamma}{1-\gamma}R.
+\end{aligned}
+$$
+
+(26) (27)
+
+
+This contradicts with the definition of the game T&gt;R.
+
+### 3.2 Case 2: q₁&gt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&lt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{3} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}R\\
+q_{5}=q_{6}=q_{7} &amp; = &amp; T+\frac{\gamma}{1-\gamma}R\\
+q_{8} &amp; = &amp; \frac{1}{1-\gamma}P.
+\end{aligned}
+$$
+
+(28) (29) (30) (31)
+
+
+This contradicts with the definition of the game T&gt;R.
+
+### 3.3 Case 3: q₁&gt;q₅, q₂&gt;q₆, q₃&lt;q₇, and q₄&gt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2} &amp; = &amp; \frac{1}{1-\gamma}S\\
+q_{5}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}T\\
+q_{6} &amp; = &amp; P+\frac{\gamma}{1-\gamma}R.
+\end{aligned}
+$$
+
+(32) (33) (34) (35)
+
+
+This contradicts with the definition of the game T&gt;R.
+
+### 3.4 Case 4: q₁&gt;q₅, q₂&gt;q₆, q₃&lt;q₇, and q₄&lt;q₈
+
+For this case, the strategy obtained by reinforcement learning is “Repeat” [[18](#bib.bib18)].
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{3} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}S\\
+q_{5}=q_{7} &amp; = &amp; \frac{1}{1-\gamma}T\\
+q_{6}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P.
+\end{aligned}
+$$
+
+(36) (37) (38) (39)
+
+
+This contradicts with the definition of the game T&gt;R.
+
+### 3.5 Case 5: q₁&gt;q₅, q₂&lt;q₆, q₃&gt;q₇, and q₄&gt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{3} &amp; = &amp; \frac{1}{1-\gamma^{2}}S+\frac{\gamma}{1-\gamma^{2}}T\\
+q_{5}=q_{6}=q_{8} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}S\\
+q_{7} &amp; = &amp; P+\frac{\gamma}{1-\gamma}R.
+\end{aligned}
+$$
+
+(40) (41) (42) (43)
+
+
+This contradicts with 2R&gt;T+S.
+
+### 3.6 Case 6: q₁&gt;q₅, q₂&lt;q₆, q₃&gt;q₇, and q₄&lt;q₈
+
+For this case, the strategy obtained by reinforcement learning is Tit-for-Tat (TFT) [[1](#bib.bib1), [19](#bib.bib19)].
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}S+\frac{\gamma}{1-\gamma^{2}}T\\
+q_{5}=q_{6} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}S\\
+q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P.
+\end{aligned}
+$$
+
+(44) (45) (46) (47)
+
+
+This solution becomes consistent with the condition of the case only when T+S=R+P and γ=(T-R)/(R-S).
+
+### 3.7 Case 7: q₁&gt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&gt;q₈
+
+For this case, the strategy obtained by reinforcement learning is Win-stay-Lose-Shift (WSLS) [[16](#bib.bib16)].
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2}=q_{3} &amp; = &amp; S+\gamma P+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{5}=q_{8} &amp; = &amp; T+\gamma P+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{6}=q_{7} &amp; = &amp; P+\frac{\gamma}{1-\gamma}R.
+\end{aligned}
+$$
+
+(48) (49) (50) (51)
+
+
+This solution becomes consistent with the condition of the case when T+P&lt;2R and γ&gt;(T-R)/(R-P).
+
+### 3.8 Case 8: q₁&gt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈
+
+For this case, the strategy obtained by reinforcement learning is the Grim strategy.
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P\\
+q_{5} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P.
+\end{aligned}
+$$
+
+(52) (53) (54) (55)
+
+
+This solution becomes consistent with the condition of the case when γ&gt;(T-R)/(T-P).
+
+### 3.9 Case 9: q₁&lt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&gt;q₈
+
+For this case, the strategy obtained by reinforcement learning is the anti-Grim strategy.
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; S+\frac{\gamma}{1-\gamma^{2}}R+\frac{\gamma^{2}}{1-\gamma^{2}}P\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}R+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{5} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}R\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; T+\frac{\gamma}{1-\gamma^{2}}R+\frac{\gamma^{2}}{1-\gamma^{2}}P.
+\end{aligned}
+$$
+
+(56) (57) (58) (59)
+
+
+This contradicts with γ≥0.
+
+### 3.10 Case 10: q₁&lt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&lt;q₈
+
+For this case, the strategy obtained by reinforcement learning is anti-Win-stay-Lose-Shift (AWSLS).
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; S+\gamma R+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{2}=q_{3} &amp; = &amp; R+\frac{\gamma}{1-\gamma}P\\
+q_{5}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P\\
+q_{6}=q_{7} &amp; = &amp; T+\gamma R+\frac{\gamma^{2}}{1-\gamma}P.
+\end{aligned}
+$$
+
+(60) (61) (62) (63)
+
+
+This contradicts with γ≥0.
+
+### 3.11 Case 11: q₁&lt;q₅, q₂&gt;q₆, q₃&lt;q₇, and q₄&gt;q₈
+
+For this case, the strategy obtained by reinforcement learning is anti-Tit-for-Tat (ATFT).
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; \frac{1}{1-\gamma}S\\
+q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}R+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{5}=q_{6} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}R\\
+q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}T.
+\end{aligned}
+$$
+
+(64) (65) (66) (67)
+
+
+This contradicts with γ≥0.
+
+### 3.12 Case 12: q₁&lt;q₅, q₂&gt;q₆, q₃&lt;q₇, and q₄&lt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}S\\
+q_{3} &amp; = &amp; R+\frac{\gamma}{1-\gamma}P\\
+q_{5}=q_{6}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P\\
+q_{7} &amp; = &amp; \frac{1}{1-\gamma}T.
+\end{aligned}
+$$
+
+(68) (69) (70) (71)
+
+
+This contradicts with the definition of the game P&gt;S.
+
+### 3.13 Case 13: q₁&lt;q₅, q₂&lt;q₆, q₃&gt;q₇, and q₄&gt;q₈
+
+For this case, the strategy obtained by reinforcement learning is anti-Repeat.
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{3} &amp; = &amp; \frac{1}{1-\gamma^{2}}S+\frac{\gamma}{1-\gamma^{2}}T\\
+q_{2}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}R+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{5}=q_{7} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}R\\
+q_{6}=q_{8} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}S.
+\end{aligned}
+$$
+
+(72) (73) (74) (75)
+
+
+This solution becomes consistent with the condition of the case only when T+S=R+P and γ=1.
+
+### 3.14 Case 14: q₁&lt;q₅, q₂&lt;q₆, q₃&gt;q₇, and q₄&lt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}S+\frac{\gamma}{1-\gamma^{2}}T\\
+q_{2} &amp; = &amp; R+\frac{\gamma}{1-\gamma}P\\
+q_{5}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P\\
+q_{6} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}S.
+\end{aligned}
+$$
+
+(76) (77) (78) (79)
+
+
+This solution becomes consistent with the condition of the case only when T+S&gt;2P and γ=(P-S)/(T-S).
+
+### 3.15 Case 15: q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&gt;q₈
+
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{3} &amp; = &amp; S+\frac{\gamma}{1-\gamma^{2}}P+\frac{\gamma^{2}}{1-\gamma^{2}}R\\
+q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}R+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{5}=q_{6}=q_{7} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}R\\
+q_{8} &amp; = &amp; T+\frac{\gamma}{1-\gamma^{2}}P+\frac{\gamma^{2}}{1-\gamma^{2}}R.
+\end{aligned}
+$$
+
+(80) (81) (82) (83)
+
+
+This contradicts with the definition of the game T&gt;R.
+
+### 3.16 Case 16: q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈
+
+For this case, the strategy obtained by reinforcement learning is the All-D strategy.
+The solution of Eq. (LABEL:eq:bellman) is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P\\
+q_{5}=q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P.
+\end{aligned}
+$$
+
+(84) (85)
+
+
+This solution is always consistent with the condition of the case.
+
+### 3.17 Summary
+
+From the above subsections, we find that the symmetric solution of the Bellman optimality equation exists in finite regions of the parameter γ only for the case 7, 8, and 16.
+In other words, only WSLS, the Grim strategy, and the All-D strategy can form the symmetric equilibrium of mutual reinforcement learning.
+TFT does not form symmetric equilibrium.
+(The optimal strategy against TFT is investigated in detail in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma").)
+The results are summarized in Table [1](#S3.T1 "Table 1 ‣ 3.17 Summary ‣ 3 Results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), where the strategy vector of player 1 is defined by
+
+
+$$
+\begin{aligned}
+\mathbf{T}_{1}(C) &amp; :=
+\end{aligned}
+$$
+
+(90)
+
+
+Table 1: Summary of the results.
+
+| number | $q_{1}\lessgtr q_{5}$ | $q_{2}\lessgtr q_{6}$ | $q_{3}\lessgtr q_{7}$ | $q_{4}\lessgtr q_{8}$ | strategy T₁(C) | name | Equilibrium? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Case 1 | &gt; | &gt; | &gt; | &gt; | (1,1,1,1)^T | All-C | No |
+| Case 2 | &gt; | &gt; | &gt; | &lt; | (1,1,1,0)^T |  | No |
+| Case 3 | &gt; | &gt; | &lt; | &gt; | (1,1,0,1)^T |  | No |
+| Case 4 | &gt; | &gt; | &lt; | &lt; | (1,1,0,0)^T | Repeat | No |
+| Case 5 | &gt; | &lt; | &gt; | &gt; | (1,0,1,1)^T |  | No |
+| Case 6 | &gt; | &lt; | &gt; | &lt; | (1,0,1,0)^T | TFT | No in general |
+| Case 7 | &gt; | &lt; | &lt; | &gt; | (1,0,0,1)^T | WSLS | Yes for γ&gt;(T-R)/(R-P) |
+| Case 8 | &gt; | &lt; | &lt; | &lt; | (1,0,0,0)^T | Grim | Yes for γ&gt;(T-R)/(T-P) |
+| Case 9 | &lt; | &gt; | &gt; | &gt; | (0,1,1,1)^T | anti-Grim | No |
+| Case 10 | &lt; | &gt; | &gt; | &lt; | (0,1,1,0)^T | AWSLS | No |
+| Case 11 | &lt; | &gt; | &lt; | &gt; | (0,1,0,1)^T | ATFT | No |
+| Case 12 | &lt; | &gt; | &lt; | &lt; | (0,1,0,0)^T |  | No |
+| Case 13 | &lt; | &lt; | &gt; | &gt; | (0,0,1,1)^T | anti-Repeat | No in general |
+| Case 14 | &lt; | &lt; | &gt; | &lt; | (0,0,1,0)^T |  | No in general |
+| Case 15 | &lt; | &lt; | &lt; | &gt; | (0,0,0,1)^T |  | No |
+| Case 16 | &lt; | &lt; | &lt; | &lt; | (0,0,0,0)^T | All-D | Yes |
+
+
+The reason why TFT does not form equilibrium can be intuitively explained as follows.
+We consider the situation that player 2 uses TFT, and the previous state was (D,C).
+By definition, the action-value function (LABEL:eq:def\_Q) represents expected future reward when the previous state was σ⁽⁰⁾.
+If the strategy of player 1 is also TFT, the sequence
+
+$$
+(D,C)\rightarrow(C,D)\rightarrow(D,C)\rightarrow(C,D)\rightarrow\cdots
+$$
+
+(91)
+
+is realized.
+If the strategy of player 1 is All-C, the sequence
+
+$$
+(D,C)\rightarrow(C,D)\rightarrow(C,C)\rightarrow(C,C)\rightarrow\cdots
+$$
+
+(92)
+
+is realized.
+Because of T+S&lt;2R, the latter results in larger total payoff than the former.
+Therefore, as explained in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), the optimal strategy against TFT is not TFT.
+
+One may recall that All-D, WSLS and Grim form subgame perfect equilibria in the repeated prisoner’s dilemma game, but TFT dose not [[20](#bib.bib20)].
+Therefore, our reinforcement learning equilibrium seems to be similar to subgame perfect equilibrium.
+In fact, the above discussion that TFT does not form reinforcement learning equilibrium is similar to the discussion that TFT does not form subgame perfect equilibrium.
+However, we expect that reinforcement learning equilibrium is weaker than subgame perfect equilibrium, since, in the definition of subgame perfect equilibrium, arbitrary histories are considered.
+Relation between them should be clarified in future.
+
+## 4 Numerical results
+
+In this section, we check the theoretical results in the previous section by numerical simulation.
+We use Q-learning [[13](#bib.bib13)] as a method of reinforcement learning.
+In Q-learning, the optimal action-value function of the agent a against a fixed strategy of the agent -a is learned through the following update rule:
+
+
+$$
+\begin{aligned}
+Q^{(t+1)}_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right) &amp; = &amp; Q^{(t)}_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right)+\eta\left(r_{a}+\gamma\max_{\sigma_{a}^{(2)}}Q^{(t)}_{a}\left(\sigma_{a}^{(2)},\mathbf{\sigma}^{(1)}\right)-Q^{(t)}_{a}\left(\sigma_{a}^{(1)},\mathbf{\sigma}^{(0)}\right)\right),
+\end{aligned}
+$$
+
+
+where rₐ is the reward by taking action σₐ⁽¹⁾ when the state is σ⁽⁰⁾, and σ⁽¹⁾ is the next state.
+The parameter η is called the learning rate.
+Here, we assume that, in each step, the agent a chooses the action σₐ⁽¹⁾ by using ε-greedy search, that is, the agent a chooses an action uniformly randomly among all possible actions with probability ε, and chooses the best action with respect to the current action-value function with probability 1-ε.
+As before, we consider the situation that two agents alternately learn their optimal strategies until Q values converge.
+
+We set parameters (R,S,T,P)=(4,0,6,1), η=0.2, and ε=0.01.
+In the numarical calculation of Q, we take the statistical average over 10³ realizations.
+The initial condition of Q is Q(σ⁽¹⁾,σ⁽⁰⁾)=0 for all σ⁽¹⁾ and σ⁽⁰⁾.
+
+In Figure [1](#S4.F1 "Figure 1 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we display the time evolution of Q₁ when the strategy of player 2 is WSLS.
+According to [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), the optimal strategy against WSLS is WSLS for γ&gt;(T-R)/(R-P) and All-D for γ&lt;(T-R)/(R-P).
+On the top panel of Figure [1](#S4.F1 "Figure 1 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we provide the numerical results for γ=0.9&gt;(T-R)/(R-P)=2/3.
+
+![Figure 1](assets/21_2101.11861/x1.png)
+
+![Figure 1](assets/21_2101.11861/x2.png)
+
+Figure 1: The time evolution of Q₁ when the strategy of player 2 is WSLS. (Top) The value of the discounting factor γ is γ=0.9. The straight dash lines correspond to 40, 39.3, 37, and 33.3 from top to bottom. (Bottom) The value of the discounting factor γ is γ=0.2. The straight dash lines correspond to 6.46, 5.29, 2.29, and 0.458 from top to bottom.
+
+The theoretical value of Q₁ is also provided in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"):
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R=40\\
+q_{2}=q_{3} &amp; = &amp; S+\gamma P+\frac{\gamma^{2}}{1-\gamma}R=33.3\\
+q_{5}=q_{8} &amp; = &amp; T+\gamma P+\frac{\gamma^{2}}{1-\gamma}R=39.3\\
+q_{6}=q_{7} &amp; = &amp; P+\frac{\gamma}{1-\gamma}R=37.
+\end{aligned}
+$$
+
+(94) (95) (96) (97)
+
+
+We can expect that the numerical results converge to the theoretical value in the limit t→∞.
+We emphasize that the learned strategy by player 1 is also WSLS, which is consistent with the result in the previous section.
+We remark that, as the learning proceeds, cooperation by player 1 after the state (C,D) becomes difficult to occur, which leads to the slow convergence of Q₁(C,C,D).
+On the bottom panel of Figure [1](#S4.F1 "Figure 1 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we provide the numerical results for γ=0.2&lt;(T-R)/(R-P)=2/3.
+The theoretical value of Q₁ is also provided in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"):
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; R+\frac{\gamma}{1-\gamma^{2}}T+\frac{\gamma^{2}}{1-\gamma^{2}}P\simeq 5.29\\
+q_{2}=q_{3} &amp; = &amp; S+\frac{\gamma}{1-\gamma^{2}}P+\frac{\gamma^{2}}{1-\gamma^{2}}T\simeq 0.458\\
+q_{5}=q_{8} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}P\simeq 6.46\\
+q_{6}=q_{7} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}T\simeq 2.29.
+\end{aligned}
+$$
+
+(98) (99) (100) (101)
+
+
+We can expect that the numerical results also converge to the theoretical value in the limit t→∞.
+For this case, the learned strategy by player 1 is All-D.
+Therefore, we conclude that WSLS forms the equilibrium of mutual reinforcement learning for sufficiently large γ.
+
+In Figure [2](#S4.F2 "Figure 2 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we display the time evolution of Q₁ when the strategy of player 2 is Grim.
+According to [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), the optimal strategy against Grim is Grim for γ&gt;(T-R)/(T-P) and All-D for γ&lt;(T-R)/(T-P).
+On the top panel of Figure [2](#S4.F2 "Figure 2 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we provide the numerical results for γ=0.9&gt;(T-R)/(T-P)=2/5.
+
+![Figure 2](assets/21_2101.11861/x3.png)
+
+![Figure 2](assets/21_2101.11861/x4.png)
+
+Figure 2: The time evolution of Q₁ when the strategy of player 2 is Grim. (Top) The value of the discounting factor γ is γ=0.9. The straight dash lines correspond to 40, 15, 10, and 9 from top to bottom. (Bottom) The value of the discounting factor γ is γ=0.2. The straight dash lines correspond to 6.25, 5.25, 1.25, and 0.25 from top to bottom.
+
+The theoretical value of Q₁ is also provided in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"):
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; \frac{1}{1-\gamma}R=40\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P=9\\
+q_{5} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P=15\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P=10.
+\end{aligned}
+$$
+
+(102) (103) (104) (105)
+
+
+We find that, although the learned strategy by player 1 is Grim, there are discrepancies between the theoretical values and the numerical results for Q₁(C,C,C), Q₁(C,D,C), Q₁(D,C,C), and Q₁(D,D,C).
+This is due to the property of the Grim strategy.
+In our simulation, player 1 (a learning agent against Grim) stochastically chooses C or D.
+However, once player 1 chooses D, player 2 (the agent with the Grim strategy) switches to a defector who always defects.
+Therefore, the state (D,C) occurs only once.
+Similarly, the state (C,C) occurs only while player 1 keeps cooperating.
+Therefore, the number of times that the states (C,C) and (D,C) occur in one trial of the infinitely repeated game cannot be large enough for the Q values to converge to the theoretical values.
+(It has been known that the action-value function in Q-learning converges to the true value if all state-action pairs are visited an infinite number of times [[13](#bib.bib13)].)
+In addition, as the learning proceeds, cooperation by player 1 after the state (C,D) becomes difficult to occur, which leads to the slow convergence of Q₁(C,C,D).
+On the bottom panel of Figure [2](#S4.F2 "Figure 2 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we provide the numerical results for γ=0.2&lt;(T-R)/(T-P)=2/5.
+The theoretical value of Q₁ is also provided in [A](#A1 "Appendix A Optimal strategy against fixed strategies ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"):
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; R+\gamma T+\frac{\gamma^{2}}{1-\gamma}P=5.25\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P=0.25\\
+q_{5} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P=6.25\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P=1.25.
+\end{aligned}
+$$
+
+(106) (107) (108) (109)
+
+
+We find that the learned strategy by player 1 is Grim, although the theoretical prediction is All-D.
+Due to the same reason as above, there are discrepancies between the theoretical values and the numerical results for Q₁(C,C,C), Q₁(C,D,C), Q₁(D,C,C), and Q₁(D,D,C).
+In particular, although Q₁(C,C,C) is updated as long as player 1 keeps cooperating, Q₁(D,C,C) is updated only once, that is, when player 1 first defects.
+This fact leads to the discrepancy between the theoretical prediction Q₁(C,C,C)&lt;Q₁(D,C,C) and the numerical result Q₁(C,C,C)&gt;Q₁(D,C,C).
+(In order to check this conjecture, we also provide numerical results about the situation where implementation error exists in the action of player 2, in [B](#A2 "Appendix B Numerical results under implementation error ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma").
+These results are consistent with our conjecture.)
+In addition, due to the same reason as above, the convergence of Q₁(C,C,D) is slow.
+Besides these facts, our numerical results are consistent with the theoretical prediction, and we conclude that Grim can form the equilibrium of mutual reinforcement learning.
+
+## 5 Conclusion
+
+In this paper, we theoretically investigated the situation where both players alternately use reinforcement learning to obtain their optimal memory-one strategies in the repeated prisoner’s dilemma game.
+We derived the symmetric solutions of the Bellman optimality equations.
+We found that WSLS, the Grim strategy, and the All-D strategy can form equilibrium of the mutual reinforcement learning process amongst sixteen deterministic memory-one strategies.
+We checked this result by numerical simulation using Q-learning.
+The following problems should be studied in future: (i) Whether asymmetric equilibrium points exist or not, (ii) analysis on non-deterministic strategies, and (iii) extension of our analysis to memory-two strategies.
+Furthermore, extension of our analysis to the situations where the inequalities T&gt;R&gt;P&gt;S [[21](#bib.bib21), [22](#bib.bib22), [23](#bib.bib23), [24](#bib.bib24)] or 2R&gt;T+S [[25](#bib.bib25), [26](#bib.bib26)] do not hold is also a subject of future work.
+In addition, elucidating the relation between equilibrium in the mutual reinforcement learning and equilibrium in evolutionary game theory [[15](#bib.bib15)] is a significant problem.
+
+## Acknowledgement
+
+This study was supported by JSPS KAKENHI Grant Number JP20K19884.
+
+## Appendix A Optimal strategy against fixed strategies
+
+In this appendix, we provide theoretical results on the deterministic optimal strategy of a learning agent against the other agent with a fixed strategy.
+We regard agent 1 and 2 as a learning agent and an agent with a fixed strategy, respectively.
+The Bellman optimality equation of the agent 1 is Eq. (LABEL:eq:optimal\_1) as before.
+We consider the situation where the agent 2 chooses the TFT strategy, the WSLS strategy, and the Grim strategy.
+We introduce the notation ([25](#S3.E25 "In 3 Results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma")) as before.
+
+### A.1 Optimal strategy against TFT
+
+Here we consider the situation that the strategy of the agent 2 is TFT:
+
+
+$$
+\begin{aligned}
+\mathbf{T}_{2}(C) &amp; =
+\end{aligned}
+$$
+
+(114)
+
+
+Then, the solution of Eq. (LABEL:eq:optimal\_1) is as follows.
+
+#### A.1.1 The case T+S&lt;R+P and γ&gt;(P-S)/(R-S)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}R\\
+q_{5}=q_{6} &amp; = &amp; T+\gamma S+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{7}=q_{8} &amp; = &amp; P+\gamma S+\frac{\gamma^{2}}{1-\gamma}R
+\end{aligned}
+$$
+
+(115) (116) (117) (118)
+
+
+and because q₁&gt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&gt;q₈, the optimal strategy is All-C.
+
+#### A.1.2 The case T+S&lt;R+P and (T-R)/(T-P)&lt;γ&lt;(P-S)/(R-S)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}R\\
+q_{5}=q_{6} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P
+\end{aligned}
+$$
+
+(119) (120) (121) (122)
+
+
+and because q₁&gt;q₅, q₂&gt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is Repeat.
+
+#### A.1.3 The case T+S&lt;R+P and γ&lt;(T-R)/(T-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; R+\gamma T+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{3}=q_{4} &amp; = &amp; S+\gamma T+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{5}=q_{6} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P
+\end{aligned}
+$$
+
+(123) (124) (125) (126)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is All-D.
+
+#### A.1.4 The case T+S&gt;R+P and γ&gt;(T-R)/(R-S)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}R\\
+q_{5}=q_{6} &amp; = &amp; T+\gamma S+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{7}=q_{8} &amp; = &amp; P+\gamma S+\frac{\gamma^{2}}{1-\gamma}R
+\end{aligned}
+$$
+
+(127) (128) (129) (130)
+
+
+and because q₁&gt;q₅, q₂&gt;q₆, q₃&gt;q₇, and q₄&gt;q₈, the optimal strategy is All-C.
+
+#### A.1.5 The case T+S&gt;R+P and (P-S)/(T-P)&lt;γ&lt;(T-R)/(R-S)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; R+\frac{\gamma}{1-\gamma^{2}}T+\frac{\gamma^{2}}{1-\gamma^{2}}S\\
+q_{3}=q_{4} &amp; = &amp; \frac{1}{1-\gamma^{2}}S+\frac{\gamma}{1-\gamma^{2}}T\\
+q_{5}=q_{6} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}S\\
+q_{7}=q_{8} &amp; = &amp; P+\frac{\gamma}{1-\gamma^{2}}S+\frac{\gamma^{2}}{1-\gamma^{2}}T
+\end{aligned}
+$$
+
+(131) (132) (133) (134)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&gt;q₇, and q₄&gt;q₈, the optimal strategy is anti-Repeat.
+
+#### A.1.6 The case T+S&gt;R+P and γ&lt;(P-S)/(T-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{2} &amp; = &amp; R+\gamma T+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{3}=q_{4} &amp; = &amp; S+\gamma T+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{5}=q_{6} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P
+\end{aligned}
+$$
+
+(135) (136) (137) (138)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is All-D.
+
+### A.2 Optimal strategy against WSLS
+
+Here we consider the situation that the strategy of the agent 2 is WSLS:
+
+
+$$
+\begin{aligned}
+\mathbf{T}_{2}(C) &amp; =
+\end{aligned}
+$$
+
+(143)
+
+
+Then, the solution of Eq. (LABEL:eq:optimal\_1) is as follows.
+
+#### A.2.1 The case T+P&lt;2R and γ&gt;(T-R)/(R-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2}=q_{3} &amp; = &amp; S+\gamma P+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{5}=q_{8} &amp; = &amp; T+\gamma P+\frac{\gamma^{2}}{1-\gamma}R\\
+q_{6}=q_{7} &amp; = &amp; P+\frac{\gamma}{1-\gamma}R
+\end{aligned}
+$$
+
+(144) (145) (146) (147)
+
+
+and because q₁&gt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&gt;q₈, the optimal strategy is WSLS.
+
+#### A.2.2 The case T+P&lt;2R and γ&lt;(T-R)/(R-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; R+\frac{\gamma}{1-\gamma^{2}}T+\frac{\gamma^{2}}{1-\gamma^{2}}P\\
+q_{2}=q_{3} &amp; = &amp; S+\frac{\gamma}{1-\gamma^{2}}P+\frac{\gamma^{2}}{1-\gamma^{2}}T\\
+q_{5}=q_{8} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{6}=q_{7} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}T
+\end{aligned}
+$$
+
+(148) (149) (150) (151)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is All-D.
+
+#### A.2.3 The case T+P&gt;2R
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1}=q_{4} &amp; = &amp; R+\frac{\gamma}{1-\gamma^{2}}T+\frac{\gamma^{2}}{1-\gamma^{2}}P\\
+q_{2}=q_{3} &amp; = &amp; S+\frac{\gamma}{1-\gamma^{2}}P+\frac{\gamma^{2}}{1-\gamma^{2}}T\\
+q_{5}=q_{8} &amp; = &amp; \frac{1}{1-\gamma^{2}}T+\frac{\gamma}{1-\gamma^{2}}P\\
+q_{6}=q_{7} &amp; = &amp; \frac{1}{1-\gamma^{2}}P+\frac{\gamma}{1-\gamma^{2}}T
+\end{aligned}
+$$
+
+(152) (153) (154) (155)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is All-D.
+
+### A.3 Optimal strategy against Grim
+
+Here we consider the situation that the strategy of the agent 2 is Grim:
+
+
+$$
+\begin{aligned}
+\mathbf{T}_{2}(C) &amp; =
+\end{aligned}
+$$
+
+(160)
+
+
+Then, the solution of Eq. (LABEL:eq:optimal\_1) is as follows.
+
+#### A.3.1 The case γ&gt;(T-R)/(T-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; \frac{1}{1-\gamma}R\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P\\
+q_{5} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P
+\end{aligned}
+$$
+
+(161) (162) (163) (164)
+
+
+and because q₁&gt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is Grim.
+
+#### A.3.2 The case γ&lt;(T-R)/(T-P)
+
+For the case, the solution is
+
+
+$$
+\begin{aligned}
+q_{1} &amp; = &amp; R+\gamma T+\frac{\gamma^{2}}{1-\gamma}P\\
+q_{2}=q_{3}=q_{4} &amp; = &amp; S+\frac{\gamma}{1-\gamma}P\\
+q_{5} &amp; = &amp; T+\frac{\gamma}{1-\gamma}P\\
+q_{6}=q_{7}=q_{8} &amp; = &amp; \frac{1}{1-\gamma}P
+\end{aligned}
+$$
+
+(165) (166) (167) (168)
+
+
+and because q₁&lt;q₅, q₂&lt;q₆, q₃&lt;q₇, and q₄&lt;q₈, the optimal strategy is All-D.
+
+## Appendix B Numerical results under implementation error
+
+In this appendix, we provide numerical results about the situation where implementation error exists in the action of a player.
+The setup of numerical simulation is the same as one in Section [4](#S4 "4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma").
+We assume that the strategy of player 2 is Grim with implementation error, which takes wrong action with small probability 10⁻².
+The strategy of player 1 is learned by Q-learning.
+
+In Figure [3](#A2.F3 "Figure 3 ‣ Appendix B Numerical results under implementation error ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), we display the time evolution of Q₁ when the strategy of player 2 is Grim with implementation error.
+
+![Figure 3](assets/21_2101.11861/x5.png)
+
+![Figure 3](assets/21_2101.11861/x6.png)
+
+Figure 3: The time evolution of Q₁ when the strategy of player 2 is Grim with implementation error. (Top) The value of the discounting factor γ is γ=0.9. The straight dash lines correspond to 40, 15, 10, and 9 from top to bottom. (Bottom) The value of the discounting factor γ is γ=0.2. The straight dash lines correspond to 6.25, 5.25, 1.25, and 0.25 from top to bottom.
+
+We can see that the learned strategy of player 1 is Grim for γ=0.9, and All-D for γ=0.2, in contrast to the case without implementation error in Figure [2](#S4.F2 "Figure 2 ‣ 4 Numerical results ‣ Symmetric equilibrium of multi-agent reinforcement learning in repeated prisoner’s dilemma"), where the learned strategy is Grim for both γ=0.9 and γ=0.2.
+This is because Grim with implementation error is not irreversible, although Grim is irreversible, and Q₁(C,C,C) and Q₁(D,C,C) are updated sufficiently many times.
+
+## References
+
+## References
+
+- [1]
+
+  A. Rapoport, A. M. Chammah, C. J. Orwant, Prisoner’s dilemma: A study in
+  conflict and cooperation, Vol. 165, University of Michigan press, 1965.
+- [2]
+
+  C. Hilbe, K. Chatterjee, M. A. Nowak, Partners and rivals in direct
+  reciprocity, Nature Human Behaviour 2 (7) (2018) 469.
+- [3]
+
+  A. Rapoport, Optimal policies for the prisoner’s dilemma., Psychological Review
+  74 (2) (1967) 136.
+- [4]
+
+  T. W. Sandholm, R. H. Crites, Multiagent reinforcement learning in the iterated
+  prisoner’s dilemma, Biosystems 37 (1-2) (1996) 147–166.
+- [5]
+
+  Y. Sato, E. Akiyama, J. D. Farmer, Chaos in learning a simple two-person game,
+  Proceedings of the National Academy of Sciences 99 (7) (2002) 4748–4751.
+- [6]
+
+  J. Hu, M. P. Wellman, Nash q-learning for general-sum stochastic games, Journal
+  of Machine Learning Research 4 (Nov) (2003) 1039–1069.
+- [7]
+
+  T. Galla, J. D. Farmer, Complex dynamics in learning complicated games,
+  Proceedings of the National Academy of Sciences 110 (4) (2013) 1232–1236.
+- [8]
+
+  S. Hidaka, T. Torii, A. Masumi, Which types of learning make a simple game
+  complex?, Complex Systems 24 (1) (2015) 49–74.
+- [9]
+
+  M. Harper, V. Knight, M. Jones, G. Koutsovoulos, N. E. Glynatsi, O. Campbell,
+  Reinforcement learning produces dominant strategies for the iterated
+  prisoner’s dilemma, PloS One 12 (12) (2017) e0188046.
+- [10]
+
+  W. Barfuss, J. F. Donges, J. Kurths, Deterministic limit of temporal difference
+  reinforcement learning for stochastic games, Physical Review E 99 (4) (2019)
+  043305.
+- [11]
+
+  Y. Fujimoto, K. Kaneko, Emergence of exploitation as symmetry breaking in
+  iterated prisoner’s dilemma, Physical Review Research 1 (3) (2019) 033077.
+- [12]
+
+  G. I. Bischi, A. Naimzada, Global analysis of a dynamic duopoly game with
+  bounded rationality, in: Advances in dynamic games and applications,
+  Springer, 2000, pp. 361–385.
+- [13]
+
+  R. S. Sutton, A. G. Barto, Reinforcement learning: An introduction, MIT press,
+  2018.
+- [14]
+
+  L. Busoniu, R. Babuska, B. De Schutter, A comprehensive survey of multiagent
+  reinforcement learning, IEEE Transactions on Systems, Man, and Cybernetics,
+  Part C (Applications and Reviews) 38 (2) (2008) 156–172.
+- [15]
+
+  J. M. Smith, G. R. Price, The logic of animal conflict, Nature 246 (5427) (1973) 15.
+- [16]
+
+  M. Nowak, K. Sigmund, A strategy of win-stay, lose-shift that outperforms
+  tit-for-tat in the prisoner’s dilemma game, Nature 364 (6432) (1993) 56–58.
+- [17]
+
+  S. Lan, Geometrical regret matching: A new dynamics to nash equilibrium, AIP
+  Advances 10 (6) (2020) 065033.
+- [18]
+
+  E. Akin, The iterated prisoner’s dilemma: good strategies and their dynamics,
+  Ergodic Theory, Advances in Dynamical Systems (2016) 77–107.
+- [19]
+
+  R. Axelrod, W. D. Hamilton, The evolution of cooperation, Science 211 (4489) (1981) 1390–1396.
+- [20]
+
+  L. A. Imhof, D. Fudenberg, M. A. Nowak, Tit-for-tat or win-stay, lose-shift?,
+  Journal of Theoretical Biology 247 (3) (2007) 574–580.
+- [21]
+
+  J. Tanimoto, H. Sagara, Relationship between dilemma occurrence and the
+  existence of a weakly dominant strategy in a two-player symmetric game,
+  BioSystems 90 (1) (2007) 105–114.
+- [22]
+
+  Z. Wang, S. Kokubo, M. Jusup, J. Tanimoto, Universal scaling for the dilemma
+  strength in evolutionary games, Physics of Life Reviews 14 (2015) 1–30.
+- [23]
+
+  H. Ito, J. Tanimoto, Scaling the phase-planes of social dilemma strengths shows
+  game-class changes in the five rules governing the evolution of cooperation,
+  Royal Society Open Science 5 (10) (2018) 181085.
+- [24]
+
+  M. R. Arefin, K. A. Kabir, M. Jusup, H. Ito, J. Tanimoto, Social efficiency
+  deficit deciphers social dilemmas, Scientific Reports 10 (1) (2020) 1–9.
+- [25]
+
+  J. Tanimoto, H. Sagara, A study on emergence of alternating reciprocity in a
+  2× 2 game with 2-length memory strategy, BioSystems 90 (3) (2007)
+  728–737.
+- [26]
+
+  M. Wakiyama, J. Tanimoto, Reciprocity phase in various 2× 2 games by
+  agents equipped with two-memory length strategy encouraged by grouping for
+  interaction and adaptation, BioSystems 103 (1) (2011) 93–104.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

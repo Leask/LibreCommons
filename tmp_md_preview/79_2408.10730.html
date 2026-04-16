@@ -1,0 +1,2104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>79_2408.10730</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic p multiple zeta values
+
+Ryotaro Harada and Daichi Matsuzuki
+
+Tohoku University, Aza-Aoba 6-3 Aramaki, Aoba-ku, Sendai City, Miyagi, 980-8578, Japan.
+
+National Tsing Hua University, 101, Section 2, Kuang-Fu Road, Hsinchu 300, Taiwan R.O.C.
+[harada@tohoku.ac.jp](mailto:harada@tohoku.ac.jp)
+[matsuzuki@math.nthu.edu.tw](mailto:matsuzuki@math.nthu.edu.tw) (Date: October 30, 2024)
+
+###### Abstract.
+
+In the number theory in positive characteristic, there are analogues of some special values introduced by Carlitz, Carlitz gamma values and Carlitz zeta values for instance. Each of them is further developed to arithmetic gamma values and multiple zeta values by Goss and Thakur respectively.
+In this paper, by generalizing a result of Chang-Papanikolas-Thakur-Yu (2010), we obtain the algebraic independence of certain arithmetic gamma values, positive characteristic multiple zeta values of restricted indices and hyperderivatives of their deformations.
+We prove this by using Chang-Papanikolas-Yu’s derivation, Maurichat’s prolongation, Namoijam’s formula and Papanikolas’ theory of t-motivic Galois group.
+
+###### Key words and phrases:
+
+function field, hyperderivatives, t-motive, gamma values, multiple zeta values
+
+###### 2010 Mathematics Subject Classification:
+
+11M38 (primary), 11J72, 11J93
+
+## 0. Introduction
+
+### 0.1. Background in positive characteristic
+
+Let A:=𝔽_q[θ] be the polynomial ring in the variable θ over finite field 𝔽_q, with quotient field k:=𝔽_q(θ), and A₊ be the set of monic polynomials in A.
+Let k_∞ be the completion of k at the infinite place ∞, and ℂ_∞ be the completion of a fixed algebraic closure $\overline{k_{\infty}}$ at ∞.
+In this paper, we deal with positive characteristic analogues of gamma values, multiple zeta values, and deformation series associated to them.
+
+Let us briefly recall the pioneering works of Carlitz ([[Ca35](https://arxiv.org/html/2408.10730v2#bib.bibx6)] for example) on periods in positive characteristic.
+He introduced the Carlitz period π̃ (an analogue of 2π√(-1)), Carlitz gamma values Γ_C(s) (analogues of gamma values, s≥1), and Carlitz zeta values ζ_A(s) (analogues of Riemann zeta values, s≥1). It was proven by him that these values satisfy analogue of Euler’s famous formula for Riemann zeta values ζ(2s) (s≥1).
+
+Algebraic independence property of these analogues are well studied.
+Let s=Σⱼ≥0 sⱼ qʲ ∈ℕ with 0≤sⱼ≤q-1. Then Carlitz gamma values are defined by Γ_C(s):=Πᵢ (Πⱼ₌₀ⁱ⁻¹(θ^qⁱ-θ^qʲ)) ˢᵢ∈ A₊.
+Goss ([[G80](https://arxiv.org/html/2408.10730v2#bib.bibx14)]) gave a generalization of Carlitz gamma value, so-called the arithmetic gamma value. For s=Σⱼ≥0 sⱼ qʲ ∈ℤₚ with 0≤sⱼ≤q-1, the arithmetic gamma values are defined as the following form:
+
+
+$$
+\Gamma(s):=\prod_{i}\biggl( \prod_{j=0}^{i-1}\Bigl( 1-\frac{\theta^{q^{j}}}{\theta^{q^{i}}}\Bigr) \biggr) ^{s_{i}}\in k_{\infty}.
+$$
+
+
+Goss’ definition of gamma values is essentially the same as the Carlitz gamma values when s∈ℕ.
+
+In 2010, Chang, Papanikolas, Thakur and Yu determined the algebraic independence among arithmetic gamma values and Carlitz zeta values ([[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)]) as the following:
+
+###### Theorem 0.1 ([[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10), Theorem 4.2.2]).
+
+Given any s,l∈ℕ, let E be the field generated by the set
+
+
+$$
+\lbrace \tilde{\pi},\zeta_{A}(1),\ldots,\zeta_{A}(s)\rbrace \cup\lbrace \Gamma\bigl( {c/(1-q^{l})}\bigr) | 1\leq c\leq q^{l}-2\rbrace .
+$$
+
+
+Then the transcendence degree of E over k̅ is
+
+
+$$
+s-\left\lfloor\frac{s}{p}\right\rfloor-\left\lfloor\frac{s}{q-1}\right\rfloor+\left\lfloor\frac{s}{p(q-1)}\right\rfloor+l.
+$$
+
+
+They obtained this result by using Papanikolas’ theory of t-motivic Galois group which we will recall later in Section [1](https://arxiv.org/html/2408.10730v2#S1 "1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+As Chang and Yu ([[CY07](https://arxiv.org/html/2408.10730v2#bib.bibx12)]) had determined all algebraic relations among Carlitz zeta values and Carlitz period, the contributions of the paper [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)] on transcendence are the following two: 1. determing all the algebraic relations among gamma values, and 2. proving that we have no algebraic relations between Carlitz zeta values and arithmetic gamma values except for those come from the Carlitz period.
+
+The aim of this paper is to generalize Theorem [0.1](https://arxiv.org/html/2408.10730v2#S0.Thmthm1 "Theorem 0.1 ([CPTY10, Theorem 4.2.2]). ‣ 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") in two directions.
+First, we deal with Thakur’s multiple zeta values, generalizations of Carlitz zeta values with multi-index.
+Second, we consider certain deformations of Carlitz periods, arithmetic gamma values, and multiple zeta values.
+
+Thakur ([[T04](https://arxiv.org/html/2408.10730v2#bib.bibx28)]) defined multiple zeta values in positive characteristic (MZVs in short) by the following form for each index (s₁,…,sₙ)∈ℕⁿ (ℕ is the set of positive integers):
+
+
+$$
+\zeta_{A}(s_{1},\ldots,s_{d}):=\sum_{\substack{\deg a_{1}\gt \cdots\gt \deg a_{d}\geq 0\quad a_{1},\ldots,a_{d}\in A_{\plus}}}\frac{1}{a_{1}^{s_{1}}\cdots a_{d}^{s_{d}}}\in k_{\infty}.
+$$
+
+
+For each s=(s₁,…,s_d)∈ℕᵈ, we define wt(s) (weight of s) and dep(s) (depth of s) by wt(s):=s₁+⋯+s_d and dep(s):=d respectively.
+The Carlitz zeta values are no other than multiple zeta values with indices of depth 1.
+
+We can consider the lifting of the aforementioned special values to deformation series. Let t be an independent variable of θ.
+For n∈ℤ, we consider the automorphism of the Laurent series field ℂ_∞((t)), which is called Frobenius n-twisting:
+
+
+$$
+\begin{aligned}
+\mathbb{C}_{\infty}((t)) &amp; \rightarrow\mathbb{C}_{\infty}((t))\\
+f:=\sum_{i}a_{i}t^{i} &amp; \mapsto f^{(n)}:=\sum_{i}a_{i}^{q^{n}}t^{i}.
+\end{aligned}
+$$
+
+
+For each l≥1, we fix the (qˡ-1)th root of -θ. In [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)], they defined
+
+
+$$
+\Omega_{l}:=(-\theta)^{\frac{-q^{l}}{q^{l}-1}}\prod_{i=1}^{\infty}\biggl( 1-\frac{t}{\theta^{q^{il}}}\biggr) \in\mathbb{E},
+$$
+
+
+where
+
+
+$$
+\mathbb{E}=\left\lbrace \sum_{i=0}^{\infty}a_{i}t^{i}\in\overline{k}[ t]\,\middle|\,\lim_{i\to\infty}|a_{i}|_{\infty}^{1/i}=0,~{}[k_{\infty}(a_{0},a_{1},\dots):k_{\infty}]\lt \infty\right\rbrace ,
+$$
+
+(1)
+
+
+the ring of entire functions.
+When t=θ, Ω:=Ω₁ becomes π̃⁻¹.
+Inspired by [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)], we define a deformation series of arithmetic gamma values for s=Σᵢ≥0 sᵢ qⁱ ∈ℤₚ with 0≤sⱼ≤q-1:
+
+
+$$
+G(s):=\prod_{i}\biggl( \prod_{j=0}^{i-1}\Bigl( 1-\frac{t^{q^{j}}}{\theta^{q^{i}}}\Bigr) \biggr) ^{s_{i}}\in\mathbb{T}.
+$$
+
+
+Here, 𝕋 is the subring of ℂ_∞[ t] consisting of power series convergent on the closed unit disc |t|_∞≤1.
+By the definition, we get
+
+
+G(s)|ₜ=θ=Γ(s).
+
+
+Also, Anderson and Thakur defined that of MZVs, which is known as Anderson-Thakur series (see [[AT09](https://arxiv.org/html/2408.10730v2#bib.bibx4)] and [[CGM21](https://arxiv.org/html/2408.10730v2#bib.bibx9)]), as the following form:
+
+
+$$
+\zeta^{\mathrm{AT}}_{A}(s_{1},\ldots,s_{d}):=\sum_{i_{1}\gt \cdots\gt i_{d}\geq 0}\frac{H_{s_{1}-1}^{(i_{1})}\cdots H_{s_{d}-1}^{(i_{d})}}{\mathbb{L}_{i_{1}}^{s_{1}}\cdots\mathbb{L}_{i_{d}}^{s_{d}}}\in\mathbb{T}
+$$
+
+
+where L_iⱼ:=(t-θ)⁽¹⁾ ⋯(t-θ)⁽iⱼ) and H_sᵢ-1∈ A[t] is Anderson-Thakur polynomial ([[AT90](https://arxiv.org/html/2408.10730v2#bib.bibx3)]).
+In [[AT09](https://arxiv.org/html/2408.10730v2#bib.bibx4)], the following is proved:
+
+
+$$
+\zeta^{\mathrm{AT}}_{A}(s_{1},\ldots,s_{d})|_{t=\theta}=\Gamma_{C}(s_{1})\cdots\Gamma_{C}(s_{d})\zeta_{A}(s_{1},\ldots,s_{d}).
+$$
+
+
+We deal not only with special values at t=θ of the aforementioned power series, which are essentially the same as Carlitz period, arithmetic gamma values, and MZVs, but also with special values of a kind of derivatives of those power series.
+In positive characteristic, there are several analogues of derivatives. In this paper, we use hyperderivative, which is defined as follows:
+
+###### Definition 0.2.
+
+For each n≥0, we define the ℂ_∞-linear operator ∂⁽ⁿ⁾ₜ on ℂ_∞((t)), which is called n-th hyperderivative, by
+
+
+$$
+\begin{aligned}
+\partial_{t}^{(n)}:\mathbb{C}_{\infty}((t)) &amp; \rightarrow\mathbb{C}_{\infty}((t))\\
+\sum_{i=m}^{\infty}a_{i}t^{i} &amp; \mapsto\sum_{i=m}^{\infty}\binom{i}{n}a_{i}t^{i-n}
+\end{aligned}
+$$
+
+(2)
+
+
+where aᵢ ∈ℂ_∞, $\binom{i}{n}$ are the binomial coefficients in 𝔽ₚ, and we put $\binom{i}{n}=0$ for i&lt;n.
+
+In [[M18](https://arxiv.org/html/2408.10730v2#bib.bibx21)], Maurischat invented the extension of t-motive via hyperderivative, which is so-called prolongation. This allows us to show algebraic independence among hyperderivatives of deformation series in Tate algebra, by computing the dimension of t-motivic Galois group associated to the pre-t-motive under the prolongation.
+
+We pick a non-negative integer n and a finite set I of indices such that
+
+
+$$
+I=\bigcup_{\mathbf{s}\in I}\mathrm{Sub}(\mathbf{s}),
+$$
+
+(3)
+
+
+where Sub(s) is defined to be the set {(sᵢ, …, sⱼ)| 1≤i≤j≤d} for an index s=(s₁, …, s_d).
+Our main result is the following:
+
+###### Theorem 0.3.
+
+For n≥0 and l≥1 and a finite set I of indices such that ([3](https://arxiv.org/html/2408.10730v2#S0.E3 "In 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) holds, we have
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{k}k\left(\begin{matrix}\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta},\\
+\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(\mathbf{s})|_{t=\theta}\end{matrix}\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1,\,\mathbf{s}\in I\right)\\
+= &amp; tr\text{.}deg_{k}k\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1\right)\\
++tr\text{.}deg_{k}k\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(\mathbf{s})|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,\mathbf{s}\in I\right)\\
+-tr\text{.}deg_{k}k\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n\right).
+\end{aligned}
+$$
+
+(4) (5) (6) (7)
+
+
+For any finite set I′ of indices, we can take a finite set I containing I′ such that ([3](https://arxiv.org/html/2408.10730v2#S0.E3 "In 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) holds.
+Therefore the theorem asserts the algebraic relations concerning Ω and its hyperderivatives at t=θ are only algebraic relations between hyperderivatives of Ωₗ and those of Anderson-Thakur series at t=θ.
+The first and third terms of the right-hand side are calculated in ([58](https://arxiv.org/html/2408.10730v2#S4.E58 "In 4. 𝑡-motivic Galois group of pre-𝑡-motives associated to arithmetic gamma values and their prolongations ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and [[M18](https://arxiv.org/html/2408.10730v2#bib.bibx21), Proof of Theorem 2.1], respectively.
+About the second term, we have the following result. Calculating the second term in general cases seems to be a difficult problem.
+
+###### Theorem 0.4 ([[Ma24](https://arxiv.org/html/2408.10730v2#bib.bibx20), Theorem 5.19 (2)]).
+
+If we take an index s=(s₁, …, sᵣ)∈ℤ_≥1ʳ satisfying that s₁, …, sᵣ are distinct, and $p\nmid s_{i},\,(q-1)\nmid s_{i}$ for 1≤i≤r, then the field extension over k̅ generated by
+
+
+$$
+\lbrace \partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(\mathbf{s})|_{t=\theta}\,\mid 0\leq n^{\prime}\leq n,\,\mathbf{s}^{\prime}\in\mathrm{Sub}^{\prime}(\mathbf{s})\rbrace
+$$
+
+(8)
+
+
+has transcendental degree (n+1)(#Sub′(s)+1)=(n+1)(2ʳ) over k̅ for any integer n≥0. Equivalently, the set above is algebraically independent over k̅.
+
+### 0.2. Background in characteristic 0
+
+In classical case, there are attempts to get the functions which do not satisfy any algebraic differential equations, so-called the hypertranscendental functions. In 1887, Hölder ([[H87](https://arxiv.org/html/2408.10730v2#bib.bibx17)]) proved that Euler gamma function is a hypertranscendental function over rational function field. Later in 1901, Hilbert ([[Hi01](https://arxiv.org/html/2408.10730v2#bib.bibx16)]) proved the hypertranscendence of the Riemann zeta function by using the functional equation among zeta and gamma functions. Bank and Kaufman ([[BK76](https://arxiv.org/html/2408.10730v2#bib.bibx5)]) extended their work to the case of hypertranscendence over the field of meromorphic functions. Lately, Huang and Wai Ng ([[HWN20](https://arxiv.org/html/2408.10730v2#bib.bibx18)]) further shown the hypertranscendence of certain functions involving meromorphic functions and exponential functions. There is a generalization of Riemann zeta function, known as the multiple zeta function (see [[Mat02](https://arxiv.org/html/2408.10730v2#bib.bibx19)] for example). It is natural to ask the hypertranscendence of multiple zeta functions but we do not know that they satisfy or not.
+
+This paper is organized as follows. In section 1, we recall fundamental notations. In section 2, we recall the prolongation and the derivation of pre-t-motive. In section 3, we prove the algebraic independence result among arithmetic gamma values and hyperderivatives of their deformation series with t=θ, by applying Namoijam’s formula. In sections 4 and 5, we construct the prolongations of pre-t-motives associated to arithmetic gamma values and multiple zeta values. In section 6, we determine the dimension of t-motivic Galois group and clarify, by using Papanikolas’ theory ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)]), the transcendence degree of the field generated by deformation series of arithmetic gamma values, multiple zeta values, and their hyperderivatives.
+
+## 1. Preliminaries
+
+### 1.1. Notations
+
+We use the following notations.
+
+- the set of positive integers.
+- a power of a prime number p.
+- a finite field with q elements.
+- independent variables.
+- the polynomial ring 𝔽_q[θ].
+- the set of monic polynomials in A.
+- the set of elements in A₊ of degree d.
+- the rational function field 𝔽_q(θ).
+- the completion of k at the infinite place ∞, 𝔽_q(((1)/(θ))).
+- a fixed algebraic closure of k_∞.
+- the completion of $\overline{k_{\infty}}$ at the infinite place ∞.
+- a fixed algebraic closure of k in ℂ_∞.
+- a fixed separable closure of k in k̅.
+- a fixed absolute value for the completed field ℂ_∞ so that |θ|_∞=q.
+- the Tate algebra over ℂ_∞, the subring of ℂ_∞[ t] consisting of power series convergent on the closed unit disc |t|_∞≤1.
+- the quotient field of 𝕋.
+- $\lbrace \sum_{i=0}^{\infty}a_{i}t^{i}\in\overline{k}[ t]\mid\lim_{i\to\infty}|a_{i}|_{\infty}^{1/i}=0,~{}[k_{\infty}(a_{0},a_{1},\dots):k_{\infty}]\lt \infty\rbrace .$
+
+For nonzero elements x,y∈ℂ_∞((t)), we write x∼ y when $x/y\in\overline{k}$.
+
+###### Definition 1.1 ([[CPY11](https://arxiv.org/html/2408.10730v2#bib.bibx11)]).
+
+For r∈ℕ, let k̅[σʳ,σ⁻ʳ] be the non-commutative ring of Laurent polynomials in σʳ with coefficients in k̅(t), subject to the relation
+
+
+$$
+\sigma^{r}f:=f^{(-r)}\sigma^{r} \text{for all}f\in\overline{k}(t).
+$$
+
+
+A pre-t-motive of level r is a left k̅(t)[σʳ,σ⁻ʳ]-module M that is finite dimensional over k̅(t).
+
+Once we fix a k̅(t)-vector space M of rank d with a fixed k̅(t)-basis m=(m₁,…,m_d)ᵗʳ and Φ∈GL_d(k̅(t)), we can uniquely determine the pre-t-motive structure on M by setting σʳ m=Φm (cf. [[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26), §3.2.3]). In this case, we call M the pre-t-motive defined by Φ.
+
+For a pre-t-motive P of level r, we put
+$P^{\text{B}}:=\lbrace a\in\mathbb{L}\otimes_{\overline{k}(t)}P\mid\sigma(a)=a\rbrace$
+where the σʳ-action on $\mathbb{L}\otimes_{\overline{k}(t)}P$ is given by $\sigma(f\otimes m):=f^{(-r)}\otimes\sigma^{r}m$ for f∈L and m∈ P, following [[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)].
+We can show that P^B is an 𝔽_qʳ(t)-vector space, and call it the Betti realization of P.
+We say that P is rigid analytically trivial, if the natural map
+
+
+$$
+\mathbb{L}\otimes_{\mathbb{F}_{q^{r}}(t)}P^{\text{B}}\rightarrow\mathbb{L}\otimes_{\overline{k}(t)}P
+$$
+
+(9)
+
+
+is an isomorphism of L-vector spaces.
+Papanikolas obtained the following criterion for rigid analytic triviality of pre-t-motives, see also [[A86](https://arxiv.org/html/2408.10730v2#bib.bibx1)].
+
+###### Proposition 1.2 ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26), Theorem 3.3.9]).
+
+Let P be a pre-t-motive of level r and dimension d over k̅(t) defined by Φ∈GL_d(k̅(t)). For P to be rigid analytically trivial, it is necessary and sufficient that there exists a matrix $\Psi\in{\mathrm{GL}}_{d}(\mathbb{L})$ such that $\Psi^{(-r)}=\Phi\Psi$.
+
+Let us take a rigid analytically trivial pre-t-motive P defined by Φ. The matrix $\Psi$ in the proposition above is called a rigid analytic trivialization of Φ.
+Rigid analytic trivializations of Φ is not unique. If $\Psi$ and $\Psi^{\prime}$ are two rigid analytic trivializations of a matrix Φ, then $\Psi^{-1}\Psi^{\prime}\in{\mathrm{GL}}_{d}(\mathbb{F}_{q^{r}}(t))$ ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26), §4.1]).
+Let us write $\Psi^{-1}=\Theta=(\Theta_{ij})$. In the case when an entry Θᵢⱼ converges at t=θ, the value Θᵢⱼ|ₜ=θ is called a period of P (cf. [[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)]). The following proposition proves that the entries of the matrices $\Psi$ we consider in the following context are entire.
+
+###### Proposition 1.3 ([[ABP04](https://arxiv.org/html/2408.10730v2#bib.bibx2), Proposition 3.1.3]).
+
+For a given matrix
+Φ∈Mat_d× d(k̅[t]),
+suppose that there exists
+ψ∈Mat_d× 1(𝕋)
+so that ψ⁽⁻ʳ⁾=Φψ.
+If $\det\Phi|_{t=\theta}\neq 0$, then all entries of ψ are entire.
+
+The theory of Papanikolas ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)]) enable us to study the transcendence of periods of rigid analytically trivial pre-t-motives via Tannakian duality.
+Papanikolas proved that rigid analytically trivial pre-t-motives form a neutral Tannakian category over 𝔽_q(t) (for the definition of Tannakian category, we refer the readers to [[DM82](https://arxiv.org/html/2408.10730v2#bib.bibx13)]).
+
+###### Theorem 1.4 ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26), Theorem 3.3.15]).
+
+The category R of all rigid analytically trivial pre-t-motive of level r forms a neutral Tannakian category over 𝔽_qʳ(t) with the fiber functor $P\mapsto P^{\text{B}}$.
+
+For a rigid analytically trivial pre-t-motive P of level r, we denote by ⟨P⟩ the Tannakian sub-category generated by P in this paper. By Tannakian duality, there exists an algebraic group, say Γ_P, such that the category Rep_𝔽_qʳ(t)(Γ_P) of finite-dimensional linear representations over 𝔽_qʳ(t) of it is equivalent to ⟨P⟩.
+We call the algebraic group Γ_P the t-motivic Galois group of P.
+
+Suppose that matrices Φ∈GL_d(k̅(t)) and $\Psi\in\mathrm{GL}_{d}(\mathbb{L})$ for which $\Psi^{(-r)}=\Phi\Psi$ are given. Then we put $\Psi_{1}:=(\Psi_{ij}\otimes 1)\in\mathrm{GL}_{d}(\mathbb{L}\otimes_{\overline{k}(t)}\mathbb{L})$, $\Psi_{2}:=(1\otimes\Psi_{ij})\in\mathrm{GL}_{d}(\mathbb{L}\otimes_{\overline{k}(t)}\mathbb{L})$, and $\tilde{\Psi}:=\Psi_{1}^{-1}\Psi_{2}$. Let us consider the algebraic sub-variety
+
+
+$$
+\Gamma_{\Psi}:=\mathrm{Spec}\mathbb{F}_{q^{r}}(t)[\tilde{\Psi}_{ij},\,1/\det\tilde{\Psi}]
+$$
+
+(10)
+
+
+of GL_d/𝔽_qʳ(t) over 𝔽_qʳ(t), the smallest closed subscheme of GL_d/𝔽_q(t) which has $\tilde{\Psi}$ as its $\mathbb{L}\otimes_{\overline{k}(t)}\mathbb{L}$-valued point.
+We use this variety in order to explicitly determine the t-motivic Galois group Γ_P in the case where $\Psi$ is a rigid analytic trivialization of a pre-t-motive P.
+The following theorem is Chang’s refinement of the Papanikolas’ theorem (see [[C09](https://arxiv.org/html/2408.10730v2#bib.bibx7)] and [[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)]), which claims that the variety $\Gamma_{\Psi}$ is isomorphic to the t-motivic Galois group of a pre-t-motive P if $\Psi$ is a rigid analytic trivialization of Φ defining P and has a connection with transcendence theory.
+
+###### Theorem 1.5 ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26)], [[C09](https://arxiv.org/html/2408.10730v2#bib.bibx7), (1.2)]).
+
+The scheme $\Gamma_{\Psi}$ is a closed algebraic subgroup of GLₙ/𝔽_qʳ(t), which is isomorphic to the Galois group Γ_M over 𝔽_qʳ(t). Moreover, $\Gamma_{\Psi}$ has the following properties:
+
+1. $\Gamma_{\Psi}$ is smooth over $\overline{\mathbb{F}_{q^{r}}(t)}$ and is geometrically connected.
+2. $\dim\Gamma_{\Psi}=tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)(\Psi)=tr\text{.}deg_{\overline{k}}\overline{k}(\Psi|_{t=\theta})$.
+
+Let P and P′ be rigid analytically trivial pre-t-motives defined respectively by the matrices Φ∈GL_d(k(t)) and Φ′ ∈GL_d′(k(t)) with $\Psi\in\mathrm{GL}_{d}(\mathbb{L})$ and $\Psi^{\prime}\in\mathrm{GL}_{d^{\prime}}(\mathbb{L})$ as their rigid analytic trivializations.
+As the Tannakian categories ⟨P⟩ and ⟨P′⟩ can be seen as subcategories of the category ⟨P⊕ P′⟩ generated by their direct product, Tannakian duality yields homomorphisms $\pi:\Gamma_{P\oplus P^{\prime}}\twoheadrightarrow\Gamma_{P}$ and $\pi^{\prime}:\Gamma_{P\oplus P^{\prime}}\twoheadrightarrow\Gamma_{P^{\prime}}$ of algebraic groups. These homomorphisms are faithfully flat ([[DM82](https://arxiv.org/html/2408.10730v2#bib.bibx13), Proposition 2.21]) and hence these induce surjective homomorphisms of groups of $\overline{\mathbb{F}_{q^{r}}(t)}$-valued points.
+We can describe these homomorphisms in terms of identifications $\Gamma_{P}=\Gamma_{\Psi}$ and $\Gamma_{P^{\prime}}=\Gamma_{\Psi^{\prime}}$ by Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") below. Although this is well-known by experts, we give a short proof for the present paper to be self-contained.
+
+We note that the direct sum P⊕ P′ is defined by the matrices Φ⊕Φ′
+and that this matrix has a rigid analytic trivialization $\Psi\oplus\Psi^{\prime}$.
+Throughout this paper, for any square matrices B₁ and B₂ the symbol B₁ ⊕ B₂ denotes the canonical block diagonal matrix (11)
+
+$$
+\begin{pmatrix}B_{1}&amp;O\\
+O&amp;B_{2}\end{pmatrix}.
+$$
+
+
+By the definitions of groups $\Gamma_{\Psi}$, $\Gamma_{\Psi^{\prime}}$, and $\Gamma_{\Psi\oplus\Psi^{\prime}}$, the algebraic group $\Gamma_{\Psi\oplus\Psi^{\prime}}$ is a closed subgroup of
+
+
+$$
+\Gamma_{\Psi}\times\Gamma_{\Psi^{\prime}}=\left\lbrace B_{1}\oplus B_{2} \middle| B_{1}\in\Gamma_{\Psi},\,B_{2}\in\Gamma_{\Psi^{\prime}}\right\rbrace .
+$$
+
+(12)
+
+
+###### Lemma 1.6.
+
+In the notations as above, the following diagram commutes:
+
+
+$$
+\Gamma_{P\oplus P^{\prime}}\quad \Gamma_{P}\quad \Gamma_{P}\times\Gamma_{P^{\prime}}\quad \Gamma_{P^{\prime}}\quad \pi\quad \pi^{\prime}\quad \mathrm{pr}_{1}\quad \mathrm{pr}_{2}
+$$
+
+(13) (See [[Mi15](https://arxiv.org/html/2408.10730v2#bib.bibx23), Example 2.3] for example.)
+
+###### Proof.
+
+The equivalence ⟨P⊕ P′⟩≃Rep_𝔽_q(t)(Γ_P⊕ P′) of categories yields the Γ_P⊕ P′(R)-action on the Betti realization $R\otimes_{\mathbb{F}_{q^{r}}(t)}(P\oplus P^{\prime})^{B}$ of the pre-t-motive P⊕ P′ given by
+
+
+$$
+\Psi_{P\oplus P^{\prime}}^{-1}\mathbf{p}\rightarrow(\Psi_{P\oplus P^{\prime}}\gamma)^{-1}\mathbf{p},\quad\gamma\in\Gamma_{P\oplus P^{\prime}}(R),
+$$
+
+(14)
+
+
+where p is the k̅(t)-basis of P corresponding to Φ⊕Φ′ for any 𝔽_q(t)-algebra R ([[P08](https://arxiv.org/html/2408.10730v2#bib.bibx26), Theorem 4.5.3]).
+The equivalence ⟨P⟩≃Rep_𝔽_q(t)(Γ_P) also gives us
+a Γ_P(R)-action on $R\otimes_{\mathbb{F}_{q}(t)}P^{B}$ in the similar way.
+
+We consider the two Γ_P⊕ P′-actions on P^B. The first one is the sub-representation of the Γ_P⊕ P′(R)-action
+
+
+$$
+\Gamma_{P\oplus P^{\prime}}(R)\curvearrowright R\otimes_{\mathbb{F}_{q}(t)}(P\oplus P^{\prime})^{B}.
+$$
+
+
+This comes from P∈⟨P⊕ P′⟩ and the equivalence ⟨P⊕ P′⟩≃Rep_𝔽_q(t)(Γ_P⊕ P′), hence corresponds to $\pi:\Gamma_{P\oplus P^{\prime}}\twoheadrightarrow\Gamma_{P}$.
+The second one is induced by the action $\Gamma_{P}\curvearrowright R\otimes_{\mathbb{F}_{q^{r}}(t)}P^{B}$ via the surjection pr₁|_Γ_P⊕ P′:Γ_P⊕ P′→Γ_P, which corresponds to the morphism $\Gamma_{P\oplus P^{\prime}}\hookrightarrow\Gamma_{P}\times\Gamma_{P^{\prime}}\overset{\mathrm{pr}_{1}}{\twoheadrightarrow}\Gamma_{P}$.
+We can see that these two are the same one.
+As ⟨P⟩ is generated by P, left triangle of Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") is commutative. The commutativity of the right triangle is proved by similar arguments.
+∎
+
+## 2. Prolongations of pre-t-motives and derived pre-t-motives
+
+In this section, we review two manipulations on pre-t-motives:
+Maurischat’s theory on prolongations and Chang-Papanikolas-Yu’s theory on derivation.
+The former is used to obtain period interpretations the special values of hyperderivatives of rigid analytic trivializations. The latter is used to simplify the structure of pre-t-motives.
+
+### 2.1. Prolongations of pre-t-motives
+
+Maurischat ([[M18](https://arxiv.org/html/2408.10730v2#bib.bibx21)]) introduced the technique called prolongations.
+Let us mention that Namoijam and Papanikolas ([[NP22](https://arxiv.org/html/2408.10730v2#bib.bibx25)]) studied hyperderivatives of entries of rigid analytic trivialiations of matrices defining pre-t-motives. We review the prolongation in the language of pre-t-motives in this subsection.
+
+Recalling the definition of the hyperderivatives (Definition [0.2](https://arxiv.org/html/2408.10730v2#S0.Thmthm2 "Definition 0.2. ‣ 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), we have the following analogue of the Leibniz rule called generalized Leibniz rule (cf. [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22)]):
+
+
+$$
+\partial_{t}^{(n)}(f_{1}\cdots f_{r})=\sum_{j_{1}+j_{2}+\cdots+j_{s}=n}\partial_{t}^{(j_{1})}f_{1}\partial_{t}^{(j_{2})}f_{2}\cdots\partial_{t}^{(j_{r})}f_{r}
+$$
+
+(15)
+
+
+for n≥0 and f₁, …, fᵣ ∈ℂ_∞((t)).
+
+For any matrix B=(bᵢⱼ) with entries in ℂ_∞((t)), we define ∂ₜ⁽ⁿ⁾B:=(∂ₜ⁽ⁿ⁾bᵢⱼ). Using equation ([15](https://arxiv.org/html/2408.10730v2#S2.E15 "In 2.1. Prolongations of pre-𝑡-motives ‣ 2. Prolongations of pre-𝑡-motives and derived pre-𝑡-motives ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), we can show that the map
+
+
+$$
+\rho_{n}:\mathrm{Mat}_{d\times d}\bigl( \mathbb{C}_{\infty}((t))\bigr) \rightarrow\mathrm{Mat}_{d(n+1)\times d(n+1)}\bigl( \mathbb{C}_{\infty}((t))\bigr)
+$$
+
+(16)
+
+
+defined by
+
+
+$$
+\rho_{n}(X):=\begin{pmatrix}X&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+\partial_{t}^{(1)}X&amp;X&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;&amp;\vdots\\
+\partial_{t}^{(n-1)}X&amp;\partial_{t}^{(n-2)}X&amp;\cdots&amp;X&amp;0\\
+\partial_{t}^{(n)}X&amp;\partial_{t}^{(n-1)}X&amp;\cdots&amp;\partial_{t}^{(1)}X&amp;X\end{pmatrix}
+$$
+
+(17)
+
+
+is a homomorphism of ℂ_∞((t))-algebras for each n≥0 see [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22)].
+
+###### Definition 2.1.
+
+For a pre-t-motive defined by a matrix Φ∈Matᵣ(k̅[t])∩GLᵣ(k̅(t)), then its n-th prolongation ρₙ P is the pre-t-motive defined by the matrix ρₙ Φ∈Mat₍ₙ₊₁₎ᵣ(k̅[t])∩GL₍ₙ₊₁₎ᵣ(k̅(t)).
+
+If we have an equation $\Psi^{(-1)}=\Phi\Psi$, then we have $(\rho_{n}\Psi)^{(-1)}=(\rho_{n}\Phi)\cdot(\rho_{n}\Psi)$ for each n as ρₙ is a homomorphism and commutes with (-1)-th fold twisting. Therefore, if P is rigid analytically trivial then it follows that so is ρₙ P.
+
+By the following proposition, the hyperderivative ∂ₜ⁽ⁱ⁾f of f∈𝕋 converge at t=θ if f does.
+
+###### Proposition 2.2 ([[US98](https://arxiv.org/html/2408.10730v2#bib.bibx29), Corollary 2.7]).
+
+Suppose f∈𝕋 converges at t=θ and we write
+
+
+$$
+f=\sum_{i=0}^{\infty}a_{i}(t-\theta)^{i}\in\mathbb{T},
+$$
+
+(18)
+
+
+then its hyperderivative ∂ₜ⁽ⁱ⁾f also converges at t=θ for each i and we have ∂ₜ⁽ⁱ⁾f|ₜ=θ=aᵢ.
+
+### 2.2. Derived pre-t-motives
+
+In [[CPY11](https://arxiv.org/html/2408.10730v2#bib.bibx11)], they introduced the techniques of derived pre-t-motives, which we recall in this subsection.
+In [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)], they employed this technique to simplify the defining matrix of pre-t-motives which have gamma values as their periods.
+
+###### Definition 2.3 ([[CPY11](https://arxiv.org/html/2408.10730v2#bib.bibx11)]).
+
+For the pre-t-motives P of level r defined by a matrix Φ in GL_d(k̅(t)), its s-th derived pre-t-motive P⁽ˢ⁾ is defined to be the pre-t-motive of level rs whose σʳˢ-action is represented by the matrix
+
+
+$$
+\Phi^{\prime}:=\Phi^{(-sr+r)}\Phi^{(-sr+2r)}\cdots\Phi^{(-r)}\Phi\in\mathrm{GL}_{d}(\overline{k}(t)).
+$$
+
+(19)
+
+
+Let P be the pre-t-motive of level r defined by a matrix Φ and let $\Psi$ be a rigid analytic trivialization of Φ, that is, we have $\Psi^{(-r)}=\Phi\Psi$.
+We can show that the matrix $\Psi$ is also a rigid analytic trivialization of Φ′:=Φ⁽⁻ˢʳ⁺ʳ⁾ Φ⁽⁻ˢʳ⁺²ʳ⁾ ⋯Φ⁽⁻ʳ⁾ Φ, which defines the s-th derived pre-t-motive P⁽ˢ⁾ of P as follows:
+
+
+$$
+\begin{aligned}
+\Psi^{(-rs)} &amp; =(\Psi^{(-r)})^{(-sr+r)}=(\Phi\Psi)^{(-sr+r)}\\
+=(\Phi^{(-r)}\Psi^{(-r)})^{(-sr+2r)}=(\Phi^{(-r)}\Phi\Psi)^{(-sr+2r)}=\cdots=\Phi^{\prime}\Phi.
+\end{aligned}
+$$
+
+(20) (21)
+
+
+For any s≥1 and pre-t-motive P of level r whose defining matrix has rigid analytic trivialization $\Psi$, we have the equation:
+
+
+$$
+\Gamma_{P}=\Gamma_{\Psi}=\Gamma_{P^{(s)}}.
+$$
+
+(22)
+
+
+of algebraic group over $\overline{\mathbb{F}_{q}(t)}$ by Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") of Papanikolas (more precisely, we have Γ_Pˢ=Γ_P ×_Spec𝔽_qʳ(t)Spec𝔽_qʳˢ(t)).
+
+###### Example 2.4.
+
+The s-th derived Carlitz motive C is defined by
+
+
+$$
+\Phi=\left((t-\theta^{(-s+1)})(t-\theta^{(-s+2)})\cdots(t-\theta^{(-1)})(t-\theta)\right)\in\mathrm{GL}_{1\times 1}(\overline{k}(t)).
+$$
+
+(23)
+
+
+This has a rigid analytic trivialization (Ω)∈GL₁× 1(L).
+
+Let P be a pre-t-motive and take non-negative integers n and s. As the map ρₙ commutes with Frobenius twisting and is a ring homomorphism, the pre-t-motives ρₙ(P⁽ˢ⁾) and (ρₙ P)⁽ˢ⁾ coincide with each other, that is, we can commute the prolongation and the derivation of pre-t-motives.
+
+## 3. Hypertranscendence of arithmetic gamma values
+
+In this section, we introduce the relations among deformation series Ωₗ and G(s), and Namoijam’s formula in [[N21](https://arxiv.org/html/2408.10730v2#bib.bibx24)]. By using them we will prove algebraic independence among certain family of G(s) and its hyperderivatives with t=θ. We also prove algebraic independence of certain Γ(s) and their hyperderivatives.
+
+We set Dᵢ by
+
+
+$$
+\mathbb{D}_{i}:=(1-t/\theta^{q^{i}})(1-t/\theta^{q^{i-1}})^{q}\cdots(1-t/\theta^{q})^{q^{i-1}}\quad\text{if}i\geq 1\text{,}\quad 1\quad\text{if}i=0.
+$$
+
+
+Recall that we write x∼ y when $x/y\in\overline{k}$ for nonzero elements x,y∈ℂ_∞((t)).
+Then we can get the followings:
+
+###### Proposition 3.1.
+
+Fix l∈ℤ_≥2. We have
+
+
+$$
+\frac{G(1/(1-q^{l}))}{G(q^{l-1}/(1-q^{l}))^{q}}\sim\Omega_{l}.
+$$
+
+
+###### Proof.
+
+By Dᵢ=(1-t/θ^qⁱ)D^qᵢ₋₁, we have
+
+
+$$
+\frac{G(1/(1-q^{l}))}{G(q^{l-1}/(1-q^{l}))^{q}}=\frac{\prod_{i=0}^{\infty}\mathbb{D}_{il}}{\prod_{i=0}^{\infty}\mathbb{D}^{q}_{(i+1)l-1}}=\mathbb{D}_{0}\prod_{i=1}^{\infty}\frac{\mathbb{D}_{il}}{\mathbb{D}^{q}_{il-1}}=\prod_{i=1}^{\infty}\biggl( 1-\frac{t}{\theta^{q^{il}}}\biggr) =(-\theta)^{\frac{q^{l}}{q^{l}-1}}\Omega_{l}.
+$$
+
+
+∎
+
+###### Proposition 3.2.
+
+Fix l∈ℤ_≥2. For each 1≤j≤l-1, we have
+
+
+$$
+\frac{G(q^{j}/(1-q^{l}))}{G(q^{j-1}/(1-q^{l}))^{q}}\sim\Omega_{l}^{(-(l-j))}.
+$$
+
+
+###### Proof.
+
+By Dᵢ=(1-t/θ^qⁱ)D^qᵢ₋₁, we get
+
+
+$$
+\begin{aligned}
+\frac{G(q^{j}/(1-q^{l}))}{G(q^{j-1}/(1-q^{l}))^{q}} &amp; =\frac{\prod_{i=0}^{\infty}\mathbb{D}_{il+j}}{\prod_{i=0}^{\infty}\mathbb{D}^{q}_{il+j-1}}=\prod_{i=0}^{\infty}\frac{\mathbb{D}_{il+j}}{\mathbb{D}^{q}_{il+j-1}}=\prod_{i=0}^{\infty}\biggl( 1-\frac{t}{\theta^{q^{il+j}}}\biggr) =(-\theta)^{\frac{q^{j}}{q^{l}-1}}\Omega_{l}^{(-l+j)}.
+\end{aligned}
+$$
+
+
+∎
+
+When t=θ, Proposition [3.1](https://arxiv.org/html/2408.10730v2#S3.Thmthm1 "Proposition 3.1. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and Proposition [3.2](https://arxiv.org/html/2408.10730v2#S3.Thmthm2 "Proposition 3.2. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") recover [[T91](https://arxiv.org/html/2408.10730v2#bib.bibx27), Theorem 1.6] and [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10), Theorem 3.3.2] respectively.
+
+By using Proposition [3.1](https://arxiv.org/html/2408.10730v2#S3.Thmthm1 "Proposition 3.1. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and [3.2](https://arxiv.org/html/2408.10730v2#S3.Thmthm2 "Proposition 3.2. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"), we can write G(qʲ/(1-qˡ)) by Ωₗ⁽⁻⁽ˡ⁻ⁱ⁾⁾ (1≤i≤l) for each j in the following way.
+
+###### Example 3.3.
+
+By combining Proposition [3.2](https://arxiv.org/html/2408.10730v2#S3.Thmthm2 "Proposition 3.2. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") of j=l-1 and l-2 cases, we can get
+
+
+$$
+G(q^{l-1}/(1-q^{l}))\sim G(q^{l-2}/(1-q^{l}))^{q}\Omega_{l}^{(-1)}\sim G(q^{l-3}/(1-q^{l}))^{q^{2}}(\Omega_{l}^{(-2)})^{q}\Omega_{l}^{(-1)}.
+$$
+
+
+Thus combining the cases of j=1,2,…,l-1, we get
+
+
+$$
+G(q^{l-1}/(1-q^{l}))\sim G(1/(1-q^{l}))(\Omega_{l}^{(-l)})^{q^{l-2}}(\Omega_{l}^{(-(l-1)})^{q^{l-3}}\cdots\Omega_{l}^{(-1)}.
+$$
+
+
+By using Proposition [3.1](https://arxiv.org/html/2408.10730v2#S3.Thmthm1 "Proposition 3.1. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"),
+
+
+$$
+G(q^{l-1}/(1-q^{l}))\sim G(q^{l-1}/(1-q^{l}))^{q^{l}}(\Omega_{l}^{(-l)})^{q^{l-2}}(\Omega_{l}^{(-(l-1)})^{q^{l-3}}\cdots\Omega_{l}^{(-1)}.
+$$
+
+
+Thus we have
+
+
+$$
+G(q^{l-1}/(1-q^{l}))\sim\Bigl( (\Omega_{l}^{(-l)})^{q^{l-2}}(\Omega_{l}^{(-(l-1)})^{q^{l-3}}\cdots\Omega_{l}^{(-1)}\Bigr) ^{\frac{1}{1-q^{l}}}.
+$$
+
+
+In the similar way, for 0≤j≤l-1, we have
+
+
+$$
+G(q^{j}/(q^{l}-1))\sim\Bigl( \Omega_{l}^{(-(l-j))}\cdots(\Omega_{l}^{(-(l-1))})^{q^{j-1}}\Omega_{l}^{q^{j}}(\Omega_{l}^{(-1)})^{q^{j+1}}\cdots(\Omega_{l}^{(-(l-j-1))})^{q^{l-1}}\Bigr) ^{\frac{1}{1-q^{l}}}.
+$$
+
+
+The above implies
+
+
+$$
+tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( \Omega_{l}^{(-j)} | 0\leq j\leq l-1\Bigr) =tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( G(q^{j}/(1-q^{l})) | 0\leq j\leq l-1\Bigr) .
+$$
+
+
+Therefore we have
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( \partial^{(i)}_{t}(\Omega_{l}^{(-j)}) | 0\leq i\leq n,0\leq j\leq l-1\Bigr)\\
+=tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( \partial^{(i)}_{t}\bigl( G(q^{j}/(1-q^{l}))\bigr) | 0\leq i\leq n,0\leq j\leq l-1\Bigr) .
+\end{aligned}
+$$
+
+(24)
+
+
+Here, we recall the hyperderivative at θ.
+
+###### Definition 3.4.
+
+For each n≥0, we define 𝔽_q-linear operator ∂_θⁿ on k_∞ by
+
+
+$$
+\begin{aligned}
+\partial_{\theta}^{(n)}:k_{\infty} &amp; \rightarrow k_{\infty}\\
+\sum_{i=m}^{\infty}a_{i}\theta^{-i} &amp; \mapsto\sum_{i=m}^{\infty}\binom{-i}{n}a_{i}\theta^{-i-n}.
+\end{aligned}
+$$
+
+
+The generalized Leibnitz rule ([15](https://arxiv.org/html/2408.10730v2#S2.E15 "In 2.1. Prolongations of pre-𝑡-motives ‣ 2. Prolongations of pre-𝑡-motives and derived pre-𝑡-motives ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) also holds for ∂_θ⁽ⁿ⁾. Further, ∂_θ is also defined on k_∞ˢᵉᵖ (cf. [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22), Example 1.5]).
+
+By using ∂_θ, we set the homomorphism (cf. [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22), Definition 1.7])
+
+
+$$
+\rho_{n,\theta}:\mathrm{Mat}_{d\times d}\bigl( k_{\infty}^{sep}\bigr) \rightarrow\mathrm{Mat}_{d(n+1)\times d(n+1)}\bigl( k_{\infty}^{sep}\bigr)
+$$
+
+(25)
+
+
+defined by
+
+
+$$
+\rho_{n,\theta}(X):=\begin{pmatrix}X&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+\partial^{(1)}_{\theta}X&amp;X&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;&amp;\vdots\\
+\partial^{(n-1)}_{\theta}X&amp;\partial^{(n-2)}_{\theta}X&amp;\cdots&amp;X&amp;0\\
+\partial^{(n)}_{\theta}X&amp;\partial^{(n-1)}_{\theta}X&amp;\cdots&amp;\partial^{(1)}_{\theta}X&amp;X\end{pmatrix}.
+$$
+
+(26)
+
+
+In the following lemma, we set k[t]₍t-θ) the localization of k[t] at the prime ideal (t-θ), that is, rational functions regular at t=θ.
+
+###### Lemma 3.5.
+
+For each j≥0, there is bⱼ ∈ k[t]₍t-θ) so that
+
+
+$$
+\partial_{\theta}^{(j)}\biggl( G\Bigl( \frac{q^{i}}{1-q^{l}}\Bigr) \biggr) =b_{j}G\Bigl( \frac{q^{i}}{1-q^{l}}\Bigr) .
+$$
+
+
+###### Proof.
+
+When j=0, clearly the claim holds by taking b₀=1.
+
+We give a proof for j&gt;0 case.
+By generalized Leibniz rule, we have
+
+
+$$
+\begin{aligned}
+\partial_{\theta}^{(j)}\biggl( G\biggl( \frac{q^{i}}{1-q^{l}}\biggr) \biggr) =\partial_{\theta}^{(j)}\biggl\lbrace \prod_{i\geq 1}\prod_{n\geq 0}^{il-1}\biggl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\biggr) \biggr\rbrace\\
+=\partial_{\theta}^{(j)}\biggl\lbrace \prod_{N\geq i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \prod_{i\geq N}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace\\
+=\sum_{j^{\prime}=0}^{j}\partial_{\theta}^{(j-j^{\prime})}\biggl\lbrace \prod_{N\gt i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace \partial_{\theta}^{(j^{\prime})}\biggl\lbrace \prod_{i\gt N}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace
+\end{aligned}
+$$
+
+
+for any N≥1.
+Recall here that for given h∈ℕ,
+we have ∂_θ⁽ⁿ⁾(f^qʰ)=0 for all f∈ k_∞ˢᵉᵖ and all n such that qʰ&gt;n&gt;0 (cf. [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22), Proof of Lemma 2.2]).
+Hence, if N is taken so that q^Nl&gt;j, we have ∂_θ⁽j′)(θ^-qⁱˡ)=0 for i&gt;N and 0&lt;j′≤j, thus it holds by generalized Leibniz rule that
+
+
+$$
+\partial_{\theta}^{(j^{\prime})}\biggl\lbrace \prod_{i\gt N}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace =0
+$$
+
+(27)
+
+
+for 0&lt;j′≤j.
+Consequently, we have
+
+
+$$
+\begin{aligned}
+\partial_{\theta}^{(j)}\biggl( G\biggl( \frac{q^{i}}{q^{l}-1}\biggr) \biggr) &amp; =\partial_{\theta}^{(j)}\biggl\lbrace \prod_{N\gt i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace \biggr\lbrace \prod_{i\gt N}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace\\
+=\partial_{\theta}^{(j)}\biggl\lbrace \prod_{N\geq i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace \biggl\lbrace \prod_{N\geq i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace ^{-1}G\Bigl( \frac{q^{i}}{1-q^{l}}\Bigr)
+\end{aligned}
+$$
+
+
+and thus we can take bⱼ as
+
+
+$$
+b_{j}=\partial_{\theta}^{(j)}\biggl\lbrace \prod_{N\geq i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace \biggl\lbrace \prod_{N\geq i\geq 1}\biggl( \prod_{n\geq 0}^{il-1}\Bigl( 1-\frac{t^{q^{n}}}{\theta^{q^{il}}}\Bigr) \biggr) \biggr\rbrace ^{-1}.
+$$
+
+
+∎
+
+###### Lemma 3.6.
+
+For all n≥0, we have
+
+
+$$
+\begin{aligned}
+\partial_{\theta}^{(n)}\biggl( \Gamma\biggl( \frac{q^{h}}{q^{l}-1}\biggr) \biggr) +\partial_{t}^{(n)}\biggl( G\biggl( \frac{q^{h}}{1-q^{l}}\biggr) \biggr) |_{t=\theta}\\
+\quad\in\mathrm{Span}_{k}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n-1\biggr\rbrace .
+\end{aligned}
+$$
+
+(28) (29)
+
+
+###### Proof.
+
+By using [[M22](https://arxiv.org/html/2408.10730v2#bib.bibx22), Lemma 1.6],
+
+
+$$
+\begin{aligned}
+-\partial_{\theta}^{(n)}\biggl\lbrace \Gamma\biggl( \frac{q^{h}}{1-q^{l}}\biggr) \biggr\rbrace =\sum_{i+j=n}\biggl( \partial_{t}^{(i)}\partial_{\theta}^{(j)}\Bigl\lbrace G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \Bigr\rbrace \biggr) |_{t=\theta}\\
+\quad=\sum_{i+j=n}\partial_{t}^{i}\biggr( b_{j}G(\frac{q^{h}}{1-q^{l}})\biggr) |_{t=\theta}\\
+\quad=\biggl( \sum_{i+j=n}\sum_{i_{1}+i_{2}=i}\partial_{t}^{(i_{1})}(b_{j})\partial_{t}^{(i_{2})}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) \biggr) |_{t=\theta}\\
+\quad=\partial_{t}^{(n)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta}+\sum_{i+j=n}\sum_{\substack{i_{1}+i_{2}=i\quad i_{2}\lt n}}\partial_{t}^{(i_{1})}(b_{j})|_{t=\theta}\partial_{t}^{(i_{2})}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta}.
+\end{aligned}
+$$
+
+
+Therefore we get ([28](https://arxiv.org/html/2408.10730v2#S3.E28 "In Lemma 3.6. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+∎
+
+###### Lemma 3.7.
+
+For all n≥0,
+
+
+$$
+\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{\theta}^{(j)}\biggl( \Gamma\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) | 0\leq j\leq n\biggr\rbrace =\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n\biggr\rbrace .
+$$
+
+
+###### Proof.
+
+First we prove the following inclusion by the induction on n.
+
+
+$$
+\begin{aligned}
+\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{\theta}^{(j)}\biggl( \Gamma\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) | &amp; 0\leq j\leq n\biggr\rbrace\\
+\supset\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n\biggr\rbrace .
+\end{aligned}
+$$
+
+(30)
+
+
+We have the following by Lemma [3.6](https://arxiv.org/html/2408.10730v2#S3.Thmthm6 "Lemma 3.6. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"):
+
+
+$$
+\partial_{\theta}^{(n)}\biggl( \Gamma\biggl( \frac{q^{h}}{1-q^{l}}\biggr) \biggr) +\partial_{t}^{(n)}\biggl( G\biggl( \frac{q^{h}}{1-q^{l}}\biggr) \biggr) |_{t=\theta}\in\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n-1\biggr\rbrace .
+$$
+
+
+By the induction hypothesis,
+
+
+$$
+\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{\theta}^{(j)}\biggl( \Gamma\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) | 0\leq j\leq n-1\biggr\rbrace \supset\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n-1\biggr\rbrace
+$$
+
+
+and thus
+
+
+$$
+\partial_{t}^{(n)}\biggl( G\biggl( \frac{q^{h}}{1-q^{l}}\biggr) \biggr) |_{t=\theta}\in\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n-1\biggr\rbrace .
+$$
+
+
+This shows the inclusion ([30](https://arxiv.org/html/2408.10730v2#S3.E30 "In Proof. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+
+The following inclusion is given by Lemma [3.6](https://arxiv.org/html/2408.10730v2#S3.Thmthm6 "Lemma 3.6. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"):
+
+
+$$
+\begin{aligned}
+\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{\theta}^{(j)}\biggl( \Gamma\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) | 0\leq j\leq n\biggr\rbrace\\
+\subset\mathrm{Span}_{\overline{k}}\biggl\lbrace \partial_{t}^{(j)}\biggl( G\Bigl( \frac{q^{h}}{1-q^{l}}\Bigr) \biggr) |_{t=\theta} | 0\leq j\leq n\biggr\rbrace .
+\end{aligned}
+$$
+
+(31) (32)
+
+
+Therefore we obtain the desired equality by combining ([30](https://arxiv.org/html/2408.10730v2#S3.E30 "In Proof. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and ([31](https://arxiv.org/html/2408.10730v2#S3.E31 "In Proof. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+∎
+
+The above Lemma [3.7](https://arxiv.org/html/2408.10730v2#S3.Thmthm7 "Lemma 3.7. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") implies that
+
+
+$$
+\begin{aligned}
+\overline{k}\biggl( \partial_{t}^{(i)}\Bigl( G\Bigl( \frac{q^{j}}{1-q^{l}}\Bigr) \Bigr) |_{t=\theta} | 0\leq i\leq n,0\leq j\leq l-1\biggr)\\
+=\overline{k}\biggl( \partial_{\theta}^{(i)}\Bigl( \Gamma\Bigl( \frac{q^{j}}{1-q^{l}}\Bigr) \Bigr) | 0\leq i\leq n,0\leq j\leq l-1\biggr) .
+\end{aligned}
+$$
+
+(33)
+
+
+We recall that the Drinfeld module and its associated pre-t-motive given in [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)].
+
+###### Definition 3.8.
+
+Let k⊂ K⊂ℂ_∞ and r≥1. For α₁,…,αᵣ ∈ K with αᵣ≠0, the Drinfeld 𝔽_q[t]-module of rank r
+is the 𝔽_q-linear ring homomorphism ρ given by
+
+
+$$
+\begin{aligned}
+\rho:\mathbb{F}_{q}[t] &amp; \rightarrow K[\tau]\\
+t &amp; \mapsto\theta+\alpha_{1}\tau+\cdots+\alpha_{r}\tau^{r}.
+\end{aligned}
+$$
+
+
+We define a field Kᵨ by the fraction field of End(ρ)={a∈ℂ_∞ | aΛᵨ ⊆Λᵨ}.
+
+Then Namoijam’s result is stated as follows:
+
+###### Theorem 3.9.
+
+[[N21](https://arxiv.org/html/2408.10730v2#bib.bibx24), Theorem 1.1.3]
+Let ρ be a Drinfeld 𝔽_q[t]-module of rank r defined over kˢᵉᵖ and suppose that Kᵨ is separable over k.
+Let Pᵨ be a period matrix of ρ, which accounts all periods and quasi-periods.
+If s=[Kᵨ:k], then for n≥1,
+
+
+$$
+tr\text{.}deg_{\overline{k}}\overline{k}\bigl( \partial_{\theta}^{i}(P_{\rho}) | 0\leq i\leq n\bigr) =(n+1)\cdot r^{2}/s.
+$$
+
+
+Here ∂_θⁱ(Pᵨ) is formed by entry-wise action of ∂_θⁱ on Pᵨ
+
+###### Definition 3.10.
+
+For a fixed l∈ℤ_&gt;0 and k⊂ K⊂ℂ_∞ with 𝔽_qˡ⊂ K, the Carlitz 𝔽_qˡ[t]-module is the following 𝔽_qˡ-linear ring homomorphism:
+
+
+$$
+\begin{aligned}
+C_{l}:\mathbb{F}_{q^{l}}[t] &amp; \rightarrow K[\tau]\\
+t &amp; \mapsto\theta+\tau^{l}.
+\end{aligned}
+$$
+
+
+We note that
+Cₗ is also regarded as rank l Drinfeld module over 𝔽_q[t]. In [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)], they described its associated pre-t-motive Mₗ, whose σ-action is represented by the following Φₗ:
+
+
+$$
+\begin{aligned}
+\Phi_{l}:= &amp; \begin{array}{rccccccll}\ldelim({5}{1pt}[]&amp;0&amp;1&amp;0&amp;\cdots&amp;0&amp;\rdelim){5}{1pt}[]&amp;\\
+&amp;0&amp;0&amp;1&amp;\cdots&amp;0&amp;&amp;\\
+&amp;\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;\vdots&amp;&amp;\in{\mathrm{GL}}_{l}(\overline{k}(t))\cap\mathrm{Mat}_{l}(\overline{k}[t]).\\
+&amp;0&amp;0&amp;\cdots&amp;0&amp;1&amp;&amp;\\
+&amp;(t-\theta)&amp;0&amp;0&amp;\cdots&amp;0&amp;\end{array}
+\end{aligned}
+$$
+
+(39)
+
+
+They also gave the rigid analytic trivialization of Φₗ:
+let ξₗ be a primitive element of 𝔽_qˡ and let $\Psi_{l}$ be
+
+
+$$
+\begin{aligned}
+\Psi_{l}:= &amp; \begin{array}{rccccccll}\ldelim({5}{1pt}[]&amp;\Omega_{l}&amp;\xi_{l}\Omega_{l}&amp;\cdots&amp;\xi_{l}^{l-1}\Omega_{l}&amp;\rdelim){5}{1pt}[]&amp;\\
+&amp;\Omega_{l}^{(-1)}&amp;(\xi_{l}\Omega_{l})^{(-1)}&amp;\cdots&amp;(\xi_{l}^{l-1}\Omega_{l})^{(-1)}&amp;&amp;\\
+&amp;\vdots&amp;\vdots&amp;\ddots&amp;\vdots&amp;&amp;\in{\mathrm{GL}}_{l}(\mathbb{L})\cap\mathrm{Mat}_{l}(\mathbb{T}).\\
+&amp;\Omega_{l}^{(-(l-1))}&amp;(\xi_{l}\Omega_{l})^{(-(l-1))}&amp;\cdots&amp;(\xi_{l}^{l-1}\Omega_{l})^{(-(l-1))}&amp;&amp;\end{array}
+\end{aligned}
+$$
+
+(44)
+
+
+We note that ${\Psi_{l}}^{-1}|_{t=\theta}$ is a period matrix of Drinfeld 𝔽_q[t]-module Cₗ (cf. [[NP22](https://arxiv.org/html/2408.10730v2#bib.bibx25), Theorem 3.4.7]).
+
+Because Cₗ has complex multiplication by 𝔽_qˡ[θ] (cf. [[G96](https://arxiv.org/html/2408.10730v2#bib.bibx15), pp.378–379]) , we have K_Cₗ=𝔽_qˡ(θ) and [K_Cₗ:k]=l. Thus by Theorem [3.9](https://arxiv.org/html/2408.10730v2#S3.Thmthm9 "Theorem 3.9. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"), we obtain the following:
+
+
+$$
+tr\text{.}deg_{\overline{k}}\overline{k}\bigl( \rho_{n,\theta}({\Psi_{l}|_{t=\theta}}^{-1}) | 0\leq i\leq n\bigr) =l(n+1).
+$$
+
+
+On the otherhand, $\overline{k}\bigl( \rho_{n,\theta}({\Psi_{l}|_{t=\theta}}^{-1})\bigr) =\overline{k}\bigl( \lbrace \rho_{n,\theta}({\Psi_{l}|_{t=\theta}})\rbrace ^{-1}\bigr) =\overline{k}\bigl( \rho_{n,\theta}({\Psi_{l}|_{t=\theta}})\bigr)$. Here the first equality holds since ρ_[n, θ] is a ring homomorphism.
+Thus we have
+
+###### Theorem 3.11.
+
+For n≥0 and l≥1,
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}}\overline{k}\bigl( \partial_{\theta}^{(i)}\bigl( \Gamma(q^{j}/(1-q^{l}))\bigr) | 0\leq i\leq n,0\leq j\leq l-1\bigr)\\
+=tr\text{.}deg_{\overline{k}}\overline{k}\bigl( \partial_{\theta}^{(i)}(\Omega_{l}^{-(l-j)}|_{t=\theta}) | 0\leq i\leq n,0\leq j\leq l-1\bigr) =l(n+1).
+\end{aligned}
+$$
+
+
+By using ([33](https://arxiv.org/html/2408.10730v2#S3.E33 "In 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), we also obtain
+
+
+$$
+tr\text{.}deg_{\overline{k}}\overline{k}\biggl( \partial_{t}^{(i)}\Bigl( G\Bigl( \frac{q^{j}}{1-q^{l}}\Bigr) \Bigr) |_{t=\theta} | 0\leq i\leq n,0\leq j\leq l-1\biggr) =l(n+1)
+$$
+
+(45)
+
+
+By applying Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") (ii) to the above and by ([24](https://arxiv.org/html/2408.10730v2#S3.E24 "In 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), we further get
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( \partial^{i}_{t}(\Omega_{l}^{(-j)}) | 0\leq i\leq n,0\leq j\leq l-1\Bigr)\\
+=tr\text{.}deg_{\overline{k}(t)}\overline{k}(t)\Bigl( \partial^{i}_{t}\bigl( G(q^{j}/(1-q^{l}))\bigr) | 0\leq i\leq n,0\leq j\leq l-1\Bigr) =l(n+1).
+\end{aligned}
+$$
+
+(46) (47)
+
+
+## 4. t-motivic Galois group of pre-t-motives associated to arithmetic gamma values and their prolongations
+
+In this section, we consider the prolongations of the pre-t-motives C⊕ Mₗ discussed in [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)], which have Carlitz period π̃ and arithmetic gamma values as their periods. By Theorems [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and [3.11](https://arxiv.org/html/2408.10730v2#S3.Thmthm11 "Theorem 3.11. ‣ 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"), we calculate the dimension of t-motivic Galois groups of prolongations of aforementioned pre-t-motives.
+
+We fix a non-negative integer n and positive integer l.
+Let N be the pre-t-motive defined by (48)
+
+$$
+(t-\theta)\oplus\underbrace{\begin{pmatrix}0&amp;1&amp;0&amp;\cdots&amp;0&amp;0\\
+0&amp;0&amp;1&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;\ddots&amp;\vdots\\
+0&amp;0&amp;\cdots&amp;\ddots&amp;1&amp;0\\
+0&amp;0&amp;\cdots&amp;\cdots&amp;0&amp;1\\
+(t-\theta)&amp;0&amp;\cdots&amp;\cdots&amp;0&amp;0\\
+\end{pmatrix}}_{\text{size}l}\in\mathrm{Mat}_{l+1}(\overline{k}[t])\cap\mathrm{GL}_{l+1}(\overline{k}(t)).
+$$
+
+
+We rather consider the l-th derived pre-t-motive N⁽ˡ⁾ of N, instead of N itself. The pre-t-motive N⁽ˡ⁾ is defined by the diagonal matrix Φ̅ₗ given by
+
+
+$$
+\in\mathrm{Mat}_{l+1}(\overline{k}[t])\cap\mathrm{GL}_{l+1}(\overline{k}(t)).
+$$
+
+(49) (50)
+
+
+We note that the defining matrix Φ̅ₗ has a rigid analytic trivialization
+
+
+$$
+\overline{\Psi}_{l}:=(\Omega)\oplus\begin{pmatrix}\Omega_{l}&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+0&amp;\Omega_{l}^{(-1)}&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;0&amp;\Omega_{l}^{(-2)}&amp;\ddots&amp;\vdots\\
+\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;0\\
+0&amp;0&amp;\cdots&amp;0&amp;\Omega_{l}^{(-l+1)}\end{pmatrix}.
+$$
+
+(51)
+
+
+Namely, we have $\overline{\Psi}_{l}^{(-l)}=\overline{\Phi}_{l}\overline{\Psi}_{l}$.
+
+Let us consider the t-motivic Galois group Γ_ρₙ N⁽ˡ⁾ of the pre-t-motive ρₙ N⁽ˡ⁾. Take variables aⱼ and a_[i, j] for 0≤i≤l-1 and 0≤j≤n.
+We also let αⱼ be the square diagonal matrix (52)
+
+$$
+\begin{pmatrix}a_{j}&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+0&amp;a_{0,\,j}&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;0&amp;a_{1,\,j}&amp;\ddots&amp;\vdots\\
+\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;0\\
+0&amp;0&amp;\cdots&amp;0&amp;a_{l-1,\,j}\end{pmatrix}.
+$$
+
+
+We let G be the algebraic group consisting of the invertible (block) matrices of the form (53)
+
+$$
+\begin{pmatrix}\alpha_{0}&amp;0&amp;\cdots&amp;0\\
+\alpha_{1}&amp;\alpha_{0}&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;\vdots\\
+\alpha_{n}&amp;\alpha_{n-1}&amp;\cdots&amp;\alpha_{0}\end{pmatrix}.
+$$
+
+
+One can check that G is commutative by its form.
+Indeed, if we take matrices
+
+
+$$
+A=\begin{pmatrix}\alpha_{0}&amp;0&amp;\cdots&amp;0\\
+\alpha_{1}&amp;\alpha_{0}&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;\vdots\\
+\alpha_{n}&amp;\alpha_{n-1}&amp;\cdots&amp;\alpha_{0}\end{pmatrix}\text{and}A^{\prime}=\begin{pmatrix}\alpha_{0}^{\prime}&amp;0&amp;\cdots&amp;0\\
+\alpha_{1}^{\prime}&amp;\alpha_{0}^{\prime}&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;\vdots\\
+\alpha_{n}^{\prime}&amp;\alpha_{n-1}^{\prime}&amp;\cdots&amp;\alpha_{0}^{\prime}\end{pmatrix}
+$$
+
+(54)
+
+
+in G, where α₀, …, αₙ, α₀′, …, αₙ′ are diagonal matrices of size l+1, then the i, j block of products AA′ and A′ A are respectively given by
+
+
+$$
+\sum_{m=0}^{i-j}\alpha_{i-j-m}\alpha_{m}^{\prime}\text{and}\sum_{m=0}^{i-j}\alpha_{i-j-m}^{\prime}\alpha_{m}
+$$
+
+(55)
+
+
+for 1≤j≤i≤n.
+As α₀, …, αₙ, α₀′, …, αₙ′ are diagonal, they commute each other and hence the commutativity of G holds.
+Note that the matrix $\widetilde{(\overline{\Psi}_{l})}\in\mathrm{GL}_{(n+1)(l+1)}(\mathbb{L}\otimes\mathbb{L})$ is of the form ([53](https://arxiv.org/html/2408.10730v2#S4.E53 "In 4. 𝑡-motivic Galois group of pre-𝑡-motives associated to arithmetic gamma values and their prolongations ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")). Here, the variables aⱼ and a_[i, j] respectively correspond to the quantities
+
+
+$$
+\sum_{j^{\prime}=0}^{j}(\partial^{(j^{\prime})}\Omega^{-1})\otimes(\partial^{(j-j^{\prime})}\Omega)\text{and}\sum_{j^{\prime}=0}^{j}(\partial^{(j^{\prime})}(\Omega_{l}^{-1})^{(-i)})\otimes(\partial^{(j-j^{\prime})}\Omega_{l}^{(-i)}).
+$$
+
+(56)
+
+
+Therefore, $\widetilde{(\overline{\Psi}_{l})}$ is an element of $\Gamma_{\rho_{n}N^{(l)}}(\mathbb{L}\otimes\mathbb{L})$ and the t-motivic Galois group Γ_ρₙ N⁽ˡ⁾ is a closed subgroup of G by definition and hence is commutative.
+
+It follows from Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") that
+
+
+$$
+\dim\Gamma_{N}=tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1\right).
+$$
+
+(57)
+
+
+Considering the hyperderivatives of both sides of the relation Ω∼Ωₗ Ωₗ⁽⁻¹⁾ ⋯Ωₗ⁽⁻ˡ⁺¹⁾, we obtain
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}}\Bigl( \overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1\right)\Bigr)\\
+= &amp; tr\text{.}deg_{\overline{k}}\Bigl( \overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1\right)\Bigr) =l(n+1),
+\end{aligned}
+$$
+
+(58) (59)
+
+
+by ([46](https://arxiv.org/html/2408.10730v2#S3.E46 "In 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), hence dimΓ_N=l(n+1).
+
+## 5. Pre-t-motives associated to multiple zeta values
+
+Following [[AT09](https://arxiv.org/html/2408.10730v2#bib.bibx4)] and [[C14](https://arxiv.org/html/2408.10730v2#bib.bibx8)], we recall the period interpretations of MZVs
+by considering their deformations series and constructing appropriate pre-t-motives which interpret those deformation series by entries of rigid analytic trivializations.
+Their prolongations will be also discussed and we consider t-motivic Galois group of direct product of those pre-t-motives.
+
+We first recall the series $\mathscr{L}_{\mathbf{s},\,jl}$ by [[AT09](https://arxiv.org/html/2408.10730v2#bib.bibx4)].
+Given a polynomial $u=\sum_{i}a_{i}t^{i}\in\overline{k}[t]$, we define ||u||_∞:=maxᵢ{|aᵢ|_∞}.
+
+For simplicity, we take a sequence of polynomials $u_{1},\,u_{2},\,\dots,\,\in\overline{k}[t]$ such that
+
+
+$$
+||u_{i}||_{\infty}\lt |\theta|_{\infty}^{\frac{iq}{q-1}}.
+$$
+
+(60)
+
+
+For example, we can choose uᵢ as Anderson-Thakur polynomial $H_{i-1}(t)\in A[t]$ ([[AT90](https://arxiv.org/html/2408.10730v2#bib.bibx3)]).
+Then, we define the following series:
+
+
+$$
+\mathscr{L}_{\mathbf{s},\,jl}=\mathscr{L}_{jl}:=\sum_{i_{l}\gt \cdots\gt i_{j-1}\geq 0}(\Omega^{s_{j-1}}u_{s_{j-1}})^{(i_{j-1})}\cdots(\Omega^{s_{l}}u_{s_{l}})^{(i_{l})}\in\mathbb{T}
+$$
+
+(61)
+
+
+for each index s=(s₁,…,s_d)∈ℕᵈ and 1≤l≤j≤d+1 ([[AT09](https://arxiv.org/html/2408.10730v2#bib.bibx4)] and [[C14](https://arxiv.org/html/2408.10730v2#bib.bibx8)]).
+
+For each pair ŝ=(s, m) of an index and non-negative integer, we put
+
+
+$$
+M[\hat{\mathbf{s}}]:=\rho_{m}M[\mathbf{s}]
+$$
+
+(62)
+
+
+where M[s] is the pre-t-motive defined by the matrix (63)
+
+$$
+\begin{pmatrix}(t-\theta)^{s_{1}+\cdots+s_{d}}&amp;0&amp;\cdots&amp;&amp;\\
+(t-\theta)^{s_{1}+\cdots+s_{d}}u_{s_{1}}^{(-1)}&amp;(t-\theta)^{s_{2}+\cdots+s_{d}}&amp;0&amp;\cdots&amp;\\
+&amp;\ddots&amp;\ddots&amp;\ddots&amp;\\
+&amp;&amp;&amp;(t-\theta)^{s_{d}}&amp;0\\
+&amp;&amp;&amp;(t-\theta)^{s_{d}}u_{s_{d}}^{(-1)}&amp;1\end{pmatrix}
+$$
+
+
+which has a rigid analytic trivialization (64)
+
+$$
+\begin{pmatrix}\Omega^{s_{1}+\cdots+s_{d}}&amp;&amp;&amp;&amp;&amp;\\
+\Omega^{s_{2}+\cdots+s_{d}}\mathscr{L}_{21}&amp;\Omega^{s_{2}+\cdots+s_{d}}&amp;&amp;&amp;&amp;\\
+\vdots&amp;\Omega^{s_{3}+\cdots+s_{d}}\mathscr{L}_{32}&amp;\ddots&amp;&amp;&amp;\\
+\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;&amp;\\
+\Omega^{s_{d}}\mathscr{L}_{d1}&amp;\Omega^{s_{d}}\mathscr{L}_{d2}&amp;&amp;\ddots&amp;\Omega^{s_{d}}&amp;\\
+\mathscr{L}_{(d+1)1}&amp;\mathscr{L}_{(d+1)2}&amp;\cdots&amp;\cdots&amp;\mathscr{L}_{(d+1)d}&amp;1\end{pmatrix},
+$$
+
+
+here we put s=(s₁, s₂, …, s_d).
+
+Take a non-negative integer n and a finite set I satisfying $\eqref{subclosed}$.
+We put Î:=I×{0, 1, …, n} and enumerate this set as Î={ŝ₁, ŝ₂, ŝ₃ …,} so that we have the following condition:
+
+1. Let us take any ŝᵢ=(s, m)∈Î, s′ ∈Sub(s), and m′≤m, then we have j≤i such that ŝⱼ=(s′, m′).
+
+For 0≤i≤#Î, we put
+
+
+$$
+M_{i}:=\rho_{n}C\oplus\bigoplus_{0\leq j\leq i}M[\hat{\mathbf{s}}_{j}].
+$$
+
+(65)
+
+
+###### Example 5.1.
+
+We take distinct positive integers s,s′ and put I={(s), (s′), (s, s′)}. Consider the case where n=2, uₛ=Hₛ₋₁, and u_s′=H_s′-1. If we enumerate Î as ŝ₁=((s), 0), ŝ₂=((s′), 0), ŝ₃=((s, s′), 0), ŝ₄=((s), 1), and so on, then the pre-t-motive M₂ is defined by
+
+
+$$
+\Phi_{2}:=\begin{pmatrix}t-\theta&amp;0&amp;0\\
+1&amp;t-\theta&amp;0\\
+0&amp;1&amp;t-\theta\end{pmatrix}\oplus\begin{pmatrix}(t-\theta)^{s}&amp;\\
+(t-\theta)^{s}H_{s-1}^{(-1)}&amp;1\end{pmatrix}\oplus\begin{pmatrix}(t-\theta)^{s^{\prime}}&amp;\\
+(t-\theta)^{s^{\prime}}H_{s^{\prime}-1}^{(-1)}&amp;1\end{pmatrix}
+$$
+
+(66)
+
+
+which has a rigid analytic trivialization
+
+
+$$
+\Psi_{2}:=\begin{pmatrix}\Omega&amp;&amp;\\
+\partial_{t}^{(1)}\Omega&amp;\Omega&amp;\\
+\partial_{t}^{(2)}\Omega&amp;\partial_{t}^{(1)}\Omega&amp;\Omega\end{pmatrix}\oplus\begin{pmatrix}\Omega^{s}&amp;\\
+\mathscr{L}_{(s),21}&amp;1\end{pmatrix}\oplus\begin{pmatrix}\Omega^{s^{\prime}}&amp;\\
+\mathscr{L}_{(s^{\prime}),21}&amp;1\end{pmatrix}.
+$$
+
+(67)
+
+
+A defining matrix of pre-t-motive M₃ is given by
+
+
+$$
+\Phi_{3}:=\Phi_{2}\oplus\begin{pmatrix}(t-\theta)^{s+s^{\prime}}&amp;&amp;\\
+(t-\theta)^{s+s^{\prime}}H_{s-1}^{(-1)}&amp;(t-\theta)^{s^{\prime}}&amp;\\
+0&amp;(t-\theta)^{s^{\prime}}H_{s^{\prime}-1}^{(-1)}&amp;1\end{pmatrix},
+$$
+
+(68)
+
+
+that have rigid analytic trivialization
+
+
+$$
+\Psi_{3}:=\Psi_{2}\oplus\begin{pmatrix}\Omega^{s+s^{\prime}}&amp;&amp;\\
+\Omega^{s^{\prime}}\mathscr{L}_{(s,\,s^{\prime}),\,21}&amp;\Omega^{s^{\prime}}&amp;\\
+\mathscr{L}_{(s,\,s^{\prime}),31}&amp;\mathscr{L}_{(s,\,s^{\prime}),32}&amp;1\end{pmatrix}.
+$$
+
+(69)
+
+
+The pre-t-motive M₄ is represented by the matrix Φ₄ given by
+
+
+$$
+\Phi_{3}\oplus\begin{pmatrix}(t-\theta)^{s}&amp;0&amp;0&amp;0\\
+(t-\theta)^{s}H_{s-1}^{(-1)}&amp;1&amp;0&amp;0\\
+\partial_{t}^{(1)}\left((t-\theta)^{s}\right)&amp;0&amp;(t-\theta)^{s}&amp;0\\
+\partial_{t}^{(1)}\left((t-\theta)^{s}H_{s-1}^{(-1)}\right)&amp;0&amp;(t-\theta)^{s}H_{s-1}^{(-1)}&amp;1\end{pmatrix}
+$$
+
+(70)
+
+
+with the matrix
+
+
+$$
+\Psi_{3}\oplus\begin{pmatrix}\Omega^{s}&amp;0&amp;0&amp;0\\
+\mathscr{L}_{(s),\,21}&amp;1&amp;0&amp;0\\
+\partial_{t}^{(1)}\left(\Omega^{s}\right)&amp;0&amp;\Omega^{s}&amp;0\\
+\partial_{t}^{(1)}\left(\mathscr{L}_{(s),\,21}\right)&amp;0&amp;\mathscr{L}_{(s),\,21}&amp;1\end{pmatrix}
+$$
+
+(71)
+
+
+as its rigid analytic trivialization.
+
+The dimension of the t-motivic Galois group Γ_Mᵢ is equal to the transcendence degree of the field
+
+
+$$
+\overline{k}\bigl( \partial^{(n^{\prime})}\Omega|_{t=\theta},\,\partial^{(m)}\mathscr{L}_{\mathbf{s},\,(\mathrm{dep}{\mathfrak{s}}+1)1}|_{t=\theta}\mid 0\leq n^{\prime}\leq n,\,(\mathbf{s},\,m)=\hat{\mathbf{s}}_{j}\text{for}j\leq i\bigr)
+$$
+
+(72)
+
+
+over k̅ by Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") (ii), see ([61](https://arxiv.org/html/2408.10730v2#S5.E61 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")). Therefore we have
+
+
+$$
+\dim\Gamma_{M_{i-1}}\leq\dim\Gamma_{M_{i}}\leq\dim\Gamma_{M_{i-1}}+1.
+$$
+
+(73)
+
+
+As Mᵢ₋₁ and ρₙ C are direct summands of the pre-t-motive Mᵢ, we have surjective homomorphisms $\pi_{i}:\Gamma_{M_{i}^{(l)}}\twoheadrightarrow\Gamma_{(\rho_{n}C)^{(l)}}$ and $\overline{f}_{i}:\Gamma_{M_{i}^{(l)}}\twoheadrightarrow\Gamma_{M_{i-1}^{(l)}}$ as in Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+For 0≤i≤#Î, we put
+
+
+$$
+U_{i}:=\ker\left(\Gamma_{M_{i}^{(l)}}\twoheadrightarrow\Gamma_{(\rho_{n}C)^{(l)}}\right).
+$$
+
+(74)
+
+
+Then f̅ᵢ induces a surjective morphism $f_{i}:U_{i}\twoheadrightarrow U_{i-1}$ for each 1≤i≤#Î and we put
+
+
+$$
+V_{i}:=\ker\left(f_{i}:U_{i}\twoheadrightarrow U_{i-1}\right).
+$$
+
+(75)
+
+
+###### Example 5.2.
+
+We continue to consider the same case as Example [5.1](https://arxiv.org/html/2408.10730v2#S5.Thmthm1 "Example 5.1. ‣ 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"). Take variables a₀, a₁, a₂, x, y, z, and w. Let G₂ be the algebraic subvariety of $\mathrm{GL}_{7/\overline{\mathbf{F}_{q}(t)}}$ consisting of matrices of the form (76)
+
+$$
+\begin{pmatrix}a_{0}&amp;0&amp;0\\
+a_{1}&amp;a_{0}&amp;0\\
+a_{2}&amp;a_{1}&amp;a_{0}\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0\\
+a_{0}^{s}x&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s^{\prime}}&amp;0\\
+a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}.
+$$
+
+
+Then the matrix $\widetilde{\Psi}_{2}$ is $\mathbb{L}\otimes_{\overline{k}(t)}\mathbb{L}$-valued point of G₂ and hence the t-motivic Galois group Γ_M₂ is a closed subvariety of G₂. Similarly, the t-motivic Galois group Γ_M₃ is contained in G₃ consisting of matrices of the form (77)
+
+$$
+\begin{pmatrix}a_{0}&amp;0&amp;0\\
+a_{1}&amp;a_{0}&amp;0\\
+a_{2}&amp;a_{1}&amp;a_{0}\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0\\
+a_{0}^{s}x&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s^{\prime}}&amp;0\\
+a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s+s^{\prime}}&amp;&amp;\\
+a_{0}^{s+s^{\prime}}x&amp;a_{0}^{s^{\prime}}&amp;\\
+a_{0}^{s+s^{\prime}}z&amp;a_{0}^{s^{\prime}}y&amp;1\end{pmatrix},
+$$
+
+
+and hence all elements of U₃ are of the form
+
+
+$$
+I_{3}\oplus\begin{pmatrix}1&amp;0\\
+x&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;0\\
+y&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;&amp;\\
+x&amp;1&amp;\\
+z&amp;y&amp;1\end{pmatrix}.
+$$
+
+(78)
+
+
+The homomorphism f̅₃ is described as follows by Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"),
+
+
+$$
+\mapsto\begin{pmatrix}a_{0}&amp;0&amp;0\\
+a_{1}&amp;a_{0}&amp;0\\
+a_{2}&amp;a_{1}&amp;a_{0}\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0\\
+a_{0}^{s}x&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s^{\prime}}&amp;0\\
+a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}.
+$$
+
+(79) (80)
+
+
+Therefore, the kernel V₃ is a closed subgroup of
+
+
+$$
+\left\lbrace I_{7}\oplus\begin{pmatrix}1&amp;0&amp;0\\
+0&amp;1&amp;0\\
+z&amp;0&amp;1\end{pmatrix}\,\middle|\,z\in\overline{\mathbb{F}_{q}(t)}\right\rbrace \simeq\mathbb{G}_{a}.
+$$
+
+(81)
+
+
+###### Example 5.3.
+
+We continue to use the setting of Example [5.1](https://arxiv.org/html/2408.10730v2#S5.Thmthm1 "Example 5.1. ‣ 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"). If G₄ is the algebraic variety consisting of matrices of the form
+
+
+$$
+\quad\quad\oplus\begin{pmatrix}a_{0}^{s+s^{\prime}}&amp;&amp;\\
+a_{0}^{s+s^{\prime}}x&amp;a_{0}^{s^{\prime}}&amp;\\
+a_{0}^{s+s^{\prime}}z&amp;a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0&amp;0&amp;0\\
+a_{0}^{s}x&amp;1&amp;0&amp;0\\
+sa_{0}^{s-1}a_{1}&amp;0&amp;a_{0}^{s}&amp;0\\
+sa_{0}^{s-1}a_{1}x+a_{0}^{s}w&amp;0&amp;a_{0}^{s}x&amp;1\end{pmatrix},
+$$
+
+(82) (83)
+
+
+then we have an immersion Γ_M₄⊂ G₄ and the homomorphism f̅₄ given by
+
+
+$$
+\begin{aligned}
+\quad\quad\oplus\begin{pmatrix}a_{0}^{s+s^{\prime}}&amp;&amp;\\
+a_{0}^{s+s^{\prime}}x&amp;a_{0}^{s^{\prime}}&amp;\\
+a_{0}^{s+s^{\prime}}z&amp;a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0&amp;0&amp;0\\
+a_{0}^{s}x&amp;1&amp;0&amp;0\\
+sa_{0}^{s-1}a_{1}&amp;0&amp;a_{0}^{s}&amp;0\\
+sa_{0}^{s-1}a_{1}x+a_{0}^{s}w&amp;0&amp;a_{0}^{s}x&amp;1\end{pmatrix}\\
+\mapsto\begin{pmatrix}a_{0}&amp;0&amp;0\\
+a_{1}&amp;a_{0}&amp;0\\
+a_{2}&amp;a_{1}&amp;a_{0}\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0\\
+a_{0}^{s}x&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s^{\prime}}&amp;0\\
+a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s+s^{\prime}}&amp;&amp;\\
+a_{0}^{s+s^{\prime}}x&amp;a_{0}^{s^{\prime}}&amp;\\
+a_{0}^{s+s^{\prime}}z&amp;a_{0}^{s^{\prime}}y&amp;1\end{pmatrix},
+\end{aligned}
+$$
+
+(84) (85) (86) (see also Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")). Hence the kernel V₄ is a closed subgroup of
+
+
+$$
+\left\lbrace I_{10}\oplus\begin{pmatrix}1&amp;0&amp;0&amp;0\\
+0&amp;1&amp;0&amp;0\\
+0&amp;0&amp;1&amp;0\\
+w&amp;0&amp;0&amp;1\end{pmatrix}\,\middle|\,w\in\overline{\mathbb{F}_{q}(t)}\right\rbrace \simeq\mathbb{G}_{a}.
+$$
+
+(87)
+
+
+Any elements of $U_{4}(\overline{\mathbb{F}_{q^{l}}(t)})$ is of the form
+
+
+$$
+I_{3}\oplus\begin{pmatrix}1&amp;0\\
+x&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;0\\
+y&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;&amp;\\
+x&amp;1&amp;\\
+z&amp;y&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;0&amp;0&amp;0\\
+x&amp;1&amp;0&amp;0\\
+0&amp;0&amp;1&amp;0\\
+w&amp;0&amp;x&amp;1\end{pmatrix}.
+$$
+
+(88)
+
+
+The above examples show that V₃ and V₄ are a closed subvarietis of ([81](https://arxiv.org/html/2408.10730v2#S5.E81 "In Example 5.2. ‣ 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and of ([87](https://arxiv.org/html/2408.10730v2#S5.E87 "In Example 5.3. ‣ 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), respectively.
+In general,
+we can deduce by the arguments similar to those in [[Ma24](https://arxiv.org/html/2408.10730v2#bib.bibx20), §5.3] that the kernel Vᵢ is a closed subvariety of
+
+
+$$
+\left\lbrace I_{N}\oplus\begin{pmatrix}1&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+0&amp;1&amp;0&amp;\cdots&amp;\vdots\\
+\vdots&amp;0&amp;\ddots&amp;\ddots&amp;\vdots\\
+0&amp;\vdots&amp;\ddots&amp;1&amp;0\\
+x&amp;0&amp;\cdots&amp;0&amp;1\end{pmatrix}\,\middle|\,x\in\overline{\mathbb{F}_{q}(t)}\right\rbrace \simeq\mathbb{G}_{a}
+$$
+
+(89)
+
+
+for each 1≤I≤#Î from the assumption ([3](https://arxiv.org/html/2408.10730v2#S0.E3 "In 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and (En). Here, N=(n+1)+Σⱼ&lt;i(m+1)(deps) where we write ŝⱼ=(s, m).
+
+## 6. A proof of main result
+
+In this section, we prove Theorem [6.4](https://arxiv.org/html/2408.10730v2#S6.Thmthm4 "Theorem 6.4. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"), which contains Theorem [0.3](https://arxiv.org/html/2408.10730v2#S0.Thmthm3 "Theorem 0.3. ‣ 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+We consider the pre-t-motive (ρₙ N⊕ Mᵢ)⁽ˡ⁾ of level l and compare its t-motivic Galois group with those of (ρₙ C)⁽ˡ⁾, Mᵢ⁽ˡ⁾, and (ρₙ N)⁽ˡ⁾ in order to accomplish the proof.
+The theorem implies an algebraic independence (Corollary [6.5](https://arxiv.org/html/2408.10730v2#S6.Thmthm5 "Corollary 6.5. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) of the certain family of special values of the deformation series G, ζ_A^AT and their hyperderivatives.
+
+For simplicity, we continue to take a sequence of polynomials $u_{1},\,u_{2},\,\dots,\,\in\overline{k}[t]$ such that ([60](https://arxiv.org/html/2408.10730v2#S5.E60 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) holds for each i≥1, and briefly denote by $\mathscr{L}_{\mathbf{s}}$ the series $\mathscr{L}_{\mathbf{s},\,(d+1)1}$ in ([61](https://arxiv.org/html/2408.10730v2#S5.E61 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) for each index s=(s₁, …, s_d).
+Let us fix a finite set I of indices satisfying ([3](https://arxiv.org/html/2408.10730v2#S0.E3 "In 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and a enumeration {ŝ₁, ŝ₂, ŝ₃ …,} of Î:=I×{0, 1, …, n} satisfying the condition (En). Then we can consider pre-t-motive Mᵢ in ([65](https://arxiv.org/html/2408.10730v2#S5.E65 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) for 0≤i≤#Î.
+Further, we fix again a positive integer l.
+
+For 0≤i≤#Î, we have surjective homomorphism $\varpi_{i}:\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\twoheadrightarrow\Gamma_{(\rho_{n}N)^{(l)}}$ since (ρₙ N)⁽ˡ⁾ is a direct summand of (ρₙ N⊕ Mᵢ)⁽ˡ⁾ (see Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")). We put
+
+
+$$
+\mathcal{U}_{i}:=\ker\left(\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\twoheadrightarrow\Gamma_{(\rho_{n}N)^{(l)}}\right).
+$$
+
+(90)
+
+
+Similarly, we have surjective homomorphism $\overline{\varphi}_{i}:\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\twoheadrightarrow\Gamma_{M_{i}^{(l)}}$.
+We note that there is following commutative diagram
+
+
+$$
+1\quad \mathcal{U}_{i}\quad \Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\quad \Gamma_{(\rho_{n}N)^{(l)}}\quad 1\quad 1\quad U_{i}\quad \Gamma_{M_{i}^{(l)}}\quad \Gamma_{(\rho_{n}C)^{(l)}}\quad 1\quad \psi_{i}\quad \overline{\varphi}_{i}\quad \varphi_{i}\quad \varpi_{i}\quad \pi_{i}
+$$
+
+(91)
+
+
+for 0≤i≤#Î.
+
+###### Example 6.1.
+
+Let l=2. We take distinct positive integers s,s′ and put I={(s), (s′), (s, s′)}. Also we consider the case where n=2, uₛ=Hₛ₋₁, and u_s′=H_s′-1.
+Then the pre-t-motive ρ₂ N⊕ M₃ is defined by the matrix Φ̅₂ ⊕Φ₃ (see ([49](https://arxiv.org/html/2408.10730v2#S4.E49 "In 4. 𝑡-motivic Galois group of pre-𝑡-motives associated to arithmetic gamma values and their prolongations ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and Example [5.1](https://arxiv.org/html/2408.10730v2#S5.Thmthm1 "Example 5.1. ‣ 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")), which has a rigid analytic trivialization $\overline{\Psi}_{3}\oplus\Psi_{3}$, see ([51](https://arxiv.org/html/2408.10730v2#S4.E51 "In 4. 𝑡-motivic Galois group of pre-𝑡-motives associated to arithmetic gamma values and their prolongations ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+Therefore, elements of the group $\Gamma_{\rho_{2}N\oplus M_{3}}(\overline{\mathbb{F}_{q^{l}}(t)})=\Gamma_{(\rho_{2}N\oplus M_{3})^{(l)}}(\overline{\mathbb{F}_{q^{l}}(t)})$ is of the form
+
+
+$$
+\oplus\begin{pmatrix}a_{0}&amp;0&amp;0\\
+a_{1}&amp;a_{0}&amp;0\\
+a_{2}&amp;a_{1}&amp;a_{0}\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s}&amp;0\\
+a_{0}^{s}x&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s^{\prime}}&amp;0\\
+a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}\oplus\begin{pmatrix}a_{0}^{s+s^{\prime}}&amp;&amp;\\
+a_{0}^{s+s^{\prime}}x&amp;a_{0}^{s^{\prime}}&amp;\\
+a_{0}^{s+s^{\prime}}z&amp;a_{0}^{s^{\prime}}y&amp;1\end{pmatrix}.
+$$
+
+(92) (93)
+
+
+The homomorphisms $\varpi_{3}$ maps the matrix ([92](https://arxiv.org/html/2408.10730v2#S6.E92 "In Example 6.1. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) to (94)
+
+$$
+\begin{pmatrix}a_{0}&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;\\
+&amp;a_{0,\,0}&amp;&amp;&amp;&amp;&amp;&amp;&amp;\\
+&amp;&amp;a_{1,\,0}&amp;&amp;&amp;&amp;&amp;&amp;\\
+a_{1}&amp;&amp;&amp;a_{0}&amp;&amp;&amp;&amp;&amp;&amp;\\
+&amp;a_{0,\,1}&amp;&amp;&amp;a_{0,\,0}&amp;&amp;&amp;&amp;&amp;\\
+&amp;&amp;a_{1,\,1}&amp;&amp;&amp;a_{1,\,0}&amp;&amp;&amp;\\
+a_{2}&amp;&amp;&amp;a_{1}&amp;&amp;&amp;a_{0}&amp;&amp;\\
+&amp;a_{0,\,2}&amp;&amp;&amp;a_{0,\,1}&amp;&amp;&amp;a_{0,\,0}&amp;\\
+&amp;&amp;a_{1,\,2}&amp;&amp;&amp;a_{1,\,1}&amp;&amp;&amp;a_{1,\,0}\end{pmatrix},
+$$
+
+
+hence the elements of U₃ is of the form
+
+
+$$
+I_{9}\oplus I_{3}\oplus\begin{pmatrix}1&amp;0\\
+x&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;0\\
+y&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;&amp;\\
+x&amp;1&amp;\\
+z&amp;y&amp;1\end{pmatrix}
+$$
+
+(95)
+
+
+By the homomorphism φ₃, the matrix ([95](https://arxiv.org/html/2408.10730v2#S6.E95 "In Example 6.1. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) in $\mathcal{U}_{3}(\overline{\mathbb{F}_{q}(t)})$ is mapped to
+
+
+$$
+I_{3}\oplus\begin{pmatrix}1&amp;0\\
+x&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;0\\
+y&amp;1\end{pmatrix}\oplus\begin{pmatrix}1&amp;&amp;\\
+x&amp;1&amp;\\
+z&amp;y&amp;1\end{pmatrix}\in U_{3}(\overline{\mathbb{F}_{q}(t)}).
+$$
+
+(96)
+
+
+If dimΓ_M₃⁽ˡ⁾=dimΓ_M₂⁽ˡ⁾+1, then we have
+
+
+$$
+\dim V_{3}=\dim U_{3}-\dim U_{2}=\left(\dim\Gamma_{M_{3}^{(l)}}-(n+1)\right)-\left(\dim\Gamma_{M_{2}^{(l)}}-(n+1)\right)=1
+$$
+
+
+(for V₃, see ([75](https://arxiv.org/html/2408.10730v2#S5.E75 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"))) and hence V₃ is equal to
+
+
+$$
+\left\lbrace I_{3}\oplus I_{2}\oplus I_{2}\oplus\begin{pmatrix}1&amp;&amp;\\
+0&amp;1&amp;\\
+z&amp;0&amp;1\end{pmatrix}\,\middle|\,z\in\overline{\mathbb{F}_{q}(t)}\right\rbrace \simeq\mathbb{G}_{a/\overline{\mathbb{F}_{q}(t)}}.
+$$
+
+(97)
+
+
+In this case, we can prove that the subgroup V₃ is contained in the image of φ₃.
+Take arbitrary $\xi\in\overline{\mathbb{F}_{q}(t)}$ and let
+
+
+$$
+v_{\xi}:=I_{3}\oplus I_{2}\oplus I_{2}\oplus\begin{pmatrix}1&amp;&amp;\\
+0&amp;1&amp;\\
+\xi&amp;0&amp;1\end{pmatrix}
+$$
+
+(98)
+
+
+be the corresponding matrix. Since φ̅₃ is surjective, we have $\gamma\in\Gamma_{(\rho_{n}\oplus M_{3})^{(2)}}(\overline{\mathbb{F}_{q}(t)})$ such that φ̅ᵢ(γ)=v_ξ.
+Let us take arbitrary $\alpha\in\overline{\mathbb{F}_{q}(t)}^{\times}$. Then we can take $\delta\in\Gamma_{(\rho_{n}\oplus M_{3})^{(2)}}(\overline{\mathbb{F}_{q}(t)})$ so that $\psi_{i}\circ\varpi_{i}(\delta)=\pi_{3}\circ\overline{\varphi}_{i}(\delta)=\alpha\cdot I_{3}$.
+Since Γ_(ρₙ N)⁽ˡ⁾ is commutative, we have φ₃(δ⁻¹ γ⁻¹ δγ)=φ₃(δ⁻¹)φ₃(γ⁻¹)φ₃(δ)φ₃(γ)=I₉, so it follows that the commutator δ⁻¹ γ⁻¹ δγ is an element of the kernel $\mathcal{U}_{3}(\overline{\mathbb{F}_{q}(t)})$.
+Since the image φ̅₃(δ) is of the form (99)
+
+$$
+\begin{pmatrix}\alpha&amp;&amp;\\
+\ast &amp;\alpha&amp;\\
+\ast &amp;\ast &amp;\alpha\end{pmatrix}\oplus\begin{pmatrix}\alpha^{s}&amp;\\
+\ast &amp;1\end{pmatrix}\oplus\begin{pmatrix}\alpha^{s^{\prime}}&amp;\\
+\ast &amp;1\end{pmatrix}\oplus\begin{pmatrix}\alpha^{s+s^{\prime}}&amp;&amp;\\
+\ast &amp;\alpha^{s^{\prime}}&amp;\\
+\ast &amp;\ast &amp;1\end{pmatrix},
+$$
+
+
+we have
+
+
+$$
+\overline{\varphi}_{3}(\delta^{-1}\gamma^{-1}\delta\gamma)=\varphi_{3}(\delta^{-1}\gamma^{-1}\delta\gamma)=v_{(\alpha^{s+s^{\prime}}-1)\xi}=I_{3}\oplus I_{2}\oplus I_{2}\oplus\begin{pmatrix}1&amp;&amp;\\
+0&amp;1&amp;\\
+(\alpha^{s+s^{\prime}}-1)\xi&amp;0&amp;1\end{pmatrix},
+$$
+
+(100)
+
+
+which implies that V₃ ⊂Imφ₃ as ξ and α are arbitrarily chosen.
+
+###### Lemma 6.2.
+
+The homomorphism φᵢ is an injection.
+
+###### Proof.
+
+It is enough to verify that the intersection
+$\left(\ker\varpi_{i}\right)\cap\left(\ker\overline{\varphi}_{i}\right)$
+is a trivial algebraic group since $\ker\varphi_{i}$ is included in $\left(\ker\varpi_{i}\right)\cap\left(\ker\overline{\varphi}_{i}\right)$.
+As we have (ρₙ N⊕ Mᵢ)⁽ˡ⁾=(ρₙ N)⁽ˡ⁾ ⊕ Mᵢ⁽ˡ⁾, there exists an closed immersion
+Γ_(ρₙ N⊕ Mᵢ)⁽ˡ⁾↪Γ_(ρₙ N)⁽ˡ⁾×Γ_Mᵢ⁽ˡ⁾
+and the following commutative diagram:
+
+Γ_(ρₙ N⊕ Mᵢ)⁽ˡ⁾Γ_(ρₙ N)⁽ˡ⁾Γ_(ρₙ N)⁽ˡ⁾×Γ_Mᵢ⁽ˡ⁾Γ_Mᵢ⁽ˡ⁾$\varpi_{i}$φ̅ᵢpr₁pr₂ (see Lemma [1.6](https://arxiv.org/html/2408.10730v2#S1.Thmthm6 "Lemma 1.6. ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+The intersection of $\ker\mathrm{pr}_{1}$ and $\ker\mathrm{pr}_{2}$ is trivial. These kernels of the projections respectively contain kernels $\ker\varpi_{i}$ and $\ker\overline{\varphi}_{i}$, hence the intersection $\left(\ker\varpi_{i}\right)\cap\left(\ker\overline{\varphi}_{i}\right)$ is also trivial.
+∎
+
+###### Proposition 6.3.
+
+The equality
+
+
+$$
+\dim\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}=\dim\Gamma_{M_{i}^{(l)}}+\dim\Gamma_{(\rho_{n}N)^{(l)}}-\dim\Gamma_{(\rho_{n}C)^{(l)}}
+$$
+
+(101)
+
+
+holds for 0≤i≤#Î.
+
+###### Proof.
+
+The one-side inequality dimΓ_(ρₙ N⊕ Mᵢ)⁽ˡ⁾≤dimΓ_Mᵢ⁽ˡ⁾+dimΓ_(ρₙ N)⁽ˡ⁾-dimΓ_(ρₙ C)⁽ˡ⁾ easily follows from Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and the trivial inequality
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(\mathbf{s})|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l,\,\mathbf{s}\in I\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\leq &amp; tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(\mathbf{s})|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,\mathbf{s}\in I\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+-tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n\right).
+\end{aligned}
+$$
+
+(102) (103) (104) (105)
+
+
+We prove the opposite inequality by induction on i.
+In the case i=0, we have Mᵢ=ρₙ C and hence we have
+
+
+$$
+\dim\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}=\dim\Gamma_{(\rho_{n}N)^{(l)}}
+$$
+
+(106)
+
+
+as ρₙ C is a sub-pre-t-motive of ρₙ N. Therefore, ([101](https://arxiv.org/html/2408.10730v2#S6.E101 "In Proposition 6.3. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) holds.
+
+Let us consider the case i≥1.
+If dimΓ_Mᵢ⁽ˡ⁾=dimΓ_Mᵢ₋₁⁽ˡ⁾ (see ([73](https://arxiv.org/html/2408.10730v2#S5.E73 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"))), we can obtain ([101](https://arxiv.org/html/2408.10730v2#S6.E101 "In Proposition 6.3. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) as follows:
+
+
+$$
+\begin{aligned}
+\dim\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}} &amp; \geq\dim\Gamma_{(\rho_{n}N\oplus M_{i-1})^{(l)}}\\
+\geq\dim\Gamma_{M_{i-1}^{(l)}}+\dim\Gamma_{(\rho_{n}N)^{(l)}}-\dim\Gamma_{(\rho_{n}C)^{(l)}}\\
+=\dim\Gamma_{M_{i}^{(l)}}+\dim\Gamma_{(\rho_{n}N)^{(l)}}-\dim\Gamma_{(\rho_{n}C)^{(l)}},
+\end{aligned}
+$$
+
+(107) (108) (109)
+
+
+the second inequality is given by the induction hypothesis. Hence we assume dimΓ_Mᵢ⁽ˡ⁾=dimΓ_Mᵢ₋₁⁽ˡ⁾+1 (see ([73](https://arxiv.org/html/2408.10730v2#S5.E73 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"))) in what follows.
+
+We claim that the inequality
+
+
+$$
+\dim\varphi_{i}(\mathcal{U}_{i})\geq\dim U_{i}
+$$
+
+(110)
+
+
+holds under this assumption.
+We first note that the kernel Vᵢ in ([75](https://arxiv.org/html/2408.10730v2#S5.E75 "In 5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) is isomorphic to Gₐ as we have observed that Vᵢ is a closed subgroup of Gₐ in the end of Section [5](https://arxiv.org/html/2408.10730v2#S5 "5. Pre-𝑡-motives associated to multiple zeta values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and we have assumed that dimΓ_Mᵢ⁽ˡ⁾=dimΓ_Mᵢ₋₁⁽ˡ⁾+1, which implies dim Vᵢ=dim Uᵢ-dim Uᵢ₋₁=dimΓ_Mᵢ⁽ˡ⁾-dimΓ_Mᵢ₋₁⁽ˡ⁾=1.
+
+Let us begin by showing the inclusion Vᵢ ⊂φᵢ(Uᵢ).
+We take arbitrary $x\in\overline{\mathbb{F}_{q}(t)}$ and let $v_{x}\in V_{i}(\overline{\mathbb{F}_{q}(t)})$ be the element which is corresponding to x via the isomorphism Vᵢ ≃Gₐ.
+By surjectivity of $\overline{\varphi}_{i}:\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\twoheadrightarrow\Gamma_{M_{i}^{(l)}}$, we can take
+
+
+$$
+\gamma\in\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}(\overline{\mathbb{F}_{q}(t)})
+$$
+
+(111)
+
+
+such that φ̅ᵢ(γ)=vₓ.
+We also take $a\in\overline{\mathbb{F}_{q}(t)}^{\times}\setminus\overline{\mathbb{F}_{q}}^{\times}$ and
+take
+
+
+$$
+\delta\in\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}(\overline{\mathbb{F}_{q}(t)})
+$$
+
+(112)
+
+
+such that we have
+
+
+$$
+\pi_{i}\circ\overline{\varphi}_{i}(\delta)=\psi_{i}\circ\varpi_{i}(\delta)=\begin{pmatrix}a&amp;0&amp;\cdots&amp;\cdots&amp;0\\
+0&amp;a&amp;0&amp;\cdots&amp;0\\
+\vdots&amp;0&amp;a&amp;\ddots&amp;\vdots\\
+\vdots&amp;\vdots&amp;\ddots&amp;\ddots&amp;0\\
+0&amp;0&amp;\cdots&amp;0&amp;a\end{pmatrix}\in\Gamma_{(\rho_{n}C)^{(l)}}(\overline{\mathbb{F}_{q}(t)}),
+$$
+
+(113)
+
+
+recall here that $\varpi_{i}$ and ψᵢ are suejection.
+As $\Gamma_{(\rho_{n}N)^{(l)}}(\overline{\mathbb{F}_{q}(t)})$ is a commutative group, we have
+
+
+$$
+\varpi_{i}(\delta^{-1}\gamma^{-1}\delta\gamma)=1\in\Gamma_{(\rho_{n}N)^{(l)}}(\overline{\mathbb{F}_{q}(t)}),
+$$
+
+(114)
+
+
+hence δ⁻¹ γ⁻¹ δγ is an element of the kernel $\mathcal{U}_{i}(\overline{\mathbb{F}_{q}(t)})$.
+On the other hand, we have
+
+
+$$
+\varphi_{i}(\delta^{-1}\gamma^{-1}\delta\gamma)=v_{x}^{-1}v_{a^{\mathrm{wt}\mathbf{s}_{i}}x}=v_{a^{\mathrm{wt}\mathbf{s}_{i}}x-x}=v_{(a^{\mathrm{wt}\mathbf{s}_{i}}-1)x}
+$$
+
+(115)
+
+
+by the similar calculation to ([100](https://arxiv.org/html/2408.10730v2#S6.E100 "In Example 6.1. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+Since $a\in\overline{\mathbb{F}_{q}(t)}^{\times}\setminus\overline{\mathbb{F}_{q}}^{\times}$ and $x\in\overline{\mathbb{F}_{q}(t)}$ are arbitrarily chosen, we have Vᵢ ⊂φᵢ(Uᵢ).
+
+We assumed that dimΓ_(ρₙ N⊕ Mᵢ₋₁)⁽ˡ⁾≥dimΓ_Mᵢ₋₁⁽ˡ⁾+dimΓ_(ρₙ N)⁽ˡ⁾-dimΓ_(ρₙ C)⁽ˡ⁾, which is the induction hypothesis. By this assumption we also have
+
+
+$$
+\begin{aligned}
+\dim\varphi_{i-1}(\mathcal{U}_{i-1}) &amp; =\dim\mathcal{U}_{i-1}=\dim\Gamma_{(\rho_{n}N\oplus M_{i-1})^{(l)}}-\dim\Gamma_{(\rho_{n}N)^{(l)}}\\
+\geq\dim\Gamma_{M_{i-1}^{(l)}}-\dim\Gamma_{(\rho_{n}C)^{(l)}}=\dim U_{i-1}.
+\end{aligned}
+$$
+
+(116) (117)
+
+
+Here the first equality follows from Lemma [6.2](https://arxiv.org/html/2408.10730v2#S6.Thmthm2 "Lemma 6.2. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+
+Next we will obtain dimφᵢ(Uᵢ)≥dim Uᵢ.
+As (ρₙ N⊕ Mᵢ₋₁)⁽ˡ⁾ is a direct summand of (ρₙ N⊕ Mᵢ)⁽ˡ⁾ for each 1≤i≤#Î, we have a surjective homomorphism $\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}}\twoheadrightarrow\Gamma_{(\rho_{n}N\oplus M_{i-1})^{(l)}}$, which induces a surjection $\mathcal{F}_{i}:\mathcal{U}_{i}\twoheadrightarrow\mathcal{U}_{i-1}$.
+If we consider the following commutative diagram
+
+
+$$
+\mathcal{U}_{i}\quad \mathcal{U}_{i-1}\quad U_{i}\quad U_{i-1}\quad \mathcal{F}_{i}\quad f_{i}\quad \varphi_{i}\quad \varphi_{i-1}
+$$
+
+(118)
+
+
+then we obtain
+
+
+$$
+\begin{aligned}
+\dim f_{i}\left(\varphi_{i}(\mathcal{U}_{i})\right) &amp; =\dim(f_{i}\circ\varphi_{i})(\mathcal{U}_{i})=\dim(\varphi_{i-1}\circ\mathcal{F}_{i})(\mathcal{U}_{i})=\dim\left(\varphi_{i-1}(\mathcal{F}_{i}(\mathcal{U}_{i}))\right)\\
+=\dim\varphi_{i-1}(\mathcal{U}_{i-1})\geq\dim U_{i-1}
+\end{aligned}
+$$
+
+(119) (120)
+
+
+by ([116](https://arxiv.org/html/2408.10730v2#S6.E116 "In Proof. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")). As we have an exact sequences
+
+
+$$
+1\rightarrow V_{i}\hookrightarrow\varphi_{i}(\mathcal{U}_{i})\twoheadrightarrow f_{i}\left(\varphi_{i}(\mathcal{U}_{i})\right)\twoheadrightarrow 1
+$$
+
+(121)
+
+
+and
+
+
+$$
+1\rightarrow V_{i}\hookrightarrow\mathcal{U}_{i}\twoheadrightarrow U_{i-1}\twoheadrightarrow 1,
+$$
+
+(122)
+
+
+we have
+
+
+$$
+\dim\varphi_{i}(\mathcal{U}_{i})=\dim V_{i}+\dim f_{i}\left(\varphi_{i}(\mathcal{U}_{i})\right)\geq\dim V_{i}+\dim U_{i-1}=\dim U_{i}.
+$$
+
+(123)
+
+
+We can deduce the inequality ([101](https://arxiv.org/html/2408.10730v2#S6.E101 "In Proposition 6.3. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) under the assumption dimΓ_Mᵢ⁽ˡ⁾=dimΓ_Mᵢ₋₁⁽ˡ⁾+1 as follows:
+
+
+$$
+\begin{aligned}
+\dim\Gamma_{(\rho_{n}N\oplus M_{i})^{(l)}} &amp; =\dim\mathcal{U}_{i}+\dim\Gamma_{(\rho_{n}N)^{(l)}}=\dim\varphi_{i}(\mathcal{U}_{i})+\dim\Gamma_{(\rho_{n}N)^{(l)}}\\
+\geq\dim U_{i}+\dim\Gamma_{(\rho_{n}N)^{(l)}}\\
+=\dim\Gamma_{M_{i}^{(l)}}+\dim\Gamma_{(\rho_{n}N)^{(l)}}-\dim\Gamma_{(\rho_{n}C)^{(l)}}.
+\end{aligned}
+$$
+
+(124) (125) (126)
+
+
+Here the second equality follows from Lemma [6.2](https://arxiv.org/html/2408.10730v2#S6.Thmthm2 "Lemma 6.2. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+Therefore we complete our proof for ([101](https://arxiv.org/html/2408.10730v2#S6.E101 "In Proposition 6.3. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")).
+∎
+
+We get the following Theorem [1.5](https://arxiv.org/html/2408.10730v2#S1.Thmthm5 "Theorem 1.5 ([P08], [C09, (1.2)]). ‣ 1.1. Notations ‣ 1. Preliminaries ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") and Proposition [6.3](https://arxiv.org/html/2408.10730v2#S6.Thmthm3 "Proposition 6.3. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+
+###### Theorem 6.4.
+
+For n≥0 and l≥0 and an finite set I of indices such that ([3](https://arxiv.org/html/2408.10730v2#S0.E3 "In 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) holds, we have
+
+
+$$
+\begin{aligned}
+tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\mathscr{L}_{\mathbf{s}}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\lt l,\,\mathbf{s}\in I\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+= &amp; tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\Omega_{l}^{(-l^{\prime})}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\lt l\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta},\,\partial_{t}^{(n^{\prime})}\mathscr{L}_{\mathbf{s}}|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n,\,\mathbf{s}\in I\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+-tr\text{.}deg_{\overline{k}}\overline{k}\left(\partial_{t}^{(n^{\prime})}\Omega|_{t=\theta}\,\middle|\,0\leq n^{\prime}\leq n\right).
+\end{aligned}
+$$
+
+(127) (128) (129) (130)
+
+
+In the case where uᵢ is the Anderson-Thakur polynomial Hᵢ₋₁ for each i≥1, we have Theorem [0.3](https://arxiv.org/html/2408.10730v2#S0.Thmthm3 "Theorem 0.3. ‣ 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values").
+When n=0 and I={1, 2, …, s}, this theorem recovers the algebraic independence of arithmetic gamma values and Carlitz zeta values established in [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10)].
+That is, Theorem [6.4](https://arxiv.org/html/2408.10730v2#S6.Thmthm4 "Theorem 6.4. ‣ 6. A proof of main result ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values") deduce [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10), Theorem 4.2.2] by [[CPTY10](https://arxiv.org/html/2408.10730v2#bib.bibx10), Corollary 3.3.3] and [[CY07](https://arxiv.org/html/2408.10730v2#bib.bibx12), Main Theorem].
+Moreover, by ([45](https://arxiv.org/html/2408.10730v2#S3.E45 "In 3. Hypertranscendence of arithmetic gamma values ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values")) and Theorem [0.4](https://arxiv.org/html/2408.10730v2#S0.Thmthm4 "Theorem 0.4 ([Ma24, Theorem 5.19 (2)]). ‣ 0.1. Background in positive characteristic ‣ 0. Introduction ‣ Hyperderivatives of the deformation series associated with arithmetic gamma values and characteristic 𝑝 multiple zeta values"),
+we get the following corollary.
+
+###### Corollary 6.5.
+
+If we take an index s=(s₁, …, s_d)∈ℤ_≥1ʳ and assume that $p\nmid s_{i},\,(q-1)\nmid s_{i}$ for 1≤i≤d and s₁, …, s_d are distinct, then the following is an algebraically independent set
+
+
+$$
+\left\lbrace \begin{matrix}\partial_{t}^{(n^{\prime})}G(q^{l^{\prime}}/(1-q^{l}))|_{t=\theta},\,\\
+\partial_{t}^{(n^{\prime})}\zeta_{A}^{\mathrm{AT}}(s_{j_{1}},\,\dots,\,s_{j_{d^{\prime}}})|_{t=\theta}\end{matrix}\,\middle|\,0\leq n^{\prime}\leq n,\,0\leq l^{\prime}\leq l-1,\,1\leq j_{1}\lt \cdots\lt j_{d^{\prime}}\leq d\right\rbrace .
+$$
+
+
+## Acknowledgements
+
+The first author is supported by JSPS KAKENHI Grant Number JP22KJ2534. The second author is supported by JSPS KAKENHI Grant Number JP23KJ1079.
+
+## References
+
+- [A86]
+   G. W. Anderson, t-motives, Duke Math. J. 53(1986), no.2, 457–502.
+- [ABP04]
+   G. W. Anderson, W. D. Brownawell and M. A. Papanikolas, Determination of the algebraic relations among special Γ-values, Ann. Math. 160, no.2, (2004), 237–313.
+- [AT90]
+   G.W. Anderson, D. S. Thakur, Tensor powers of the Carlitz module and zeta values. Ann. Math. 132(1), 159–191 (1990).
+- [AT09]
+
+  G. W. Anderson, D. S. Thakur, Multizeta values for 𝔽_q[t], their period interpretation, and relations between them, Int. Math. Res. Not. IMRN (2009), no.11, 2038–2055.
+- [BK76]
+   S. Bank and R. Kaufman, An extension of Hölder’s theorem concerning the Gamma function. Funkcialaj Ekvacioj, 19, 53–63, 1976.
+- [Ca35]
+   L. Carlitz,
+  On certain functions connected with polynomials in a Galois field.
+  Duke Math. J.1 (1935), no.2, 137–168.
+- [C09]
+   C.-Y. Chang, A note on a refined version of Anderson-Brownawell-Papanikolas criterion, J. Number Theory, 129, (2009), 729–738.
+- [C14]
+   C.-Y. Chang, Linear independence of monomials of multizeta values in positive characteristic, Compositio Math., 150, (2014), 1789–1808.
+- [CGM21]
+   C.-Y. Chang, N. Green, and Y. Mishiba, Taylor coefficients of Anderson-Thakur series and explicit formulae, Math. Ann., 379 (2021), pp.1425–1474.
+- [CPTY10]
+   C.-Y. Chang, M. A. Papanikolas, D. S. Thakur and J. Yu, Algebraic independence of arihmetic gammavalues and Carlitz zeta values, Adv. Math., 223 (2010), 1137–1154.
+- [CPY11]
+   C.-Y. Chang, M. A. Papanikolas and J. Yu, Frobenius difference equations and algebraic independence of zeta values in positive equal characteristic, Algebra &amp; Number Theory 5 (2011), 111–129.
+- [CY07]
+
+  C.-Y. Chang and J. Yu,
+  Determination of algebraic relations among special zeta values in positive characteristic,
+  Adv. Math.216(2007), no.1, 321–345.
+- [DM82]
+   P. Deligne, J. S. Milne Tannakian categories, Hodge cycles, motives, and Shimura varieties, vol. 900 of Lecture Notes in Mathematics, Springer-Verlag, Berlin-New York, 1982, 101–228.
+- [G80]
+   D. Goss, Modular form for 𝔽ᵣ[T] , J. Reine Angrew. Math. 317 (1980) 16–39.
+- [G96]
+   D. Goss, Basic structures of function field arithmetic, Springer-Verlag, Berlin, 1996.
+- [Hi01]
+   D. Hilbert, Mathematische probleme, Arch. Math. Phys., 1, 44–63 and 213–317, 1901.
+- [H87]
+   O. Hölder, Über die Eigenschaft der Γ-Funktion, keiner algebraischen Differentialgleichung zugenügen. Math. Ann. 28, 1–13 (1887).
+- [HWN20]
+   J. Huang, T. Wai Ng, Hypertranscendency of Perturbations of Hypertranscendental Functions, Journal of Mathematical Analysis and Applications Vol. 491, Issue 2, 15, November 2020.
+- [Mat02]
+   K. Matsumoto, On analytic continuation of various multiple zeta-functions, Number Theory for the Millenium (Urbana, 2000), Vol. 11, M. A. Bennett et. al. (eds.), A. K. Peters, Natick, MA, 2002, pp. 417–440.
+- [Ma24]
+   D. Matsuzuki, On algebraic independence of Taylor coefficients of certain Anderson-Thakur series, 2024, arXiv:2404.16427.
+- [M18]
+   A. Maurischat Prolongations of t-motives and algebraic independence of periods, Doc. Math. 23 (2018), 815–838.
+- [M22]
+   A. Maurischat, Algebraic independence of the Carlitz period and its hyperderivatives, J. Number Theory, 240, (2022), 145–162.
+- [Mi15]
+   Y. Mishiba, p-th power relations and Euler-Carlitz relations among multizeta values, in Algebraic number theory and related topics 2013, RIMS Kôkyûroku Bessatsu, B53, Res. Inst. Math. Sci. (RIMS), Kyoto, 2015, 13–29.
+- [N21]
+   C. Namoijam, Algebraic relations among hyperderivatives of periods and logarithms of Drinfeld modules, 2021, arXiv:2103.09485.
+- [NP22]
+   C. Namoijam, M. A. Papanikolas, Hyperderivatives of periods and quasi-periods for Anderson t-modules, Mem. Amer. Math. Soc. 302, (2024), no.1517.
+- [P08]
+   M. A. Papanikolas, Tannakian duality for Anderson-Drinfeld motives and algebraic independence of Carlitz logarithms, Invent. Math. 171, no.1, (2008), 123–174.
+- [T91]
+   D. S. Thakur, Gamma functions for function fields and Drinfel’d modules Ann. of Math. (2) 134 (1991), no.1, 25–64.
+- [T04]
+   D. S. Thakur, Function Field Arithmetic, World Sci., NJ, (2004).
+- [US98]
+  Y. Uchino, T. Satoh, Function field modular forms and higher-derivations, Math. Ann. 311 (1998), no.3, 439–466.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

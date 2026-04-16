@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>33_2110.07446</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# The correlated variability control problem: a dominant approach\*
+
+Marcela Ordorica Arango1 and Alessio Franci1
+\*This work was supported by UNAM-DGAPA PAPIIT grant n. 102420, and Conacyt grant n. CB-A1-S-10610.1Math Department, National Autonomous University of Mexico, 04510, Mexico City, Mexico
+marcela.ordorica@gmail.com, afranci@ciencias.unam.mx
+
+###### Abstract
+
+Given a population of interconnected input-output agents repeatedly exposed to independent random inputs, we talk of correlated variability when agents’ outputs are variable (i.e., they change randomly at each input repetition) but correlated (i.e., they do not vary independently across input repetitions). Correlated variability appears at multiple levels in neuronal systems, from the molecular level of protein expression to the electrical level of neuronal excitability, but its functions and origins are still debated.
+Motivated by advancing our understanding of correlated variability, we introduce the (linear) correlated variability control problem as the problem of controlling steady-state correlations in a linear dynamical network in which agents receive independent random inputs. Although simple, the chosen setting reveals important connections between network structure, in particular, the existence and the dimension of dominant (i.e., slow) dynamics in the network, and the emergence of correlated variability.
+
+## I INTRODUCTION
+
+Correlated variability is ubiquitous in neuronal systems. Ion channel expression in a population of homogeneous neurons exhibits correlated variability: two neurons of the same type can express very different densities of ion channels but the way in which ion channel density varies across neurons is correlated [[12](#bib.bib12), [13](#bib.bib13)]. The role of correlated variability at the molecular level of ion channel expression is debated but it is thought to help finding multiple solutions to the same neural design problem. We recently suggested that correlated variability in ion channel expressions emerges from the dynamical properties of an underlying molecular regulatory networks [[6](#bib.bib6)].
+
+Correlated variability is also observed in the electrical activity of neurons in response to incoming stimuli. When a same stimulus is repeatedly presented to a neuronal population, the intensity of neural response varies across stimulus repetitions but variability in neuronal responses is correlated between neurons [[8](#bib.bib8)]. Correlated variability is known to shape information coding capabilities of large neuronal populations [[1](#bib.bib1)] but a number of other functions have been explored like the modulation of working memory [[9](#bib.bib9)] and the formation of neural assemblies through synaptic plasticity [[3](#bib.bib3)]. The origins of correlated variability in the electrical activity of neuronal populations is debated [[8](#bib.bib8)], but recurrent connections seem to play a fundamental role [[11](#bib.bib11)].
+
+To the best of our knowledge, the problem of controlling correlated variability has never been tackled from a control-theoretical perspective. Here, we give a first step toward addressing this problem in a linear control setting by considering a network of recurrently interconnected scalar agents under the effect of independent random inputs. The main results we prove reveal that the existence of a solution to the correlated variability control problem and the dimension of the solution set are tightly linked to the existence of a dominant (slow) eigenvalue of the network dynamics and, more precisely, to the algebraic and geometric multiplicity of this eigenvalue. Our results provide a first methodology to translate our understanding of correlated variability in biological neural systems into engineered neuromorphic controlled system and artificial neural networks.
+
+## II NOTATION AND PRELIMINARIES
+
+Given¹ a probability space (Ω,F,P), a random variable is a measurable function X:Ω→ℝ.
+A normally distributed random variable X is a random variable whose probability density function is given by f(x)=(1)/(σ√(2π))e^-1/2((x-μ)/(σ))², where σ&gt;0, μ∈ℝ is called the mean of X and σ² is its variance.
+Two random variables X and Y are said to be independent if, for all Borel sets C and D, P(X∈ C,Y∈ D)=P(X∈ C)P(Y∈ D).
+Nₙ(0,1) denotes the space of vectors of n normally distributed independent random variables with zero mean and unitary variance. When it exists, the expected value of a random variable X is defined as 𝔼[X]=∫_Ω XdP.
+The covariance between two random variables X and Y is cov(X,Y)=𝔼[XY]-𝔼[X]𝔼[Y]. If X and Y are independent, then cov(X,Y)=0. The covariance function is bilinear, i.e., for a,b,c,d∈ℝ, cov(aX₁+bX₂,cX₃+dX₄)=accov(X₁,X₃)+adcov(X₁,X₄)+bccov(X₂,X₃)+bdcov(X₂,X₄). The variance of a random variable X is var(X)=cov(X,X)≥0. The correlation coefficient between the random variables X and Y such that var(X),var(Y)&gt;0 is cor(X,Y)=(cov(X,Y))/(√(var(X)var(Y))). Given a vector of n random variables X=(X₁,X₂,…,Xₙ), the covariance matrix of X is the matrix Σ with entries Σᵢⱼ=[cov(Xᵢ,Xⱼ)]. For n=2, the covariance matrix defines a covariance ellipse, which is the ellipse whose axis are the eigenvectors of Σ and whose axis lengths are the square root of the respective eigenvalues.
+The symbol δᵢⱼ denotes Kronecker’s delta: δᵢⱼ=0 if i≠j and δᵢⱼ=1 if i=j. For any matrix A∈ℝⁿ× n and an eigenvalue λ of A, μ_A(λ) denotes the algebraic multiplicity of λ and γ_A(λ)≤μ_A(λ) its geometric multiplicity. When γ_A(λ)&lt;μ_A(λ), A does not admit a base of eigenvectors, in which case we resort to generalized eigenvectors and the associated Jordan’s canonical form.
+An eigenvalue λ₁ of A is dominant if λ₁ is real and all other eigenvalues of A λ₂,…,λₙ are such that Re(λᵢ)≤λ₁. A dominant eigenvector is an eigenvector associated to a dominant eigenvalue. A vector is positive if all its entries are positive. diag(d₁,…,dₙ) denotes the diagonal matrix with entries d₁,…,dₙ. A Metzler matrix is a matrix such that all its off-diagonal entries are nonnegative. A matrix is reducible if it’s similar to a matrix of he form
+[M₁, M₂; 0, M₃]. If a matrix is not reducible, it’s irreducible. Finally, a matrix is Hurwitz if all its eigenvalues have strictly negative real part. ℝ{v₁,…,vₘ} denotes the subspace spanned spanned by v₁,…,vₘ. Given two vectors x,y∈ℝⁿ, ⟨x,y⟩=Σᵢ₌₁ⁿ xᵢ,yᵢ denotes the standard Euclidean scalar product between them.
+
+We refer the reader to [[5](#bib.bib5)] for details about measure theory and probability
+
+## III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS
+
+Consider the following random linear control system
+
+
+$$
+\dot{\mathbf{x}}=A\mathbf{x}+\mathbf{\xi}\,,
+$$
+
+(1)
+
+
+where x=[xᵢ]ᵢ₌₁ⁿ ∈ℝⁿ is the state, A=[aᵢⱼ]ᵢ,ⱼ₌₁ⁿ ∈ℝⁿ× n is Hurwitz, and ξ=[ξᵢ]ᵢ₌₁ⁿ ∈Nₙ(0,1) are random inputs. We interpret A as a weighted signed adjacency matrix, i.e., aᵢⱼ, i≠j, determines the network interaction between variable xᵢ and variable xⱼ. If aᵢⱼ=0, there are no direct network interactions between xᵢ and xⱼ, whereas if aᵢⱼ&gt;0 (&lt;0) the interaction between the two variables is excitatory (inhibitory). Diagonal terms aᵢᵢ model internal dynamics of variable xᵢ. The exponentially stable equilibrium χ=[χₖ]ₖ₌₁ⁿ of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) satisfies χ=-A⁻¹ ξ. Thus, χ is also a vector of random variables. We talk of a random equilibrium.
+
+###### Problem 1 (Correlated variability control)
+
+Given cᵢ,ⱼ, i,j∈{1,…,n}, i≠j, such that -1≤cᵢ,ⱼ=cⱼ,ᵢ≤1, find a Hurwitz matrix A such that the random equilibrium χ satisfies cor(χᵢ,χⱼ)=cᵢ,ⱼ.
+
+The goal of this paper is to determine necessary conditions on the network structure defined by A such that Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") admits a solution, at least for some choices of the desired correlations cᵢ,ⱼ, and to determine the geometry of the solution set, in case it is not empty.² In the following two sections, we illustrate two extreme cases leading respectively to null and full (anti)correlations. In both cases, Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") has no solution except for very specific choices of the desired correlations.
+
+Of course, Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") could be solved computationally using brute force. Indeed, χₖ=Σₗ₌₁ⁿ[A⁻¹]ₖₗ ξₗ and therefore var(χₖ)=Σₗ₌₁ⁿ([A⁻¹]ₖₗ)² and cov(χᵢ,χⱼ)=Σₗ₌₁ⁿ[A⁻¹]ᵢₗ[A⁻¹]ⱼₗ, where we used bilinearity of the covariance function and the fact that var(ξₖ)=1 and cov(ξᵢ,ξⱼ)=0. If follows that
+cor(χᵢ,χⱼ)=(Σₗ₌₁ⁿ[A⁻¹]ᵢₗ[A⁻¹]ⱼₗ)/(√(Σₗ₌₁ⁿ([A⁻¹]ᵢₗ)² Σₗ₌₁ⁿ([A⁻¹]ⱼₗ)²)),
+which, in the context of Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*"), leads to an intricate implicit system of equations for the elements of A that might or might not admit a solution. In either case, such a brute force approach is not informative about which network structures, as determined by A, lead to a solution for Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*"), or what the geometry of the solution set look like.
+
+### III-A Null correlation in the absence of network interactions
+
+###### Theorem 1
+
+Suppose A is diagonal. Then , for all i,j∈{1,…,n}, i≠j, cor(χᵢ,χⱼ)=0 and therefore Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") is unsolvable whenever cᵢ,ⱼ≠0.
+
+###### Proof:
+
+Observe that χᵢ=-(ξᵢ)/(aᵢᵢ). By bilinearity of the covariance function, it follows that
+cov(χᵢ,χⱼ)=(1)/(aᵢᵢ aⱼⱼ)cov(ξᵢ,ξⱼ)=(1)/(aᵢᵢ aⱼⱼ)δᵢⱼ.
+On the other hand, var(χᵢ)=(1)/(aᵢᵢ²)var(ξᵢ)=(1)/(aᵢᵢ²). Hence,
+cor(χᵢ,χⱼ)=(cov(χᵢ,χⱼ))/(√(var(χᵢ)var(χⱼ)))=δᵢⱼ
+and the result follows.
+∎
+
+Theorem [1](#Thmthm1 "Theorem 1 ‣ III-A Null correlation in the absence of network interactions ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") proves the intuitive result that in the absence of network interactions (i.e., aᵢⱼ=0 if i≠j) and in the presence of uncorrelated inputs, the network states are also uncorrelated at equilibrium. Figure [1](#S3.F1 "Figure 1 ‣ III-A Null correlation in the absence of network interactions ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") illustrates this result by simulating one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) with A=diag(-0.54,-0.28,-0.14). The resulting equilibrium cloud appears as 3-dimensional ellipse whose axis are parallel to the coordinate axis. Projecting equilibria on the three coordinate planes, the measured correlations are (close to, due to finite sample size) zero.
+
+![Figure 1](assets/33_2110.07446/x1.png)
+
+![Figure 1](assets/33_2110.07446/x2.png)
+
+![Figure 1](assets/33_2110.07446/x3.png)
+
+![Figure 1](assets/33_2110.07446/x4.png)
+
+Figure 1: Steady state solution for one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) with A=diag(-0.54,-0.28,-0.14). The computed correlations are close to zero as predicted. Yellow ellipses are covariance ellipses.
+
+### III-B Full (anti)correlations in singular 1-dominant networks
+
+###### Theorem 2
+
+Suppose A has a positive dominant eigenvector v₁ and associated eigenvalue λ₁&lt;0. Let λ₂,…,λₙ be the remaining eigenvalues of A satisfying Re(λᵢ)&lt;λ₁, i=2,…,n. Then, in the singular limit ε=(-1)/(maxᵢ&gt;1{Re(λᵢ)})→ 0 and fixed λ₁, cor(χᵢ,χⱼ)=1 for all i,j∈{1,…,n} and therefore Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") is unsolvable whenever cᵢ,ⱼ≠1.
+
+###### Proof:
+
+Let U be the matrix that transforms A in its Jordan canonical form J, i.e., A=UJU⁻¹, with J=[λ₁, 0; 0, J₂].
+Let x̃=U⁻¹ x. Then,
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x_{1}}+\langle U^{-1}_{1\cdot},[\xi_{j}]_{j=1}^{n}\rangle,\\
+[\dot{\tilde{x}}_{i}]_{i=2}^{n} &amp; =J_{2}[x_{j}]_{j=1}^{n}+[\langle U_{i\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle]_{i=1}^{n}\,.
+\end{aligned}
+$$
+
+
+It follows along the same lines as [[6](#bib.bib6), Theorem 1] that in the limit ε→ 0, model ([2](#S3.E2 "In Proof: ‣ III-B Full (anti)correlations in singular 1-dominant networks ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) reduces to the slow dynamics
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x_{1}}+\langle U^{-1}_{1\cdot},[\xi_{j}]_{j=1}^{n}\rangle,\\
+\tilde{x}_{i} &amp; =0,\quad i=2,\ldots,n\,.
+\end{aligned}
+$$
+
+
+Let χ̃₁=-(⟨U⁻¹₁·,[ξⱼ]ⱼ₌₁ⁿ⟩)/(λ₁). Then, in the limit ε→ 0, χᵢ=Uᵢ₁χ̃₁ and therefore, at equibrilium, $\mathrm{cor}(\chi_{i},\chi_{j})=\mathrm{cor}(U_{i1}\tilde{\chi}_{1},U_{j1}\tilde{\chi}_{1})=\frac{\mathrm{cov}(U_{i1}\tilde{\chi}_{1},U_{j1}\tilde{\chi}_{1})}{\sqrt{\mathrm{var}(U_{i1}\tilde{\chi}_{1})\mathrm{var}(U_{j1}\tilde{\chi}_{1})}}=\frac{U_{i1}U_{j1}\mathrm{cov}(\tilde{\chi}_{1},\tilde{\chi}_{1})}{\sqrt{U_{i1}^{2}U_{j1}^{2}\mathrm{var}(\tilde{\chi}_{1})^{2}}}=1$.
+∎
+
+Theorem [2](#Thmthm2 "Theorem 2 ‣ III-B Full (anti)correlations in singular 1-dominant networks ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") shows that if A has a positive dominant eigenvector with a negative associated eigenvalue λ₁ (e.g., A is Metzler and irreducible [[2](#bib.bib2), Lemma VIII.1] or A is eventually positive [[7](#bib.bib7), Theorem 5]), and if the separation between the slow eigenvalue and the rest of the spectrum is sufficiently large, then all pairs of variables are fully correlated. Figure [2](#S3.F2 "Figure 2 ‣ III-B Full (anti)correlations in singular 1-dominant networks ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") illustrates this result by simulating one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) with A constructed through the inverse of the unitary change of base that diagonalizes it to possess the following (eigenvalue,eigenvector) pairs³: (-0.01,(0.45,0.81,0.36)), (-0.2,(-0.81,0.54,-0.2)), (-1.0,(-0.36,-0.2,0.9)). Observe that the resulting equilibrium cloud appears as a three-dimensional ellipse sharply elongated along the dominant (slow) direction because the input-to-state gain along this direction is much larger than along non-dominant ones.
+Projecting equilibria on the three coordinate planes, the measured correlations are all (close to, due to finite sample size and finite ε=0.01) one.
+
+Note that three chosen eigenvectors are orthonormal. For clarity, vectors’ entries are reported up to the second digit.
+
+![Figure 2](assets/33_2110.07446/x5.png)
+
+![Figure 2](assets/33_2110.07446/x6.png)
+
+![Figure 2](assets/33_2110.07446/x7.png)
+
+![Figure 2](assets/33_2110.07446/x8.png)
+
+Figure 2: Steady state solution for one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) in case A possesses a single dominant direction. The computed correlations are close to one as predicted. Yellow ellipses are covariance ellipses.
+
+###### Remark 1
+
+For ε&gt;0 and sufficiently small, if follows along the same line as [[6](#bib.bib6), Proposition 5], that, cor(xᵢ∗,xⱼ∗)=1-O(ε) for all i,j∈{1,…,n}.
+
+The following theorem addresses the case in which the dominant eigendirection v₁ has mixed-sign entries. In this case, any pair of variables is either fully correlated or fully anticorrelated.
+
+###### Theorem 3
+
+Suppose A has a dominant eigendirection v₁ with associated eigenvalue λ₁&lt;0. Let λ₂,…,λₙ be the remaining eigenvalues of A satisfying Re(λᵢ)≪λ₁, i=2,…,n. Then, in the singular limit ε=(-1)/(maxᵢ&gt;1{Re(λᵢ)})→ 0 and fixed λ₁, cor(χᵢ,χⱼ)=sgn([v₁]ᵢ[v₁]ⱼ) for all i,j∈{1,…,n} and therefore Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") is unsolvable whenever cᵢ,ⱼ≠± 1.
+
+###### Proof:
+
+Follows along the same lines as the proof of Theorem [2](#Thmthm2 "Theorem 2 ‣ III-B Full (anti)correlations in singular 1-dominant networks ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") and observing that Uᵢ₁=[v₁]ᵢ.
+∎
+
+## IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE
+
+The results in the Theorems [1](#Thmthm1 "Theorem 1 ‣ III-A Null correlation in the absence of network interactions ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") and [2](#Thmthm2 "Theorem 2 ‣ III-B Full (anti)correlations in singular 1-dominant networks ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") shows that it should a priori be possible to span the whole range of correlation degrees, from null (no network) to full (strongly 1-dominant network), by suitably changing the network structure. The rationale we follow here is that increasing the dimension of the dominant subspace and designing suitable slow dynamics on it leads a constructive geometric way to solve Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*").
+
+### IV-A The dominant eigenvalue has algebraic and geometric multiplicity two
+
+###### Assumption 1
+
+A has a real repeated dominant eigenvalue λ₁&lt;0, with γ_A(λ₁)=μ_A(λ₁)=2, and dominant eigenvectors v₁ and v₂. Let λ₃,…,λₙ, Re(λᵢ)≪λ₁, i=3,…,n be the remaining eigenvalues of A.
+
+###### Lemma 1
+
+Without loss of generality, v₁ and v₂ can be taken to be orthonormal.
+
+###### Proof:
+
+Any vector in ℝ{v₁,v₂} is also an eigenvector of A with eigenvalue λ₁. If not already orthonormal, redefine v₁ and v₂ to be an orthonormal basis of ℝ{v₁,v₂}.
+∎
+
+###### Lemma 2
+
+There exists is a unitary matrix Q such that Q⁻¹ AQ=[T_λ₁, C; 0, B],
+where T_λ₁=[λ₁, 0; 0, λ₁],
+C∈ℝ²,ⁿ⁻², B∈ℝⁿ⁻²,ⁿ⁻², and the eigenvalues of B are exactly λ₃,…,λₙ.
+
+###### Proof:
+
+Let w₃,w₂,…,wₙ be vectors such that {v₁,v₂,w₃,…,wₙ} is an orthonormal basis of ℝⁿ and take Q to be the matrix whose columns are these vectors. Then, Q is unitary. Furthermore, Q⁻¹ AQ=Q⁻¹[λ₁ v₁, λ₁ v₂, Aw₃, ⋯, Awₙ]=[λ₁, 0; 0, λ₁, C; 0, B]=[T_λ₁, C; 0, B].
+To see that the eigenvalues of B are λ₃,…,λₙ, notice that A and Q⁻¹ AQ are similar and therefore have the same eigenvalues.
+∎
+
+Let x̃=Q⁻¹ x. Then,
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x}_{1}+\langle C_{1\cdot},[\tilde{x}_{j}]_{j=3}^{n}\rangle+\langle Q_{1\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle\\
+\dot{\tilde{x}}_{2} &amp; =\lambda_{1}\tilde{x}_{2}+\langle C_{2\cdot},[\tilde{x}_{j}]_{j=3}^{n}\rangle+\langle Q_{2\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle\\
+[\dot{\tilde{x}}_{i}]_{i=3}^{n} &amp; =B[\tilde{x}_{j}]_{j=3}^{n}+[\langle Q_{i\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle]_{i=3}^{n}.
+\end{aligned}
+$$
+
+(3a) (3b) (3c)
+
+
+###### Theorem 4
+
+Under Assumption [1](#Thmhyp1 "Assumption 1 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), the slow dynamics of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) associated to the singular limit ε=(-1)/(maxᵢ&gt;2{Re(λᵢ)})→ 0 and fixed λ₁ of model ([3](#S4.E3 "In IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) reads
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x}_{1}+\langle Q_{1\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle\\
+\dot{\tilde{x}}_{2} &amp; =\lambda_{1}\tilde{x}_{2}+\langle Q_{2\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle.\\
+\tilde{x}_{i} &amp; =0,\quad i=3,\ldots,n\,.
+\end{aligned}
+$$
+
+(4a) (4b) (4c)
+
+
+Furthermore, the associated critical manifold M={x̃₃=⋯=x̃ₙ=0} is exponentially attractive.
+
+###### Proof:
+
+Let B₁=ε B. Then B₁ has spectrum ελ₃,…,ελₙ, with εmaxᵢ&gt;2{Re(λᵢ)}=-1. Then ([3](#S4.E3 "In IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) becomes
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x}_{1}+\langle C_{1\cdot},[\tilde{x}_{j}]_{j=3}^{n}\rangle+\langle Q_{1\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle\\
+\dot{\tilde{x}}_{2} &amp; =\lambda_{1}\tilde{x}_{2}+\langle C_{2\cdot},[\tilde{x}_{j}]_{j=3}^{n}\rangle+\langle Q_{2\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle\\
+\varepsilon[\dot{\tilde{x}}_{i}]_{i=3}^{n} &amp; =B_{1}[\tilde{x}_{j}]_{j=3}^{n}+\varepsilon[\langle Q_{i\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle]_{i=3}^{n}.
+\end{aligned}
+$$
+
+(5) (6) (7)
+
+
+Because B₁ is Hurwitz and its spectrum is bounded away from zero for all ε&gt;0, in the limit ε→ 0, model ([5](#S4.E5 "In Proof: ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) reduces to the slow dynamics ([4](#S4.E4 "In Theorem 4 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) defined on the critical manifold M, which is also exponentially attractive.
+∎
+
+Let χ̃=U⁻¹ χ. We are now in condition to compute steady-state correlations of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")).
+
+###### Theorem 5
+
+Under Assumption [1](#Thmhyp1 "Assumption 1 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") and in the singular limit ε=(-1)/(maxᵢ&gt;2{Re(λᵢ)})→ 0 and fixed λ₁, equilibria of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) satisfy var(χ̃₁)=var(χ̃₂)=(1)/(λ₁²), cov(χ̃₁,χ̃₂)=0.
+Furthermore, for all i,j∈{1,…,n},
+
+
+$$
+\mathrm{cor}(\chi_{i},\chi_{j})=\frac{[\mathbf{v}_{1}]_{i}[\mathbf{v}_{1}]_{j}+[\mathbf{v}_{2}]_{i}[\mathbf{v}_{2}]_{j}}{\sqrt{([\mathbf{v}_{1}]_{i}^{2}+[\mathbf{v}_{2}]_{i}^{2})([\mathbf{v}_{1}]_{j}^{2}+[\mathbf{v}_{2}]_{j}^{2})}}.
+$$
+
+(8)
+
+
+###### Proof:
+
+Observe that χ̃₁=-(⟨Q₁·⁻¹,[ξⱼ]ⱼ₌₁ⁿ⟩)/(λ₁,), χ̃₂=-(⟨Q₂·⁻¹,[ξⱼ]ⱼ₌₁ⁿ⟩)/(λ₁).
+Using the facts that cov(ξᵢ,ξⱼ)=δᵢⱼ and that the covariance function is bilinear, we have
+cov(χ̃ⱼ,χ̃ₗ)=(1)/(λ₁²)Σₖ₌₁ⁿ Qⱼₖ⁻¹ Qₗₖ⁻¹, j,l=1,2.
+The formulas for var(ξ̃ⱼ) and cov(χ̃ⱼ,χ̃ₗ), j,l=1,2, then follow by recalling that, by Lemma [2](#Thmlemma2 "Lemma 2 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), Qⱼ·⁻¹=vⱼ, j=1,2, and that, by Lemma [1](#Thmlemma1 "Lemma 1 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), v₁ and v₂ are orthonormal. The formulas for cor(χᵢ,χⱼ) follow by invoking Theorem [4](#Thmthm4 "Theorem 4 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), which implies that in the limit ε→ 0, χᵢ=[v₁]ᵢχ̃₁+[v₂]ᵢχ̃₂.
+∎
+
+Theorem [5](#Thmthm5 "Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") shows that, under Assumption [1](#Thmhyp1 "Assumption 1 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") and in the singular limit of strong dominance ε→ 0, the n-dimensional covariance ellipse generated by the steady states of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) reduces to a (two-dimensional) circle of radius |λ₁|⁻¹ on the dominant subspace spanned by v₁ and v₂. Furthermore it provides explicit formulas ([8](#S4.E8 "In Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) in terms of the components of the dominant eigenvectors v₁ and v₂ for the steady-state correlations cor(χᵢ,χⱼ).
+
+Expressions ([8](#S4.E8 "In Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) can be plugged into out-of-the-box optimization software to find solutions to Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") but still provide no guarantees about the existence of such solutions nor about the geometry of the possible solution set. We have the following theorem.
+
+###### Theorem 6
+
+Let Assumption [1](#Thmhyp1 "Assumption 1 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") be satisfied and let n=3. Then, in the limit ε=(-1)/(maxᵢ&gt;1{Re(λᵢ)})→ 0 and fixed λ₁, Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") has solution on an open set of desired correlations c₁,₂,c₂,₃,c₁,₃. Furthermore, when they exist, solutions are isolated.
+
+###### Proof:
+
+Observe that because v₁ and v₂ are orthonormal, for n=3 they are parameterized by three angles θ₁,θ₂,θ₃ (e.g., the two angles defining the orientation of v₁ and the angle of v₂ on the plan orthogonal to v₁). Under this parameterization, ([8](#S4.E8 "In Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) defines a smooth map
+
+
+$$
+\begin{aligned}
+\Phi:\mathbb{R}^{3} &amp; \to\mathbb{R}^{3}\\
+\mapsto(\mathrm{cor}(\chi_{1},\chi_{2}),\mathrm{cor}(\chi_{2},\chi_{3}),\mathrm{cor}(\chi_{3},\chi_{1})).
+\end{aligned}
+$$
+
+
+Furthermore, observe that Φ has range [-1,1]³ and therefore, for n=3, there exists at least one combination of desired correlations for which Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") has solution. It is lengthy but straightforward to show that the Jacobian of Φ is non-singular almost everywhere and therefore by the Open Mapping theorem [[4](#bib.bib4)] its image is open. Thus, Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") has a solution on an open set of desired correlations, i.e., the image of Φ. Let c₁,₂,c₂,₃,c₁,₃ be desired correlations for which a solution to Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") exist. Let Φ₁,₂(θ₁,θ₂,θ₃)=cor(χ₁,χ₂) be the first component of Φ. By the Implicit Function theorem applied to Φ₁,₂, there exists a two-dimensional almost-everywhere (i.e., except at possible singularities) smooth manifold M₁,₂ ⊂ℝ³ such that if Φ₁,₂(θ₁,θ₂,θ₃)=c₁,₂, then (θ₁,θ₂,θ₃)∈M₁,₂. Through the same argument, it follows that simulataneously imposing cor(χ₁,χ₂)=c₁,₂, cor(χ₂,χ₃)=c₂,₃, and cor(χ₃,χ₁)=c₃,₁ implies (θ₁,θ₂,θ₃)∈M₁,₂ ∩M₂,₃ ∩M₃,₁, where M₂,₃,M₃,₁ are also two-dimensional almost-everywhere smooth manifolds. Recalling that the intersection of three two-dimensional manifold in R³ is generically zero-dimensional, i.e, made of isolated points, the result follows.
+∎
+
+![Figure 3](assets/33_2110.07446/x9.png)
+
+![Figure 3](assets/33_2110.07446/x10.png)
+
+![Figure 3](assets/33_2110.07446/x11.png)
+
+![Figure 3](assets/33_2110.07446/x12.png)
+
+Figure 3: Steady state solution for one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) in case the dominant eigenvalue of A has algebraic and geometric multiplicity two. The computed correlations are close to the desired control values. Yellow ellipses are covariance ellipses.
+
+Figure [3](#S4.F3 "Figure 3 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") illustrates Theorem [6](#Thmthm6 "Theorem 6 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). An orthonormal solution v₁,v₂ to Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") was found by plugging expression ([8](#S4.E8 "In Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) into the Julia Optimization package Optim.jl [[10](#bib.bib10)]. Given this solution, we assigned λ₁=-0.01 and λ₃=-1.0. The eigenvector v₃ associated to λ₃ was taken to be orthonormal to v₁,v₂. The Hurwitz matrix A was then constructed through the inverse of the unitary change of base associated to the base v₁,v₂,v₃. We then simulated one-thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")). As shown in Figure [3](#S4.F3 "Figure 3 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") numerically computed correlations are close to the associated desired control values. To verify that the solution set is indeed made of isolated points we rerun our algorithm for the same desired correlation values as Figure [3](#S4.F3 "Figure 3 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") but let the optimization procedure converge to a new solution for five hundred initial conditions in a small neighborhood of the solution corresponding to Figure [3](#S4.F3 "Figure 3 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). The result of this experiment is reproduced in Figure [5](#S4.F5 "Figure 5 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") (yellow plots). The optimizer consistently converges back to the original solution, which, as predicted by Theorem [6](#Thmthm6 "Theorem 6 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), shows that no other solutions exist close to it.
+
+### IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one
+
+We develop this section under the following assumption.
+
+###### Assumption 2
+
+A has a real repeated dominant eigenvalue λ₁&lt;0, with γ_A(λ₁)=1, μ_A(λ₁)=2, dominant normalized eigenvector v₁ and generalized normalized eigenvector v₂. Let λ₃,…,λₙ, Re(λᵢ)≪λ₁, i=3,…,n be the remaining eigenvalues of A.
+
+Let U, with U_· 1=v₁ and U_· 2=v₂, be the matrix that transforms A in its Jordan canonical form J, i.e., A=UJU⁻¹, with J=[J_λ₁, 0; 0, J₂],
+where J_λ₁ is the two-dimensional Jordan block associated to λ₁ and J₂ contains Jordan blocks λ₃,…,λₙ. Let x̃=U⁻¹ x. Then
+
+
+$$
+\dot{\tilde{x}}_{1}=\lambda_{1}\tilde{x}_{1}+\tilde{x}_{2}+\langle U_{1\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle,\quad \dot{\tilde{x}}_{2}=\lambda_{1}\tilde{x}_{2}+\langle U_{2\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle,\quad [\dot{\tilde{x}}_{i}]_{i=3}^{n}=J_{2}[\tilde{x}_{j}]_{j=3}^{n}+[\langle U_{i\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle]_{i=3}^{n}.
+$$
+
+(9)
+
+
+The proof of the following theorem follows along the same line as the proof of Theorem [4](#Thmthm4 "Theorem 4 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*").
+
+###### Theorem 7
+
+Under Assumption [2](#Thmhyp2 "Assumption 2 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), the slow dynamics of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) associated to the singular limit ε=(-1)/(maxᵢ&gt;2{Re(λᵢ)})→ 0 and fixed λ₁ of model ([3](#S4.E3 "In IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) reads
+
+
+$$
+\begin{aligned}
+\dot{\tilde{x}}_{1} &amp; =\lambda_{1}\tilde{x}_{1}+\tilde{x}_{2}+\langle U_{1\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle,\\
+\dot{\tilde{x}}_{2} &amp; =\lambda_{1}\tilde{x}_{2}+\langle U_{2\cdot}^{-1},[\xi_{j}]_{j=1}^{n}\rangle,\\
+{\tilde{x}}_{i} &amp; =0,\quad i=1,\ldots,n\,.
+\end{aligned}
+$$
+
+
+Furthermore, the associated critical manifold M={x̃₃=⋯=x̃ₙ=0} is exponentially attractive.
+
+Let χ̃=U⁻¹ χ. We are now in condition to compute steady-state correlations of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")).
+
+###### Theorem 8
+
+Under Assumption [2](#Thmhyp2 "Assumption 2 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") and in the singular limit ε=(-1)/(maxᵢ&gt;2{Re(λᵢ)})→ 0 and fixed λ₁, equilibria of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) satisfy
+
+
+$$
+\begin{aligned}
+\mathrm{var}({\tilde{\chi}_{1}})=\sum_{i=1}^{n}\bigg( \frac{-\lambda_{1}U_{1i}^{-1}+U_{2i}^{-1}}{\lambda_{1}^{2}}\bigg) ^{2},\mathrm{var}({\tilde{\chi}_{2}})=\sum_{i=1}^{n}\bigg( -\frac{U_{2i}^{-1}}{\lambda_{1}}\bigg) ^{2}\\
+\mathrm{cov}({\tilde{\chi}_{1}},{\tilde{\chi}_{2}})=-\frac{1}{\lambda_{1}^{3}}\sum_{i=1}^{n}(-\lambda_{1}U_{1i}^{-1}+U_{2i}^{-}1)(U_{2i}^{-1}).
+\end{aligned}
+$$
+
+
+Furthermore, for all i,j∈{1,…,n},
+
+
+$$
+\mathrm{cor}(\chi_{i},\chi_{j})=\frac{\beta_{1}}{\sqrt{\beta_{2}\cdot\beta_{3}}}
+$$
+
+(11)
+
+
+where β₁=[v₁]ᵢ[v₁]ⱼ var(χ̃₁)+([v₁]ᵢ[v₂]ⱼ+[v₂]ᵢ[v₁]ⱼ)cov(χ̃₁,χ̃₂)+[v₂]ᵢ[v₂]ⱼ var(χ̃₂), β₂=[v₁]ᵢ² var(χ̃₁)+[v₂]ᵢ² var(χ̃₂)+2[v₁]ᵢ[v₂]ᵢ cov(χ̃₁,χ̃₂), β₃=[v₁]ⱼ² var(χ̃₁)+[v₂]ⱼ² var(χ̃₂)+2[v₁]ⱼ[v₂]ⱼ cov(χ̃₁,χ̃₂).
+
+###### Proof:
+
+The first part of the statement follows by solving for the steady-states of the slow dynamics ([10](#S4.E10 "In Theorem 7 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) and using properties of the covariance function along the same lines as the proof of Theorem [5](#Thmthm5 "Theorem 5 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). The formulas for cor(χᵢ,χⱼ) follow by invoking Theorem [7](#Thmthm7 "Theorem 7 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), which implies that in the limit ε→ 0, χᵢ=[v₁]ᵢχ̃₁+[v₂]ᵢχ̃₂.
+∎
+
+To study the geometry of the solution set of Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") under Assumption [2](#Thmhyp2 "Assumption 2 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") and for n=3, we follow the same steps as for Theorem [6](#Thmthm6 "Theorem 6 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). The key point is observing that in solving cor(χᵢ,χⱼ)=cᵢ,ⱼ, with cor(χᵢ,χⱼ) defined by ([11](#S4.E11 "In Theorem 8 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")), for n=3 there are five independent variables, that is, the two solid angles ((θ₁,θ₂),(θ₃,θ₄)), which define the two normalized vectors v₁,v₂, and the slow eigenvalue λ₁. Hence, imposing values for the three correlations leads to a solution set given by the intersection of three four-dimensional manifolds in ℝ⁵, i.e., in general, a two-dimensional manifold.
+
+###### Theorem 9
+
+Let Assumption [2](#Thmhyp2 "Assumption 2 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") be satisfied and let n=3. Then, in the limit ε=(-1)/(maxᵢ&gt;1{Re(λᵢ)})→ 0 and fixed λ₁, Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") has solution on an open set of desired correlations c₁,₂,c₂,₃,c₁,₃. Furthermore, when they exist, solutions lies on a two-dimensional manifold.
+
+![Figure 4](assets/33_2110.07446/x13.png)
+
+![Figure 4](assets/33_2110.07446/x14.png)
+
+![Figure 4](assets/33_2110.07446/x15.png)
+
+![Figure 4](assets/33_2110.07446/x16.png)
+
+Figure 4: Steady state solution for one thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")) in case the dominant eigenvalue of A has algebraic multiplicity two but geometric multiplicity one. The computed correlations are close to the desired control values. Yellow ellipses are covariance ellipses.
+
+Figure [4](#S4.F4 "Figure 4 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") illustrates Theorem [6](#Thmthm6 "Theorem 6 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). A solution to Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") was found by plugging expression ([11](#S4.E11 "In Theorem 8 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*")) into the Julia Optimization package Optim.jl [[10](#bib.bib10)]. In our algorithm, the third eigenvector v₃ of matrix A, which is needed to define the matrix U and its inverse, was defined as the unitary norm vector orthogonal to ℝ{v₁,v₂}.⁴ The solution of our optimization procedure is the pair v₁,v₂ (and hence the orthonormal vector v₃) and the slow eigenvalue λ₁. Given this solution, we assigned λ₃=100λ₁. The Hurwitz matrix A was then constructed through the inverse of the change of base associated to the base v₁,v₂,v₃. We then simulated one-thousand instances of model ([1](#S3.E1 "In III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*")). As shown in Figure [4](#S4.F4 "Figure 4 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") numerically computed correlations are close to the associated desired control values. To verify that the solution set indeed lies on a two-dimensional manifold, we rerun our algorithm for the same desired correlation values as Figure [4](#S4.F4 "Figure 4 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") but letting the optimization procedure converge to a new solution for five hundred initial conditions in a small neighborhood of the solution corresponding to Figure [4](#S4.F4 "Figure 4 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"). The result of this experiment is reproduced in Figure [5](#S4.F5 "Figure 5 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") (blue plots). The optimizer converged to disparate solutions. The dimension of the resulting set of solution was approximated via Principal Component Analysis using the package Julia MultivariateStats.jl. As shown in Figure [6](#S4.F6 "Figure 6 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*"), only two dimensions consistently capture almost 100% of the variance of the solution set, confirming Theorem [9](#Thmthm9 "Theorem 9 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*").
+
+Other choices are of course possible (e.g., keeping v₃ fixed and equal to an arbitrarily chosen normalized vector).
+
+![Figure 5](assets/33_2110.07446/x17.png)
+
+
+Figure 5: Projection of the components of the solution vectors v₁ and v₂ to Problem [1](#Thmprob1 "Problem 1 (Correlated variability control) ‣ III THE CORRELATED VARIABILITY CONTROL PROBLEM AND PRELIMINARY RESULTS ‣ The correlated variability control problem: a dominant approach*") for the same cases as Figure [3](#S4.F3 "Figure 3 ‣ IV-A The dominant eigenvalue has algebraic and geometric multiplicity two ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") (yellow) and Figure [4](#S4.F4 "Figure 4 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*") (blue) when the optimization algorithm is initialized close to the solution of the respective figure.
+
+![Figure 6](assets/33_2110.07446/x18.png)
+
+
+Figure 6: Principal component analysis (variance captured by the various components) of the solution set in Figure [5](#S4.F5 "Figure 5 ‣ IV-B The dominant eigenvalue has algebraic multiplicity two but geometric multiplicity one ‣ IV CORRELATED VARIABILITY CONTROL IN THE PRESENCE OF A REPEATED DOMINANT EIGENVALUE ‣ The correlated variability control problem: a dominant approach*").
+
+## V Discussion
+
+Correlated variability is a fundamental property of biological neural systems but our understanding of it is still very poor. We introduced a control theoretical control problem that might lead to new insights about the functions and origins of correlated variability. The solution to this problem we started to sketch already revealed clear geometric connections between correlated variability and network structure. From a purely mathematical perspective, our work opens the question of which network structure implies two-dimensional dominant dynamics with geometric multiplicity one or two, in the same way as Metzler or eventually positive interconnection matrices lead to one-dominant dynamics.
+
+## References
+
+- [1]
+
+  L. F. Abbott and P. Dayan, “The effect of correlated variability on the
+  accuracy of a population code,” *Neural computation*, vol. 11, no. 1,
+  pp. 91–101, 1999.
+- [2]
+
+  D. Angeli and E. D. Sontag, “Monotone control systems,” *IEEE
+  Transactions on automatic control*, vol. 48, no. 10, pp. 1684–1698, 2003.
+- [3]
+
+  B. B. Averbeck, P. E. Latham, and A. Pouget, “Neural correlations, population
+  coding and computation,” *Nature reviews neuroscience*, vol. 7, no. 5,
+  pp. 358–366, 2006.
+- [4]
+
+  R. Bartle, *The Elements of Real Analysis*.   Wiley, 1976.
+- [5]
+
+  R. Durrett, *Probability: theory and examples*.   Cambridge university press, 2019, vol. 49.
+- [6]
+
+  A. Franci, T. O’Leary, and J. Golowasch, “Positive dynamical networks in
+  neuronal regulation: How tunable variability coexists with robustness,”
+  *IEEE Control Systems Letters*, vol. 4, no. 4, pp. 946–951, 2020.
+- [7]
+
+  G. Giordano and C. Altafini, “Interaction sign patterns in biological
+  networks: from qualitative to quantitative criteria,” in *2017 IEEE
+  56th Annual Conference on Decision and Control (CDC)*.   IEEE, 2017, pp. 5348–5353.
+- [8]
+
+  A. Kohn, R. Coen-Cagli, I. Kanitscheider, and A. Pouget, “Correlations and
+  neuronal population information,” *Annual review of neuroscience*,
+  vol. 39, pp. 237–256, 2016.
+- [9]
+
+  M. L. Leavitt, F. Pieper, A. J. Sachs, and J. C. Martinez-Trujillo,
+  “Correlated variability modifies working memory fidelity in primate
+  prefrontal neuronal ensembles,” *Proceedings of the National Academy of
+  Sciences*, vol. 114, no. 12, pp. E2494–E2503, 2017.
+- [10]
+
+  P. K. Mogensen and A. N. Riseth, “Optim: A mathematical optimization package
+  for Julia,” *Journal of Open Source Software*, vol. 3, no. 24, p.
+  615, 2018.
+- [11]
+
+  V. Pernice and R. A. da Silveira, “Interpretation of correlated neural
+  variability from models of feed-forward and recurrent circuits,” *PLoS
+  computational biology*, vol. 14, no. 2, p. e1005979, 2018.
+- [12]
+
+  D. J. Schulz, J.-M. Goaillard, and E. E. Marder, “Quantitative expression
+  profiling of identified neurons reveals cell-specific constraints on highly
+  variable levels of gene expression,” *Proceedings of the National
+  Academy of Sciences*, vol. 104, no. 32, pp. 13 187–13 191, 2007.
+- [13]
+
+  T. Tran, C. T. Unal, D. Severin, L. Zaborszky, H. G. Rotstein, A. Kirkwood, and
+  J. Golowasch, “Ionic current correlations are ubiquitous across phyla,”
+  *Scientific reports*, vol. 9, no. 1, pp. 1–9, 2019.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

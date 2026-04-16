@@ -1,0 +1,1857 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>26_2104.07999</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes
+
+John Bamberg
+
+john.bamberg@uwa.edu.au
+
+School of Physics, Mathematics and Computing
+
+University of Western Australia
+
+35 Stirling Highway
+
+Perth WA 6009, Australia
+
+
+Giusy Monzillo¹
+
+giusy.monzillo@unibas.it
+
+Dipartimento di Matematica, Informatica ed Economia
+
+Università degli Studi della Basilicata
+
+Viale dell’Ateneo Lucano 10
+
+85100 Potenza, Italy
+
+
+The research was supported by the Italian National Group for Algebraic and Geometric Structures and their Applications (GNSAGA-INdAM).
+
+
+Alessandro Siciliano∗
+
+alessandro.siciliano@unibas.it
+
+Dipartimento di Matematica, Informatica ed Economia
+
+Università degli Studi della Basilicata
+
+Viale dell’Ateneo Lucano 10
+
+85100 Potenza, Italy
+
+###### Abstract
+
+A pseudo-oval of a finite projective space over a finite field of odd order q is a configuration of equidimensional subspaces that is essentially equivalent to a translation generalised quadrangle of order (qⁿ,qⁿ) and a Laguerre plane of order qⁿ (for some n). In setting out a programme to construct new generalised quadrangles, Shult and Thas [[17](#bib.bib17)] asked whether there are pseudo-ovals consisting only of lines of an elliptic quadric Q⁻(5,q), non-equivalent to the *classical example*, a so-called *pseudo-conic*. To date, every known pseudo-oval of lines of Q⁻(5,q) is projectively equivalent to a pseudo-conic. Thas [[18](#bib.bib18)] characterised pseudo-conics as pseudo-ovals satisfying the *perspective* property,
+and this paper is on characterisations of pseudo-conics from an algebraic combinatorial point of view. In particular, we show that pseudo-ovals in Q⁻(5,q) and pseudo-conics can be characterised as certain Delsarte designs of an interesting five-class association scheme. These association schemes are introduced and explored, and we provide a complete theory of how pseudo-ovals of lines of Q⁻(5,q) can be analysed from this viewpoint.
+
+Keywords: Association scheme, Elliptic quadric, Pseudo-oval
+
+Math. Subj. Class.: 05E30, 51A50
+
+## 1 Introduction
+
+A pseudo-oval of the finite projective space PG(3n-1,q) is a set of qⁿ+1 subspaces, each of dimension n-1, such that any three distinct elements of the set span the whole space. Such configurations are essentially *equivalent* to translation generalised quadrangles of order (qⁿ,qⁿ) [[13](#bib.bib13)]. For q odd, a pseudo-oval of PG(3n-1,q) is equivalent to a Laguerre plane of order qⁿ.
+
+The classical example can be constructed in the following way. If we consider the GF(qⁿ)-vector space underlying PG(2,qⁿ) as a GF(q)-vector space, each point of PG(2,qⁿ) becomes an (n-1)-subspace of PG(3n-1,q). In particular, the qⁿ+1 subspaces corresponding to the points of a non-degenerate conic of PG(2,qⁿ) form a pseudo-oval, known as *pseudo-conic*. Thas [[18](#bib.bib18)] characterised pseudo-conics as pseudo-ovals of PG(3n-1,q), q odd, satisfying the *perspective* property (see Section [3](#S3 "3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") for more details).
+
+Let q be odd. For n even any pseudo-conic belongs to an elliptic quadric Q⁻(3n-1,q), and for n odd any pseudo-conic belongs to a non-degenerate parabolic quadric of PG(3n-1,q) [[17](#bib.bib17)]. For q even a pseudo-oval is never contained in a non-degenerate quadric [[18](#bib.bib18)].
+In the quest to construct new generalised quadrangles, Shult and Thas [[17](#bib.bib17)] asked whether there are pseudo-ovals consisting only of lines of an elliptic quadric Q⁻(5,q), non-equivalent to the classical example.
+To date, every known pseudo-oval of lines of Q⁻(5,q) is projectively equivalent to a pseudo-conic. Indeed, the discovery of a new pseudo-oval of Q⁻(5,q) would result in a new generalised quadrangle and new Laguerre plane.
+
+Under the Klein correspondence, pseudo-ovals contained in Q⁻(5,q) are mapped onto *special sets* of $H(3,q^{2})$ [[16](#bib.bib16)]. A special set of the Hermitian surface $H(3,q^{2})$ is a set S of q²+1 points such that any point of $H(3,q^{2})$ not in S is orthogonal to 0 or 2 points of S [[16](#bib.bib16)].
+From a result by De Soete and Thas [[8](#bib.bib8)], q is necessarily odd.
+Bader, O’Keefe, Penttila in [[1](#bib.bib1)] and, independently, Shult in [[16](#bib.bib16)] constructed an example of a special set of $H(3,q^{2})$. This consists of the q²+1 points of an elliptic quadric over GF(q) which is the complete intersection of $H(3,q^{2})$ with a hyperbolic quadric of PG(3,q²) whose polarity commutes with the given unitary one. The special sets in this class are called of CP-type [[4](#bib.bib4)]. Theorem 3.1 in [[4](#bib.bib4)] gives a characterisation of special sets of CP-type in terms of the unitary form defining $H(3,q^{2})$. By [[5](#bib.bib5), Theorem 2.1], a special set of CP-type corresponds to a pseudo-conic.
+
+This paper is on characterisations of pseudo-conics from an algebraic combinatorial point of view. In particular, we will show (see Theorem [5.6](#S5.Thmtheorem6 "Theorem 5.6. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) that pseudo-ovals and pseudo-conics in Q⁻(5,q) can be characterised as certain Delsarte designs of an interesting five-class association scheme. These association schemes are introduced and explored, and we provide a complete theory of how pseudo-ovals of lines of Q⁻(5,q) can be analysed from this viewpoint.
+
+The paper is organised as follows. Section [2](#S2 "2 Background theory ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") contains some notation and introductory material on projective geometry, classical polar geometries and association schemes. In Section [3](#S3 "3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") we investigate the perspective property for lines of Q⁻(5,q). By representing subspaces of PG(5,q) in a matrix form, we give an algebraic characterisation of being in perspective for a triple of lines of Q⁻(5,q) (Proposition [3.1](#S3.Thmtheorem1 "Proposition 3.1. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). This allows us to translate the above algebraic condition in terms of a (local) geometric property involving certain configurations arising from non-degenerate hyperplanes (Proposition [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+In Section [4](#S4 "4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") an imprimitive five-class association scheme is constructed on certain points of $H(3,q^{2})$. The relations of the scheme are defined by considering a function, introduced by Shult in [[16](#bib.bib16)], associated with the hermitian form of $H(3,q^{2})$. As a by-product, the study of its quotient scheme produces a strongly regular graph isomorphic to the bilinear forms graph Bil₂(q) (Proposition [4.10](#S4.Thmtheorem10 "Proposition 4.10. ‣ A quotient scheme ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+Section [5](#S5 "5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") is the real core of the whole paper: the opening theorem, providing the link between Shult’s function and the property to be in perspective for the lines of Q⁻(5,q), allows us to consider pseudo-ovals of Q⁻(5,q), as well as pseudo-conics, as subsets of a five-class association scheme on certain lines of Q⁻(5,q), isomorphic to the scheme explored in Section [4](#S4 "4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes").
+In this setting, from comparing the characteristic vector of a pseudo-oval with the common eigenspaces of the scheme, we provide a characterisation of pseudo-conics in terms of the configurations introduced in Section [3.1](#S3.SS1 "3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"). Finally, Section [6](#S6 "6 Concluding remarks ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") contains some computational results leading to the conjecture that every pseudo-oval in Q⁻(5,q) is a pseudo-conic, for all q odd.
+
+## 2 Background theory
+
+For any given n-dimensional vector space V=V(n,F) over the field F, the projective geometry defined by V is the partially ordered set of all subspaces of V, and it will be denoted by PG(V). Two elements of PG(V) are said to be disjoint or skew if they intersect in the zero vector. In order to simplify notation, for each proper subspace U of V, that is an element of PG(V), we will use the same letter for the projective geometry defined by U. If S⊂ V, we use ⟨S⟩ to denote the subspace spanned by S.
+
+If F is the finite field GF(q) with q elements, then we may write V=V(n,q) and PG(n-1,q) instead of PG(V). The 1-dimensional subspaces are called points, the 2-dimensional subspaces are called lines, the 3-dimensional subspaces are called planes, and the (n-1)-dimensional subspaces are called hyperplanes of PG(V). If V is endowed with a non-degenerate alternating, quadratic or Hermitian form of Witt index m, the set of totally isotropic (or totally singular, in case of a quadratic form) subspaces of V is a polar geometry of rank m of PG(V), which is called symplectic, orthogonal or unitary, respectively. When n=2r, the vector space V has precisely two (non-degenerate) quadratic forms, and they differ by their Witt index. It can be r-1 or r, and the quadratic form is *elliptic* or *hyperbolic*, respectively.
+It is customary to set sgn(Q)=- in the former case, and sgn(Q)=+ in the latter. In terms of the associated projective geometry PG(V), the orthogonal polar geometry arising from an elliptic (resp. hyperbolic) quadratic form is known as an elliptic (resp. hyperbolic) quadric of PG(V), and it is denoted by Q⁻(n-1,q) (resp. Q⁺(n-1,q)).
+Our principal reference on projective geometries and polar geometries is [[19](#bib.bib19)].
+
+Association schemes are important objects in algebraic combinatorics that generalise distance-regular graphs, linear codes, and combinatorial designs. As we shall see, the theory of association schemes can be a powerful tool when applied to some problems in finite geometry. An association scheme $\mathfrak{X}=(X,\lbrace R_{i}\rbrace _{0\leqslant i\leqslant d})$ is a set of *vertices* X and binary relations Rᵢ on X satisfying the following:
+
+1. R₀ is the diagonal relation, that is, R₀={(x,x):x∈ X}.
+2. {Rᵢ} is closed under taking the opposite relation; that is, Rⱼ∗:={(x,y):(y,x)∈ Rⱼ} is in {Rᵢ}, for each j.
+3. For each i,j,k∈{0,…,d}, there exist constants pᵢ,ⱼᵏ, such that if (x,y)∈ Rₖ, then there are pᵢ,ⱼᵏ vertices z such that (x,z)∈ Rᵢ and (z,y)∈ Rⱼ. The pᵢ,ⱼᵏ are called intersection numbers.
+
+We will say that the association scheme is *symmetric* if each relation is equal to its opposite. Let $\mathfrak{X}=(X,\lbrace R_{i}\rbrace _{0\leqslant i\leqslant d})$ be an association scheme with d classes. For ${}0\leqslant i\leqslant d$, let Aᵢ be the adjacency matrix of the relation Rᵢ, and Eᵢ the i-th primitive idempotent of the Bose-Mesner algebra of $\mathfrak{X}$ which projects onto the i-th maximal common eigenspace of A₀,…,A_d. The matrices P and Q defined by
+
+
+$$
+(A_{0} A_{1} \ldots A_{d})=(E_{0} E_{1} \ldots E_{d})\mathcal{P}
+$$
+
+
+and
+
+
+$$
+(E_{0} E_{1} \ldots E_{d})=|X|^{-1}(A_{0} A_{1} \ldots A_{d})\mathcal{Q}
+$$
+
+
+are the first and the second eigenmatrix of $\mathfrak{X}$, respectively. The reader is referred to [[2](#bib.bib2), [3](#bib.bib3), [7](#bib.bib7)] for additional information on association schemes.
+
+## 3 Investigating the perspective property
+
+In V=V(6,q²) consider the 6-dimensional GF(q)-subspace
+
+
+$$
+\widehat{V}=\lbrace (x,x^{q},y,y^{q},z,z^{q}):x,y,z\in{\mathrm{GF}}(q^{2})\rbrace .
+$$
+
+
+Let PG(V̂) be the projective geometry defined by V̂.
+For any vector $(x,x^{q},y,y^{q},z,z^{q})\in\widehat{V}$ we will use the short-hand notation (x,y,z)₂.
+
+We consider the hyperbolic quadric Q⁺(5,q²) of PG(5,q²) (known as Klein quadric) defined by the (non-degenerate) quadratic form
+Q(X)=-X₁ X₆-X₂ X₅+X₃ X₄
+on V(6,q²). For any given $v=(x,y,z)_{2}\in\widehat{V}$,
+
+
+$$
+\widehat{Q}(v)=Q|_{\widehat{V}}(v)=-xz^{q}-x^{q}z+y^{q+1}.
+$$
+
+(1)
+
+
+It turns out that Q̂ is a non-degenerate quadratic form of rank 2 on V̂ with associated symmetric form
+
+
+$$
+\widehat{\mathbf{b}}(v,v^{\prime})=-xz^{\prime q}-x^{q}z^{\prime}+yy^{\prime q}+y^{q}y^{\prime}-zx^{\prime q}-z^{q}x^{\prime}.
+$$
+
+
+Therefore, Q̂ gives rise to an elliptic quadric Q⁻(5,q) of PG(V̂) embedded in Q⁺(5,q²).
+For any subspace W of V̂, set
+
+
+$$
+W^{\perp}=\lbrace v\in\widehat{V}:\widehat{\mathbf{b}}(v,u)=0,\mathrm{ for all }u\in W\rbrace .
+$$
+
+
+In the following, Tr_q²/q and N_q²/q will denote the relative trace and norm functions from GF(q²) onto GF(q).
+Let F be a GF(q)-linear transformation from GF(q²) to itself. Then, F can be represented by a unique polynomial over GF(q²) of type $F(x)=ax+bx^{q}$. Such a polynomial is called a q-polynomial over GF(q²) [[12](#bib.bib12), Chapter 3].
+The trivial q-polynomial will be denoted by I. The adjoint of a linearised polynomial $F(x)=ax+bx^{q}$, with respect to the symmetric bilinear form (a,b)→Tr_q²/q(ab), is given by $F^{\ast }(x)=ax+b^{q}x^{q}$.
+
+In V̂, any line l is written as
+
+
+$$
+l=\lbrace (F_{0}(x),F_{1}(x),F_{2}(x))_{2}:x\in{\mathrm{GF}}(q^{2})\rbrace
+$$
+
+
+where F₀,F₁,F₂ are q-polynomials over GF(q²); for short, we will write l=L(F₀,F₁,F₂). The triple (F₀,F₁,F₂) is determined by l up to a right factor of proportion, which is a non-singular q-polynomial.
+Since a 4-dimensional subspace of V̂ is a 2-dimensional subspace in the dual space V̂∗, any such a subspace T can be represented by three q-polynomials H₀,H₁,H₂ over GF(q²). A way to write equations for T is the following. Fix an element θ∈GF(q²)∖GF(q).
+Let Hᵢ be the 2× 2 Dickson matrix² associated with Hᵢ, i=1,2,3, then T has equations
+
+The *Dickson matrix* of the q-polynomial Σᵢ₌₀ⁿ⁻¹ aᵢ x^qⁱ∈GF(qⁿ)[x] is
+(a₀, a₁, ⋯, aₙ₋₁; aₙ₋₁^q, a₀^q, ⋯, aₙ₋₂^q; vdots, vdots, vdots, vdots; a₁^qⁿ⁻¹, a₂^qⁿ⁻¹, ⋯, a₀^qⁿ⁻¹).
+
+
+$$
+\begin{array}{lcl}\begin{pmatrix}1&amp;1\\
+\theta&amp;\theta^{q}\end{pmatrix}\begin{pmatrix}\mathcal{H}_{0}&amp;\mathcal{H}_{1}&amp;\mathcal{H}_{2}\end{pmatrix}\begin{pmatrix}x\\
+x^{q}\\
+y\\
+y^{q}\\
+z\\
+z^{q}\end{pmatrix}=0\end{array}.
+$$
+
+
+For short, write T=π(H₀,H₁,H₂). The triple (H₀,H₁,H₂) is determined by T up to a left factor of proportion, which is a non-singular q-polynomial. It is easy to check that a line $L(F_{0},F_{1},F_{2})$ is contained in the subspace π(H₀,H₁,H₂) if and only if
+
+
+$$
+H_{0}\circ F_{0}+H_{1}\circ F_{1}+H_{1}\circ F_{1}=0;
+$$
+
+
+where $H\circ F$ is the q-polynomial $H(F(x))\,\mathrm{mod}\,(x^{q^{2}}-x)$.
+
+The line l=L(F₀,F₁,F₂) is totally singular with respect to the symmetric form b̂ if and only if
+
+
+$$
+F_{2}^{\ast }\circ K\circ F_{0}-F_{1}^{\ast }\circ K\circ F_{1}+F_{0}^{\ast }\circ K\circ F_{2}=0,
+$$
+
+(2)
+
+
+where K(x)=x^q (note that K∗=K). Let $F_{i}(x)=f_{i}x+g_{i}x^{q}$, i=0,1,2. Then, Eq. ([2](#S3.E2 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) is equivalent to
+
+
+$$
+\left\lbrace \begin{array}{lcl}f_{2}g_{0}^{q}+f_{0}g_{2}^{q}&amp;=&amp;f_{1}g_{1}^{q}\\
+f_{0}f_{2}^{q}+f_{0}^{q}f_{2}+g_{0}g_{2}^{q}+g_{0}^{q}g_{2}&amp;=&amp;f_{1}^{q+1}+g_{1}^{q+1}\end{array}\right..
+$$
+
+(3)
+
+
+Let l₁, l₂, l₃ be mutually skew lines of PG(V̂), Tᵢ be a 4-dimensional space containing lᵢ but skew to lⱼ and lₖ, and sₖ=Tᵢ ∩ Tⱼ, with {i,j,k}={1,2,3}. The space spanned by sᵢ and lᵢ will be denoted by Σᵢ, with i=1,2,3. If Σ₁, Σ₂ and Σ₃ have non-trivial intersection, then {l₁,l₂,l₃} and {T₁,T₂,T₃} are said to be in semi-perspective; if Σ₁, Σ₂ and Σ₃ share a line, then {l₁,l₂,l₃} and {T₁,T₂,T₃} are said to be in perspective. For our aims, if l₁, l₂, l₃ are lines of Q⁻(5,q), we set $T_{i}=l_{i}^{\perp}$ and we will simply say that l₁,l₂,l₃ are in semi-perspective or perspective.
+
+Since for q even pseudo-ovals are never contained in an orthogonal polar geometry [[18](#bib.bib18)], from now on we assume q is odd.
+
+Let θ∈GF(q²)∖GF(q) be taken such that θ²=ξ with ξ a non-square in GF(q), i.e., θ^q=-θ.
+
+The following result translates [[18](#bib.bib18), Theorem 5.1] in terms of the projective geometry PG(V̂).
+
+###### Proposition 3.1.
+
+Consider the three lines of the Q⁻(5,q), arising from Q̂,
+
+
+$$
+l=L(I,0,0), m=L(0,0,I), n=L(F_{0},F_{1},F_{2}),
+$$
+
+
+with $F_{i}(x)=f_{i}x+g_{i}x^{q}$, i=0,1,2, spanning the whole space. Then, l,m,n are in perspective if and only if
+f₀^q f₂+g₀ g₂^q ∈GF(q).
+
+###### Proof.
+
+As ⟨l,m⟩={(x,0,z)₂:x,z∈GF(q²)} and n trivially intersects ⟨l,m⟩, then F₁ is invertible.
+We set $T_{1}=l^{\perp}$, $T_{2}=m^{\perp}$, $T_{3}=n^{\perp}$. Straightforward calculation yields
+
+
+$$
+T_{1}=\pi(0,0,I),\quad T_{2}=\pi(I,0,0),\quad T_{3}=\pi(F_{2}^{\ast }\circ K,-F_{1}^{\ast }\circ K,F_{0}^{\ast }\circ K).
+$$
+
+
+Further,
+
+
+$$
+\begin{array}{ccccl}s_{3}&amp;=&amp;T_{1}\cap T_{2}&amp;=&amp;L(0,I,0),\\
+s_{2}&amp;=&amp;T_{1}\cap T_{3}&amp;=&amp;L(I,(K\circ F_{2}\circ F_{1}^{-1}\circ K)^{\ast },0),\\
+s_{1}&amp;=&amp;T_{2}\cap T_{3}&amp;=&amp;L(0,(K\circ F_{0}\circ F_{1}^{-1}\circ K)^{\ast },I).\end{array}
+$$
+
+
+Now we want to write Σ₁=⟨l,s₁⟩ and Σ₂=⟨m,s₂⟩ in the form π(H₀,H₁,H₂). To do this, we solve the linear system
+
+
+$$
+\begin{array}{lcl}\begin{pmatrix}1&amp;1\\
+\theta&amp;\theta^{q}\end{pmatrix}\begin{pmatrix}\mathcal{H}_{0}&amp;\mathcal{H}_{1}&amp;\mathcal{H}_{2}\end{pmatrix}\begin{pmatrix}x\\
+x^{q}\\
+y\\
+y^{q}\\
+z\\
+z^{q}\end{pmatrix}=0\end{array},
+$$
+
+
+where, in turn, we substitute in the coordinates of four linearly independent vectors of Σᵢ, i=1,2. Consequently,
+
+
+$$
+\Sigma_{1}=\pi(0,I,-(K\circ F_{0}\circ F_{1}^{-1}\circ K)^{\ast }), \Sigma_{2}=\pi(-(K\circ F_{2}\circ F_{1}^{-1}\circ K)^{\ast },I,0).
+$$
+
+
+Since Σ₃=⟨n,s₃⟩={(F₀(x),y,F₂(x))₂:x,y∈GF(q²)}, by imposing that the generic point of Σ₃ belongs to Σ₁ as to Σ₂, the points of Σ₁ ∩Σ₂ ∩Σ₃ are obtained by solving the following system of linear equations
+
+
+$$
+\left\lbrace \begin{array}{lcl}y-(F_{2}^{\ast }\circ K\circ F_{0}\circ F_{1}^{-1}\circ K)^{\ast }(x)&amp;=&amp;0\\
+y-(F_{0}^{\ast }\circ K\circ F_{2}\circ F_{1}^{-1}\circ K)^{\ast }(x)&amp;=&amp;0.\end{array}\right.
+$$
+
+
+This yields
+
+
+$$
+(F_{2}^{\ast }\circ K\circ F_{0}-F_{0}^{\ast }\circ K\circ F_{2})(x)=0.
+$$
+
+
+From Eq. ([2](#S3.E2 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), we get
+
+
+$$
+(2F_{2}^{\ast }\circ K\circ F_{0}-F_{1}^{\ast }\circ K\circ F_{1})(x)=0.
+$$
+
+ |  | (4) |
+
+Note that $(F_{2}^{\ast }\circ K\circ F_{0})(x)=(f_{0}g_{2}^{q}+f_{2}g_{0}^{q})x+(f_{0}^{q}f_{2}+g_{0}g_{2}^{q})x^{q}$ and $(F_{1}^{\ast }\circ K\circ F_{1})(x)=2f_{1}g_{1}^{q}x+(f_{1}^{q+1}+g_{1}^{q+1})x^{q}$. Therefore,
+
+
+$$
+\begin{aligned}
+=2(f_{0}g_{2}^{q}+f_{2}g_{0}^{q}-f_{1}g_{1}^{q})x+[2(f_{0}^{q}f_{2}+g_{0}g_{2}^{q})-f_{1}^{q+1}-g_{1}^{q+1}]x^{q}\\
+=(f_{0}^{q}f_{2}-f_{0}f_{2}^{q}+g_{0}g_{2}^{q}-g_{0}^{q}g_{2})x^{q},
+\end{aligned}
+$$
+
+
+by Eq. ([3](#S3.E3 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). Consequently, Σ₁ ∩Σ₂ ∩Σ₃={0} if and only if 0 is the unique solution of ([4](#S3.E4 "In Proof. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) if and only if f₀^q f₂+g₀ g₂^q∉GF(q). Similarly, Σ₁ ∩Σ₂ ∩Σ₃ is a line if and only if f₀^q f₂+g₀ g₂^q ∈GF(q).
+∎
+
+###### Remark 3.2.
+
+In the proof of the previous result we used that F₁ is invertible. This property holds also for F₀ and F₂, because n trivially intersects m and l.
+
+### 3.1 Construction of the subsets of type U_p₁,p₂
+
+As above, let Q⁻(5,q) be the elliptic quadric of PG(V̂) defined by Q̂, and fix a totally singular line l. For any given non-degenerate hyperplane Π not containing l, let B=l∩Π and σ be the line $\langle l,\Pi^{\perp}\rangle\cap\Pi$. As $l\subset B^{\perp}$ and B∈Π then $\langle l,\Pi^{\perp}\rangle\subset B^{\perp}$, hence $\sigma\subset B^{\perp}\cap\Pi$.
+In particular, σ corresponds to an internal point for the non-singular conic $(B^{\perp}\cap\Pi\cap Q^{-}(5,q))/B$ of the quotient space $(B^{\perp}\cap\Pi)/B$. To see this we observe that $\sigma^{\perp}=\langle l^{\perp}\cap\Pi,\Pi^{\perp}\rangle$ shares with the quadratic cone $B^{\perp}\cap\Pi\cap Q^{-}(5,q)$ just the point B. Therefore, if σ corresponded to an external point, $\sigma^{\perp}$ would have two generators in common with the cone, which is a contradiction.
+Then, for any given totally singular line p₁ lying in Π and passing through B, the plane
+⟨p₁,σ⟩ meets Q⁻(5,q) in a further line p₂. Let Oᵢ, i=1,2, be the totally singular lines in Π intersecting pᵢ, but not at B.
+We set U_p₁,p₂=O₁ ∪O₂, and U_p₁,p₂ is said to be constructed on the flag (B,l).
+
+By the reasoning above, it is now evident that the line σ induces an involution σ̃ on the generators of the quadratic cone $B^{\perp}\cap\Pi\cap Q^{-}(5,q)$.
+
+###### Lemma 3.3.
+
+Let B=⟨(1,0,0)₂⟩ and l=L(I,0,0).
+
+1. A non-degenerate hyperplane Π through B not containing l has equation
+
+
+$$
+\Pi:\theta(X-X^{q})+\beta^{q}Y+\beta Y^{q}-\alpha^{q}Z-\alpha Z^{q}=0
+$$
+
+
+   for all α,β∈GF(q²), such that β^q+1-θ(α^q-α)≠0;
+2. the generators of the quadratic cone $B^{\perp}\,\cap\,\Pi\,\cap\,Q^{-}(5,q)$ have the form l_y=L(F₀,F₁,F₂), where
+
+
+$$
+F_{0}(x)=(2\xi-y^{q+1})x+(2\xi+y^{q+1})x^{q}, F_{1}(x)=2\theta y(x-x^{q}), F_{2}(x)=2\xi(x-x^{q}),
+$$
+
+
+   for all y∈GF(q²) such that
+
+
+$$
+y^{q+1}-(\beta^{q}y+\beta y^{q})+\theta(\alpha^{q}-\alpha)=0.
+$$
+
+(5)
+
+
+3. the involution induced by $\sigma=\langle l,\Pi^{\perp}\rangle\cap\Pi$ on the l_y’s is
+
+
+$$
+\begin{array}{ccc}l_{y}&amp;\overset{\tilde{\sigma}}{\longmapsto}&amp;l_{2\beta-y}\,.\end{array}
+$$
+
+
+###### Proof. (i) Under the polarity $\perp$ of PG(V̂) associated with b̂, a non-degenerate hyperplane Π not containing l corresponds to a non-singular point $P\in B^{\perp}\setminus l^{\perp}$. Such a point has the form P=⟨(α,β,θ)₂⟩, with α,β∈GF(q²), such that β^q+1-θ(α^q-α)≠0. (ii) In order to find the totally singular lines through B, we consider the restriction of Q̂ on the 4-dimensional subspace Σ={(θ a,y,θ b)₂:a,b∈GF(q),y∈GF(q²)} of $B^{\perp}$ not on B. We get that these totally singular lines, apart from l, have the form l_y=L(F₀,F₁,F₂), where
+
+
+$$
+F_{0}(x)=(2\xi-y^{q+1})x+(2\xi+y^{q+1})x^{q}, F_{1}(x)=2\theta y(x-x^{q}), F_{2}(x)=2\xi(x-x^{q}),
+$$
+
+
+for all y∈GF(q²). In particular, l_y is in Π if and only if Eq. ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) holds. (iii) By definition, $\sigma=\langle l,\Pi^{\perp}\rangle\cap\Pi$ is $L(F_{0},F_{1},F_{2})$ where
+
+
+$$
+F_{0}(x)=\left(\frac{2\beta^{q+1}}{\theta}+\alpha-2\alpha^{q}\right)x-\alpha x^{q}, F_{1}(x)=-\beta(x+x^{q}), F_{2}(x)=\theta(x+x^{q}),
+$$
+
+
+Fix the points R=⟨(α^q-(β^q+1)/(θ),β,θ)₂⟩ of σ and R₁=⟨(-θ y₁^q+1,2ξ y₁,2ξθ)₂⟩ of p₁=l_y₁ with y₁ satisfying Eq. ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). Since σ corresponds to an internal point for the non-singular conic $(B^{\perp}\cap\Pi\cap Q^{-}(5,q))/B$ of the quotient space $(B^{\perp}\cap\Pi)/B$, the line p₂ is the unique totally singular line l_y, y≠y₁, intersecting the line ⟨R,R₁⟩. Thus, we are required to determine the triples (y,x,λ)∈GF(q²)×GF(q²)×GF(q)∗, satisfying the system
+
+
+$$
+\left\lbrace \begin{array}{rcl}(2\xi-y^{q+1})x+(2\xi+y^{q+1})x^{q}&amp;=&amp;(\alpha^{q}-\frac{\beta^{q+1}}{\theta})-\theta y_{1}^{q+1}\lambda\\
+2\theta y(x-x^{q})&amp;=&amp;\beta+2\xi y_{1}\lambda\\
+2\xi(x-x^{q})&amp;=&amp;\theta+2\xi\theta\lambda\end{array}\right.,
+$$
+
+(6)
+
+
+together with the condition Eq. ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+By plugging x=x₀+θ x₁, α=a₀+θ a₁, xᵢ,aᵢ ∈GF(q), into ([6](#S3.E6 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) (note that x₁≠0 otherwise the intersection point would coincide with B), we rewrite ([6](#S3.E6 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) in the equivalent form
+
+
+$$
+\left\lbrace \begin{array}{rcl}4\xi x_{0}&amp;=&amp;a_{0}\\
+2\xi x_{1}y^{q+1}&amp;=&amp;a_{1}\xi+\beta^{q+1}+\xi y_{1}^{q+1}\lambda\\
+4\xi x_{1}y&amp;=&amp;\beta+2\xi y_{1}\lambda\\
+4\xi x_{1}&amp;=&amp;1+2\xi\lambda\end{array}\right..
+$$
+
+(7)
+
+
+Hence,
+
+
+$$
+x=\frac{a_{0}}{4\xi}+\theta\frac{\beta-y_{1}}{4\xi(y-y_{1})}, \lambda=\frac{\beta-y}{2\xi(y-y_{1})}.
+$$
+
+
+By using Eq. ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) in the second equation of ([7](#S3.E7 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), we come to
+
+
+$$
+\beta(\beta^{q}(y-y_{1})-\beta(y^{q}-y_{1}^{q})+(y^{q}y_{1}-yy_{1}^{q}))=0.
+$$
+
+
+Assume β=0. From ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), it follows that y=y₁ c, for some c≠1 with N(c)=1. As x₁=-1/(4ξ(c-1))∈GF(q), c∈GF(q) with c^q+1=c²=1, that is, c=-1.
+Assume β^q(y-y₁)-β(y^q-y₁^q)+(y^q y₁-yy₁^q)=0, i.e., (β^q-y₁^q)(y-y₁))-(β-y₁)(y^q-y₁^q)=0, where β^q-y₁^q≠0 (as $\Pi^{\perp}$ is non-singular). Then,
+
+
+$$
+y=\frac{a+(\beta^{q}-y_{1}^{q})y_{1}}{\beta^{q}-y_{1}^{q}}
+$$
+
+(8)
+
+
+for some a∈GF(q)∗. Substituting ([8](#S3.E8 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) into ([5](#S3.E5 "In item ii ‣ Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) yields a=2(β-y₁)^q+1, whence y=2β-y₁. This concludes the proof.∎
+
+###### Remark 3.4.
+
+The line $(B^{\perp}\cap\Pi)^{\perp}$ contains precisely q non-singular points, one of which is $\Pi^{\perp}$. Under the polarity defined by Q⁻(5,q), the corresponding hyperplanes share $B^{\perp}\cap\Pi$. For any such a hyperplane H, the line $\langle l,H^{\perp}\rangle\cap H$ coincides with the line σ constructed from Π ³. Therefore, these hyperplanes define the same involution on the generators of the quadratic cone $B^{\perp}\cap\Pi\cap Q^{-}(5,q)$.
+
+To see this, just note that these hyperplanes are the “perp” of the non-singular points on the line $\langle B,\Pi^{\perp}\rangle$, and have the form ⟨(λ+α,β,θ)₂⟩, for all λ∈GF(q). Straightforward calculations show that the corresponding line $\sigma_{\lambda}=\langle l,H^{\perp}\rangle\cap H$ coincides with σ.
+
+###### Proposition 3.5.
+
+Let l₁,l₂,l₃ be three distinct lines of Q⁻(5,q) spanning the whole space. Then, l₁,l₂,l₃ are in perspective if and only if, for some flag (B,lᵢ), the totally singular lines through B concurrent with lⱼ and lₖ, i≠j≠k≠i, correspond under the map σ̃ defined by the hyperplane containing B, lⱼ and lₖ.
+
+###### Proof.
+
+Fix B∈ lᵢ. By [[19](#bib.bib19), Theorem 10.12], up to the Klein correspondence, we may choose coordinates such that lᵢ=l=L(I,0,0), lⱼ=m=L(0,0,I) and lₖ=n=L(F₀,F₁,I), with B=⟨(1,0,0)₂⟩.
+Let Π be the (non-degenerate) hyperplane spanned by B, m and n. Let p₁ and p₂ be the two totally singular lines on B concurrent with m and n, respectively. Since $m^{\perp}=\pi(I,0,0)$, by Lemma [3.3](#S3.Thmtheorem3 "Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")(i) Π has an equation of the form
+
+
+$$
+\Pi:\theta(X-X^{q})+\beta^{q}Y+\beta Y^{q}=0,
+$$
+
+
+for some β∈GF(q²)∗.
+
+Since the line p₁ has the form given by Lemma [3.3](#S3.Thmtheorem3 "Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")(ii), p₁=l₀. Lemma [3.3](#S3.Thmtheorem3 "Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")(ii) and (iii) imply p₁^σ̃=l₂ᵦ=L(G₀,G₁,G₂), with
+
+
+$$
+G_{0}(x)=(2\xi-4\beta^{q+1})x+(2\xi+4\beta^{q+1})x^{q},\quad G_{1}(x)=4\theta\beta(x-x^{q}),\quad G_{2}(x)=2\xi(x-x^{q}).
+$$
+
+
+By Remark [3.2](#S3.Thmtheorem2 "Remark 3.2. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we may assume F₂=I, that is, n=L(F₀,F₁,I), with $F_{0}(x)=f_{0}x+g_{0}x^{q}$, $F_{1}(x)=f_{1}x+g_{1}x^{q}$. The condition that n belongs to Π is equivalent to have
+
+
+$$
+\beta g_{1}^{q}+\beta^{q}f_{1}+\theta(f_{0}-g_{0}^{q})=0.
+$$
+
+(9)
+
+
+Therefore, n is concurrent with l₂ᵦ if and only if there exist x,x̅∈GF(q²)∗ such that
+
+
+$$
+\left\lbrace \begin{array}{rcl}f_{0}x+g_{0}x^{q}&amp;=&amp;(2\xi-4\beta^{q+1})\bar{x}+(2\xi+4\beta^{q+1})\bar{x}^{q}\\
+f_{1}x+g_{1}x^{q}&amp;=&amp;4\theta\beta(\bar{x}-\bar{x}^{q})\\
+x&amp;=&amp;2\xi(\bar{x}-\bar{x}^{q})\end{array}\right..
+$$
+
+(10)
+
+
+Write $\bar{x}=\bar{x}_{0}+\theta\bar{x}_{1}$, x̅ᵢ ∈GF(q). Then, $x=4\xi\theta\bar{x}_{1}\neq 0$.
+
+From the second equation of ([10](#S3.E10 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), we get 2β=θ(f₁-g₁). This, together with Eq. ([9](#S3.E9 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), yields
+
+
+$$
+2f_{1}g_{1}^{q}+2(f_{0}-g_{0}^{q})-(f_{1}^{q+1}+g_{1}^{q+1})=0.
+$$
+
+(11)
+
+
+The equations ([3](#S3.E3 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) with f₂=1 and g₂=0, applied to ([11](#S3.E11 "In Proof. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), give f₀ ∈GF(q), and Proposition [3.1](#S3.Thmtheorem1 "Proposition 3.1. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") leads to the result.
+∎
+
+###### Remark 3.6.
+
+Note that if Proposition [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") holds for one point B∈ lᵢ, then it holds for all points of lᵢ.
+
+## 4 A five-class association scheme on $H(3,q^{2})$
+
+Let V=V(4,q²) equipped with a non-degenerate Hermitian form h:V× V→GF(q²). As usual, $H(3,q^{2})$ denotes the unitary polar geometry of rank 2 defined by h, and it is called a Hermitian surface of PG(3,q²). A point (resp. line) of $H(3,q^{2})$ is a 1-dimensional (resp. 2-dimensional) subspace in $H(3,q^{2})$, that is, totally isotropic with respect to h. A pair of vectors (x,y) such that x and y are isotropic with h(x,y)=1 is called a hyperbolic pair; in this case, ⟨x,y⟩ in PG(3,q²) is said to be a hyperbolic line. Any hyperbolic line intersects $H(3,q^{2})$ in q+1 points. Two distinct points P=⟨p⟩ and Q=⟨q⟩ of $H(3,q^{2})$ are said to be orthogonal or collinear if h(p,q)=0; in other words, they span a totally isotropic line.
+
+Since all non-degenerate Hermitian forms on V are isometric, we may take an ordered basis (v₀,v₁,v₂,v₃) for V such that
+
+
+$$
+h(\mathbf{x},\mathbf{y})=x_{0}y_{3}^{q}-x_{1}y_{1}^{q}-x_{2}y_{2}^{q}+x_{3}y_{0}^{q},
+$$
+
+(12)
+
+
+where x=x₀ v₀+x₁ v₁+x₂ v₂+x₃ v₃ and y=y₀ v₀+y₁ v₁+y₂ v₂+y₃ v₃.
+
+In [[16](#bib.bib16)], Shult introduced the following function on $H(3,q^{2})$. For any three distinct points P=⟨p⟩, Q=⟨q⟩ and R=⟨r⟩ of $H(3,q^{2})$, let
+
+
+$$
+z(P,Q,R)=h(\mathbf{p},\mathbf{q})h(\mathbf{q},\mathbf{r})h(\mathbf{r},\mathbf{p})\mathrm{GF}(q)^{\ast },
+$$
+
+
+where GF(q)∗ denotes the multiplicative group of non-zero elements of GF(q).
+Then, z(P,Q,R) is well-defined and
+
+
+$$
+\begin{aligned}
+z(P,Q,R)=z(R,Q,P)=z(Q,P,R);\\
+z(P,Q,R)=z(Q,P,R)^{q}.
+\end{aligned}
+$$
+
+
+In the multiplicative group T=GF(q²)∗/GF(q)∗ ≃ Z₍q+1), with identity e=GF(q)∗, the element t=θGF(q)∗ is the unique involution.
+
+###### Lemma 4.1 ([[16](#bib.bib16)]).
+
+Let P,Q,R be three pairwise non-collinear points of $H(3,q^{2})$. Then, the span of P,Q,R is a degenerate plane if and only if z(P,Q,R)=t.
+
+Let Γ=T∖{e,t}. Fix a point P of $H(3,q^{2})$ and consider the set X of all the points of $H(3,q^{2})$ that are not collinear with P.
+On the set X, which consists of q⁵ points, we define the following relations:
+
+1. R₁={(Q,R):z(P,Q,R)=0},
+2. R₂={(Q,R):⟨P,Q,R⟩ is a(hyperbolic) line},
+3. R₃={(Q,R):z(P,Q,R)=t},
+4. R₄={(Q,R):z(P,Q,R)∈Γ},
+5. R₅={(Q,R):z(P,Q,R)=e}.
+
+Note that (Q,R)∈ R₁ if and only if Q is collinear with R and (Q,R)∈ R₃ if and only if P,Q,R span a degenerate plane (see Lemma [4.1](#S4.Thmtheorem1 "Lemma 4.1 ([16]). ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+
+Set R={R₀,R₁,…,R₅}, where R₀ is the diagonal relation. We are going to prove that $\mathfrak{X}_{P}=(\mathcal{X},\mathcal{R})$ is a symmetric, hence commutative, imprimitive association scheme.
+Clearly all the above relations are symmetric.
+We now show that all of the intersection numbers pᵢⱼᵏ are well defined. Note that if pᵢⱼᵏ is well defined then so too is pⱼᵢᵏ=pᵢⱼᵏ.
+We will be aided by the fact that the projective unitary group PGU(4,q²) is transitive on the set of pairs of non-collinear points of $H(3,q^{2})$ [[9](#bib.bib9), Corollary 11.12]. Thus, in the computations of the parameters we may assume P=⟨(0,0,0,1)⟩, Q=⟨(1,0,0,0)⟩, and R=⟨(1,r₁,r₂,r₃)⟩, with r₁^q+1+r₂^q+1=r₃+r₃^q, since R∈X. Note that z(P,Q,R)=h(q,r)GF(q)∗=r₃^q GF(q)∗.
+
+###### Lemma 4.2.
+
+The valencies ηₖ=pₖₖ⁰ are as follows:
+η₁=(q²-1)(q+1), η₂=q-1, η₃=(q²-1)², η₄=(q³-q)(q-1)², η₅=(q³-q)(q-1).
+
+###### Proof.
+
+We calculate η₁,η₂,η₃,η₅ directly, obtaining η₄ by subtraction. First,
+
+
+$$
+\begin{array}{ccl}\eta_{1}&amp;=&amp;|\lbrace R\in\mathcal{X}:(Q,R)\in R_{1}\rbrace |\\
+&amp;=&amp;|\lbrace R\in\mathcal{X}:r_{3}=0\rbrace |\\
+&amp;=&amp;|\lbrace (1,r_{1},r_{2},0):r_{1}^{q+1}+r_{2}^{q+1}=0\rbrace |.\end{array}
+$$
+
+
+Note that r₁,r₂≠0, otherwise R=Q. Fix r₁ ∈GF(q²)∗. There exist q+1 elements r₂ ∈GF(q²)∗ satisfying r₂^q+1=-r₁^q+1. Therefore, η₁=(q+1)(q²-1).
+Next,
+
+
+$$
+\begin{array}{ccl}\eta_{2}&amp;=&amp;|\lbrace R\in\mathcal{X}:(Q,R)\in R_{2}\rbrace |\\
+&amp;=&amp;|\lbrace R\in\mathcal{X}:R\in\langle P,Q\rangle\rbrace |\\
+&amp;=&amp;|\lbrace R\in\mathcal{X}:r_{1}=r_{2}=0\rbrace |\\
+&amp;=&amp;|\lbrace (1,0,0,r_{3}):r_{3}+r_{3}^{q}=0\rbrace |,\end{array}
+$$
+
+
+where r₃≠0, otherwise R=Q. Since there exist q elements r₃ ∈GF(q²)∗ satisfying Tr_q²/q(r₃)=0, we have η₂=q-1.
+
+
+$$
+\begin{array}{ccl}\eta_{3}&amp;=&amp;|\lbrace R\in\mathcal{X}:(Q,R)\in R_{3}\rbrace |\\
+&amp;=&amp;|\lbrace R\in\mathcal{X}:r_{3}\in \theta{\mathrm{GF}}(q)^{\ast }\rbrace |\\
+&amp;=&amp;|\lbrace (1,r_{1},r_{2},\theta a):a\in{\mathrm{GF}}(q)^{\ast },r_{1}^{q+1}+r_{2}^{q+1}=0\rbrace |.\end{array}
+$$
+
+
+Note that r₁,r₂≠0, otherwise (Q,R)∈ R₂. For fixed r₁ ∈GF(q²)∗, there are q+1 elements r₂ ∈GF(q²)∗ such that r₂^q+1=-r₁^q+1. Therefore, as r₃=θ a,a∈GF(q)∗, η₃=(q+1)(q²-1)(q-1). Finally,
+
+
+$$
+\begin{array}{ccl}\eta_{5}&amp;=&amp;|\lbrace R\in\mathcal{X}:(Q,R)\in R_{5}\rbrace |\\
+&amp;=&amp;|\lbrace R\in\mathcal{X}:r_{3}\in{\mathrm{GF}}(q)^{\ast }\rbrace |\\
+&amp;=&amp;|\lbrace (1,r_{1},r_{2},r_{3}):r_{3}\in{\mathrm{GF}}(q)^{\ast },r_{1}^{q+1}+r_{2}^{q+1}=2r_{3}\rbrace |.\end{array}
+$$
+
+
+Fix r₃ ∈GF(q)∗. Then, for any r₁ ∈GF(q²) such that r₁^q+1≠2r₃, we find q+1 non-zero elements r₂ ∈GF(q²) which satisfy r₂^q+1=2r₃-r₁^q+1; for any r₁ ∈GF(q²) with r₁^q+1=2r₃, r₂=0 necessarily. Therefore, η₅=((q+1)(q²-q-1)+q+1)(q-1).
+
+Finally, η₄=|X|-(1+η₁+η₂+η₃+η₅)=q(q²-1)(q-1)².
+∎
+
+###### Lemma 4.3.
+
+The intersection numbers p₁ⱼᵏ are well defined. They are collected in the following intersection matrix L₁ whose (k,j)-entry is p₁ⱼᵏ:
+
+
+$$
+L_{1}=\begin{pmatrix}0&amp;(q^{2}-1)(q+1)&amp;0&amp;0&amp;0&amp;0\\
+1&amp;q^{2}-2&amp;0&amp;q(q-1)&amp;q(q-1)^{2}&amp;q(q-1)\\
+0&amp;0&amp;0&amp;(q-1)(q+1)^{2}&amp;0&amp;0\\
+0&amp;q&amp;1&amp;2(q^{2}-q-1)&amp;q(q-1)^{2}&amp;q(q-1)\\
+0&amp;q+1&amp;0&amp;q^{2}-1&amp;q^{3}-q^{2}-2q&amp;q^{2}-1\\
+0&amp;q+1&amp;0&amp;q^{2}-1&amp;(q+1)(q-1)^{2}&amp;(q-2)(q+1)\end{pmatrix}
+$$
+
+
+###### Proof.
+
+To check that p₁ⱼᵏ is well defined, for any pair (X,Q)∈ Rₖ we count the number of points R collinear with Q and j-related with X. As R=⟨(1,r₁,r₂,r₃)⟩ is collinear with Q=⟨(1,0,0,0)⟩, we have r₃=0, so r₁^q+1+r₂^q+1=0.
+
+Assume k=1, and let X be collinear with Q. Then, X=⟨(1,x₁,x₂,0)⟩ and
+
+
+$$
+z(P,R,X)=(r_{1}x_{1}^{q}+r_{2}x_{2}^{q})\mathrm{GF}(q)^{\ast }.
+$$
+
+
+Any pair (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)} such that r₁ x₁^q+r₂ x₂^q=0 is of type (-(x₂/x₁)^q a,a), for some a∈GF(q²)∗ ∖{x₂}. This implies p₁₁¹=q²-2. When R∈⟨P,Q⟩ it is easy to check that p₁₂¹=0.
+
+Let (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)} such that r₁ x₁^q+r₂ x₂^q ∈θGF(q)∗. Then, θ(r₁ x₁^q+r₂ x₂^q)∈θ² GF(q)∗=GF(q)∗. Since (θ x₁)^q+1+(θ x₂)^q+1=θ^q+1(x₁^q+1+x₂^q+1)=0, counting the elements 3-related with X=⟨(1,x₁,x₂,0)⟩ is equivalent to counting the elements 5-related with ⟨(1,θ x₁,θ x₂,0)⟩, that is, p₁₃¹=p₁₅¹. So we assume r₁ x₁^q+r₂ x₂^q ∈GF(q)∗. For any fixed a∈GF(q)∗, we have r₂=(a-r₁ x₁^q)/x₂^q. From r₁^q+1+r₂^q+1=0, it follows that Tr_q²/q(r₁ x₁^q)=a. As for any given a there are q elements x∈GF(q²) such that Tr_q²/q(x)=a, we see that p₁₃¹=p₁₅¹=q(q-1).
+Finally p₁₄¹=η₁-(p₁₀¹+p₁₁¹+p₁₂¹+p₁₃¹+p₁₅¹)=q(q-1)².
+
+Assume k=2, and let X∈⟨P,Q⟩∩ H(3,q²). Then, X=⟨(1,0,0,θ a)⟩, for some a∈GF(q)∗, and z(P,R,X)=θ^q GF(q)∗=t.
+This implies p₁₁²=p₁₂²=p₁₄²=p₁₅²=0 and p₁₃²=η₁=(q-1)(q+1)².
+
+Assume k=3, and let X∈X such that ⟨P,Q,X⟩ is a degenerate plane. Then, X=⟨(1,x₁,x₂,θ a)⟩ for some a∈GF(q)∗, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂. We have z(P,R,X)=(θ a+r₁ x₁^q+r₂ x₂^q)GF(q)∗.
+
+It is easy to see that p₁₁³=p₁₃¹=q(q-1) and p₁₂³=1.
+
+Let (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)} such that r₁ x₁^q+r₂ x₂^q=θ(b-a) for some b∈GF(q)∗. For any given b≠a, we have q such pairs, and this gives q(q-2) pairs as b varies in GF(q)∗ ∖{a}. Let b=a. Then, the number of pairs (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)} with r₁^q+1+r₂^q+1=0 and r₁ x₁^q+r₂ x₂^q=0 is q²-2=p¹₁₁. Therefore, p₁₃³=2(q²-q-1).
+
+Let (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)} such that r₁ x₁^q+r₂ x₂^q=b-θ a, for some b∈GF(q)∗. For any fixed b∈GF(q)∗, we have r₂=(b-θ a-r₁ x₁^q)/x₂^q. By plugging this into r₁^q+1+r₂^q+1=0, we get Tr_q²/q((b+θ a)r₁ x₁^q)=b²-ξ a²=N_q²/q(b-θ a). As there are q elements x∈GF(q²) such that Tr_q²/q(x)=c, for any given c∈GF(q), we get p₁₅³=q(q-1).
+Finally p₁₄³=η₁-(p₁₀³+p₁₁³+p₁₂³+p₁₃³+p₁₅³)=q(q-1)².
+
+Assume k=4, and let X∈X such that z(P,Q,X)∈Γ. Then, X=⟨(1,x₁,x₂,wⁱ a)⟩ for some i≠0,(q+1)/2 and a∈GF(q)∗, with x₁^q+1+x₂^q+1=aTr_q²/q(wⁱ). We have
+
+
+$$
+z(P,R,X)=(w^{iq}a-r_{1}x_{1}^{q}-r_{2}x_{2}^{q})\mathrm{GF}(q)^{\ast }.
+$$
+
+
+Let wⁱq a-r₁ x₁^q-r₂ x₂^q=0. Assume x₂=0. Then, x₁≠0 (otherwise (X,Q)∈ R₂), r₁=wⁱq a/x₁^q and r₂^q+1=-N_q²/q(r₁)=-aN_q²/q(wⁱ)/Tr_q²/q(wⁱ). Therefore, in this case there are q+1 pairs (r₁,r₂) which satisfy the above properties.
+
+Assume x₂≠0. Then, r₂=(wⁱq a-r₁ x₁^q)/x₂^q. By plugging this into r₁^q+1+r₂^q+1=0, we get
+
+
+$$
+\mathrm{Tr}_{q^{2}/q}(w^{i})r_{1}^{q+1}-\mathrm{Tr}_{q^{2}/q}(w^{i}r_{1}x_{1}^{q})+a\mathrm{N}_{q^{2}/q}(w^{i})=0,
+$$
+
+
+or
+
+
+$$
+(r_{1},1)\begin{pmatrix}\mathrm{Tr}_{q^{2}/q}(w^{i})&amp;-w^{i}x_{1}^{q}\\
+-w^{iq}x_{1}&amp;a\mathrm{N}_{q^{2}/q}(w^{i})\end{pmatrix}\begin{pmatrix}r_{1}^{q}\\
+1\end{pmatrix}=0,
+$$
+
+
+with N_q²/q(wⁱ)(aTr_q²/q(wⁱ)-x₁^q+1)≠0, as x₂≠0. Since Tr_q²/q(wⁱ)≠0, the above non-singular Hermitian matrix defines a unitary form of V(2,q²) not admitting the point ⟨(1,0)⟩ as a totally isotropic point. Therefore, there are q+1 values for r₁, whence q+1 pairs (r₁,r₂) satisfying the above properties. Hence, p₁₁⁴=q+1.
+
+Let R∈⟨P,X⟩∩ H(3,q²), i.e., R=⟨(1,r₁,r₂,0)⟩. Since r₁^q+1+r₂^q+1=aTr_q²/q(wⁱ)≠0, we get $R\notin H(3,q^{2})$, whence p₁₂⁴=0. By arguing as we did for p₁₁⁴, we find p₁₃⁴=p₁₅⁴=q²-1.
+
+Finally, p₁₄⁴=η₁-(p₁₀⁴+p₁₁⁴+p₁₂⁴+p₁₃⁴+p₁₅⁴)=q³-q²-2q.
+
+Assume k=5, and let X∈X such that z(P,Q,X)=e. Then, X=⟨(1,x₁,x₂,a)⟩ for some a∈GF(q)∗, with x₁^q+1+x₂^q+1=2a. We have
+
+
+$$
+z(P,R,X)=(a-r_{1}x_{1}^{q}-r_{2}x_{2}^{q})\mathrm{GF}(q)^{\ast }.
+$$
+
+
+We may argue as above to show that p₁₁⁵=q+1, p₁₂⁵=0, p₁₃⁵=q²-1, p₁₅⁵=(q-2)(q+1), and p₁₄⁵=(q+1)(q-1)².
+∎
+
+###### Lemma 4.4.
+
+The intersection numbers p₂ⱼᵏ are well defined. They are collected in the following intersection matrix L₂ whose (k,j)-entry is p₂ⱼᵏ:
+
+
+$$
+L_{2}=\begin{pmatrix}0&amp;0&amp;q-1&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;q-1&amp;0&amp;0\\
+1&amp;0&amp;q-2&amp;0&amp;0&amp;0\\
+0&amp;1&amp;0&amp;q-2&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;q-2&amp;1\\
+0&amp;0&amp;0&amp;0&amp;q-1&amp;0\end{pmatrix}
+$$
+
+
+###### Proof.
+
+To check that p₂ⱼᵏ is well defined, for any pair (X,Q)∈ Rₖ we count the number of points R∈X such that R is on the hyperbolic line spanned by P and Q with (R,X)∈ Rⱼ.
+It is easily seen that R=⟨(1,0,0,aθ)⟩, for some a∈GF(q)∗.
+We have p₂₁ᵏ=p₁₂ᵏ, for k=0,…,5.
+
+Assume k=1. Then, X=⟨(1,x₁,x₂,0)⟩, with x₁≠0≠x₂. Therefore, there is no point R on the hyperbolic line spanned by P and X giving p₂₂¹=0.
+In addition,
+
+
+$$
+z(P,R,X)=\theta a{\mathrm{GF}}(q)^{\ast }=t.
+$$
+
+
+This implies p₂₄¹=p₂₅¹=0 and p₂₃¹=q-1.
+
+Assume k=2, and let X=⟨(1,0,0,bθ)⟩, for some b∈GF(q)∗. Since R∈⟨P,Q⟩∖{Q,X}, we have p₂₂²=q-2. This also implies p₂₃²=p₂₄²=p₂₅²=0.
+
+Assume k=3, and let X=⟨(1,x₁,x₂,bθ)⟩ for some b∈GF(q)∗, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂. Then, p₂₂³=0.
+In addition,
+
+
+$$
+z(P,R,X)=\theta(a+b)\mathrm{GF}(q)^{\ast }.
+$$
+
+
+For a=-b, (R,X)∈ R₁. For a≠-b, z(P,R,X)=t. Therefore, p₂₄³=p₂₅³=0 and p₂₃³=q-2.
+
+Assume k=4, and let X=⟨(1,x₁,x₂,x₃)⟩ for some x₃∉GF(q)∗ ∪θGF(q)∗. Then, p₂₂⁴=0, otherwise x₃ ∈θGF(q)∗.
+In addition,
+
+
+$$
+z(P,R,X)=(a\theta+x_{3}^{q})\mathrm{GF}(q)^{\ast }.
+$$
+
+
+Therefore, p₂₃⁴=0. To calculate p₂₅⁴ we see that aθ+x₃^q ∈GF(q)∗ if and only if a=(x₃-x₃^q)/2θ. Therefore, p₂₅⁴=1 and p₂₄⁴=q-2.
+
+Assume k=5, and let X=⟨(1,x₁,x₂,b)⟩ for some b∈GF(q)∗. Then, p₂₂⁵=0, otherwise b=0. In addition,
+
+
+$$
+z(P,R,X)=(a\theta+b)\mathrm{GF}(q)^{\ast }.
+$$
+
+
+Therefore, there are no a∈GF(q)∗ such that aθ+b∈GF(q)∗ or aθ+b∈θGF(q)∗. This implies, p₂₅⁵=p₂₃⁵=0 and p₂₄⁵=q-1.
+∎
+
+###### Lemma 4.5.
+
+The intersection numbers p₃ⱼᵏ are well defined. They are collected in the following intersection matrix L₃ whose (k,j)-entry is p₃ⱼᵏ:
+
+
+$$
+L_{3}=\begin{pmatrix}0&amp;0&amp;0&amp;(q^{2}-1)^{2}&amp;0&amp;0\\
+0&amp;q(q-1)&amp;q-1&amp;2(q-1)(q^{2}-q-1)&amp;q(q-1)^{3}&amp;q(q-1)^{2}\\
+0&amp;(q-1)(q+1)^{2}&amp;0&amp;(q^{2}-1)(q^{2}-q-2)&amp;0&amp;0\\
+1&amp;2(q^{2}-q-1)&amp;q-2&amp;2q^{3}-5q^{2}+q+4&amp;q(q-1)^{3}&amp;q(q-1)^{2}\\
+0&amp;q^{2}-1&amp;0&amp;(q^{2}-1)(q-1)&amp;q^{4}-2q^{3}-q^{2}+3q+1&amp;q(q+1)(q-2)\\
+0&amp;q^{2}-1&amp;0&amp;(q^{2}-1)(q-1)&amp;q(q^{2}-1)(q-2)&amp;(q^{2}-1)(q-1)\end{pmatrix}
+$$
+
+
+###### Proof.
+
+To check that p₃ⱼᵏ is well defined, for any pair (X,Q)∈ Rₖ we count the number of points R which are 3-related with Q and j-related with X. It is easily seen that R=⟨(1,r₁,r₂,aθ)⟩, for some a∈GF(q)∗, with r₁^q+1+r₂^q+1=0,r₁≠0≠r₂ (otherwise (Q,R)∈ R₂).
+From the previous calculations, we already have p₃₁ᵏ=p₁₃ᵏ, p₃₂ᵏ=p₂₃ᵏ, for k=0,…,5.
+
+Assume k=1. Then, X=⟨(1,x₁,x₂,0)⟩, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂. Therefore, (R,X)∈ R₃ if and only if there exists b∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=θ(a-b). First of all, suppose a≠b. As θ(r₁ x₁^q+r₂ x₂^q)∈GF(q)∗ and (θ x₁)^q+1+(θ x₂)^q+1=θ^q+1(x₁^q+1+x₂^q+1)=0, we may consider (r₁,r₂)∈GF(q²)∗ ×GF(q²)∗ such that r₁ x₁^q+r₂ x₂^q ∈GF(q)∗ (see the calculation of p¹₁₅). Let c∈GF(q)∗, and write r₂=x₂⁻q(c-r₁ x^q₁). By using r₁^q+1+r₂^q+1=0, it follows that Tr_q²/q(r₁ x₁^q)=c, which is true for exactly q elements r₁ ∈GF(q)∗. Therefore, for b∈GF(q)∗ ∖{a}, q(q-1)(q-2) is the number of the triples (r₁,r₂,a), c being one-to-one with b. Now, consider a=b. Then, r₁ x₁^q+r₂ x₂^q=0, for (r₁,r₂)∈GF(q²)² ∖{(0,0),(x₁,x₂)}. So, in the case a=b, the number of the triples (r₁,r₂,a) is equal to (q-1)(q²-2). Finally, by summing the previous two quantities, we have p¹₃₃=2(q-1)(q²-q-1).
+
+We show now that p¹₃₅ is well-defined, by explicitly calculating it. Thus, (R,X)∈ R₅ if and only if there exists b∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=θ a-b. By deriving r₂ from the previous expression and considering r₁^q+1+r₂^q+1=0 as usual, we obtain Tr_q²/q((θ a+b)(r₁ x₁^q))=θ² a²-b², which is satisfied by exactly q elements r₁. As a,b∈GF(q)∗, p¹₃₅=q(q-1)².
+
+Finally, p¹₃₄=η₃-(p¹₃₀+p¹₃₁+p¹₃₂+p¹₃₃+p¹₃₅)=q(q-1)³.
+
+Assume k=2. Then, X=⟨(1,0,0,θ b)⟩ with b∈GF(q)∗, and
+
+
+$$
+z(P,R,X)=\theta(a+b)\mathrm{GF}(q)^{\ast }.
+$$
+
+
+This means that, for a+b≠0 (otherwise p²₃₁=p²₁₃), (R,X)∈ R₃, from which p²₃ⱼ=0, for j=0,2,4,5, and p²₃₃=η₃-p²₃₁=(q²-1)(q²-q-2).
+
+Take k=3. Then, X=⟨(1,x₁,x₂,θ b)⟩, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂, for some b∈GF(q)∗. Here, (R,X)∈ R₃ if and only if r₁ x₁^q+r₂ x₂^q=θ(c-b+a) for some c∈GF(q)∗. We need, at this point, to distinguish different cases. First of all, let c≠b and a≠b-c. Once multiplied the right hand-side by θ, in order to simplify the calculation, we may equivalentely look at the triples (r₁,r₂,a) such that r₁ x₁^q+r₂ x₂^q=θ²(c-b+a), i.e., r₂=x₂⁻q(θ²(c-b+a)-r₁ x₁^q). By using r₁^q+1+r₂^q+1=0, we find Tr_q²/q(r₁ x₁^q)=θ²(c-b+a), which provides q values for r₁. Hence, for c∈GF(q)∗ ∖{b} ,a∈GF(q)∗ ∖{b-c}, the number of the triples (r₁,r₂,a) is q(q-2)². Consider now the subcase c-b+a=0. Then, r₂=x₂⁻q r₁ x₁^q for r₁ ∈GF(q²)∗ ∖{x₁} (otherwise r₂=x₂ and (R,X)∈ R₂). So, for a=b-c≠0, the number of the triples (r₁,r₂,a) is equal to (q-2)(q²-2). Finally, we explore the case c=b. As before, the computation may be reduced to considering the triples (r₁,r₂,a) such that r₁ x₁^q+r₂ x₂^q=θ² a, i.e., r₂=x₂⁻q(θ² a-r₁ x₁^q). Since r₁^q+1+r₂^q+1=0 yields Tr_q²/q(r₁ x₁^q)=θ² a, the number of all possible choices for r₁ is q. To conclude, by putting together all the previous results, we have p₃₃³=q(q-2)²+(q-2)(q²-2)+q(q-1)=2q³-5q²+q+4.
+
+We count now R=⟨(1,r₁,r₂,aθ)⟩ such that (R,X)∈ R₅. This condition means r₁ x₁^q+r₂ x₂^q=c+θ(a-b), for some c∈GF(q)∗. By plugging this into r₁^q+1+r₂^q+1=0, we get Tr_q²/q((c-θ(a-b))r₁ x₁^q)=c²-θ²(a-b)². Thus, there are q elements r₁ satisfying this equation, and p³₃₅=q(q-1)², as c,a∈GF(q)∗.
+
+Finally, in order to conclude the study of the case k=3, write p³₃₄=η₃-(p³₃₀+p³₃₁+p³₃₂+p³₃₃+p³₃₅)=q(q-1)³.
+
+Take k=4. Therefore, X=⟨(1,x₁,x₂,ωⁱ b)⟩, where x₁^q+1+x₂^q+1=Tr_q²/q(ωⁱ b), b∈GF(q)∗. Suppose R is 3-related with X. This means there exists c∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=ωⁱq b+θ(a-c). At this point, we distinguish when x₂ is zero and when it is not. Suppose x₂=0. As x₁≠0, we have r₁=x₁⁻q(ωⁱq b+θ(a-c)), hence r₂^q+1=-r₁^q+1=-x₁⁻(q+1) N_q²/q(ωⁱq b+θ(a-c)), which is satisfied by exactly q+1 elements r₂. Since a,c∈GF(q)∗, the number of the triples (r₁,r₂,a) is (q+1)(q-1)². Now suppose x₂≠0. Then, r₂=(θ(a-c)+ωⁱq b-r₁ x₁^q)/x₂^q. By plugging this into r₁^q+1+r₂^q+1=0, we get
+
+
+$$
+r_{1}^{q+1}\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)-\mathrm{Tr}_{q^{2}/q}((\omega^{iq}b+\theta(a-c))x_{1}r_{1}^{q})+\mathrm{N}_{q^{2}/q}(w^{iq}b+\theta(a-c))=0,
+$$
+
+
+or
+
+
+$$
+(r_{1},1)\begin{pmatrix}\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)&amp;-(\omega^{i}b-\theta(a-c))x_{1}^{q}\\
+-(\omega^{iq}b+\theta(a-c))x_{1}&amp;\mathrm{N}_{q^{2}/q}(\omega^{iq}b+\theta(a-c))\end{pmatrix}\begin{pmatrix}r_{1}^{q}\\
+1\end{pmatrix}=0,
+$$
+
+
+with N_q²/q(ωⁱq b+θ(a-c)) (Tr_q²/q(ωⁱ b)-x₁^q+1)≠0, as x₂≠0. Since Tr_q²/q(ωⁱ)≠0, the above non-singular Hermitian matrix defines a unitary form of V(2,q²) not admitting the point ⟨(1,0)⟩ as a totally isotropic point. Therefore, there are q+1 values for r₁. As a,c∈GF(q)∗, the number of the triples (r₁,r₂,a) is again (q+1)(q-1)². Hence, we may write p⁴₃₃=(q+1)(q-1)².
+
+Suppose now (R,X)∈ R₅. This is equivalent to having, for some c∈GF(q)∗, r₁ x₁^q+r₂ x₂^q=ωⁱq b+θ a+c. The second member is zero if and only if the pair (a,c) concides with the unique pair (a′,c′) such that -ωⁱq b=θ a′+c′, {1,θ} being a basis for GF(q²) over GF(q). Anyway, for this pair of values, we would have r₁ x₁^q+r₂ x₂^q=0, from which r₁=0 (or r₂=0), a contradiction. Then, let (a,c)≠(a′,c′). At this point, by proceeding as before for the computation of p⁴₃₃, we distinguish the case x₂=0 from x₂≠0, and p⁴₃₅=(q+1)((q-1)²-1)=(q+1)q(q-2) is obtained.
+
+Finally, p⁴₃₄=η₃-(p⁴₃₀+p⁴₃₁+p⁴₃₂+p⁴₃₃+p⁴₃₅)=q⁴-2q³-q²+3q+1.
+
+Assume k=5, and let X=⟨(1,x₁,x₂,b)⟩ for some b∈GF(q)∗, with x₁^q+1+x₂^q+1=2b. Then, (R,X)∈ R₃ if and only if there exists c∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=θ(c-a)-b. First of all, take x₂=0. Here, r₁=x₁⁻q(θ(c-a)-b) (x₁≠0) and r₂^q+1=-r₁^q+1=-x₁⁻(q+1) N_q²/q(θ(c-a)-b). Since for any a,c∈GF(q)∗ there are q+1 values of r₂ solving the previous equation, we have (q+1)(q-1)² triples (r₁,r₂,a) when x₂=0. Now, take x₂≠0. Then, r₂=(θ(c-a)-b-r₁ x₁^q)/x₂^q. By plugging this into r₁^q+1+r₂^q+1=0, we obtain
+
+
+$$
+r_{1}^{q+1}2b-\mathrm{Tr}_{q^{2}/q}((\theta(c-a)-b)x_{1}r_{1}^{q})+\mathrm{N}_{q^{2}/q}(\theta(c-a)-b)=0,
+$$
+
+
+or
+
+
+$$
+(r_{1},1)\begin{pmatrix}2b&amp;-(-\theta(c-a)-b)x_{1}^{q}\\
+-(\theta(c-a)-b)x_{1}&amp;\mathrm{N}_{q^{2}/q}(\theta(c-a)-b)\end{pmatrix}\begin{pmatrix}r_{1}^{q}\\
+1\end{pmatrix}=0,
+$$
+
+
+with N_q²/q(θ(c-a)-b)(2b-x₁^q+1)≠0, as x₂≠0. Since b≠0, the above non-singular Hermitian matrix defines a unitary form of V(2,q²) not admitting the point ⟨(1,0)⟩ as a totally isotropic point. Therefore, there are q+1 values for r₁. As a,c∈GF(q)∗, the number of the triples (r₁,r₂,a) is again (q+1)(q-1)². Thus, we may write p⁵₃₃=(q+1)(q-1)².
+
+In order to complete the entries of L₃, the case (R,X)∈ R₅ (k=5) remains to be studied, as p⁵₃₄ will be obtained by taking a difference. Considering (R,X)∈ R₅ is equivalent to having r₁ x₁^q+r₂ x₂^q=c-b-θ a, for some c∈GF(q)∗. Since x₁^q+1+x₂^q+1=2b, with b∈GF(q)∗, we may distinguish the two cases x₂=0 and x₂≠0, and then proceed exactly as before in the computation of p⁵₃₃, so getting p⁵₃₅=p⁵₃₃=(q+1)(q-1)².
+
+Finally, p⁵₃₄=η₃-(p⁵₃₀+p⁵₃₁+p⁵₃₂+p⁵₃₃+p⁵₃₅)=(q²-1)q(q-2).
+∎
+
+###### Lemma 4.6.
+
+The intersection numbers p₅ⱼᵏ are well defined. They are collected in the following intersection matrix L₅ whose (k,j)-entry is p₅ⱼᵏ:
+
+
+$$
+L_{5}=\begin{pmatrix}0&amp;0&amp;0&amp;0&amp;0&amp;(q^{3}-q)(q-1)\\
+0&amp;q(q-1)&amp;0&amp;q(q-1)^{2}&amp;q(q-1)^{3}&amp;q(q-2)(q-1)\\
+0&amp;0&amp;0&amp;0&amp;(q^{3}-q)(q-1)&amp;0\\
+0&amp;q(q-1)&amp;0&amp;q(q-1)^{2}&amp;q^{2}(q-1)(q-2)&amp;q(q-1)^{2}\\
+0&amp;q^{2}-1&amp;1&amp;q(q+1)(q-2)&amp;q^{4}-3q^{3}+q^{2}+4q-1&amp;q^{3}-2q^{2}-q+1\\
+1&amp;(q-2)(q+1)&amp;0&amp;(q^{2}-1)(q-1)&amp;q^{4}-3q^{3}+q^{2}+2q-1&amp;q^{3}-2q^{2}+q+1\end{pmatrix}
+$$
+
+
+###### Proof.
+
+To check that p₅ⱼᵏ is well defined, for any pair (X,Q)∈ Rₖ we count the number of points R that are 5-related with Q and j-related with X. It is easy to see that R=⟨(1,r₁,r₂,a)⟩, for some a∈GF(q)∗, with r₁^q+1+r₂^q+1=2a.
+From the previous calculations, we already have p₅₁ᵏ=p₁₅ᵏ, p₅₂ᵏ=p₂₅ᵏ, p₅₃ᵏ=p₃₅ᵏ, for k=0,…,5.
+
+Let k=1. Thus, X=⟨(1,x₁,x₂,0)⟩, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂. Therefore, (R,X)∈ R₅ if and only if there exists b∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=a-b. Note that for a=b, there is no triple (r₁,r₂,a) satysfing the previous equation because of the conditions on (x₁,x₂). For this reason, set a≠b. By writing r₂=x₂⁻q(a-b-r₁ x₁^q) and substituting it into r₁^q+1+r₂^q+1=2a, we get Tr_q²/q(r₁ x₁^q)=(a-b)⁻¹((a-b)²-2ax₂^q+1), that is satisfied by q elements r₁. Therefore, as b∈GF(q)∗,a∈GF(q)∗ ∖{b}, we obtain p¹₅₅=(q-2)(q-1)q.
+
+Then, p¹₅₄=η₅-(p¹₅₀+p¹₅₁+p¹₅₂+p¹₅₃+p¹₅₅)=q(q-1)³.
+
+Assume k=2, and let X=⟨(1,0,0,θ b)⟩ with b∈GF(q)∗. Note that
+
+
+$$
+z(P,R,X)=(a-\theta b)\mathrm{GF}(q)^{\ast }\in\Gamma,
+$$
+
+
+i.e., j=4, from which p²₅₅=0, p²₅₄=η₅.
+
+Assume k=3, and let X=⟨(1,x₁,x₂,θ b)⟩, with x₁^q+1+x₂^q+1=0, x₁≠0≠x₂. Thus, (R,X)∈ R₅ if and only if there exists c∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=c+a-θ b, i.e., r₂=x₂⁻q(c+a-θ b-r₁ x₁^q). By using r₁^q+1+r₂^q+1=2a, it follows that Tr_q²/q((c+a+θ b)r₁ x₁^q)=(c+a)²-θ² b²-2a. Since the latter equation in the unknown r₁ admits q solutions, for any a,c∈GF(q)∗, we have q(q-1)² triples (r₁,r₂,a), i.e., p³₅₅=q(q-1)².
+
+Therefore, p³₅₄=η₅-(p³₅₀+p³₅₁+p³₅₂+p³₅₃+p³₅₅)=q²(q-1)(q-2).
+
+Take k=4. Thus, X=⟨(1,x₁,x₂,ωⁱ b)⟩, where x₁^q+1+x₂^q+1=Tr_q²/q(ωⁱ b), b∈GF(q)∗. Suppose R is 5-related with X. This means there exists c∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=ωⁱq b+a-c. At this point, we study separately when x₂ is zero and when it is not. Suppose x₂=0. As x₁≠0, we find r₁=x₁⁻q(ωⁱq b+a-c), hence r₂^q+1=-r₁^q+1+2a=-x₁⁻(q+1) N_q²/q(ωⁱq b+a-c)+2a. The latter equation is satisfied by exactly q+1 elements r₂ if -r₁^q+1+2a≠0, otherwise r₂=0. So it is necessary to study the case -r₁^q+1+2a=0. Consider r₁^q+1=2a, i.e., x₁⁻(q+1) N_q²/q(ωⁱq b+a-c)=2a. By writing this expression explicitly, we find that the elements a∈GF(q)∗ for which r₁^q+1=2a are the solutions of the equation
+
+
+$$
+X^{2}+(\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)-2x_{1}^{q+1}-2c)X+c^{2}-c{\mathrm{Tr}}_{q^{2}/q}(\omega^{i}b)+\mathrm{N}_{q^{2}/q}(\omega^{i}b)=0,
+$$
+
+(13)
+
+
+whose discriminant is
+
+
+$$
+\begin{aligned}
+\Delta &amp; =8cx_{1}^{q+1}-4\mathrm{N}_{q^{2}/q}(\omega^{i}b)+(\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)-2x_{1}^{q+1})^{2}\\
+=8cx_{1}^{q+1}+b^{2}(\omega^{iq}-\omega^{i})^{2}.
+\end{aligned}
+$$
+
+
+For c̅=-b²(ωⁱq-ωⁱ)²/8x₁^q+1, Δ=0 holds, i.e., there is a unique X=a̅ satisfying ([13](#S4.E13 "In Proof. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), to which r̅₁=x₁⁻q(ωⁱq b+a̅-c̅) and r̅₂=0 correspond. Therefore, for c=c̅, we get the triple $(\overline{r_{1}},0,\overline{a})$ and further (q+1)(q-2) triples (r₁,r₂,a) with r₁=x₁⁻q(ωⁱq b+a-c̅), $a\neq\overline{a}$, r₂≠0.
+
+Assume Δ is a square in GF(q)∗, i.e., Δ is a (q-1)/(2)-th root of the unity. Precisely one element c corresponds with any such a root, and for any such a c, there are two values of X satisfying ([13](#S4.E13 "In Proof. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+Therefore, for every fixed c among the previous ones, we get two triples of type (r₁,0,a) and further (q+1)(q-3) triples with r₂≠0, i.e., in total we have (q-1)/(2)(2+(q+1)(q-3)).
+
+For the remaining q-1-(1+(q-1)/(2))=(q-3)/(2) values of c∈GF(q)∗, Δ is a non-square, i.e., there is no a∈GF(q)∗ making -r₁^q+1+2a equal to zero. This means that, here, in the light of the initial considerations on both r₁ and r₂, we have (q-3)/(2)(q-1)(q+1).
+To sum up, for x₂=0, the number we seek is 1+(q-2)(q+1)+(q-1)/(2)(2+(q+1)(q-3))+(q-3)/(2)(q-1)(q+1)=q³-2q²-q+1.
+
+Now suppose x₂≠0. Then, r₂=(a-c+ωⁱq b-r₁ x₁^q)/x₂^q. By plugging this into r₁^q+1+r₂^q+1=2a, we get
+
+
+$$
+r_{1}^{q+1}\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)-\mathrm{Tr}_{q^{2}/q}((\omega^{i}b+a-c)r_{1}x_{1}^{q})+\mathrm{N}_{q^{2}/q}(w^{i}b+a-c)-2ax_{2}^{q+1}=0,
+$$
+
+
+or
+
+
+$$
+(r_{1},1)\begin{pmatrix}\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)&amp;-(\omega^{i}b+a-c)x_{1}^{q}\\
+-(\omega^{iq}b+a-c)x_{1}&amp;\mathrm{N}_{q^{2}/q}(\omega^{i}b+a-c)-2ax_{2}^{q+1}\end{pmatrix}\begin{pmatrix}r_{1}^{q}\\
+1\end{pmatrix}=0,
+$$
+
+
+whose determinant is N_q²/q(ωⁱ b+a-c) (Tr_q²/q(ωⁱ b)-x₁^q+1)-2aTr_q²/q(ωⁱ b)x₂^q+1, or better (N_q²/q(ωⁱ b+a-c)-2aTr_q²/q(ωⁱ b))x₂^q+1. If N_q²/q(ωⁱ b+a-c)≠2aTr_q²/q(ωⁱ b), since Tr_q²/q(ωⁱ)≠0, the above Hermitian matrix is a non-singular matrix which defines a unitary form of V(2,q²) not admitting the point ⟨(1,0)⟩ as a totally isotropic point. Therefore, there are q+1 values for r₁ if the determinant is non-zero, otherwise there is a unique r₁ satisfying the above sesquilinear form. So N_q²/q(ωⁱ b+a-c)-2aTr_q²/q(ωⁱ b)=0 needs to be studied. In this case, by writing the expression explicitly, we find that the elements a∈GF(q)∗
+making the determinant equal to zero are the solutions of the equation
+
+
+$$
+X^{2}-(\mathrm{Tr}_{q^{2}/q}(\omega^{i}b)+2c)X+c^{2}-c{\mathrm{Tr}}_{q^{2}/q}(\omega^{i}b)+\mathrm{N}_{q^{2}/q}(\omega^{i}b)=0,
+$$
+
+
+whose discriminant is
+
+
+$$
+\Delta=8c{\mathrm{Tr}}_{q^{2}/q}(\omega^{i}b)-4\mathrm{N}_{q^{2}/q}(\omega^{i}b)+(\mathrm{Tr}_{q^{2}/q}(\omega^{i}b))^{2}.
+$$
+
+
+Here, for x₂≠0, by arguing exactly as before, the number of triples obtained is again q³-2q²-q+1, and so we may denote it by p⁴₅₅.
+
+Finally, we have p⁴₅₄=η₅-(p⁴₅₀+p⁴₅₁+p⁴₅₂+p⁴₅₃+p⁴₅₅)=q⁴-3q³+q²+4q-1.
+
+Assume k=5. Then, X=⟨(1,x₁,x₂,b)⟩ for some b∈GF(q)∗, with x₁^q+1+x₂^q+1=2b. Therefore, (R,X)∈ R₅ if and only if there is c∈GF(q)∗ such that r₁ x₁^q+r₂ x₂^q=a+b-c. As b is fixed, we may set d=b-c with d∈GF(q)∖{b}. Assume x₂=0, i.e., x₁^q+1=2b. Thus r₁=x₁⁻q(a+d), from which
+
+
+$$
+r_{2}^{q+1}=-r_{1}^{q+1}+2a=-x_{1}^{-(q+1)}(a+d)^{2}+2a.
+$$
+
+
+This equation gives r₂=0 whenever the latter quantity is zero, otherwise it gives q+1 non-zero values for r₂. Assume first d=0. Then, a²-2x₁^q+1 a=0 if and only if a=2x₁^q+1=4b, thus r₁=4b/x₁^q. Therefore, for d=0, we get only one triple with r₂=0 and (q-2)(q+1) triples with r₂≠0.
+Now assume d≠0. The values of a∈GF(q)∗ making -r₁^q+1+2a=-x₁⁻(q+1)(a+d)²+2a equal to zero are the solutions of the equation X²+2(d-x₁^q+1)X+d²=0, whose discriminant is Δ=x₁^q+1(x₁^q+1-2d)=4bc≠0. Thus Δ is either a non-zero square or a non-square in GF(q). When Δ is a non-zero square, x₁^q+1(x₁^q+1-2d) is a (q-1)/(2)-th root of unity, and for such a root, and hence for the corresponding d, there are two values of a satisfying the previous quadratic equation in X. Note that for d=0, x₁²(q+1) is evidently a (q-1)/(2)-th root of unity (but d=0 has already been analysed before), while Δ would be 0 for d=b. Therefore, for any (q-1)/(2)-th root of unity but x₁²(q+1), we find two triples with r₂=0 and (q-3)(q+1) triples with r₂≠0. For the remaining (q-1)/(2) non-zero elements of GF(q), Δ is a non-square in GF(q). Thus, for any such an element we get (q-1)(q+1) triples (r₁,r₂,a).
+
+By taking into account all the above results, for x₂=0, the following number of triples is obtained:
+
+
+$$
+1+(q-2)(q+1)+\frac{q-3}{2}(2+(q-3)(q+1))+\frac{q-1}{2}(q-1)(q+1)=q^{3}-2q^{2}+q+1.
+$$
+
+
+In order to conclude the study of the case k=5, consider x₂≠0. Therefore, by deriving r₂ from r₁ x₁^q+r₂ x₂^q=a+d, where d∈GF(q)∖{b}, and plugging it into r₁^q+1+r₂^q+1=2a, we get
+
+
+$$
+r_{1}^{q+1}2b-(a+d)\mathrm{Tr}_{q^{2}/q}(r_{1}x_{1}^{q})+(a+d)^{2}-2ax_{2}^{q+1}=0,
+$$
+
+
+or
+
+
+$$
+(r_{1},1)\begin{pmatrix}2b&amp;-(a+d)x_{1}^{q}\\
+-(a+d)x_{1}&amp;(a+d)^{2}-2ax_{2}^{q+1}\end{pmatrix}\begin{pmatrix}r_{1}^{q}\\
+1\end{pmatrix}=0,
+$$
+
+ |  | (14) |
+
+whose determinant is ((a+d)²-4ab)x₂^q+1. If (a+d)²≠4ab, the above Hermitian matrix is a non-singular matrix which defines a unitary form of V(2,q²) not admitting the point ⟨(1,0)⟩ as a totally isotropic point. Therefore, if (a+d)²-4ab=0, there is a unique r₁ satisfying ([14](#S4.E14 "In Proof. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")), otherwise there are q+1 values for r₁ satisfying ([14](#S4.E14 "In Proof. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). It is evident that the a∈GF(q)∗ making (a+d)²-4ab equal to zero are the solutions of the equation X²+2(d-2b)X+d²=0, whose discriminant is Δ=4bc≠0. By arguing exactly as in the case x₂=0, we find that the number of triples obtained is again q³-2q²+q+1, and so we may denote it by p⁵₅₅.
+
+Finally, we get p⁵₅₄=η₅-(p⁵₅₀+p⁵₅₁+p⁵₅₂+p⁵₅₃+p⁵₅₅)=q⁴-3q³+q²+2q-1.
+∎
+
+###### Lemma 4.7.
+
+The intersection numbers p₄ⱼᵏ are well defined. They are collected in the following intersection matrix L₄ whose (k,j)-entry is p₄ⱼᵏ
+
+
+$$
+L_{4}=\begin{pmatrix}0&amp;0&amp;0&amp;0&amp;(q^{3}-q)(q-1)^{2}&amp;0\\
+0&amp;q(q-1)^{2}&amp;0&amp;q(q-1)^{3}&amp;q^{2}(q-1)^{2}(q-2)&amp;q(q-1)^{3}\\
+0&amp;0&amp;0&amp;0&amp;(q^{3}-q)(q-1)(q-2)&amp;(q^{3}-q)(q-1)\\
+0&amp;q(q-1)^{2}&amp;0&amp;q(q-1)^{3}&amp;q(q-1)(q^{3}-3q^{2}+2q+1)&amp;q^{2}(q-1)(q-2)\\
+1&amp;q^{3}-q^{2}-2q&amp;q-2&amp;q^{4}-2q^{3}-q^{2}+3q+1&amp;q^{5}-4q^{4}+4q^{3}+3q^{2}-7q+1&amp;q^{4}-3q^{3}+q^{2}+4q-1\\
+0&amp;(q+1)(q-1)^{2}&amp;q-1&amp;q(q^{2}-1)(q-2)&amp;q^{5}-4q^{4}+4q^{3}+3q^{2}-5q+1&amp;q^{4}-3q^{3}+q^{2}+2q-1\end{pmatrix}
+$$
+
+
+###### Proof.
+
+To check that p₄ⱼᵏ is well defined, for any pair (X,Q)∈ Rₖ we would have to count the number of points R that are 4-related with Q and j-related with X. However, thanks to the previous Lemmas [4.3](#S4.Thmtheorem3 "Lemma 4.3. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), [4.4](#S4.Thmtheorem4 "Lemma 4.4. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), [4.5](#S4.Thmtheorem5 "Lemma 4.5. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), [4.6](#S4.Thmtheorem6 "Lemma 4.6. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we already have all the entries of L₄ except for p₄₄ᵏ, with k=1,…,5. These can be derived from the well-known relations ηᵢ=Σⱼ pᵢⱼᵏ, i.e., pᵏ₄₄=η₄-(pᵏ₄₀+pᵏ₄₁+pᵏ₄₂+pᵏ₄₃+pᵏ₄₅), for k=1,…,5.
+∎
+
+Set I={0,2}. For i,j∈ I and k∈{0,…,5} ∖ I, we have pᵏᵢ,ⱼ=0. By Theorem 9.3 (iii) in [[2](#bib.bib2)], the scheme $\mathfrak{X}_{P}$ is imprimitive.
+
+Summarising, we have the following result.
+
+###### Theorem 4.8.
+
+For any point P of $H(3,q^{2})$, $\mathfrak{X}_{P}=(\mathcal{X},\mathcal{R})$ is a symmetric and imprimitive association scheme, whose first and second eigenmatrices are
+
+
+$$
+\mathcal{P}=\begin{pmatrix}1&amp;(q^{2}-1)(q+1)&amp;q-1&amp;(q^{2}-1)^{2}&amp;(q^{3}-q)(q-1)^{2}&amp;(q^{3}-q)(q-1)\\
+1&amp;q^{2}-q-1&amp;q-1&amp;q^{3}-2q^{2}+1&amp;-q(q-1)^{2}&amp;-q(q-1)\\
+1&amp;q^{2}-1&amp;-1&amp;-q^{2}+1&amp;0&amp;0\\
+1&amp;-q-1&amp;q-1&amp;-q^{2}+1&amp;q(q-1)&amp;q\\
+1&amp;-q-1&amp;-1&amp;q+1&amp;-q(q+1)&amp;q(q+1)\\
+1&amp;-q-1&amp;-1&amp;q+1&amp;q(q-1)&amp;-q(q-1)\\
+\end{pmatrix}
+$$
+
+
+$$
+\mathcal{Q}=\begin{pmatrix}1&amp;(q-1)(q+1)^{2}&amp;q^{3}(q-1)&amp;q(q-1)^{2}(q+1)&amp;\frac{1}{2}q^{2}(q-1)^{3}&amp;\frac{1}{2}q^{2}(q+1)(q-1)^{2}\\
+1&amp;q^{2}-q-1&amp;\frac{q^{3}(q-1)}{q+1}&amp;-q(q-1)&amp;-\frac{q^{2}(q-1)^{2}}{2(q+1)}&amp;-\frac{1}{2}q^{2}(q-1)\\
+1&amp;(q-1)(q+1)^{2}&amp;-q^{3}&amp;q(q-1)^{2}(q+1)&amp;-\frac{1}{2}q^{2}(q-1)^{2}&amp;-\frac{1}{2}q^{2}(q+1)(q-1)\\
+1&amp;q^{2}-q-1&amp;-\frac{q^{3}}{q+1}&amp;-q(q-1)&amp;\frac{q^{2}(q-1)}{2(q+1)}&amp;\frac{q^{2}}{2}\\
+1&amp;-q-1&amp;0&amp;q&amp;-\frac{q^{2}}{2}&amp;\frac{q^{2}}{2}\\
+1&amp;-q-1&amp;0&amp;q&amp;\frac{1}{2}q^{2}(q-1)&amp;-\frac{1}{2}q^{2}(q-1)\end{pmatrix}
+$$
+
+
+###### Remark 4.9.
+
+We point out that $\mathfrak{X}_{P}=(\mathcal{X},\mathcal{R})$ is a fusion of a Schurian scheme. Let G be the collineation group of $H(3,q^{2})$ and let G_P be the stabiliser of the point P. Then, it is not difficult to see that the action of G_P on the set X of points not collinear with P is generously transitive. Hence, the permutation group G_P^X induced by G_P acting on X yields a Schurian scheme. In fact, this association scheme has 4+(q-1)/2 classes, since the relation R₄ splits up under the action of G_P^X. Hence, an alternative proof of Theorem [4.8](#S4.Thmtheorem8 "Theorem 4.8. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") could be given that would rely on understanding the irreducible constituents of the permutation character G_P^X and computation of the intersections of double cosets HgH∩ k^G_P, where H is a point stabiliser in G_P^X and k^G_P^X is a conjugacy class of elements of G_P^X.
+
+### A quotient scheme
+
+We now explore the quotient scheme, say $\mathfrak{B}$, arising from the imprimitivity of $\mathfrak{X}_{P}$.
+Since R₀ ∪ R₂ is an equivalence relation on X, the vertices of $\mathfrak{B}$ are the hyperbolic lines through P; this set will be denoted by Σ. Let ∼ be the equivalence relation on {0,…,5} defined by
+
+
+$$
+i\sim j\mathrm{ if and only if }p^{j}_{i\alpha}\neq 0,\mathrm{ for some }\alpha\in I.
+$$
+
+
+The equivalence classes are I={0,2}, 1′={1,3}, 2′={4,5}. This yields that the non-trivial relations of $\mathfrak{B}$ are
+
+
+$$
+\begin{array}{lcl}R_{1^{\prime}}&amp;=&amp;\lbrace ([x],[y])\in\Sigma\times\Sigma:(x,y)\in R_{1}\cup R_{3}\rbrace ,\\
+R_{2^{\prime}}&amp;=&amp;\lbrace ([x],[y])\in\Sigma\times\Sigma:(x,y)\in R_{4}\cup R_{5}\rbrace ,\end{array}
+$$
+
+
+i.e., (Σ,R_1′) is a strongly regular graph (and the same holds for its complementary graph (Σ,R_2′)).
+
+Since ∼ is an equivalence relation, the set R₁(x)∪ R₃(x) is partitioned into hyperbolic lines, for any x∈X. Then, the valency of the graph is k=(η₁+η₃)/q=(q²-1)(q+1). Similarly, the set
+
+
+$$
+\underset{a,b=1,3}{\bigcup}\mathcal{P}^{(x,y)}_{a,b},
+$$
+
+
+where P^[(x,y)]_[a,b]={z∈X:(x,z)∈ Rₐ,(y,z)∈ R_b}, for (x,y)∈ Rᵢ, i∉I, is partitioned into hyperbolic lines. This implies that the other parameters of (Σ,R_1′) are
+
+
+$$
+\lambda=\frac{p^{1}_{11}+2p^{1}_{13}+p^{1}_{33}}{q}=\frac{p^{3}_{11}+2p^{3}_{13}+p^{3}_{33}}{q}=2q^{2}-q-2
+$$
+
+
+and
+
+
+$$
+\mu=\frac{p^{4}_{11}+2p^{4}_{13}+p^{4}_{33}}{q}=\frac{p^{5}_{11}+2p^{5}_{13}+p^{5}_{33}}{q}=q(q+1).
+$$
+
+
+Let Bil₂(q) be the graph defined on the set of bilinear forms from V(2,q)× V(2,q) to GF(q), with two forms f and g being adjacent if and only if rank(f-g)=1. By [[6](#bib.bib6), Proposition 2.6], Bil₂(q) is isomorphic to the matrix algebra D₂(q²) consisting of all 2× 2 Dickson matrices over GF(q²), where a 2× 2 Dickson matrix over GF(q²) has the form
+
+
+$$
+D_{(a,b)}=\left(\begin{array}{cccc}a&amp;b\\
+b^{q}&amp;a^{q}\end{array}\right),
+$$
+
+
+with a,b∈GF(q²).
+
+###### Proposition 4.10.
+
+The graph (Σ,R_1′) is isomorphic to Bil₂(q).
+
+###### Proof.
+
+Any point ⟨(1,r₁,r₂,r₃)⟩ with r₃+r₃^q=r₁^q+1+r₂^q+1, together with P=⟨(0,0,0,1)⟩, spans a hyperbolic line of $H(3,q^{2})$, denoted by l_(r₁,r₂). Fix δ∈GF(q²) with N_q²/q(δ)=-1, and define the bijection
+
+
+$$
+\begin{array}{rccc}\varphi:&amp;\Sigma&amp;\rightarrow&amp;\mathrm{Bil}_{2}(\mathrm{GF}(q))\\
+&amp;l_{(r_{1},r_{2})}&amp;\mapsto&amp;D_{(r_{1},\delta r_{2})}\end{array}.
+$$
+
+
+Let m=l_(m₁,m₂),n=l_(r₁,r₂)∈Σ. For any Q∈ m and R∈ n,
+z(P,Q,R)=h(q,r)GF(q)∗. Straightforward calculations show that (m,n)∈ R_1′ if and only if Tr_q²/q(h(q,r))=0, i.e., $\det(\varphi(m)-\varphi(n))=0$.
+∎
+
+## 5 Pseudo-ovals as subsets in the scheme $\mathfrak{X}_{P}$ on Q⁻(5,q)
+
+Via the Klein correspondence κ, the lines of PG(3,q²) are mapped to the points of a hyperbolic quadric Q⁺(5,q²) of PG(5,q²). In particular, the lines of a unitary polar geometry of rank 2 of PG(3,q²) are mapped to the points of an elliptic quadric Q⁻(5,q) of a PG(5,q) embedded in PG(5,q²). The reader is referred to [[11](#bib.bib11)] for more details on the Klein correspondence.
+
+Let
+
+
+$$
+\begin{array}{rccc}\tau:&amp;V(6,q^{2})&amp;\longrightarrow&amp;V(6,q^{2})\\
+&amp;(X_{1},X_{2},X_{3},X_{4},X_{5},X_{6})&amp;\mapsto&amp;(X_{1},-\mu^{q}X_{2},X_{3},-\mu^{q}X_{4},X_{5},\mu^{q}X_{6}),\end{array}
+$$
+
+
+for a fixed μ∈GF(q²) with N_q²/q(μ)=-1, and set $\rho=\tau\circ\kappa$. It turns out that the lines of $H(3,q^{2})$ defined by ([12](#S4.E12 "In 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) are mapped by ρ to the points of the Q⁻(5,q) defined by Q̂ in ([1](#S3.E1 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")).
+For any point $P\in H(3,q^{2})$, by abuse of notation, we write ρ(P) to denote the totally singular line
+{ρ(r):r is a totally isotropic line on P}.
+
+###### Proposition 5.1.
+
+Let P, Q and R be three distinct points of the $H(3,q^{2})$ defined by ([12](#S4.E12 "In 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). Then,
+z(P,Q,R)=e if and only if l=ρ(P), m=ρ(Q), n=ρ(R) are in perspective.
+
+###### Proof.
+
+Let P, Q and R such that z(P,Q,R)=e.
+Since ⟨P,Q,R⟩ is a non-degenerate plane, coordinates can be chosen such that P=⟨(1,0,0,0)⟩, Q=⟨(0,0,0,1)⟩ and R=⟨(1,t₁,t₂,t₃)⟩, with t₃=1/2(t₁^q+1+t₂^q+1)≠0.
+
+The totally isotropic lines on P have the form ⟨(1,0,0,0),(0,x,μ x^q,0)⟩, for some non-zero x∈GF(q²). Thus, ρ(P)=L(I,0,0). Similarly, ρ(Q)=L(0,0,I).
+
+The totally isotropic lines on R have the form ⟨(1,t₁,t₂,t₃),(0,x,μ x^q,t₁^q x+t₂^q μ x^q)⟩, for some non-zero x∈GF(q²). Thus, ρ(R)=L(I,F₁,F₂), with $F_{1}(x)=t_{1}^{q}x+t_{2}\mu x^{q}$ and $F_{2}(x)=\frac{1}{2}(t_{1}^{q+1}-t_{2}^{q+1})x+t_{1}t_{2}^{q}\mu x^{q}$.
+By using Proposition [3.1](#S3.Thmtheorem1 "Proposition 3.1. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), it is immediate that l, m and n are in perspective.
+
+Let l, m, n be three lines of the Q⁻(5,q) arising from Q̂ which are in perspective. Set P=ρ⁻¹(l), Q=ρ⁻¹(m), R=ρ⁻¹(n). We proceed to show that z(P,Q,R)=e.
+
+Coordinates in V̂ can be chosen such that
+
+
+l=L(I,0,0), m=L(0,0,I), n=L(I,F₁,F₂),
+
+
+with F₁,F₂ non-singular. Let n̅ be the extension of n in V(6,q²), that is
+
+
+$$
+\overline{n}=\lbrace (x,y,f_{1}x+g_{1}y,g_{1}^{q}x+f_{1}^{q}y,f_{2}x+g_{2}y,g_{2}^{q}x+f_{2}^{q}y):x,y\in{\mathrm{GF}}(q^{2})\rbrace .
+$$
+
+
+Note that P=ρ⁻¹(l)=⟨(1,0,0,0)⟩, Q=ρ⁻¹(m)=⟨(0,0,0,1)⟩. Furthermore, we find that ρ⁻¹(n̅) actually consists of q²+1 coplanar lines of PG(3,q²) through R, q+1 of them are totally isotropic. Since m and n are not concurrent, then we may write R=⟨(1,t₁,t₂,t₃⟩, with t₃^q+t₃=t₁^q+1+t₂^q+1. Straightforward calculations show that these lines have the form ⟨(1,t₁,t₂,t₃),(0,x₁,x₂,t₁^q x₁+t₂^q x₂)⟩, for some x₁,x₂ ∈GF(q²). For x₁=1 and x₂=0, the ρ-image of the corresponding line is $\langle(1,0,t_{1}^{q},\mu^{q}t_{2},t_{1}^{q+1}-t_{3},\mu^{q}t_{1}^{q}t_{2})\rangle\in\overline{n}$. On the other hand, the unique point of n̅ of this form is ⟨(1,0,f₁,g₁^q,f₂,g₂^q)⟩, whence
+
+
+$$
+\left\lbrace \begin{array}{lcl}t_{1}^{q}&amp;=&amp;f_{1}\\
+\mu^{q}t_{2}&amp;=&amp;g_{1}^{q}\\
+t_{1}^{q+1}-t_{3}&amp;=&amp;f_{2}\\
+\mu^{q}t_{1}^{q}t_{2}&amp;=&amp;g_{2}^{q}\\
+t_{3}^{q}+t_{3}&amp;=&amp;t_{1}^{q+1}+t_{2}^{q+1}\end{array}\right..
+$$
+
+
+Eqs. ([3](#S3.E3 "In 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) with F₀=I make the system compatible, and so we get the unique solution t₁=f₁^q,
+t₂=-μ g₁^q and t₃=f₁^q+1-f₂.
+By Proposition [3.1](#S3.Thmtheorem1 "Proposition 3.1. ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), f₂ ∈GF(q) providing t₃ ∈GF(q). Then, z(P,Q,R)=t₃ GF(q)∗=e, which is the desired conclusion.
+∎
+
+Proposition [5.1](#S5.Thmtheorem1 "Proposition 5.1. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") allows us to view the association scheme $\mathfrak{X}_{P}$ in
+the dual setting. Fix a line l of Q⁻(5,q) and consider the set X′ of all lines of Q⁻(5,q) that are disjoint from $l^{\perp}$, that is, from l.
+There are q⁵ such lines and we equip this set with the following five non-trivial relations:
+
+1. R′₁={(m,n):m and n are concurrent},
+2. R′₂={(m,n):dim ⟨l,m,n⟩=4},
+3. R′₃={(m,n):m and n are disjoint and dim ⟨l,m,n⟩=5},
+4. R′₄={(m,n):l,m,n span the whole space and they are not in perspective},
+5. R′₅={(m,n):l,m,n span the whole space and they are in perspective}.
+
+By using the well-known correspondences given by the Klein map from $H(3,q^{2})$ to Q⁻(5,q), we get that {(ρ(P),ρ(Q)):(P,Q)∈ Rᵢ}=R′ᵢ, for i=1,2,3. Proposition [5.1](#S5.Thmtheorem1 "Proposition 5.1. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") provides the equivalence between R₅ and R₅′, hence the one between R₄ and R₄′. The transitivity of the unitary group on the points of $H(3,q^{2})$, as well as the transitivity of the orthogonal group on the lines of Q⁻(5,q), leads to the following result.
+
+###### Theorem 5.2.
+
+Set R′={R₀′,R₁′,…,R₅′}, where R₀′ is the diagonal relation. $\mathfrak{X}_{l}=(\mathcal{X}^{\prime},\mathcal{R}^{\prime})$ is a symmetric, imprimitive association scheme, isomorphic to $\mathfrak{X}_{P}=(\mathcal{X},\mathcal{R})$, for any line l of Q⁻(5,q) and any point P of $H(3,q^{2})$.
+
+Let $\lbrace A_{i}\rbrace _{0\leqslant i\leqslant d}$ be the adjacency matrices for a d-class association scheme $\mathfrak{X}=(\mathcal{X},\lbrace R_{i}\rbrace _{0\leqslant i\leqslant d})$, and let $\lbrace E_{i}\rbrace _{0\leqslant i\leqslant d}$ be the set of minimal idempotents for $\mathfrak{X}$.
+For any subset Y of X, χ_Y will denote the characteristic vector of Y.
+
+The inner distribution of a non-empty subset Y of X is the array a=(a₀,…,a_d) of the non-negative rational numbers aᵢ given by
+
+
+$$
+a_{i}=|Y|^{-1}|R_{i}\cap Y^{2}|=|Y|^{-1}\chi_{Y}A_{i}\chi_{Y}^{\to p}.
+$$
+
+
+Let M be a subset of {0,…,d} with 0∈ M. A non-empty subset Y of X is an M-clique of $\mathfrak{X}$ if it satisfies
+
+
+Rᵢ ∩ Y²=∅ i∈{0,…,d} ∖ M
+
+
+or equivalently, the i-th entry of the inner distribution a of Y is zero, for all i∈{0,…,d} ∖ M.
+Let T be a subset of {1,…,d}. A non-empty subset Y of X is a T-design of $\mathfrak{X}$ if its inner distribution a satisfies
+
+
+$$
+\sum_{i}{a_{i}\mathcal{Q}(i,j)}=0, \mathrm{ for all }j\in T,
+$$
+
+
+where Q is the second eigenmatrix of the scheme. Equivalently, Y is a T-design if and only if χ_Y Eⱼ=0, for all j∈ T.
+
+The *dual degree set* of a vector v∈ℝ^|X| is the set of indices j∈{1,…,d} such that vEⱼ≠0.
+Two vectors of ℝ^|X| are *design-orthogonal* if their dual degree sets are disjoint.
+
+Recall that a pseudo-oval of PG(5,q) is a set S of q²+1 lines, such that any three distinct elements of S span the whole space. We consider pseudo-ovals consisting only of lines of Q⁻(5,q).
+
+By transferring on $H(3,q^{2})$ the characterization of pseudo-conics of Q⁻(5,q) by Thas [[18](#bib.bib18), Theorem 6.4], the characterization of Cossidente, King and Marino [[4](#bib.bib4)] is obtained as a corollary of Proposition [5.1](#S5.Thmtheorem1 "Proposition 5.1. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes").
+
+###### Corollary 5.3 ([[4](#bib.bib4), Theorem 3.1]).
+
+A special set S̃ of $H(3,q^{2})$ is of CP-type if and only if z(P,Q,R)=e, for all triples of distinct points P,Q,R of S̃.
+
+###### Proof.
+
+By Theorem 2.1 in [[5](#bib.bib5)], a special set S̃ of CP-type corresponds to a pseudo-conic S of Q⁻(5,q) under the Klein map ρ. By [[18](#bib.bib18), Theorem 6.4], this means that any three distinct elements l,m,n of S are in perspective, that is, by Proposition [5.1](#S5.Thmtheorem1 "Proposition 5.1. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), z(P,Q,R)=e, where P=ρ⁻¹(l), Q=ρ⁻¹(m) and R=ρ⁻¹(n). We note that z(P,Q,R)=e is equivalent to the fact that the Segre invariant of (P,Q,R) defined in [[4](#bib.bib4)] is equal to 1.
+∎
+
+###### Proposition 5.4.
+
+Let S be a set of q²+1 lines of Q⁻(5,q). Then, S is a pseudo-oval if and only if every non-degenerate hyperplane contains either 0 or 2 elements of S.
+
+###### Proof.
+
+Let S be a pseudo-oval. There are q²(q³+1) non-degenerate hyperplanes in a PG(5,q), among which q²(q+1) contain a given totally singular line.
+A simple double count shows that the number of non-degenerate hyperplanes containing a pair of disjoint totally singular lines is q+1.
+Now count the triples (l,m,Π) where l and m are distinct totally singular lines of S, Π is a non-degenerate hyperplane, under the conditions that l and m are disjoint and Π contains ⟨l,m⟩. For any non-degenerate hyperplane Πᵢ, let μᵢ be the number of elements of S contained in Πᵢ.
+
+Then, we have
+
+
+$$
+\begin{aligned}
+\sum_{i}\mu_{i}(\mu_{i}-1) &amp; =|\mathcal{S}|(|\mathcal{S}|-1)(q+1)\\
+=(q^{2}+1)q^{2}(q+1).
+\end{aligned}
+$$
+
+
+On the other hand, the number of pairs (l,Πᵢ), with l∈S contained in Πᵢ, is
+
+
+$$
+\begin{aligned}
+\sum_{i}\mu_{i} &amp; =|\mathcal{S}|q^{2}(q+1)\\
+=(q^{2}+1)q^{2}(q+1).
+\end{aligned}
+$$
+
+
+Since the two sums are equal, it follows that
+
+
+$$
+\sum_{i}\mu_{i}(2-\mu_{i})=\sum_{i}\mu_{i}-\sum_{i}\mu_{i}(\mu_{i}-1)=0.
+$$
+
+
+Every three elements of S span the whole space, so $\mu_{i}\leqslant 2$ for each i.
+Therefore, each term of the left-most sum is positive, hence μᵢ(2-μᵢ)=0
+for each i, i.e., μᵢ ∈{0,2}.
+
+Conversely, let l,m,n be three lines of S. Assume that l and m intersect. Simple geometric arguments show that ⟨l,m,n⟩ is a 4-dimensional subspace which is contained in some non-degenerate hyperplane. This contradicts the property of S. Assume that l and m are disjoint and n intersects ⟨l,m⟩ in a point. Then, ⟨l,m,n⟩ is a non-degenerate hyperplane, and we have again a contradiction. Therefore, S is a pseudo-oval.
+∎
+
+###### Remark 5.5.
+
+The “ if ” part of Proposition [5.4](#S5.Thmtheorem4 "Proposition 5.4. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") was already proved in [[13](#bib.bib13)], see result 8.7.2. To check this, note that a hyperplane containing $l^{\perp}$, for some totally singular line l, is degenerate; and conversely.
+
+###### Theorem 5.6.
+
+Let S be a pseudo-oval of Q⁻(5,q). Then
+
+- S∖{l} is a {0,4,5} -clique of $\mathfrak{X}_{l}$, and
+  a {1} -design of $\mathfrak{X}_{l}$, for each l∈S.
+- The following are equivalent:
+
+  - S∖{l} is a {0,5} -clique, for each l∈S;
+  - S∖{l} is a {1,5} -design, for each l∈S;
+  - S is a pseudo-conic;
+
+###### Proof.
+
+Let l be any line of S and set S′=S∖{l}. By the definition of pseudo-oval and the scheme $\mathfrak{X}_{l}$, we find that S′ is a {0,4,5} -clique of $\mathfrak{X}_{l}$.
+
+Let a be the inner distribution of S′ (note that |S′|=q²):
+
+
+$$
+\mathbf{a}=\frac{1}{q^{2}}\left(\chi_{\mathcal{S}^{\prime}}A_{i}\chi_{\mathcal{S}^{\prime}}^{\to p}\right)_{i=0}^{5}=(1,0,0,0,x,q^{2}-x-1),
+$$
+
+
+where x is undetermined.
+The MacWilliams Transform aQ of a is
+
+
+$$
+\mathbf{a}\mathcal{Q}=\left(q^{2},0,q^{3}(q-1),q^{2}(q^{2}-1),\frac{1}{2}q^{3}(2q^{2}-4q+2-x),\frac{q^{3}x}{2}\right).
+$$
+
+(15)
+
+
+Therefore, S′ is a {1} -design, and (i) and (ii) are equivalent in (b).
+To see the equivalence with (iii) in (b), note that S′ is a {0,5} -clique with respect to every l in S if and only if l,m,n are in perspective, for every triple l,m,n of distinct lines of S, i.e., S is a pseudo-conic by [[18](#bib.bib18), Theorem 6.4].
+∎
+
+Let U_p₁,p₂=O₁ ∪O₂ be any set constructed as in Section [3.1](#S3.SS1 "3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), and Π the hyperplane containing it. Let χ_Oᵢ be the characteristic vectors of Oᵢ, , i=1,2. We will see (Proposition [5.9](#S5.Thmtheorem9 "Proposition 5.9. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) that v=χ_O₁-χ_O₂ and the characteristic vector of a pseudo-conic are design-orthogonal.
+
+We introduce the following subsets of X referred to U_p₁,p₂:
+
+- V is the set of lines of X contained in Π and not intersecting p₁ ∪ p₂;
+- Jᵢ is the set of lines of X not contained in Π and intersecting pᵢ, i=1,2;
+- W is the set of lines of X not contained in Π and intersecting $(B^{\perp}\cap\Pi)\setminus(p_{1}\cup p_{2})$;
+- Z is the set of lines of X not contained in Π and not intersecting $B^{\perp}\cap\Pi$.
+
+###### Lemma 5.7.
+
+- χ_O₁A₁=j+(q-2)χ_O₁+(q-1)(χ_O₂ ∪ V+χ_J₁)-χ_J₂ ∪ W;
+- χ_O₁A₂=j-χ_O₁-χ_O₂ ∪ V-χ_J₂ ∪ W-χ_Z;
+- χ_O₁A₃=j+(q²-q-1)χ_O₁-χ_O₂ ∪ V+(q²-q-2)χ_J₁+(q-1)χ_J₂ ∪ W+(q-2)χ_Z;
+- χ_O₁A₄=(q²-1)(j-χ_O₁-χ_O₂-χ_J₁)-(q-1)(χ_J₂+χ_V+2χ_Z)-(2q-1)χ_W;
+- χ_O₁A₅=j-χ_O₁+(q²-q-1)χ_O₂-χ_J₁-χ_J₂+(q-1)χ_W+(q-2)χ_Z,
+
+where j is the all-ones vector. Similarly, for χ_O₂.
+
+###### Proof.
+
+We calculate χ_O₁A₁. This is equivalent to counting how many lines of O₁ are concurrent with a fixed line n∈X.
+
+Assume n∈O₁. Then, there are q-1 lines of O₁ concurrent with n.
+Assume n∈O₂ ∪ V. For each point of p₁ ∖{B} there is exactly one line of O₁ intersecting n. So, we find q lines of O₁ concurrent with n.
+Assume n∈ J₁. Set R=n∩ p₁. Then, the unique lines of O₁ concurrent with n are those through R, which are q. Assume n∈ J₂ ∪ W. Set $R=n\cap B^{\perp}$. The unique line joining R and p₁ is ⟨B,R⟩, that is not in X. In this case n contributes 0.
+Assume n∈ Z. Set R=n∩Π. There is a unique line joining R and p₁, and it is in O₁. In this case n contributes 1. Finally,
+
+
+$$
+\begin{array}{rcl}\chi_{\mathcal{O}_{1}}A_{1}&amp;=&amp;(q-1)\chi_{\mathcal{O}_{1}}+q\chi_{\mathcal{O}_{2}\cup V}+q\chi_{J_{1}}+(\mathbf{j}-\chi_{\mathcal{O}_{1}}-\chi_{\mathcal{O}_{2}\cup V}-\chi_{J_{1}}-\chi_{J_{2}\cup W})\\
+&amp;=&amp;\mathbf{j}+(q-2)\chi_{\mathcal{O}_{1}}+(q-1)(\chi_{\mathcal{O}_{2}\cup V}+\chi_{J_{1}})-\chi_{J_{2}\cup W}.\end{array}
+$$
+
+
+We now compute χ_O₁A₂. This is equivalent to counting how many lines of O₁ are contained in the 4-dimensional subspace ⟨l,n⟩, for a fixed n∈X.
+
+Assume n∈O₁. Since the plane ⟨l,n⟩∩Π, containing n and p₁, is degenerate, there are no lines of O₁ different from n satisfying the property.
+Assume n∈O₂ ∪ V. By arguing as above, it is easy to see that there are no lines of O₁ different from n satisfying the property in this case too.
+Assume n∈ J₁. The plane ⟨l,n⟩∩Π is degenerate containing p₁. Thus, it contains exactly a further totally singular line which is necessarily in O₁.
+Assume n∈ J₂ ∪ W. By arguing as above, the plane ⟨l,n⟩∩Π is degenerate as it contains a totally singular line p on B. Then, the plane contains exactly a further totally singular line intersecting p, which is not in O₁.
+Assume n∈ Z. Since the plane ⟨l,n⟩∩Π is non-degenerate, there are no lines of O₁ satisfying the property.
+Summarising,
+
+
+$$
+\begin{array}{rclcl}\chi_{\mathcal{O}_{1}}A_{2}&amp;=&amp;\chi_{J_{1}}&amp;=&amp;\mathbf{j}-\chi_{\mathcal{O}_{1}}-\chi_{\mathcal{O}_{2}\cup V}-\chi_{J_{2}\cup W}-\chi_{Z}.\end{array}
+$$
+
+
+We now compute χ_O₁A₃. This is equivalent to counting how many lines of O₁ share a point with the 4-dimensional subspace ⟨l,n⟩ which is not on n, for a fixed n∈X.
+
+Assume n∈O₁. Since the plane ⟨l,n⟩∩Π, containing n and p₁, is degenerate, there are q(q-1) lines of O₁ sharing one point with p₁, different from n∩ p₁.
+Assume n∈O₂ ∪ V. By arguing as above, it is easy to see that there are no lines of O₁ satisfying the property.
+Assume n∈ J₁. The plane ⟨l,n⟩∩Π, containing p₁, is degenerate. Then, it contains exactly a further totally singular line which is necessarily in O₁. Hence, there are (q-2)q+q-1=q²-q-1 lines of O₁ that intersect p₁.
+Assume n∈ J₂ ∪ W. The plane ⟨l,n⟩∩Π is degenerate as it contains a totally singular line p on B and a further totally singular line, say s, intersecting p.
+For any R∈ p₁ ∖{B}, there is a unique line of O₁ on R concurrent with s. Hence, there are q lines of O₁ that intersect ⟨l,n⟩ in a point not in n.
+Assume n∈ Z. The plane ⟨l,n⟩∩Π is non-degenerate, and, together with p₁, it spans a 4-dimensional subspace intersecting Q⁻(5,q) in either a hyperbolic quadric or a quadratic cone projecting the conic in the plane from a point of p₁ ∖{B}. Anyway, the number of lines of O₁ that meet ⟨l,n⟩ in exactly one point not in n is q-1.
+Therefore,
+
+
+$$
+\begin{array}{rclcl}\chi_{\mathcal{O}_{1}}A_{3}&amp;=&amp;q(q-1)\chi_{\mathcal{O}_{1}}+(q^{2}-q-1)\chi_{J_{1}}+q\chi_{J_{2}\cup W}+(q-1)\chi_{Z}\\
+&amp;=&amp;\mathbf{j}+(q^{2}-q-1)\chi_{\mathcal{O}_{1}}-\chi_{\mathcal{O}_{2}\cup V}+(q^{2}-q-2)\chi_{J_{1}}+(q-1)\chi_{J_{2}\cup W}+(q-2)\chi_{Z}.\end{array}
+$$
+
+
+We now compute χ_O₁A₅. This is equivalent to counting how many lines m of O₁ span the whole space together with l and a fixed line n∈X, such that l,m,n are in perspective.
+
+For any n∈O₁, there is no line of O₁ satisfying the property.
+Assume n∈O₂. By the arguments used to calculate χ_O₁A₁, there are q lines of O₁ which are concurrent with n. All the other q²-q lines of O₁ satisfy the property by Lemma [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"). If n∈ V, there is no line of O₁ satisfying the property by Lemma [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes").
+For any n∈ J₁, there is no line of O₁ satisfying the property.
+Assume n∈ J₂. For any given line m∈O₁, by Lemmas [3.3](#S3.Thmtheorem3 "Lemma 3.3. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") (iii) and [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), the lines in X that satisfy the property are those contained in the unique hyperplane Π such that p₁ and p₂ correspond under the involution σ̃. Therefore, for any line n∈ J₂, there are no lines in O₁ satisfying the property.
+Assume n∈ W. Let p≠p₂ the unique totally singular line on B concurrent with n. By Lemma [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), m∈O₁ satisfies the property if and only if p corresponds to p₁ under the involution arising from some non-degenerate hyperplane containing p₁ and p but not l. Let Λ be such a hyperplane. The 4-dimensional subspace Λ∩Π, containing p and p₁, meets Q⁻(5,q) in either a quadratic cone or a hyperbolic quadric. If the former case occurred, Λ and Π would define the same line σ by Remark [3.4](#S3.Thmtheorem4 "Remark 3.4. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), and then p=p₂. Hence, the intersection is necessarily a hyperbolic quadric. This implies that the number of lines of O₁ satisfying the property is q.
+Assume n∈ Z. Let p the unique totally singular line on B concurrent with n. By Lemma [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.1 Construction of the subsets of type 𝒰_{𝑝₁,𝑝₂} ‣ 3 Investigating the perspective property ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), m∈O₁ satisfies the property if and only if p corresponds to p₁ under the involution arising from some non-degenerate hyperplane containing p₁ and p but not l. Let Λ be such a hyperplane. The 4-dimensional subspace Λ∩Π, containing p₁, meets Q⁻(5,q) in the line p₁, a quadratic cone or a hyperbolic quadric. If the former case occurred, $\Lambda\cap\Pi=p_{1}^{\perp}$ from which Λ and Π would be degenerate (as $\Lambda^{\perp},\Pi^{\perp}\in p_{1}$). Hence, the intersection is necessarily a quadratic cone or a hyperbolic quadric. In each case, there is exactly one line of O₁ concurrent with n, and so there are q-1 lines satisfying the property.
+
+Finally,
+
+
+$$
+\begin{array}{rclcl}\chi_{\mathcal{O}_{1}}A_{5}&amp;=&amp;(q^{2}-q)\chi_{\mathcal{O}_{2}}+q\chi_{W}+(q-1)\chi_{Z}\\
+&amp;=&amp;\mathbf{j}-\chi_{\mathcal{O}_{1}}+(q^{2}-q-1)\chi_{\mathcal{O}_{2}}-\chi_{J_{1}}-\chi_{J_{2}}+(q-1)\chi_{W}+(q-2)\chi_{Z}.\end{array}
+$$
+
+
+We will now calculate χ_O₁A₄, using the fact that the sum of the adjacency matrices is the all-ones matrix J:
+
+
+$$
+\begin{aligned}
+\chi_{\mathcal{O}_{1}}A_{4} &amp; =\chi_{\mathcal{O}_{1}}J-(\chi_{\mathcal{O}_{1}}I+\chi_{\mathcal{O}_{1}}A_{1}+\chi_{\mathcal{O}_{1}}A_{2}+\chi_{\mathcal{O}_{1}}A_{3}+\chi_{\mathcal{O}_{1}}A_{5})\\
+=(q^{2}-1)(\mathbf{j}-\chi_{\mathcal{O}_{1}}-\chi_{\mathcal{O}_{2}}-\chi_{J_{1}})-(q-1)(\chi_{J_{2}}+\chi_{V}+2\chi_{Z})-(2q-1)\chi_{W}.
+\end{aligned}
+$$
+
+
+The same arguments work for the characteristic vector χ_O₂.∎
+
+###### Corollary 5.8.
+
+Let v=χ_O₁-χ_O₂. Then:
+
+- vA₁=-v+q(χ_J₁-χ_J₂);
+- vA₂=χ_J₁-χ_J₂;
+- vA₃=q(q-1)v+(q²-2q-1)(χ_J₁-χ_J₂);
+- vA₄=-(q²-q)(χ_J₁-χ_J₂);
+- vA₅=-(q²-q)v.
+
+###### Proposition 5.9.
+
+The dual degree set of v=χ_O₁-χ_O₂ is {1,5}.
+
+###### Proof.
+
+By using Theorem [4.8](#S4.Thmtheorem8 "Theorem 4.8. ‣ 4 A five-class association scheme on 𝐻⁢(3,𝑞²) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we express each idempotent matrix Eⱼ, j=0,…,5, of $\mathfrak{X}_{l}$ in
+terms of adjacency matrices as Eᵢ=(1)/(q⁵)Σⱼ₌₀⁵Q(j,i)Aⱼ, where Q(j,i) is the (j,i)-entry of Q.
+From Corollary [5.8](#S5.Thmtheorem8 "Corollary 5.8. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we have:
+
+
+$$
+\begin{aligned}
+q^{5}vE_{0}=\, &amp; vJ=0;\\
+q^{5}vE_{1}=\, &amp; v\left[(q-1)(q+1)^{2}(I+A_{2})+(q^{2}-q-1)(A_{1}+A_{3})-(q+1)(A_{4}+A_{5})\right]\\
+=\, &amp; q^{4}(v+\chi_{J_{1}}-\chi_{J_{2}})\neq 0;\\
+q^{5}vE_{2}=\, &amp; q^{3}v\left[(q-1)I+\frac{(q-1)}{q+1}A_{1}-A_{2}-\frac{1}{q+1}A_{3}\right]=0;\\
+q^{5}vE_{3}=\, &amp; q\,v\left[(q-1)^{2}(q+1)(I+A_{2})-(q-1)(A_{1}+A_{3})+A_{4}+A_{5}\right]=0;\\
+q^{5}vE_{4}=\, &amp; \frac{1}{2}q^{2}v\left[(q-1)^{3}I-\frac{(q-1)^{2}}{(q+1)}A_{1}-(q-1)^{2}A_{2}+\frac{(q-1)}{(q+1)}A_{3}-A_{4}+(q-1)A_{5}\right]=0;\\
+q^{5}vE_{5}=\, &amp; \frac{1}{2}q^{2}v\left[(q+1)(q-1)^{2}I-(q-1)(A_{1}+A_{5})-(q^{2}-1)A_{2}+A_{3}+A_{4}\right]\\
+=\, &amp; -q^{2}(\chi_{J_{1}}-\chi_{J_{2}})\neq 0.\qed
+\end{aligned}
+$$
+
+
+Fix a totally singular line l in Q⁻(5,q). For any given B on l, two vectors are associated with each U_p₁,p₂=O₁ ∪O₂ constructed on (B,l), namely, v=χ_O₁-χ_O₂ and -v=χ_O₂-χ_O₁. Let Vₗ be the set of all such vectors as B varies on l.
+
+###### Lemma 5.10.
+
+1. The number of U_p₁,p₂ constructed on the flag (B,l) is (q+1)/(2)q³(q²-1).
+2. The number of U_p₁,p₂ constructed on the flag (B,l) sharing a fixed line disjoint from l is (q+1)(q²-1).
+
+###### Proof.
+
+To prove (a), by using the polarity associated with Q⁻(5,q), it suffices to count the number of non-singular points in $B^{\perp}\setminus l^{\perp}$, for all B∈ l.
+Secondly, (b) follows from the standard double counting of the pairs (U_p₁,p₂,m), with m∈U_p₁,p₂, by considering (a) and the fact that the number of lines of each U_p₁,p₂ is 2q².
+∎
+
+###### Proposition 5.11.
+
+The size of Vₗ is $\dim(V_{1}\perp V_{5})=q^{3}(q-1)(q+1)^{2}$.
+
+###### Proof.
+
+This follows from Lemma [5.10](#S5.Thmtheorem10 "Lemma 5.10. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), and taking into account that v=χ_O₁-χ_O₂≠-v.
+∎
+
+Each of the minimal idempotents Eᵢ, i=0,…,5, of $\mathfrak{X}_{l}$ projects onto a common eigenspace Vᵢ of the adjacency matrices of the scheme. The vector space ℝ^|X|, endowed with the standard inner product ·, decomposes as $V_{0}\perp\cdots\perp V_{5}$, and a basis for it is the set of the characteristic vectors χₘ with m∈X. As usual, V₀ is the space spanned by the all-ones vector j. Therefore, the set {χₘ Eᵢ:m∈X} forms a basis for Vᵢ, for ${}0\leqslant i\leqslant 5$, that is, Vᵢ=row(Eᵢ).
+
+###### Proposition 5.12.
+
+Vₗ spans $V_{1}\perp V_{5}$.
+
+###### Proof.
+
+Let A be the matrix whose rows are the vectors χ_O₁-χ_O₂ in Vₗ, and columns are indexed by the elements of the scheme. Let M=A^→ p A. Note that it consists of the standard scalar products of columns of A.
+
+For any line m, m will denote the column of A pertaining to m. Index the elements of Vₗ by vᵢ, where i∈{1,…,q³(q-1)(q+1)²}. Then, mᵢ=(vᵢ)ₘ and, by writing vᵢ=χ_O₁-χ_O₂, we have mᵢ=1 if m lies in O₁, mᵢ=-1 if m lies in O₂, mᵢ=0 otherwise.
+
+First we calculate what the diagonal entries of M are. Note that m·m=Σᵢmᵢ² equals the number of elements of Vₗ whose support contains the line m. By using the standard double counting argument on pairs (O₁,m), with m∈O₁, we get m·m=2(q-1)(q+1)².
+
+Now suppose n is a line disjoint from l, not equal to m. To evaluate m·n, we take into account the equalities
+
+
+$$
+\mathbf{m}_{i}\mathbf{n}_{i}=1\text{if} m,n\in\mathcal{O}_{1} \text{or} m,n\in\mathcal{O}_{2}\quad -1\text{if} m\in\mathcal{O}_{1},n\in\mathcal{O}_{2} \text{or} m\in\mathcal{O}_{2},n\in\mathcal{O}_{1}\quad 0\text{otherwise}
+$$
+
+(16)
+
+
+and how m and n are related in the association scheme. We will use the calculations done in the proof of Lemma [5.7](#S5.Thmtheorem7 "Lemma 5.7. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes").
+
+Assume (m,n)∈ R₁′. We first count in two different ways the number of triples (O₁,m,n) with m,n∈O₁. We obtain
+
+
+$$
+c_{1}\eta_{1}=(q-1)(q-1)(q+1)^{2},
+$$
+
+
+where c₁ is the number of the sets of type O₁ containing both m and n. Hence, c₁=q-1. Similarly, for m,n∈O₂.
+
+We now count in different ways the number of triples (O₁,m,n) with m∈O₁ and n∈O₂. It follows that
+
+
+$$
+c_{2}\eta_{1}=q(q-1)(q+1)^{2},
+$$
+
+
+where c₂ is the number of the sets of type O₁ ∪O₂ such that m∈O₁ and n∈O₂. Hence, c₂=q. Similarly, for m∈O₂ and n∈O₁. This yields m·n=2(q-1)-2q=-2.
+
+Assume (m,n)∈ R₂′. Consider the triples (O₁,m,n) with m,n∈O₁. From the proof of Lemma [5.7](#S5.Thmtheorem7 "Lemma 5.7. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we see that the number of such triples is zero. Similarly, for all other cases in ([16](#S5.E16 "In Proof. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). Hence, m·n=0.
+
+Assume (m,n)∈ R₃′. We first count in different ways the number of triples (O₁,m,n) with m,n∈O₁. We obtain
+
+
+$$
+c_{3}\eta_{3}=q(q-1)(q-1)(q+1)^{2},
+$$
+
+
+where c₃ is the number of the sets of type O₁ containing both m and n. Hence, c₃=q. Similarly, for m,n∈O₂.
+
+We now count in different ways the number of triples (O₁,m,n) with m∈O₁ and n∈O₂. From the proof of Lemma [5.7](#S5.Thmtheorem7 "Lemma 5.7. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), this number is zero. Hence, m·n=2q.
+
+Assume (m,n)∈ R₄′. Consider the triples (O₁,m,n) with m,n∈O₁. From the proof of Lemma [5.7](#S5.Thmtheorem7 "Lemma 5.7. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), we see that the number of such triples is zero. Similarly, for all other cases in ([16](#S5.E16 "In Proof. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). Hence, m·n=0.
+
+Assume (m,n)∈ R₅′. Then, the number of triples (O₁,m,n) with m,n∈O₁ is zero. Similarly for m,n∈O₂.
+
+We now count in different ways the number of triples (O₁,m,n) with m∈O₁ and n∈O₂. It follows that
+
+
+$$
+c_{5}\eta_{5}=(q^{2}-q)(q-1)(q+1)^{2},
+$$
+
+
+where c₅ is the number of the sets of type O₁ ∪O₂ such that m∈O₁ and n∈O₂. Hence, c₅=q+1. Similarly, for m∈O₂ and n∈O₁. This yields m·n=-2(q+1).
+
+Therefore,
+
+
+$$
+M=2\left((q-1)(q+1)^{2}I-A_{1}+qA_{3}-(q+1)A_{5}\right)
+$$
+
+
+and, from the first eigenmatrix P, we see that
+
+
+$$
+M=2q^{2}(q^{2}E_{1}+2(q+1)E_{5}).
+$$
+
+
+It is well known (c.f., [[7](#bib.bib7), Eq. (2.10)]) that there exists an orthogonal matrix U which simultaneously diagonalises each of the minimal idempotents of the scheme, i.e.,
+
+
+$$
+U^{-1}E_{i}U=\mathrm{diag}(0,\ldots,0,\underbrace{1,\ldots,1}_{\dim V_{i}},0,\ldots,0),
+$$
+
+
+for i=0,…,5. This implies M itself takes a diagonal form with respect to the basis of the eigenvectors of Eᵢ, so that
+
+
+$$
+\mathrm{row}(M)=\mathrm{row}(E_{1})\perp\mathrm{row}(E_{5})=V_{1}\perp V_{5}.
+$$
+
+
+Therefore, $V_{1}\perp V_{5}=\mathrm{row}(M)\leqslant\mathrm{row}(A)=\langle\mathcal{V}_{l}\rangle$. By Proposition [5.9](#S5.Thmtheorem9 "Proposition 5.9. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), $V_{1}\perp V_{5}=\langle\mathcal{V}_{l}\rangle$.
+∎
+
+###### Theorem 5.13.
+
+Let S be a pseudo-oval of Q⁻(5,q). Then, the following are equivalent:
+
+- S is a pseudo-conic;
+- for any l in S and B in l, each set U_p₁,p₂ constructed on (B,l) meets S∖{l} in 0 or 2 elements.
+
+###### Proof.
+
+By Theorem [5.6](#S5.Thmtheorem6 "Theorem 5.6. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), S is a pseudo-conic if and only if
+S′=S∖{l} is a {1,5} -design of $\mathfrak{X}_{l}$, for any l in S.
+Fix l∈S. By Proposition [5.12](#S5.Thmtheorem12 "Proposition 5.12. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"), Vₗ spans $V_{1}\perp V_{5}$. Hence, S′ is a {1,5} -design of $\mathfrak{X}_{l}$ if and only if χ_S′· v=0, for all v∈Vₗ. On the other hand,
+
+
+$$
+\chi_{\mathcal{S}^{\prime}}\cdot v=\chi_{\mathcal{S}^{\prime}}\cdot\chi_{\mathcal{O}_{1}}-\chi_{\mathcal{S}^{\prime}}\cdot\chi_{\mathcal{O}_{2}}=|\mathcal{S}\cap\mathcal{O}_{1}|-|\mathcal{S}\cap\mathcal{O}_{2}|.
+$$
+
+
+Since S is a pseudo-oval, we have $|\mathcal{S}\cap\mathcal{O}_{1}|,|\mathcal{S}\cap\mathcal{O}_{2}|\leqslant 1$. Furthermore,
+
+
+$$
+|\mathcal{S}\cap(\mathcal{O}_{1}\cup\mathcal{O}_{2})|=|\mathcal{S}\cap\mathcal{O}_{1}|+|\mathcal{S}\cap\mathcal{O}_{2}|,
+$$
+
+
+because O₁ and O₂ are disjoint sets of lines.
+Hence, χ_S′· v=0, for all v∈Vₗ, if and only if each U_p₁,p₂ meets S′ in 0 or 2 elements.
+∎
+
+Theorem [5.13](#S5.Thmtheorem13 "Theorem 5.13. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") and the following proposition provide an additional way to characterise pseudo-conics.
+
+###### Proposition 5.14.
+
+Let S be a pseudo-oval of Q⁻(5,q) and l∈S. Let A be the average
+number of U_p₁,p₂ over all flags (B,l) containing two distinct elements of S∖{l}.
+Then, A=q+1 if and only if each U_p₁,p₂ meets S∖{l} in 0 or 2 elements.
+
+###### Proof.
+
+Let μᵢ be the number of lines of S′=S∖{l} contained in the i-th set of type U_p₁,p₂.
+We count in two ways the number of pairs (m,U_p₁,p₂) such that m∈U_p₁,p₂∩S′. From Lemma [5.10](#S5.Thmtheorem10 "Lemma 5.10. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")(b), this number is
+
+
+$$
+\sum_{i}\mu_{i}=|\mathcal{S}^{\prime}|(q+1)(q^{2}-1)=q^{2}(q+1)(q^{2}-1).
+$$
+
+
+If we double count triples (m,n,U_p₁,p₂) where m and n are distinct elements of S′ lying in U_p₁,p₂, we see that
+
+
+$$
+\sum_{i}\mu_{i}(\mu_{i}-1)=\sum_{m\in\mathcal{S}^{\prime}}\sum_{n\in\mathcal{S}^{\prime}\backslash\lbrace m\rbrace }|\lbrace \mathcal{U}_{p_{1},p_{2}}\colon m,n\in\mathcal{U}_{p_{1},p_{2}}\rbrace |=q^{2}(q^{2}-1)A.
+$$
+
+
+Hence,
+
+
+$$
+\sum_{i}\mu_{i}(2-\mu_{i})=\sum_{i}\mu_{i}-\sum_{i}\mu_{i}(\mu_{i}-1)=q^{2}(q^{2}-1)(q+1-A).
+$$
+
+
+Therefore, A=q+1 precisely when each μᵢ is 0 or 2.
+∎
+
+## 6 Concluding remarks
+
+In [[1](#bib.bib1)], Theorem 5.1 shows that any special set of $H(3,9)$ is of CP-type, or dually, any pseudo-oval in Q⁻(5,3) is a pseudo-conic. By using GAP and the mixed integer linear programming software Gurobi [[10](#bib.bib10)], we explored the case q=5 and q=7. Indeed, the theory developed in this paper aided in the design of the computation.
+
+We look at a given pseudo-oval as a set S of lines of Q⁻(5,q) such that every non-degenerate hyperplane contains 0 or 2 elements of S by Proposition [5.4](#S5.Thmtheorem4 "Proposition 5.4. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes"). As we have done throughout this paper, we let l be a fixed line of Q⁻(5,q). Let M be the incidence matrix with rows indexed by lines of Q⁻(5,q) disjoint from l, and columns indexed by the non-degenerate hyperplanes not containing l. Then, we are seeking a solution to
+
+
+$$
+\mathbf{x}M=2\mathbf{y},
+$$
+
+(17)
+
+
+where x=(x₁,…,x_q⁵) and y=(y₁,…,y_q⁵-q³), with xᵢ,yᵢ ∈{0,1}, and Σxᵢ=q². In fact, x will be the characteristic vector for S∖{l}, with S a pseudo-oval in Q⁻(5,q), and y will be the characteristic vector for the set of non-degenerate hyperplanes not containing l, sharing two elements with S∖{l}.
+
+There are a variety of approaches to solving equations such as ([17](#S6.E17 "In 6 Concluding remarks ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")). In particular, the system of equations can be viewed either as an integer linear program or as a constraint satisfaction problem. We used the software Gurobi for this problem.
+
+A linear program attempts to find values for variables x₁,x₂,…,xₙ that maximise (or minimise) a linear objective function subject to linear constraints. An integer linear program, for short integer program, is a linear program with the additional restriction that the variables must take integral values. Solving ([17](#S6.E17 "In 6 Concluding remarks ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) does not involve any maximising or minimising, so the objective function can be taken to be a constant, say 0. Then, any feasible solution to the following integer program yields a set of lines with the property:
+
+
+$$
+\begin{array}{lrcl}\textrm{Maximise:}&amp;0&amp;&amp;\\
+\textrm{subject to:}&amp;\mathbf{x}B-2\mathbf{y}&amp;=&amp;0\\
+&amp;\sum_{i}x_{i}&amp;=&amp;q^{2}\\
+&amp;x_{i},y_{j}&amp;\in&amp;\lbrace 0,1\rbrace .\end{array}
+$$
+
+(18)
+
+
+There is one more ingredient we need to take into account. For a fixed set U=U_p₁,p₂, let u be the characteristic vector for it. We assume that the set U meets S∖{l} in precisely 1 element. This adds the linear constraint Σuᵢ xᵢ=1. For q=3,5,7, we found that the linear program ([18](#S6.E18 "In 6 Concluding remarks ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes")) is infeasible⁴ for each U_p₁,p₂. Therefore, in these cases, every set S∖{l} is forced to meet the sets U_p₁,p₂ in 0 or 2 elements, and so every S is a pseudo-conic by Theorem [5.13](#S5.Thmtheorem13 "Theorem 5.13. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes").
+
+We would like to thank Jesse Lansdown for verifying our computations.
+
+The above computational results suggest the following conjecture:
+
+###### Conjecture 1.
+
+Every pseudo-oval in Q⁻(5,q) is a pseudo-conic, for any q (odd).
+
+Results [5.4](#S5.Thmtheorem4 "Proposition 5.4. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") and [5.13](#S5.Thmtheorem13 "Theorem 5.13. ‣ 5 Pseudo-ovals as subsets in the scheme 𝔛_𝑃 on 𝑄⁻⁢(5,𝑞) ‣ Pseudo-ovals of elliptic quadrics as Delsarte designs of association schemes") allow us to state the above conjecture as follows:
+
+###### Conjecture 2.
+
+Let S be a set of q²+1 lines of Q⁻(5,q), q odd, such that every non-degenerate hyperplane contains 0 or 2 elements of S. Then, each U_p₁,p₂ meets S∖{l} in 0 or 2 elements, for every l∈S.
+
+## References
+
+- [1]
+   L. Bader, C.M. O’Keefe, T. Penttila, Some remarks on flocks, J. Aust. Math. Soc. 76 (2004), 329–343.
+- [2]
+   E. Bannai, T. Ito, Algebraic Combinatorics I: Association Schemes, Benjamin-Cummings, Menlo Park, 1984.
+- [3]
+   P.J. Cameron, Permutation groups, London Mathematical Society Student Texts, 45, Cambridge University Press, Cambridge, 1999.
+- [4]
+   A. Cossidente, O.H. King, G. Marino, Special sets of the Hermitian surface and Segre invariants, Europ. J. Comb. 27 (2006), 629–634.
+- [5]
+   A. Cossidente, G. Marino, O. Polverino, Special sets of the Hermitian surface and indicator sets, J. Combin. Des. 16 (2008), 18–24.
+- [6]
+   B. Csajbók, A. Siciliano, Puncturing maximum rank distance codes, J. Algebraic Combin., 49 (2019), 507–534.
+- [7]
+   P. Delsarte, An algebraic approach to the association schemes of coding theory. Philips Res. Rep. Suppl. No. 10 (1973), vi+97 pp.
+- [8]
+   M. De Soete, J.A. Thas, A characterization theorem for the generalized quadrangle T∗₂(O) of order (s,s+2), Ars Combin. 17 (1984), 225–242.
+- [9]
+   L.C. Grove, Classical groups and geometric algebra. Graduate Studies in Mathematics, 39. American Mathematical Society, Providence, 2002.
+- [10]
+   Gurobi Optimization, LLC, 2020, http://www.gurobi.com
+- [11]
+   J.W.P. Hirschfeld, Finite projective spaces of three dimensions. Oxford University Press, New York, 1985.
+- [12]
+   R. Lidl, H. Niederreiter, Finite fields. Encyclopedia of Mathematics and its Applications, 20. Cambridge University Press, Cambridge, 1997.
+- [13]
+   S.E. Payne, J.A. Thas, Finite generalized Quadrangles, second ed., EMS Ser. Lect. Math., European Mathematical Society, Zürich, 2009.
+- [14]
+   S. Rottey, G. Van de Voorde, Pseudo-ovals in even characteristic and ovoidal Laguerre planes, J. Combin. Theory Ser. A 129 (2015), 105–121.
+- [15]
+   B. Segre, Sulle ovali nei piani lineari finiti, Atti Accad. Naz. Lincei Rend. 17 (1954), 1–2.
+- [16]
+   E.E. Shult, Problems by wayside, Discrete Math. 294 (2005), 175–201.
+- [17]
+   E.E. Shult, J.A. Thas, Constructions of polygons from buildings, Proc. London Math. Soc. (3) 71 (1995), 397–440.
+- [18]
+   J.A. Thas, generalized ovals in PG(3n-1,q), with q odd, Pure Appl. Math. Q. 7 (2011), 1007–1035.
+- [19]
+   D.E. Taylor, The geometry of the classical groups, Sigma Series in Pure Mathematics, 9. Heldermann Verlag, Berlin, 1992.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

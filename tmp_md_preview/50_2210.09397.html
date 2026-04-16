@@ -1,0 +1,2240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>50_2210.09397</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+FTUV-22-1017.4807
+
+Soft gluon-quark-antiquark emission
+
+in QCD hard scattering
+
+Stefano Catani (a), Leandro Cieri (b), Dimitri Colferai (a)
+
+and Francesco Coradeschi (c) (a)INFN, Sezione di Firenze and
+Dipartimento di Fisica e Astronomia,
+
+Università
+di Firenze,
+I-50019 Sesto Fiorentino,
+Florence, Italy (b)Instituto de Física Corpuscular, Universitat de València –
+Consejo Superior de Investigaciones Científicas, Parc Científic,
+E-46980 Paterna, Valencia, Spain (c)OVI-CNR, I-50141 Firenze, Italy.
+
+Abstract
+
+&gt; We consider the radiation of a soft gluon (g) and a soft
+&gt; quark-antiquark (qq̅) pair in QCD hard scattering.
+&gt; In the soft limit the scattering amplitude has a singular behaviour that is factorized
+&gt; and controlled by a soft current,
+&gt; which has a process-independent structure in colour space.
+&gt; We evaluate the soft gqq̅ current at the tree level for an arbitrary multiparton
+&gt; scattering process. The irreducible correlation component of the current includes strictly non-abelian terms and also terms with an abelian character.
+&gt; Analogous abelian correlations appear for soft photon-lepton-antilepton emission in QED.
+&gt; The squared current for soft gqq̅ emission produces colour dipole and colour tripole
+&gt; interactions between the hard-scattering partons. The colour tripole interactions are odd
+&gt; under charge conjugation and lead to charge asymmetry effects. We consider the specific applications to processes with two and three hard partons, and we discuss the structure of
+&gt; the corresponding charge asymmetry contributions. We also generalize our QCD results to the cases of QED and mixed QCD×QED radiative corrections.
+
+October 2022
+
+## 1 Introduction
+
+The large amount of high-precision data already taken at the CERN large hadron collider (LHC) demands theoretical predictions with a corresponding high precision. This situation will be further accentuated with the Run 3, which already started in the spring of 2022.
+
+In the context of QCD, the theoretical accuracy is typically increased by performing
+perturbative calculations of radiative corrections at higher orders in the
+strong coupling α_S. The present high-precision frontier is represented by computations at the next-to-next-to-next-to-leading order (N3LO) in the QCD coupling
+(see, e.g., Ref. [[1](#bib.bib1)] and references therein).
+
+In theories with massless particles, like QCD, scattering amplitudes lead
+to infrared (IR) divergent contributions, and finite results are obtained by combining real and virtual radiative corrections in computations of physical observables.
+The basic property that produces the cancellation of the IR divergences is their
+universal (i.e., process-independent) structure. The IR singular behaviour of the scattering amplitudes is indeed controlled by universal factorization formulae and by corresponding singular factors for emission of soft and collinear radiation
+(see, e.g., Ref. [[2](#bib.bib2)] and references therein).
+The knowledge of these factorization formulae in explicit form is therefore very important
+to practically organize and greatly simplify the cancellation of the IR divergences in
+perturbative calculations at various perturbative orders.
+
+The cancellation mechanism of the IR divergences produces residual logarithmic contributions that are quantitatively large for a wide class of physical observables which are evaluated in kinematical regions close to the exclusive boundary of the phase space. These large contributions have to be computed at high perturbative orders, and possibly resummed to
+all orders in perturbation theory (see, e.g., Refs. [[3](#bib.bib3), [4](#bib.bib4)] and references therein). For instance, QCD resummation for transverse-momentum distributions has reached the next-to-next-to-next-to-leading logarithmic (N3LL) accuracy
+[[5](#bib.bib5), [6](#bib.bib6), [7](#bib.bib7), [8](#bib.bib8)]. In general, soft and collinear factorization formulae of scattering amplitudes are important ingredients in the context of QCD computations and resummations of large logarithmic contributions of IR origin.
+
+Soft and collinear factorization formulae at O(α_S) had a key role to devise process-independent and observable-independent methods to perform next-to-leading order (NLO) QCD calculations (see, e.g., Refs. [[9](#bib.bib9), [10](#bib.bib10), [11](#bib.bib11), [12](#bib.bib12)]). Similarly, soft/collinear factorization at O(α_S²) [[13](#bib.bib13), [14](#bib.bib14), [15](#bib.bib15), [16](#bib.bib16), [17](#bib.bib17), [18](#bib.bib18), [19](#bib.bib19), [20](#bib.bib20), [21](#bib.bib21), [22](#bib.bib22), [23](#bib.bib23), [24](#bib.bib24)] is used to
+set up and develop methods (see, e.g., the reviews in Refs. [[1](#bib.bib1), [25](#bib.bib25), [26](#bib.bib26), [27](#bib.bib27)])
+at the next-to-next-to-leading order (NNLO).
+
+The knowledge of
+soft and collinear factorization of scattering amplitudesat O(α_S³) can be exploited in the context of N3LO calculations and of resummed calculations at N3LL accuracy. The singular factors for the various collinear limits at O(α_S³) were presented in Refs. [[28](#bib.bib28), [29](#bib.bib29), [30](#bib.bib30), [31](#bib.bib31), [32](#bib.bib32), [33](#bib.bib33), [34](#bib.bib34), [35](#bib.bib35), [36](#bib.bib36), [37](#bib.bib37), [38](#bib.bib38), [39](#bib.bib39), [40](#bib.bib40), [23](#bib.bib23)].
+The study of
+soft factorization of scattering amplitudes at O(α_S³) involves two-loop, one-loop
+and tree-level contributions for various soft-parton multiplicities.
+Single soft-gluon emission at two loop order was examined in Refs. [[39](#bib.bib39), [41](#bib.bib41), [42](#bib.bib42), [43](#bib.bib43)].
+Double soft-parton radiation at one loop level was considered in Refs. [[44](#bib.bib44), [45](#bib.bib45)].
+Triple soft-gluon emission at the tree level was studied in Ref. [[46](#bib.bib46)].
+This paper is devoted to study soft gluon-quark-antiquark (gqq̅) radiation at the tree level, which has been independently considered very recently in
+Ref. [[47](#bib.bib47)]. Comments on Ref. [[47](#bib.bib47)] are presented throughout
+the paper.
+
+The outline of the paper is as follows.
+In Sect. [2](#S2 "2 Soft factorization and soft currents") we first introduce our notation and recall the soft factorization formula for scattering amplitudes.
+Then
+we present the calculation of the tree-level current for soft gqq̅
+emission in a generic hard-scattering process.
+The result for the current has an irreducible correlation component that includes contributions with both abelian and non-abelian characters.
+In Sect. [3](#S3 "3 Tree-level squared currents") we consider soft factorization of squared amplitudes
+and we compute the squared current for soft gqq̅ radiation.
+The squared current leads to irreducible colour dipole and colour tripole interactions.
+The colour tripole interactions are odd under charge conjugation and they produce charge asymmetry effects between the soft quark and antiquark.
+In Sect. [4](#S4 "4 Processes with two and three hard partons") we consider the specific applications to
+processes with two and three hard partons and, in particular,
+we discuss the structure of the corresponding charge asymmetry contributions.
+In Sect. [5](#S5 "5 QED and mixed QCD×QED interactions") we generalize our QCD results for soft gqq̅ emission
+to the cases of QED and mixed QCD×QED radiative corrections for soft
+photon-fermion-antifermion and gluon-fermion-antifermion emissions.
+A brief summary of our results is presented in Sect. [6](#S6 "6 Summary").
+In Appendix [A](#A1 "Appendix A Tripoles on two and three hard particles") we list the action of colour tripole operators onto scattering amplitudes with two and three hard partons.
+
+## 2 Soft factorization and soft currents
+
+In this section we first introduce our notation, mostly
+following the notation that is also used in Refs. [[46](#bib.bib46), [45](#bib.bib45)]
+(more details can be found therein).
+We also briefly recall
+the factorization properties of scattering amplitudes in the soft limit and the known
+tree-level results for the emission of one soft gluon and the emission of a soft
+quark–antiquark pair.
+Then
+we present and discuss our results of the soft current for the emission of a
+gqq̅
+system at the tree level.
+
+### 2.1 Soft factorization of scattering amplitudes
+
+We study the soft behaviour of a generic scattering amplitude M whose
+external-leg particles are on shell and with physical spin polarizations. In our notation
+all external particles of M are treated as ‘outgoing’ particles
+(although they can be initial-state and final-state physical particles), with corresponding outgoing momenta and quantum numbers (e.g., colour, spin and flavour).
+The perturbative evaluation of M is performed by using dimensional regularization in
+d=4-2ε space-time dimensions, and μ is the dimensional regularization scale. Specifically, we use conventional dimensional regularization (CDR), with d-2 spin polarization states for on shell gluons (and photons)
+and 2 polarization states for on shell massless quarks or antiquarks (and massless leptons).
+
+We consider the behaviour of
+M in the
+kinematical configuration where one or more of the momenta of the external-leg
+massless particles become soft.
+We denote the
+soft momenta by q_ℓ^μ (ℓ=1,…,N, and N is the total
+number of soft particles), while the momenta of the hard particles in M are
+denoted by pᵢ^μ (in general they are not massless and pᵢ²≡mᵢ²≠0)
+In this kinematical configuration, M({q_ℓ} ,{pᵢ}) becomes singular. The dominant singular behaviour is given by the
+following factorization formula in colour space
+[[18](#bib.bib18), [17](#bib.bib17), [19](#bib.bib19)]:
+
+
+$$
+|{\mathcal{M}(\lbrace q_{\ell}\rbrace ,\lbrace p_{i}\rbrace )}\rangle\simeq\mathbf{J}(q_{1},\cdots,q_{N})\;|{\mathcal{M}(\lbrace p_{i}\rbrace )}\rangle\;.
+$$
+
+(2.1)
+
+
+Here M({pᵢ}) is
+the scattering amplitude that is obtained from the original amplitude
+M({q_ℓ} ,{pᵢ}) by simply removing the soft external legs. The factor
+J is the soft current for multi-particle radiation from the scattering
+amplitude.
+
+At the formal level the soft behaviour of M({q_ℓ} ,{pᵢ}) is specified
+by performing an overall rescaling of all soft momenta as q_ℓ →ξ qₗ (the rescaling parameter ξ is the same for each soft momentum q_ℓ)
+and by considering the limit ξ→ 0. In this limit, the amplitude is
+singular and it behaves as (1/ξ)^N (modulo powers of lnξ from loop
+corrections). This dominant singular behaviour is embodied in the soft current
+J on the right-hand side of Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")). In this equation the symbol
+≃ means that on the right-hand side we neglect contributions that
+are less singular than (1/ξ)^N in the limit ξ→ 0.
+
+The soft current J(q₁,⋯,q_N) in Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")) depends on the
+momenta, colours and spins of both the soft and hard partons in the scattering
+amplitude (although the hard-parton dependence is not explicitly denoted in the
+argument of J). However this dependence entirely follows from the
+external-leg content of M, and the soft current is completely independent of
+the internal structure of the scattering amplitude. In particular, we remark
+that the factorization in Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")) is valid [[17](#bib.bib17), [19](#bib.bib19), [48](#bib.bib48)] at arbitrary perturbative orders in the loop expansion of the
+scattering amplitude.
+Therefore on both sides of Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")) the scattering amplitudes have the loop
+expansion |M⟩=|M⁽⁰⁾⟩+|M⁽¹⁾⟩+…, where M⁽⁰⁾
+is the contribution to M at the lowest perturbative order,
+M⁽¹⁾ is the one-loop contribution, and so forth.
+Correspondingly, we have J=J⁽⁰⁾+J⁽¹⁾+…,
+where J⁽ⁿ⁾ is the contribution to J at the n-th loop accuracy. In
+the following sections of this paper we limit ourselves to considering
+explicit expressions of
+only tree-level currents J⁽⁰⁾ and, for the sake of
+simplicity, we simply denote them by J (removing the explicit superscript
+(0)).
+
+Considering the emission of soft QCD partons,
+the all-loop
+current J in Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")) is an operator that acts
+from the colour+spin space of M({pᵢ}) to the enlarged space of
+M({q_ℓ} ,{pᵢ}). In particular, soft radiation produces colour
+correlations. To take into account the colour structure we use the colour (+
+spin) space formalism of Ref. [[10](#bib.bib10)]. The scattering amplitude
+M_s₁ s₂ …ᶜ₁ c₂ …
+depends on the colour (cᵢ) and
+spin
+(sᵢ)
+indices of its external-leg partons. This dependence is
+embodied in a vector |M⟩ in colour+spin space through the definition
+(notation)
+
+
+$$
+\mathcal{M}_{s_{1}s_{2}\dots}^{c_{1}c_{2}\dots}\equiv\big( \langle{c_{1},c_{2},\cdots}|\otimes\langle{s_{1},s_{2},\cdots}|\big) \;|\mathcal{M}\rangle\;\;,
+$$
+
+(2.2)
+
+
+where
+$\lbrace \,|{c_{1},c_{2},\cdots}\rangle\otimes|{s_{1},s_{2},\cdots}\rangle\rbrace =\lbrace \,|{c_{1},s_{1};c_{2},s_{2},\cdots}\rangle\rbrace$
+is an orthonormal basis of abstract
+vectors in colour+spin space.
+
+In colour space the colour correlations produced by soft-gluon emission are
+represented by associating a colour charge operator Tᵢ to the emission of a
+gluon from each parton i. If the emitted gluon has colour index a
+(a=1,…,N_c²-1, for SU(N_c) QCD with N_c colours) in the adjoint
+representation, the colour charge operator is Tᵢ≡⟨a| Tᵢᵃ and
+its action onto the colour space is defined by
+
+
+$$
+\langle{a,c_{1},\cdots,c_{i},\cdots,c_{m}}|\,\mathbf{T}_{i}\,|{b_{1},\cdots,b_{i},\cdots,b_{m}}\rangle\equiv\delta_{c_{1}b_{1}}\cdots(T^{a})_{c_{i}b_{i}}\cdots\delta_{c_{m}b_{m}}\;,
+$$
+
+(2.3)
+
+
+where the explicit form of the colour matrices Tᵃ_cᵢ bᵢ depends on the
+colour representation of the parton i:
+
+
+$$
+\begin{aligned}
+=\mathrm{i}f^{bac}\\
+=t^{a}_{\alpha\beta}\\
+=-t^{a}_{\beta\alpha} &amp; i
+\end{aligned}
+$$
+
+
+We normalize the colour matrices such as [Tᵢᵃ,Tⱼᵇ]=ifᵃᵇᶜ Tᵢᶜ δᵢⱼ
+and Tr(tᵃ tᵇ)=T_R δₐb with T_R=1/2.
+We also use the notation
+Σₐ Tᵢᵃ Tₖᵃ≡Tᵢ ·Tₖ and Tᵢ²=Cᵢ, where Cᵢ is the
+quadratic Casimir coefficient of the colour representation, with the
+normalization Cᵢ=C_A=N_c if i is a gluon and Cᵢ=C_F=(N_c²-1)/(2N_c) if
+i is a quark or antiquark.
+
+Note that each ‘amplitude vector’ |M⟩ is an overall colour-singlet state.
+Therefore, colour conservation is simply expressed by the relation
+
+
+$$
+\sum_{i}\;\mathbf{T}_{i}\;|\mathcal{M}\rangle=0\;\;,
+$$
+
+(2.4)
+
+
+where the sum extends over all the external-leg partons i of the amplitude M.
+For subsequent use, we also introduce the shorthand notation
+
+
+$$
+\,=\,
+$$
+
+(2.5)
+
+
+where the subscript CS in the symbol  cs = means that the equality between the
+terms in the left-hand and right-hand sides of the equation is valid if these
+(colour operator) terms act (either on the left or on the right) onto
+colour-singlet states.
+
+### 2.2 Tree-level currents
+
+The tree-level current J(q) for the emission of a single soft gluon of momentum
+q^ν is well known [[49](#bib.bib49)]:
+
+
+$$
+{\mathbf{J}}(q)=g_{\mathrm{S}}\,\mu^{\epsilon}\;\sum_{i}\;{\mathbf{T}}_{i}\;\frac{p_{i}\cdot\varepsilon(q)}{p_{i}\cdot q}\equiv{\mathbf{J}}_{\nu}(q)\varepsilon^{\nu}(q)\;\;,
+$$
+
+(2.6)
+
+
+where g_S is the QCD coupling (α_S=g_S²/(4π)). The notation Σᵢ
+means that the sum extends over all hard partons
+(with momenta pᵢ) in M, Tᵢ is the colour charge of the hard parton i, and
+ε^ν(q) is the spin polarization
+vector of the soft gluon.
+
+The current for emission of soft gluons is conserved by acting on colour-singlet states
+(see Ref. [[46](#bib.bib46)] for a general discussion on soft-current conservation).
+From Eq. ([2.6](#S2.E6 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) we have
+
+
+$$
+q^{\nu}\,{\mathbf{J}}_{\nu}(q)=\sum_{i}{\mathbf{T}}_{i}\;\;,
+$$
+
+(2.7)
+
+
+and, therefore, by using colour conservation in Eq. ([2.4](#S2.E4 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")),
+the current conservation relation ((J))/(=)
+is directly fulfilled.
+
+The tree-level currents for emission of two and three soft gluons were computed in
+Refs. [[18](#bib.bib18)] and [[46](#bib.bib46)], respectively.
+
+The emission of a soft quark-antiquark (qq̅) pair by tree-level QCD interactions was studied
+in Ref. [[18](#bib.bib18)]. Using our notation, the QCD current for radiation of a soft quark and antiquark at the tree level is [[45](#bib.bib45)]
+
+
+$$
+{\mathbf{J}}(q_{1},q_{2})=-\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{2}\,\sum_{i}\,{\mathbf{t}}^{c}\;T^{c}_{i}\;\frac{p_{i}\cdot j(1,2)}{p_{i}\cdot q_{12}}\;\;,
+$$
+
+(2.8)
+
+
+where we have introduced the fermionic current j^ν(1,2),
+
+
+$$
+j^{\nu}(1,2)\equiv\frac{{\overline{u}}(q_{1})\,\gamma^{\nu}\,v(q_{2})}{q_{12}^{2}}\;\;,\quad\quad\;\;\;\quad q_{12}=q_{1}+q_{2}\;\;.
+$$
+
+(2.9)
+
+
+The soft quark and antiquark have momenta q₁^ν and q₂^ν, respectively,
+and u(q) and v(q) are the customary Dirac spinors. The spin indices (s₁ and
+s₂) and the colour indices (α₁ and α₂) of the
+quark and antiquark are embodied in the colour+spin space notation of
+Eq. ([2.8](#S2.E8 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")).
+Considering the projection
+$(\langle{\alpha_{1},\alpha_{2}}|\otimes\langle{s_{1},s_{2}}|\,)\,{{\boldmathJ}}(q_{1},q_{2})\equiv J^{\alpha_{1},\alpha_{2}}_{s_{1},s_{2}}(q_{1},q_{2})$
+of the current onto its colour and spin indices, we have
+$(\langle{\alpha_{1},\alpha_{2}}|\otimes\langle{s_{1},s_{2}}|\,)\,{{\boldmatht}}^{c}\;{\overline{u}}(q_{1})\,\gamma^{\nu}\,v(q_{2})=t^{c}_{\alpha_{1}\alpha_{2}}\,{\overline{u}}_{(s_{1})}(q_{1})\,\gamma^{\nu}\,v_{(s_{2})}(q_{2})$.
+
+#### 2.2.1 The tree-level current for soft gqq̅ emission
+
+![Figure 1](assets/50_2210.09397/0c01f258f904b2f3.svg)
+
+Figure 1:
+Feynman diagrams that contribute to the current J(q₁,q₂,q₃) for soft
+gqq̅ emission. The external-leg hard
+partons with momenta pᵢ and pⱼ are coupled to gluons by using the
+eikonal approximation.
+The scattering amplitude M({pᵢ}) is denoted by the
+grey circle.
+
+The tree-level current for soft gqq̅ emission is denoted by J(q₁,q₂,q₃).
+The soft gluon has momentum q₁, while q₂ and q₃ are the momenta of the soft quark and antiquark, respectively.
+
+We compute J(q₁,q₂,q₃) by using the method of Ref. [[18](#bib.bib18)], namely,
+we consider eikonal emission of the three soft partons from the external hard partons of the generic scattering amplitude M. The relevant Feynman diagrams are shown in
+Fig. [1](#S2.F1 "Figure 1 ‣ 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents").
+The external-leg hard partons with momenta pᵢ and pⱼ are coupled to gluons by using the eikonal approximation for both vertices and propagators.
+The remaining contributions to the Feynman diagrams in
+Fig. [1](#S2.F1 "Figure 1 ‣ 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")
+are treated without any approximations for vertices and propagators.
+We note that the propagators of the off shell (internal-line) gluons are gauge dependent.
+We have computed the current by using both axial and covariant gauges for the polarization tensor of the internal-line gluons, and we have checked that the final result for
+J(q₁,q₂,q₃) is explicitly gauge independent. More precisely, the total contribution
+of the gauge dependent terms vanishes by using the colour conservation relation in
+Eq. ([2.4](#S2.E4 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")).
+
+We present our result for J(q₁,q₂,q₃) in the following form:
+
+
+$$
+{\mathbf{J}}(q_{1},q_{2},q_{3})=\bigl( {\mathbf{J}}(q_{1})\,{\mathbf{J}}(q_{2},q_{3})\bigr) _{sym}+\mathbf{\Gamma}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(2.10)
+
+
+where J(q₁) and J(q₂,q₃) are the currents in Eqs. ([2.6](#S2.E6 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and ([2.8](#S2.E8 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")),
+and we have introduced the symbol (…)ₛym to denote symmetrized products.
+The symmetrized product of two colour space operators A and B is defined as
+
+
+$$
+\bigl( A\,B\bigr) _{sym}\equiv\frac{1}{2}(AB+BA)\;.
+$$
+
+ |  | (2.11) |
+
+The right-hand side of Eq. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) has the structure of an expansion in irreducible
+correlations, which is analogous to the structure of the two-gluon and three-gluon
+soft currents in Refs. [[18](#bib.bib18)] and [[46](#bib.bib46)], respectively.
+The first term in the right-hand side of Eq. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) represents the ‘independent’
+(though colour-correlated) emission of the soft gluon and the soft qq̅ pair
+from the hard partons. The term Γ(q₁,q₂,q₃) is definitely an irreducible correlation contribution to soft gqq̅ emission.
+
+To present our result for the irreducible contribution
+we consider the projection Jᵃ₁≡⟨a₁|J of the current onto the colour index a₁ of the soft gluon. The corresponding projection
+Γᵃ₁≡⟨a₁|Γ of the irreducible correlation has the following explicit expression:
+
+
+$$
+\mathbf{\Gamma}^{a_{1}}(q_{1},q_{2},q_{3})=\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{3}\,\sum_{i}T_{i}^{c}\;\mathbf{\gamma}_{i}^{a_{1}c}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(2.12)
+
+
+where
+
+
+$$
+\begin{aligned}
+\mathbf{\gamma}_{i}^{a_{1}c}(q_{1},q_{2},q_{3}) &amp; \equiv\frac{1}{2}\lbrace {\mathbf{t}}^{a_{1}},{\mathbf{t}}^{c}\rbrace \gamma^{\mathrm{(ab)}}_{i}(q_{1},q_{2},q_{3})+\frac{1}{2}[{\mathbf{t}}^{a_{1}},{\mathbf{t}}^{c}]\gamma^{\mathrm{(na)}}_{i}(q_{1},q_{2},q_{3})\;\;,
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\gamma^{\mathrm{(ab)}}_{i}(q_{1},q_{2},q_{3}) &amp; =\frac{\varepsilon_{\mu}(q_{1})}{q_{123}^{2}\;p_{i}\cdot q_{123}}\bar{u}(q_{2})\left(p/_{i}\frac{q/_{13}}{q_{13}^{2}}\gamma^{\mu}-\gamma^{\mu}\frac{q/_{12}}{q_{12}^{2}}p/_{i}\right)v(q_{3})\;\;,
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\gamma^{\mathrm{(na)}}_{i}(q_{1},q_{2},q_{3}) &amp; =\frac{\varepsilon_{\mu}(q_{1})}{\,p_{i}\cdot q_{123}}\;\bar{u}(q_{2})\left\lbrace \frac{p_{i}^{\mu}}{q_{23}^{2}}\left(\frac{1}{p_{i}\cdot q_{1}}-\frac{1}{p_{i}\cdot q_{23}}\right)p/_{i}\right.
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\left.+\frac{1}{q_{123}^{2}}\left[\frac{1}{q_{23}^{2}}\left(2p_{i}\cdot(q_{23}-q_{1})\gamma^{\mu}-4q_{23}^{\mu}p/_{i}+4p_{i}^{\mu}q/_{1}\right)-\gamma^{\mu}\frac{q/_{12}}{q_{12}^{2}}p/_{i}-p/_{i}\frac{q/_{13}}{q_{13}^{2}}\gamma^{\mu}\right]\right\rbrace v(q_{3})\;,
+\end{aligned}
+$$
+
+(2.13) (2.14) (2.15)
+
+
+and we have defined qᵢⱼ=qᵢ+qⱼ and q₁₂₃=q₁+q₂+q₃.
+The expression of γᵢᵃ₁ c in Eq. ([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) involves products
+(an anticommutator and a commutator)
+of two matrices tᵇ in the fundamental representation. Considering the projection
+Jᵃ₁_α₂ α₃≡⟨a₁,α₂,α₃| J of the current
+onto the colour indices α₂ and α₃ of the soft quark and antiquark,
+the action of the matrices tᵇ in Eq. ([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) is
+⟨α₂,α₃| tᵃtᶜ=(tᵃ tᶜ)_α₂ α₃.
+
+The ‘independent’ emission contribution (J(q₁) J(q₂,q₃)) ₛym in Eq. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))
+embodies products of the type Tᵢᵃ Tₖᵇ of colour charges of two hard partons.
+In contrast, the irreducible component Γ in Eq. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))
+has a linear dependence on the colour charges Tᵢᶜ of the hard partons.
+This feature of Γ is analogous to the linear dependence on Tᵢᶜ
+of the irreducible component of the currents
+for double [[18](#bib.bib18)] and triple [[46](#bib.bib46)] soft-gluon emission.
+
+We note that the irreducible component Γ in Eqs. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and
+([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) embodies a contribution of abelian type, which is proportional
+to the kinematical function γ⁽ᵃᵇ⁾ᵢ, in addition to a purely non-abelian contribution,
+which is proportional to γ⁽ⁿᵃ⁾ᵢ.
+In contrast, in the case of double and triple soft-gluon emission
+[[18](#bib.bib18), [46](#bib.bib46)] the irreducible correlations are maximally non-abelian.
+The presence of an abelian-type contribution in Eqs. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and
+([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) implies corresponding irreducible correlations in the current for soft
+photon-lepton-antilepton emission in QED (see Sect. [5](#S5 "5 QED and mixed QCD×QED interactions")).
+
+Writing J(q₁,q₂,q₃)=ε^ν(q₁) J_ν(q₁,q₂,q₃)
+we make explicit the dependence of the current on the Lorentz index ν of the soft gluon. It is straightforward to check that the result in Eqs. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and
+([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))–([2.15](#S2.E15 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))
+fulfils current conservation, namely,
+
+
+$$
+\frac{\begin{array}{c}J\end{array}}{\,=\,}
+$$
+
+(2.16)
+
+
+The result of J(q₁,q₂,q₃) in Eqs. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))–([2.15](#S2.E15 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) fully agrees with the corresponding result of the soft gqq̅ current that was first computed in
+Ref. [[47](#bib.bib47)]. Our results and those in Ref. [[47](#bib.bib47)] formally
+differ only in the presentation of the expression of γᵢᵃ₁ c in
+Eq. ([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")). We use the two independent colour structures {tᵃ₁,tᶜ}
+and [tᵃ₁,tᶜ], while Ref. [[47](#bib.bib47)] uses the three colour structures
+tᵃ₁tᶜ, tᶜtᵃ₁ and [tᵃ₁,tᶜ]=ifᵃ₁ cbtᵇ,
+which are linearly dependent.
+
+## 3 Tree-level squared currents
+
+Using the colour+spin space notation of Sect. [2.1](#S2.SS1 "2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents"),
+the squared amplitude |M|² (summed
+over the colours and spins of its external legs) is written as follows
+
+
+$$
+|\mathcal{M}|^{2}=\langle{\mathcal{M}}|{\,\mathcal{M}}\rangle\;\;.
+$$
+
+(3.1)
+
+
+Accordingly, the square of the soft factorization formula ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents"))
+gives
+
+
+$$
+|\mathcal{M}(\lbrace q_{\ell}\rbrace ,\lbrace p_{i}\rbrace )|^{2}\simeq\langle{\mathcal{M}(\lbrace p_{i}\rbrace )}|\;|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}\;|{\mathcal{M}(\lbrace p_{i}\rbrace )}\rangle\;,
+$$
+
+(3.2)
+
+
+where
+
+
+$$
+|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}=\sum_{\lbrace c_{i}\rbrace ,\lbrace s_{i}\rbrace }\left[J^{c_{1}\dots c_{N}}_{s_{1}\dots s_{N}}(q_{1},\cdots,q_{N})\right]^{\dagger}J^{c_{1}\dots c_{N}}_{s_{1}\dots s_{N}}(q_{1},\cdots,q_{N})\;\;,
+$$
+
+(3.3)
+
+
+and, analogously to Eq. ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")), the symbol ≃ means that we neglect contributions that are subdominant in the soft limit.
+The squared current |J(q₁,⋯,q_N)|², which is summed over the colours
+c₁ … c_N and spins s₁ … s_N of the soft partons, is still a colour operator that depends on the colour charges of the hard partons in M({pᵢ}). These colour charges produce colour correlations and,
+therefore, the right-hand side of Eq. ([3.2](#S3.E2 "In 3 Tree-level squared currents")) is not proportional to
+|M({pᵢ})|² in the case of a generic scattering amplitude³.
+
+Colour correlations can be simplified in the case of scattering amplitudes with two and three hard partons (see Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons") and [4.2](#S4.SS2 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+
+The computation of the squared current in Eq. ([3.3](#S3.E3 "In 3 Tree-level squared currents")) involves the sum over the physical spin polarization vectors of the soft gluons. These polarization vectors are gauge dependent, but the action of |J|² onto colour singlet states is fully gauge invariant,
+since the gauge dependent contributions cancel as a consequence of the conservation of the soft current (see, e.g., Ref. [[46](#bib.bib46)]).
+
+We recall the known results of the squared currents for emission of one soft gluon
+and of a soft qq̅ pair.
+The square of the soft current J(q₁) in Eq. ([2.6](#S2.E6 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) for single gluon
+emission is
+
+
+$$
+\frac{\begin{array}{c}J \quad J \quad J\end{array}}{\,=\,}
+$$
+
+(3.4)
+
+
+where
+
+
+$$
+\mathcal{S}_{ik}(q)=\frac{p_{i}\cdot p_{k}}{p_{i}\cdot q\;p_{k}\cdot q}\;\;.
+$$
+
+(3.5)
+
+
+The square of the soft current J(q₂,q₃) in Eq. ([2.8](#S2.E8 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) for
+qq̅
+emission is [[18](#bib.bib18)]
+
+
+$$
+\frac{\begin{array}{c}J \quad J \quad J\end{array}}{\,=\,}
+$$
+
+(3.6)
+
+
+where
+
+
+$$
+\mathcal{I}_{ik}(q_{2},q_{3})=\frac{p_{i}\cdot q_{2}\;p_{k}\cdot q_{3}+p_{i}\cdot q_{3}\;p_{k}\cdot q_{2}-p_{i}\cdot p_{k}\;q_{2}\cdot q_{3}}{(q_{2}\cdot q_{3})^{2}\;p_{i}\cdot q_{23}\;p_{k}\cdot q_{23}}\;.
+$$
+
+(3.7)
+
+
+The colour charge dependence of both squared currents in Eqs. ([3.4](#S3.E4 "In 3 Tree-level squared currents")) and ([3.6](#S3.E6 "In 3 Tree-level squared currents"))
+is given in terms of dipole operators Tᵢ ·Tₖ=Σₐ Tᵢᵃ Tₖᵃ.
+The insertion of the dipole operators in the factorization formula ([3.2](#S3.E2 "In 3 Tree-level squared currents"))
+produces colour correlations between two hard partons (i and k) in M({pᵢ}).
+
+Using colour charge conservation (see Eq. ([2.4](#S2.E4 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents"))), the single-gluon and qq̅ squared
+currents in Eqs. ([3.4](#S3.E4 "In 3 Tree-level squared currents")) and ([3.6](#S3.E6 "In 3 Tree-level squared currents"))
+can be rewritten as follows
+
+
+$$
+\begin{aligned}
+|{\mathbf{J}}(q_{1})|^{2} &amp; \,=\,\\
+w_{ik}(q_{1}) &amp; =\mathcal{S}_{ik}(q_{1})+\mathcal{S}_{ki}(q_{1})-\mathcal{S}_{ii}(q_{1})-\mathcal{S}_{kk}(q_{1})\;\;,\\
+|{\mathbf{J}}(q_{2},q_{3})|^{2} &amp; \,=\,\\
+w_{ik}(q_{2},q_{3}) &amp; =\mathcal{I}_{ii}(q_{2},q_{3})+\mathcal{I}_{kk}(q_{2},q_{3})-\mathcal{I}_{ik}(q_{2},q_{3})-\mathcal{I}_{ki}(q_{2},q_{3})\;\;.
+\end{aligned}
+$$
+
+(3.8) (3.9) (3.10) (3.11)
+
+
+As noticed in Refs. [[46](#bib.bib46), [45](#bib.bib45)], the expressions in
+Eqs. ([3.8](#S3.E8 "In 3 Tree-level squared currents")) and ([3.10](#S3.E10 "In 3 Tree-level squared currents")) have a more straightforward physical interpretation,
+since the kinematical functions wᵢₖ(q₁) in Eq. ([3.9](#S3.E9 "In 3 Tree-level squared currents")) and
+wᵢₖ(q₂,q₃) in Eq. ([3.11](#S3.E11 "In 3 Tree-level squared currents")) are directly related to the intensity of soft radiation
+from two distinct hard partons, i and k, in a colour singlet configuration
+(see Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")).
+
+### 3.1 The squared current for soft gqq̅ radiation
+
+The soft-qq̅ kinematical functions Iᵢₖ(q₂,q₃) and wᵢₖ(q₂,q₃)
+in Eqs. ([3.7](#S3.E7 "In 3 Tree-level squared currents")) and ([3.11](#S3.E11 "In 3 Tree-level squared currents")) are symmetric with respect to the exchange
+q₂ ↔ q₃ of the quark and antiquark momenta. The evaluation of the one-loop
+QCD corrections to the soft-qq̅ squared current [[45](#bib.bib45)] produces also
+kinematical correlations with an antisymmetric dependence with respect to
+q₂ ↔ q₃. As discussed in Ref. [[45](#bib.bib45)], such
+antisymmetric dependence is related to charge asymmetry effects that are distinct features
+of the radiation of quarks and antiquarks. An antisymmetric dependence with respect to
+q₂ ↔ q₃ and ensuing charge asymmetry effects occur also in the tree-level squared current |J(q₁,q₂,q₃)|² for soft gqq̅ radiation, as we discuss
+in the following. Similar to Ref. [[45](#bib.bib45)], the charge asymmetry effects
+for soft gqq̅ radiation involve colour correlations that depend on the fully-symmetric
+colour tensor⁴ dᵃᵇᶜ,
+
+If N_c=2 the tensor dᵃᵇᶜ vanishes and there are no
+charge asymmetry effects.
+
+
+$$
+d^{abc}=\frac{1}{T_{R}}\,\mathrm{Tr}\left(\left\lbrace t^{a},t^{b}\right\rbrace t^{c}\right)\;\;,
+$$
+
+(3.12)
+
+
+which is odd under charge conjugation.
+
+We compute the square of the tree-level gqq̅ current by using the structure in
+Eq. ([2.10](#S2.E10 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and we obtain the following three contributions:
+(I) the square of the ‘uncorrelated’ current
+(J(q₁) J(q₂,q₃)) ₛym, (II) the product of the ‘uncorrelated’ current
+and the irreducible current Γ(q₁,q₂,q₃), (III) the square of the irreducible current.
+
+The square of the ‘uncorrelated’ current
+(J(q₁) J(q₂,q₃)) ₛym
+can be written in terms of the symmetric product
+of the squared currents |J(q₁)|² and |J(q₂,q₃)|², and an additional
+irreducible term W⁽I), which involves colour dipole correlations. We obtain
+
+
+$$
+\begin{aligned}
+\frac{\begin{array}{c}J \quad J \quad \,=\, \quad J\end{array}}{J}\\
+W^{(I)}(q_{1},q_{2},q_{3})=-\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}T_{R}C_{A}\sum_{i,k}\mathbf{T}_{i}\cdot\mathbf{T}_{k}\;\mathcal{S}^{(I)}_{ik}(q_{1},q_{2},q_{3})\;\;,
+\end{aligned}
+$$
+
+(3.13) (3.14)
+
+
+where the momentum function S⁽I)ᵢₖ(q₁,q₂,q₃) is⁵
+
+In Eq. ([3.15](#S3.E15 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+and in the following equations the scalar products v· u between to generic
+momenta u^μ and v^μ are simply denoted by vu.
+
+
+$$
+\begin{aligned}
+\mathcal{S}^{(I)}_{ik}(q_{1},q_{2},q_{3})=\frac{p_{i}q_{2}}{4\,(q_{2}q_{3})^{2}\,p_{i}q_{1}\,p_{i}q_{23}}\,\left[\frac{p_{i}p_{k}}{p_{k}q_{1}}\,\left(\frac{3\,p_{k}q_{3}}{p_{k}q_{23}}-\frac{2\,p_{i}q_{3}}{p_{i}q_{23}}\right)-\frac{2\,m_{i}^{2}\,p_{k}q_{3}}{p_{i}q_{1}\,p_{k}q_{23}}\right]\\
++\frac{p_{i}p_{k}}{8\,q_{2}q_{3}\,p_{i}q_{1}\,p_{i}q_{23}}\,\left[\frac{-3\,p_{i}p_{k}}{p_{k}q_{1}\,p_{k}q_{23}}+2\,m_{i}^{2}\,\left(\frac{1}{p_{i}q_{1}\,p_{k}q_{23}}+\frac{1}{p_{k}q_{1}\,p_{i}q_{23}}\right)\right]+(2\leftrightarrow 3)\;\;.
+\end{aligned}
+$$
+
+(3.15)
+
+
+The product of the ‘uncorrelated’ current and the irreducible current leads to colour correlations that involve dipoles and tripoles. We have
+
+
+$$
+\begin{aligned}
+\sum\bigl( {\mathbf{J}}(q_{1})\,{\mathbf{J}}(q_{2},q_{3})\bigr) _{sym}^{\dagger}\,\mathbf{\Gamma}(q_{1},q_{2},q_{3})+\text{h.c.}=W^{(II)}(q_{1},q_{2},q_{3})\\
+\,=\,
+\end{aligned}
+$$
+
+(3.16)
+
+
+where ‘h.c’ denotes the hermitian-conjugate contribution, and
+we have defined the (hermitian) d-type colour tripole T⁽ᵈ⁾ᵢₖₘ as
+
+
+$$
+\mathcal{T}^{(d)}_{ikm}\equiv\sum_{a,b,c}d^{abc}T_{i}^{a}T_{k}^{b}T_{m}^{c}\;.
+$$
+
+(3.17)
+
+
+The complete symmetry of dᵃᵇᶜ causes T⁽ᵈ⁾ᵢₖₘ to be completely symmetric
+in the permutations of its indices i,k,m.
+
+The kinematical coefficient S⁽II)ᵢₖ of the dipole contribution to Eq. ([3.16](#S3.E16 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+reads
+
+
+$$
+\begin{aligned}
+\mathcal{S}^{(II)}_{ik}(q_{1},q_{2},q_{3})=\frac{1}{2q_{2}q_{3}\,p_{i}q_{123}}\,\left\lbrace \frac{2}{q_{123}^{2}\,q_{2}q_{3}}\,\left(\frac{p_{k}q_{2}\,(2\,m_{i}^{2}\,q_{1}q_{3}-p_{i}q_{123}\,p_{i}q_{3})}{p_{i}q_{1}\,p_{k}q_{23}}\right.\right.
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\qquad\qquad\left.-\frac{p_{i}q_{2}\,(2\,p_{i}p_{k}\,q_{1}q_{3}-(p_{i}q_{1}-p_{i}q_{2}+3\,p_{i}q_{3})\,p_{k}q_{3})}{p_{k}q_{1}\,p_{i}q_{23}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{123}^{2}\,q_{1}q_{2}}\,\left(\frac{2\,p_{i}q_{12}\,(p_{i}p_{k}\,q_{2}q_{3}-p_{i}q_{2}\,p_{k}q_{3}-p_{i}q_{3}\,p_{k}q_{2})+m_{i}^{2}\,(p_{k}q_{2}\,q_{1}q_{3}-p_{k}q_{1}\,q_{2}q_{3})}{p_{i}q_{1}\,p_{k}q_{23}}\right.
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\left.-\frac{m_{i}^{2}\,((p_{k}q_{1}+2\,p_{k}q_{2})\,q_{2}q_{3}+p_{k}q_{2}\,q_{1}q_{3})-2\,(p_{i}q_{2}\,p_{k}q_{1}+(p_{i}q_{1}+2\,p_{i}q_{2})\,p_{k}q_{2})\,p_{i}q_{3}}{p_{k}q_{1}\,p_{i}q_{23}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{123}^{2}}\,\left(\frac{p_{i}p_{k}\,p_{i}q_{123}+m_{i}^{2}\,(p_{k}q_{2}-2\,p_{k}q_{1})}{p_{i}q_{1}\,p_{k}q_{23}}-\frac{3\,m_{i}^{2}\,p_{k}q_{2}-p_{i}p_{k}\,p_{i}q_{1}}{p_{k}q_{1}\,p_{i}q_{23}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{2}q_{3}}\,\left(p_{i}q_{2}\,\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,\left(\frac{m_{i}^{2}\,p_{k}q_{3}}{p_{i}q_{1}\,p_{k}q_{23}}-\frac{p_{i}p_{k}\,p_{i}q_{3}}{p_{k}q_{1}\,p_{i}q_{23}}\right)\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\left.+\frac{1}{2}\,m_{i}^{2}\,p_{i}p_{k}\,\left(\frac{1}{p_{i}q_{23}}-\frac{1}{p_{i}q_{1}}\right)\,\left(\frac{1}{p_{i}q_{1}\,p_{k}q_{23}}-\frac{1}{p_{k}q_{1}\,p_{i}q_{23}}\right)\right\rbrace +(2\leftrightarrow 3)\;\;.
+\end{aligned}
+$$
+
+(3.18)
+
+
+The kinematical coefficient Sᵢₖₘ of the tripole contribution to Eq. ([3.16](#S3.E16 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+is
+
+
+$$
+\begin{aligned}
+\mathcal{S}_{ikm}(q_{1},q_{2},q_{3})=\frac{1}{p_{i}q_{1}\,p_{k}q_{23}\,p_{m}q_{123}\,q_{123}^{2}}\,\left\lbrace \frac{1}{q_{1}q_{2}\,q_{2}q_{3}}\,\Big[ p_{i}q_{1}\,(p_{k}q_{2}\,p_{m}q_{3}+p_{k}q_{3}\,p_{m}q_{2})\right.\\
++p_{i}q_{2}\,\big( p_{k}q_{1}\,p_{m}q_{3}+p_{k}q_{3}\,p_{m}q_{1}+2\,(p_{k}q_{2}\,p_{m}q_{3}+p_{k}q_{3}\,p_{m}q_{2})\big)\\
++p_{i}q_{3}\,(-p_{k}q_{1}\,p_{m}q_{2}+p_{k}q_{2}\,p_{m}q_{1})+q_{1}q_{3}\,(p_{i}p_{k}\,p_{m}q_{2}-p_{i}p_{m}\,p_{k}q_{2}-p_{k}p_{m}\,p_{i}q_{2})\Big]\\
++\frac{1}{q_{1}q_{2}}\,\big( p_{i}p_{m}\,p_{k}q_{1}-p_{i}p_{k}\,p_{m}q_{1}-p_{k}p_{m}\,(p_{i}q_{1}+2\,p_{i}q_{2})\big)\\
+\left.+\frac{1}{q_{2}q_{3}}\,(p_{k}p_{m}\,p_{i}q_{3}-p_{i}p_{k}\,p_{m}q_{3}-p_{i}p_{m}\,p_{k}q_{3})\right\rbrace -(2\leftrightarrow 3)\;.
+\end{aligned}
+$$
+
+(3.19)
+
+
+Note that, while all dipole kinematical coefficients are symmetric in the exchange
+q₂ ↔ q₃ of the quark
+and antiquark momenta (see also Sᵢₖ^(III,ab) and Sᵢₖ^(III,na)
+in Eqs. ([3.21](#S3.E21 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.22](#S3.E22 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))), the coefficient
+Sᵢₖₘ(q₁,q₂,q₃) of the tripole is
+antisymmetric in such exchange.
+
+The square of the irreducible current gives
+
+
+$$
+\begin{aligned}
+\mathbf{\Gamma}^{\dagger}(q_{1},q_{2},q_{3})\,\mathbf{\Gamma}(q_{1},q_{2},q_{3})=W^{(III)}(q_{1},q_{2},q_{3})\\
+\,=\,
+\end{aligned}
+$$
+
+(3.20)
+
+
+The kinematical function S^(III,ab)ᵢₖ stems from the
+abelian-type term proportional to γ⁽ᵃᵇ⁾ in Eqs. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and ([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")), and we obtain
+
+
+$$
+\begin{aligned}
+\mathcal{S}^{(III,\mathrm{ab})}_{ik}(q_{1},q_{2},q_{3})=\Bigg[ \frac{1}{(q_{123}^{2})^{2}\,p_{i}q_{123}\,p_{k}q_{123}}\,\bigg\lbrace \frac{q_{2}q_{3}}{q_{1}q_{2}\,q_{1}q_{3}}\,\Big( 2\,p_{i}p_{k}\,q_{2}q_{3}+(d-4)\,p_{i}q_{1}\,p_{k}q_{1}\\
+-2\,p_{i}q_{1}\,p_{k}q_{23}-4\,p_{i}q_{2}\,p_{k}q_{3}\Big) +\frac{1}{q_{1}q_{2}}\,\Big( p_{i}p_{k}\,((d-2)\,q_{1}q_{3}+4\,q_{2}q_{3})+2\,(4-d)\,p_{i}q_{1}\,p_{k}q_{2}\\
++2\,(2-d)\,p_{i}q_{1}\,p_{k}q_{3}+4\,p_{i}q_{2}\,p_{k}(q_{2}-q_{3})\Big) \,+(d-4)\,p_{i}p_{k}\bigg\rbrace +(2\leftrightarrow 3)\Bigg] +(i\leftrightarrow k)\;.
+\end{aligned}
+$$
+
+(3.21)
+
+
+The kinematical function S^(III,na)ᵢₖ comes from
+the non-abelian term proportional to γ⁽ⁿᵃ⁾ in Eqs. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")) and ([2.13](#S2.E13 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")),
+and we have
+
+
+$$
+\begin{aligned}
+\mathcal{S}^{(III,\mathrm{na})}_{ik}(q_{1},q_{2},q_{3})=\Bigg[ \frac{1}{p_{i}q_{123}\,p_{k}q_{123}}\,\bigg\lbrace \frac{1}{(q_{123}^{2})^{2}}\,\bigg[ \frac{8\,p_{i}p_{k}\,q_{1}q_{2}\,q_{1}q_{3}}{(q_{2}q_{3})^{2}}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{2\,((d-6)\,p_{i}(q_{1}-q_{3})-(2+d)\,p_{i}q_{2})\,p_{k}q_{2}\,q_{1}q_{3}}{q_{1}q_{2}\,q_{2}q_{3}}+\frac{q_{2}q_{3}}{q_{1}q_{2}\,q_{1}q_{3}}\,(-2\,p_{i}p_{k}\,q_{2}q_{3}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++p_{i}q_{1}\,((4-d)\,p_{k}q_{1}+2\,p_{k}q_{2})+2\,p_{i}q_{2}\,(p_{k}q_{1}+2\,p_{k}q_{3}))+\frac{1}{q_{2}q_{3}}\,(8\,p_{i}p_{k}\,q_{1}q_{3}+p_{i}q_{1}\,((2-d)\,p_{k}q_{1}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++2\,(d-6)\,p_{k}q_{2})+8\,p_{i}q_{2}\,p_{k}(q_{3}-q_{2}))+\frac{1}{q_{1}q_{2}}\,(p_{i}p_{k}\,((d-2)\,q_{1}q_{3}-4\,q_{2}q_{3})+p_{i}q_{1}\,(2\,(6-d)\,p_{k}q_{1}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++2\,(d-4)\,p_{k}q_{2}+(10-d)\,p_{k}q_{3})+2\,p_{i}q_{2}\,((d+2)\,p_{k}q_{1}-2\,p_{k}q_{2}+6\,p_{k}q_{3})
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++p_{i}q_{3}\,((d-2)\,p_{k}q_{1}+8\,p_{k}q_{2}))
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++(4-d)\,p_{i}p_{k}\bigg] +\frac{1}{q_{123}^{2}}\,\bigg[ \frac{1}{(q_{2}q_{3})^{2}}\,\left(\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,2\,p_{i}q_{2}\,(2\,p_{i}p_{k}\,q_{1}q_{3}-2\,p_{i}q_{2}\,p_{k}q_{3}-p_{i}q_{3}\,p_{k}q_{1})\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{1}q_{2}\,q_{2}q_{3}}\,\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,((2\,p_{i}p_{k}\,p_{i}q_{2}-m_{i}^{2}\,p_{k}q_{2})\,q_{1}q_{3}-2\,p_{i}q_{2}\,(p_{i}q_{12}\,p_{k}q_{3}+p_{i}q_{3}\,p_{k}q_{12}))
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{2}q_{3}}\,\left(\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,(m_{i}^{2}\,p_{k}(q_{1}-q_{2})+2\,p_{i}p_{k}\,(2\,p_{i}q_{2}-p_{i}q_{1}))\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{1}{q_{1}q_{2}}\,\left(\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,(2\,p_{i}p_{k}\,p_{i}q_{2}+m_{i}^{2}\,p_{k}q_{1})-4\,p_{i}p_{k}\right)\bigg]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{p_{i}p_{k}\,p_{i}q_{2}\,p_{k}q_{3}}{2\,(q_{2}q_{3})^{2}}\,\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,\left(\frac{1}{p_{k}q_{1}}-\frac{1}{p_{k}q_{23}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\frac{-(p_{i}p_{k})^{2}}{4\,q_{2}q_{3}}\,\left(\frac{1}{p_{i}q_{1}}-\frac{1}{p_{i}q_{23}}\right)\,\left(\frac{1}{p_{k}q_{1}}-\frac{1}{p_{k}q_{23}}\right)\bigg\rbrace +(2\leftrightarrow 3)\Bigg] +(i\leftrightarrow k)\;.
+\end{aligned}
+$$
+
+(3.22)
+
+
+In summary, the squared current for soft gqq̅ emission is obtained by summing
+the contributions of Eqs. ([3.13](#S3.E13 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), ([3.14](#S3.E14 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), ([3.16](#S3.E16 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.20](#S3.E20 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), and we find
+
+
+$$
+\begin{aligned}
+|{\mathbf{J}}(q_{1},q_{2},q_{3})|^{2} &amp; =\bigl( |{\mathbf{J}}(q_{1})|^{2}\,|{\mathbf{J}}(q_{2},q_{3})|^{2}\bigr) _{sym}+W(q_{1},q_{2},q_{3})\;,
+\end{aligned}
+$$
+
+(3.23)
+
+
+where
+
+
+$$
+\begin{aligned}
+W(q_{1},q_{2},q_{3}) &amp; =W^{(I)}(q_{1},q_{2},q_{3})+W^{(II)}(q_{1},q_{2},q_{3})+W^{(III)}(q_{1},q_{2},q_{3})\\
+\,=\,\\
+\Bigl. +\sum_{i,k,m}\mathcal{T}^{(d)}_{ikm}\;\mathcal{S}_{ikm}(q_{1},q_{2},q_{3})\;\Bigr\rbrace \;\;.
+\end{aligned}
+$$
+
+(3.24)
+
+
+The kinematical function Sᵢₖₘ is given in Eq. ([3.19](#S3.E19 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and the kinematical functions S⁽A)ᵢₖ and S⁽F)ᵢₖ of the dipole contributions to Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) are
+
+
+$$
+\begin{aligned}
+\mathcal{S}^{(A)}_{ik}(q_{1},q_{2},q_{3}) &amp; =\mathcal{S}^{(I)}_{ik}(q_{1},q_{2},q_{3})+\mathcal{S}^{(II)}_{ik}(q_{1},q_{2},q_{3})\\
++\frac{1}{4}\left(\mathcal{S}^{(III,\mathrm{na})}_{ik}(q_{1},q_{2},q_{3})-\mathcal{S}^{(III,\mathrm{ab})}_{ik}(q_{1},q_{2},q_{3})\right)\;\;,\\
+\mathcal{S}^{(F)}_{ik}(q_{1},q_{2},q_{3}) &amp; =\mathcal{S}^{(III,\mathrm{ab})}_{ik}(q_{1},q_{2},q_{3})\;\;.
+\end{aligned}
+$$
+
+(3.25) (3.26)
+
+
+where S⁽I)ᵢₖ,S⁽II)ᵢₖ,S^(III,ab) and S^(III,na)ᵢₖ are
+given in Eqs. ([3.15](#S3.E15 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), ([3.18](#S3.E18 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), ([3.21](#S3.E21 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.22](#S3.E22 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+
+The kinematical functions S⁽A)ᵢₖ,S⁽F)ᵢₖ and Sᵢₖₘ in
+Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) depend on the hard-parton momenta, and we recall that our results are valid
+for both massless and massive hard partons (see, e.g., the dependence on pᵢ²=mᵢ²
+in Eqs. ([3.15](#S3.E15 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), ([3.18](#S3.E18 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.22](#S3.E22 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))).
+
+We note that the dipole kinematical functions S⁽A)ᵢₖ and S⁽F)ᵢₖ
+in Eqs. ([3.25](#S3.E25 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.26](#S3.E26 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) (i.e., S^(III,ab) and S^(III,na)ᵢₖ
+in Eqs. ([3.21](#S3.E21 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.22](#S3.E22 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))) have an explicit dependence on ε through
+the number d=4-2ε of space-time dimensions.
+Such ε dependence actually derives from the fact that we use CDR with h_g=d-2=2(1-ε)
+spin polarization states for the on shell soft gluon with momentum q₁. Other versions
+of dimensional regularizations, such as dimensional reduction (DR) [[50](#bib.bib50)]
+and the four-dimensional helicity (4DH) scheme [[51](#bib.bib51)],
+use h_g=2 spin polarization states. The result for |J(q₁,q₂,q₃)|² in the DR and
+4DH schemes is obtained by simply setting ε=0 (i.e., d=4) in our expressions for
+S⁽A)ᵢₖ and S⁽F)ᵢₖ.
+
+In Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) the squared current for the radiation of the three soft partons
+is decomposed in terms of irreducible correlation contributions, similar to the analogous decomposition of the squared currents for double [[18](#bib.bib18)] and triple
+[[46](#bib.bib46)] soft-gluon radiation.
+The first term in the right-hand side of Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) represents the ‘independent’
+(though colour-symmetrized) radiation of a soft gluon and a soft-qq̅ pair
+according to the corresponding squared currents |J(q₁)|² (see Eq. ([3.8](#S3.E8 "In 3 Tree-level squared currents")))
+and |J(q₂,q₃)|² (see Eq. ([3.10](#S3.E10 "In 3 Tree-level squared currents"))). The term $W(q_{1},q_{2},q_{3})$ in
+Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is an irreducible correlation contribution for soft gqq̅ radiation.
+
+The colour structure of $W(q_{1},q_{2},q_{3})$ in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is given in terms of dipole
+operators Tᵢ ·Tₖ and tripole operators T⁽ᵈ⁾ᵢₖₘ (here, two or three of the
+hard-parton indices i,k and m can also be equal). The presence in the tree-level squared current |J(q₁,q₂,q₃)|² of colour correlations due to the tripole operators
+T⁽ᵈ⁾ᵢₖₘ was first observed in Ref. [[47](#bib.bib47)].
+We note that the contributions to Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) that are proportional to
+S⁽A)ᵢₖ have a purely non-abelian origin. The other contributions to
+W in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), namely, the dipole terms proportional to S⁽F)ᵢₖ
+and the tripole terms, have an ‘abelian character’, since corresponding irreducible correlations also occur for soft photon-lepton-antilepton radiation in QED
+(see Sect. [5](#S5 "5 QED and mixed QCD×QED interactions")).
+
+The structure of Eqs. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is identical to that obtained in
+Ref. [[47](#bib.bib47)]. Exploiting colour conservation and the symmetries of
+Tᵢ ·Tₖ and T⁽ᵈ⁾ᵢₖₘ with respect to their parton indices, the kinematical
+functions S⁽A)ᵢₖ,S⁽F)ᵢₖ and Sᵢₖₘ can be written in different ways,
+without affecting the value of $W(q_{1},q_{2},q_{3})$ in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) onto colour singlet states (scattering amplitudes). Our explicit expressions of these kinematical functions appear to be more compact than the related expressions presented in
+Ref. [[47](#bib.bib47)]. Considering the action of W onto colour singlet states, we have carried out numerical comparisons between our result and the result of
+Ref. [[47](#bib.bib47)], and we find complete agreement.
+
+The irreducible correlation $W(q_{1},q_{2},q_{3})$ in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) can be rewritten in the following equivalent form:
+
+
+$$
+\begin{aligned}
+W(q_{1},q_{2},q_{3}) &amp; \,=\,\\
+\Bigl. +\frac{1}{2}\sum_{i\neq k}\mathcal{T}^{(d)}_{iik}\;w^{(tri)}_{ik}(q_{1},q_{2},q_{3})+\sum_{{\mathrm{dist}.}\lbrace i,k,m\rbrace }\mathcal{T}^{(d)}_{ikm}\;w^{(tri)}_{ikm}(q_{1},q_{2},q_{3})\;\Bigr\rbrace \;\;,
+\end{aligned}
+$$
+
+(3.27)
+
+
+where the subscript ‘dist.{i,k,m}’ in Σ_dist.{i,k,m}
+denotes the sum over distinct hard-parton indices i,k and m
+(i.e., i≠k,k≠m,m≠i).
+The dipole kinematical functions w⁽A)ᵢₖ and w⁽F)ᵢₖ are related to the corresponding functions S⁽A)ᵢₖ and S⁽F)ᵢₖ in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and we have
+
+
+$$
+w^{(r)}_{ik}(q_{1},q_{2},q_{3})=\mathcal{S}^{(r)}_{ik}(q_{1},q_{2},q_{3})+\mathcal{S}^{(r)}_{ki}(q_{1},q_{2},q_{3})-\mathcal{S}^{(r)}_{ii}(q_{1},q_{2},q_{3})-\mathcal{S}^{(r)}_{kk}(q_{1},q_{2},q_{3})\,,\;(r=A,F)\,.
+$$
+
+(3.28)
+
+
+The kinematical functions w⁽ᵗʳⁱ⁾ᵢₖ and w⁽ᵗʳⁱ⁾ᵢₖₘ depend on the tripole
+functions Sᵢₖₘ in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), and we obtain
+
+
+$$
+\begin{aligned}
+w^{(tri)}_{ik}(q_{1},q_{2},q_{3}) &amp; =\Bigl[ \mathcal{S}_{iik}(q_{1},q_{2},q_{3})+\mathcal{S}_{iki}(q_{1},q_{2},q_{3})+\mathcal{S}_{kii}(q_{1},q_{2},q_{3})-\mathcal{S}_{iii}(q_{1},q_{2},q_{3})\Bigr]\\
+-\;(i\leftrightarrow k)\;\;,
+\end{aligned}
+$$
+
+(3.29)
+
+
+$$
+\begin{aligned}
+w^{(tri)}_{ikm}(q_{1},q_{2},q_{3}) &amp; =\mathcal{S}_{ikm}(q_{1},q_{2},q_{3})-\frac{1}{2}\Bigl[ \mathcal{S}_{iik}(q_{1},q_{2},q_{3})+\mathcal{S}_{iki}(q_{1},q_{2},q_{3})\Bigr.\\
++\Bigl. \mathcal{S}_{kii}(q_{1},q_{2},q_{3})-\mathcal{S}_{iii}(q_{1},q_{2},q_{3})\Bigr] \;\;.
+\end{aligned}
+$$
+
+(3.30)
+
+
+The equality of Eqs. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) follows from colour conservation and the symmetries of the operators Tᵢ ·Tₖ and T⁽ᵈ⁾ᵢₖₘ with respect to their
+hard-parton indices. The proof of the equivalence between the two expressions in
+Eqs. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is presented at the end of this section.
+
+The expression in Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) involves colour correlations between two and three
+distinct hard partons. The size of the two hard-parton correlations is controlled by the kinematical functions w⁽A)ᵢₖ,w⁽F)ᵢₖ and w⁽ᵗʳⁱ⁾ᵢₖ, which are
+are physically related to the interaction of two hard partons, i and k, in a colour singlet configuration (see Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")).
+
+The structure of $W(q_{1},q_{2},q_{3})$ in Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is almost identical to that of the
+one-loop QCD corrections to the squared current for soft-qq̅ radiation
+(see Eq. (61) in Ref. [[45](#bib.bib45)]). The only difference is due to the presence of three-parton correlations of the type fᵃᵇᶜ Tᵃᵢ Tᵇₖ Tᶜₘ in the case of the one-loop
+squared current. Such correlations have a one-loop absorptive origin [[45](#bib.bib45)]
+and, therefore, they are absent in the tree-level gqq̅ correlation term
+$W(q_{1},q_{2},q_{3})$. In Ref. [[45](#bib.bib45)] the tripole operator with two distinct
+indices is written as T⁽ᵈ⁾ᵢᵢₖ=D̃ᵢ ·Tₖ=Σₐ Dᵃᵢ Tᵃₖ
+in terms of the ‘d-conjugated’ charge operator
+Dᵃᵢ=Σ_[b,c] dᵃᵇᶜ Tᵇᵢ Tᶜᵢ.
+We note that the kinematical function w⁽ᵗʳⁱ⁾ᵢₖ in Eq. ([3.29](#S3.E29 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) is antisymmetric under the exchange i↔ k of the hard-parton indices.
+Such antisymmetry of w⁽ᵗʳⁱ⁾ᵢₖ implies that in the sum over i and k of
+Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) we can replace T⁽ᵈ⁾ᵢᵢₖ by its antisymmetric component, namely,
+T⁽ᵈ⁾ᵢᵢₖ →(T⁽ᵈ⁾ᵢᵢₖ-T⁽ᵈ⁾ₖₖᵢ)/2.
+
+Some main features of W in Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) (or, equivalently, Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")))
+are fully similar to those of the analogous one-loop corrections in
+Ref. [[45](#bib.bib45)]. The dipole kinematical functions w⁽ʳ⁾ᵢₖ(q₁,q₂,q₃)
+(r=A,F) in Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) (and S⁽ʳ⁾ᵢₖ(q₁,q₂,q₃) in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")))
+are symmetric with respect to the exchange q₂ ↔ q₃ of the quark and antiquark momenta. In contrast, the functions w⁽ᵗʳⁱ⁾ᵢₖ(q₁,q₂,q₃) and
+w⁽ᵗʳⁱ⁾ᵢₖₘ(q₁,q₂,q₃) in Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) (and Sᵢₖₘ(q₁,q₂,q₃) in
+Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))) are antisymmetric with respect to the exchange q₂ ↔ q₃ and, therefore, they produce a quark–antiquark charge asymmetry in the tree-level
+squared current |J(q₁,q₂,q₃)|². We note that such charge asymmetry functions contribute to $W(q_{1},q_{2},q_{3})$ with the associated colour factors T⁽ᵈ⁾ᵢᵢₖ
+and T⁽ᵈ⁾ᵢₖₘ that have a linear dependence on the colour tensor dᵃᵇᶜ. Therefore,
+since dᵃᵇᶜ is odd under charge conjugation, the charge asymmetry features of
+|J(q₁,q₂,q₃)|² are consistent with the charge conjugation invariance of the QCD interactions (see also related comments in Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons") and [4.2](#S4.SS2 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")
+and in Ref. [[45](#bib.bib45)]).
+In particular, we note [[45](#bib.bib45)] that the charge asymmetry contributions of
+|J(q₁,q₂,q₃)|² vanish if the squared current acts on a pure multigluon scattering
+amplitude M({pᵢ}), namely, if M({pᵢ}) has only gluon external lines (with no additional
+external qq̅ pairs or colourless particles). We also note [[45](#bib.bib45)]
+that the three-particle correlations of the type T⁽ᵈ⁾ᵢₖₘ with three distinct partons
+contribute only to processes with four or more hard partons.
+General properties of the colour algebra of the d-type tripoles T⁽ᵈ⁾ᵢₖₘ
+and their action onto two and three hard-parton states are discussed in
+Ref. [[45](#bib.bib45)] (see also Appendix [A](#A1 "Appendix A Tripoles on two and three hard particles")).
+
+We conclude this section by proving the equivalence of Eqs. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+In the case of the dipole contributions proportional to Tᵢ ·Tₖ, the equivalence directly follows from the colour conservation relation in Eq. ([2.4](#S2.E4 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")),
+in the same way as the equivalence between Eqs. ([3.4](#S3.E4 "In 3 Tree-level squared currents"))–([3.7](#S3.E7 "In 3 Tree-level squared currents"))
+and Eqs. ([3.8](#S3.E8 "In 3 Tree-level squared currents"))–([3.11](#S3.E11 "In 3 Tree-level squared currents")). Considering the tripole contributions to
+Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), we can write
+
+
+$$
+\sum_{i,k,m}\mathcal{T}^{(d)}_{ikm}\,\mathcal{S}_{ikm}=\sum_{i}\mathcal{T}^{(d)}_{iii}\,\mathcal{S}_{iii}+\sum_{i\neq k}\mathcal{T}^{(d)}_{iik}\,\left(\mathcal{S}_{iik}+\mathcal{S}_{iki}+\mathcal{S}_{kii}\right)+\sum_{{\mathrm{dist}.}\lbrace i,k,m\rbrace }\mathcal{T}^{(d)}_{ikm}\,\mathcal{S}_{ikm}\;,
+$$
+
+(3.31)
+
+
+where we have separated the terms with three equal parton indices, two equal indices
+and three distinct indices, and we have also used the symmetry property
+T⁽ᵈ⁾ᵢₖᵢ=T⁽ᵈ⁾ₖᵢᵢ=T⁽ᵈ⁾ᵢᵢₖ.
+Considering the contributions to Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) with three distinct parton indices,
+we can write
+
+
+$$
+\,=\,
+$$
+
+(3.32)
+
+
+where we have used the expression of w⁽ᵗʳⁱ⁾ᵢₖₘ in Eq. ([3.30](#S3.E30 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and we have performed the sum over m in the terms of w⁽ᵗʳⁱ⁾ᵢₖₘ that do not depend on m. Exploiting colour conservation, we have used the relation
+= to explicitly
+carry out the sum over m. We can now consider the difference between the terms
+in the left-hand side of Eqs. ([3.31](#S3.E31 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.32](#S3.E32 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), and we obtain
+
+
+$$
+\begin{aligned}
+\sum_{i,k,m}\mathcal{T}^{(d)}_{ikm}\,\mathcal{S}_{ikm}-\sum_{{\mathrm{dist}.}\lbrace i,k,m\rbrace }\mathcal{T}^{(d)}_{ikm}\,w^{(tri)}_{ikm}\, &amp; \,=\,\\
+=\sum_{i\neq k}\,\mathcal{T}^{(d)}_{iik}\;w^{(tri)}_{ik}\;\;.
+\end{aligned}
+$$
+
+(3.33) (3.34)
+
+
+In Eq. ([3.33](#S3.E33 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) we have first inserted the expressions in the right-hand side of
+Eqs. ([3.31](#S3.E31 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.32](#S3.E32 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")), and then we have used
+T⁽ᵈ⁾ᵢₖᵢ=T⁽ᵈ⁾ᵢᵢₖ and the relation =
+(which follows from colour conservation). In Eq. ([3.34](#S3.E34 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) we have first renamed
+i↔ k in the terms of Eq. ([3.33](#S3.E33 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) that are proportional to
+T⁽ᵈ⁾ᵢₖₖ, and then we have simply used the expression of w⁽ᵗʳⁱ⁾ᵢₖ in
+Eq. ([3.29](#S3.E29 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")). In conclusions, Eq. ([3.34](#S3.E34 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) proves the equality of the charge asymmetry contributions in Eqs. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+
+## 4 Processes with two and three hard partons
+
+The simplest applications of the QCD soft-factorization formula ([3.2](#S3.E2 "In 3 Tree-level squared currents"))
+regard processes with two and three hard partons.
+In these processes the structure of the colour correlations produced by soft emission is
+simplified [[18](#bib.bib18), [46](#bib.bib46), [45](#bib.bib45)].
+In this section we present the explicit expressions of |J(q₁,q₂,q₃)|²
+for gqq̅ emission from amplitudes with two and three hard partons and,
+in particular, we highlight the corresponding charge asymmetry effects.
+
+### 4.1 Soft gqq̅ emission from two hard partons
+
+We consider a generic scattering amplitude M_BC({pᵢ}) whose
+external legs are two hard partons (denoted as B and C), with momenta p_B and p_C,
+and additional colourless particles.
+The two hard partons can be either a qq̅
+pair ({BC}={qq̅}) (note the we specify B=q and C=q̅)
+or two gluons ({BC}={gg}). There is only one colour singlet configuration
+of the two hard partons, and the corresponding one-dimensional colour space is generated by a single colour state vector that we denote as |BC⟩. The colour space amplitude
+|M_BC⟩ is a colour singlet state and, therefore, it is directly proportional to
+|BC⟩.
+
+The squared current |J(q₁,⋯,q_N)|² in Eq. ([3.2](#S3.E2 "In 3 Tree-level squared currents"))
+conserves the colour charge of the
+hard partons and, consequently, the state |J|² |BC⟩ is also
+proportional to |BC⟩ and we have
+
+
+$$
+|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}\;\,|{BC}\rangle=|{BC}\rangle\;|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}_{\;BC}\;,
+$$
+
+(4.1)
+
+
+$$
+\langle{\mathcal{M}_{BC}(\lbrace p_{i}\rbrace )}|\;|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}\;|{\mathcal{M}_{BC}(\lbrace p_{i}\rbrace )}\rangle=|\mathcal{M}_{BC}(\lbrace p_{i}\rbrace )|^{2}\;\,|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}_{\;BC}\;,
+$$
+
+(4.2)
+
+
+where |J|²_BC is a c-number (it is the eigenvalue of the operator |J|²
+onto the colour state |BC⟩).
+
+We note that the right-hand side of Eq. ([4.2](#S4.E2 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) is proportional to the squared amplitude |M_BC({pᵢ})|² with no residual colour correlations between the hard partons B and C. In this respect, the structure of soft factorization in
+Eq. ([4.2](#S4.E2 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) is similar to that of soft-photon factorization in QED.
+
+We recall [[46](#bib.bib46)] that Eqs. ([4.1](#S4.E1 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) and ([4.2](#S4.E2 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons"))
+are valid for squared currents |J(q₁,⋯,q_N)|² of an arbitrary number N and an arbitrary type (gluons and quark–antiquark pairs) of soft partons.
+We also recall [[46](#bib.bib46)] that Eqs. ([4.1](#S4.E1 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) and ([4.2](#S4.E2 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons"))
+are valid at arbitrary loop orders in the perturbative expansion
+of both the squared current and the squared amplitude.
+
+We evaluate |J(q₁,q₂,q₃)|²_BC for soft gqq̅ emission at the tree level by using Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")). The squared current terms
+|J(q₁)|²_BC for single-gluon emission and |J(q₂,q₃)|²_BC
+for soft-qq̅ emission are well known [[18](#bib.bib18)]. The correlation term
+$W(q_{1},q_{2},q_{3})$ of Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) depends on dipole and tripole colour operators
+(see Eqs. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) or ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))). The action of the dipole operators onto
+|BC⟩ is elementary [[10](#bib.bib10)],
+and the action of the tripole operators is explicitly evaluated in
+Ref. [[45](#bib.bib45)] (see also Appendix [A](#A1 "Appendix A Tripoles on two and three hard particles")). We straightforwardly obtain the following result:
+
+
+$$
+\begin{aligned}
+|\mathbf{J}(q_{1},q_{2},q_{3})|^{2}_{\;BC} &amp; =\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}T_{R}\,C_{F}\Bigl\lbrace \,\Bigl[ C_{F}\left(w_{BC}(q_{1})\;w_{BC}(q_{2},q_{3})+w^{(F)}_{BC}(q_{1},q_{2},q_{3})\right)\Bigr. \Bigr.\\
++\Bigl. \Bigl. C_{A}\;w^{(A)}_{BC}(q_{1},q_{2},q_{3})\Bigr] +\frac{1}{2}\,d_{A}\,w^{(tri)}_{BC}(q_{1},q_{2},q_{3})\Bigr\rbrace \;\;,\;\;(\lbrace B=q,C={\bar{q}}\rbrace )\;,\\
+|\mathbf{J}(q_{1},q_{2},q_{3})|^{2}_{\;BC} &amp; =\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}T_{R}\,C_{A}\,\Bigl\lbrace \;C_{A}\left(w_{BC}(q_{1})\;w_{BC}(q_{2},q_{3})+w^{(A)}_{BC}(q_{1},q_{2},q_{3})\right)\Bigr.\\
++C_{F}\;w^{(F)}_{BC}(q_{1},q_{2},q_{3})\Bigr\rbrace \;\;,\quad\quad\quad\quad\quad\quad\quad\quad\quad\quad\quad(\lbrace BC\rbrace =\lbrace gg\rbrace )\;,
+\end{aligned}
+$$
+
+(4.3) (4.4)
+
+
+where the colour coefficient d_A is related to dᵃᵇᶜ as follows
+
+
+$$
+\sum_{bc}\,d^{abc}\,d^{dbc}=d_{A}\;\delta^{ad}\;\;,\quad\quad d_{A}=\frac{N_{c}^{2}-4}{N_{c}}\;\;.
+$$
+
+(4.5)
+
+
+The dipole kinematical functions
+w_BC(q₁),w_BC(q₂,q₃),w⁽A)_BC(q₁,q₂,q₃) and w⁽F)_BC(q₁,q₂,q₃)
+are given in Eqs. ([3.9](#S3.E9 "In 3 Tree-level squared currents")), ([3.11](#S3.E11 "In 3 Tree-level squared currents")) and ([3.28](#S3.E28 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and they are symmetric under the exchange B↔ C of the hard partons
+(i.e., the exchange p_B ↔ p_C of the hard-parton momenta).
+The tripole kinematical function w⁽ᵗʳⁱ⁾_BC(q₁,q₂,q₃) is given in Eq. ([3.29](#S3.E29 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and it is antisymmetric under the exchange B↔ C.
+The term that is proportional to w_BC(q₁)w_BC(q₂,q₃) in
+Eqs. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) and ([4.4](#S4.E4 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) is due to the independent emission of the soft gluon
+and of the soft qq̅ pair. All the other contributions to
+Eqs. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) and ([4.4](#S4.E4 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) are due to irreducible correlations for soft gqq̅
+emission.
+
+In the case of soft gqq̅ emission form the hard partons {BC}={qq̅},
+the square-bracket contribution in the right-hand side of Eq. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) is
+symetric with respect to the exchange q₂ ↔ q₃ of the momenta of the soft
+quark and antiquark. The kinematical function w⁽ᵗʳⁱ⁾_BC(q₁,q₂,q₃) is instead
+antisymmetric under the exchange q₂ ↔ q₃ and, therefore, the result
+in Eq. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) explicitly shows the presence of charge asymmetry effects.
+Since the function w⁽ᵗʳⁱ⁾_BC(q₁,q₂,q₃) is antisymmetric with respect to the separate exchanges q₂ ↔ q₃ and B↔ C, in Eq. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons"))
+the asymmetry in the momenta of the soft quark and antiquark is correlated with a corresponding asymmetry in the momenta p_B and p_C of the hard quark and antiquark.
+In particular, |J(q₁,q₂,q₃)|²_BC is invariant under the overall
+exchange of fermions and antifermions (i.e., {q₂,p_B} ↔{q₃,p_C}),
+consistently with charge conjugation invariance.
+
+In the case of soft gqq̅ radiation form two hard gluons, the tree-level result
+in Eq. ([4.4](#S4.E4 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) shows no charge asymmetry effects. As argued in
+Ref. [[45](#bib.bib45)]
+on the basis of charge conjugation invariance, the absence of charge asymmetry effects
+in |J(q₁,q₂,q₃)|²_BC for {BC}={gg} persists at arbitrary orders in the QCD loop expansion.
+
+### 4.2 Soft gqq̅ emission from three hard partons
+
+We consider a generic scattering amplitude M_ABC({pᵢ}) whose
+external legs are three hard partons and additional colourless particles.
+The three hard partons, which are denoted as A,B,C (with momenta p_A,p_B,p_C),
+can be either a gluon and a qq̅ pair ({ABC}={gqq̅})
+or three gluons ({ABC}={ggg}). If {ABC}={gqq̅}, there is only one colour singlet state that can be formed by the three hard partons.
+If the three hard partons {ABC} are gluons, they can form two distinct colour singlet states. The different dimensionality of the colour singlet space for the two cases leads
+to different features of the associated soft radiation. We discuss the cases
+{ABC}={gqq̅} and {ABC}={ggg} in turn.
+
+In the case {ABC}={gqq̅}, we specifically set A=g, B=q and C=q̅.
+The one-dimensional colour singlet space of the three hard partons is generated by the
+state vector |ABC⟩, and the colour space amplitude
+|M_ABC⟩ is directly proportional to
+|ABC⟩. Since we are dealing with a one-dimensional colour singlet space, we can use the same reasoning as in Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons").
+The state |ABC⟩ is an eigenstate of the squared current |J(q₁,⋯,q_N)|²
+in Eq. ([3.2](#S3.E2 "In 3 Tree-level squared currents")), and we have
+
+
+$$
+|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}\;\,|{ABC}\rangle=|{ABC}\rangle\;|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}_{\;ABC}\;,\quad\quad(\lbrace ABC\rbrace =\lbrace gq{\bar{q}}\rbrace )\;,
+$$
+
+(4.6)
+
+
+$$
+\langle{\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )}|\;|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}\;|{\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )}\rangle=|\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )|^{2}\;\,|\mathbf{J}(q_{1},\cdots,q_{N})|^{2}_{\;ABC}\;,
+$$
+
+(4.7)
+
+
+where |J|²_ABC is a c-number.
+
+Similar to Eqs. ([4.1](#S4.E1 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")) and ([4.2](#S4.E2 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")), we recall [[46](#bib.bib46)]
+that Eqs. ([4.6](#S4.E6 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) and ([4.7](#S4.E7 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) are valid for arbitrary squared
+currents |J(q₁,⋯,q_N)|² and at arbitrary loop orders.
+
+Considering the tree-level squared current |J(q₁,q₂,q₃)|² for soft
+ggq̅ emission, the eigenvalue |J(q₁,q₂,q₃)|²_ABC in
+Eqs. ([4.6](#S4.E6 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) and ([4.7](#S4.E7 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) can be written in the following form:
+
+
+$$
+\begin{aligned}
+|\mathbf{J}(q_{1},q_{2},q_{3})|^{2}_{\;ABC} &amp; =\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}\,T_{R}\Bigl[ \,F_{ABC}^{({\mathrm{in}.em.})}(q_{1},q_{2},q_{3})+W_{ABC}^{({\mathrm{ch}.sym.})}(q_{1},q_{2},q_{3})\Bigr.\\
++\Bigl. W_{ABC}^{({\mathrm{ch}.asym.})}(q_{1},q_{2},q_{3})\,\Bigr] \;,\quad\quad\quad\quad(\lbrace ABC\rbrace =\lbrace gq{\bar{q}}\rbrace )\;,
+\end{aligned}
+$$
+
+(4.8)
+
+
+which directly derives from Eqs. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+
+The functions F_ABC^(in.em.) and W_ABC^(ch.sym.)
+in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) are
+
+
+$$
+\begin{aligned}
+F_{ABC}^{({\mathrm{in}.em.})}(q_{1},q_{2},q_{3}) &amp; =\bigl[ C_{F}\;w_{BC}(q_{1})+C_{A}\;w_{ABC}(q_{1})\bigr]\\
+\times\bigl[ C_{F}\;w_{BC}(q_{2},q_{3})+C_{A}\;w_{ABC}(q_{2},q_{3})\bigr] \;,\quad\;\;(\lbrace ABC\rbrace =\lbrace gq{\bar{q}}\rbrace )\;,
+\end{aligned}
+$$
+
+(4.9)
+
+
+$$
+\begin{aligned}
+W_{ABC}^{({\mathrm{ch}.sym.})}(q_{1},q_{2},q_{3}) &amp; =C_{F}^{2}\;w_{BC}^{(F)}(q_{1},q_{2},q_{3})+C_{F}C_{A}\left(w_{BC}^{(A)}(q_{1},q_{2},q_{3})+w_{ABC}^{(F)}(q_{1},q_{2},q_{3})\right)\\
++C_{A}^{2}\;w_{ABC}^{(A)}(q_{1},q_{2},q_{3})\;,\quad\quad\quad\quad\quad\quad\quad\;\;\;\;\;(\lbrace ABC\rbrace =\lbrace gq{\bar{q}}\rbrace )\;,
+\end{aligned}
+$$
+
+(4.10)
+
+
+where the two hard-parton functions
+wᵢₖ(q₁),wᵢₖ(q₂,q₃),w⁽ʳ⁾ᵢₖ(q₁,q₂,q₃) (r=F,A)
+are given in Eqs. ([3.9](#S3.E9 "In 3 Tree-level squared currents")), ([3.11](#S3.E11 "In 3 Tree-level squared currents")), ([3.28](#S3.E28 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and we have used them to define the corresponding three hard-parton functions
+w_ABC⁽ʳ⁾⁶:
+
+In the cases of one and two soft momenta (N=1,2), the explicit superscripts (r) have to be removed in Eq. ([4.11](#S4.E11 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+
+
+$$
+w_{ABC}^{(r)}(q_{1},\cdots,q_{N})\equiv\frac{1}{2}\left[w_{AB}^{(r)}(q_{1},\cdots,q_{N})+w_{AC}^{(r)}(q_{1},\cdots,q_{N})-w_{BC}^{(r)}(q_{1},\cdots,q_{N})\right]\;.
+$$
+
+(4.11)
+
+
+The function W_ABC^(ch.asym.) in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is
+
+
+$$
+\begin{aligned}
+W_{ABC}^{({\mathrm{ch}.asym.})}(q_{1},q_{2},q_{3}) &amp; =\frac{d_{A}}{4}\Bigl[ -C_{A}\,\left(w^{(tri)}_{BC}(q_{1},q_{2},q_{3})+w^{(tri)}_{CA}(q_{1},q_{2},q_{3})+w^{(tri)}_{AB}(q_{1},q_{2},q_{3})\right)\Bigr.\\
+\Bigl. +\,2C_{F}\;w^{(tri)}_{BC}(q_{1},q_{2},q_{3})\Bigr] \;\;,\quad\quad\quad\quad\quad\;\;\;\;\;\;(\lbrace ABC\rbrace =\lbrace gq{\bar{q}}\rbrace )\;,
+\end{aligned}
+$$
+
+(4.12)
+
+
+where the kinematical function w⁽ᵗʳⁱ⁾ᵢₖ is given in Eq. ([3.29](#S3.E29 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+As discussed below, the symmetry properties of the kinematical functions
+wᵢₖ(q₁),wᵢₖ(q₂,q₃),w⁽ʳ⁾ᵢₖ(q₁,q₂,q₃) and
+w⁽ᵗʳⁱ⁾ᵢₖ(q₁,q₂,q₃) with respect to their dependence
+on the hard and soft momenta (see Sect. [3.1](#S3.SS1 "3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+lead to ensuing symmetry properties of the functions F^(in.em.),W^(ch.sym.) and W^(ch.asym.).
+
+The term F^(in.em.)_ABC in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is the contribution due to the independent emission of the soft gluon and the soft qq̅ pair. It originates from the
+term (|J(q₁)|² |J(q₂,q₃)|²) ₛym in Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")). We have used the results of the action of both |J(q₁)|² and |J(q₂,q₃)|² onto the three hard-parton state
+|ABC⟩ [[18](#bib.bib18)]. Such squared currents only depend on colour dipole operators, whose action onto |ABC⟩ is simply given in terms of casimir coeficients
+C_F and C_A (see, e.g., Ref. [[10](#bib.bib10)]).
+The colour dipole contributions of Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) to the correlation term
+$W(q_{1},q_{2},q_{3})$ of the squared current in Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) produce the corresponding
+irreducible correlation contribution W^(ch.sym.)_ABC in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+We note that both F^(in.em.)_ABC(q₁,q₂,q₃) and
+W^(ch.sym.)_ABC(q₁,q₂,q₃) are symmetric under the exchange q₂ ↔ q₃ (see Eqs. ([4.9](#S4.E9 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) and ([4.10](#S4.E10 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))) and, therefore, they do not lead to any charge asymmetry of the soft quark and antiquark in
+|J(q₁,q₂,q₃)|²_ABC. Both functions F^(in.em.)_ABC and
+W^(ch.sym.)_ABC are also symmetry under the exchange p_B ↔ p_C
+of the momenta of the hard quark and antiquark, consistently with the charge conjugation
+invariance of |J(q₁,q₂,q₃)|²_ABC.
+
+The correlation term $W(q_{1},q_{2},q_{3})$ of Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) also includes charge asymmetry contributions. In Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) these contributions are proportional to the tripole
+operators T⁽ᵈ⁾ᵢᵢₖ and T⁽ᵈ⁾ᵢₖₘ. The action of these tripole operators onto the state
+|ABC⟩ of the three hard partons {ABC}={gqq̅} was evaluated in
+Ref. [[45](#bib.bib45)] (in particular, the operator T⁽ᵈ⁾_ABC with three distinct indices vanishes). Using the colour algebra results of Ref. [[45](#bib.bib45)]
+(see also Appendix [A](#A1 "Appendix A Tripoles on two and three hard particles")), we have computed the charge asymmetry contribution to
+|J(q₁,q₂,q₃)|²_ABC, which is given by the function
+W_ABC^(ch.asym.)(q₁,q₂,q₃) in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+We note the the expression of W_ABC^(ch.asym.) in Eq. ([4.12](#S4.E12 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+is antisymmetric under the exchange p_B ↔ p_C of the momenta of the hard quark and antiquark, in complete analogy with the charge asymmetry contribution to
+Eq. ([4.3](#S4.E3 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons")),
+and consistently with the charge conjugation invariance of
+|J(q₁,q₂,q₃)|²_ABC in Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+
+We now consider the case {ABC}={ggg}. The three hard gluons generate a
+two-dimensional colour singlet space. We choose the basis that is formed by the two
+colour state vectors |(ABC)_f⟩ and
+|(ABC)_d⟩, which are defined as follows
+
+
+$$
+\langle{\,abc\,}|\left(ABC\right)_{f}\,\rangle\equiv if^{abc}\,,\;\;\;\langle{\,abc\,}|\left(ABC\right)_{d}\,\rangle\equiv d^{abc}\,,\;\;\;\quad(\lbrace ABC\rbrace =\lbrace ggg\rbrace )\;\;,
+$$
+
+(4.13)
+
+
+where a,b,c are the colour indices of the three gluons. We note that the two states
+in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) are orthogonal and have different charge conjugation.
+The scattering amplitude |M_ABC({pᵢ})⟩ is, in general, a linear combination
+of the two states in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")), and the action of the squared current
+|J(q₁,⋯,q_N)|² for soft-parton radiation onto |M_ABC({pᵢ})⟩
+can produce colour correlations between these two states.
+In general, |J(q₁,⋯,q_N)|²
+can be represented as a 2× 2 correlation matrix that
+acts onto the two-dimensional space generated by |(ABC)_f⟩ and |(ABC)_d⟩.
+The structure of this correlation matrix is discussed in Refs. [[46](#bib.bib46)]
+and [[45](#bib.bib45)]
+for the cases of multiple soft-gluon radiation and soft-qq̅ radiation,
+respectively. Soft gqq̅ radiation is discussed in the following.
+
+The action of the tree-level squared current |J(q₁,q₂,q₃)|² for
+soft gqq̅ emission onto the colour singlet states in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+can be written in the following form:
+
+
+$$
+\begin{aligned}
+|\mathbf{J}(q_{1},q_{2},q_{3})|^{2}\;|{ABC}\rangle &amp; =\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}\,T_{R}\Bigl[ \,F_{ABC}^{({\mathrm{in}.em.})}(q_{1},q_{2},q_{3})+W_{ABC}^{({\mathrm{ch}.sym.})}(q_{1},q_{2},q_{3})\Bigr.\\
++\Bigl. W_{ABC}^{({\mathrm{ch}.asym.})}(q_{1},q_{2},q_{3})\,\Bigr] \;|{ABC}\rangle\;,\quad\quad\quad\quad(\lbrace ABC\rbrace =\lbrace ggg\rbrace )\;,
+\end{aligned}
+$$
+
+(4.14)
+
+
+where
+
+
+$$
+F_{ABC}^{({\mathrm{in}.em.})}(q_{1},q_{2},q_{3})=4C_{A}^{2}\;E_{ABC}(q_{1})\;E_{ABC}(q_{2},q_{3})\;\;,\quad\quad(\lbrace ABC\rbrace =\lbrace ggg\rbrace )\;,
+$$
+
+(4.15)
+
+
+$$
+W_{ABC}^{({\mathrm{ch}.sym.})}(q_{1},q_{2},q_{3})=2C_{A}\left[C_{F}\,E_{ABC}^{(F)}(q_{1},q_{2},q_{3})+C_{A}\,E_{ABC}^{(A)}(q_{1},q_{2},q_{3})\right],(\lbrace ABC\rbrace =\lbrace ggg\rbrace )\;,
+$$
+
+(4.16)
+
+
+$$
+W_{ABC}^{({\mathrm{ch}.asym.})}(q_{1},q_{2},q_{3})=4\;\mathcal{T}^{(d)}_{BBA}\;E_{ABC}^{(tri)}(q_{1},q_{2},q_{3})\;\;,\quad\quad\;\;\;\;(\lbrace ABC\rbrace =\lbrace ggg\rbrace )\;.
+$$
+
+(4.17)
+
+
+The three hard-parton functions E_ABC(q₁),E_ABC(q₂,q₃) and
+E_ABC⁽ʳ⁾(q₁,q₂,q₃) (with r=F,A,tri) in Eqs. ([4.15](#S4.E15 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))–([4.17](#S4.E17 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+are given as follows⁷
+
+In the cases of one and two soft momenta (N=1,2), the explicit superscripts (r) have to be removed in Eq. ([4.18](#S4.E18 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+
+
+$$
+E_{ABC}^{(r)}(q_{1},\cdots,q_{N})\equiv\frac{1}{4}\left[w_{AB}^{(r)}(q_{1},\cdots,q_{N})+w_{BC}^{(r)}(q_{1},\cdots,q_{N})+w_{CA}^{(r)}(q_{1},\cdots,q_{N})\right]\;,
+$$
+
+(4.18)
+
+
+in terms of the corresponding two hard-parton functions
+wᵢₖ(q₁),wᵢₖ(q₂,q₃),w⁽ʳ⁾ᵢₖ(q₁,q₂,q₃)
+in Eqs. ([3.9](#S3.E9 "In 3 Tree-level squared currents")), ([3.11](#S3.E11 "In 3 Tree-level squared currents")), ([3.28](#S3.E28 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.29](#S3.E29 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+The symmetry properties of the functions E_ABC⁽ʳ⁾
+are the consequence
+of the corresponding symmetries of the functions
+wᵢₖ⁽ʳ⁾
+in the right-hand side of Eq. ([4.18](#S4.E18 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+The function E_ABC⁽ᵗʳⁱ⁾(q₁,q₂,q₃) is antisymmetric under the exchange
+q₂ ↔ q₃ of the momenta of the soft quark and antiquark, and it is also antisymmetric under the exchange of the momenta of two hard gluons (e.g.,
+p_A ↔ p_B). The functions E_ABC⁽ʳ⁾ in Eqs. ([4.15](#S4.E15 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) and
+([4.16](#S4.E16 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) are instead symmetric under the exchange
+q₂ ↔ q₃ and have a fully symmetric dependence on the hard-gluon momenta
+p_A,p_B,p_C.
+
+The result in Eq. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) directly derives from Eqs. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and it has a structure that follows the structure of
+Eq. ([4.8](#S4.E8 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")).
+The term F^(in.em.)_ABC(q₁,q₂,q₃) in Eq. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is the contribution
+of the independent emission of the soft gluon and the soft qq̅ pair.
+The irreducible correlation term W^(ch.sym.)_ABC(q₁,q₂,q₃)
+in Eq. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is due to the colour dipole contributions of Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) to
+$W(q_{1},q_{2},q_{3})$. Both terms F^(in.em.)_ABC and W^(ch.sym.)_ABC
+originate from colour dipole interactions, whose action onto a generic hard-parton state
+|ABC⟩ are simply proportional to the unit operator in colour space
+[[18](#bib.bib18)].
+
+The term W_ABC^(ch.asym.) in Eq. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is due to the colour tripole
+contributions of Eq. ([3.27](#S3.E27 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) to the irreducible correlation operator $W(q_{1},q_{2},q_{3})$
+in Eq. ([3.23](#S3.E23 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")). The action of the tripole operators onto the three-gluon states in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) was explicitly evaluated in Ref. [[45](#bib.bib45)] (see also Appendix [A](#A1 "Appendix A Tripoles on two and three hard particles")). In particular, the tripoles T⁽ᵈ⁾_ABC with three distinct gluons vanish, while the tripoles with two distinct gluons are proportional to one another
+(the proportionality factors are ± 1). It turns out that the term W_ABC^(ch.asym.) in Eq. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) is directly proportional to a single tripole operator
+(e.g., T⁽ᵈ⁾_BBA) as shown in Eq. ([4.17](#S4.E17 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")). The tripole operators are odd under charge conjugation and, therefore, they act differently onto the two colour states in
+Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")). Considering the operator T⁽ᵈ⁾_BBA in Eq. ([4.17](#S4.E17 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")), we have
+[[45](#bib.bib45)]
+
+
+$$
+\mathcal{T}^{(d)}_{BBA}\,|{\left(ABC\right)_{f}}\rangle=\frac{C_{A}^{2}}{4}\;|{\left(ABC\right)_{d}}\rangle\;,\;\;\;\;\mathcal{T}^{(d)}_{BBA}\,|{\left(ABC\right)_{d}}\rangle=\frac{C_{A}\,d_{A}}{4}\;|{\left(ABC\right)_{f}}\rangle\;,
+$$
+
+(4.19)
+
+
+and we note that the tripole operators produce
+‘pure’
+transitions between the colour
+symmetric and colour antisymmetric states |(ABC)_f⟩ and |(ABC)_d⟩,
+which have different charge conjugation.
+
+The results in Eqs. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))–([4.17](#S4.E17 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) can be used to explicitly evaluate the action of the tree-level squared current |J(q₁,q₂,q₃)|² onto a scattering amplitude |M_ABC({pᵢ})⟩ with three hard gluons.
+The
+scattering amplitude |M_ABC({pᵢ})⟩ is, in general, a linear combination
+of the two colour states in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")), and we write
+
+
+$$
+|{\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )}\rangle=|{\left(ABC\right)_{f}}\rangle\;\;\mathcal{M}_{f}(p_{A},p_{B},p_{C})\,+|{\left(ABC\right)_{d}}\rangle\;\;\mathcal{M}_{d}(p_{A},p_{B},p_{C})\;\;,
+$$
+
+(4.20)
+
+
+where M_f and M_d are colour stripped amplitudes.
+Owing to the Bose symmetry of |M_ABC⟩ with respect to the three gluons,
+the function M_f(p_A,p_B,p_C) is antisymmetric under the exchange of two gluon momenta
+(e.g., p_A ↔ p_B), while M_d(p_A,p_B,p_C) has a symmetric dependence on
+p_A,p_B,p_C.
+Using Eqs. ([4.14](#S4.E14 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))–([4.17](#S4.E17 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")), ([4.19](#S4.E19 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) and ([4.20](#S4.E20 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+we obtain
+
+
+$$
+\begin{aligned}
+\langle{\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )}|\;|\mathbf{J}(q_{1},q_{2},q_{3})|^{2}\;|{\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )}\rangle=\left(g_{\mathrm{S}}\,\mu^{\epsilon}\right)^{6}\,T_{R}\\
+\;\;\;\;\times\Bigl\lbrace |\mathcal{M}_{ABC}(\lbrace p_{i}\rbrace )|^{2}\;\Bigl[ \,F_{ABC}^{({\mathrm{in}.em.})}(q_{1},q_{2},q_{3})+W_{ABC}^{({\mathrm{ch}.sym.})}(q_{1},q_{2},q_{3})\Bigr] \Bigr.\\
+\;\;\;\;\;\;\;+\Bigl. C_{A}^{2}d_{A}(N_{c}^{2}-1)\bigl[ \,\mathcal{M}^{\dagger}_{d}(p_{A},p_{B},p_{C})\mathcal{M}_{f}(p_{A},p_{B},p_{C})+{\mathrm{h}.c.}\bigr] E_{ABC}^{(tri)}(q_{1},q_{2},q_{3})\Bigr\rbrace \;\;,
+\end{aligned}
+$$
+
+(4.21)
+
+
+which is not simply proportional to |M_ABC({pᵢ})|² (unlike the corresponding result in Eq. ([4.7](#S4.E7 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+for {ABC}={gqq̅})).
+The contribution to Eq. ([4.2](#S4.Ex8 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")) that is proportional to
+F_ABC^(in.em.)+W_ABC^(ch.sym.) is symmetric under the exchange
+q₂ ↔ q₃ and, therefore, it does not lead to any charge asymmetry of the soft quark and antiquark. The function E_ABC⁽ᵗʳⁱ⁾(q₁,q₂,q₃) is instead
+antisymmetric under the exchange
+q₂ ↔ q₃. Therefore, in contrast with the case of scattering amplitudes with two hard gluons (see Eq. ([4.4](#S4.E4 "In 4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons"))), the expression in Eq. ([4.2](#S4.Ex8 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+involves a charge-asymmetry contribution that is not vanishing,
+provided the hard-scattering amplitude includes non-vanishing components M_f and M_d
+(i.e., |M_ABC⟩ has no definite charge conjugation). This is the case, for instance,
+of the amplitude for the decay process Z→ ggg of the Z boson
+(see, e.g., Ref. [[52](#bib.bib52)]).
+We note that the functions E_ABC⁽ᵗʳⁱ⁾ and (M_d^† M_f+h.c.)
+are separately antisymmetric under the exchange of two gluon momenta and, consequently, their
+product is symmetric. Therefore, the right-hand side of Eq. ([4.2](#S4.Ex8 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"))
+is fully symmetric under permutations of the three
+hard gluons, as required by Bose symmetry.
+
+## 5 QED and mixed QCD×QED interactions
+
+Our results of Sects. [2.2.1](#S2.SS2.SSS1 "2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents") and [3.1](#S3.SS1 "3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")
+for soft gqq̅ radiation at the tree level in QCD are generalized in this section to deal with soft emission through QED (photon) interactions and mixed QCD×QED (gluon and photon)
+interactions.
+
+We consider a generic scattering amplitude M({q_ℓ} ,{pᵢ}) whose external soft massless particles are gauge bosons (b), fermions (f) and antifermions (f̅).
+The soft gauge bosons can be gluons (b=g) or photons (b=γ), and the soft massless fermions are quarks (f=q) and charged leptons (f=ℓ). The external massless and massive hard partons in M({q_ℓ} ,{pᵢ}) are gluons, (anti)quarks and electrically charged particles, such as (anti)leptons and W^± bosons. The amplitude M can also have external particles that carry no colour charge and no electric charge.
+
+We formally treat QCD, QED and mixed QCD×QED interactions on equal footing. Therefore, the scattering amplitude M has a generalized perturbative (loop) expansion in powers of two unrenormalized couplings: the QCD coupling g_S and the QED coupling g (g²/(4π)=α is the fine structure constant at the unrenormalized level). In the soft limit
+the amplitude M({q_ℓ} ,{pᵢ}) fulfils the factorization formula ([2.1](#S2.E1 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents")),
+and the soft current J(q₁,⋯,q_N) also has a loop expansion in powers of the two couplings g_S and g. In the following we only consider soft currents at the tree level
+with respect to both couplings and, therefore, the N parton current
+J(q₁,⋯,q_N) includes all possible contributions that are proportional to
+g_S^N-k gᵏ with 0≤k≤N. The pure QCD and pure QED cases are recovered by setting g=0 and g_S=0, respectively.
+
+We first recall the known expressions of the soft currents for single-photon and
+fermion-antifermion emission. The tree-level current Jᵧ(q₁) for emission
+of a single soft photon with momentum q₁ is
+
+
+$$
+{\mathbf{J}}_{\gamma}(q_{1})=g\,\mu^{\epsilon}\sum_{i}e_{i}\;\frac{p_{i}\varepsilon(q_{1})}{p_{i}q}\;\;,
+$$
+
+(5.1)
+
+
+where eᵢ is the electric charge (in units of the positron charge g) of the i-th
+hard parton in M({pᵢ}). The conservation of the electric charge in M({pᵢ})
+implies that Σᵢ eᵢ=0 (analogously to the colour conservation relation in
+Eq. ([2.4](#S2.E4 "In 2.1 Soft factorization of scattering amplitudes ‣ 2 Soft factorization and soft currents"))). Note that Jᵧ(q₁) is a c-number (more precisely, it is proportional to the unit matrix in colour space) since the photon carries no colour charge.
+The square of the current in Eq. ([5.1](#S5.E1 "In 5 QED and mixed QCD×QED interactions")) is
+
+
+$$
+\frac{\begin{array}{c}J\end{array}}{\,=\,}
+$$
+
+(5.2)
+
+
+where the momentum dependent functions Sᵢₖ(q₁) and wᵢₖ(q₁) are given in
+Eqs. ([3.5](#S3.E5 "In 3 Tree-level squared currents")) and ([3.9](#S3.E9 "In 3 Tree-level squared currents")).
+
+The tree-level current J_ff̅(q₂,q₃) for emission of a soft-ff̅ pair
+is [[45](#bib.bib45)]
+
+
+$$
+\begin{aligned}
+{\mathbf{J}}_{f{\bar{f}}}(q_{2},q_{3}) &amp; =\delta_{fq}\;{\mathbf{J}}(q_{2},q_{3})-\left(g\,\mu^{\epsilon}\right)^{2}\,e_{f}\;{\bf\Delta}_{f}\,\sum_{i}e_{i}\;\frac{p_{i}j(2,3)}{p_{i}q_{23}}\;,
+\end{aligned}
+$$
+
+(5.3)
+
+
+where q₂ and q₃ are the momenta of the soft fermion f and antifermion f̅, respectively. The first contribution in the right-hand side of Eq. ([5.3](#S5.E3 "In 5 QED and mixed QCD×QED interactions")) is the
+QCD current J(q₂,q₃) in Eq. ([2.8](#S2.E8 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))
+(the Kronecker delta symbol δ_fq specifies that the current is not vanishing only
+if f=q), and the second contribution is due to the photon mediated radiation of the
+ff̅ pair. The fermionic current j^ν(2,3) is given in Eq. ([2.9](#S2.E9 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")),
+and e_f is
+the electric charge of the soft
+fermion f.
+The factor Δ_f in the right-hand side of Eq. ([5.3](#S5.E3 "In 5 QED and mixed QCD×QED interactions"))
+is a colour operator that depends on the type
+of soft fermion f. If f=ℓ, we simply have Δ_f=1. If f=q,
+Δ_f is the projection operator onto the colour singlet
+state of the ff̅ pair, namely, by using the colour space notation of
+Sect. [2](#S2 "2 Soft factorization and soft currents") we have
+⟨α₂,α₃| Δ_f=δ_α₂ α₃, where
+α₂ and α₃ are the colour indices of the soft quark and antiquark, respectively.
+
+The square of the current J_ff̅(q₂,q₃) is [[45](#bib.bib45)]
+
+
+$$
+|{\mathbf{J}}_{f{\bar{f}}}(q_{2},q_{3})|^{2}=\delta_{fq}\;|{\mathbf{J}}(q_{2},q_{3})|^{2}-\left(g\,\mu^{\epsilon}\right)^{4}\,\left(\delta_{f\ell}+N_{c}\,\delta_{fq}\right)\,e_{f}^{2}\,\frac{1}{2}\sum_{i\neq k}e_{i}\,e_{k}\;w_{ik}(q_{2},q_{3})\;\;,
+$$
+
+(5.4)
+
+
+where |J(q₂,q₃)|² is the QCD squared current in Eq. ([3.10](#S3.E10 "In 3 Tree-level squared currents"))
+and the function wᵢₖ(q₂,q₃) is given in Eqs. ([3.7](#S3.E7 "In 3 Tree-level squared currents")) and ([3.11](#S3.E11 "In 3 Tree-level squared currents")).
+Similarly to its QCD part, the complete squared current |J_ff̅(q₂,q₃)|²
+is charge symmetric with respect to the exchange f↔f̅
+(i.e., it is symmetric under q₂ ↔ q₃).
+We note that the squared current result in Eq. ([5.4](#S5.E4 "In 5 QED and mixed QCD×QED interactions")) does not include a mixed
+QCD×QED term proportional to g_S² g², since such contribution vanishes.
+
+In the following we present our results for soft bff̅ radiation at the tree level.
+The boson b has momentum q₁ and the fermion f and antifermion f̅ have momenta
+q₂ and q₃, respectively. Similarly to the results in Sect. [2.2.1](#S2.SS2.SSS1 "2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"), we express
+the current J_bff̅ for soft bff̅ radiation in terms of an independent emission contribution and an irreducible correlation term Γ_bff̅.
+
+In the case of soft gff̅ radiation we obtain
+
+
+$$
+{\mathbf{J}}_{gf\bar{f}}(q_{1},q_{2},q_{3})=\bigl( {\mathbf{J}}(q_{1})\,\,{\mathbf{J}}_{f\bar{f}}(q_{2},q_{3})\bigr) _{sym}+\mathbf{\Gamma}_{gf\bar{f}}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(5.5)
+
+
+where J(q₁) is the QCD soft-gluon current in Eq. ([2.6](#S2.E6 "In 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents"))
+and J_ff̅(q₂,q₃) is the soft-ff̅ current in Eq. ([5.3](#S5.E3 "In 5 QED and mixed QCD×QED interactions")).
+Introducing the explicit dependence on the colour index a₁ of the soft gluon,
+the irreducible correlation Γ_gff̅ is
+
+
+$$
+\mathbf{\Gamma}_{gf\bar{f}}^{a_{1}}(q_{1},q_{2},q_{3})=\delta_{fq}\,\Bigl[ \mathbf{\Gamma}^{a_{1}}(q_{1},q_{2},q_{3})+g_{\mathrm{S}}\,g^{2}\mu^{3\epsilon}e_{f}\sum_{i}e_{i}\,{\mathbf{t}}^{a_{1}}\,\gamma^{\mathrm{(ab)}}_{i}(q_{1},q_{2},q_{3})\Bigr] \;\;,
+$$
+
+(5.6)
+
+
+where the term Γᵃ₁(q₁,q₂,q₃) in the right-hand side is the QCD irreducible correlation in Eq. ([2.12](#S2.E12 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")),
+and the function γ⁽ᵃᵇ⁾ᵢ(q₁,q₂,q₃) is given in Eq. ([2.14](#S2.E14 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")).
+We note that the correlation Γ_gff̅ is not vanishing only if f=q. The second term in the square bracket of Eq. ([5.6](#S5.E6 "In 5 QED and mixed QCD×QED interactions")) is the mixed QCD×QED correction to the QCD irreducible correlation for soft gqq̅ emission.
+We note that such QCD×QED correlation term is proportional to
+γ⁽ᵃᵇ⁾ᵢ(q₁,q₂,q₃) and, therefore, it has an abelian character.
+
+The tree-level current for soft γ ff̅ emission is
+
+
+$$
+{\mathbf{J}}_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})={{\mathbf{J}}_{\gamma}(q_{1})\,}{{\mathbf{J}}_{f\bar{f}}(q_{2},q_{3})}+\mathbf{\Gamma}_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(5.7)
+
+
+where Jᵧ(q₁) and J_ff̅(q₂,q₃) are the currents in
+Eqs. ([5.1](#S5.E1 "In 5 QED and mixed QCD×QED interactions")) and ([5.3](#S5.E3 "In 5 QED and mixed QCD×QED interactions")).
+We note that the independent emission contribution in Eq. ([5.7](#S5.E7 "In 5 QED and mixed QCD×QED interactions")) does not require
+colour symmetrization, since Jᵧ and J_ff̅ commute in colour space.
+The expression of the irreducible correlation component Γᵧ ff̅ is
+
+
+$$
+\mathbf{\Gamma}_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})=\mu^{3\epsilon}e_{f}\sum_{i}\left[\,\delta_{fq}\;g_{\mathrm{S}}^{2}\,g\;T_{i}^{c}{\mathbf{t}}^{c}+g^{3}\;e_{f}\,e_{i}\;\mathbf{\Delta}_{f}\right]\,\gamma^{\mathrm{(ab)}}_{i}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(5.8)
+
+
+where γ⁽ᵃᵇ⁾ᵢ(q₁,q₂,q₃) is given in Eq. ([2.14](#S2.E14 "In 2.2.1 The tree-level current for soft 𝑔⁢𝑞⁢𝑞̄ emission ‣ 2.2 Tree-level currents ‣ 2 Soft factorization and soft currents")).
+The term proportional to g³ in Eq. ([5.8](#S5.E8 "In 5 QED and mixed QCD×QED interactions")) is entirely due to QED
+(photon) interactions. We note that even in an abelian gauge theory, like QED, the current
+for soft γ ff̅ emission includes an irreducible correlation component, which is due to soft-photon radiation in cascade from soft charged fermions. In contrast, we recall that the current for emission of N soft photons factorizes in terms of N independent emission contributions, with no additional irreducible correlations. The term proportional to
+g_S² g in Eq. ([5.8](#S5.E8 "In 5 QED and mixed QCD×QED interactions")) is the irreducible correlation component that is due to mixed QCD×QED interactions. Also this correlation component is controlled by the abelian function γ⁽ᵃᵇ⁾ᵢ(q₁,q₂,q₃).
+
+The squared current for soft gff̅ emission is computed by using the expressions in Eqs. ([5.5](#S5.E5 "In 5 QED and mixed QCD×QED interactions")) and ([5.6](#S5.E6 "In 5 QED and mixed QCD×QED interactions")). We write the result as follows
+
+
+$$
+|{\mathbf{J}}_{gf\bar{f}}(q_{1},q_{2},q_{3})|^{2}=\bigl( \,|{\mathbf{J}}(q_{1})|^{2}\,\,|{\mathbf{J}}_{f\bar{f}}(q_{2},q_{3})|^{2}\bigr) _{sym}+W_{gf\bar{f}}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(5.9)
+
+
+where |J(q₁)|² is the QCD squared current in Eq. ([3.8](#S3.E8 "In 3 Tree-level squared currents"))
+and |J_ff̅(q₂,q₃)|² is the squared current in Eq. ([5.4](#S5.E4 "In 5 QED and mixed QCD×QED interactions")).
+The irreducible correlation contribution W_gff̅ is not vanishing only if the soft fermion is a quark (f=q), and we explicitly have
+
+
+$$
+\begin{aligned}
+W_{gf\bar{f}}(q_{1},q_{2},q_{3}) &amp; =\delta_{fq}\,\Bigl\lbrace W(q_{1},q_{2},q_{3})\Bigr.\\
+\Bigl. -\,g_{\mathrm{S}}^{4}\,g^{2}\,\mu^{6\epsilon}\,2\,T_{R}\,e_{f}\sum_{i,k,m}\mathbf{T}_{i}\cdot\mathbf{T}_{k}\;e_{m}\;\bigr[ \mathcal{S}_{ikm}(q_{1},q_{2},q_{3})+(k\leftrightarrow m)\bigl] \Bigr.\\
+\Bigl. -\,g_{\mathrm{S}}^{2}\,g^{4}\,\mu^{6\epsilon}C_{F}\,N_{c}\;e_{f}^{2}\sum_{i,k}e_{i}\,e_{k}\,\;\mathcal{S}_{ik}^{(F)}(q_{1},q_{2},q_{3})\Bigr\rbrace \;\;,
+\end{aligned}
+$$
+
+(5.10)
+
+
+where $W(q_{1},q_{2},q_{3})$ is the QCD term in Eq. ([3.24](#S3.E24 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")),
+and the momentum dependent functions Sᵢₖₘ(q₁,q₂,q₃) and
+Sᵢₖ⁽F)(q₁,q₂,q₃) are given in Eqs. ([3.19](#S3.E19 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")) and ([3.26](#S3.E26 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+The right-hand side of Eq. ([5](#S5.Ex1 "5 QED and mixed QCD×QED interactions")) includes two types of mixed QCD×QED contributions, which both have an abelian character. The contribution proportional to
+g_S⁴ g² is controlled by the function Sᵢₖₘ(q₁,q₂,q₃) and, therefore,
+it leads to charge asymmetry in the exchange of the soft quark and antiquark. In contrast,
+the contribution proportional to g_S² g⁴ is charge symmetric, since it depends on the
+function Sᵢₖ⁽F)(q₁,q₂,q₃).
+
+Using Eqs. ([5.7](#S5.E7 "In 5 QED and mixed QCD×QED interactions")) and ([5.8](#S5.E8 "In 5 QED and mixed QCD×QED interactions")) the squared current for soft γ ff̅
+emission is
+
+
+$$
+|{\mathbf{J}}_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})|^{2}={|{\mathbf{J}}_{\gamma}(q_{1})|^{2}\,}{|{\mathbf{J}}_{f\bar{f}}(q_{2},q_{3})|^{2}}+W_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})\;\;,
+$$
+
+(5.11)
+
+
+where |Jᵧ(q₁)|² is the soft-photon squared current in Eq. ([5.2](#S5.E2 "In 5 QED and mixed QCD×QED interactions"))
+and |J_ff̅(q₂,q₃)|² is given in Eq. ([5.4](#S5.E4 "In 5 QED and mixed QCD×QED interactions")).
+The irreducible correlation component Wᵧ ff̅ has the following expression:
+
+
+$$
+\begin{aligned}
+W_{\gamma f\bar{f}}(q_{1},q_{2},q_{3})= &amp; -\,g_{\mathrm{S}}^{4}\,g^{2}\,\mu^{6\epsilon}\,\delta_{fq}\,T_{R}\,e_{f}\\
+\times\Bigl[ \;\sum_{i,k}e_{f}\,\mathbf{T}_{i}\cdot\mathbf{T}_{k}\;\mathcal{S}_{ik}^{(F)}(q_{1},q_{2},q_{3})+\sum_{i,k,m}2\,e_{i}\,\mathbf{T}_{k}\cdot\mathbf{T}_{m}\;\mathcal{S}_{ikm}(q_{1},q_{2},q_{3})\Bigr]\\
+-\,\left(g\,\mu^{\epsilon}\right)^{6}\,\left(\delta_{f\ell}+N_{c}\,\delta_{fq}\right)\,e_{f}^{3}\\
+\times\Bigl[ \;\sum_{i,k}e_{f}\,e_{i}\,e_{k}\;\mathcal{S}_{ik}^{(F)}(q_{1},q_{2},q_{3})+\sum_{i,k,m}2\,e_{i}\,e_{k}\,e_{m}\;\mathcal{S}_{ikm}(q_{1},q_{2},q_{3})\Bigr] \;\;,
+\end{aligned}
+$$
+
+(5.12)
+
+
+where the charge symmetric function Sᵢₖ⁽F)(q₁,q₂,q₃) is given in Eq. ([3.26](#S3.E26 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+and the charge asymmetry function Sᵢₖₘ(q₁,q₂,q₃) is given in Eq. ([3.19](#S3.E19 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents")).
+The term proportional to g⁶ in Eq. ([5](#S5.Ex3 "5 QED and mixed QCD×QED interactions")) is entirely due to QED interactions.
+The term proportional to g_S⁴ g² is due to mixed QCD×QED interactions, and it is not vanishing only if the soft fermion is a quark. We note that both the QED and
+QCD×QED contributions to Wᵧ ff̅ involve charge symmetric and asymmetric effects. We also note that the contribution of O(g_S² g⁴)
+to |Jᵧ ff̅(q₁,q₂,q₃)|² vanishes.
+
+## 6 Summary
+
+We have considered the radiation of a soft gluon and a soft qq̅ pair
+in QCD hard scattering. The scattering amplitude for soft gqq̅ emission
+in a generic hard-scattering process is singular, and the singular behaviour is controlled
+in factorized form by a current J(q₁,q₂,q₃), which has a process-independent
+structure.
+
+We have evaluated the soft gqq̅ current J(q₁,q₂,q₃)
+at the tree level for a generic scattering amplitude with an arbitrary number and type
+of external hard partons (gluons and massless and massive quarks and antiquarks).
+The soft current acts in colour space, and it is written in terms of the colour charges and
+momenta of the external hard partons. We have expressed the current in terms of
+two contributions: the contribution of ‘independent’ (and colour symmetrized) emission
+of the soft gluon and the soft qq̅ pair, and an irreducible correlation contribution.
+The irreducible correlation component of the current includes strictly non-abelian terms
+(which are analogous to the non-abelian correlations for soft multi-gluon emission) and also
+terms with an abelian character (analogous correlations appear for soft
+photon-lepton-antilepton emission in QED).
+
+We have computed the tree-level squared current |J(q₁,q₂,q₃)|² of
+soft gqq̅ emission for squared amplitudes of generic multiparton hard-scattering
+processes. We have checked that our result for |J(q₁,q₂,q₃)|² numerically agrees
+with the result obtained in Ref. [[47](#bib.bib47)] in a fully independent way.
+The irreducible correlation component of |J(q₁,q₂,q₃)|² leads to two types
+of colour interactions between the hard partons: colour dipole interactions
+(which also appear in the independent emission component) and interactions of tripole type
+that are proportional to the fully-symmetric tensor dᵃᵇᶜ.
+These tripole interactions are the real-emission counterpart of the analogous tripole interactions for soft-qq̅ radiation at the one-loop level [[45](#bib.bib45)].
+The tripole correlation
+contributions to |J(q₁,q₂,q₃)|² are antisymmetric under the exchange
+q₂ ↔ q₃ of the momenta of the soft quark and antiquark and, therefore,
+they produce charge asymmetry effects in the soft limit of the squared amplitudes.
+We have explicitly considered the evaluation of |J(q₁,q₂,q₃)|² for processes with two and three hard partons, and we have discussed the corresponding charge symmetric
+and asymmetric contributions.
+
+We have finally generalized our QCD study of soft gqq̅ emission to the study
+of QED and mixed QCD×QED interactions in the context of soft gluon-fermion-antifermion and photon-fermion-antifermion radiation.
+In particular, we have noticed that soft photon-lepton-antilepton emission in QED received (abelian) irreducible correlation contributions due to soft-photon radiation in cascade
+from soft charged leptons. Both QED and mixed QCD×QED interactions lead to charge
+asymmetry effects in the exchange of the soft fermion and antifermion.
+
+## Acknowledgments
+
+![Uncaptioned image](assets/50_2210.09397/x1.png)
+
+This project has received funding from the European Union’s Horizon
+2020 research and innovation programme under grant agreement No
+824093.
+
+LC is supported by the Generalitat Valenciana (Spain) through the plan GenT program (CIDEGENT/2020/011) and his work is supported by the Spanish Government (Agencia Estatal de Investigación) and ERDF funds from European Commission (Grant no. PID2020-114473GB-I00 funded by MCIN/AEI/10.13039/501100011033).
+
+## Appendices
+
+## Appendix A Tripoles on two and three hard particles
+
+In this appendix we present the action of the d-type colour tripoles in Eq. ([3.17](#S3.E17 "In 3.1 The squared current for soft 𝑔⁢𝑞⁢𝑞̄ radiation ‣ 3 Tree-level squared currents"))
+onto colour
+singlet states of two or three QCD particles. The corresponding colour algebra was discussed in detais in Ref. [[45](#bib.bib45)]. In the following we limit ourselves to list
+the explicit results [[45](#bib.bib45)].
+
+As discussed in Sect. [4.1](#S4.SS1 "4.1 Soft 𝑔⁢𝑞⁢𝑞̄ emission from two hard partons ‣ 4 Processes with two and three hard partons"), there are two possible colour-singlet QCD states
+of two particles: |gg⟩ and |qq̅⟩. They are both eigenvectors of
+all tripole operators. In fact, we have
+
+
+$$
+\begin{aligned}
+\mathcal{T}^{(d)}_{ikm}|{gg}\rangle &amp; =0\;\;,\\
+\mathcal{T}^{(d)}_{ikm}|{q\bar{q}}\rangle &amp; =\frac{(-1)^{I_{\bar{q}}}}{2}d_{A}\,C_{F}|{q\bar{q}}\rangle\;\;,
+\end{aligned}
+$$
+
+
+where I_q̅ is the number of indices i,k,m corresponding to the antiquark.
+
+As pointed out in Sect. [4.2](#S4.SS2 "4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons"), we consider three colour-singlet
+states formed with three QCD particles: |gqq̅⟩,
+|(ggg)_f⟩ and |(ggg)_d⟩.
+The state |gqq̅⟩ is an eigenvector of all colour tripoles. The
+corresponding eigenvalues
+are summarized in the following table:
+
+
+| {i,k,m} | \|gqq̅⟩ |
+| --- | --- |
+| ggg | 0 |
+| ggq | C_A d_A/4 |
+| ggq̅ | -C_A d_A/4 |
+| gqq | -C_A d_A/4 |
+| gq̅q̅ | C_A d_A/4 |
+| gqq̅ | 0 |
+| qqq | C_F d_A/2 |
+| q̅q̅q̅ | -C_F d_A/2 |
+| qqq̅ | d_A(C_A-2C_F)/4 |
+| qq̅q̅ | -d_A(C_A-2C_F)/4 |
+
+
+and the remaining eigenvalues are obtained by exploiting their full symmetry under
+permutations of the indices i,k,m.
+In contrast, the colour tripoles swap the hard three-gluon states |(ggg)_f⟩ and |(ggg)_d⟩ in Eq. ([4.13](#S4.E13 "In 4.2 Soft 𝑔⁢𝑞⁢𝑞̄ emission from three hard partons ‣ 4 Processes with two and three hard partons")), and we can write
+
+
+$$
+\mathcal{T}^{(d)}_{ikm}|{(ggg)_{f}}\rangle=\lambda^{(f)}_{ikm}|{(ggg)_{d}}\rangle\;,\qquad\qquad{\mathcal{T}}^{(d)}_{ikm}|{(ggg)_{d}}\rangle=\lambda^{(d)}_{ikm}|{(ggg)_{f}}\rangle\;.
+$$
+
+(A.1)
+
+
+The values of the coefficients λ⁽f)ᵢₖₘ and λ⁽ᵈ⁾ᵢₖₘ for i≤k≤m are
+collected in the following table:
+
+
+| {i,k,m} | λ⁽f) | λ⁽ᵈ⁾ |
+| --- | --- | --- |
+| AAA | 0 | 0 |
+| BBB | 0 | 0 |
+| CCC | 0 | 0 |
+| AAB | -C_A²/4 | -C_A d_A/4 |
+| ABB | C_A²/4 | C_A d_A/4 |
+| AAC | C_A²/4 | C_A d_A/4 |
+| ACC | -C_A²/4 | -C_A d_A/4 |
+| BBC | -C_A²/4 | -C_A d_A/4 |
+| BCC | C_A²/4 | C_A d_A/4 |
+| ABC | 0 | 0 |
+
+
+and the remaininfg coefficients are obtained by using their full symmetry under
+permutations of the indices i,k,m.
+
+## References
+
+- [1]
+
+  G. Heinrich,
+  Phys. Rept. 922 (2021), 1-69
+  [arXiv:2009.00516 [hep-ph]].
+- [2]
+
+  N. Agarwal, L. Magnea, C. Signorile-Signorile and A. Tripathi,
+  [arXiv:2112.07099 [hep-ph]].
+- [3]
+
+  T. Becher, A. Broggio and A. Ferroglia,
+  Lect. Notes Phys.  896 (2015) 1
+  [arXiv:1410.1892 [hep-ph]].
+- [4]
+
+  G. Luisoni and S. Marzani,
+  J. Phys. G 42 (2015) no.10, 103101
+  [arXiv:1505.04084 [hep-ph]].
+- [5]
+
+  M. x. Luo, T. Z. Yang, H. X. Zhu and Y. J. Zhu,
+  Phys. Rev. Lett. 124 (2020) no.9, 092001
+  [arXiv:1912.05778 [hep-ph]].
+- [6]
+
+  M. A. Ebert, B. Mistlberger and G. Vita,
+  JHEP 09 (2020), 146
+  [arXiv:2006.05329 [hep-ph]].
+- [7]
+
+  M. x. Luo, T. Z. Yang, H. X. Zhu and Y. J. Zhu,
+  JHEP 06 (2021), 115
+  [arXiv:2012.03256 [hep-ph]].
+- [8]
+
+  M. A. Ebert, B. Mistlberger and G. Vita,
+  JHEP 07 (2021), 121
+  [arXiv:2012.07853 [hep-ph]].
+- [9]
+
+  S. Frixione, Z. Kunszt and A. Signer,
+  Nucl. Phys. B 467 (1996) 399
+  [hep-ph/9512328].
+- [10]
+
+  S. Catani and M. H. Seymour,
+  Nucl. Phys. B 485 (1997) 291
+  [Erratum: Nucl. Phys. B 510 (1998) 503]
+  [arXiv:hep-ph/9605323].
+- [11]
+
+  S. Frixione,
+  Nucl. Phys. B 507 (1997) 295
+  [hep-ph/9706545].
+- [12]
+
+  S. Catani, S. Dittmaier, M. H. Seymour and Z. Trocsanyi,
+  Nucl. Phys. B 627 (2002), 189-265
+  [arXiv:hep-ph/0201036 [hep-ph]].
+- [13]
+
+  J. M. Campbell and E. W. N. Glover,
+  Nucl. Phys. B 527 (1998) 264-288
+  [arXiv:hep-ph/9710255 [hep-ph]].
+- [14]
+
+  S. Catani and M. Grazzini,
+  Phys. Lett. B 446 (1999) 143-152
+  [arXiv:hep-ph/9810389 [hep-ph]].
+- [15]
+
+  Z. Bern, V. Del Duca and C. R. Schmidt,
+  Phys. Lett. B 445 (1998) 168-177
+  [arXiv:hep-ph/9810409 [hep-ph]].
+- [16]
+
+  D. A. Kosower and P. Uwer,
+  Nucl. Phys. B 563 (1999) 477-505
+  [arXiv:hep-ph/9903515 [hep-ph]].
+- [17]
+
+  Z. Bern, V. Del Duca, W. B. Kilgore and C. R. Schmidt,
+  Phys. Rev. D 60 (1999) 116001
+  [arXiv:hep-ph/9903516 [hep-ph]].
+- [18]
+
+  S. Catani and M. Grazzini,
+  Nucl. Phys. B 570 (2000) 287
+  [arXiv:hep-ph/9908523].
+- [19]
+
+  S. Catani and M. Grazzini,
+  Nucl. Phys. B 591 (2000) 435
+  [arXiv:hep-ph/0007142].
+- [20]
+
+  M. Czakon,
+  Nucl. Phys. B 849 (2011) 250-295
+  [arXiv:1101.0642 [hep-ph]].
+- [21]
+
+  I. Bierenbaum, M. Czakon and A. Mitov,
+  Nucl. Phys. B 856 (2012) 228
+  [arXiv:1107.4384 [hep-ph]].
+- [22]
+
+  M. L. Czakon and A. Mitov,
+  [arXiv:1804.02069 [hep-ph]].
+- [23]
+
+  S. Catani, D. de Florian and G. Rodrigo,
+  JHEP 07 (2012) 026
+  [arXiv:1112.4405 [hep-ph]].
+- [24]
+
+  G. F. R. Sborlini, D. de Florian and G. Rodrigo,
+  JHEP 01 (2014) 018
+  [arXiv:1310.6841 [hep-ph]].
+- [25]
+
+  J. R. Andersen, J. Bellm, J. Bendavid, N. Berger, D. Bhatia, B. Biedermann,
+  S. Bräuer, D. Britzger, A. G. Buckley and R. Camacho, et al.
+  [arXiv:1803.07977 [hep-ph]].
+- [26]
+
+  S. Amoroso, P. Azzurri, J. Bendavid, E. Bothmann, D. Britzger, H. Brooks,
+  A. Buckley, M. Calvetti, X. Chen and M. Chiesa, et al.
+  [arXiv:2003.01700 [hep-ph]].
+- [27]
+
+  W. J. Torres Bobadilla, G. F. R. Sborlini, P. Banerjee, S. Catani,
+  A. L. Cherchiglia, L. Cieri, P. K. Dhani, F. Driencourt-Mangin, T. Engel and
+  G. Ferrera, et al.
+  Eur. Phys. J. C 81 (2021) no.3, 250
+  [arXiv:2012.02567 [hep-ph]].
+- [28]
+
+  V. Del Duca, A. Frizzo and F. Maltoni,
+  Nucl. Phys. B 568 (2000) 211-262
+  [arXiv:hep-ph/9909464 [hep-ph]].
+- [29]
+
+  T. G. Birthwright, E. W. N. Glover, V. V. Khoze and P. Marquard,
+  JHEP 05 (2005) 013
+  [arXiv:hep-ph/0503063 [hep-ph]].
+- [30]
+
+  T. G. Birthwright, E. W. N. Glover, V. V. Khoze and P. Marquard,
+  JHEP 07 (2005) 068
+  [arXiv:hep-ph/0505219 [hep-ph]].
+- [31]
+
+  V. Del Duca, C. Duhr, R. Haindl, A. Lazopoulos and M. Michel,
+  JHEP 02 (2020) 189
+  [arXiv:1912.06425 [hep-ph]].
+- [32]
+
+  V. Del Duca, C. Duhr, R. Haindl, A. Lazopoulos and M. Michel,
+  JHEP 10 (2020) 093
+  [arXiv:2007.05345 [hep-ph]].
+- [33]
+
+  S. Catani, D. de Florian and G. Rodrigo,
+  Phys. Lett. B 586 (2004) 323-331
+  [arXiv:hep-ph/0312067 [hep-ph]].
+- [34]
+
+  G. F. R. Sborlini, D. de Florian and G. Rodrigo,
+  JHEP 10 (2014) 161
+  [arXiv:1408.4821 [hep-ph]].
+- [35]
+
+  G. F. R. Sborlini, D. de Florian and G. Rodrigo,
+  JHEP 03 (2015) 021
+  [arXiv:1409.6137 [hep-ph]].
+- [36]
+
+  S. Badger, F. Buciuni and T. Peraro,
+  JHEP 09 (2015) 188
+  [arXiv:1507.05070 [hep-ph]].
+- [37]
+
+  M. Czakon and S. Sapeta,
+  JHEP 07 (2022), 052
+  [arXiv:2204.11801 [hep-ph]].
+- [38]
+
+  Z. Bern, L. J. Dixon and D. A. Kosower,
+  JHEP 08 (2004) 012
+  [arXiv:hep-ph/0404293 [hep-ph]].
+- [39]
+
+  S. D. Badger and E. W. N. Glover,
+  JHEP 07 (2004) 040
+  [arXiv:hep-ph/0405236 [hep-ph]].
+- [40]
+
+  C. Duhr, T. Gehrmann and M. Jaquier,
+  JHEP 02 (2015) 077
+  [arXiv:1411.3587 [hep-ph]].
+- [41]
+
+  Y. Li and H. X. Zhu,
+  JHEP 11 (2013) 080
+  [arXiv:1309.4391 [hep-ph]].
+- [42]
+
+  C. Duhr and T. Gehrmann,
+  Phys. Lett. B 727 (2013) 452
+  [arXiv:1309.4393 [hep-ph]].
+- [43]
+
+  L. J. Dixon, E. Herrmann, K. Yan and H. X. Zhu,
+  JHEP 05 (2020) 135
+  [arXiv:1912.09370 [hep-ph]].
+- [44]
+
+  Y. J. Zhu,
+  [arXiv:2009.08919 [hep-ph]].
+- [45]
+
+  S. Catani and L. Cieri,
+  Eur. Phys. J. C 82 (2022) no.2, 97
+  [arXiv:2108.13309 [hep-ph]].
+- [46]
+
+  S. Catani, D. Colferai and A. Torrini,
+  JHEP 01 (2020) 118
+  [arXiv:1908.01616 [hep-ph]].
+- [47]
+
+  V. Del Duca, C. Duhr, R. Haindl and Z. Liu,
+  [arXiv:2206.01584 [hep-ph]].
+- [48]
+
+  I. Feige and M. D. Schwartz,
+  Phys. Rev. D 90 (2014) no.10, 105020
+  [arXiv:1403.6472 [hep-ph]].
+- [49]
+
+  A. Bassetto, M. Ciafaloni and G. Marchesini,
+  Phys. Rept.  100 (1983) 201.
+- [50]
+
+  W. Siegel,
+  Phys. Lett. B 84 (1979) 193.
+- [51]
+
+  Z. Bern and D. A. Kosower,
+  Nucl. Phys. B 379 (1992) 451.
+- [52]
+
+  J. J. van der Bij and E. W. N. Glover,
+  Nucl. Phys. B 313 (1989) 237.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,1327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>98_2510.02023</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications
+
+Ping Wang, , Zulin Wang, ,
+
+Yuanhan Ni, , Qu Luo, , Yuanfang Ma,
+
+Xiaosi Tian, , and Pei Xiao,
+This work was supported in part by the China Postdoctoral Science Foundation under Grant Number 2024M764088; and in part by the National Natural Science Foundation of China under Grant 61971025, 62331002. An earlier version of this paper was accepted in part at IEEE ICC 2025 [[1](https://arxiv.org/html/2510.02023v2#bib.bib1)]. (Corresponding author: Yuanhan Ni.)Ping Wang, Zulin Wang, Yuanhan Ni, Yuanfang Ma, and Xiaosi Tian are with the School of Electronic and Information Engineering, Beihang University, Beijing 100191, China (e-mail: wangping\_119@buaa.edu.cn; wzulin@buaa.edu.cn; yuanhanni@buaa.edu.cn; yuanfangma@buaa.edu.cn; xiaosi\_tian@buaa.edu.cn).
+Qu Luo and Pei Xiao are with the 5G &amp; 6G Innovation Centre, University of Surrey, U. K. (email: q.u.luo@surrey.ac.uk; p.xiao@surrey.ac.uk).
+
+###### Abstract
+
+Affine frequency division multiplexing (AFDM) has garnered significant attention due to its superior performance in high-mobility scenarios, coupled with multiple waveform parameters that provide greater degrees of freedom for system design. This paper introduces a novel secure affine frequency division multiplexing (SE-AFDM) system, which advances prior designs by dynamically varying an AFDM pre-chirp parameter to enhance physical-layer security.
+In the SE-AFDM system, the pre-chirp parameter is dynamically generated from a codebook controlled by a long-period pseudo-noise (LPPN) sequence.
+Instead of applying spreading in the data domain, our parameter-domain spreading approach provides additional security while maintaining reliability and high spectrum efficiency.
+We also propose a synchronization framework to solve the problem of reliably and rapidly synchronizing the time-varying parameter in fast time-varying channels.
+The theoretical derivations prove that unsynchronized eavesdroppers cannot eliminate the nonlinear impact of the time-varying parameter and further provide useful guidance for codebook design.
+Simulation results demonstrate the security advantages of the proposed SE-AFDM system in high-mobility scenarios, while our hardware prototype validates the effectiveness of the proposed synchronization framework.
+
+## I Introduction
+
+Sixth generation (6G) wireless communication networks are expected to support high mobility and wide area coverage scenarios, offering not only low latency of 0.1 ms, high reliability of up to 99.99999%, high spectrum efficiency tripled compared to 5G, and so on, but also enhanced security [[2](https://arxiv.org/html/2510.02023v2#bib.bib2)].
+With ubiquitous connectivity, extended coverage and increased terminals expose more sensitive information to eavesdropping risks in open wireless communication environments. Furthermore, low latency and high spectrum efficiency in hyper reliable and low-latency communications
+(HRLLC) constrain the application of security strategies with high latency and high complexity [[3](https://arxiv.org/html/2510.02023v2#bib.bib3)]. Therefore, the security of 6G has attracted extensive research.
+
+Encryption implemented at the network or application layer is a well-known strategy for wireless communication security, which has been widely used in the military, medicine, and other fields. However, key distribution remains a critical challenge, particularly in decentralized and heterogeneous networks [[4](https://arxiv.org/html/2510.02023v2#bib.bib4)]. Moreover, the high computational complexity of encryption and decryption may cause extra latency and limited throughput [[5](https://arxiv.org/html/2510.02023v2#bib.bib5)]. Thus, it is an open question for implementing encryption to meet the requirements of low latency and peak throughput in 6G, especially in networks with limited computational capabilities and constrained terminal sizes [[6](https://arxiv.org/html/2510.02023v2#bib.bib6)].
+
+Besides the network layer and application layer, the physical layer (PHY) can also provide wireless communication security, i.e., physical layer security (PLS) [[7](https://arxiv.org/html/2510.02023v2#bib.bib7)]. Owing to the lower complexity compared with encryption, PLS techniques have attracted considerable research attention, including PHY key generation [[8](https://arxiv.org/html/2510.02023v2#bib.bib8)], artificial noise (AN) [[9](https://arxiv.org/html/2510.02023v2#bib.bib9)], secure waveform design [[10](https://arxiv.org/html/2510.02023v2#bib.bib10)], etc. For example, the study in [[8](https://arxiv.org/html/2510.02023v2#bib.bib8)] demonstrated that PHY keys can be generated from legitimate channel state information (CSI), thereby avoiding key distribution through the use of channel reciprocity.
+However, when a strong correlation exists between the legitimate and the eavesdropping channels, security performance may be degraded [[11](https://arxiv.org/html/2510.02023v2#bib.bib11)]. AN is another CSI-based method to enhance communication security. In [[9](https://arxiv.org/html/2510.02023v2#bib.bib9)], based on the CSI of both the legitimate receiver and eavesdroppers, additional AN non-orthogonal to the legitimate channel was used to further improve the secrecy capacity of the communication system. Nonetheless, AN comes at the expense of precious transmission power [[12](https://arxiv.org/html/2510.02023v2#bib.bib12)].
+
+Among various PLS techniques, secure waveform design has drawn increasing attention since it can improve communication security without incurring extra overhead.
+A representative example is the Global Positioning System (GPS), where direct sequence spread spectrum (DSSS) is applied in the data domain with a year-scale long-period pseudo-noise (LPPN) sequence, thereby providing inherent communication security.
+The essence of GPS security is that eavesdroppers are unable to synchronize with the LPPN sequence used by the transmitter [[13](https://arxiv.org/html/2510.02023v2#bib.bib13)], while the legitimate receiver can achieve the synchronization.
+However, data-domain spread spectrum may result in a substantial reduction of spectrum efficiency.
+To address this limitation, a secure waveform based on orthogonal frequency division multiplexing (OFDM) has been proposed, benefiting from its inherent high spectral efficiency.
+In [[10](https://arxiv.org/html/2510.02023v2#bib.bib10)], it was revealed that wireless communication security can be enhanced by modifying the subcarrier spacing via an improved spectrum efficient frequency division multiplexing technique, thereby ensuring that eavesdroppers fail to recover the signal while legitimate receivers succeed.
+However, the bit error rate (BER) performance of the OFDM-based waveform deteriorates due to the intercarrier interference (ICI) induced by fast-varying channels under high-mobility scenarios [[14](https://arxiv.org/html/2510.02023v2#bib.bib14)].
+
+To achieve both reliability and security in high-mobility scenarios, various orthogonal time frequency space (OTFS)-based secure waveforms have been investigated [[15](https://arxiv.org/html/2510.02023v2#bib.bib15), [16](https://arxiv.org/html/2510.02023v2#bib.bib16)], taking advantage of the ability of OTFS to achieve full diversity in fast time-varying channels [[17](https://arxiv.org/html/2510.02023v2#bib.bib17)].
+Specifically, by spreading the information symbols in either the delay or Doppler domain, a secure OTFS-based waveform, namely DS-OTFS, was developed to achieve PLS at the cost of reduced spectrum efficiency [[15](https://arxiv.org/html/2510.02023v2#bib.bib15)].
+Moreover, a rotated orthogonal time frequency space (R-OTFS) waveform was proposed to enhance security by rotating information symbols based on the legitimate channel, thereby reducing the signal-to-interference-plus-noise ratio (SINR) for the eavesdropper [[16](https://arxiv.org/html/2510.02023v2#bib.bib16)].
+However, for R-OTFS, once a strong correlation exists between the legitimate and the eavesdropping channels, the security may be compromised.
+Furthermore, due to the excessive pilot overhead caused by the two-dimensional (2D) structure of OTFS, OTFS-based secure waveforms improve communication security with a loss of spectrum efficiency.
+
+Recently, affine frequency division multiplexing (AFDM) with one-dimensional (1D) pilots has emerged as a promising solution for high-mobility communications, owing to its reliability, efficiency, and greater design flexibility [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)].
+By adjusting two pre-chirp parameters, i.e., c₁ and c₂, AFDM can be fully compatible with OFDM, which makes AFDM regarded as an attractive candidate for 6G [[19](https://arxiv.org/html/2510.02023v2#bib.bib19)]. AFDM-based research has investigated improving the reliability and spectrum efficiency of communications by tuning c₁, such as channel estimation [[20](https://arxiv.org/html/2510.02023v2#bib.bib20)], equalization [[21](https://arxiv.org/html/2510.02023v2#bib.bib21)], sparse code multiple access [[22](https://arxiv.org/html/2510.02023v2#bib.bib22)], multiple-input multiple-output system [[23](https://arxiv.org/html/2510.02023v2#bib.bib23)], integrated sensing and communications [[24](https://arxiv.org/html/2510.02023v2#bib.bib24)], etc. Meanwhile, several studies have investigated adjusting parameter c₂ to reduce PAPR [[14](https://arxiv.org/html/2510.02023v2#bib.bib14)] and to enable index modulation [[25](https://arxiv.org/html/2510.02023v2#bib.bib25), [26](https://arxiv.org/html/2510.02023v2#bib.bib26), [27](https://arxiv.org/html/2510.02023v2#bib.bib27)].
+
+Since adjusting the pre-chirp parameter c₂ to enhance security is an inherent advantage of AFDM,
+in parallel with our earlier conference version [[1](https://arxiv.org/html/2510.02023v2#bib.bib1)], a few studies have begun to focus on enhancing communication security by tuning the AFDM parameter c₂ [[28](https://arxiv.org/html/2510.02023v2#bib.bib28), [29](https://arxiv.org/html/2510.02023v2#bib.bib29), [30](https://arxiv.org/html/2510.02023v2#bib.bib30)].
+In [[28](https://arxiv.org/html/2510.02023v2#bib.bib28)] and [[29](https://arxiv.org/html/2510.02023v2#bib.bib29)], it was shown that communication security can be enhanced by sharing a fixed permutation of c₂ values across subcarriers between the transmitter and the legitimate receiver, under the assumption that the eavesdropper is unaware of the permutation. However, the static parameter set poses a potential risk of inference by eavesdroppers.
+In [[30](https://arxiv.org/html/2510.02023v2#bib.bib30)], channel reciprocity was exploited to enhance communication security by generating dynamic c₂ values from the time-domain channel matrix. In contrast to [[28](https://arxiv.org/html/2510.02023v2#bib.bib28)], c₂ in [[30](https://arxiv.org/html/2510.02023v2#bib.bib30)] is dynamically varied across different subcarriers of different AFDM symbols. Nevertheless, the security performance in [[30](https://arxiv.org/html/2510.02023v2#bib.bib30)] may be degraded when the legitimate and eavesdropping channels are highly correlated [[11](https://arxiv.org/html/2510.02023v2#bib.bib11)]. Meanwhile,
+the channel reciprocity may not hold under the frequency-division duplex (FDD) scheme, thereby making CSI feedback particularly challenging in fast time-varying channels.
+Although initial attempts have been made to modify c₂ for enhancing security, the dynamic adjustment mechanism and the corresponding synchronization method of c₂ in fast time-varying channels remain largely open problems.
+
+To this end, this paper presents a secure affine frequency division multiplexing (SE-AFDM) system that varies and synchronizes the parameter c₂ using an LPPN sequence to ensure reliability, security, and high spectrum efficiency.
+The time-varying c₂ is generated from a codebook controlled by the LPPN sequence,
+which allows legitimate receivers to synchronize c₂ with low complexity, while preventing eavesdroppers from achieving synchronization.
+The impacts of dynamic c₂ on both the legitimate receivers and the eavesdroppers are analyzed, providing valuable insights for codebook design. To synchronize dynamic c₂ at the legitimate receivers, a synchronization framework is proposed, which includes a frame structure and a synchronization strategy.
+Moreover, the proposed framework is verified through over-the-air propagation experiments using a software-defined radio (SDR) platform.
+Simulation and experimental results confirm the security of the SE-AFDM system and validate the effectiveness of the proposed synchronization framework.
+For clarity, we summarize our contributions as follows:
+
+- We propose an SE-AFDM wireless communication system by introducing an LPPN sequence to dynamically generate the parameter c₂. In the SE-AFDM system, only a few fixed configuration parameters of the LPPN sequence generator remain confidential, whereas the codebook of c₂ and the state parameters of the LPPN sequence generator are public for both legitimate receivers and eavesdroppers.
+  Unlike applying DSSS in the data domain, the control of parameter c₂ via an LPPN sequence can be regarded as a parameter-domain spreading, which ensures high reliability and security while maintaining spectral efficiency.
+- We derive the impact of time-varying c₂ on the security performance.
+  We prove that the time-varying c₂ can be eliminated at the legitimate receiver with synchronized c₂. However, eavesdroppers cannot separate the time-varying c₂ from the random information symbols without synchronization of the dynamic c₂, thereby enhancing communication security. Moreover, we reveal that the SINR at the eavesdropper is a function of the variation range and the number of candidate values of c₂, thereby providing useful guidelines for designing the codebook.
+- We design a synchronization framework with low complexity for dynamic c₂ at legitimate receivers. In such a framework, a frame structure is designed to facilitate c₂ synchronization while simultaneously ensuring the secure transmission of valuable information. Based on this, a corresponding synchronization strategy is proposed, where the legitimate receiver achieves c₂ synchronization by synchronizing the LPPN sequence. Experimental results verify the effectiveness of our proposed synchronization framework.
+
+The rest of this paper is organized as follows. Section [II](https://arxiv.org/html/2510.02023v2#S2 "II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") briefly introduces the AFDM communication model and the generation principle of the LPPN sequence. In Section [III](https://arxiv.org/html/2510.02023v2#S3 "III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), we present an SE-AFDM system. The security of the SE-AFDM system is theoretically analyzed in Section [IV](https://arxiv.org/html/2510.02023v2#S4 "IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). Section [V](https://arxiv.org/html/2510.02023v2#S5 "V Synchronization Framework of SE-AFDM ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") proposes a synchronization framework for the SE-AFDM system.
+Simulation and experimental results verify the security of the proposed SE-AFDM system and the effectiveness of the proposed synchronization framework in Section [VI](https://arxiv.org/html/2510.02023v2#S6 "VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+Finally, Section [VII](https://arxiv.org/html/2510.02023v2#S7 "VII Conclusion ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") concludes this paper.
+
+Notation: Throughout the paper, X, x, and x denote a matrix, vector, and scalar, respectively. I_N denotes an N× N identity matrix.
+$\left\lfloor\cdot\right\rfloor$, ⟨·⟩_N, |·|, ⊙, ⊕, (·)∗, (·)ᵀ and (·)^H are the floor function, the modulo N operator, cardinality operator, the Hadamard product, the modulo-2 addition operator, the conjugate operation, the transpose, and the Hermitian transpose, respectively. 𝔼(·) is the expectation operator.
+diag(x) forms a diagonal matrix with the elements of x on the main diagonal. The operator $\Re$ is used to extract the real part of a complex number. gcd(a,b) is the greatest common divisor of a and b. M_R-QAM(·)denotes theR-QAM mapping function. vec(·) denotes the vectorization operator.
+
+## II Preliminaries
+
+### II-A AFDM Communication Model
+
+Firstly, the AFDM model proposed in [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)] is briefly reviewed. Let x denote an N×1 vector of quadrature amplitude modulation (QAM) symbols. By performing the N-point inverse discrete affine Fourier transform (IDAFT), x is mapped from the discrete affine Fourier transform (DAFT) domain to the time domain, i.e., [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]
+
+
+$$
+{s}\left[{n}\right]=\frac{1}{{\sqrt{N}}}\sum\limits_{m=0}^{N-1}{{x}\left[{m}\right]}{e^{j2\pi\left({{c_{1}}{n^{2}}+\frac{mn}{N}+{c_{2}}{m^{2}}}\right)}},
+$$
+
+(1)
+
+
+where c₁ and c₂ are two DAFT chirp parameters, and n=0,…,N-1. After adding a chirp-periodic prefix (CPP) of length N_cp, ([1](https://arxiv.org/html/2510.02023v2#S2.E1 "In II-A AFDM Communication Model ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) is rewritten as [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]
+
+
+$$
+{s}\left[{n}\right]{=}{s}\left[{n{+}N}\right]{e^{-i2\pi{c_{1}}\left({{N^{2}}+2Nn}\right)}},n=-{N_{\mathrm{cp}}},\ldots,-1.
+$$
+
+(2)
+
+
+Then, the AFDM signal is transmitted over a communication channel with P paths, in which the gain coefficient, time delay and Doppler shift of the i-th path are denoted by hᵢ, τᵢ, f_[d,i], respectively. The received signal in the time domain is given by
+[[31](https://arxiv.org/html/2510.02023v2#bib.bib31), Eq. (6)]
+
+
+$$
+{r}\left[n\right]=\sum\limits_{i=1}^{P}{{{\tilde{h}}_{i}}}{s}\left[{n-{l_{i}}}\right]{e^{j2\pi{f_{i}}n}}+{{w}}_{t}\left[n\right],
+$$
+
+(3)
+
+
+where wₜ ∼ CN(0,σ_c² I) is an additive white Gaussian noise (AWGN) vector, h̃ᵢ=hᵢe^-j2πf_[d,i]τᵢ, lᵢ=τᵢ/tₛ, fᵢ=f_[d,i]tₛ with t_s being the sampling interval, and n ∈ [-N_cp,N-1].
+
+After discarding CPP and performing N-point DAFT, the resulting signal in the DAFT domain can be written as [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]
+
+
+$$
+\mathbf{y}={\mathbf{H}_{\mathrm{eff}}}\mathbf{x}+\mathbf{{w}}_{a}=\sum\limits_{i=1}^{P}{{\tilde{h}_{i}}{\mathbf{H}_{i,\mathrm{A}}}\mathbf{x}}+\mathbf{{w}}_{a},
+$$
+
+(4)
+
+
+where Hₑff=AH_[c,t]A^H denotes the effective channel matrix and H_[c,t] denotes the time-domain channel matrix, i.e., ${\mathbf{H}_{c,t}}=\sum\limits_{i=1}^{P}{{\tilde{h}_{i}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f_{i}}}}{\mathbf{\Pi}^{\left({l_{i}}\right)}}}$, Π denotes the forward cyclic-shift matrix, Δ_fᵢ=diag(e^i2πfᵢn,n=0,…,N-1), H_i,A=AΓ_cppᵢΔ_fᵢΠ^(lᵢ)A^H, A=Λ_c₂FΛ_c₁, wₐ=Awₜ, F is the discrete Fourier transform (DFT) matrix, Λ_cᵢ=diag(e^-j2π cᵢn²,n=0,…,N-1,i=1,2), and Γ_cppᵢ is a diagonal matrix, which is defined as
+
+
+$$
+{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}=\mathrm{diag}\left({\left\lbrace {\begin{array}{llllllllllllllllllll}{{e^{-i2\pi{c_{1}}\left({{N^{2}}-2N\left({{l_{i}}-n}\right)}\right)}}},&amp;{n\lt {l_{i}}},\\
+1,&amp;{n\geq{l_{i}}}.\end{array}}\right.}\right),
+$$
+
+(7)
+
+
+and H_i,A [p,q] is given by [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]
+
+
+$$
+{{H}_{i,\mathrm{A}}}\left[{p,q}\right]=\frac{1}{N}{e^{j\frac{{2\pi}}{N}\left({N{c_{1}}l_{i}^{2}-ql_{i}+N{c_{2}}\left({{q^{2}}-{p^{2}}}\right)}\right)}}\mathcal{F}_{i}\left[{p,q}\right],
+$$
+
+(8)
+
+
+where ${\mathcal{F}_{i}}\left[{p,q}\right]{=}\frac{{{e^{-j2\pi\left({p-q-{\nu_{i}}+2N{c_{1}}{l_{i}}}\right)}}-1}}{{{e^{-j\frac{{2\pi}}{N}\left({p-q-{\nu_{i}}+2N{c_{1}}{l_{i}}}\right)}}-1}}$ with νᵢ=Nfᵢ=(f_[d,i])/(Δ f)=αᵢ+aᵢ∈[-νₘₐₓ,νₘₐₓ] denotes the Doppler shift normalized by the subcarrier spacing Δ f, p=0,… N-1, q=0,… N-1, αᵢ∈[-αₘₐₓ,αₘₐₓ] and aᵢ∈(-1/2,1/2] correspond to the integral and fractional part of νᵢ, respectively.
+
+### II-B Generation Principle of LPPN Sequence
+
+Following the generation mechanism of the GPS P-code [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)], we next review the LPPN sequence generation method based on the precession and modulo-2 addition of short-cycled sequences.
+The sequence nomenclature in this section follows the specifications outlined in [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)].
+As shown in Fig. [1](https://arxiv.org/html/2510.02023v2#S2.F1 "Figure 1 ‣ II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), the LPPN sequence L is generated from sequences X1 and X2 via precession and modulo-2 addition. The sequence X1 is calculated using short sequences X1A and X1B, whereas X2 is obtained from short sequences X2A and X2B.
+
+![Figure 1](assets/98_2510.02023/x1.png)
+
+
+Figure 1: The mechanism of LPPN sequence generator [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)].
+
+The short sequences X1A, X1B, X2A, and X2B are generated by four S-stage shift registers, respectively.
+The polynomial coefficient vector of the shift register of β sequence, where β∈{X1A,X1B,X2A,X2B}, is represented by eᵦ=[e_β,1,…,e_[β,S]]ᵀ ∈{0,1} ^S× 1.
+Accordingly, the state vector of the shift register of β sequence at the k-th time step is denoted as sᵏᵦ=[sᵏ_β,1,…,sᵏ_β,S]ᵀ ∈{0,1} ^S× 1.
+All four registers perform feedback computation and state shifting. Taking one cycle of the shift register of the X1A sequence as an example, the output at the k-th time step is given by the register state at the S-th stage, denoted as X1A[k]=sᵏ_X1A,S. At time step k+1, the new state value of the first-stage register is computed by [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)]
+
+
+$$
+s^{k+1}_{{\mathrm{X}1A},1}=\left\langle\sum\limits_{i=1}^{S}e_{{\mathrm{X}1A},i}\cdot s^{k}_{{\mathrm{X}1A},i}\right\rangle_{2}.
+$$
+
+(9)
+
+
+Then, the register states are shifted by sᵏ⁺¹_X1A,i+1=sᵏ_X1A,i for i=1,…,S-1, resulting in the new state vector sᵏ⁺¹_X1A=[sᵏ⁺¹_X1A,1,…,sᵏ⁺¹_X1A,S]ᵀ. The chip of the X1A sequence at time step k+1 is represented as
+
+
+$$
+\mathrm{X}1\mathrm{A}[k+1]=s^{k+1}_{{\mathrm{X}1A},S}.
+$$
+
+(10)
+
+
+To achieve the precession between X1A and X1B sequences as well as between the X2A and X2B sequences, the cycles of the X1A, X1B, X2A and X2B sequences are typically shortened and denoted as T_X1A, T_X1B, T_X2A and T_X2B.
+The corresponding cycle counts are denoted by nᵦ ∈{0,…,θ_β} with β∈{X1A,X1B,X2A,X2B}.
+Typically, T_X1A=T_X2A&lt;T_X1B=T_X2B, gcd(T_X1A,T_X1B)= gcd(T_X2A,T_X2B)=1, θ_X1A=θ_X2A≤T_X2B, ${\theta_{\mathrm{X1B}}}=\left\lfloor{\frac{{{T_{\mathrm{X1A}}}{\theta_{\mathrm{X1A}}}}}{{{T_{\mathrm{X1B}}}}}}\right\rfloor,$ and ${\theta_{\mathrm{X2B}}}=\left\lfloor{\frac{{{T_{\mathrm{X2A}}}{\theta_{\mathrm{X2A}}}}}{{{T_{\mathrm{X2B}}}}}}\right\rfloor$ [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)].
+
+
+$$
+\begin{aligned}
+{\mathrm{X}1}[k] &amp; ={\mathrm{X}1A}[k-T_{\mathrm{X}1}n_{\mathrm{X}1}-T_{\mathrm{X}1A}n_{\mathrm{X}1A}]\oplus{\mathrm{X}1B}[k-T_{\mathrm{X}1}n_{\mathrm{X}1}-T_{\mathrm{X}1B}n_{\mathrm{X}1B}],\mathrm{C}.1,\quad {\mathrm{X}1A}[k-T_{\mathrm{X}1}n_{\mathrm{X}1}-T_{\mathrm{X}1A}n_{\mathrm{X}1A}]\oplus{\mathrm{X}1B}[T_{\mathrm{X}1B}],\mathrm{C}.2.\\
+{\mathrm{X}2}[k] &amp; ={\mathrm{X}2A}[k-T_{\mathrm{X}2}n_{\mathrm{X}2}-T_{\mathrm{X}2A}n_{\mathrm{X}2A}]\oplus{\mathrm{X}2B}[k-T_{\mathrm{X}2}n_{\mathrm{X}2}-T_{\mathrm{X}2B}n_{\mathrm{X}2B}],\mathrm{C}.3,\quad {\mathrm{X}2A}[k-T_{\mathrm{X}2}n_{\mathrm{X}2}-T_{\mathrm{X}2A}n_{\mathrm{X}2A}]\oplus{\mathrm{X}2B}[T_{\mathrm{X}2B}],\mathrm{C}.4,\quad {\mathrm{X}2A}[T_{\mathrm{X}2A}]\oplus{\mathrm{X}2B}[T_{\mathrm{X}2B}],\mathrm{C}.5.
+\end{aligned}
+$$
+
+(11) (12)
+
+
+Through the precession and modulo-2 addition between the X1A and X1B sequences, the X1 sequence is generated by ([11](https://arxiv.org/html/2510.02023v2#S2.E11 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), which is shown at the top of this page. In ([11](https://arxiv.org/html/2510.02023v2#S2.E11 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), C.1 and C.2 are respectively given by
+
+
+$$
+\begin{aligned}
+\mathrm{C}.1:k\leq{T_{\mathrm{X1}}}{n_{\mathrm{X1}}}+{T_{\mathrm{X1B}}}{\theta_{\mathrm{X1B}}},\\
+\mathrm{C}.2:{T_{\mathrm{X1}}}{n_{\mathrm{X1}}}+{T_{\mathrm{X1B}}}{\theta_{\mathrm{X1B}}}\lt k\leq{T_{\mathrm{X1}}}{n_{\mathrm{X1}}}+{T_{\mathrm{X1}}},
+\end{aligned}
+$$
+
+(13a) (13b)
+
+
+where k∈{0,…,T_L-1} is the chip index, n_X1∈{0,…,θ_X1} is the count of the X1 sequence cycles, T_X1=T_X1Aθ_X1A denotes the cycle of the X1 sequence, and T_L=T_X1θ_X1 represents the cycle of the LPPN sequence. After each generation of X1 sequence, the shift registers of the X1A and X1B sequences are reinitialized. When n_X1 reaches θ_X1, a full cycle of the LPPN sequence is completed and all counters and registers are reset.
+Notably, as illustrated in ([11](https://arxiv.org/html/2510.02023v2#S2.E11 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) and ([13b](https://arxiv.org/html/2510.02023v2#S2.E13.2 "In 13 ‣ II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), once the shift register of the X1B sequence completes its θ_X1B-th cycle within each X1 sequence period, it remains in its final state until the start of the next X1 sequence cycle. To avoid periodic repetition in the X1 sequence, it is generally required that θ_X1A-(T_X1)/(T_X1B)≤T_X1B-T_X1A [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)].
+
+Similarly, as given in ([12](https://arxiv.org/html/2510.02023v2#S2.E12 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), X2 sequence is generated by the modulo-2 addition of the X2A and X2B sequences, where
+
+
+$$
+\begin{aligned}
+\mathrm{C}.3:k\leq{T_{\mathrm{X2}}}{n_{\mathrm{X2}}}+{T_{\mathrm{X2B}}}{\theta_{\mathrm{X2B}}},\\
+\mathrm{C}.4:{T_{\mathrm{X2}}}{n_{\mathrm{X2}}}+{T_{\mathrm{X2B}}}{\theta_{\mathrm{X2B}}}\lt k\leq{T_{\mathrm{X2}}}{n_{\mathrm{X2}}}+{T_{\mathrm{X2A}}}{\theta_{\mathrm{X2A}}},\\
+\mathrm{C}.5:{T_{\mathrm{X2}}}{n_{\mathrm{X2}}}+{T_{\mathrm{X2A}}}{\theta_{\mathrm{X2A}}}\lt k\leq{T_{\mathrm{X2}}}{n_{\mathrm{X2}}}+{T_{\mathrm{X2}}},
+\end{aligned}
+$$
+
+(14a) (14b) (14c)
+
+
+where T_X2=T_X2Aθ_X2A+d denotes the cycle of the X2 sequence, n_X2∈{0,…,θ_X2} is the count of the X2 sequence cycles, and ${\theta_{\mathrm{X2}}}=\left\lfloor{\frac{{{T_{\mathrm{X1}}}{\theta_{\mathrm{X1}}}}}{{{T_{\mathrm{X2}}}}}}\right\rfloor.$ When k satisfies ([14a](https://arxiv.org/html/2510.02023v2#S2.E14.1 "In 14 ‣ II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), X2 sequence is generated by the modulo-2 addition of the X2A and X2B sequences during precession.
+Once k meets ([14b](https://arxiv.org/html/2510.02023v2#S2.E14.2 "In 14 ‣ II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), the shift register of the X2B sequence holds its final state. In addition, to introduce the precession between the X1 and X2 sequences, the reset of the shift registers of the X2A and X2B sequences is delayed by d chips, as shown in ([14c](https://arxiv.org/html/2510.02023v2#S2.E14.3 "In 14 ‣ II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")). Typically, gcd(T_X1,T_X2)=1 [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)]. To ensure a long cycle of the final sequence, θ_X1=T_X2 and θ_X2=T_X1.
+
+By performing modulo-2 addition between the X1 and X2 sequences, the k-th chip of the LPPN sequence is given by
+
+
+$$
+\mathrm{L}[k]=\mathrm{X}1\left[k\right]\oplus\mathrm{X}2\left[k\right],k=0,\ldots,{T_{\mathrm{L}}-1}.
+$$
+
+(15)
+
+
+The parameters of the LPPN sequence generator can be categorized into configuration parameters and state parameters. The configuration parameters include e_X1A, e_X1B, e_X2A, e_X2B, T_X1A, T_X1B, T_X2A, T_X2B, θ_X1A, θ_X2A, θ_X1, and d, while the state parameters include the counter values n_X1A, n_X1B, n_X2A, n_X2B, n_X1, n_X2 and the current register states sᵏ_X1A, sᵏ_X1B, sᵏ_X2A, sᵏ_X2B. From ([9](https://arxiv.org/html/2510.02023v2#S2.E9 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"))-([15](https://arxiv.org/html/2510.02023v2#S2.E15 "In II-B Generation Principle of LPPN Sequence ‣ II Preliminaries ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), it can be observed that eavesdroppers cannot reconstruct the LPPN sequence without knowledge of the configuration parameters, even if the state parameters are revealed, which motivates us to propose the SE-AFDM system based on the LPPN sequence.
+
+## III Secure Affine Frequency Division Multiplexing
+
+In this section, we introduce an SE-AFDM system in which c₂ is dynamically tuned based on codebook indices driven by the LPPN sequence. Then, we derive the input-output relationship of SE-AFDM at the legitimate receiver. Based on theoretical analysis, we show that the impact of the time-varying parameter c₂ can be compensated using the derived effective channel matrix for the legitimate user without performance degradation compared with the existing AFDM system.
+
+### III-A Proposed SE-AFDM System
+
+In this paper, we use Alice, Bob and Eve to denote the transmitter, the legitimate receiver, and the eavesdropper, respectively.
+
+#### III-A1 Modulation with dynamic c₂ at Alice
+
+![Figure 2](assets/98_2510.02023/x2.png)
+
+
+Figure 2: Block diagram of SE-AFDM communication system.
+
+The corresponding block diagram of the proposed SE-AFDM system is shown in Fig. [2](https://arxiv.org/html/2510.02023v2#S3.F2 "Figure 2 ‣ III-A1 Modulation with dynamic 𝑐₂ at Alice ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+Firstly, the information symbol vector x is multiplied by a dynamic security-aware matrix Λ^H_c₂,A=diag(e^j2πc^A_[2,μ] [m]m²,m=0,…,N-1), where c^A_[2,μ] is an N× 1 parameter vector at Alice, and c^A_[2,μ] [m] denotes the parameter c₂ corresponding to the m-th subcarrier of the μ-th AFDM symbol. As shown in Fig. [3](https://arxiv.org/html/2510.02023v2#S3.F3 "Figure 3 ‣ III-A1 Modulation with dynamic 𝑐₂ at Alice ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), c^A_[2,μ] [m] is generated from a codebook C₂ under the control of the LPPN sequence.
+The codebook C₂ is pre-designed by uniformly discretizing c₂ over [-c₂,ₘₐₓ, c₂,ₘₐₓ], where c₂,ₘₐₓ is the maximum value of c₂. Then, we have the codebook
+
+
+$$
+\mathcal{C}_{2}=\left\lbrace {{A_{0}},{A_{1}},\cdots,{A_{M-1}}}\right\rbrace ,
+$$
+
+(16)
+
+
+where M denotes the number of c₂ candidates, i.e., M=|C₂|. In this paper, the k-th element Aₖ of the codebook is obtained by
+
+
+$$
+A_{k}={\left\lbrace \begin{array}{ll}-c_{2,\max},&amp;M=1,\\
+-c_{2,\max}+k{\Delta_{\mathrm{A}}},&amp;M\geq 2,\end{array}\right.}
+$$
+
+(17)
+
+
+where k=0,…,M-1, and Δ_A=(2c₂,ₘₐₓ)/(M-1) denotes the codebook interval. By sequentially truncating the LPPN sequence L every log₂M elements, the φ-th truncated LPPN sequence can be written as
+
+
+$$
+{\mathrm{L}_{\varphi}=\left\lbrace \mathrm{L}[{\varphi-\log_{2}M+1}],\ldots,\mathrm{L}[\varphi]\right\rbrace ,}
+$$
+
+(18)
+
+
+where φ=μ N+m∈{0,…,T_L-1}, L[i]=1 for i∈{-(log₂M)+1,…,-1}, and log₂M is the length of the truncated LPPN sequence. To generate the index of c^A_[2,μ] [m], we convert the binary sequence Lᵩ to a decimal number, which is given by
+
+
+$$
+k=\sum\limits_{z=0}^{{{\log}_{2}}M-1}{\mathrm{L}_{\varphi}[z]}{2^{{{\log}_{2}}M-1-z}}.
+$$
+
+(19)
+
+
+With the index k obtained from ([19](https://arxiv.org/html/2510.02023v2#S3.E19 "In III-A1 Modulation with dynamic 𝑐₂ at Alice ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), c^A_[2,μ] [m] is selected as
+
+
+$$
+{{c}}_{2,\mu}^{\mathrm{A}}[m]={A_{k}},
+$$
+
+(20)
+
+
+As the LPPN sequence is generated continuously, different c₂ values are dynamically produced. The codebook C₂ is available to Alice, Bob, and even Eve. The mapping between the LPPN sequence and the dynamic c₂ indicates that synchronizing c₂ between Alice and Bob essentially reduces to synchronizing their LPPN sequences.
+
+![Figure 3](assets/98_2510.02023/x3.png)
+
+
+Figure 3: The generation procedure of dynamic c₂ based on the LPPN sequence and the codebook.
+
+Then, the subsequent operations are the same as the existing AFDM modulation process, i.e., performing IDFT, multiplying by the matrix Λ^H_c₁, and adding a CPP. The resulting SE-AFDM waveform at Alice in the time domain can be written as
+
+
+$$
+{s}_{\mathrm{A}}\left[n\right]=\frac{1}{\sqrt{N}}\sum\limits_{m=0}^{N-1}{{x}}\left[m\right]{{e}^{j2\pi\left({{c}_{1}}{{n}^{2}}+{c}^{\mathrm{A}}_{2,\mu}\left[m\right]{{m}^{2}}+\frac{mn}{N}\right)}},
+$$
+
+(21)
+
+
+where n=-N_cp,…,N-1.
+
+#### III-A2 Demodulation at Bob
+
+After transmission over the channel with P paths, where the channel coefficient, time delay, and Doppler shift of the i-th path are denoted by hᵢ^B, τᵢ^B, f_[d,i]^B, respectively, the received time-domain signal vector at Bob is given by
+
+
+$$
+{r}_{\mathrm{B}}\left[n\right]=\sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}}{s}_{A}\left[{n-{l_{i}^{\mathrm{B}}}}\right]{e^{j2\pi{f_{i}^{\mathrm{B}}}n}}+{{w}}_{\mathrm{B}}\left[n\right],
+$$
+
+(22)
+
+
+where h̃^Bᵢ=hᵢ^Be^-j2πf^B_[d,i]τ^Bᵢ, l^Bᵢ=τ^Bᵢ/tₛ, f^Bᵢ=f^B_[d,i]tₛ with t_s being the sampling interval, and w_B ∈ℂ^N× 1 is an AWGN vector with a power spectral density σ_n,B².
+
+After serial to parallel conversion (S/P) and CPP removal, the received SE-AFDM signal at Bob in the time domain is given by
+
+
+$$
+\mathbf{r}_{\mathrm{B}}=\sum\limits_{i=1}^{P}{{{\tilde{h}}_{i}^{\mathrm{B}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f_{i}^{\mathrm{B}}}}}{\mathbf{\Pi}^{{l_{i}^{\mathrm{B}}}}}\mathbf{s}_{\mathrm{A}}}+\mathbf{w}_{\mathrm{B}}.
+$$
+
+(23)
+
+
+Then, multiplying r_B by matrix Λ_c₁ and performing DFT, we obtain
+
+
+$$
+\mathbf{r}^{\prime}_{\mathrm{B}} = \sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{B}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{B}}_{i}}}}{\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}{\mathbf{\Lambda}^{H}_{{c_{2},\mathrm{A}}}}\mathbf{x}}+\mathbf{w}^{\prime}_{\mathrm{B}},
+$$
+
+(24)
+
+
+where w′_B=FΛ_c₁w_B.
+
+After that, r′_B is multiplied by the dynamic matrix Λ_c₂,B=diag(e^-j2πc^B_[2,μ] [m]m²,m=0,…,N-1), where c^B_[2,μ] is an N× 1 parameter vector corresponding to the μ-th AFDM symbol for Bob.
+Each entry in c^B_[2,μ] is selected from the codebook C₂ according to an index controlled by a log₂M-bit random sequence.
+Leveraging the prior knowledge of the LPPN sequence generator polynomials of Alice, Bob synchronizes the local generator to produce the random sequence. The synchronization details will be elaborated later. Now, the received matrix at Bob in the affine domain can be written in matrix form as
+
+
+$$
+\begin{aligned}
+\mathbf{y}_{\mathrm{B}} &amp; =\sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}{\mathbf{\Lambda}_{{c_{2},\mathrm{B}}}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{B}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{B}}_{i}}}}{\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}{\mathbf{\Lambda}^{H}_{{c_{2},\mathrm{A}}}}\mathbf{x}}+{\mathbf{\bar{w}}}_{\mathrm{B}}\\
+=\sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}{\mathbf{\Lambda}_{{c_{2},\mathrm{B}}}}\mathbf{H}_{i}^{0}{\mathbf{\Lambda}^{H}_{{c_{2},\mathrm{A}}}}\mathbf{x}}+{\mathbf{\bar{w}}}_{B}\\
+=\mathbf{H}_{\mathrm{eff},\mathrm{B}}\mathbf{x}+{\mathbf{\bar{w}}}_{\mathrm{B}},
+\end{aligned}
+$$
+
+(25)
+
+
+where w̅_B=Λ_c₂,BFΛ_c₁w_B.
+
+### III-B Input-Output Relation of SE-AFDM Between Alice and Bob
+
+Based on ([III-A2](https://arxiv.org/html/2510.02023v2#S3.Ex1 "III-A2 Demodulation at Bob ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), one has
+
+
+$$
+{H}_{i}^{0}[p,q]=\frac{1}{N}e^{j\frac{2\pi}{N}\left (Nc_{1}(l^{\mathrm{B}}_{i})^{2}-ql^{\mathrm{B}}_{i}\right)}\mathcal{F}_{i,\mathrm{B}}[p,q],
+$$
+
+(26)
+
+
+where ${\mathcal{F}_{i,\mathrm{B}}}\left[{p,q}\right]{=}\frac{{{e^{-j2\pi\left({p-q-{\nu^{\mathrm{B}}_{i}}+2N{c_{1}}{l^{\mathrm{B}}_{i}}}\right)}}-1}}{{{e^{-j\frac{{2\pi}}{N}\left({p-q-{\nu^{\mathrm{B}}_{i}}+2N{c_{1}}{l^{\mathrm{B}}_{i}}}\right)}}-1}}$ with ν^Bᵢ=Nf^Bᵢ. The effective channel H_eff,B can be rewritten as
+
+
+$$
+\begin{aligned}
+{H}_{\mathrm{eff},\mathrm{B}}\left[p,q\right]=\sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}{H}_{i}^{0}[p,q]{e^{j2\pi\left[{{{{c}}_{2,\mu}^{\mathrm{A}}}[q]{q^{2}}-{{{c}}_{2,\mu}^{\mathrm{B}}}[p]{p^{2}}}\right]}}}\\
+= \sum\limits_{i=1}^{P} \frac{1}{N} {{\tilde{h}}^{\mathrm{B}}_{i}} {e^{j2\pi\left[{{{{c}}_{2,\mu}^{\mathrm{A}}}[q]{q^{2}} - {{{c}}_{2,\mu}^{\mathrm{B}}}[p]{p^{2}}}\right]}} \times {e^{j\frac{{2\pi}}{N}\left({N{c_{1}}(l^{\mathrm{B}}_{i})^{2} - q{l^{\mathrm{B}}_{i}}}\right)}} {\mathcal{F}_{i,\mathrm{B}}}[p,q].
+\end{aligned}
+$$
+
+(27)
+
+
+Thus, the input-output relation can be expressed as ([28](https://arxiv.org/html/2510.02023v2#S3.E28 "In III-B Input-Output Relation of SE-AFDM Between Alice and Bob ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) on the top of this page. We can see from ([28](https://arxiv.org/html/2510.02023v2#S3.E28 "In III-B Input-Output Relation of SE-AFDM Between Alice and Bob ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) that the vector c_[2,μ]^A generated at Alice affects every received symbol at Bob.
+
+
+$$
+y_{\mathrm{B}}[p]=\sum\limits_{i=1}^{P}{\tilde{h}_{i}^{\mathrm{B}}}\sum\limits_{q=0}^{N-1}{{H_{i,\mathrm{B}}}}[p,q]x[q]+w[p]=\sum\limits_{i=1}^{P}{\tilde{h}_{i}^{\mathrm{B}}}{e^{-j2\pi c_{2,\mu}^{\mathrm{B}}[p]{p^{2}}}}\sum\limits_{q=0}^{N-1}{\frac{1}{N}{e^{j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}}}{e^{j\frac{{2\pi}}{N}\left({N{c_{1}}{{\left({l_{i}^{\mathrm{B}}}\right)}^{2}}-ql_{i}^{\mathrm{B}}}\right)}}{\mathcal{F}_{i,\mathrm{B}}}[p,q]x[q]+w[p].
+$$
+
+(28)
+
+
+Since the vectors c_[2,μ]^A and c_[2,μ]^B are controlled by the LPPN sequences of Alice and Bob, respectively, synchronizing these sequences yields c_[2,μ]^A and c_[2,μ]^B, i.e., c_[2,μ]^A[q]=c_[2,μ]^B[q], q=0,… N-1.
+Thus, the effect of c_[2,μ]^A can be eliminated, and Bob can detect x in the minimum mean square error (MMSE) criterion as [[33](https://arxiv.org/html/2510.02023v2#bib.bib33)]
+
+
+$$
+{\hat{\mathbf{x}}}_{\mathrm{B}}=\mathbf{H}_{\mathrm{eff},\mathrm{B}}^{H}{\left({{\mathbf{H}_{\mathrm{eff},\mathrm{B}}}\mathbf{H}_{\mathrm{eff},\mathrm{B}}^{H}+\sigma_{n,\mathrm{B}}^{2}{\mathbf{I}_{N}}}\right)^{-1}}{\mathbf{y}_{\mathrm{B}}}.
+$$
+
+(29)
+
+
+It is shown that Bob can recover the transmitted symbols x from the received y_B after the synchronization of the two LPPN sequence generators of Alice and Bob. The synchronization strategy between Alice and Bob will be presented in Sec. [V](https://arxiv.org/html/2510.02023v2#S5 "V Synchronization Framework of SE-AFDM ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). Simulation and experimental results will verify this conclusion in Sec. [VI](https://arxiv.org/html/2510.02023v2#S6 "VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+
+## IV Security Analyses of SE-AFDM System
+
+In this section, we analyze the security of the proposed SE-AFDM system. Specifically, the input-output relation of SE-AFDM between Alice and Eve is derived. Building upon this relation, we reveal that the effect of the vector c^A_[2,μ] cannot be eliminated at Eve. Moreover, the effective SINR of Eve is analyzed.
+
+### IV-A Input-Output Relation of SE-AFDM at Eve
+
+It is assumed that Eve has a very strong capability, that is, it knows the fixed waveform parameters, e.g., c₁, N, N_cp and the codebook C₂. However, Eve does not know the configuration parameters of the LPPN sequence generator of Alice, which means that Eve is unable to reconstruct and synchronize c^A_[2,μ].
+
+The received SE-AFDM signal at Eve in the time domain can be expressed as
+
+
+$$
+\mathbf{r}_{\mathrm{E}}=\sum\limits_{i=1}^{P}{{{\tilde{h}}_{i}^{\mathrm{E}}}{\mathbf{\Gamma}_{\mathrm{cpp}_{i}}}{\mathbf{\Delta}_{{f_{i}^{\mathrm{E}}}}}{\mathbf{\Pi}^{{l_{i}^{\mathrm{E}}}}}\mathbf{s}_{\mathrm{A}}}+\mathbf{w}_{\mathrm{E}},
+$$
+
+(30)
+
+
+where w_E ∈ℂ^N× 1 is an AWGN vector with power spectral density σ_n,E².
+
+Similar to ([24](https://arxiv.org/html/2510.02023v2#S3.E24 "In III-A2 Demodulation at Bob ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), after performing S/P and discarding CPP, followed by multiplication with the matrix Λ_c₁ and a DFT operation, we obtain
+
+
+$$
+\mathbf{r}^{\prime}_{\mathrm{E}}=\sum\limits_{i=1}^{P}{{{\tilde{h}}_{i}^{\mathrm{E}}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{E}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{E}}_{i}}}}{{\bf\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}{{\bf\Lambda}^{H}_{{c_{2},\mathrm{A}}}}\mathbf{x}}+\mathbf{w}^{\prime}_{\mathrm{E}},
+$$
+
+(31)
+
+
+where w′_E=FΛ_c₁w_E.
+
+Then, r′_E is multiplied by matrix Λ_c₂,E=diag(e^-j2πc^E_[2,μ] [m]m² , m=0, …, N-1), where c^E_[2,μ] is the parameter vector corresponding to the μ-th AFDM symbol for Eve. The received matrix at Eve in the affine domain can be written in matrix form as
+
+
+$$
+\begin{aligned}
+\mathbf{y}_{\mathrm{E}} &amp; =\sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{E}}_{i}}{{\bf\Lambda}_{{c_{2},\mathrm{E}}}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{E}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{E}}_{i}}}}{\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}{\mathbf{\Lambda}^{H}_{{c_{2},\mathrm{A}}}}\mathbf{x}}+{\mathbf{\bar{w}}}_{\mathrm{E}}\\
+=\mathbf{H}_{\mathrm{eff},\mathrm{E}}^{\prime}\mathbf{x}^{\prime}+{\mathbf{\bar{w}}}_{\mathrm{E}},
+\end{aligned}
+$$
+
+(32)
+
+
+where $\mathbf{H}_{\mathrm{eff},\mathrm{E}}^{\prime} = \sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{E}}_{i}}{\mathbf{\Lambda}_{{c_{2},\mathrm{E}}}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{E}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{E}}_{i}}}} {\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}}$, x′=Λ^H_c₂,Ax, Λ^H_c₂,A=diag(e^j2πc^A_[2,μ] [q]q²,q=0,…,N-1), and w̅_E=Λ_c₂,EFΛ_c₁w_E.
+
+### IV-B Analyzing of the Effect of c^A₂ on Eve
+
+Eve is assumed to know the matrix H_eff,E′. Hence, the vector x′ can be estimated by Eve using MMSE as [[33](https://arxiv.org/html/2510.02023v2#bib.bib33)]
+
+
+$$
+{\mathbf{\hat{x}}}_{\mathrm{E}}^{\prime}=\mathbf{H}_{\mathrm{eff},\mathrm{E}}^{\prime H}{\left({{\mathbf{H}_{\mathrm{eff},\mathrm{E}}^{\prime}}\mathbf{H}_{\mathrm{eff},\mathrm{E}}^{\prime H}+\sigma_{n,\mathrm{E}}^{2}{\mathbf{I}_{N}}}\right)^{-1}}{\mathbf{y}_{\mathrm{E}}},
+$$
+
+(33)
+
+
+where x̂_E′ is the information-symbol vector x affected by the diagonal matrix Λ^H_c₂,A and the residual noise, denoted by w̃_E.
+
+Neglecting the impact of residual noise, we have
+
+
+$$
+\left\lbrace \begin{array}{rl}e^{j2\pi{c}^{\mathrm{A}}_{2,\mu}\left[0\right]0^{2}}\cdot x[0]&amp;=\hat{{x}}_{\mathrm{E}}^{{}^{\prime}}[0]\\
+&amp;\vdots\\
+e^{j2\pi{c}^{\mathrm{A}}_{2,\mu}\left[N-1\right](N-1)^{2}}\cdot x[N-1]&amp;=\hat{{x}}_{\mathrm{E}}^{{}^{\prime}}[N-1].\end{array}\right.
+$$
+
+(37)
+
+
+From ([37](https://arxiv.org/html/2510.02023v2#S4.E37 "In IV-B Analyzing of the Effect of 𝐜ᴬ₂ on Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), it can be seen that the received x_E^′[q] consists of both the transmitted information symbol x[q] and c^A_[2,μ] [q] for q=0,… N-1. If both x and c^A_[2,μ] are varying and unknown to Eve, Eve cannot recover x and c^A_[2,μ] from the received x̂_E^′, since each equation has two unknowns when q≥1. Meanwhile, for different AFDM symbols, x[q] can be designed as pilots when q=0.
+
+### IV-C Analysis of Effective SINR of Eve
+
+This section analyzes the security of the SE-AFDM system using the effective SINR of Eve as the metric.
+When the effective SINR of Eve decreases, less information is eavesdropped due to the reduced BER at Eve.
+
+In AWGN channel, the output SINR at Bob can be expressed as
+
+
+$$
+\mathrm{SINR}_{\mathrm{B}}=\frac{{{p_{s}}\alpha^{2}_{\mathrm{B}}}}{{\sigma_{n,\mathrm{B}}^{2}}}={\gamma}_{\mathrm{B}},
+$$
+
+(38)
+
+
+where pₛ is the transmit power of Alice, α_B represents the large-scale fading from Alice to Bob, and γ_B=pₛα²_B/σ_n,B² denotes the output signal-to-noise ratio (SNR) of the received signal at Bob.
+
+At Eve, the estimation of the q-th symbol can be written as
+
+
+$$
+\begin{aligned}
+{\hat{x}}_{\mathrm{E}}^{\prime}\left[q\right] &amp; ={{x}}_{\mathrm{E}}^{\prime}\left[q\right]+{\tilde{w}}_{\mathrm{E}}\left[q\right]={x}[q]e^{j2\pi{c}^{\mathrm{A}}_{2,\mu}[q]q^{2}}+{\tilde{w}}_{\mathrm{E}}\left[q\right]\\
+={x}[q]+(e^{j2\pi{c}^{\mathrm{A}}_{2,\mu}[q]q^{2}}-1){x}\left[q\right]+{\tilde{w}}_{\mathrm{E}}\left[q\right],
+\end{aligned}
+$$
+
+(39)
+
+
+where q=0,… N-1, w̃_E[q] denotes the residual noise after symbol detection.
+
+Therefore, the effective output SINR of the q-th symbol at Eve after signal processing is given by [[34](https://arxiv.org/html/2510.02023v2#bib.bib34) Eq. (16)]
+
+
+$$
+{{\mathop{\mathrm{SINR}}\nolimits}_{\mathrm{E},q}} = \frac{{\mathbb{E}\left\lbrace {|x[q]{|^{2}}}\right\rbrace }}{\mathbb{E}{\left\lbrace {|x[q]{|^{2}}}\right\rbrace \mathbb{E}\left\lbrace {{{\left|{{e^{j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}} - 1}\right|}^{2}}}\right\rbrace + \sigma_{n,\mathrm{E}}^{2}}},
+$$
+
+(40)
+
+
+where c^A_[2,μ][q] is randomly selected at Alice from the codebook C₂ based on a truncated LPPN sequence.
+
+###### Proposition 1:
+
+After theoretical derivation, ([40](https://arxiv.org/html/2510.02023v2#S4.E40 "In IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) can be rewritten as
+
+
+$$
+\begin{aligned}
+{{\mathop{\mathrm{SINR}}\nolimits}_{\mathrm{E},q}}=\\
+\left\lbrace {\begin{array}{llllllllllllllllllll} {{\gamma_{\mathrm{E}}},}&amp; {{\Delta_{\mathrm{A}}}{q^{2}}\in\mathbb{Z},}\\
+ {\frac{{{\gamma_{\mathrm{E}}}}}{{{\gamma_{\mathrm{E}}}\left\lbrace {2-\frac{2}{M}\Re\left\lbrace {{e^{-j2\pi{c_{2,\max}}{q^{2}}}}\frac{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}M}}-1}}{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}}}-1}}}\right\rbrace }\right\rbrace +1}}},&amp; {{\text{otherwise}}{{,}}}\end{array}}\right.
+\end{aligned}
+$$
+
+(43)
+
+
+where γ_E=pₛα²_E/σ_n,E² denotes the output SNR of the received signal at Eve, α_E represents the large-scale fading from Alice to Eve, and Δ_A=(2c₂,ₘₐₓ)/(M-1) denotes the codebook interval.
+
+Proof: See Appendix [Proof of proposition 1](https://arxiv.org/html/2510.02023v2#Ax1 "Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+∎
+
+The average effective SINR of N received symbols at Eve can be calculated as follows:
+
+
+$$
+{{\mathop{\mathrm{SINR}}\nolimits}_{\mathrm{E}}}=\frac{1}{N}\sum\limits_{q=0}^{N-1}{{\mathop{\mathrm{SINR}}\nolimits}_{\mathrm{E},q}}.
+$$
+
+(44)
+
+
+Discussion on the effective SINR of Eve: From ([1](https://arxiv.org/html/2510.02023v2#S4.Ex6 "Proposition 1: ‣ IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) and ([44](https://arxiv.org/html/2510.02023v2#S4.E44 "In IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), it can be observed that the effective SINR of Eve in the SE-AFDM system is affected by c_2,max and M.
+
+For finite M and P, and as c_2,max tends to zero,
+i.e., c_2,max→ 0, e^-j2πq²c₂,ₘₐₓ≈ 1,
+e^j(4πq²c₂,ₘₐₓM)/(M-1)-1≈(j4πq²c₂,ₘₐₓM)/(M-1), e^j(4πq²c₂,ₘₐₓ)/(M-1)-1≈(j4πq²c₂,ₘₐₓ)/(M-1), and
+${\frac{1}{M}\Re\left\lbrace {{e^{-j2\pi{c_{2,\max}}{q^{2}}}}\frac{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}M}}-1}}{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}}}-1}}}\right\rbrace }=1$, one has SINR_E=γ_E = pₛα²_E/σ_n,E². When the transmission power pₛ at Alice increases, the SNR of Bob γ_B and the SNR of Eve γ_E rise. In this case, there is a high risk of eavesdropping, indicating a lack of security.
+
+###### Example 1.
+
+Considering γ_E =25 dB, N=1024, and M=10⁵, the effective SINR at Eve in the SE-AFDM system with different values of c₂,ₘₐₓ is illustrated in Fig. [4](https://arxiv.org/html/2510.02023v2#S4.F4 "Figure 4 ‣ IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). It is shown that the effective SINR of Eve declines as c_2,max increases. Consistent with the theoretical analysis, SINR_E=γ_E =25dB when c_2,max is small. As c₂,ₘₐₓ continues to increase, the effective SINR eventually approaches -0.93 dB. In summary, only a sufficiently large c_2,max can provide security in the SE-AFDM system.
+
+![Figure 4](assets/98_2510.02023/x4.png)
+
+
+Figure 4: The effective SINR at Eve versus c₂,ₘₐₓ of SE-AFDM with γ_E = 25 dB.
+
+We now briefly analyze the complexity of brute-force search at Eve and the spectrum efficiency of the proposed SE-AFDM system.
+If Eve attempts to recover c^A_[2,μ] of the μ-th AFDM symbol by brute force, the search space size is M^N for the proposed SE-AFDM system with parameter-domain spreading. For comparison, the search space size for a data-domain DSSS system using an N-length LPPN sequence is 2^N. Let Δ_E denote the fixed search interval adopted by Eve.
+Since the codebook C₂ is publicly available, Eve may adopt a fixed search interval Δ_E larger than the codebook interval Δ_A to reduce the search space size. Assume that the codebook size satisfies M≥2 and the search interval is Δ_E=uΔ_A, where u=1,…,M-1. Then the search values are A_E,k=-c₂,ₘₐₓ+kΔ_E, $k=0,\ldots,{\left\lfloor{\frac{{M-1}}{u}}\right\rfloor}$, and the new search space size is ${\left({\left\lfloor{\frac{{M-1}}{u}}\right\rfloor+1}\right)^{N}}$. Denote the set of search values as A_E.
+Each c^E_[2,μ][q] of c^E_[2,μ] is the closest to c^A_[2,μ][q] among the set of search values A_E, i.e.,
+
+
+$$
+c_{2,\mu}^{\mathrm{E}}[q]=\arg\mathop{\min}\limits_{{A_{\mathrm{E},k}}\in{\mathbf{A}_{\mathrm{E}}}}\left|{{A_{\mathrm{E},k}}-c_{2,\mu}^{\mathrm{A}}[q]}\right|.
+$$
+
+(45)
+
+
+At Eve, the estimation error can be modeled as δ_c₂=|c_[2,μ]^E[q]-c_[2,μ]^A[q]|, where δ_c₂∈{ξΔ_A|ξ∈{0,…,ξₘₐₓ}} and ${\xi_{\max}}=\max\left\lbrace {M-1-u\left\lfloor{\frac{{M-1}}{u}}\right\rfloor,\left\lfloor{\frac{u}{2}}\right\rfloor}\right\rbrace$. In terms of spectrum efficiency, the proposed SE-AFDM system achieves the same spectrum efficiency as the existing AFDM system.
+
+## V Synchronization Framework of SE-AFDM
+
+In this section, we present a synchronization framework to achieve the synchronization of the dynamic parameter c₂ at Bob. To enable synchronization in fast time-varying channels, we design an affine-domain frame structure for the SE-AFDM system. Based on this, a corresponding synchronization strategy is proposed, where Bob achieves c₂ synchronization by synchronizing the LPPN sequence.
+
+### V-A Proposed Frame Structure for SE-AFDM System
+
+As shown in Fig. [5](https://arxiv.org/html/2510.02023v2#S5.F5 "Figure 5 ‣ V-A Proposed Frame Structure for SE-AFDM System ‣ V Synchronization Framework of SE-AFDM ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), the proposed frame structure consists of K AFDM symbols, organized into three blocks: the frame synchronization block, the LPPN sequence synchronization block and the secure data transmission block. Accordingly, the K AFDM symbols can be arranged in matrix form as
+
+
+$$
+\mathbf{S}=\left[{{\mathbf{S}_{\mathrm{head}}},{\mathbf{S}_{\mathrm{LPPN}}},{\mathbf{S}_{\mathrm{com}}}}\right],
+$$
+
+(46)
+
+
+where S∈ℂ^N× K, N=2Q+L+1, Sₕead∈ℂ^N× J represents the frame synchronization block using fixed c^A_[2,μ] vectors with μ=0,…,J-1 for frame synchronization, S_LPPN∈ℂ^N×(E-J) denotes the LPPN sequence synchronization block using fixed c^A_[2,μ] vectors with μ=J,…,E-1 to enable LPPN sequence synchronization between Alice and Bob, and S_com∈ℂ^N×(K-E) corresponds to the secure data transmission block using dynamic c^A_[2,μ] vectors with μ=E,…,K-1 for secure transmission of random communication data.
+
+![Figure 5](assets/98_2510.02023/x5.png)
+
+
+Figure 5:  Affine-domain frame structure designed for the synchronization of the SE-AFDM system.
+
+#### V-A1 Frame synchronization block
+
+For the frame synchronization block, Sₕead is given by
+
+
+$$
+{\mathbf{S}_{\mathrm{head}}}=\left[{{\mathbf{s}_{\mathrm{head,}0}},\ldots,{\mathbf{s}_{\mathrm{head,}J-1}}}\right],
+$$
+
+(47)
+
+
+where s_head,i∈ℂ^N× 1 denotes an AFDM symbol in the affine domain for i=0,…,J-1, which is defined as
+
+
+$$
+{\mathbf{s}_{\mathrm{head,}i}}={\left[{{{{{x^{T}_{\mathrm{pilot}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{head,}i}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}}}\right]^{T}},
+$$
+
+(48)
+
+
+where x_pilot represents a pilot symbol for channel estimation, x_guard=0_Q× 1 denotes Q guard intervals, and x_head,i∈ℂ^L× 1 contains R-QAM symbols for i=0,…,J-1.
+
+For x_head,i, we first generate a pseudo-noise (PN) sequence m∈{0,1} ^JLlog₂R× 1 using an m-sequence generator [[35](https://arxiv.org/html/2510.02023v2#bib.bib35)].
+Then, the sequence m is divided into J contiguous segments to form a matrix M=[m₀,…,m_J-1]∈{0,1} ^Llog₂R× J. By applying R-QAM modulation to the vectors mᵢ,i=0,…,J-1, we obtain the corresponding complex symbol vectors x_head,i∈ℂ^L× 1 for i=0,…,J-1. Specifically, the k-th element of x_head,i is given by
+
+
+$$
+x_{{\mathrm{head,}i}}[k]=\mathcal{M}_{R\text{-QAM}}\left(m_{i}[k{\log_{2}}R:(k+1){\log_{2}}R-1]\right),
+$$
+
+(49)
+
+
+where k=0,…,L-1. For i=0,…,J-1, we construct x_head,i into a matrix Xₕead=[x_head,0,…,x_head,J-1]∈ℂ^L× J.
+
+From ([37](https://arxiv.org/html/2510.02023v2#S4.E37 "In IV-B Analyzing of the Effect of 𝐜ᴬ₂ on Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), we can see that the received signal is affected by c^A_[2,μ] and the information symbols. To eliminate the impact of c^A_[2,μ] on the frame header, c^A_[2,μ] is fixed to be a known constant vector u_N× 1 shared by Alice and Bob. The modulated time-domain signal of the AFDM symbol s_head,i is given by
+
+
+$$
+{s}_{{\mathrm{A}1}}\left[n\right]=\frac{1}{\sqrt{N}}\sum\limits_{m=0}^{N-1}{{{{s}}_{\mathrm{head,}i}}}\left[m\right]{{e}^{j2\pi\left({{c}_{1}}{{n}^{2}}+{c}^{\mathrm{A}}_{2,\mu}\left[m\right]{{m}^{2}}+\frac{mn}{N}\right)}},
+$$
+
+(50)
+
+
+where n=-N_cp,…,N-1, i=0,…,J-1 and c_[2,μ]^A[m]=u.
+
+#### V-A2 LPPN sequence synchronization block
+
+The LPPN sequence synchronization block s_LPPN, composed of E-J AFDM symbols in the affine domain, is given by
+
+
+$$
+{\mathbf{S}_{\mathrm{LPPN}}}=\left[{{\mathbf{s}_{\mathrm{LPPN,}0}},\ldots,{\mathbf{s}_{\mathrm{LPPN,}E-J-1}}}\right],
+$$
+
+(51)
+
+
+where s_LPPN,i∈ℂ^N× 1, i=0,…,E-J-1. The s_LPPN,i is formed by
+
+
+$$
+{\mathbf{s}_{\mathrm{LPPN,}i}}={\left[{{{{{x^{T}_{\mathrm{pilot}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{LPPN,}i}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}}}\right]^{T}},
+$$
+
+(52)
+
+
+where x_LPPN,i∈ℂ^L× 1 and i=0,…,E-J-1.
+
+To achieve the LPPN sequence synchronization between Alice and Bob, the state parameters of the LPPN sequence generator at Alice are transmitted in the LPPN sequence synchronization block. These include the counter values n_X1A, n_X1B, n_X2A, n_X2B, n_X1, n_X2 and the current register states sᵏ_X1A, sᵏ_X1B, sᵏ_X2A, sᵏ_X2B. First, the decimal counter values are converted to binary and concatenated to construct a vector n. Then, we have
+
+
+$$
+\mathbf{w}=\left[{\mathbf{n}^{T},\left(\mathbf{s}^{k}_{\mathrm{X1A}}\right)^{T},\left(\mathbf{s}^{k}_{\mathrm{X1B}}\right)^{T},\left(\mathbf{s}^{k}_{\mathrm{X2A}}\right)^{T},\left(\mathbf{s}^{k}_{\mathrm{X2B}}\right)^{T}}\right]^{T},
+$$
+
+(53)
+
+
+where w∈{0,1} ^D×1, n∈{0,1}⁽D-4S)×1, sᵏᵦ ∈{0,1} ^S×1,
+β∈{X1A,X1B,X2A,X2B}.
+Given the importance of w, DSSS with a spreading factor F is employed to transmit w under low-SNR conditions. Let m_F denote the F× 1 spreading sequence, which can be generated as described in [[35](https://arxiv.org/html/2510.02023v2#bib.bib35)]. After converting w and m_F from unipolar to bipolar by multiplying each bit by 2 and subtracting 1, we obtain wᵇ∈{-1,1} ^D×1 and mᵇ_F ∈{-1,1} ^F×1. The DSSS output is then obtained as follows [[36](https://arxiv.org/html/2510.02023v2#bib.bib36)]:
+
+
+$$
+\mathbf{x}^{b}={\mathbf{w}^{b}}\otimes{\mathbf{m}}_{F}^{b},
+$$
+
+(54)
+
+
+where xᵇ ∈{-1,1} ^DF× 1.
+By applying bipolar-to-unipolar conversion and zero-padding to xᵇ, the vector x∈{0,1} ^(E-J)Llog₂R is obtained.
+The vector x is then reorganized into a matrix X, defined as X=[x₀,…,x_E-J-1]. By applying R-QAM modulation to xᵢ∈{0,1} ^Llog₂R, i=0,…,E-J-1, we obtain the symbol vectors x_LPPN,i∈ℂ^L× 1. The k-th element of x_LPPN,i is given by
+
+
+$$
+x_{{\mathrm{LPPN,}i}}[k]=\mathcal{M}_{R\text{-QAM}}\left(x_{i}[k{\log_{2}}R:(k+1){\log_{2}}R-1]\right),
+$$
+
+(55)
+
+
+where k=0,…,L-1. The collection of all x_LPPN,i yields a matrix X_LPPN=[x_LPPN,0,…,x_LPPN,E-J-1]∈ℂ^L×(E-J).
+
+Here, c^A_[2,μ] for μ=J,…,E-1 is predefined as u_N× 1, which is pre-shared and known a priori by Alice and Bob. For s_LPPN,i, the resulting time-domain signal is
+
+
+$$
+{s}_{{\mathrm{A}2}}\left[n\right]=\frac{1}{\sqrt{N}}\sum\limits_{m=0}^{N-1}{{{{s}}_{\mathrm{LPPN,}i}}}\left[m\right]{{e}^{j2\pi\left({{c}_{1}}{{n}^{2}}+{c}^{\mathrm{A}}_{2,\mu}\left[m\right]{{m}^{2}}+\frac{mn}{N}\right)}},
+$$
+
+(56)
+
+
+where n=-N_cp,…,N-1, i=0,…,E-J-1, and c_[2,μ]^A[m]=u.
+
+#### V-A3 Secure data transmission block
+
+To transmit random communication data, we employ the secure data transmission block across K-E AFDM symbols in the affine domain, which is constructed as
+
+
+$$
+{\mathbf{S}_{\mathrm{com}}}=\left[{{\mathbf{s}_{\mathrm{com,}0}},\ldots,{\mathbf{s}_{\mathrm{com,}K-E-1}}}\right],
+$$
+
+(57)
+
+
+where s_com,i∈ℂ^N× 1, i=0,…,K-E-1. The s_com,i is given by
+
+
+$$
+{\mathbf{s}_{\mathrm{com,}i}}={\left[{{{{{x^{T}_{\mathrm{pilot}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}},{{{{\mathbf{x}^{T}_{\mathrm{com,}i}}}}},{{{{\mathbf{x}^{T}_{\mathrm{guard}}}}}}}\right]^{T}},
+$$
+
+(58)
+
+
+where x_com,i∈ℂ^L× 1 denotes the symbol vector obtained from Llog₂ R random information bits through R-QAM modulation.
+
+To enhance the security of the SE-AFDM system, c^A_[2,μ] is set to be dynamic for μ=E,…,K-1. Each c^A_[2,μ] [m] is generated from the codebook C₂ using the log₂ M-bit truncated LPPN sequence, as introduced in Section [III](https://arxiv.org/html/2510.02023v2#S3 "III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). The resulting time-domain signal is
+
+
+$$
+{s}_{{\mathrm{A}3}}\left[n\right]=\frac{1}{\sqrt{N}}\sum\limits_{m=0}^{N-1}{{{{{s}}_{\mathrm{com,}i}}}}\left[m\right]{{e}^{j2\pi\left({{c}_{1}}{{n}^{2}}+{c}^{\mathrm{A}}_{2,\mu}\left[m\right]{{m}^{2}}+\frac{mn}{N}\right)}},
+$$
+
+(59)
+
+
+where n=-N_cp,…,N-1 and i=0,…,K-E-1.
+
+### V-B Synchronization Strategy
+
+Based on the frame structure, the synchronization strategy can be organized into the following three stages. The channel estimation method follows [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)], while the equalization method is based on ([29](https://arxiv.org/html/2510.02023v2#S3.E29 "In III-B Input-Output Relation of SE-AFDM Between Alice and Bob ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")).
+
+*Stage 1: Frame Detection*
+
+The first stage is to detect the frame start position using a sliding window mechanism [[37](https://arxiv.org/html/2510.02023v2#bib.bib37)]. Once the sliding window aligns with the frame synchronization block, a distinct correlation peak emerges, enabling reliable frame header detection. As illustrated in Fig. [6](https://arxiv.org/html/2510.02023v2#S5.F6 "Figure 6 ‣ V-B Synchronization Strategy ‣ V Synchronization Framework of SE-AFDM ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), a signal segment of length J×(N_cp+N) is extracted as the window slides by N_cp symbols. After channel estimation and equalization with c^B_[2,μ]=u_N× 1 for μ=0,…,J-1, Bob obtains the received complex matrix X′ₕead=[x′_head,0,…,x′_head,J-1]. Subsequent R-QAM demodulation and symbol detection yield the bit matrix M′=[m′₀,…,m′_J-1]. The received PN sequence m′ is given by
+
+
+$$
+{\mathbf{m}^{\prime}=\mathrm{vec}\left(\mathbf{M}^{\prime}\right)},
+$$
+
+(60)
+
+
+where m′ ∈{0,1} ^JLlog₂R× 1. Then, Bob correlates the local PN sequence m with the received m′ and detects the position of the frame synchronization block based on a correlation peak. The correlation peak is obtained by
+
+
+$$
+{{{r}}_{\mathrm{m}}}=\mathbf{m}^{\prime}\cdot{\mathbf{m}^{T}}.
+$$
+
+(61)
+
+
+Once the correlation peak surpasses a predefined threshold, the start position of the frame is detected, enabling the subsequent procedure. The threshold is set based on the SNR of the received signal and the PN sequence length.
+
+![Figure 6](assets/98_2510.02023/x6.png)
+
+
+Figure 6: The sliding window mechanism for the frame header detection.
+
+*Stage 2: LPPN sequence synchronization*
+
+Stage 2 synchronizes the LPPN sequences of Alice and Bob, thereby enabling the subsequent secure data transmission. By applying channel estimation and MMSE equalization using c^B_[2,μ]=u_N× 1 for μ=J,…,E-1, Bob obtains a complex matrix X′_LPPN ∈ℂ^L×(E-J).
+After vectorizing X′_LPPN, performing R-QAM demodulation, and removing the zero padding, the information vector (xᵇ)′∈ℝ^DF× 1 is obtained. Then, Bob reshapes (xᵇ)′ into a matrix
+S∈ℝ^D× F. With a local spreading sequence identical to that of Alice, despreading is performed by
+
+
+$$
+{\left({{\mathbf{w}^{b}}}\right)^{\prime}}=\frac{1}{F}\mathbf{S}\mathbf{m}_{F}^{b},
+$$
+
+ |  | (62) |
+
+where (wᵇ)′∈ℝ^D×1. After bit detection, w′ is obtained.
+Subsequently, Bob initializes the local LPPN sequence generator with w′ to synchronize with the LPPN sequence of Alice. Thus, c₂ synchronization can be achieved at Bob by the synchronized LPPN sequence. Notably, even if Eve obtains w′, synchronization between the LPPN sequences of Eve and Alice remains unachievable due to the unknown configuration parameters of the LPPN sequence generator at Alice, thereby resulting in the failure of c₂ synchronization.
+
+*Stage 3: Secure data reception*
+
+Once the LPPN sequences between Alice and Bob have been synchronized in Stage 2, Bob proceeds to detect the data within the secure data transmission block. After performing S/P, discarding CPP, multiplying by Λ_c₁, and performing DFT, the resulting signal can be written as
+
+
+$$
+\begin{aligned}
+\mathbf{r}^{\prime}_{\mathrm{B}} &amp; = \sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{B}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{B}}_{i}}}}{\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}\mathbf{x}^{\prime}}+\mathbf{w}^{\prime}_{B},\\
+=\mathbf{H}_{\mathrm{eff},\mathrm{B}}^{\prime}\mathbf{x}^{\prime}+\mathbf{w}^{\prime}_{\mathrm{B}},
+\end{aligned}
+$$
+
+(63)
+
+
+where $\mathbf{H}_{\mathrm{eff},\mathrm{B}}^{\prime} = \sum\limits_{i=1}^{P}{{{\tilde{h}}^{\mathrm{B}}_{i}}\mathbf{F}{\mathbf{\Lambda}_{{c_{1}}}}{\mathbf{\Gamma}_{\mathrm{cpp}{{}_{i}}}}{\mathbf{\Delta}_{{f^{\mathrm{B}}_{i}}}}{\mathbf{\Pi}^{{l^{\mathrm{B}}_{i}}}} {\mathbf{\Lambda}^{H}_{{c_{1}}}}\mathbf{F}^{H}}$, x′=Λ^H_c₂,Ax_com,k, and k=0,…,K-E-1.
+
+Then, Bob estimates the channel parameters, including the number of propagation paths P, the channel coefficient h̃^Bᵢ, the time delay l^Bᵢ, and the Doppler shift f^Bᵢ, for i=1,…,P. Accordingly, the efficient channel matrix is given by
+
+
+$$
+{{H}}^{\prime}_{\mathrm{eff},\mathrm{B}}\left[p,q\right]= \sum\limits_{i=1}^{P} \frac{1}{N} {{\tilde{h}}^{\mathrm{B}}_{i}} \times {e^{j\frac{{2\pi}}{N}\left({N{c_{1}}(l^{\mathrm{B}}_{i})^{2} - q{l^{\mathrm{B}}_{i}}}\right)}} {\mathcal{F}_{i,\mathrm{B}}}[p,q].
+$$
+
+(64)
+
+
+After equalization, Bob obtains x̂′_B=Λ^H_c₂,Ax_com,k+w̃_B.
+For μ=E,…,K-1, Bob eliminates the impact of c_[2,μ]^A by constructing c^B_[2,μ] synchronized with c^A_[2,μ], i.e., Λ_c₂,B=Λ_c₂,A. The detailed procedure for constructing c^B_[2,μ] is provided in Section [III](https://arxiv.org/html/2510.02023v2#S3 "III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). By multiplying Λ_c₂,B, Bob gets
+
+
+$$
+{\hat{\mathbf{x}}}_{\mathrm{B}}={{\mathbf{x}_{\mathrm{com},k}}}+\mathbf{\Lambda}_{{c_{2},\mathrm{B}}}{\tilde{\mathbf{w}}}_{\mathrm{B}}.
+$$
+
+(65)
+
+
+From ([65](https://arxiv.org/html/2510.02023v2#S5.E65 "In V-B Synchronization Strategy ‣ V Synchronization Framework of SE-AFDM ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), it can be seen that received x̂_B is no longer affected by the difference between c^B_[2,μ] and c^A_[2,μ], allowing recovery of the transmitted data.
+
+## VI Simulation and Experimental Results
+
+In this section, both simulation results and experimental results are presented to validate the performance of the proposed SE-AFDM system. Inspired by the P-code used in the GPS system [[32](https://arxiv.org/html/2510.02023v2#bib.bib32)], the configuration parameters of the LPPN sequence generator are listed as follows. For the four shift registers, the stage number is S=12, the polynomial coefficients of the four shift registers are e_X1A=[0,0,0,0,0,1,0,1,0,0,1,1]ᵀ,
+e_X1B=[1,1,0,0,1,0,0,1,1,1,1,1]ᵀ, e_X2A=[1,0,1,1,1,0,1,1,1,1,1,1]ᵀ, e_X2B=[0,1,1,1,0,0,0,1,1,0,0,1]ᵀ, and the corresponding initial states are s⁰_X1A=[0,0,0,1,0,0,1,0,0,1,0,0]ᵀ, s⁰_X1B=[0,0,1,0,1,0,1,0,1,0,1,0]ᵀ, s⁰_X2A=[1,0,1,0,0,1,0,0,1,0,0,1]ᵀ, s⁰_X2B=[0,0,1,0,1,0,1,0,1,0,1,0]ᵀ.
+The shortened cycles of X1A, X1B, X2A and X2B sequences are given as T_X1A=4092, T_X1B=4093, T_X2A=4092, and T_X2B=4093. The count threshold of the X1A cycle, X2A cycle and X1 cycle are set as θ_X1A=3750, θ_X2A=3750 and θ_X1=15345037. The cycle of X2 sequence exceeds that of the X1 sequence by d=37. Moreover, the spreading factor is F=15, and the spreading sequence is m_F=[1,0,0,0,1,1,1,1,0,1,0,1,1,0,0]ᵀ.
+
+### VI-A Simulation Results
+
+In the simulation, quadrature phase shift keying (QPSK) symbols are transmitted. The maximum integer part of the normalized Doppler shift is αₘₐₓ=2, corresponding to a maximum speed of 1350 km/h [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]. For P=3 paths, each path has a different Doppler shift generated by the Jakes model, i.e., νᵢ=αₘₐₓ cos(θᵢ), where θᵢ is uniformly distributed over [-π,π] [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]. The complex gain of the i-th path hᵢ is set to be independent complex Gaussian random variables with zero mean and 1/P variance. Additionally, c^B_[2,μ]=c^A_[2,μ] for Bob, and c^E_[2,μ]=0_N× 1 for Eve.
+Unless otherwise specified, the simulation parameters are listed in Table [I](https://arxiv.org/html/2510.02023v2#S6.T1 "TABLE I ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+
+
+TABLE I: Simulation parameters
+
+| **Symbol** | **Parameter** | **Value** |
+| --- | --- | --- |
+| f_c | Carrier frequency | 24 GHz |
+| B | Bandwidth | 15.36 MHz |
+| Δ f | Subcarrier spacing | 15 kHz |
+| N | Number of subcarriers | 1024 |
+| N_cp | Number of CPP | 17 |
+| M | Size of the codebook | 1024 |
+| N_sym | Number of AFDM symbols per frame | 1 |
+| P | Number of channel paths | 3 |
+| l | Delay taps | [0,1,2] |
+| αₘₐₓ | Maximum integer part of the normalized Doppler shift | 2 |
+
+
+The BER performances versus SNR with different c₂,ₘₐₓ are shown in Fig. [7](https://arxiv.org/html/2510.02023v2#S6.F7 "Figure 7 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). In our proposed SE-AFDM system, the BER performances at Bob are almost the same as those of the existing AFDM system for any c₂,ₘₐₓ. However, as c₂,ₘₐₓ increases, the BER performance at Eve deteriorates significantly, approaching 0.5. These BER results show that the security performance of the SE-AFDM system improves as c₂,ₘₐₓ increases, which is consistent with the observation in Fig. [4](https://arxiv.org/html/2510.02023v2#S4.F4 "Figure 4 ‣ IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+
+![Figure 7](assets/98_2510.02023/x7.png)
+
+
+Figure 7: The BER performances versus SNR with different c₂,ₘₐₓ of our SE-AFDM and the existing AFDM [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)].
+
+Next, the impact of channel estimation errors on the BER performance of the SE-AFDM system is evaluated using the channel estimation method in [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)]. The results are shown in Fig. [8](https://arxiv.org/html/2510.02023v2#S6.F8 "Figure 8 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). We set c₂,ₘₐₓ=4.88× 10⁻⁶ and the pilot-symbol SNR to 30 dB, i.e., SNRₚ=30 dB.
+With estimated CSI, the BER of the proposed SE-AFDM system at Bob coincides with that of the AFDM system in [[18](https://arxiv.org/html/2510.02023v2#bib.bib18)], both of which are slightly worse than the BER of the perfect CSI case. Meanwhile, the BER of the SE-AFDM system at Eve is about 0.5 with estimated CSI, indicating that the SE-AFDM system remains effective under practical channel estimation.
+
+Then, we investigate the impact of the search interval Δ_E on BER performance at Eve with c₂,ₘₐₓ = 4.88× 10⁻⁵, M=10⁶ and codebook interval of 9.76× 10⁻¹¹. Each c^E_[2,μ][q] is chosen as the element closest to c^A_[2,μ][q] among the search values, as shown in ([45](https://arxiv.org/html/2510.02023v2#S4.E45 "In IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")). As illustrated in Fig. [9](https://arxiv.org/html/2510.02023v2#S6.F9 "Figure 9 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), the BER at Eve degrades as Δ_E increases. The BER at Eve is larger than 0.1 when Δ_E&gt;7.8× 10⁻⁷. When Δ_E&lt;9.77× 10⁻⁸, the BER drops below 1.77× 10⁻⁵. In this case, Eve needs to search about 1000 times for each c^E_[2,μ][q] to ensure the accuracy of the received data. These findings provide valuable insight into the design of the codebook C₂: specifically, system security can be enhanced by maximizing the codebook range.
+
+![Figure 8](assets/98_2510.02023/x8.png)
+
+
+Figure 8: The BER performances of SE-AFDM and AFDM with estimated CSI at SNRp = 30dB.
+
+![Figure 9](assets/98_2510.02023/x9.png)
+
+
+Figure 9: The BER performance of Eve versus the search interval Δ_E with SNR = 25 dB.
+
+![Figure 10](assets/98_2510.02023/x10.png)
+
+
+Figure 10: The BER performances of SE-AFDM with spreading factor F=15 and F=0 under estimated CSI.
+
+Finally, the impact of applying DSSS to the state parameters of the LPPN sequence generator at Alice is shown in Fig. [10](https://arxiv.org/html/2510.02023v2#S6.F10 "Figure 10 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). Here, c₂,ₘₐₓ is set to 4.88× 10⁻⁷, and SNRₚ=30 dB.
+With estimated CSI, the BER performance of SE-AFDM with spreading factor F=0 deteriorates at Bob due to incorrect received state parameters, which indicates the LPPN sequence synchronization failure.
+In contrast, with spreading factor F=15, the BER performance at Bob remains consistent with that in Fig. [8](https://arxiv.org/html/2510.02023v2#S6.F8 "Figure 8 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). The BER performance at Eve remains unchanged due to the inability to synchronize with Alice.
+
+### VI-B Experimental Results
+
+To validate the feasibility of the proposed SE-AFDM communication system and synchronization framework, we conducted an over-the-air experiment under a two-path propagation scenario, as illustrated in Fig. [11](https://arxiv.org/html/2510.02023v2#S6.F11 "Figure 11 ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"). As shown in Fig. [12](https://arxiv.org/html/2510.02023v2#S6.F12 "Figure 12 ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), the experimental setup consists of a transmitter and a receiver. The transmitter employs a 21 dBi omnidirectional antenna (Tx) connected to an SDR platform for signal generation and transmission. The receiver is configured with two omnidirectional antennas, Rx1 with a gain of 12 dBi and Rx2 with a gain of 21 dBi, both linked to the SDR platform. The signals received by the two receiving antennas are fed into the SDR platform via a combiner.
+Tx is 2.473 meters from Rx1 and 20.268 meters from Rx2. With both receiving antennas connected to the SDR platform via 10-meter SMA cables, the path delay arises solely from the disparity in free-space propagation distances.
+Moreover, we simulate a frequency offset of 22.222 kHz, corresponding to a velocity of 4800 km/h.
+The detailed experimental parameters are provided in Table [II](https://arxiv.org/html/2510.02023v2#S6.T2 "TABLE II ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications"), and the results are presented in Fig. [13](https://arxiv.org/html/2510.02023v2#S6.F13 "Figure 13 ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+
+
+TABLE II: Experimental parameters
+
+| **Symbol** | **Parameter** | **Value** |
+| --- | --- | --- |
+| f_c | Carrier frequency | 5 GHz |
+| B | Bandwidth | 49.152 MHz |
+| Δ f | Subcarrier spacing | 48 kHz |
+| N | Number of subcarriers | 1024 |
+| N_cp | Number of CPP | 13 |
+| M | Size of the codebook | 1024 |
+| N_sym | Number of AFDM symbols per frame | 256 |
+
+
+![Figure 11](assets/98_2510.02023/x11.png)
+
+
+Figure 11: Schematic diagram of the experimental platform.
+
+Fig. [13](https://arxiv.org/html/2510.02023v2#S6.F13 "Figure 13 ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") shows the measured BER performances with c₂,ₘₐₓ=4.88× 10⁻⁷ for Bob and Eve.
+Bob utilizes the state parameters with spreading factor F=15 of the LPPN sequence generator at Alice to synchronize the LPPN sequences between Alice and Bob. After LPPN sequence synchronization, the synchronized c^B_[2,μ] is generated for demodulation. The BER at Bob decreases as the SNR increases,
+exhibiting a trend consistent with the simulated results, i.e., the blue curves in Fig. [8](https://arxiv.org/html/2510.02023v2#S6.F8 "Figure 8 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") and the green curve in Fig. [10](https://arxiv.org/html/2510.02023v2#S6.F10 "Figure 10 ‣ VI-A Simulation Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications").
+In contrast, the BER of Eve exhibits an error floor around 0.1 as SNR increases, since Eve cannot synchronize with the varying c^A_[2,μ] of Alice. In summary, Fig. [13](https://arxiv.org/html/2510.02023v2#S6.F13 "Figure 13 ‣ VI-B Experimental Results ‣ VI Simulation and Experimental Results ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications") validates the effectiveness of the proposed synchronization framework in a real propagation environment.
+
+![Figure 12](assets/98_2510.02023/x12.png)
+
+
+Figure 12: Over-the-air test scenario of the experimental platform.
+
+![Figure 13](assets/98_2510.02023/x13.png)
+
+
+Figure 13: The experimental BER performances versus SNR of the SE-AFDM system with spreading factor F=15.
+
+## VII Conclusion
+
+This paper introduced an SE-AFDM communication system to enhance communication security by using the time-varying parameter c₂.
+The varying c₂ was dynamically adjusted using an LPPN sequence and synchronized according to the proposed synchronization strategy between the legitimate receiver and the transmitter.
+Theoretical analysis showed that our SE-AFDM system can significantly improve communication security by configuring an appropriate parameter c₂.
+Numerical results revealed that Bob experiences no BER performance degradation compared with the conventional AFDM system, while Eve is unable to eavesdrop on information from Alice.
+Experimental results verified the effectiveness of our proposed synchronization strategy.
+
+## Proof of proposition [1](https://arxiv.org/html/2510.02023v2#Thmproposition1 "Proposition 1: ‣ IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")
+
+The effective output SINR of the q-th symbol at Eve, originally given in ([40](https://arxiv.org/html/2510.02023v2#S4.E40 "In IV-C Analysis of Effective SINR of Eve ‣ IV Security Analyses of SE-AFDM System ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), can be rewritten as:
+
+
+$$
+{{\mathop{\mathrm{SINR}}\nolimits}_{E,q}}=\frac{{\mathbb{E}\left\lbrace {|x[q]{|^{2}}}\right\rbrace }}{\mathbb{E}{\left\lbrace {|x[q]{|^{2}}}\right\rbrace \mathbb{E}\left\lbrace {{{\left|{{e^{j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}}-1}\right|}^{2}}}\right\rbrace +\sigma_{n,E}^{2}}}.
+$$
+
+(66)
+
+
+The transmit power of Alice is pₛ and the large-scale fading from Alice to Eve is α_E. Then, ([66](https://arxiv.org/html/2510.02023v2#Ax1.E66 "In Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) can be reformulated as
+
+
+$$
+\begin{aligned}
+{{\mathop{\mathrm{SINR}}\nolimits}_{E,q}}=\frac{{{p_{s}}\alpha_{E}^{2}}}{{{p_{s}}\alpha_{E}^{2}{\mathrm{}}\mathbb{E}\left\lbrace {{{\left|{{e^{j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}}-1}\right|}^{2}}}\right\rbrace +\sigma_{n,E}^{2}}}\\
+=\frac{\gamma_{E}}{\gamma_{E}\left\lbrace 2-\left(\mathbb{E}\left(e^{j2\pi c_{{2,\mu}}^{\mathrm{A}}[q]q^{2}}\right)+\mathbb{E}\left(e^{-j2\pi c_{{2,\mu}}^{\mathrm{A}}[q]q^{2}}\right)\right)\right\rbrace +1},
+\end{aligned}
+$$
+
+(67)
+
+
+where γ_E=pₛα²_E/σ_[n,E]² denotes the output SNR of the received signal at Eve. The elements of the codebook C₂ are specified in ([17](https://arxiv.org/html/2510.02023v2#S3.E17 "In III-A1 Modulation with dynamic 𝑐₂ at Alice ‣ III-A Proposed SE-AFDM System ‣ III Secure Affine Frequency Division Multiplexing ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), where the codebook interval Δ_A=(2c₂,ₘₐₓ)/(M-1).
+The value c^A_[2,μ][q] is randomly drawn from the codebook C₂ via an index generated by a truncated LPPN. Hence, we have
+
+
+$$
+\begin{aligned}
+{\mathbb{E}\left(e^{j2\pi c_{{2,\mu}}^{\mathrm{A}}[q]q^{2}}\right)} &amp; =\frac{1}{M}\sum\limits_{k=0}^{M-1}{{e^{j2\pi{q^{2}}\left({-{c_{2,\max}}+k{\Delta_{\mathrm{A}}}}\right)}}}.
+\end{aligned}
+$$
+
+(68)
+
+
+If Δ_Aq²∈ℤ, 𝔼(e^j2π c_2,μ^A[q]q²) = 𝔼(e^-j2π c_2,μ^A[q]q²) = 1. In other cases, ([68](https://arxiv.org/html/2510.02023v2#Ax1.E68 "In Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) can be written as
+
+
+$$
+\mathbb{E}\left({{e^{j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}}}\right)=\frac{1}{M}{e^{-j2\pi{q^{2}}{c_{2,\max}}}}\frac{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}M}}-1}}{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}}}-1}}
+$$
+
+(69)
+
+
+Similarly, we obtain
+
+
+$$
+\mathbb{E}\left({{e^{-j2\pi c_{2,\mu}^{\mathrm{A}}[q]{q^{2}}}}}\right)=\frac{1}{M}{e^{j2\pi{q^{2}}{c_{2,\max}}}}\frac{{{e^{-j2\pi{\Delta_{\mathrm{A}}}{q^{2}}M}}-1}}{{{e^{-j2\pi{\Delta_{\mathrm{A}}}{q^{2}}}}-1}}
+$$
+
+(70)
+
+
+Substituting ([69](https://arxiv.org/html/2510.02023v2#Ax1.E69 "In Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) and ([70](https://arxiv.org/html/2510.02023v2#Ax1.E70 "In Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")) into ([Proof of proposition 1](https://arxiv.org/html/2510.02023v2#Ax1.Ex8 "Proof of proposition 1 ‣ A Secure Affine Frequency Division Multiplexing System for Next-Generation Wireless Communications")), the final expression is given by
+
+
+$$
+\begin{aligned}
+{{\mathop{\mathrm{SINR}}\nolimits}_{\mathrm{E},q}}=\\
+\left\lbrace {\begin{array}{llllllllllllllllllll} {{\gamma_{\mathrm{E}}},}&amp; {{\Delta_{\mathrm{A}}}{q^{2}}\in\mathbb{Z},}\\
+ {\frac{{{\gamma_{\mathrm{E}}}}}{{{\gamma_{\mathrm{E}}}\left\lbrace {2-\frac{2}{M}\Re\left\lbrace {{e^{-j2\pi{c_{2,\max}}{q^{2}}}}\frac{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}M}}-1}}{{{e^{j2\pi{\Delta_{\mathrm{A}}}{q^{2}}}}-1}}}\right\rbrace }\right\rbrace +1}}},&amp; {{\text{otherwise}}\mathrm{.}}\end{array}}\right.
+\end{aligned}
+$$
+
+(73)
+
+
+## References
+
+- [1]
+
+  P. Wang, Z. Wang, Y. Ma, X. Tian, and Y. Ni, “A secure affine frequency
+  division multiplexing for wireless communication systems,” in *Proc.
+  IEEE Int. Conf. Commun. (ICC)*, Jun. 2025.
+- [2]
+
+  I. Recommendation, “Framework and overall objectives of the future
+  development of IMT for 2030 and beyond,” *Int. Telecommunication
+  Union (ITU) Recommendation (ITU-R)*, 2023.
+- [3]
+
+  I. Ara and B. Kelley, “Physical layer security for 6G: Toward achieving
+  intelligent native security at layer-1,” *IEEE Access*, vol. 12, pp.
+  82 800–82 824, Jun. 2024.
+- [4]
+
+  M. S. J. Solaija, H. Salman, and H. Arslan, “Towards a unified framework for
+  physical layer security in 5G and beyond networks,” *IEEE Open J.
+  Veh. Technol.*, vol. 3, pp. 321–343, Jul. 2022.
+- [5]
+
+  R. Chen, C. Li, S. Yan, R. Malaney, and J. Yuan, “Physical layer security for
+  ultra-reliable and low-latency communications,” *IEEE Wireless
+  Commun.*, vol. 26, no. 5, pp. 6–11, Oct. 2019.
+- [6]
+
+  C. Liu, Y. Zhang, J. Xu, J. Zhao, and S. Xiang, “Ensuring the security and
+  performance of IoT communication by improving encryption and decryption
+  with the lightweight cipher ublock,” *IEEE Syst. J.*, vol. 16, no. 4,
+  pp. 5489–5500, Dec. 2022.
+- [7]
+
+  A. D. Wyner, “The wire-tap channel,” *Bell Syst. Tech. J.*, vol. 54,
+  no. 8, pp. 1355–1387, Oct. 1975.
+- [8]
+
+  X. Gao, W. Du, W. Liu, R. Wu, and F. Zhan, “A lightweight and efficient
+  physical layer key generation mechanism for manets,” in *Proc. IEEE 6
+  th Int. Conf. Comp. Commun. (ICCC)*, Dec. 2020, pp. 1010–1015.
+- [9]
+
+  Y. Gu, Z. Wu, Z. Yin, and X. Zhang, “The secrecy capacity optimization
+  artificial noise: A new type of artificial noise for secure communication in
+  MIMO system,” *IEEE Access*, vol. 7, pp. 58 353–58 360, May 2019.
+- [10]
+
+  T. Xu, “Waveform-defined security: A low-cost framework for secure
+  communications,” *IEEE Internet Things J.*, vol. 9, no. 13, pp.
+  10 652–10 667, Jul. 2022.
+- [11]
+
+  M. Edman, A. Kiayias, and B. Yener, “On passive inference attacks against
+  physical-layer key extraction?” in *Proc. 4th Eur. Workshop Syst.
+  Secur. (EUROSEC)*, Apr. 2011, pp. 1–6.
+- [12]
+
+  Y. Zou, J. Zhu, X. Wang, and L. Hanzo, “A survey on wireless security:
+  Technical challenges, recent advances, and future trends,” *Proc.
+  IEEE*, vol. 104, no. 9, pp. 1727–1765, Aug. 2016.
+- [13]
+
+  G. T. Becker, S. C. Lo, D. S. De Lorenzo, P. K. Enge, and C. Paar, “Secure
+  location verification: A security analysis of GPS signal authentication,”
+  in *Proc. 26th Annu. IFIP WG 11.3 Conf. Data Appl. Secur. Privacy*, Jun.
+  2010, pp. 366–373.
+- [14]
+
+  H. Yuan, Y. Xu, X. Guo, Y. Ge, T. Ma, H. Li, D. He, and W. Zhang, “PAPR
+  reduction with pre-chirp selection for affine frequency division multiple,”
+  *IEEE Wireless Commun. Lett.*, vol. 14, no. 3, pp. 736–740, Mar. 2025.
+- [15]
+
+  J. Sun, Z. Wang, and Q. Huang, “An orthogonal time frequency space direct
+  sequence modulation scheme,” in *Proc. IEEE Int. Conf. Commun.
+  Workshops (ICC Workshops)*, Jun. 2021, pp. 1–6.
+- [16]
+
+  J. Sun, Z. Wang, and Q. Huang, “Secure precoded orthogonal time frequency
+  space modulation,” in *Proc. IEEE 13th Int. Conf. Wireless Commun.
+  Signal Processing (WCSP)*, Oct. 2021, pp. 1–5.
+- [17]
+
+  R. Hadani, S. Rakib, M. Tsatsanis, A. Monk, A. J. Goldsmith, A. F. Molisch, and
+  R. Calderbank, “Orthogonal time frequency space modulation,” in *Proc.
+  IEEE Wireless Commun. Netw. Conf. (WCNC)*, Mar. 2017, pp. 1–6.
+- [18]
+
+  A. Bemani, N. Ksairi, and M. Kountouris, “Affine frequency division
+  multiplexing for next generation wireless communications,” *IEEE Trans.
+  Wireless Commun.*, vol. 22, no. 11, pp. 8214–8229, Nov. 2023.
+- [19]
+
+  Y. Zhou, H. Yin, J. Xiong, S. Song, J. Zhu, J. Du, H. Chen, and Y. Tang,
+  “Overview and performance analysis of various waveforms in high mobility
+  scenarios,” in *Proc. 7th Int. Conf. Commun. Eng. Technol. (ICCET)*,
+  Feb. 2024, pp. 35–40.
+- [20]
+
+  H. Yin and Y. Tang, “Pilot aided channel estimation for AFDM in doubly
+  dispersive channels,” in *Proc. IEEE/CIC Int. Conf. Commun. China (ICCC)*, Aug. 2022, pp. 308–313.
+- [21]
+
+  A. Bemani, N. Ksairi, and M. Kountouris, “Low complexity equalization for
+  AFDM in doubly dispersive channels,” in *Proc. IEEE Int. Conf.
+  Acoust. Speech Signal Process. (ICASSP)*, May 2022, pp. 5273–5277.
+- [22]
+
+  Q. Luo, P. Xiao, Z. Liu, Z. Wan, N. Thomos, Z. Gao, and Z. He, “AFDM-SCMA:
+  A promising waveform for massive connectivity over high mobility channels,”
+  *IEEE Trans. Wireless Commun.*, vol. 23, no. 10, pp. 14 421–14 436.
+- [23]
+
+  H. Yin, X. Wei, Y. Tang, and K. Yang, “Diagonally reconstructed channel
+  estimation for MIMO-AFDM with inter-doppler interference in doubly
+  selective channels,” *IEEE Trans. Wireless Commun.*, vol. 23, no. 10,
+  pp. 14 066–14 079, 2024.
+- [24]
+
+  Y. Ni, P. Yuan, Q. Huang, F. Liu, and Z. Wang, “An integrated sensing and
+  communications system based on affine frequency division multiplexing,”
+  *IEEE Trans. Wireless Commun.*, vol. 24, no. 5, pp. 3763–3779, May
+  2025.
+- [25]
+
+  Y. Tao, M. Wen, Y. Ge, J. Li, E. Basar, and N. Al-Dhahir, “Affine frequency
+  division multiplexing with index modulation: Full diversity condition,
+  performance analysis, and low-complexity detection,” *IEEE J. Sel.
+  Areas Commun.*, vol. 43, no. 4, pp. 1041–1055, Apr. 2025.
+- [26]
+
+  J. Zhu, Q. Luo, G. Chen, P. Xiao, and L. Xiao, “Design and performance
+  analysis of index modulation empowered AFDM system,” *IEEE Wireless
+  Commun. Lett.*, vol. 13, no. 3, pp. 686–690, Mar. 2024.
+- [27]
+
+  G. Liu, T. Mao, Z. Xiao, M. Wen, R. Liu, J. Zhao, E. Basar, Z. Wang, and
+  S. Chen, “Pre-chirp-domain index modulation for full-diversity affine
+  frequency division multiplexing towards 6G,” *IEEE Trans. Wireless
+  Commun.*, 2025.
+- [28]
+
+  H. S. Rou and G. T. F. de Abreu, “Chirp-permuted AFDM for quantum-resilient
+  physical-layer secure communications,” *IEEE Wireless Commun. Lett.*,
+  vol. 14, no. 8, Aug. 2025.
+- [29]
+
+  H. S. Rou and G. T. F. de Abreu, “Chirp-permuted AFDM: A new degree of
+  freedom for next-generation versatile waveform design,” jul, 2025.
+  *arXiv:2507.20825*.
+- [30]
+
+  Y. I. Tek and E. Basar, “A novel and secure AFDM system for high mobility
+  environments,” *IEEE Trans. Veh. Tech. *(early access)**, Jul.
+  2025.
+- [31]
+
+  K. Wu, J. A. Zhang, X. Huang, and Y. J. Guo, “Integrating low-complexity and
+  flexible sensing into communication systems,” *IEEE J. Sel. Areas
+  Commun.*, vol. 40, no. 6, pp. 1873–1889, Jun. 2022.
+- [32]
+
+  IS-GPS-200N, “Navstar GPS space segment/navigation user segment
+  interfaces,” Aug, 2022. [Online]. Available:
+  https://www.gps.gov/technical/icwg/IS-GPS-200N.pdf.
+- [33]
+
+  Y. Jiang, M. K. Varanasi, and J. Li, “Performance analysis of ZF and MMSE
+  equalizers for MIMO systems: An in-depth study of the high SNR regime,”
+  *IEEE Trans. Inf. Theory*, vol. 57, no. 4, pp. 2008–2026, Apr. 2011.
+- [34]
+
+  Q. Zou, A. Tarighat, and A. H. Sayed, “Compensation of phase noise in OFDM
+  wireless systems,” *IEEE Trans. Signal Process*, vol. 55, no. 11, pp.
+  5407–5424, Nov. 2007.
+- [35]
+
+  H. Tian, K. Zhou, H. Jiang, J. Liu, Y. Huang, and D. Feng, “An M-sequence
+  based steganography model for voice over IP,” in *Proc. IEEE Int.
+  Conf. Commun.*, Jun. 2009, pp. 1–5.
+- [36]
+
+  A. Alagil and Y. Liu, “Randomized positioning DSSS with message shuffling
+  for anti-jamming wireless communications,” in *Proc. IEEE Conf. Depend.
+  Secure Comput. (DSC)*, Nov. 2019, pp. 1–8.
+- [37]
+
+  C. Hou, G. Liu, Q. Tian, Z. Zhou, L. Hua, and Y. Lin, “Multisignal modulation
+  classification using sliding window detection and complex convolutional
+  network in frequency domain,” *IEEE Internet Things J.*, vol. 9,
+  no. 19, pp. 19 438–19 449, Oct. 2022.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

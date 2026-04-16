@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>13_2604.10564</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+MasayaIwashima
+RyoOnishi
+
+Engineering School, Department of Mechanical Engineering, Institute of Science Tokyo
+Supercomputing Research Center, Institute of Integrated Research, Institute of Science Tokyo
+
+
+# Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud
+
+###### Abstract
+
+We developed a new explicit cloud microphysical model, based on direct numerical simulation (DNS) with Lagrangian particle tracking.
+The model employs a vertically-elongated quasi-1D computational domain extending from the ground to the cloud top to explicitly capture the vertical structure of clouds.
+This allows us to simulate the all warm-cloud microphysical processes, including activation, condensation growth, collision-coalescence growth, and sedimentation.
+A homogeneous isotropic turbulence field is incorporated into this domain to explicitly resolve the turbulent wind fluctuations.
+Cloud microphysics simulations with and without turbulent wind fluctuations were performed to clarify the impact of turbulence on droplet growth.
+We obtained new insights into the altitude- and time-dependent microphysical statistics, which cannot be obtained through conventional DNS researches for a cubic box domain with periodic boundaries.
+The comparison have shown that turbulence promoted the collision-coalescence growth of droplets.
+During the early developing stage, where the updraft was present, turbulence promoted the collisions between droplets with similar sizes (autoconversions) in the middle layer of the cloud.
+In later stage, relatively large droplets produced by autoconversions actively collected smaller droplets (accretions) in the middle and lower layers.
+The onset of precipitation at the ground occurred earlier and the first raindrop at the ground was larger in turbulence case than that in non-turbulence case.
+
+
+In numerical simulations for atmospheric science, cloud modeling that represents cloud microphysics has been one of the central topics of discussion for more than a half century (Grabowski et al., [2019](#bib.bib7)).
+Cloud modeling has generally adopted the Euler method, which treats grid-average quantities (e.g. mass or/and number of liquid water) as continuous fields.
+The Euler method is generally classified into bulk method and spectral (bin) method.
+In the bulk method, for several hydrometeors such as cloud water and rainwater, mass (or/and number) is/are used as prognostic variable(s) to calculate growth and advection (Kessler, [1969](#bib.bib9); Wisner et al., [1972](#bib.bib34); Lin et al., [1983](#bib.bib12)).
+On the other hand, in the bin method, the size distributions of hydrometeors are discretized into several bins.
+The mass (and/or number) of hydrometeors in each bin are prognostic variables (Berry, [1967](#bib.bib3); Li et al., [2009](#bib.bib11); Onishi and Takahashi, [2012](#bib.bib15)).
+
+With the recent increase in computational power, Lagrangian methods have also been developed (Liu et al., [2023](#bib.bib13)).
+Shima et al. ([2009](#bib.bib24)) proposed a super-droplet method (SDM) combined with large-eddy simulation (LES).
+SDM is a Lagrangian particle tracking-based cloud modeling, in which each computational particle called super-droplet represents multiple real precipitation particles with the same properties.
+In this method, the advection of hydrometeors is calculated as the motion of super-droplets.
+The collision-coalescence growth is calculated by a stochastic scheme (Shima et al., [2009](#bib.bib24), [2020](#bib.bib25)).
+
+In parallel, direct tracking method combined with direct numerical simulation (DNS) has also been developed (Onishi et al., [2015](#bib.bib18); Saito and Gotoh, [2018](#bib.bib22); Chen et al., [2018](#bib.bib4)).
+In this approach, the motion and growth of individual precipitation particles are explicitly calculated.
+Compared to SDM, direct tracking methods reduce stochastic treatments and can more accurately represent collision-coalescence growth.
+In addition, as DNS resolves the smallest scales of turbulence, direct tracking methods enable a more explicit representation of turbulence-particle interactions than SDM and Euler approaches.
+
+The influence of turbulence on cloud microphysics is known to be significant and has been a subject of active discussion for decades (Vaillancourt and Yau, [2000](#bib.bib30); Shaw, [2003](#bib.bib23); Grabowski and Wang, [2013](#bib.bib6)).
+Saffman and Turner ([1956](#bib.bib21)) proposed that, during the early stage of cloud formation, turbulence can promote collision-coalescence among small droplets, leading to the formation of larger droplets.
+In their study, the influence of turbulence on the growth of precipitation particles was formulated for the first time.
+
+Since the 1990s, advances in computational power have enabled the use of computationally expensive numerical approaches.
+In fluid engineering, the influence of turbulence on particle motion has been investigated numerically using direct numerical simulation (DNS) of turbulence combined with particle tracking calculations (Squires and Eaton, [1990](#bib.bib27); Wang and Maxey, [1993](#bib.bib32); Sundaram and Collins, [1997](#bib.bib28); Reade and Collins, [2000](#bib.bib19)).
+Following this development, similar approaches were introduced in cloud microphysics, where DNS coupled with particle tracking has been used to examine the effects of turbulence on cloud microphysical processes (Vaillancourt et al., [2001](#bib.bib31); Franklin et al., [2005](#bib.bib5); Woittiez et al., [2009](#bib.bib35)).
+
+Through these DNS-based studies, a theoretical framework for particle collisions that incorporates the effects of turbulence has been established.
+Wang et al. ([1998](#bib.bib33)) proposed the collision kernel Kᶜ₁,₂ between particles 1 and 2 expressed as
+
+
+$$
+K^{c}_{1,2}=2\pi R_{1,2}^{2}\left\langle\left|w_{r1,2}(r=R_{1,2})\right|\right\rangle g_{1,2}(r=R_{1,2}),
+$$
+
+(1)
+
+
+where R₁,₂ is the sum of the particle radii (collision radius),
+⟨|wᵣ₁,₂(r=R₁,₂)|⟩ is the mean radial relative velocity (RRV) at contact,
+and g₁,₂(r=R₁,₂) is the radial distribution function (RDF) at contact.
+This formulation describes two primary mechanisms by which turbulence enhances particle collisions:
+one is the increase in the RRV due to turbulent shear.
+The other is the preferential concentration of inertial particles, which leads to the increase in RDF at contact.
+
+Subsequent studies in cloud microphysics have further advanced DNS with particle tracking through the incorporation of more detailed microphysical processes.
+For example, Michel et al. ([2023](#bib.bib14)) and Ababaei et al. ([2024](#bib.bib1)) developed DNS that account for particle-particle interactions, such as flow disturbances induced by particle motion and lubrication forces.
+In addition, Onishi et al. ([2015](#bib.bib18)), Saito and Gotoh ([2018](#bib.bib22)), and Chen et al. ([2018](#bib.bib4)) developed models that incorporate collision-coalescence processes, enabling the direct simulation of precipitation particle growth in turbulent flows.
+This method is particularly valuable for investigating how turbulence affects collision-coalescence growth of droplets, and ultimately precipitation formation.
+
+However, due to their high computational cost, the use of the method has been restricted to fundamental research on cloud microphysics and turbulence.
+Most of the previous studies adopted cubic domains with periodic boundaries (Onishi et al., [2015](#bib.bib18); Saito and Gotoh, [2018](#bib.bib22); Chen et al., [2018](#bib.bib4)).
+Although the periodic box domain is numerically convenient, it is not physically realistic: real atmospheric clouds have vertical structure in terms of, for example, supersaturation ratio or droplet size distribution.
+However, the periodic box domain cannot represent such vertical structures of the clouds.
+
+To overcome this limitation, Kunishima and Onishi ([2018](#bib.bib10)) introduced a vertically-elongated quasi-1D computational domain, which covers from the ground to the cloud top, to a direct tracking method.
+In addition, a model for cloud condensation nuclei (CCN) activation was implemented to the method.
+From these extensions, the all warm-cloud microphysical processes (CCN activation, condensation/evaporation growth, collision-coalescence growth, and sedimentation) could be treated by the direct tracking method.
+However, they did not incorporate turbulence into their computation.
+
+Thus, the purpose of the present study is to extend the framework proposed in Kunishima and Onishi ([2018](#bib.bib10)) and incorporate turbulence.
+We aim to investigate how turbulence influences the warm-cloud microphysics using a vertically elongated quasi-one-dimensional domain and implemented turbulence fields.
+Our approach is positioned as an intermediate between the conventional DNS studies and other cloud microphysics schemes.
+It inherits the advantages of direct tracking methods, which are reduced stochastic treatment and explicit representation of turbulence-microphysics interactions.
+It also enables simulations to span the all warm-cloud microphysical processes through the use of a vertically-elongated computational domain.
+
+## 1 Numerical simulation
+
+### 1.1 Overview
+
+![Figure 1](assets/13_2604.10564/x1.png)
+
+
+Figure 1: Schematic of vertically-elongated quasi-1D computational domain.
+Liquid droplets at t=1000 s are visualized.
+
+Numerical simulation is based on Lagrangian Cloud Simulator (LCS) (Onishi et al., [2015](#bib.bib18)), which is a DNS-based Lagrangian particle tracking simulation for warm-cloud microphysics.
+The simulation consists of a combination of Euler framework for flow and scalar (water vapor and temperature) fields and Lagrangian framework for tracking precipitation particles individually.
+
+LCS with vertically-elongated quasi-1D computational domain is based on Kunishima and Onishi ([2018](#bib.bib10)).
+Figure [1](#S1.F1 "Figure 1 ‣ 1.1 Overview ‣ 1 Numerical simulation ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the schematic image of the vertically-elongated domain.
+We can consider the all warm-cloud microphysical processes (CCN activation, condensation/evaporation growth, collision-coalescence growth, and sedimentation) using the vertically-elongated domain covering from the ground to the cloud top.
+
+![Figure 2](assets/13_2604.10564/x2.png)
+
+
+Figure 2: A snapshot of homogeneous isotropic turbulence (HIT) is repeated in the vertical direction to fill the vertically-elongated domain.
+In the figure of HIT, the colored isosurfaces and arrows represent the Q-criterion isosurfaces and the velocity vectors on the x-z plane, respectively.
+
+In this study, a snapshot of homogeneous isotropic turbulence (HIT) is introduced into the vertically-elongated domain to account for turbulence effects on cloud microphysics.
+Figure [2](#S1.F2 "Figure 2 ‣ 1.1 Overview ‣ 1 Numerical simulation ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") illustrates how the snapshot is implemented.
+The snapshot is stacked in the vertically periodic direction of the vertically-elongated domain.
+
+When particles are falling with gravity in a periodic turbulent field, it is known that the particles form curtainlike structures because of the interactions between a large scale of eddy and terminal velocity of particles (Woittiez et al., [2009](#bib.bib35)).
+In order to avoid those artificial structures, we added random perturbations to the horizontal particle positions when falling particles cross the horizontal boundary of the vertically aligned cubic snapshot of HIT.
+The perturbations were set to follow a uniform distribution between -1 mm and +1 mm, which was smaller than the average distance between particles (n₀⁻¹⁄³=2.71 mm, where n₀=5× 10⁷ m⁻³ is the number density of particles).
+
+### 1.2 Euler framework for water vapor fields
+
+The governing equation for the water vapor mixing ratio $Q_{\upsilon}$ is given by
+
+
+$$
+\left(\frac{\partial}{\partial t}+\mathbf{U}\cdot\mathbf{\nabla}\right)Q_{\upsilon}=\kappa_{q}\nabla^{2}Q_{\upsilon}+S_{q},
+$$
+
+ |  | (2) |
+
+where U is the flow velocity,
+κ_q is the diffusion coefficient for water vapor in air,
+and S_q is the source term due to CCN activation and condensation/evaporation growth of droplets.
+While the advection of the water vapor field is calculated explicitly, flow and temperature fields are prescribed (see Section [2.1](#S2.SS1 "2.1 Kinematic model ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud")).
+
+### 1.3 Lagrangian framework for precipitation particles
+
+#### 1.3.1 Motion of particles
+
+The governing equation of motion for the ith particle is given by
+
+
+$$
+\frac{\mathrm{d}\mathbf{V}_{\mathrm{p},i}}{\mathrm{d}t}=-\frac{\alpha_{i}}{\tau_{\mathrm{p},i}}\left[\mathbf{V}_{\mathrm{p},i}-\left(\mathbf{U}(\mathbf{x}_{\mathrm{p},i})+\mathbf{u}(\mathbf{x}_{\mathrm{p},i})\right)\right]+\mathbf{f}_{\mathrm{coll},i}+\mathbf{g},
+$$
+
+(3)
+
+
+where V_p,i is the velocity of the particle,
+U(x_p,i) is the flow velocity at the particle position x_p,i,
+u(x_p,i) is the velocity perturbation caused by surrounding particles,
+and τ_p,i is the particle relaxation time.
+αᵢ is the non-linear drag coefficient defined as αᵢ=1+0.15Re_p,i⁰.⁶⁸⁷, where Re_p,i is the particle Reynolds number (Rowe and Henwood, [1961](#bib.bib20)).
+f_coll,i is the force due to collisions with other particles, and g is the gravitational acceleration.
+
+#### 1.3.2 Growth of particles
+
+CCN activation is treated based on a stochastic model (Twomey, [1959](#bib.bib29)).
+This model represents the relationship between supersaturation ratio and the number of activated droplets.
+The numbers and sizes of newly activated droplets are computed at each time step as a function of the current supersaturation ratio.
+Maritime conditions are assumed, with parameter values following Onishi and Takahashi ([2012](#bib.bib15)).
+The sizes of newly activated droplets follow an exponential distribution, with the average-mass droplet radius set to 11 μ m (Onishi and Takahashi, [2012](#bib.bib15)).
+
+The growth rate of particles by condensation/evaporation is calculated by a radius growth equation that depends on the ambient supersaturation ratio and particle size.
+The supersaturation ratio at the position of each particle is computed by trilinear interpolation from the surrounding grid points.
+Condensation/evaporation growth is coupled with the water vapor field via the term S_q in Eq. ([2](#S1.E2 "In 1.2 Euler framework for water vapor fields ‣ 1 Numerical simulation ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud")).
+
+Collision-coalescence growth is computed geometrically.
+The trajectories of particle pairs between t and t+Δ t are assumed to be linear, and are checked individually to determine whether they collide.
+When the distance between two particles becomes smaller than the sum of their radii (collision radius), a collision is detected.
+The hydrodynamic interaction between particles is considered by solving the Stokes flow around two approaching spheres.
+The coalescence efficiency is assumed to be 1 (i.e., colliding droplet pairs are all coalesced.).
+The breakup process is not considered, as the droplet sizes in the present simulations remain within a range (Weber number We≲ 1) where breakup is not significant.
+This assumption is consistent with the previous simulations in Kunishima and Onishi ([2018](#bib.bib10)).
+
+## 2 Computational settings
+
+### 2.1 Kinematic model
+
+This study adopted a kinematic model, which prescribes the flow field.
+The warm-1 case in the Kinematic Driver (KiD warm-1) (Shipway and Hill, [2012](#bib.bib26); Hill et al., [2023](#bib.bib8)) was adopted.
+This case assumes a simple shallow convective cloud with the prescribed updraft w_updraft defined as
+
+
+$$
+w_{\mathrm{updraft}}\left(t\right)=w_{0}\sin\left(\frac{\pi t}{600}\right)(0 \mathrm{s}\leq t\lt 600 \mathrm{s})\quad 0(600 \mathrm{s}\leq t),
+$$
+
+(4)
+
+
+where w₀=2 m s⁻¹.
+The air parcel is advected by ∫ wᵤpdraft dt=764 m during the first 600 s.
+
+The temperature field does not change with time, while the transport of the water vapor field is explicitly computed according to Eq. ([2](#S1.E2 "In 1.2 Euler framework for water vapor fields ‣ 1 Numerical simulation ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud")).
+
+### 2.2 Initial and boundary conditions
+
+
+Table 1: Initial temperature and moisture profiles for KiD warm-1 (Shipway and Hill, [2012](#bib.bib26); Hill et al., [2023](#bib.bib8)).
+
+| Altitude | Potential temperature | Water vapor mixing ratio |
+| --- | --- | --- |
+| z [m] | Θ [K] | Qᵥ [kg kg⁻¹] |
+| 2250 | 306.7 | 0.00697 |
+| 740 | 297.9 | 0.0138 |
+| 0 | 297.9 | 0.0150 |
+
+
+Table [1](#S2.T1 "Table 1 ‣ 2.2 Initial and boundary conditions ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the initial temperature and moisture profiles for KiD warm-1.
+The gradient of the potential temperature is zero below z=740 m, so that the air is assumed to be well-mixed and neutrally stratified in this region.
+Due to this profile, the cloud base is formed at an altitude of approximately 600∼ 700 m, and the cloud top reaches around 2000 m.
+In this paper, based on these properties, the lower, middle, and upper layers of the cloud are defined as the altitude ranges of 700-750 m, 1200-1250 m, and 1700-1750 m, respectively.
+
+At the initial time, all particles were cloud condensation nuclei (CCNs), which are dry aerosols to be activated to cloud droplets by CCN activation.
+CCNs were uniformly distributed in the domain at the initial time with the number concentration n_p0=5× 10⁷ m⁻³, which assumes maritime conditions (Onishi and Takahashi, [2012](#bib.bib15)).
+
+Periodic boundary conditions were imposed on the particle field in all three directions, except for particles that reach the ground surface (z = 0).
+These particles, hereafter referred to as surface-reaching raindrops, are immediately removed from the system.
+Due to the prescribed updraft, some particles exit the domain through the top boundary and subsequently reenter from the bottom boundary (ground surface).
+Although this treatment may appear unphysical, it does not affect the physical results, as all reentering particles are dry CCN rather than activated liquid droplets.
+
+For the water vapor field, periodic boundary conditions were applied in the horizontal directions.
+The top and bottom boundaries for the water vapor field were Neumann boundary conditions with zero gradient, so that the $Q_{\upsilon}$ value near the ground remains at its initial value.
+
+### 2.3 Homogeneous isotropic turbulence
+
+A snapshot of homogeneous isotropic turbulence (HIT) was created by LCS (Onishi et al., [2015](#bib.bib18)) (flow component only) in a cubic domain with periodic boundary conditions.
+For forcing, reduced communication forcing (FDM-RCF) (Onishi et al., [2011](#bib.bib16)) was adopted.
+
+
+Table 2: Computational setting for homogeneous isotropic turbulence (HIT).
+
+| Number of grids | Representative length | Domain size | Reynolds number |
+| --- | --- | --- | --- |
+| N [-] | L₀ [m] | Lₓ [m] | Re [-] |
+| 32 | 7.96× 10⁻⁴ | 5.00× 10⁻³ | 1.59 |
+
+
+Table 3: Statistics of homogeneous isotropic turbulence (HIT) obtained in a statistically steady state.
+
+| Kolmogorov scale | Taylor microscale | Taylor microscale Reynolds number | Energy dissipation rate |
+| --- | --- | --- | --- |
+| η [m] | λ [m] | Re_λ [-] | ε [m² s⁻³] |
+| 4.27× 10⁻⁴ | 1.97× 10⁻³ | 5.47 | 1.01× 10⁻¹ |
+
+
+Table [2](#S2.T2 "Table 2 ‣ 2.3 Homogeneous isotropic turbulence ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the computational settings of HIT.
+The domain size of the HIT was set to be the same as the horizontal size of the vertically-elongated domain.
+Table [3](#S2.T3 "Table 3 ‣ 2.3 Homogeneous isotropic turbulence ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the statistics of turbulence obtained in a statistically-steady state.
+The energy dissipation rate was set to be around the maximum value measured in cumulus clouds (Vaillancourt and Yau, [2000](#bib.bib30)).
+Due to the reduction of computational cost, the snapshot was averaged over 2³ grid points, resulting in a total grid points of 16³.
+We confirmed that the Taylor microscale Reynolds number Re_λ and the energy dissipation rate ε were not changed significantly by this averaging.
+
+In this study, the prescribed flow field U=(u,v,w) was set to be the sum of the updraft in KiD warm-1 and the HIT flow as
+
+
+$$
+\begin{pmatrix}u(\mathbf{x})\\
+v(\mathbf{x})\\
+w(\mathbf{x},t)\end{pmatrix}=\begin{pmatrix}u_{\mathrm{HIT}}(\mathbf{x})\\
+v_{\mathrm{HIT}}(\mathbf{x})\\
+w_{\mathrm{HIT}}(\mathbf{x})+w_{\mathrm{updraft}}(t)\end{pmatrix},
+$$
+
+ |  | (5) |
+
+where u_HIT, v_HIT, and w_HIT are the HIT velocity components in the x, y, and z directions, respectively.
+
+### 2.4 Computational domain and case configurations
+
+
+Table 4: Computational settings for LAM-case and TURB-case.
+
+|  | Domain size Lₓ² × L_z [m³] | Grid size Δ x² ×Δ z [mm³] | Time interval Δ t [s] | Duration Time Tₜₒₜₐₗ [s] |
+| --- | --- | --- | --- | --- |
+| LAM-case | (5.00× 10⁻³)² ×(2.25× 10³) | 1.67² × 9.77 | 1.25× 10⁻³ | 1800 |
+| TURB-case | (5.00× 10⁻³)² ×(2.25× 10³) | 0.31² × 0.31 | 5.00× 10⁻⁵ | 1800 |
+
+
+Two simulation cases were carried out with the case names LAM-case and TURB-case.
+LAM stands for laminar (without turbulent velocity fluctuations) and TURB stands for turbulent (with turbulent velocity fluctuations).
+The prescribed flow field consists only of the updraft in LAM-case (U=(0,0,wᵤpdraft)), whereas it includes both the updraft and the HIT flow in TURB-case.
+
+Table [4](#S2.T4 "Table 4 ‣ 2.4 Computational domain and case configurations ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the settings of the vertically-elongated domain for both cases.
+The horizontal size of the domain was determined with consideration of the hydrodynamic interactions (HI) and the computational cost:
+The influential length scale of HI is approximately 10 times the particle radius when tha particle Reynolds number is small (Ayala et al., [2007](#bib.bib2); Onishi et al., [2013](#bib.bib17)).
+The effect of HI becomes smaller as the particle size increases and is less significant for particles with r&gt;40 μ m (Reₚ&gt;1) (Kunishima and Onishi, [2018](#bib.bib10)).
+On the other hand, the computational cost highly depends on the number of particles, which is proportional to the horizontal area of the domain.
+Thus, the horizontal size of the domain was set to be 5 mm.
+For particles with r≲ 40 μ m, the influential length scale of HI is ∼ 400 μ m.
+The chosen domain size is much larger than the influential length scale of HI, ensuring that hydrodynamic interactions are properly resolved.
+The vertical size of the domain was set to be 2250 m, which covers from the ground to the cloud top in the KiD warm-1.
+
+In LAM-case, the grid size and the time interval were the same as those in Kunishima and Onishi ([2018](#bib.bib10)).
+In TURB-case, the grid size was set to be the same as that of the snapshot of homogeneous isotropic turbulence (see Section [2.3](#S2.SS3 "2.3 Homogeneous isotropic turbulence ‣ 2 Computational settings ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud")).
+The time interval in TURB-case was 25 times smaller than that in LAM-case.
+This was determined by the ratio of the vertical grid size between LAM-case and TURB-case (9.77 mm/0.31 mm=31.5), so that droplets would not move more than one grid within a single time interval.
+
+## 3 Results and Discussion
+
+![Figure 3](assets/13_2604.10564/x3.png)
+
+
+Figure 3: The collision frequency [m⁻³ s⁻¹] between droplets with dₚ&lt;80 μ m that result in droplets with dₚ≥80 μ m.
+
+![Figure 4](assets/13_2604.10564/x4.png)
+
+
+Figure 4: Temporal evolutions of average diameter (mass-weighted average) at three representative altitudes (lower layer: z=700-750 m, middle layer: z=1200-1250 m, and upper layer: z=1700-1750 m).
+
+![Figure 5](assets/13_2604.10564/x5.png)
+
+
+Figure 5: Temporal evolutions of droplet size distribution (DSD) at three altitude ranges in the cloud (lower layer: z=700-750 m, middle layer: z=1200-1250 m, and upper layer: z=1700-1750 m).
+
+Figure [3](#S3.F3 "Figure 3 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the heat map of the collision frequency [m⁻³ s⁻¹] between droplets with dₚ&lt;80 μ m that result in droplets with dₚ≥80 μ m.
+In LAM-case, the collision frequency was up to about 2000 m⁻³ s⁻¹.
+The frequency was smaller than 1000 m⁻³ s⁻¹ during the early developing stage (t&lt;600 s) in LAM-case.
+In contrast, the frequency reaches over 5000 m⁻³ s⁻¹ in the middle layer of the cloud during the early developing stage in TURB-case.
+These results show that turbulence promoted the collisions of droplet pairs in the middle layer during the early stage.
+
+In addition, the average diameter ratio of the colliding droplets with the threshold diameter of 80 μ m was calculated from 300 s to 600 s.
+The average diameter ratio was 1.88 in LAM-case, while it was 1.66 in TURB-case.
+This result indicates that turbulence promoted the collisions between droplets with similar sizes (autoconversions) during the early stage.
+
+Figure [4](#S3.F4 "Figure 4 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the temporal evolution of average diameter at three representative altitudes in the cloud (lower layer: z=700-750 m, middle layer: z=1200-1250 m, and upper layer: z=1700-1750 m).
+In LAM-case, the average diameters at the three altitudes exhibit little difference.
+In contrast, the time evolution of the average diameter shows a clear difference among the three altitudes in TURB-case.
+First, a discrepancy from LAM-case is observed in the middle layer after around 400 s.
+Later, at around 800 s, a sharp increase is observed in the lower layer.
+
+These results in TURB-case can be explained by the difference in scenario of droplet growth in each layer.
+In the upper layer, condensation occurred later than in the lower layers.
+Therefore, droplet growth was delayed and the average diameter remained small during the early stage.
+In the lower layer, droplets started to form at an early time.
+However, these newly formed droplets were transported upward by the updraft.
+As a result, the average diameter did not increase significantly at the early developing stage.
+In the middle layer, droplets formed in the lower layer were transported upward while undergoing autoconversion by turbulence.
+Consequently, the average diameter increased earlier than in the lower and upper layers, which is shown around 400 s.
+
+After the early developing stage, droplets fell due to the gravity.
+In the middle layer, some growing droplets fell from higher altitudes, whereas others continued to fall toward lower altitudes.
+As a result, the average diameter increased gradually.
+In the lower layer, large droplets formed at higher altitudes, where collision-coalescence growth was enhanced by turbulence during the early stage.
+These droplets then fell into this region while growing through the collection of smaller droplets (accretion).
+This led to a rapid increase in the average diameter at around 800 s.
+
+Figure [5](#S3.F5 "Figure 5 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the temporal evolutions of the droplet size distribution (DSD) f(dₚ) [mm⁻¹] at three representative altitudes in the cloud (lower: z=700-750 m, middle: z=1200-1250 m, and upper: z=1700-1750 m layers).
+The DSD was normalized by total water mass, so that the integral over the entire diameter range is unity (∫₀^∞ f(dₚ) ddₚ=1).
+
+To characterize the broadening of the droplet size distribution (DSD), we focus on the time at which droplets with diameters exceeding dₚ=100 μ m first appear.
+Such large droplets do not appear until after approximately 600 s at all altitudes in LAM-case.
+In contrast, droplets larger than 100 μ m emerge much earlier in the middle layer, at around 400∼ 450 s in TURB-case.
+This early broadening of the DSD in the middle layer clearly demonstrates that turbulence promotes autoconversions during the early developing stage.
+Following this, large droplets appear in the lower layer after approximately 650 s in TURB-case.
+This demonstrates the rapid growth in the lower layer after the early stage.
+These trends are consistent with those observed in the temporal evolution of the average diameter (Fig. [4](#S3.F4 "Figure 4 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud")).
+
+A comparison of the DSD between the middle and lower layers in TURB-case further highlights the difference in growth scenarios.
+When comparing the middle layer to the lower layer in TURB-case, the average diameter at t=700 s in the middle layer is almost the same as that at t=900 s in the lower layer.
+However, the DSD at t=700 s in the middle layer is clearly different from that at t=900 s in the lower layer.
+This also indicates the discrepancy in the growth scenario between the middle and lower layers in TURB-case.
+
+![Figure 6](assets/13_2604.10564/x6.png)
+
+
+Figure 6: The diameter of surface-reaching raindrops and the time when they reach the ground.
+
+Figure [6](#S3.F6 "Figure 6 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the relationship between the diameter of surface-reaching raindrops and the time when they reach the ground.
+Figure [6](#S3.F6 "Figure 6 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") (a) presents the data for all surface-reaching raindrops, while Figure [6](#S3.F6 "Figure 6 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") (b) focuses on the first 10 surface-reaching raindrops.
+The surface precipitation onset occurs approximately 270 s earlier in TURB-case than in LAM-case.
+Furthermore, Fig. [6](#S3.F6 "Figure 6 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") (a) shows that, the size of surface-reaching raindrops is larger in TURB-case by a factor of 1.2 compared to LAM-case.
+This effect is even more pronounced for the first 10 surface-reaching raindrops (Fig. [6](#S3.F6 "Figure 6 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") (b)), with sizes larger by a factor of 1.5.
+These results indicate that promoted collisions caused earlier precipitation onset and larger initial surface-reaching raindrops with the presence of turbulence.
+
+![Figure 7](assets/13_2604.10564/x7.png)
+
+
+Figure 7: The volume of surface-reaching raindrops Vₛᵣ [m³] against the number of constituent particles N_memb.
+
+In the Lagrangian tracking simulation, the growth history of each precipitation particle is individually tracked.
+Figure [7](#S3.F7 "Figure 7 ‣ 3 Results and Discussion ‣ Direct Lagrangian tracking simulation of droplet growth in vertically-developing turbulent cloud") shows the relationship between the volume of surface-reaching raindrops, Vₛᵣ [m³], and the number of constituent particles forming each raindrop, N_memb.
+Here, the constituent particle is defined as the single activated droplet before any collisions occur.
+The slope of the regression line corresponds to the average volume of individual constituent particles, defined as v_c=Vₛᵣ/Nₘemb.
+The slopes indicate that v_c,TURB=2.52× 10⁻¹⁴ (corresponding to d=36.4 μ m water droplet) and v_c,LAM=2.36× 10⁻¹⁴ (correpsonding to d=35.6 μ m water droplet), yielding a ratio of v_c,TURB/v_c,LAM=1.1.
+The factor of 1.1 is non-negligible and will be discussed below.
+
+The numbers of activated droplets during the first 600 s were nearly the same in the two cases: N_act,LAM=1.49× 10⁶ and N_act,TURB=1.51× 10⁶.
+In contrast, the total numbers of collisions during the first 600 s differed substantially due to turbulent enhancement: n_coll,LAM=1.72× 10⁵ and n_coll,TURB=5.47× 10⁵.
+This difference results in the smaller number of droplets in TURB-case than in LAM-case at t=600 s.
+The total volume of condensed water was controlled by the KiD warm-1 configuration, and was nearly the same in both cases.
+Therefore, the smaller number of droplets in TURB-case led to a larger average volume per droplet than in LAM-case.
+Simple estimates show that the ratio of the average volume per droplet in TURB-case, V_TURB, was V_TURB=1.37× V_LAM.
+The factor of 1.37, originated from the enhanced collisions in TURB case, is different from that of 1.1 obtained for v_c.
+This discrepancy can be attributed the differences in condensation growth histories between the two cases.
+Since condensation growth depends on the droplet size, changes in the droplet size distribution can alter the growth history.
+These results confirmed that turbulence affected the condensation growth through the promotion of the collision-coalescence process.
+
+\conclusions
+
+We developed a new explicit cloud microphysical model that incorporates turbulence using direct numerical simulation (DNS) coupled with a Lagrangian particle tracking method.
+The model explicitly accounts for the effects of turbulence on warm-cloud microphysical processes by introducing a snapshot of homogeneous isotropic turbulence into a vertically-elongated quasi-1D computational domain.
+This framework enables us to quantify the impact of turbulence on the warm-cloud microphysical processes, including CCN activation, condensation/evaporation growth, collision-coalescence growth, and sedimentation.
+
+Two different cases of simulations, LAM-case (laminar case without turbulent wind fluctuations) and TURB-case (turbulent case with turbulent wind fluctuations), were conducted to elucidate the impact of turbulence on the precipitation processes.
+We obtained new insights into the altitude- and time-dependent microphysical statistics of precipitation particles in turbulence, which cannot be captured through conventional DNS researches for a periodic cubic box domain.
+
+Compared to LAM-case, results of TURB-case showed an increase in collisions between droplets with similar sizes in the middle layer during the early developing stage with non-zero vertical velocity (t&lt;600 s).
+This indicates that turbulence promoted collisions between droplets with similar sizes, namely autoconversion, in the middle layer during the early stage.
+After the early stage (t≥600 s), a sharp increase in the average diameter was observed in the lower layer in TURB-case.
+These results clearly demonstrate that turbulence promoted autoconversions in the early developing stage and accelerated accretion afterward.
+
+The relationship between the diameter of surface-reaching raindrops and the time when they reach the ground was examined.
+The onset of surface precipitation in TURB-case occurred earlier than that in LAM-case.
+Moreover, the diameters of the first surface-reaching raindrops were significantly larger in TURB-case than in LAM-case.
+These results suggest that turbulence advances the onset of precipitation and increases the size of the first raindrops reaching the surface.
+
+Taking advantage of the Lagrangian particle tracking approach, the collision histories of surface-reaching raindrops were analyzed.
+The relationship between the number of constituent particles and the volume of surface-reaching raindrops was investigated.
+The constituent particle was defined as the single activated droplet before experiencing any collisions.
+The average volume of constituent particles in TURB-case was larger than that in LAM-case.
+The volume difference is attributed to the difference in the condensation growth due to the DSD difference.
+This result suggests that turbulence affected not only the collision-coalescence growth but also the condensation growth through the promotion of the collision-coalescence process in the early developing stage.
+
+\dataavailability
+
+Access to the simulation results can be granted upon request under a collaborative research framework.
+
+\authorcontribution
+
+M.I. developed the model, performed the simulations, and analyzed the data. M.I. wrote the manuscript. R.O. conceived the study. M.I. and R.O. discussed the results and reviewed the manuscript.
+
+\competinginterests
+
+The authors declare that they have no competing interests.
+
+###### Acknowledgements.
+
+The numerical simulations were performed on the supercomputer, TSUBAME 4.0 at Institute of Science Tokyo.
+The authors acknowledge the use of ChatGPT (OpenAI) as a language assistance tool to improve the clarity and readability of the manuscript.
+The use of this tool was limited to grammar correction and stylistic refinement.
+The authors take full responsibility for the content of the manuscript.
+
+## References
+
+- Ababaei et al. (2024)
+
+  Ababaei, A., Michel, A., and Rosa, B.: Collision statistics of droplets in turbulence considering lubrication interactions, mobility of interfaces and non-continuum molecular effects, Flow, Turbulence and Combustion, 112, 33–59, [https://doi.org/10.1007/s10494-023-00450-1](https://arxiv.org/doi.org/https://doi.org/10.1007/s10494-023-00450-1), 2024.
+- Ayala et al. (2007)
+
+  Ayala, O., Grabowski, W. W., and Wang, L. P.: A hybrid approach for simulating turbulent collisions of hydrodynamically-interacting particles, J. Comput. Phys., 225, 51–73, [https://doi.org/10.1016/j.jcp.2006.11.016](https://arxiv.org/doi.org/https://doi.org/10.1016/j.jcp.2006.11.016), 2007.
+- Berry (1967)
+
+  Berry, E. X.: Cloud droplet growth by collection, J. Atmos. Sci., 24, 688–701, [https://doi.org/10.1175/1520-0469(1967)024&lt;0688:CDGBC&gt;2.0.CO;2](https://arxiv.org/doi.org/https://doi.org/10.1175/1520-0469(1967)024&lt;0688:CDGBC&gt;2.0.CO;2), 1967.
+- Chen et al. (2018)
+
+  Chen, S., Yau, M. K., and Bartello, P.: Turbulence effects of collision efficiency and broadening of droplet size distribution in cumulus clouds, J. Atmos. Sci., 75, 203–217, [https://doi.org/10.1175/JAS-D-17-0123.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS-D-17-0123.1), 2018.
+- Franklin et al. (2005)
+
+  Franklin, C. N., Vaillancourt, P. A., Yau, M. K., and Bartello, P.: Collision rates of cloud droplets in turbulent flow, J. Atmos. Sci., 62, 2451–2466, [https://doi.org/10.1175/JAS3493.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS3493.1), 2005.
+- Grabowski and Wang (2013)
+
+  Grabowski, W. W. and Wang, L. P.: Growth of cloud droplets in a turbulent environment, Annu. Rev. Fluid Mech., 45, 293–324, [https://doi.org/10.1146/annurev-fluid-011212-140750](https://arxiv.org/doi.org/https://doi.org/10.1146/annurev-fluid-011212-140750), 2013.
+- Grabowski et al. (2019)
+
+  Grabowski, W. W., Morrison, H., Shima, S., Abade, G. C., Dziekan, P., and Pawlowska, H.: Modeling of cloud microphysics: Can we do better?, Bulletin of the American Meteorological Society, 100, 655–672, [https://doi.org/10.1175/BAMS-D-18-0005.1](https://arxiv.org/doi.org/https://doi.org/10.1175/BAMS-D-18-0005.1), 2019.
+- Hill et al. (2023)
+
+  Hill, A. A., Lebo, Z. J., Andrejczuk, M., Arabas, S., Dziekan, P., Field, P., Gettelman, A., Hoffmann, F., Pawlowska, H., Onishi, R., and Vie, B.: Toward a numerical benchmark for warm rain processes, J. Atmos. Sci., 80, 1329–1359, [https://doi.org/10.1175/JAS-D-21-0275.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS-D-21-0275.1), 2023.
+- Kessler (1969)
+
+  Kessler, E.: On the distribution and continuity of water substance in atmospheric circulations, American Meteorological Society, 1969.
+- Kunishima and Onishi (2018)
+
+  Kunishima, Y. and Onishi, R.: Direct Lagrangian tracking simulation of droplet growth in vertically developing cloud, Atmos. Chem. Phys., 18, 16 619–16 630, [https://doi.org/10.5194/acp-18-16619-2018](https://arxiv.org/doi.org/https://doi.org/10.5194/acp-18-16619-2018), 2018.
+- Li et al. (2009)
+
+  Li, X., Tao, W. K., Khain, A. P., Simpson, J., and Johnson, D. E.: Sensitivity of a cloud-resolving model to bulk and explicit bin microphysical schemes. Part I: Comparisons, J. Atmos. Sci., 66, 3–21, [https://doi.org/10.1175/2008JAS2646.1](https://arxiv.org/doi.org/https://doi.org/10.1175/2008JAS2646.1), 2009.
+- Lin et al. (1983)
+
+  Lin, Y. L., Farley, R. D., and Orville, H. D.: Bulk parameterization of the snow field in a cloud model, J. Climate Appl. Meteorol., 22, 1065–1092, [https://doi.org/10.1175/1520-0450(1983)022&lt;1065:BPOTSF&gt;2.0.CO;2](https://arxiv.org/doi.org/https://doi.org/10.1175/1520-0450(1983)022&lt;1065:BPOTSF&gt;2.0.CO;2), 1983.
+- Liu et al. (2023)
+
+  Liu, Y., Yau, M. K., Shima, S., Lu, C., and Chen, S.: Parameterization and explicit modeling of cloud microphysics: approaches, challenges, and future directions, Adv. Atmos. Sci., 40, 747–790, [https://doi.org/10.1007/s00376-022-2077-3](https://arxiv.org/doi.org/https://doi.org/10.1007/s00376-022-2077-3), 2023.
+- Michel et al. (2023)
+
+  Michel, A., Ababaei, A., and Rosa, B.: The influence of gravity and mass loading on the coalescence of aerodynamically interacting droplets in homogeneous isotropic turbulence, J. Atmos. Sci., 80, 2207–2220, [https://doi.org/10.1175/JAS-D-22-0267.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS-D-22-0267.1), 2023.
+- Onishi and Takahashi (2012)
+
+  Onishi, R. and Takahashi, K.: A warm-bin-cold-bulk hybrid cloud microphysical model, J. Atmos. Sci., 69, 1474–1497, [https://doi.org/10.1175/JAS-D-11-0166.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS-D-11-0166.1), 2012.
+- Onishi et al. (2011)
+
+  Onishi, R., Baba, Y., and Takahashi, K.: Large-scale forcing with less communication in finite-difference simulations of stationary isotropic turbulence, Journal of Computational Physics, 230, 4088–4099, [https://doi.org/10.1016/j.jcp.2011.02.034](https://arxiv.org/doi.org/https://doi.org/10.1016/j.jcp.2011.02.034), 2011.
+- Onishi et al. (2013)
+
+  Onishi, R., Takahashi, K., and Vassilicos, J. C.: An efficient parallel simulation of interacting inertial particles in homogeneous isotropic turbulence, J. Comput. Phys., 242, 809–827, [https://doi.org/10.1016/j.jcp.2013.02.027](https://arxiv.org/doi.org/https://doi.org/10.1016/j.jcp.2013.02.027), 2013.
+- Onishi et al. (2015)
+
+  Onishi, R., Matsuda, K., and Takahashi, K.: Lagrangian tracking simulation of droplet growth in turbulence-turbulence enhancement of autoconversion rate, J. Atmos. Sci., 72, 2591–2607, [https://doi.org/10.1175/JAS-D-14-0292.1](https://arxiv.org/doi.org/https://doi.org/10.1175/JAS-D-14-0292.1), 2015.
+- Reade and Collins (2000)
+
+  Reade, W. C. and Collins, L. R.: A numerical study of the particle size distribution of an aerosol undergoing turbulent coagulation, J. Fluid Mech., 415, 45–64, [https://doi.org/10.1017/S0022112000008521](https://arxiv.org/doi.org/https://doi.org/10.1017/S0022112000008521), 2000.
+- Rowe and Henwood (1961)
+
+  Rowe, P. N. and Henwood, G. A.: Drag Forces in a Hydraulic Model of a Fluidised Bed - Part I, vol. 39, T. I. Chem. Eng.-Lond., 1961.
+- Saffman and Turner (1956)
+
+  Saffman, P. G. and Turner, J. S.: On the collision of drops in turbulent clouds, J. Fluid Mech., 1, 16–30, [https://doi.org/10.1017/S0022112056000020](https://arxiv.org/doi.org/https://doi.org/10.1017/S0022112056000020), 1956.
+- Saito and Gotoh (2018)
+
+  Saito, I. and Gotoh, T.: Turbulence and cloud droplets in cumulus clouds, New J. Phys., 20, 023 001, [https://doi.org/10.1088/1367-2630/aaa229](https://arxiv.org/doi.org/https://doi.org/10.1088/1367-2630/aaa229), 2018.
+- Shaw (2003)
+
+  Shaw, R. A.: Particle-turbulence interactions in atmospheric clouds, Annu. Rev. Fluid Mech., 35, 183–227, [https://doi.org/10.1146/annurev.fluid.35.101101.161125](https://arxiv.org/doi.org/https://doi.org/10.1146/annurev.fluid.35.101101.161125), 2003.
+- Shima et al. (2009)
+
+  Shima, S., Kusano, K., Kawano, A., Sugiyama, T., and Kawahara, S.: The super-droplet method for the numerical simulation of clouds and precipitation: a particle-based and probabilistic microphysics model coupled with a non-hydrostatic model, Q. J. Roy. Meteorol. Soc., 135, 1307–1320, [https://doi.org/10.1002/qj.441](https://arxiv.org/doi.org/https://doi.org/10.1002/qj.441), 2009.
+- Shima et al. (2020)
+
+  Shima, S., Sato, Y., Hashimoto, A., and Hisumi, R.: Predicting the morphology of ice particles in deep convection using the super-droplet method: development and evaluation of SCALE-SDM 0.2.5-2.2.0, -2.2.1, and -2.2.2, Geosci. Model Dev., 13, 4107–4157, [https://doi.org/10.5194/gmd-13-4107-2020](https://arxiv.org/doi.org/https://doi.org/10.5194/gmd-13-4107-2020), 2020.
+- Shipway and Hill (2012)
+
+  Shipway, B. J. and Hill, A. A.: Diagnosis of systematic differences between multiple parametrizations of warm rain microphysics using a kinematic framework, Q. J. Roy. Meteorol. Soc., 138, 2196–2211, [https://doi.org/10.1002/qj.1913](https://arxiv.org/doi.org/https://doi.org/10.1002/qj.1913), 2012.
+- Squires and Eaton (1990)
+
+  Squires, K. D. and Eaton, J. K.: Particle response and turbulence modification in isotropic turbulence, Phys. Fluids, 2, 1191–1203, [https://doi.org/10.1063/1.857620](https://arxiv.org/doi.org/https://doi.org/10.1063/1.857620), 1990.
+- Sundaram and Collins (1997)
+
+  Sundaram, S. and Collins, L. R.: Collision statistics in an isotropic particle-laden turbulent suspension. Part 1. Direct numerical simulations, J. Fluid Mech., 335, 75–109, [https://doi.org/10.1017/S0022112096004454](https://arxiv.org/doi.org/https://doi.org/10.1017/S0022112096004454), 1997.
+- Twomey (1959)
+
+  Twomey, S.: The nuclei of natural cloud formation part II: The supersaturation in natural clouds and the variation of cloud droplet concentration, Geofisica Pura e Applicata, 43, 243–249, [https://doi.org/10.1007/BF01993560](https://arxiv.org/doi.org/https://doi.org/10.1007/BF01993560), 1959.
+- Vaillancourt and Yau (2000)
+
+  Vaillancourt, P. A. and Yau, M. K.: Review of particle-turbulence interactions and consequences for cloud physics, Bull. Am. Meteorol. Soc., 81, 285–298, [https://doi.org/10.1175/1520-0477(2000)081&lt;0285:ROPIAC&gt;2.3.CO;2](https://arxiv.org/doi.org/https://doi.org/10.1175/1520-0477(2000)081&lt;0285:ROPIAC&gt;2.3.CO;2), 2000.
+- Vaillancourt et al. (2001)
+
+  Vaillancourt, P. A., Yau, M. K., and Grabowski, W. W.: Microscopic approach to cloud droplet growth by condensation. Part I: Model description and results without turbulence, J. Atmos. Sci., 58, 1945–1964, [https://doi.org/10.1175/1520-0469(2001)058&lt;1945:MATCDG&gt;2.0.CO;2](https://arxiv.org/doi.org/https://doi.org/10.1175/1520-0469(2001)058&lt;1945:MATCDG&gt;2.0.CO;2), 2001.
+- Wang and Maxey (1993)
+
+  Wang, L. P. and Maxey, M. R.: Settling velocity and concentration distribution of heavy particles in homogeneous isotropic turbulence, J. Fluid Mech., 256, 27–68, [https://doi.org/10.1017/S0022112093002708](https://arxiv.org/doi.org/https://doi.org/10.1017/S0022112093002708), 1993.
+- Wang et al. (1998)
+
+  Wang, L. P., Wexler, A. S., and Zhou, Y.: Statistical mechanical descriptions of turbulent coagulation, Phys. Fluids, 10, 2647–2651, [https://doi.org/10.1063/1.869777](https://arxiv.org/doi.org/https://doi.org/10.1063/1.869777), 1998.
+- Wisner et al. (1972)
+
+  Wisner, C., Orville, H. D., and Myers, C.: A Numerical Model of a Hail-Bearing Cloud, J. Atmos. Sci., 29, 1160–1181, [https://doi.org/10.1175/1520-0469(1972)029&lt;1160:ANMOAH&gt;2.0.CO;2](https://arxiv.org/doi.org/https://doi.org/10.1175/1520-0469(1972)029&lt;1160:ANMOAH&gt;2.0.CO;2), 1972.
+- Woittiez et al. (2009)
+
+  Woittiez, E. J. P., Jonker, H. J. J., and Portela, L. M.: On the combined effects of turbulence and gravity on droplet collisions in clouds: a numerical study, J. Atmos. Sci., 66, 1926–1943, [https://doi.org/10.1175/2005JAS2669.1](https://arxiv.org/doi.org/https://doi.org/10.1175/2005JAS2669.1), 2009.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>58_2304.14037</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers
+
+Borislav Polovnikov
+[borislav.polovnikov@physik.lmu.de](mailto:borislav.polovnikov@physik.lmu.de)
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+Max-Planck-Institut für Quantenoptik, Hans-Kopfermann-Straße 1, 85748 Garching bei München, Germany
+
+Johannes Scherzer
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Subhradeep Misra
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Xin Huang
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+Beijing National Laboratory for Condensed Matter Physics, Institute of Physics, Chinese Academy of Sciences, Beijing 100190, People’s Republic of China
+School of Physical Sciences, CAS Key Laboratory of Vacuum Physics, University of Chinese Academy of Sciences, Beijing 100190, People’s Republic of China
+
+Christian Mohl
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Zhijie Li
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Jonas Göser
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Jonathan Förste
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Ismail Bilgin
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+Kenji Watanabe
+Research Center for Functional Materials, National Institute for Materials Science, 1-1 Namiki, Tsukuba 305-0044, Japan
+
+Takashi Taniguchi
+International Center for Materials Nanoarchitectonics, National Institute for Materials Science, 1-1 Namiki, Tsukuba 305-0044, Japan
+
+Alexander Högele
+[alexander.hoegele@lmu.de](mailto:alexander.hoegele@lmu.de)
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+Munich Center for Quantum Science and Technology (MCQST), Schellingstraße 4, 80799 München, Germany
+
+Anvar S. Baimuratov
+[anvar.baimuratov@lmu.de](mailto:anvar.baimuratov@lmu.de)
+Fakultät für Physik, Munich Quantum Center, and Center for NanoScience (CeNS), Ludwig-Maximilians-Universität München, Geschwister-Scholl-Platz 1, 80539 München, Germany
+
+###### Abstract
+
+We study experimentally and theoretically the hybridization among intralayer and interlayer moiré excitons in a MoSe2/WS2 heterostructure with antiparallel alignment. Using a dual-gate device and cryogenic white light reflectance and narrow-band laser modulation spectroscopy, we subject the moiré excitons in the MoSe2/WS2 heterostack to a perpendicular electric field, monitor the field-induced dispersion and hybridization of intralayer and interlayer moiré exciton states, and induce a cross-over from type I to type II band alignment. Moreover, we employ perpendicular magnetic fields to map out the dependence of the corresponding exciton Landé g-factors on the electric field. Finally, we develop an effective theoretical model combining resonant and non-resonant contributions to moiré potentials to explain the observed phenomenology, and highlight the relevance of interlayer coupling for structures with close energetic band alignment as in MoSe2/WS2.
+
+Two dimensional transition metal dichalcogenides (TMDs) [[1](#bib.bib1), [2](#bib.bib2), [3](#bib.bib3)] and vertically stacked van der Waals heterostructures [[4](#bib.bib4)] have emerged as increasingly significant materials for condensed matter research. Stacking two atomically thin layers with small lattice mismatch or rotational misalignment generally results in a new, long-range moiré superlattice that introduces a periodic potential for charge-carriers and provides a scaffold for ordered electronic states [[5](#bib.bib5), [6](#bib.bib6), [7](#bib.bib7)]. The periodicity of the moiré potential depends sensitively on the rotation angle between the layers [[8](#bib.bib8)], providing means to engineer the physical properties of van der Waals structures and to favor the formation of correlated many-body states [[9](#bib.bib9)].
+
+In their monolayer limit TMDs host tightly bound excitons with large binding energy and strong light-matter interaction [[1](#bib.bib1)]. In twisted or lattice-incommensurate TMD heterobilayers, the presence of a moiré potential leads to the emergence of distinct moiré excitons that can be used to study electronic states optically [[10](#bib.bib10), [11](#bib.bib11)], including signatures of Hubbard model physics and correlation-induced magnetism [[12](#bib.bib12), [13](#bib.bib13)], Wigner crystallization of charge carriers [[14](#bib.bib14), [15](#bib.bib15)] or correlated Mott-insulator states [[14](#bib.bib14), [16](#bib.bib16), [17](#bib.bib17), [18](#bib.bib18), [19](#bib.bib19), [20](#bib.bib20), [21](#bib.bib21)]. In many specific cases of TMD heterostructures, however, the interpretation of optical data is limited by the lack of microscopic understanding of moiré excitons and their interactions with charge carriers. A moiré supercell usually contains thousands of atoms, making full first-principle calculations particularly challenging [[22](#bib.bib22)].
+
+Previous approaches to describe moiré exciton physics have therefore mainly focused on two different continuum models. The first model, applicable to heterostacks with large conduction band (CB) or valence band (VB) offsets as in WSe2/WS2 or MoSe2/WSe2 [[23](#bib.bib23)], employs phenomenological moiré potentials for intra- or interlayer excitons [[24](#bib.bib24), [25](#bib.bib25), [26](#bib.bib26), [27](#bib.bib27), [28](#bib.bib28)]. For nearly aligned bands, on the other hand, resonant interlayer hybridization is dominant and is modelled theoretically by interlayer tunneling [[29](#bib.bib29), [30](#bib.bib30)]. In this work, we demonstrate that the description of exciton states in MoSe2/WS2 heterostacks close to antiparallel alignment requires the consideration of both non-resonant moiré effects and hybridization via tunnel-coupling due to nearly-resonant CBs. To this end, we develop an effective continuum model that combines both phenomenological moiré potential and interlayer hybridization to describe the observed low-energy physics of moiré excitons. The resulting synthesis of the two separate approaches successfully explains the multiplicity of moiré excitons in MoSe2/WS2, as well as their response to electric and magnetic fields.
+
+![Figure 1](assets/58_2304.14037/x1.png)
+
+
+Figure 1: a. Schematics of the MoSe2/WS2 heterostructure in a field-effect device, with top and bottom gate voltages V_T and V_B and a small ac-voltage V_ac for narrow-band laser modulation spectroscopy. b. Top panel: Moiré exciton peaks M₁, M₂ and M₃ in experimental χ^′′ as obtained from white light reflection spectra (black) shown together with the theoretical fit (orange). Bottom panel: The PL spectrum is dominated by the lowest-energy state M₁ due to fast population relaxation. c. Band structure of antiparallel MoSe2/WS2 heterostack with spin-up and spin-down polarized subbands indicated by solid and dashed lines, as well as intralayer (X) and interlayer (IX) excitons. d. Geometry of the mini Brillouin zones with moiré reciprocal vectors bⱼ (red arrows) and lowest-order interlayer coupling (violet arrows). The red and blue points represent intra- and interlayer states considered in the theoretical model.
+
+To control the resonance energy of interlayer excitons we fabricated a dual-gate field-effect device with the schematics shown in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a, consisting of a MoSe2/WS2 heterobilayer (HBL) encapsulated by hexagonal boron nitride (hBN) with few-layer graphite electrodes (G) as the top and bottom gates. Applying opposite gate voltages V_B and V_T=-V_B subjects the HBL to a perpendicular electric field proportional to Δ V_TB=V_B-V_T. By using crystals synthesized with chemical vapor deposition (CVD) [[31](#bib.bib31)], we controlled the rotational orientation of the individual monolayers by optically aligning the triangular edges of the flakes and fabricated a sample of antiparallel (H-type) stacking with a 179±1° angle [[32](#bib.bib32)]. In this case, the K-valley of MoSe2 is closely aligned with the K′-valley of WS2. In Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")c we show the spin configuration of the lowest-energy CBs and the highest-energy VBs for the respective valleys of the two layers.
+
+First, we performed cryogenic white light differential reflectance (DR) measurements and computed the imaginary part of the dielectric susceptibility χ^′′ proportional to absorption [[32](#bib.bib32)]. In Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b, we show the spectrum at charge neutrality with three moiré exciton peaks M₁, M₂ and M₃. The peak M₁ at 1.60 eV, which is approximately 30 meV below the monolayer MoSe2 A-exciton at 1.63 eV, has the largest oscillator strength. The peaks M₂ and M₃ have decreasing oscillator strengths and lie 38 and 65 meV above M₁, respectively. M₁ is the exciton ground state of the system with bright emission in photoluminescence (PL), whereas the higher states are quenched by rapid population relaxation.
+
+The three moiré peaks have been in part already reported in previous works on MoSe2/WS2 [[33](#bib.bib33), [34](#bib.bib34), [35](#bib.bib35), [36](#bib.bib36)]. Notably, theoretical studies predicted close energetic alignment of the CBs between MoSe2 and WS2 [[23](#bib.bib23)], suggesting hybridization-induced interlayer character for the lowest-energy excitons [[33](#bib.bib33), [34](#bib.bib34), [30](#bib.bib30)]. Accordingly, by studying the exciton energy dispersion in perpendicular electric fields, recent experimental works observed both intra- and interlayer moiré excitons [[35](#bib.bib35), [36](#bib.bib36)] similar to our findings. To describe the complexity of both intra- and interlayer excitons in MoSe2/WS2, we develop in the following an effective continuum model and demonstrate its validity by comparison with experimental observations.
+
+We start by developing an effective continuum model that combines an intralayer moiré potential with near-resonant interlayer tunneling responsible for layer-hybridization. The large VB offset between MoSe2 and WS2 [[23](#bib.bib23)] simplifies the analysis of the energetically lowest spin-bright exciton states, and it is sufficient to consider only intralayer excitons (X) of MoSe2 and interlayer excitons (IX) consisting of a hole in MoSe2 and an electron in WS2 (as indicated in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")c). The twist angle $\theta\approx 179^{\circ}$ and the lattice constant mismatch between the two layers result in a small valley mismatch which we denote by ΔK=K_WS₂′-K_MoSe₂. The long-range periodicity of the moiré lattice is reflected by the formation of a mini Brillouin zone (mBZ) [[8](#bib.bib8)] with the moiré reciprocal lattice vectors g(n,m)=nb₁+mb₂ shown in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d. Here, n and m are integers, bⱼ=(C₆ʲ⁻³-C₆ʲ⁺¹)ΔK are the first-shell reciprocal lattice vectors, j=1,2,...,6, and C_ν^μ represents rotation by 2πμ/ν (Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d). We define the mBZ as in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d with the center γ matching the K-valley of MoSe2 (K_MoSe₂), and the point κ at the K′-valley of WS2 (K_WS₂′).
+
+To define the general moiré Hamiltonian, we first introduce two moiré potentials [[24](#bib.bib24), [25](#bib.bib25), [26](#bib.bib26)] for X and IX excitons:
+
+
+$$
+V(\mathbf{r})=\sum_{j=1}^{6}V_{j}\exp{(i\mathbf{b}_{j}\mathbf{r})}\,,\quad W(\mathbf{r})=\sum_{j=1}^{6}W_{j}\exp{(i\mathbf{b}_{j}\mathbf{r})}\,.
+$$
+
+(1)
+
+
+These are the lowest order harmonic expansions of the moiré trapping potential which, due to the 120° rotational symmetry, are subject to the usual symmetry relations V₁=V₃=V₅≡V and V₂=V₄=V₆≡V∗ (and analogously for W). Restricting ourselves to the low-energy physics of moiré excitons, we assume parabolic dispersions, $E(\mathbf{k})=E_{\text{X}}+\hbar^{2}|\mathbf{k}|^{2}/(2M_{\text{X}})$ and $\mathcal{E}(\mathbf{k^{\prime}})=E_{\text{IX}}+\hbar^{2}|\mathbf{k^{\prime}}|^{2}/(2M_{\text{IX}})$. Here k and k′ are the center-of-mass wave vectors of X and IX excitons measured from γ and κ, respectively, M_X and M_IX are their effective masses, and E_X and E_IX are band gaps averaged over the moiré supercell, resulting in:
+
+
+$$
+\langle\mathbf{k}+\mathbf{g^{\prime}}|H_{\text{X}}|\mathbf{k+g}\rangle_{\text{X}}=\delta_{\mathbf{g,g^{\prime}}}E(\mathbf{k})+\sum_{j=1}^{6}V_{j}\delta_{\mathbf{g-g^{\prime},b}_{j}}\,,\quad \langle\mathbf{k^{\prime}}+\mathbf{g^{\prime}}|H_{\text{IX}}|\mathbf{k^{\prime}+g}\rangle_{\text{IX}}=\delta_{\mathbf{g,g^{\prime}}}\mathcal{E}(\mathbf{k^{\prime}})+\sum_{j=1}^{6}W_{j}\delta_{\mathbf{g-g^{\prime},b}_{j}}.
+$$
+
+(2)
+
+
+Notably, the moiré potentials V and W do not include resonant interaction terms between X and IX excitons yet, which we introduce explicitly [[30](#bib.bib30)] by defining the Hamiltonian as:
+
+
+$$
+H=\\
+\begin{pmatrix}H_{\text{X}}&amp;T\\
+T^{\ast }&amp;H_{\text{IX}}\end{pmatrix},
+$$
+
+(3)
+
+
+where the tunneling is described by interlayer hopping elements
+
+
+$$
+\langle\text{IX},\mathbf{k^{\prime}+g^{\prime}}|T|\text{X},\mathbf{k+g}\rangle=\sum_{\eta=0}^{2}t\delta_{\mathbf{k+g-k^{\prime}-g^{\prime}},C^{\eta}_{3}\Delta\mathbf{K}},
+$$
+
+(4)
+
+
+with the hopping parameter t. This corresponds to hybridization of MoSe2 excitons X with the closest three IX states in the reciprocal space denoted by the violet arrows in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d [[29](#bib.bib29), [30](#bib.bib30)].
+
+![Figure 2](assets/58_2304.14037/x2.png)
+
+
+Figure 2: a. Experimental DR signal of MoSe2/WS2 as a function of the out-of-plane electric field. b. Corresponding simulation of χ^′′(ω) capturing the strong intralayer character of the three lowest-energy moiré exciton peaks as well as their relative strengths. Inhomogeneous broadening was included by smoothing χ^′′(ω) over a 5 meV broad Gaussian kernel in the fit parameter E_IX.
+
+Finally, to reduce computational complexity, we restrict the number of vectors g considered in the Hamiltonian and keep only the lowest seven X-bands and six IX-bands arising from band folding of mBZs as specified by the red and blue dots in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d, respectively. Furthermore, we assume that the non-resonant part of the interlayer potential is zero, W₁...₆=0, essentially resulting in the 13-band Hamiltonian:
+
+
+$$
+H(\mathbf{k})=\left(\begin{array}{lllllllllllll}E_{0}&amp;V&amp;V^{\ast }&amp;V&amp;V^{\ast }&amp;V&amp;V^{\ast }&amp;t&amp;t&amp;t&amp;0&amp;0&amp;0\\
+V^{\ast }&amp;E_{1}&amp;V&amp;0&amp;0&amp;0&amp;V&amp;0&amp;0&amp;t&amp;0&amp;t&amp;0\\
+V&amp;V^{\ast }&amp;E_{2}&amp;V^{\ast }&amp;0&amp;0&amp;0&amp;t&amp;0&amp;0&amp;0&amp;t&amp;0\\
+V^{\ast }&amp;0&amp;V&amp;E_{3}&amp;V&amp;0&amp;0&amp;t&amp;0&amp;0&amp;0&amp;0&amp;t\\
+V&amp;0&amp;0&amp;V^{\ast }&amp;E_{4}&amp;V^{\ast }&amp;0&amp;0&amp;t&amp;0&amp;0&amp;0&amp;t\\
+V^{\ast }&amp;0&amp;0&amp;0&amp;V&amp;E_{5}&amp;V&amp;0&amp;t&amp;0&amp;t&amp;0&amp;0\\
+V&amp;V^{\ast }&amp;0&amp;0&amp;0&amp;V^{\ast }&amp;E_{6}&amp;0&amp;0&amp;t&amp;t&amp;0&amp;0\\
+t^{\ast }&amp;0&amp;t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;0&amp;\mathcal{E}_{0}&amp;0&amp;0&amp;0&amp;0&amp;0\\
+t^{\ast }&amp;0&amp;0&amp;0&amp;t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;\mathcal{E}_{1}&amp;0&amp;0&amp;0&amp;0\\
+t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;0&amp;0&amp;t^{\ast }&amp;0&amp;0&amp;\mathcal{E}_{2}&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;0&amp;\mathcal{E}_{3}&amp;0&amp;0\\
+0&amp;t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;0&amp;0&amp;0&amp;0&amp;0&amp;0&amp;\mathcal{E}_{4}&amp;0\\
+0&amp;0&amp;0&amp;t^{\ast }&amp;t^{\ast }&amp;0&amp;0&amp;0&amp;0&amp;0&amp;0&amp;0&amp;\mathcal{E}_{5}\end{array}\right).
+$$
+
+(5)
+
+
+The first seven diagonal terms correspond to the X bands marked by the red dots in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d, with
+
+
+$$
+E_{0}(\mathbf{k})=E(\mathbf{k}),\quad E_{j}(\mathbf{k})=E(\mathbf{k-b}_{j}),
+$$
+
+(6)
+
+
+for j=1,2,...,6; the last six diagonal terms relate to IXs marked by the blue dots in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")d:
+
+
+$$
+\mathcal{E}_{\eta}(\mathbf{k})=\mathcal{E}(\mathbf{k}-C^{\eta}_{3}\Delta\mathbf{K}),\quad\mathcal{E}_{\zeta}(\mathbf{k})=\mathcal{E}(\mathbf{k}+2C^{\zeta-3}_{3}\Delta\mathbf{K}),
+$$
+
+(7)
+
+
+where η=0,1,2 and ζ=3,4,5. In total, this Hamiltonian combines the non-resonant intralayer continuum model described by the potential V [[24](#bib.bib24), [25](#bib.bib25), [26](#bib.bib26)] with the interlayer hybridization described by the hopping parameter t [[29](#bib.bib29), [30](#bib.bib30)], and it can be used to compute the band dispersion within the full mBZ. Here, since we are mainly interested in the optical response of the system, we limit ourselves to the center of the mBZ at the γ-point. After diagonalization of the Hamiltonian in Eq. ([5](#S0.E5 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")), we obtain the imaginary part of the dielectric susceptibility χ^′′ by projecting the eigenstates onto the fundamental A-exciton ground state as:
+
+
+$$
+\chi^{\prime\prime}(\omega)\approx\chi^{\prime\prime}_{0}\sum_{m=1}^{13}\left|\langle m|A\rangle\right|^{2}\frac{\gamma_{0}^{2}}{\hbar^{2}(\omega-\omega_{m})^{2}+\gamma_{0}^{2}},
+$$
+
+(8)
+
+
+where |A⟩ is the MoSe2 intralayer exciton state corresponding to the first row and column in Eq. ([5](#S0.E5 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")), χ^′′₀ is its dielectric susceptibility [[24](#bib.bib24)], |m⟩ and $\hbar\omega_{m}$ are the eigenstates and eigenvalues of the m-th exciton band obtained from the diagonalized Hamiltonian in Eq. ([5](#S0.E5 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")), and γ₀ is a peak broadening parameter. Notably, this implies that the oscillator strength of the |A⟩ exciton is redistributed among the set of the moiré excitons |m⟩.
+
+By fitting the model to electric field dependent data shown below (Figs. [2](#S0.F2 "Figure 2 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers") and [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")) we reproduce the multiplicity and relative oscillator strengths of the three moiré exciton states with very good agreement. In Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b we show the theoretical χ^′′ obtained for the material parameters a_MoSe₂=0.3288 nm, a_WS₂=0.3154 nm, M_X=1.44m₀, and M_IX=0.86m₀ [[37](#bib.bib37), [38](#bib.bib38)] with electron mass m₀, and with free fitting parameters E_X=1617 meV, E_IX=1614 meV, $\theta=178.8^{\circ}$, |V|=9.3 meV, arg(V)=π/5, t=3 meV and γ₀=4 meV. We emphasize that even though E_IX&lt;E_X, the fitting implies a type I heterostructure due to the relation $E_{\text{IX}}\gt \min[E_{\text{X}}+V(\mathbf{r})]\approx 1566$ meV, with a single-particle CB offset in the order of 50 meV. The remaining free fit parameters for a given twist angle, namely |V|, arg(V), and t, determine the intra- and interlayer character of moiré excitons as well as their energy separations and oscillator strengths.
+
+The validity of the model is best seen by comparison with the data in Fig. [2](#S0.F2 "Figure 2 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a showing the evolution of the DR spectra with an out-of-plane electric field proportional to Δ V_TB. As already pointed out in previous studies of the heterostack [[35](#bib.bib35), [36](#bib.bib36)], the peaks M₁ and M₂ behave as intralayer states with vanishingly small linear slopes of the first-order Stark effect. For these peaks in particular, this implies that they can be captured in terms of the non-resonant moiré potential V, whereas interlayer tunneling plays a negligible role. The peak M₃, on the contrary, exhibits two distinct branches with finite dispersion as expected for an avoided crossing of X and IX states with weak coupling, which is controlled by the parameter t in the model. Also, M₁ and M₂ show minor narrowing with a small red-shift at high Δ V_TB≥18V, indicating the presence of dark IX resonances.
+
+To describe this behavior we compute the evolution of χ^′′(ω) as a function of Δ V_TB by shifting the IX resonance energies in ([7](#S0.E7 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")) as
+
+
+$$
+\mathcal{E}(\Delta V_{\text{TB}})=\mathcal{E}-\frac{ed\Delta V_{\text{TB}}}{\varepsilon l},
+$$
+
+(9)
+
+
+where e is the electron charge, d=0.6 nm the distance between the two TMD layers, l=110 nm the distance between the top and bottom gates, and ε≈ 4 the effective dielectric constant [[39](#bib.bib39)]. The resulting susceptibility, as plotted in Fig. [2](#S0.F2 "Figure 2 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b, captures the main features of the experimental data such as the relative strengths of the peaks, the strong intralayer character of M₁ and M₂, the avoided crossing of the M₃ doublet and the IX perturbation of M₁ at high positive fields. At the same time, it predicts a weak coupling of M₂ with an IX state at Δ V_TB ≈-10 V which can not be observed in white-light DR.
+
+![Figure 3](assets/58_2304.14037/x3.png)
+
+
+Figure 3: a. Narrow-band modulation spectroscopy signal of MoSe2/WS2 as a function of the applied out-of-plane electric field. b. Dispersion of the eigenvalues of the Hamiltonian in Eq. ([5](#S0.E5 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")) as a function of the electric field and experimental exciton g-factors of the respective resonances color-coded from -5.5 (yellow) to 0 (black) .
+
+![Figure 4](assets/58_2304.14037/x4.png)
+
+
+Figure 4: Spatial distribution of the exciton wavefunction for the three lowest-energy bright moiré states M₁, M₂ and M₃ (all scale bars are 5 nm). All three states are located in different positions of the moiré supercell delimited by the white dashed lines.
+
+To improve the sensitivity to interlayer states we repeated the field-dependent measurement with the modulation-spectroscopy technique – an approach that uses a narrow-band tunable laser to measure differential absorbance or reflectance at a given laser energy [[40](#bib.bib40), [41](#bib.bib41), [42](#bib.bib42)]. The measurement is performed by modulating one of the gates of the device by a small ac-voltage (V_ac in Fig. [1](#S0.F1 "Figure 1 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a) and using a lock-in amplifier to detect the reflected signal at the same frequency, R_ac, simultaneously with the dc part of photosignal, R_dc [[32](#bib.bib32)]. In Fig. [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a we show the narrow-band differential reflectance DR′=Rₐc/R_dc with signatures of both intra- and interlayer states: the interlayer character of the M₃ doublet becomes much more prominent compared to the white-light DR data, the red-shifts of M₁ and M₂ at high Δ V_TB confirm the admixing of IX excitons, and the contrast change of M₂ at Δ V_TB ≈-20 V suggests the coupling to a dark IX state made visible with this technique.
+
+In Fig. [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b we show the dispersion of the peaks extracted from Fig. [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a alongside the evolution of the eigenvalues of the Hamiltonian in Eq. ([5](#S0.E5 "In Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")) as a function of Δ V_TB. In contrast to Fig. [2](#S0.F2 "Figure 2 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b, where the oscillator strengths of the three bright excitons are visible, here the dotted lines indicate the eigenvalues corresponding to all 13 moiré exciton bands irrespective of their oscillator strength. The experimental dispersion of all three peaks resolved in Fig. [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")a is well captured by our theoretical model. In particular, we find that in the neutral regime the first IX state – which is momentum-dark and can not be observed in Fig. [2](#S0.F2 "Figure 2 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers") – lies 30 meV above the ground state M₁, confirming the type I character of the underlying MoSe2/WS2 HBL. Similarly, the moiré states and their anticrossings at the energy of approximately 1.655 eV are optically inactive due to dipole-forbidden intralayer components.
+
+In addition to the electric field dependence we studied the valley Zeeman effect of moiré excitons by repeating the modulation-spectroscopy measurements for out-of-plane magnetic fields in the range of B=± 6T. The colors of the experimental data in Fig. [3](#S0.F3 "Figure 3 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers")b show the g-factors of the respective peaks for different electric fields, ranging from g=-5.5 (yellow) through -2 (purple) to 0 (black). We observe that for electric fields where M₁ and M₂ follow vertical lines of zero Stark effect due to nearly-pure MoSe2 character, the corresponding g-factors are close to the fundamental MoSe2 A-exciton with g_A ≈-4. Near the IX-X avoided crossings, on the contrary, all three states M₁, M₂ and M₃ exhibit sizable changes in the g-factors reaching values up to 0. The effect is most pronounced for the dispersive branch of M₁ at high positive electric fields as well as the M₃ doublet, which we attribute to field-induced hybridization with interlayer states.
+
+Due to a non-trivial dependence of the exciton g-factor on the exciton momentum [[43](#bib.bib43)], a quantitative modeling of this behavior is out of scope of this work. The overall trend, however, is consistent with the intralayer character of the peaks M₁ and M₂ at negative electric fields, and with interlayer admixing near avoided crossings captured by our theoretical model. Notably, we find both in experiment and theory a pronounced cross-over from the intralayer to the interlayer ground state at Δ V_TB=20 V, corresponding to an electric field of 0.05 V/nm. This field is relatively small as compared to MoSe2/WS2 HBL with parallel alignment that exhibits such a cross-over at the field of 0.25 V/nm [[35](#bib.bib35)].
+
+Finally, for zero electric and magnetic fields, we illustrate the difference of the three bright moiré exciton peaks by plotting the amplitude of their wavefunctions for different positions r within the moiré superlattice in Fig. [4](#S0.F4 "Figure 4 ‣ Field-induced hybridization of moiré excitons in MoSe2/WS2 heterobilayers") [[32](#bib.bib32)]. Remarkably, all three states are located at different points of the moiré supercell and exhibit different spatial distributions: the ground state exciton M₁ is tightly localized, whereas both M₂ and M₃ have non-negligible spatial extents. We note that a detailed modeling of the spatial distribution requires the explicit knowledge of both the electron and the hole potential, similar to microscopic ab initio calculations for moiré excitons in WS2/WSe2 [[22](#bib.bib22)]. Within our effective model, the spatial characteristics of moiré excitons are mainly captured through the phase of the moiré potential, $\arg(V)$. The implications of different spatial characteristics of moiré excitons for their charge-doping behavior  [[44](#bib.bib44)] will be discussed elsewhere.
+
+In summary, our work demonstrates that the main phenomenology of moiré excitons can be modeled by a simple Hamiltonian combining a non-resonant moiré potential with resonant hybridization. It highlights the importance of both effects in MoSe2/WS2 heterostructures with nearly aligned bands, where our effective continuum model accurately captures the main experimental observations. Its general applicability will open avenues for future studies in related two-dimensional moiré structures with significance of both intra- and interlayer effects. Finally, the observed hybridization of intra- and interlayer moiré excitons at moderate electric fields identify MoSe2/WS2 heterostacks as an ideal material system to explore the regime of dipolar exciton-polaritons with inherently strong light-matter coupling and strong mutual interaction.
+
+###### Acknowledgements.
+
+We acknowledge funding by the European Research Council (ERC) under the Grant Agreement No. 772195 as well as the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) within the Priority Programme SPP 2244 2DMP and the Germany’s Excellence Strategy EXC-2111-390814868. B. P acknowledges funding by IMPRS-QST. I. B. acknowledges support from the Alexander von Humboldt Foundation. X. H. and A. S. B. received funding from the European Union’s Framework Programme for Research and Innovation Horizon 2020 (2014–2020) under the Marie Skłodowska-Curie Grant Agreement No. 754388 (LMUResearchFellows) and from LMUexcellent, funded by the Federal Ministry of Education and Research (BMBF) and the Free State of Bavaria under the Excellence Strategy of the German Federal Government and the Länder. Z. L. was supported by the China Scholarship Council (CSC), No. 201808140196. K.W. and T.T. acknowledge support from JSPS KAKENHI (Grant Numbers 19H05790, 20H00354 and 21H05233).
+
+B. P., J. S., and S. M. contributed equally to this work.
+
+## References
+
+- Wang *et al.* [2018a]
+  G. Wang, A. Chernikov,
+  M. M. Glazov, T. F. Heinz, X. Marie, T. Amand, and B. Urbaszek, Colloquium: Excitons in atomically thin transition metal dichalcogenides, [Rev. Mod. Phys. 90, 021001 (2018a)](https://doi.org/10.1103/RevModPhys.90.021001).
+- Koperski *et al.* [2017]
+  M. Koperski, M. R. Molas,
+  A. Arora, K. Nogajewski, A. O. Slobodeniuk, C. Faugeras, and M. Potemski, Optical properties of atomically thin transition metal
+  dichalcogenides: observations and puzzles, [Nanophotonics 6, 1289 (2017)](https://doi.org/10.1515/nanoph-2016-0165).
+- Manzeli *et al.* [2017]
+  S. Manzeli, D. Ovchinnikov, D. Pasquier, O. V. Yazyev, and A. Kis, 2D transition metal
+  dichalcogenides, [Nat. Rev. Mater. 2, 1 (2017)](https://doi.org/10.1038/natrevmats.2017.33).
+- Geim and Grigorieva [2013]
+  A. K. Geim and I. V. Grigorieva, Van der Waals
+  heterostructures, [Nature 499, 419 (2013)](https://doi.org/10.1038/nature12385).
+- Balents *et al.* [2020]
+  L. Balents, C. R. Dean,
+  D. K. Efetov, and A. F. Young, Superconductivity and strong correlations in
+  moiré flat bands, [Nat. Phys. 16, 725 (2020)](https://doi.org/10.1038/s41567-020-0906-9).
+- Bistritzer and MacDonald [2011]
+  R. Bistritzer and A. H. MacDonald, Moiré bands in twisted double-layer
+  graphene, [Proc. Natl. Acad. Sci. U.S.A. 108, 12233 (2011)](https://doi.org/10.1073/pnas.1108174108).
+- Mak and Shan [2022]
+  K. F. Mak and J. Shan, Semiconductor
+  moiré materials, [Nat. Nanotechnol. 17, 686 (2022)](https://doi.org/10.1038/s41565-022-01165-6).
+- Hermann [2012]
+  K. Hermann, Periodic overlayers and
+  moiré patterns: theoretical studies of
+  geometric properties, [J. Phys.: Condens. Matter 24, 314210 (2012)](https://doi.org/10.1088/0953-8984/24/31/314210).
+- Ribeiro-Palau *et al.* [2018]
+  R. Ribeiro-Palau, C. Zhang, K. Watanabe,
+  T. Taniguchi, J. Hone, and C. R. Dean, Twistable electronics with dynamically rotatable
+  heterostructures, [Science 361, 690 (2018)](https://doi.org/10.1126/science.aat6981).
+- Wilson *et al.* [2021]
+  N. P. Wilson, W. Yao,
+  J. Shan, and X. Xu, Excitons and emergent quantum phenomena in stacked 2D
+  semiconductors, [Nature 599, 383 (2021)](https://doi.org/10.1038/s41586-021-03979-1).
+- Huang *et al.* [2022]
+  D. Huang, J. Choi,
+  C.-K. Shih, and X. Li, Excitons in semiconductor
+  moiré superlattices, [Nat. Nanotechnol. 17, 227 (2022)](https://doi.org/10.1038/s41565-021-01068-y).
+- Tang *et al.* [2020]
+  Y. Tang, L. Li, T. Li, Y. Xu, S. Liu, K. Barmak, K. Watanabe,
+  T. Taniguchi, A. H. MacDonald, J. Shan, and K. F. Mak, Simulation of Hubbard model physics in WSe2/WS2 moiré
+  superlattices, [Nature 579, 353 (2020)](https://doi.org/10.1038/s41586-020-2085-3).
+- Campbell *et al.* [2022]
+  A. J. Campbell, M. Brotons-Gisbert, H. Baek, V. Vitale,
+  T. Taniguchi, K. Watanabe, J. Lischner, and B. D. Gerardot, Exciton-polarons in the presence of strongly correlated
+  electronic states in a MoSe2/WSe2 moiré
+  superlattice, [npj 2D Mater. Appl. 6, 1 (2022)](https://doi.org/10.1038/s41699-022-00358-w).
+- Regan *et al.* [2020]
+  E. C. Regan, D. Wang,
+  C. Jin, M. I. Bakti Utama, B. Gao, X. Wei, S. Zhao, W. Zhao, Z. Zhang, K. Yumigeta, M. Blei, J. D. Carlström, K. Watanabe, T. Taniguchi, S. Tongay, M. Crommie, A. Zettl, and F. Wang, Mott and
+  generalized Wigner crystal states in WSe2/WS2 moiré
+  superlattices, [Nature 579, 359 (2020)](https://doi.org/10.1038/s41586-020-2092-4).
+- Zhou *et al.* [2021]
+  Y. Zhou, J. Sung, E. Brutschea, I. Esterlis, Y. Wang, G. Scuri, R. J. Gelly, H. Heo, T. Taniguchi,
+  K. Watanabe, G. Zaránd, M. D. Lukin, P. Kim, E. Demler, and H. Park, Bilayer
+  wigner crystals in a transition metal dichalcogenide heterostructure, [Nature 595, 48 (2021)](https://doi.org/10.1038/s41586-021-03560-w).
+- Shimazaki *et al.* [2020]
+  Y. Shimazaki, I. Schwartz,
+  K. Watanabe, T. Taniguchi, M. Kroner, and A. Imamoğlu, Strongly correlated electrons and hybrid excitons in a moiré
+  heterostructure, [Nature 580, 472 (2020)](https://doi.org/10.1038/s41586-020-2191-2).
+- Wang *et al.* [2020]
+  L. Wang, E.-M. Shih,
+  A. Ghiotto, L. Xian, D. A. Rhodes, C. Tan, M. Claassen, D. M. Kennes, Y. Bai, B. Kim, K. Watanabe, T. Taniguchi, X. Zhu, J. Hone, A. Rubio, A. N. Pasupathy, and C. R. Dean, Correlated electronic phases
+  in twisted bilayer transition metal dichalcogenides, [Nat. Mater. 19, 861 (2020)](https://doi.org/10.1038/s41563-020-0708-6).
+- Huang *et al.* [2021]
+  X. Huang, T. Wang,
+  S. Miao, C. Wang, Z. Li, Z. Lian, T. Taniguchi,
+  K. Watanabe, S. Okamoto, D. Xiao, S.-F. Shi, and Y.-T. Cui, Correlated
+  insulating states at fractional fillings of the WS2/WSe2 moiré
+  lattice, [Nat. Phys. 17, 715 (2021)](https://doi.org/10.1038/s41567-021-01171-w).
+- Ghiotto *et al.* [2021]
+  A. Ghiotto, E.-M. Shih,
+  G. S. S. G. Pereira,
+  D. A. Rhodes, B. Kim, J. Zang, A. J. Millis, K. Watanabe, T. Taniguchi, J. C. Hone, L. Wang, C. R. Dean, and A. N. Pasupathy, Quantum criticality in twisted
+  transition metal dichalcogenides, [Nature 597, 345 (2021)](https://doi.org/10.1038/s41586-021-03815-6).
+- Xu *et al.* [2020]
+  Y. Xu, S. Liu, D. A. Rhodes, K. Watanabe, T. Taniguchi, J. Hone, V. Elser, K. F. Mak, and J. Shan, Correlated insulating states
+  at fractional fillings of moiré superlattices, [Nature 587, 214 (2020)](https://doi.org/10.1038/s41586-020-2868-6).
+- Li *et al.* [2021]
+  T. Li, S. Jiang, L. Li, Y. Zhang, K. Kang, J. Zhu, K. Watanabe,
+  T. Taniguchi, D. Chowdhury, L. Fu, J. Shan, and K. F. Mak, Continuous Mott
+  transition in semiconductor moiré superlattices, [Nature 597, 350 (2021)](https://doi.org/10.1038/s41586-021-03853-0).
+- Naik *et al.* [2022]
+  M. H. Naik, E. C. Regan,
+  Z. Zhang, Y.-H. Chan, Z. Li, D. Wang, Y. Yoon, C. S. Ong,
+  W. Zhao, S. Zhao, M. I. B. Utama, B. Gao, X. Wei, M. Sayyad,
+  K. Yumigeta, K. Watanabe, T. Taniguchi, S. Tongay, F. H. da Jornada, F. Wang, and S. G. Louie, Intralayer
+  charge-transfer moiré excitons in van der Waals superlattices, [Nature 609, 52 (2022)](https://doi.org/10.1038/s41586-022-04991-9).
+- Zhang *et al.* [2016]
+  C. Zhang, C. Gong,
+  Y. Nie, K.-A. Min, C. Liang, Y. J. Oh, H. Zhang, W. Wang,
+  S. Hong, L. Colombo, R. M. Wallace, and K. Cho, Systematic
+  study of electronic structure and band alignment of monolayer transition
+  metal dichalcogenides in van der Waals heterostructures, [2D Mater. 4, 015026 (2016)](https://doi.org/10.1088/2053-1583/4/1/015026).
+- Wu *et al.* [2017]
+  F. Wu, T. Lovorn, and A. H. MacDonald, Topological Exciton Bands in Moiré
+  Heterojunctions, [Phys. Rev. Lett. 118, 147401 (2017)](https://doi.org/10.1103/PhysRevLett.118.147401).
+- Wu *et al.* [2018a]
+  F. Wu, T. Lovorn, and A. H. MacDonald, Theory of optical absorption by
+  interlayer excitons in transition metal dichalcogenide heterobilayers, [Phys. Rev. B 97, 035306 (2018a)](https://doi.org/10.1103/PhysRevB.97.035306).
+- Wu *et al.* [2018b]
+  F. Wu, T. Lovorn, E. Tutuc, and A. H. MacDonald, Hubbard model physics in transition metal dichalcogenide
+  moiré bands, [Phys. Rev. Lett. 121, 026402 (2018b)](https://doi.org/10.1103/PhysRevLett.121.026402).
+- Tran *et al.* [2019]
+  K. Tran, G. Moody,
+  F. Wu, X. Lu, J. Choi, K. Kim, A. Rai, D. A. Sanchez, J. Quan, A. Singh, J. Embley, A. Zepeda, M. Campbell, T. Autry, T. Taniguchi, K. Watanabe, N. Lu, S. K. Banerjee, K. L. Silverman, S. Kim, E. Tutuc, L. Yang, A. H. MacDonald, and X. Li, Evidence for moiré excitons in van der Waals heterostructures, [Nature 567, 71 (2019)](https://doi.org/10.1038/s41586-019-0975-z).
+- Jin *et al.* [2019]
+  C. Jin, E. C. Regan,
+  A. Yan, M. Iqbal Bakti Utama, D. Wang, S. Zhao, Y. Qin, S. Yang, Z. Zheng, S. Shi, K. Watanabe, T. Taniguchi, S. Tongay, A. Zettl, and F. Wang, Observation of moiré excitons in WSe2/WS2 heterostructure
+  superlattices, [Nature 567, 76 (2019)](https://doi.org/10.1038/s41586-019-0976-y).
+- Wang *et al.* [2017]
+  Y. Wang, Z. Wang, W. Yao, G.-B. Liu, and H. Yu, Interlayer coupling in commensurate and incommensurate bilayer
+  structures of transition-metal dichalcogenides, [Phys. Rev. B 95, 115429 (2017)](https://doi.org/10.1103/PhysRevB.95.115429).
+- Ruiz-Tijerina and Fal’ko [2019]
+  D. A. Ruiz-Tijerina and V. I. Fal’ko, Interlayer hybridization
+  and moiré superlattice minibands for electrons and excitons in
+  heterobilayers of transition-metal dichalcogenides, [Phys. Rev. B 99, 125424 (2019)](https://doi.org/10.1103/PhysRevB.99.125424).
+- Bilgin *et al.* [2015]
+  I. Bilgin, F. Liu,
+  A. Vargas, A. Winchester, M. K. Man, M. Upmanyu, K. M. Dani, G. Gupta, S. Talapatra,
+  A. D. Mohite, and S. Kar, Chemical vapor deposition synthesized atomically
+  thin molybdenum disulfide with optoelectronic-grade crystalline quality, [ACS Nano 9, 8822 (2015)](https://doi.org/10.1021/acsnano.5b02019).
+- [32]
+  See Supplemental Material at … for
+  descriptions of the device layout and fabrication, the computation of
+  χ^′′ from DR data, the measurement setup, and the computation of the
+  exciton wavefunctions.
+- Alexeev *et al.* [2019]
+  E. M. Alexeev, D. A. Ruiz-Tijerina, M. Danovich, M. J. Hamer,
+  D. J. Terry, P. K. Nayak, S. Ahn, S. Pak, J. Lee, J. I. Sohn,
+  M. R. Molas, M. Koperski, K. Watanabe, T. Taniguchi, K. S. Novoselov, R. V. Gorbachev, H. S. Shin, V. I. Fal’ko, and A. I. Tartakovskii, Resonantly hybridized excitons in moiré superlattices in
+  van der Waals heterostructures, [Nature 567, 81 (2019)](https://doi.org/10.1038/s41586-019-0986-9).
+- Zhang *et al.* [2020]
+  L. Zhang, Z. Zhang,
+  F. Wu, D. Wang, R. Gogna, S. Hou, K. Watanabe, T. Taniguchi,
+  K. Kulkarni, T. Kuo, S. R. Forrest, and H. Deng, Twist-angle dependence of moiré excitons in WS2/MoSe2
+  heterobilayers, [Nat. Commun. 11, 5888 (2020)](https://doi.org/10.1038/s41467-020-19466-6).
+- Tang *et al.* [2021]
+  Y. Tang, J. Gu, S. Liu, K. Watanabe, T. Taniguchi, J. Hone, K. F. Mak, and J. Shan, Tuning
+  layer-hybridized moiré excitons by the quantum-confined Stark effect, [Nat. Nanotechnol. 16, 52 (2021)](https://doi.org/10.1038/s41565-020-00783-2).
+- Tang *et al.* [2022]
+  Y. Tang, J. Gu, S. Liu, K. Watanabe, T. Taniguchi, J. C. Hone, K. F. Mak, and J. Shan, Dielectric catastrophe at the Wigner-Mott transition in a
+  moiré superlattice, [Nat. Commun. 13, 1 (2022)](https://doi.org/10.1038/s41467-022-32037-1).
+- Kormányos *et al.* [2015]
+  A. Kormányos, G. Burkard, M. Gmitra, J. Fabian, V. Zólyomi, N. D. Drummond, and V. Fal’ko, k·p theory for two-dimensional transition metal
+  dichalcogenide semiconductors, [2D Mater. 2, 022001 (2015)](https://doi.org/10.1088/2053-1583/2/2/022001).
+- Goryca *et al.* [2019]
+  M. Goryca, J. Li, A. V. Stier, T. Taniguchi, K. Watanabe, E. Courtade, S. Shree, C. Robert, B. Urbaszek, X. Marie, and S. A. Crooker, Revealing
+  exciton masses and dielectric properties of monolayer semiconductors with
+  high magnetic fields, [Nat. Commun. 10, 1 (2019)](https://doi.org/10.1038/s41467-019-12180-y).
+- Wang *et al.* [2018b]
+  Z. Wang, Y.-H. Chiu,
+  K. Honz, K. F. Mak, and J. Shan, Electrical Tuning of Interlayer Exciton Gases in WSe2 Bilayers, [Nano Lett. 18, 137 (2018b)](https://doi.org/10.1021/acs.nanolett.7b03667).
+- Alén *et al.* [2003]
+  B. Alén, F. Bickel, K. Karrai, R. J. Warburton, and P. M. Petroff, Stark-shift
+  modulation absorption spectroscopy of single quantum dots, [Appl. Phys. Lett. 83, 2235 (2003)](https://doi.org/10.1063/1.1609243).
+- Högele *et al.* [2004]
+  A. Högele, B. Alèn, F. Bickel, R. J. Warburton, P. M. Petroff, and K. Karrai, Exciton
+  fine structure splitting of single InGaAs self-assembled quantum dots, [Physica E 21, 175 (2004)](https://doi.org/10.1016/j.physe.2003.11.007).
+- Barré *et al.* [2022]
+  E. Barré, O. Karni,
+  E. Liu, A. L. O’Beirne, X. Chen, H. B. Ribeiro, L. Yu, B. Kim, K. Watanabe,
+  T. Taniguchi, K. Barmak, C. H. Lui, S. Refaely-Abramson, F. H. da Jornada, and T. F. Heinz, Optical absorption of interlayer excitons in transition-metal dichalcogenide
+  heterostructures, [Science 376, 406 (2022)](https://doi.org/10.1126/science.abm8511).
+- Gobato *et al.* [2022]
+  Y. G. Gobato, C. S. de Brito, A. Chaves,
+  M. A. Prosnikov, T. Woźniak, S. Guo, I. D. Barcelos, M. V. Milošević,
+  F. Withers, and P. C. M. Christianen, Distinctive g-Factor of
+  Moiré-Confined Excitons in van der Waals
+  Heterostructures, [Nano Lett. 22, 8641 (2022)](https://doi.org/10.1021/acs.nanolett.2c03008).
+- Polovnikov *et al.* [2022]
+  B. Polovnikov, J. Scherzer, S. Misra,
+  X. Huang, C. Mohl, Z. Li, J. Göser, J. Förste, I. Bilgin, K. Watanabe, T. Taniguchi, A. S. Baimuratov, and A. Högele, Coulomb-correlated states of moiré excitons and charges in a
+  semiconductor moiré lattice, [arxiv:2208.04056 (2022)](https://arxiv.org/abs/2208.04056).
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

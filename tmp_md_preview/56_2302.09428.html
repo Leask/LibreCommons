@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>56_2302.09428</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields
+
+A. Azizi
+
+ M. Rezzougui and A. Zekhnini
+Abdelmalek Azizi –
+Mohammed First University, Sciences Faculty, Mathematics Department, Oujda, Morocco
+[abdelmalekazizi@yahoo.fr](mailto:%0Aabdelmalekazizi@yahoo.fr%0A)
+Mohammed Rezzougui –
+Mohammed First University, Sciences Faculty, Mathematics Department, Oujda, Morocco
+[morez2100@hotmail.fr](mailto:%0Amorez2100@hotmail.fr%0A)
+Abdelkader Zekhnini –
+Mohammed First University, Sciences Faculty, Mathematics Department, Oujda, Morocco
+[zekha1@yahoo.fr](mailto:%0Azekha1@yahoo.fr%0A)
+
+###### Abstract
+
+Let k be a real quadratic number field. Denote by Cl₂(k) its 2-class group and by k₂⁽¹⁾ (resp. k₂⁽²⁾) its first (resp. second) Hilbert 2-class field. The aim of this paper is
+to study, for a real quadratic number field whose discriminant is divisible by one prime number congruent to 3 modulo 4, the metacyclicity of G=Gal(k₂⁽²⁾/k) and the cyclicity of Gal(k₂⁽²⁾/k₂⁽¹⁾) whenever the rank of Cl₂(k) is 2, and the 4-rank of Cl₂(k) is 1.
+
+###### keywords:
+
+quadratic field, Hilbert 2-class field, 2-class group, metacyclic 2-group, metabelian 2-group
+
+###### MSC:
+
+Primary 11R29, 11R11, 11R20, 11R32, 11R37; Secondary 20D15
+[DOI](https://doi.org/10.46298/cm.10983)
+
+## 1 Introduction
+
+Let k be an algebraic number field and Cl₂(k) its 2-class group, that is, the 2-Sylow subgroup of its ideal class group Cl(k). Let k⁽¹⁾₂ be the Hilbert 2-class field of k, that is, the maximal abelian extension of k everywhere
+unramified of 2-power degree over k. Put k⁽⁰⁾₂=k and let k⁽ⁱ⁺¹⁾₂ denote the Hilbert 2-class field of k₂⁽ⁱ⁾
+for any integer i≥0. Then the sequence of fields
+
+
+$$
+\mathbb{k}=\mathbb{k}^{(0)}_{2}\subseteq\mathbb{k}^{(1)}_{2}\subseteq\mathbb{k}^{(2)}_{2}\subseteq\cdots\subseteq\mathbb{k}^{(i)}_{2}\subseteq\cdots,
+$$
+
+
+is called the 2-class field tower of k.
+If, for all i≥0, we have k₂⁽ⁱ⁾≠k₂⁽ⁱ⁺¹⁾, the tower is said to be infinite. Otherwise, the tower is said to be finite, and the minimal integer i such that k₂⁽ⁱ⁾=k₂⁽ⁱ⁺¹⁾ is called the length of the tower.
+Unfortunately, there is no known method to decide whether or not a 2-class field tower of a number field is infinite. However, it is known that if the rank of Cl₂(k⁽¹⁾₂) is at most 2, then the tower is finite and its length is at most 3 (cf. [Bl-57]); it is also known that if the rank of Cl₂(k⁽¹⁾₂) is equal to 3, then there are fields k with infinite 2-class field tower (cf. [Sch80]). Therefore, it is interesting to determine all fields such that rank (Cl₂(k⁽¹⁾₂))≤2. That is why Benjamin et al. started a project which aims to characterize all quadratic fields k satisfying the last condition (cf. [Be-17], [B.L.S-97], [B.L.S-98], [BLS-01], [BS-17], [BS-18], [BS-182], [CD-92]). Our present paper as well as our previous one (see [AMRZ19]) are part of this project.
+We aim to study the cyclicity of Cl₂(k⁽¹⁾₂) of real quadratic fields k such that Cl₂(k) is of the form (2ⁿ,2ᵐ) for some n≥1 and m≥2, and their discriminants dₖ are divisible by primes congruent to 3 modulo 4. In this paper, which is a continuation of [AMRZ19], we consider the field k=ℚ(√(2p₁ p₂ q)), where p₁≡p₂≡-q≡1 mod 4 are primes and Cl₂(k)≃(2,2ⁿ), with n≥2. We determine complete criteria for G=Gal(k₂⁽²⁾/k) to be metacyclic and complete criteria for Cl₂(k⁽¹⁾₂) to be cyclic whenever G is not metacyclic.
+
+## 2 Preliminary results
+
+We begin by collecting some results that will be useful later. We recall that a 2-group G is said to be metacyclic if there exists a normal cyclic subgroup N of G such that G/N is cyclic. It is known that if G is metacyclic, then the minimal number of its generators is less or equal to 2; this number is called the rank of G and will be denoted by d(G). On the other hand, if d(G)=2, then G/G′ is of type (2ⁿ,2ᵐ) with n and m∈ℕ∗, where G′ is the commutator subgroup of G. If n=m=1, then it is known that G is dihedral, semi-dihedral, quaternionic or abelian of type (2,2) (cf. [Ki76], [Go68]). In these cases, G admits a cyclic maximal subgroup, and thus is metacyclic.
+By Blackburn [Bl-61], we know that the metacyclicity of a 2-group G is characterized by the rank of its maximal subgroups, and we have the following lemmas.
+
+###### Lemma 2.1 ([AMRZ19]).
+
+Let G be a finite 2-group such that G/G′ is of type (2ⁿ,2ᵐ), where n≥1 and m≥2. Denote by Hᵢ (i=1,2,3), the three maximal subgroups of G. Then
+G is metacyclic if and only if d(Hᵢ)≤2 for all i=1,2,3.
+
+###### Lemma 2.2 ([B.L.S-97]).
+
+Let G be a non-metacyclic 2-group such that G/G′ is of type (2,2ᵐ), where m≥2. Then G admits two maximal subgroups H₁ and H₂ such that H₁/G′ and H₂/G′ are cyclic. Moreover, if G′ is cyclic, then H₁ and H₂ are metacyclic.
+
+We continue by fixing some notation. For a number field k, denote by Cl₂(k)
+its 2-class group in the ordinary sense, denote by h₂(k) the order of Cl₂(k), denote by k⁽¹⁾₂ the
+Hilbert 2-class field of k, and denote by k⁽²⁾₂ the Hilbert 2-class field of k⁽¹⁾₂. If G=Gal(k⁽²⁾₂/k), then it
+is well known from class field theory that G′=Gal(k⁽²⁾₂/k⁽¹⁾₂)≃Cl₂(k⁽¹⁾₂) and G/G′=Gal(k⁽¹⁾₂/k)≃Cl₂(k).
+Note that if Cl₂(k) is of type (2,2ⁿ), with n≥2, then k admits three unramified quadratic extensions within k⁽¹⁾₂, which will be denoted by Kᵢ (i=1,2,3). We suppose that K₃ is included in the three unramified biquadratic
+extensions of k within k⁽¹⁾₂. The following result was shown in our earlier paper [ARZ20].
+
+###### Theorem 2.3.
+
+Keep the notations above and assume G/G′ is of type (2,2ⁿ), where n≥2. Then
+
+1. G is abelian or modular if and only if
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{i}))=1\;(i=1,2)\;\;\text{and}\;\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=2.
+$$
+
+
+2. G is metacyclic non-abelian non-modular if and only if
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{i}))=2\;\;\text{for all}\;\;i=1,2,3.
+$$
+
+
+3. G is non-metacyclic non-abelian if and only if
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{i}))=2\;(i=1,2)\;\;\text{and}\;\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=3.
+$$
+
+
+Let k=ℚ(√(d)) be an arbitrary quadratic number field with a square-free integer d, and dₖ be its discriminant. For a prime number p, define:
+
+
+$$
+p^{\ast }=(-1)^{\frac{p-1}{2}}p,\textup{if }p\neq 2;\quad -4,\textup{if }p=2\textup{ and }d\equiv 3\textup{ (mod 4)};\quad 8,\textup{if }p=2\textup{ and }d\equiv 2\textup{ (mod 8)};\quad -8,\textup{if }p=2\textup{ and }d\equiv-2\textup{ (mod 8)}.
+$$
+
+
+Then, let dₖ=p∗₁ … p∗ₛ p∗ₛ₊₁ … p∗ₛ₊ₜ such that p∗₁,…,p∗ₛ are positive and p∗ₛ₊₁,…,p∗ₛ₊ₜ are negative. The Rédei matrix Rₖ is defined to be the matrix in M₍s+t)×(s+t)(ℤ/2ℤ) with entries aᵢ,ⱼ given by:
+(-1)^[aᵢ,ⱼ]=((p∗ᵢ)/(pⱼ)) if i≠j and
+(-1)^[aᵢ,ⱼ]=((dₖ/p∗ᵢ)/(pᵢ)) if i=j,
+where $\left(\frac{\bullet}{\bullet}\right)$ is the Legendre symbol. Then the 4-rank of Cl⁺(k), the class group of k in the narrow sense, is given by:
+
+###### Theorem 2.4 ([LR]).
+
+Let k be a quadratic number field, then
+
+
+$$
+4\text{-}\mathrm{rank}(\mathrm{Cl}^{+}(\mathbb{k}))=s+t-1-\mathrm{rank}(R_{\mathbb{k}}).
+$$
+
+
+###### Remark 2.5.
+
+If dₖ is divisible by a prime congruent to 3 modulo 4, then
+
+
+$$
+\mathrm{Cl}_{2}^{+}(\mathbb{k}))\simeq\mathbb{Z}/2\mathbb{Z}\times\mathrm{Cl}_{2}(\mathbb{k})\qquad\textup{and}\qquad 4\text{-}\mathrm{rank}(\mathrm{Cl}^{+}(\mathbb{k}))=4\text{-}\mathrm{rank}(\mathrm{Cl}(\mathbb{k})),
+$$
+
+
+where Cl₂⁺(k) is the 2-class group of k in the narrow sense.
+
+We make use of the well known Kuroda Class Number Formula, which we state as the following theorem.
+
+###### Theorem 2.6 ([Lm]).
+
+Let K/k be an arbitrary normal quartic extension of number fields with Galois group of type (2,2), and let Kⱼ (j=1,2,3) denote the quadratic subextensions. Then the class number of K satisfies
+
+
+$$
+h(\mathbb{K})=2^{d-\kappa-2-\upsilon}\frac{q(\mathbb{K}/\mathbb{k})h(\mathbb{K}_{1})h(\mathbb{K}_{2})h(\mathbb{K}_{3})}{(h(\mathbb{k}))^{2}},
+$$
+
+
+where q(K/k)=[E_K:E₁ E₂ E₃] denotes the unit index of K/k(with Eⱼ= the unit group of Kⱼ), d is the number of infinite primes in k that ramify in K, κ is the ℤ-rank of the unit group Eₖ of k, and $\upsilon=0$ except when K⊆k(√(Eₖ)), in which case $\upsilon=1$.
+
+To prove our main theorems, we also need the following results.
+
+###### Theorem 2.7 ([Be-17]).
+
+Let k be a number field such that Cl₂(k)≃(2,2ⁿ), where n≥2. Denote by Kᵢ (i=1,2,3), the three unramified quadratic extensions of k. Then the 2-class group of k₂⁽¹⁾ is a non-elementary cyclic group if and only if h₂(Kᵢ)≥2h₂(k) and h₂(Kⱼ)=h₂(Kₘ)=h₂(k) for some {i,j,m}={1,2,3}.
+
+###### Lemma 2.8 ([Be-17]).
+
+Let k be a number field such that Cl₂(k)≃(2ᵐ,2ⁿ), m≥1, n≥1. Denote by Kᵢ (i=1,2,3), the three unramified quadratic extensions of k. Then
+$h_{2}(\mathbb{k}_{2}^{(1)})=\nolinebreak 2$ if and only if h₂(K₀)=(1/2)h₂(k) where K₀=K₁ K₂ K₃.
+
+###### Corollary 2.9 ([Be-17]).
+
+Let k be a real quadratic number field such that Cl₂(k)≃(2ᵐ,2ⁿ), m≥1, n≥1. Denote by Kᵢ (i=1,2,3), the three unramified quadratic extensions of k. Then h₂(k₂⁽¹⁾)=2 if and only if h₂(K₁)=h₂(K₂)=h₂(K₃)=h₂(k) and q(K₀/k)=4, where K₀=K₁ K₂ K₃.
+
+###### Theorem 2.10 ([Be-17]).
+
+Let k be a real quadratic number field with Cl₂(k)≃(2ᵐ,2ⁿ), m≥1, n≥2, and dₖ=d₁ d₂ r₁ r₂ or r₁ r₂ r₃ r₄ be its discriminant, where d₁ and d₂ are positive prime discriminants and r₁, r₂, r₃, r₄ are negative prime discriminants. Denote by Kᵢ $(i=\nolinebreak 1,2,3)$, the three unramified quadratic extensions of k. If h₂(k₂⁽¹⁾)=2 then $Q_{\mathbb{K}_{i}}=\nolinebreak Q_{\mathbb{K}_{j}}=2$, and Q_Kₛ=1 or 2 for some {i,j,s}={1,2,3}, where Q_K denotes the unit index of K.
+
+## 3 The 4-rank of the 2-class group of k=ℚ(√(2p₁ p₂ q)).
+
+Let p₁≡p₂≡-q≡1 mod 4 be different positive prime integers and k=ℚ(√(2p₁ p₂ q)). It is well known, by genus theory, that the 2-rank of the class group of k is 2. The purpose of this section is to determine the 4-rank of the 2-class group of k.
+E. Benjamin and C. Snyder characterized real quadratic fields whose 2-class group is of type (2,2) in [Be-Sn]. In particular, they proved the following theorem.
+
+###### Theorem 3.1.
+
+Let p₁≡p₂≡-q≡1 mod 4 be different prime integers. Then the 2-class group of k=ℚ(√(2p₁ p₂ q)) is of type (2,2) (i.e. 4-rank (Cl₂(k))=0) if and only if one of the following conditions is satisfied.
+
+1. - ((p₁)/(p₂))=1, and
+   - either ((2)/(p₁))=-1 or ((q)/(p₁))=-1, and
+   - either ((2)/(p₂))=-1 or ((q)/(p₂))=-1, and
+   - ((2)/(p₁)), ((2)/(p₂)), ((q)/(p₁)), ((q)/(p₂)) are not all equal.
+2. ((p₁)/(p₂))=-1 and ((2)/(p₁)), ((2)/(p₂)), ((q)/(p₁)), ((q)/(p₂)) are not all equal.
+
+In the following theorem, we give necessary and sufficient conditions for the 2-class group of k=ℚ(√(2p₁ p₂ q)) to be of type (2,2ⁿ) or (2ᵐ,2ⁿ), where n≥2 and m≥2.
+
+###### Theorem 3.2.
+
+Let p₁≡p₂≡-q≡1 mod 4 be different prime integers. Then the 2-class group of k=ℚ(√(2p₁ p₂ q)) is of type (2,2ⁿ), where n≥2,(i.e.  4-rank (Cl₂(k))=1) if and only if one of the following conditions is satisfied.
+
+1. ((2)/(p₁))=((2)/(p₂))=((p₁)/(p₂))=1 and ((q)/(p₁))((q)/(p₂))=-1.
+2. ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=1 and ((p₁)/(p₂))=-1.
+3. ((2)/(p₁))=-((2)/(p₂))=1 and ((p₁)/(p₂))=((q)/(p₁))=1.
+4. ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=-1.
+
+Moreover, 4-rank (Cl₂(k))=2 if and only if
+
+
+$$
+\left(\frac{2}{p_{1}}\right)=\left(\frac{2}{p_{2}}\right)=\left(\frac{p_{1}}{p_{2}}\right)=\left(\frac{q}{p_{1}}\right)=\left(\frac{q}{p_{2}}\right)=1.
+$$
+
+
+###### Proof 3.3.
+
+Proceeding as in [AMRZ19], the results are deduced by applying Theorem [2.4](#S2.Thmtheorem4 "Theorem 2.4 ([LR]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") and Remark [2.5](#S2.Thmtheorem5 "Remark 2.5. ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields").
+
+## 4 The FSUs of certain biquadratic number fields
+
+Let p₁≡p₂≡-q≡1 mod 4 be different prime integers. Put k=ℚ(√(2p₁ p₂ q)). Consider the following three unramified quadratic extensions of k:
+
+K₁=ℚ(√(p₁),√(2p₂ q)), K₂=ℚ(√(p₂),√(2p₁ q))  and  K₃=ℚ(√(2q),√(p₁ p₂)).
+
+Let ε_2p₁ p₂ q=x+y√(2p₁ p₂ q), ε_2p₁ q=z+t√(2p₁ q) and ε_2p₂ q=a+b√(2p₂ q) be the fundamental units of ℚ(√(2p₁ p₂ q)), ℚ(√(2p₂ q)) and ℚ(√(2p₁ q)) respectively. The goal of this section is to determine a Fundamental System of Units (FSU) of Kᵢ basing on the conditions cited in Theorem [3.2](#S3.Thmtheorem2 "Theorem 3.2. ‣ 3 The 4-rank of the 2-class group of 𝕜=ℚ⁢(√2⁢𝑝₁⁢𝑝₂⁢𝑞). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields").
+Using similar arguments as in the proof of Lemma 4.1 of [AMRZ19] (see also [ATZAR]), we get the following lemmas.
+
+###### Lemma 4.1.
+
+Suppose that ((2)/(p₁))=((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=-((q)/(p₂))=1.
+
+1. If x± 1 is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as z± 1 is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε₂q ε_2p₁ p₂ q)} is a FSU of K₃.
+2. If p₁(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as p₁(z± 1) is or not a square in ℕ.
+   3. {ε₂q, ε_p₁ p₂, √(ε₂q ε_p₁ p₂ε_2p₁ p₂ q)} or {ε₂q, ε_p₁ p₂, ε_2p₁ p₂ q} is a FSU of K₃ according to whether N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+3. If 2p₁(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as 2p₁(z+1) is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε_p₁ p₂ε_2p₁ p₂ q)} or {ε₂q,ε_p₁ p₂,ε_2p₁ p₂ q} is a FSU of K₃ according to whether N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+
+###### Lemma 4.2.
+
+Suppose that ((2)/(p₁))=-((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=-((q)/(p₂))=1.
+
+1. If 2p₁(x+1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as 2p₁(z+1) is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε_p₁ p₂ε_2p₁ p₂ q)} or {ε₂q,ε_p₁ p₂,ε_2p₁ p₂ q} is a FSU of K₃ according to whether N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+2. If 2p₂(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ p₂ q)} is a FSU of K₂.
+   3. {ε₂q,ε_p₁ p₂,√(ε_p₁ p₂ε_2p₁ p₂ q)} or {ε_q,ε_p₁ p₂,ε_2p₁ p₂ q} is a FSU of K₃ according to whether
+      N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+3. If q(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according to whether q(z-1) is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε_2p₁ p₂ q)} is a FSU of K₃.
+
+###### Lemma 4.3.
+
+Suppose that ((2)/(p₁))=-((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=((q)/(p₂))=1.
+
+1. If 2p₁(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as 2p₁(z± 1) is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε_p₁ p₂ε_2p₁ p₂ q)} or {ε₂q,ε_p₁ p₂,ε_2p₁ p₂ q} is a FSU of K₃ according to whether N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+2. If p₂(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as (z± 1) is or not a square in ℕ.
+   3. {ε₂q, ε_p₁ p₂, √(ε₂q ε_p₁ p₂ε_2p₁ p₂ q)} or {ε₂q, ε_p₁ p₂, ε_2p₁ p₂ q} is a FSU of K₃ according to whether
+      N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂) equals 1 or -1.
+3. If 2q(x± 1) is a square in ℕ, then
+
+   1. {ε_p₁,ε_2p₂ q,√(ε_2p₂ qε_2p₁ p₂ q)} is a FSU of K₁.
+   2. {ε_p₂,ε_2p₁ q,√(ε_2p₁ qε_2p₁ p₂ q)} or {ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q} is a FSU of K₂ according as 2q(z± 1) is or not a square in ℕ.
+   3. {ε₂q,ε_p₁ p₂,√(ε₂q ε_2p₁ p₂ q)} is a FSU of K₃.
+
+## 5 The structure of the group Gal(k₂⁽²⁾/k).
+
+In this section we consider the field k=ℚ(√(2p₁ p₂ q)), where p₁≡p₂≡-q≡1 mod 4, and the three unramified quadratic extensions
+
+K₁=ℚ(√(p₁),√(2p₂ q)), K₂=ℚ(√(p₂),√(2p₁ q)) and K₃=ℚ(√(2q),√(p₁ p₂)).
+
+Let Cl₂(Kᵢ) denote the 2-class group of Kᵢ (i=1,2,3).
+
+### 5.1 The metacyclic case
+
+###### Theorem 5.1.
+
+Let p₁≡p₂≡-q≡1 mod 4 be different prime integers, and k=ℚ(√(2p₁ p₂ q)). Assume
+Gal(k₂⁽¹⁾/k) is a non-elementary 2-group. Then G=Gal(k₂⁽²⁾/k) is metacyclic if and only if
+
+
+$$
+\left(\frac{q}{p_{1}}\right)=\left(\frac{q}{p_{2}}\right)=\left(\frac{2}{p_{1}}\right)=\left(\frac{2}{p_{2}}\right)=-1.
+$$
+
+
+More precisely,
+
+1. if ((p₁)/(p₂))=1, then G is a metacyclic non-abelian non-modular 2-group,
+2. if ((p₁)/(p₂))=-1, then G is a modular or abelian 2-group according as 2p₁ p₂(x+1) is a square or not in ℕ.
+
+###### Proof 5.2.
+
+According to Theorems  [3.1](#S3.Thmtheorem1 "Theorem 3.1. ‣ 3 The 4-rank of the 2-class group of 𝕜=ℚ⁢(√2⁢𝑝₁⁢𝑝₂⁢𝑞). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") and [3.2](#S3.Thmtheorem2 "Theorem 3.2. ‣ 3 The 4-rank of the 2-class group of 𝕜=ℚ⁢(√2⁢𝑝₁⁢𝑝₂⁢𝑞). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), there are five cases to distinguish. By [AM] and [AAM] we have:
+
+1. If ((2)/(p₁))=((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=((q)/(p₂))=1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=3.
+$$
+
+
+2. If ((2)/(p₁))=((2)/(p₂))=((p₁)/(p₂))=1 and ((q)/(p₁))=-((q)/(p₂))=1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=3\;\;\text{and}\;\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=2.
+$$
+
+
+3. If ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=1 and ((p₁)/(p₂))=-1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=2\;\;\text{and}\;\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=3.
+$$
+
+
+4. If ((2)/(p₁))=-((2)/(p₂))=1 and ((p₁)/(p₂))=((q)/(p₁))=1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=3\;\;\text{and}\;\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=2.
+$$
+
+
+5. If ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=-1, then
+
+   1. If ((p₁)/(p₂))=1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=2.
+$$
+
+
+   2. If ((p₁)/(p₂))=-1, then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{1}))=\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{2}))=1\;\text{and}\;\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{3}))=2.
+$$
+
+
+Hence the results are deduced from Theorem  [2.3](#S2.Thmtheorem3 "Theorem 2.3. ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), Lemma  [2.1](#S2.Thmtheorem1 "Lemma 2.1 ([AMRZ19]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") and [B.L.S-98, Theorem 2].
+
+### 5.2 The non-metacyclic case
+
+Assuming Cl₂(k)≃(2,2ⁿ), n≥2,
+for the non-metacyclic case we have four cases to distinguish, according to Theorems [3.2](#S3.Thmtheorem2 "Theorem 3.2. ‣ 3 The 4-rank of the 2-class group of 𝕜=ℚ⁢(√2⁢𝑝₁⁢𝑝₂⁢𝑞). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") and [5.1](#S5.Thmtheorem1 "Theorem 5.1. ‣ 5.1 The metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). For simplicity, we will denote by qᵢ the unit index of the field Kᵢ (i=1,2,3). In all that follows, we use the notations of [Kaplan, page 336]. Put p₁=2e²+(-1)ᵞ d², q=2r²+(-1)ᵞ s² and A=sd+2er+2γ(es+dr) according as ((2)/(q))=(-1)ᵞ⁺¹, where γ∈{0,1}.
+
+#### 5.2.1 Case 1: ((2)/(p₁))=((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=-((q)/(p₂))=1
+
+###### Theorem 5.3.
+
+Let δ∈{1,p₁,2p₁} be such that δ(x± 1) is a square in ℕ. The group Cl₂(k⁽¹⁾₂)≃Gal(k₂⁽²⁾/k₂⁽¹⁾) is non-elementary cyclic if and only if one of the two
+following assertions holds:
+
+1. 1. δ(z± 1) is not a square in ℕ,
+   2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1, and
+   3. either
+
+      1. δ=1 and ((p₁)/(p₂))₄=((p₂)/(p₁))₄, or
+      2. δ≠1 and ((p₁)/(p₂))₄=((p₂)/(p₁))₄=1.
+2. 1. δ(z± 1) is a square in ℕ or ((A)/(p₁))=((2q)/(p₁))₄=1, and
+   2. either
+
+      1. δ=1 and ((p₁)/(p₂))₄≠((p₂)/(p₁))₄, or
+      2. δ≠1 and one of ((p₁)/(p₂))₄,((p₂)/(p₁))₄ is equal to -1.
+
+###### Proof 5.4.
+
+Form Theorem  [2.7](#S2.Thmtheorem7 "Theorem 2.7 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we must calculate the 2-class numbers of Kᵢ.
+
+- By [Kaplan], if ((q)/(p₂))=-1, then h₂(2p₂ q)=2, and, according to Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), q₁=2. In this case, the 2-class number of K₁ is given by [Wada]:
+
+
+$$
+h_{2}(\mathbb{K}_{1})=\frac{1}{4}q_{1}h_{2}(p_{1})h_{2}(2p_{2}q)h_{2}(2p_{1}p_{2}q)=h_{2}(2p_{1}p_{2}q).
+$$
+
+
+- If ((2)/(p₁))=((q)/(p₁))=1, then, by [Kaplan], h₂(2p₁ q)≥4. More precisely, h₂(2p₁ q)=4
+  if and only if at least one of the elements ((A)/(p₁)),((2q)/(p₁))₄ equals -1.
+  The 2-class number of K₂ is given by:
+
+
+$$
+h_{2}(\mathbb{K}_{2})=\frac{1}{4}q_{2}h_{2}(p_{2})h_{2}(2p_{1}q)h_{2}(2p_{1}p_{2}q)=\frac{1}{4}q_{2}h_{2}(2p_{1}q)h_{2}(2p_{1}p_{2}q),
+$$
+
+
+  so h₂(K₂)=h₂(2p₁ p₂ q) if and only if q₂=1 and h₂(2p₁ q)=4. On the other hand, by Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), q₂=1 if and only if δ(z± 1) is not a square in ℕ.
+- Similarly, the 2-class number of K₃ is given by:
+
+
+$$
+h_{2}(\mathbb{K}_{3})=\frac{1}{4}q_{3}h_{2}(2q)h_{2}(p_{1}p_{2})h_{2}(2p_{1}p_{2}q)=\frac{1}{4}q_{3}h_{2}(p_{1}p_{2})h_{2}(2p_{1}p_{2}q),
+$$
+
+
+  so h₂(K₃)=h₂(2p₁ p₂ q) if and only if either q₃=1 and h₂(p₁ p₂)=4, or q₃=2 and h₂(p₁ p₂)=2. In this case, according to [Kucera] (see also [Sc34]) and Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), h₂(K₃)=h₂(2p₁ p₂ q) if and only if one of the two following conditions is satisfied:
+
+  1. δ=1 and ((p₁)/(p₂))₄≠((p₂)/(p₁))₄.
+  2. δ≠1 and either ((p₁)/(p₂))₄=-1 or ((p₂)/(p₁))₄=-1.
+
+Using Theorem  [2.7](#S2.Thmtheorem7 "Theorem 2.7 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we get the results.
+
+###### Example 5.5.
+
+Put α=((A)/(p₁)), s=((2q)/(p₁))₄, t₁=((p₁)/(p₂))₄, t₂=((p₂)/(p₁))₄, c=Cl(k₂⁽¹⁾), n=h₂(k), nᵢ=h₂(Kᵢ) (i=1,2,3) and q₀=q(K₀/k), and by using PARI/GP [GP-16], we get the following examples for the case: x± 1 is a square, z+1 and z-1 are not squares, (α=-1 or s=-1) and t₁=t₂.
+
+
+| d=2p₁ p₂ q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 38982=2· 73· 89· 3 | 2 | 1 | 2 | -1 | -1 | 1 | 1 | 8 | 8 | 8 | 16 | 16 | [4] |
+| 60006=2· 73· 137· 3 | 2 | 1 | 2 | -1 | -1 | 1 | 1 | 8 | 8 | 8 | 64 | 16 | [16] |
+| 298862=2· 73· 89· 23 | 2 | 1 | 2 | -1 | -1 | 1 | 1 | 8 | 8 | 8 | 16 | 16 | [12] |
+
+
+###### Theorem 5.6.
+
+Let δ∈{1,p₁,2p₁} such that δ(x± 1) is a square in ℕ.
+Then #Cl₂(k⁽¹⁾₂)=2 if and only if the following conditions are satisfied:
+
+1. δ(z± 1) is not a square in ℕ,
+2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1.
+3. ((p₁)/(p₂))₄≠((p₂)/(p₁))₄.
+
+###### Proof 5.7.
+
+Suppose that #Cl₂(k⁽¹⁾₂)=2. Then, according to Corollary  [2.9](#S2.Thmtheorem9 "Corollary 2.9 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), h₂(Kᵢ)=h₂(k) for all i=1,2,3. By the proof of Theorem  [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), the equality h₂(K₂)=h₂(k) implies the two first conditions and q₂=1. On the other hand, as q₁=2, from Theorem  [2.10](#S2.Thmtheorem10 "Theorem 2.10 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") we infer q₃=2. Accordingly, h₂(p₁ p₂)=2 and N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂)=1, which is equivalent to ((p₁)/(p₂))₄≠((p₂)/(p₁))₄ (see [Sc34]).
+Reciprocally, suppose the three conditions (i), (ii) and (iii) are satisfied. Applying results of the proof of Theorem  [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we get h₂(Kᵢ)=h₂(k) for all i=1,2,3. Let K₀=K₁ K₂ K₃=ℚ(√(p₁),√(p₂),√(2q)), and denote by E_Kᵢ the unit group of Kᵢ and by q(K₀/k)=[E_K₀:E_K₁E_K₂E_K₃] the unit index of K₀/k. Hence, by Corollary  [2.9](#S2.Thmtheorem9 "Corollary 2.9 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), it remains to prove only q(K₀/k)=4. According to Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we have:
+
+1. E_K₁=⟨-1,ε_p₁,ε_2p₂ q,ε⟩, where ε=√(ε_2p₁ p₂ q) or √(ε_2p₂ qε_2p₁ p₂ q) according to 2p₁(x± 1) is or not a square in ℕ,
+2. E_K₂=⟨-1,ε_p₂,ε_2p₁ q,ε_2p₁ p₂ q⟩,
+3. E_K₃=⟨-1,ε₂q,ε_p₁ p₂,ε′⟩, where ε′=√(ε₂q ε_2p₁ p₂ q), √(ε₂q ε_p₁ p₂ε_2p₁ p₂ q) or √(ε_p₁ p₂ε_2p₁ p₂ q) according to (x± 1), p₁(x± 1) or 2p₁(x± 1) is a square in ℕ.
+
+Put
+
+
+$$
+\begin{array}{ll}A&amp;=\varepsilon_{p_{1}}^{a_{1}}\varepsilon_{2p_{2}q}^{a_{2}}\varepsilon^{a_{3}},\;\;a_{1},a_{2},a_{3}\in\lbrace 0,1\rbrace ,\\
+\\
+B&amp;=\varepsilon_{p_{2}}^{b_{1}}\varepsilon_{2p_{1}q}^{b_{2}}\varepsilon_{2p_{1}p_{2}q}^{b_{3}},\;\;b_{1},b_{2},b_{3}\in\lbrace 0,1\rbrace ,\\
+\\
+C&amp;=\varepsilon_{2q}^{c_{1}}\varepsilon_{p_{1}p_{2}}^{c_{2}}\varepsilon^{\prime
+c_{3}},\;\;c_{1},c_{2},c_{3}\in\lbrace 0,1\rbrace ,\\
+\\
+\eta^{2}&amp;=\pm A.B.C.\end{array}
+$$
+
+
+So
+
+
+$$
+\begin{array}{ll}N_{\mathbb{K}_{0}/\mathbb{K}_{1}}(\eta^{2})&amp;=(-1)^{b_{1}}(\pm\varepsilon_{2p_{1}p_{2}q})^{c_{3}}(\varepsilon_{2p_{1}p_{2}q}^{b_{3}}A)^{2},\\
+\\
+N_{\mathbb{K}_{0}/\mathbb{K}_{2}}(\eta^{2})&amp;=(-1)^{a_{1}}(\pm\varepsilon_{2p_{1}p_{2}q})^{a_{3}}(\pm\varepsilon_{2p_{1}p_{2}q})^{c_{3}}B^{2},\\
+\\
+N_{\mathbb{K}_{0}/\mathbb{K}_{3}}(\eta^{2})&amp;=(-1)^{a_{1}}(-1)^{b_{1}}(\pm\varepsilon_{2p_{1}p_{2}q})^{a_{3}}(\varepsilon_{2p_{1}p_{2}q}^{b_{3}}C)^{2}.\par\end{array}
+$$
+
+
+Assume η∈K₀, if a₃≠0 or c₃≠0, then √(ε_2p₁ p₂ q)∈K₂ or √(ε_2p₁ p₂ q)∈K₃, which contradicts Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). On the other hand, if a₃=c₃=0 and (a₁=1 or b₁=1 ), then N_K₀/K₁(η²)&lt;0 or N_K₀/K₂(η²)&lt;0, which contradicts the fact that N_K₀/Kᵢ(η²)&gt;0. Therefore, a₁=b₁=a₃=c₃=0 and we get
+
+
+$$
+\eta^{2}=\pm\varepsilon_{2p_{2}q}^{a_{2}}\varepsilon_{2p_{1}q}^{b_{2}}\varepsilon_{2p_{1}p_{2}q}^{b_{3}}\varepsilon_{2q}^{c_{1}}\varepsilon_{p_{1}p_{2}}^{c_{2}}.
+$$
+
+
+From the proof of Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we deduce thet √(ε₂q ε_2pᵢ q) or √(ε_2pᵢ q)∈ E_K₀ (i=1,2). According to our assumption, N_ℚ(√(p₁ p₂))/ℚ(ε_p₁ p₂)=1, which implies that √(ε_p₁ p₂)∈ E_K₀.
+We distinguish the following cases:
+
+1. If (x± 1) is a square in ℕ, then √(ε₂q),√(ε_2p₂ q),√(ε_2p₁ p₂ q)∉E_K₀, and Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") implies that
+
+
+$$
+\begin{aligned}
+\sqrt{\varepsilon_{p_{1}p_{2}}} &amp; \notin E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}},\\
+\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}q}},\sqrt{\varepsilon_{2p_{1}q}} &amp; \notin E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}},\\
+\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}p_{2}q}},\sqrt{\varepsilon_{2p_{2}q}\varepsilon_{2p_{1}p_{2}q}} &amp; \in E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}}.
+\end{aligned}
+$$
+
+
+   By a case by case study, we obtain
+
+
+$$
+E_{\mathbb{K}_{0}}=\langle\sqrt{\varepsilon_{2p_{1}q}}\;\;\text{or}\;\;\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}q}},\sqrt{\varepsilon_{p_{1}p_{2}}},E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}}\rangle.
+$$
+
+
+2. If p₁(x± 1) is a square in ℕ, then √(ε₂q),√(ε_2p₂ q),√(ε_2p₁ p₂ q)∉E_K₀, By Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), we have
+
+
+$$
+\begin{aligned}
+\sqrt{\varepsilon_{p_{1}p_{2}}} &amp; \notin E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}},\\
+\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}q}},\sqrt{\varepsilon_{2p_{1}q}} &amp; \notin E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}},\\
+\sqrt{\varepsilon_{2q}\varepsilon_{p_{1}p_{2}}\varepsilon_{2p_{1}p_{2}q}},\sqrt{\varepsilon_{2p_{2}q}\varepsilon_{2p_{1}p_{2}q}} &amp; \in E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}}.
+\end{aligned}
+$$
+
+
+   Thus we obtain
+
+
+$$
+E_{\mathbb{K}_{0}}=\langle\sqrt{\varepsilon_{2p_{1}q}}\;\;\text{or}\;\;\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}q}},\sqrt{\varepsilon_{p_{1}p_{2}}},E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}}\rangle.
+$$
+
+
+3. If 2p₁(x± 1) is a square in ℕ, then √(ε₂q),√(ε_2p₂ q)∉E_K₀ and √(ε₂q ε_2p₂ q)∈ E_K₀, by Lemma  [4.1](#S4.Thmtheorem1 "Lemma 4.1. ‣ 4 The FSUs of certain biquadratic number fields ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), √(ε_p₁ p₂),√(ε_2p₁ p₂ q)∈ E_K₁E_K₂E_K₃, from which we deduce that
+
+
+$$
+E_{\mathbb{K}_{0}}=\langle\sqrt{\varepsilon_{2p_{1}q}}\;\;\text{or}\;\;\sqrt{\varepsilon_{2q}\varepsilon_{2p_{1}q}},\sqrt{\varepsilon_{2q}\varepsilon_{2p_{2}q}},E_{\mathbb{K}_{1}}E_{\mathbb{K}_{2}}E_{\mathbb{K}_{3}}\rangle.
+$$
+
+
+In the three cases we get q(K₀/k)=4, so it suffices to apply Corollary  [2.9](#S2.Thmtheorem9 "Corollary 2.9 ([Be-17]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") to obtain the results.
+
+###### Example 5.8.
+
+Keep the notation of Example [5.5](#S5.Thmtheorem5 "Example 5.5. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). For the case p₁(x± 1) is a square, p₁(z± 1) is not a square, (α=-1 or s=-1) and t₁≠t₂, we have
+
+
+| d=p₁ p₂ q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 51798=2· 97· 89· 3 | 2 | 1 | 2 | -1 | 1 | 1 | -1 | 8 | 8 | 8 | 8 | 16 | [2] |
+| 64862=2· 113· 41· 7 | 2 | 1 | 2 | -1 | 1 | 1 | -1 | 8 | 8 | 8 | 8 | 16 | [6] |
+| 113734=2· 73· 41· 19 | 2 | 1 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 8 | 8 | 16 | [6] |
+
+
+#### 5.2.2 Case 2: ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=-((p₁)/(p₂))=1
+
+###### Lemma 5.9.
+
+Let p₁≡p₂≡-q≡1 mod 4 be three positive prime integers satisfying ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=-((p₁)/(p₂))=1. Then the rank of the 2-class group of K₀=ℚ(√(p₁),√(p₂),√(2q)) equals 3.
+
+###### Proof 5.10.
+
+As ((p₁)/(p₂))=-1, it is well known (cf. [Kucera]) that the class number of k₀=ℚ(√(p₁),√(p₂)) is odd. Consider the extension K₀/k₀. Then according to [Gr], the rank of the 2-class group of K₀ is given by the formula:
+
+
+$$
+\text{rank}(\mathrm{Cl}_{2}(\mathbb{K}_{0}))=r-e-1,
+$$
+
+
+where r is the number of finite and infinite primes of k₀ that ramify in K₀/k₀ and e is defined by 2ᵉ=[E_k₀:E_k₀∩ N_K₀/k₀(K₀∗)]≤2⁴. As r=8 (4 primes above 2 and 4 above q), rank (Cl₂(K₀))=r-e-1=8-e-1≥3. On the other hand, the Schreier’s inequality implies that rank (Cl₂(K₀))≤3, concluding the proof.
+
+###### Theorem 5.11.
+
+Let p₁≡p₂≡-q≡1 mod 4 be three positive prime integers satisfying ((2)/(p₁))=((2)/(p₂))=((q)/(p₁))=((q)/(p₂))=-((p₁)/(p₂))=1. Then
+
+
+$$
+\mathrm{rank}(\mathrm{Cl}_{2}(\mathbb{k}^{(1)}_{2}))\geq 2.
+$$
+
+
+###### Proof 5.12.
+
+Suppose that rank (Cl₂(k⁽¹⁾₂))=1, then, by Lemma  [2.2](#S2.Thmtheorem2 "Lemma 2.2 ([B.L.S-97]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"), the proof of Theorem  [5.1](#S5.Thmtheorem1 "Theorem 5.1. ‣ 5.1 The metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") and class field theory, the Galois groups Gal(k₂⁽²⁾/K₁) and Gal(k₂⁽²⁾/K₂) are metacyclic, and since K₀ is an unramified quadratic extension of K₁, then Lemma  [2.1](#S2.Thmtheorem1 "Lemma 2.1 ([AMRZ19]). ‣ 2 Preliminary results ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields") implies that rank (Cl₂(K₀))≤2, which contradicts Lemma  [5.9](#S5.Thmtheorem9 "Lemma 5.9. ‣ 5.2.2 Case 2: (2/𝑝₁)=(2/𝑝₂)=(𝑞/𝑝₁)=(𝑞/𝑝₂)=-(𝑝₁/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields").
+
+###### Example 5.13.
+
+For d=47158=2· 73· 17· 19, we have Cl₂(k⁽¹⁾₂) is of type (2,4), and for
+d=59942=2· 17· 41· 43, we have Cl₂(k⁽¹⁾₂) is of type (2,4).
+
+#### 5.2.3 Case 3: ((2)/(p₁))=-((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=-((q)/(p₂))=1
+
+Using similar arguments as above, we prove the following two theorems.
+
+###### Theorem 5.14.
+
+Let δ∈{2p₁,2p₂,q} be such that δ(x± 1) is a square in ℕ. The group Cl₂(k⁽¹⁾₂)≃Gal(k₂⁽²⁾/k₂⁽¹⁾) is cyclic non-elementary if and only if one of the following two conditions is satisfied:
+
+1. 1. δ≠2p₂ and δ(z± 1) is not a square in ℕ, and
+   2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1, and
+   3. either
+
+      1. δ=q and ((p₁)/(p₂))₄=((p₂)/(p₁))₄, or
+      2. δ≠q and ((p₁)/(p₂))₄=((p₂)/(p₁))₄=1
+2. 1. δ=2p₂ or δ(z± 1) is a square in ℕ or ((A)/(p₁))=((2q)/(p₁))₄=1, and
+   2. either
+
+      1. δ=q and ((p₁)/(p₂))₄≠((p₂)/(p₁))₄, or
+      2. δ≠q and one of ((p₁)/(p₂))₄,((p₂)/(p₁))₄ is equal to -1.
+
+###### Example 5.15.
+
+
+*Keep the notation of Example [5.5](#S5.Thmtheorem5). For the case 2p₂(x± 1) is a square and t₁=-1 or t₂=-1, we have*
+
+| d=2p₁ p₂ q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17630=2· 41· 5· 43 | 2 | 2 | 2 | 1 | 1 | 1 | -1 | 8 | 8 | 32 | 8 | 32 | [8] |
+| 29614=2· 17· 13· 67 | 2 | 2 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 16 | 8 | 32 | [4] |
+| 34238=2· 17· 53· 19 | 2 | 2 | 1 | 1 | 1 | -1 | -1 | 8 | 8 | 32 | 8 | 16 | [8] |
+| 41830=2· 89· 5· 47 | 2 | 2 | 1 | -1 | -1 | -1 | -1 | 16 | 16 | 32 | 16 | 16 | [4] |
+| 59630=2· 89· 5· 67 | 2 | 2 | 1 | -1 | 1 | -1 | -1 | 8 | 8 | 16 | 8 | 16 | [4] |
+| 69782=2· 41· 37· 23 | 2 | 2 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 16 | 8 | 32 | [4] |
+| 91078=2· 113· 13· 31 | 2 | 2 | 2 | -1 | -1 | 1 | -1 | 16 | 16 | 32 | 16 | 32 | [12] |
+
+
+###### Theorem 5.16.
+
+Let δ∈{2p₁,2p₂,q} be such that δ(x± 1) is a square in ℕ. The order #Cl₂(k⁽¹⁾₂)=2 if and only if the following conditions are satisfied:
+
+1. δ≠2p₂ and δ(z± 1) is not a square in ℕ,
+2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1,
+3. ((p₁)/(p₂))₄≠((p₂)/(p₁))₄.
+
+###### Example 5.17.
+
+Keep the notation of Example [5.5](#S5.Thmtheorem5 "Example 5.5. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). For the case q(x± 1) is a square, q(z+1) and q(z-1) are not squares, (α=-1 or s=-1) and t₁≠t₂ we have
+
+
+| d=2p₁ p₂ q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 9430=2· 41· 5· 23 | 2 | 1 | 2 | 1 | -1 | 1 | -1 | 16 | 16 | 16 | 16 | 16 | [2] |
+| 20774=2· 17· 13· 47 | 2 | 1 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 8 | 8 | 16 | [2] |
+| 94054=2· 41· 37· 31 | 2 | 1 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 8 | 8 | 16 | [2] |
+| 102638=2· 73· 37· 19 | 2 | 1 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 8 | 8 | 16 | [6] |
+
+
+#### 5.2.4 Case 4: ((2)/(p₁))=-((2)/(p₂))=((p₁)/(p₂))=((q)/(p₁))=((q)/(p₂))=1
+
+Using similar arguments as above, we prove the following two theorems.
+
+###### Theorem 5.18.
+
+Let δ∈{2p₁,p₂,2q} such that δ(x± 1) is a square in ℕ. The group Cl₂(k⁽¹⁾₂)≃Gal(k₂⁽²⁾/k₂⁽¹⁾) is cyclic non-elementary if and only if one of the following two conditions is satisfied:
+
+1. 1. δ=p₂(resp. δ≠p₂) and (z± 1) (resp. δ(z± 1)) is not a square in ℕ,
+   2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1,
+   3. either
+
+      1. δ=2q and ((p₁)/(p₂))₄=((p₂)/(p₁))₄, or
+      2. δ≠2q and ((p₁)/(p₂))₄=((p₂)/(p₁))₄=1.
+2. 1. (z± 1) (resp. δ(z± 1)) is a square in ℕ if δ=p₂(resp. δ≠p₂) or ((A)/(p₁))=((2q)/(p₁))₄=1,
+   2. either
+
+      1. δ=2q and ((p₁)/(p₂))₄≠((p₂)/(p₁))₄, or
+      2. δ≠2q and one of ((p₁)/(p₂))₄,((p₂)/(p₁))₄ is equal to -1.
+
+###### Example 5.19.
+
+Keep the notation of Example [5.5](#S5.Thmtheorem5 "Example 5.5. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). For the case p₂(x± 1) is a square, (z± 1 is a square or (α=s=1)) and (t₁=-1 or t₂=-1), we have
+
+
+| d=2p₁ p₂ q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 84422=2· 17· 13· 191 | 2 | 2 | 2 | 1 | -1 | -1 | 1 | 8 | 8 | 16 | 8 | 32 | [12] |
+| 113102=2· 97· 53· 11 | 2 | 1 | 2 | 1 | 1 | 1 | -1 | 8 | 8 | 16 | 8 | 16 | [4] |
+| 123710=2· 89· 5· 139 | 2 | 1 | 1 | 1 | 1 | -1 | -1 | 8 | 8 | 16 | 8 | 16 | [8] |
+| 139334=2· 233· 13· 23 | 2 | 1 | 1 | 1 | 1 | -1 | -1 | 8 | 8 | 16 | 8 | 16 | [8] |
+| 159310=2· 89· 5· 179 | 2 | 1 | 1 | 1 | 1 | -1 | -1 | 8 | 8 | 32 | 8 | 16 | [16] |
+
+
+###### Theorem 5.20.
+
+Let δ∈{2p₁,p₂,2q} such that δ(x± 1) is a square in ℕ. The order #Cl₂(k⁽¹⁾₂)=2 if and only if the following conditions are satisfied:
+
+1. δ=p₂ (resp. δ≠p₂) and (z± 1) (resp. δ(z± 1)) is not a square in ℕ,
+2. at least one of the elements {((A)/(p₁)),((2q)/(p₁))₄} equals -1,
+3. ((p₁)/(p₂))₄≠((p₂)/(p₁))₄.
+
+###### Example 5.21.
+
+Keep notations of Example [5.5](#S5.Thmtheorem5 "Example 5.5. ‣ 5.2.1 Case 1: (2/𝑝₁)=(2/𝑝₂)=(𝑝₁/𝑝₂)=(𝑞/𝑝₁)=-(𝑞/𝑝₂)=1 ‣ 5.2 The non-metacyclic case ‣ 5 The structure of the group Gal⁢(𝕜₂⁽²⁾/𝕜). ‣ Cyclicity of the 2-class group of the first Hilbert 2-class field of some number fields"). For the case: p₂(x± 1) is a square, z+1 and z-1 are not squares, (α=-1 or s=-1) and t₁≠t₂.
+
+
+| d=2p₁.p₂.q | q₁ | q₂ | q₃ | α | s | t₁ | t₂ | n | n₁ | n₂ | n₃ | q₀ | c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 45526=2· 17· 13· 103 | 2 | 1 | 2 | -1 | -1 | -1 | 1 | 8 | 8 | 8 | 8 | 16 | [6] |
+| 53710=2· 41· 5· 131 | 2 | 1 | 2 | -1 | 1 | 1 | -1 | 8 | 8 | 8 | 8 | 16 | [2] |
+| 56134=2· 17· 13· 127 | 2 | 1 | 2 | -1 | 1 | -1 | 1 | 16 | 16 | 16 | 16 | 16 | [6] |
+| 63438=2· 97· 109· 3 | 2 | 1 | 2 | -1 | 1 | 1 | -1 | 8 | 8 | 8 | 8 | 16 | [2] |
+
+
+## References
+
+- [1]
+  \referPaperAM
+  \RauthorAzizi A. and Mouhib A.
+  \RtitleSur le rang du 2-groupe de classes de ℚ(√(m),√(d)), où m=2 ou un premier $p\equiv 1\bmod{4}$
+  \RjournalTrans. Amer. Math. Soc.
+  \Rvolume353
+  \Ryear2001
+  \Rnumber7
+  \Rpages2741-2752
+- [2]
+  \referPaperAAM
+  \RauthorAzizi A. and Mouhib A.
+  \RtitleCapitulation des 2-classes d’idéaux de certains corps biquadratiques dont le corps de genres diffère du 2-corps de classes de Hilbert
+  \RjournalPacific. J. Math.
+  \Rvolume218
+  \Ryear2005
+  \Rnumber1
+  \Rpages17-36
+- [3]
+  \referPaperAMRZ19
+  \RauthorAzizi A., Rezzougui M., Taous M. and Zekhnini A.
+  \RtitleOn the Hilbert 2-class field of some quadratic number fields
+  \RjournalInt. J. Number Theory.
+  \Rvolume15
+  \Ryear2019
+  \Rnumber4
+  \Rpages807-824
+- [4]
+  \referPaperARZ20
+  \RauthorAzizi A., Rezzougui M. and Zekhnini A.
+  \RtitleOn the maximal unramified pro-2-extension of certain cyclotomic ℤ₂-extensions
+  \RjournalPeriod. Math. Hung.
+  \Rvolume83
+  \Ryear2021
+  \Rpages54-66
+- [5]
+  \referProceedingsATZAR
+  \RauthorAzizi A., Taous M. and Zekhnini A.
+  \RtitleCapitulation in Abelian extensions of some fields ℚ(√(p₁ p₂ q),i)
+  \ReditorAIP Conf. Proc.
+  \Rjournal1705
+  \Rpublisher2016
+  \Rpages1-8
+- [6]
+  \referPaperBe-17
+  \RauthorBenjamin E.
+  \RtitleSome real quadratic number fields with their Hilbert 2-class field having cyclic 2-class group
+  \RjournalJ. Number. Theory.
+  \Rvolume173
+  \Ryear2017
+  \Rpages529–546
+- [7]
+  \referPaperB.L.S-97
+  \RauthorBenjamin E., Lemmermeyer F. and Snyder C.
+  \RtitleImaginary Quadratic Fields k with cyclic Cl2(k¹)
+  \RjournalJ. Number. Theory.
+  \Rvolume67
+  \Ryear1997
+  \Rpages229-245
+- [8]
+  \referPaperB.L.S-98
+  \RauthorBenjamin E., Lemmermeyer F. and Snyder C.
+  \RtitleReal quadratic fields with abelian 2-class field tower
+  \RjournalJ. Number. Theory.
+  \Rvolume73
+  \Ryear1998
+  \Rpages182–194
+- [9]
+  \referPaperBLS-01
+  \RauthorBenjamin E., Lemmermeyer F. and Snyder C.
+  \RtitleImaginary Quadratic Fields k with Cl₂(k)≃(2,2ⁿ) and rank Cl₂(k¹)=2
+  \RjournalPacific. J. Math.
+  \Rvolume198
+  \Ryear2001
+  \Rnumber1
+  \Rpages15-31
+- [10]
+  \referPaperBe-Sn
+  \RauthorBenjamin E. and Snyder C.
+  \RtitleReal quadratic fields with 2-class group of type (2,2)
+  \RjournalMath. Scand.
+  \Rvolume76
+  \Ryear1995
+  \Rpages161–178
+- [11]
+  \referPaperBS-17
+  \RauthorBenjamin E. and Snyder C.
+  \RtitleSome Real Quadratic Number Fields whose 2-Class Fields have
+  Class Number Congruent to 2 Modulo 4
+  \RjournalActa. Arith.
+  \Rvolume177
+  \Ryear2017
+  \Rpages375-392
+- [12]
+  \referPaperBS-18
+  \RauthorBenjamin E. and Snyder C.
+  \RtitleOn the Rank of the 2-Class Group of the Hilbert 2-Class Field of some Quadratic Fields
+  \RjournalQuart. J. Math.
+  \Rvolume69
+  \Ryear2018
+  \Rnumber4
+  \Rpages1163–1193
+- [13]
+  \referPaperBS-182
+  \RauthorBenjamin E. and Snyder C.
+  \RtitleClassification of metabelian 2-groups G with Gᵃᵇ ≃(2,2ⁿ), n≥2, and rank d(G′)=2, Applications to real quadratic number fields
+  \RjournalJ. Pure. Appl. Algebra.
+  \Rvolume223
+  \Ryear2019
+  \Rpages108-130
+- [14]
+  \referPaperBl-57
+  \RauthorBlackburn N.
+  \RtitleOn Prime-Power Groups in which the Derived Group has Two Generators
+  \RjournalProc. Camb. Phil. Soc.
+  \Rvolume53
+  \Ryear1957
+  \Rpages19-27
+- [15]
+  \referPaperBl-61
+  \RauthorBlackburn N.
+  \RtitleGeneralizations of certain elementary theorems on p-groups
+  \RjournalProc. London Math. Soc.
+  \Rvolume11
+  \Ryear1961
+  \Rpages1-22
+- [16]
+  \referPaperCD-92
+  \RauthorCouture R. and Derhem A.
+  \RtitleUn problème de capitulation
+  \RjournalC. R. Acad. Sci. Paris. Série I
+  \Rvolume314
+  \Ryear1992
+  \Rpages785-788
+- [17]
+  \referBookGo68
+  \RauthorGorenstein D.
+  \RtitleFinite Groups
+  \RpublisherHarper &amp; Row, New York
+  \Ryear1968
+  \RpagesPages2
+- [18]
+  \referPaperGr
+  \RauthorGras G.
+  \RtitleSur les l-classes d’idéaux dans les extensions cycliques relatives de degré premier l
+  \RjournalAnn. Inst. Fourier. Grenoble.
+  \Rvolume23
+  \Ryear1973
+  \Rnumber3
+  \Rpages1-48
+- [19]
+  \referPaperKaplan
+  \RauthorKaplan P.
+  \RtitleSur le 2-groupe des classes d’idéaux des corps quadratiques
+  \RjournalJ. Reine Angew. Math.
+  \Rvolume283/284
+  \Ryear1976
+  \Rpages313–363
+- [20]
+  \referPaperKi76
+  \RauthorKisilevsky H.
+  \RtitleNumber fields with class number congruent to 4 modulo 8 and Hilbert’s Theorem 94
+  \RjournalJ. Number. Theory.
+  \Rvolume8
+  \Ryear1976
+  \Rpages271-279
+- [21]
+  \referPaperKucera
+  \RauthorKučera R.
+  \RtitleOn the parity of the class number of biquadratic field
+  \RjournalJ. Number. Theory.
+  \Rvolume52
+  \Ryear1995
+  \Rpages43–52
+- [22]
+  \referPaperLm
+  \RauthorLemmermeyer F.
+  \RtitleKuroda’s class number formula
+  \RjournalActa. Arith.
+  \Rvolume66
+  \Ryear1994
+  \Rnumber3
+  \Rpages245–260
+- [23]
+  \referPaperLR
+  \RauthorRédei L.
+  \RtitleArithmandischer Beweis des Satzes über die Anzahl der durch vier teilbaren Invarianten der absoluten Klassengruppe im quadratischen Zahlkörper
+  \RjournalJ. Reine Angew. Math.
+  \Rvolume171
+  \Ryear1935
+  \Rpages55-60
+- [24]
+  \referPaperSch80
+  \RauthorSchmithals B.
+  \RtitleKonstruktion imaginärquadratischer Körper mit unendlichem
+  Klassenkörperturm
+  \RjournalArch. Math.
+  \Rvolume34
+  \Ryear1980
+  \Rpages307-312
+- [25]
+  \referPaperSc34
+  \RauthorScholz A.
+  \RtitleÜber die Löbarkeit der Gleichung t²-Du²=-4
+  \RjournalMath. Z.
+  \Rvolume39
+  \Ryear1934
+  \Rpages95-111
+- [26]
+  \referOtherGP-16
+  \RauthorThe PARI Group
+  \RtitlePARI/GP, Bordeaux, Version 2.9.1 (64 bit)
+  \Ryear2016
+- [27]
+  \referPaperWada
+  \RauthorWada H.
+  \RtitleOn the class number and the unit group of certain algebraic number fields
+  \RjournalTokyo. U. Fac. of. sc. J. Serie I
+  \Rvolume13
+  \Ryear1966
+  \Rpages201-209
+- [28]
+
+\EditInfo
+
+October 15, 2019February 28, 2022Atilla Berczes
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

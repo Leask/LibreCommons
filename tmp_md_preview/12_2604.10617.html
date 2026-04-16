@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>12_2604.10617</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding
+
+###### Abstract
+
+Recent progress in brain-guided image generation has improved the quality of fMRI-based reconstructions; however, fundamental challenges remain in preserving object-level structure and semantic fidelity. Many existing approaches overlook the spatial arrangement of salient objects, leading to conceptually inconsistent outputs. We propose a saliency-driven decoding framework that employs graph-informed saliency priors to translate structural cues from brain signals into spatial masks. These masks, together with semantic information extracted from embeddings, condition a diffusion model to guide image regeneration, helping preserve object conformity while maintaining natural scene composition. In contrast to pipelines that invoke multiple diffusion stages, our approach relies on a single frozen model, offering a more lightweight yet effective design. Experiments show that this strategy improves both conceptual alignment and structural similarity to the original stimuli, while also introducing a new direction for efficient, interpretable, and structurally grounded brain decoding.
+
+Index Terms—
+Visual Brain Decoding, fMRI Brain Signal, Saliency Prior, Graph Neural Networks.
+
+## 1 Introduction
+
+Visual brain decoding based on fMRI [[3](#bib.bib7 "Fmri-based decoding of visual information from human brain activity: a brief review")] has advanced rapidly with the advent of diffusion-based generative models [[1](#bib.bib8 "A survey on generative diffusion models")] and large vision–language models [[19](#bib.bib12 "Vision-language models for vision tasks: a survey")]. Recent methods [[10](#bib.bib4 "Reconstructing the mind’s eye: fmri-to-image with contrastive learning and diffusion priors"), [15](#bib.bib9 "Mindbridge: a cross-subject brain decoding framework"), [7](#bib.bib11 "BrainCLIP: brain representation via clip for generic natural visual stimulus decoding")] achieve substantially higher fidelity and quality in reconstructions, progress enabled by the latest generation of generative techniques. These advances strengthen pipelines in two ways: (i) powerful representations from models such as CLIP [[9](#bib.bib2 "Learning transferable visual models from natural language supervision")] improve alignment of regions of interest with visual features, yielding richer and more accurate conceptualizations of brain signals, and (ii) diffusion-based generators translate latent representations into outputs that are both meaningful and recognizable, pushing visual brain decoding to levels unattainable only a few years ago.
+
+Despite recent progress, fMRI-based visual brain decoding remains in its early stages and faces critical challenges, particularly in preserving object-level attributes such as saliency, count, and spatial arrangement in reconstructed scenes [[8](#bib.bib21 "What is wrong with visual brain decoding? a saliency-based investigation")]. These limitations go beyond pixel fidelity and can negatively impact decision-making, task performance, and perceived realism in downstream applications. Moreover, the decoding pipeline is computationally intensive, motivating the reuse of established components—such as intermediate embeddings from prior work—to reduce cost, support sustainable “green AI,” and enable modular pipelines that allow researchers to focus on addressing these unresolved challenges.
+
+For example, Brain-Optimized Inference (BOI) [[5](#bib.bib3 "Brain-optimized inference improves reconstructions of fmri brain activity")] refines MindEye [[10](#bib.bib4 "Reconstructing the mind’s eye: fmri-to-image with contrastive learning and diffusion priors")] reconstructions by iteratively sampling candidate images from a diffusion model and selecting those most consistent with measured fMRI activity, thereby improving perceptual quality and brain–image alignment. Similarly, TROI [[16](#bib.bib6 "TROI: cross-subject pretraining with sparse voxel selection for enhanced fmri visual decoding")] builds on MindEye2 [[11](#bib.bib5 "Mindeye2: shared-subject models enable fmri-to-image with 1 hour of data")] but replaces hand-crafted ROIs with a trainable voxel selection module. Using sparse mask training and learning-rate rewinding, it learns compact, subject-specific voxel masks, enhancing cross-subject decoding efficiency and reconstruction quality with fewer samples.
+
+Following this trend, we introduce Brain-GraSP, a subject-specific fMRI-based visual brain decoding framework that leverages Graph-based Saliency Priors to enhance object conformity and reconstruction accuracy. Brain-GraSP uses the MindEye’s precomputed fMRI–CLIP embeddings, from which textual cues are extracted and a graph neural network (GNN) is trained to generate saliency maps directly. These semantic and spatial priors, combined with the embeddings, condition a frozen Stable Diffusion model to produce reconstructions. Our main contributions are: (1) introducing a GNN-based method for deriving saliency maps directly from fMRI–CLIP embeddings, (2) incorporating saliency cues to improve structural fidelity, and (3) generating reconstructions that preserve object-level conformity between stimuli and outputs. Experiments demonstrate competitive reconstruction quality while highlighting saliency as a promising prior for future VBD models.
+
+![Figure 1](assets/12_2604.10617/x1.png)
+
+
+Fig. 1: The architecture of Brain-GraSP for fMRI-based visual reconstruction with saliency priors and textual cues. Dashed lines indicate steps used only in saliency detector training, not in the reconstruction pipeline.
+
+## 2 Methodology
+
+### 2.1 Overview
+
+We present Brain-GraSP, an fMRI-based decoding framework that integrates saliency and semantic priors into image reconstruction (Figure [1](#S1.F1 "Figure 1 ‣ 1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding")). Leveraging precomputed CLIP–fMRI embeddings from MindEye, it reduces computational cost while providing rich representations. A GNN predicts saliency from these embeddings, which, together with extracted textual cues, condition a frozen diffusion model to generate reconstructions that preserve object fidelity, mitigate structural inconsistencies, and maintain modularity. As the saliency detector and mapper are optimized per subject, Brain-GraSP is a subject-specific VBD model that enables fine-grained characterization of individual neural representations.
+
+### 2.2 fMRI–CLIP Embedding Integration
+
+We transform fMRI data into multimodal feature representations using the fMRI-CLIP embeddings introduced by MindEye, a seminal brain-vision alignment framework. These embeddings capture fine-grained correspondences between neural activity and visual-semantic features, providing a strong initialization for downstream decoding while avoiding the cost of training new encoders. This choice not only reduces computational and energy demands in line with “green AI” practices, but also makes the pipeline modular: improvements in upstream embedding models can directly propagate into our framework, which can in turn serve as a test-bed to evaluate the impact of alternative fMRI–CLIP embeddings in the same fMRI-to-image pipeline. Formally, given fMRI measurements x∈ℝᵈ, the MindEye encoder outputs CLIP-aligned embeddings E∈ℝ²57× 768, where 257 denotes the number of tokens and 768 is the channel dimension and each token encodes localized visual-semantic information.
+
+### 2.3 GNN-based Saliency Modeling
+
+A central contribution of our framework is the direct estimation of saliency from fMRI–CLIP embeddings using GNNs. Unlike previous approaches that rely on post-hoc analysis of generated images, we target embeddings as the source for saliency because they precede the stochastic and artifact-prone processes of image synthesis. Although embeddings may contain some noise due to imperfect mapping between fMRI signals and visual features, they remain comparatively cleaner and more faithful to the original brain activity. Detecting saliency at this stage ensures that object-level structural information is extracted before additional irregularities from generative models accumulate, thereby improving reliability.
+To operationalize this, the embedding tensor
+E∈ℝ²57× 768
+is modeled as a graph
+G=(V,E),
+where nodes
+vᵢ ∈ V
+represent embedding tokens and edges
+(vᵢ,vⱼ)∈E
+encode spatial or semantic proximity. A GNN assigns node-level weights
+αᵢ
+reflecting importance, which are aggregated to construct a saliency map:
+
+
+$$
+S(x,y)=\sigma\left(\sum_{i}\alpha_{i}\,\phi_{i}(x,y)\right),\quad S\in[0,1]^{H\times W},
+$$
+
+(1)
+
+
+where
+ϕᵢ
+maps node activations into image space and
+σ
+denotes a logistic normalization. This formulation naturally captures the relational and structural dependencies inherent in visual representations, making GNNs well-suited for saliency inference.
+
+Since this is a novel direction in brain decoding, we designed and implemented three GNN-based saliency detectors: Graph Convolutional Network (GCN) [[4](#bib.bib18 "Semi-supervised classification with graph convolutional networks")], Graph Attention Network (GAT) [[14](#bib.bib19 "Graph attention networks")], and GraphSAGE [[2](#bib.bib20 "Inductive representation learning on large graphs")]. Further details on the training of the saliency detectors are presented in Section [3](#S3 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"). Among the models, GraphSAGE demonstrated the most consistent performance and was chosen as the backbone, with quantitative results reported in the Experiments section.
+
+### 2.4 Semantic Cue Extraction
+
+To complement spatial saliency priors, we extract semantic textual cues directly from fMRI-CLIP embeddings. Given an embedding tensor E∈ℝ²57× 768, we project it into CLIP’s text-aligned space via a mapping function:
+
+
+$$
+f:\mathbb{R}^{257\times 768}\rightarrow\mathbb{R}^{d},
+$$
+
+
+yielding a textual embedding T=f(E). Candidate textual descriptors are then obtained by measuring similarity between T and a vocabulary of CLIP text tokens. This process essentially converts brain-derived embeddings into text-like descriptors that can guide image generation.
+
+Extracting semantics at the embedding level has two advantages. First, embeddings remain closer to the neural source, avoiding distortions introduced during generative sampling. Second, since E is already aligned with CLIP’s multimodal space, T provides language-grounded descriptors directly usable for conditioning. Crucially, deriving both saliency priors and semantic cues from the same embedding ensures compatibility between structural and conceptual priors, reducing conflicts between “what” and “where” and generating reconstructions that are more coherent in spatial arrangement and semantic fidelity.
+
+### 2.5 Saliency-Guided Image Generation
+
+Image synthesis is performed using a pretrained Stable Diffusion pipeline
+D_θ integrated with an IP-Adapter module. The IP-Adapter receives fMRI-derived embeddings E∈ℝ²57× 768 and maps them via a lightweight network f_ϕ into a conditioning vector z∈ℝ¹⁰²⁴, which is L2-normalized and injected into the UNet backbone of D_θ. This mechanism enables conditioning without retraining the diffusion model, ensuring modularity and efficiency.
+
+Two complementary priors guide the generation: (i) saliency masks
+S∈[0,1]^H× W, where H and W denote the height and width, obtained from GNN outputs, which encode spatial structure, and (ii) textual cues T, extracted from embeddings, which provide high-level semantic descriptions of the visual scene. Both S and T are incorporated through the IP-Adapter [[18](#bib.bib14 "Ip-adapter: text compatible image prompt adapter for text-to-image diffusion models")] and prompt conditioning. Saliency is applied in three modes: (1) *inpainting*, where S defines regions for localized refinement; (2) *mask-blend*, where foreground I_fg and background I_bg are generated separately and fused as
+I=S⊙ I_fg+(1-S)⊙ I_bg; and
+(3) *ranked generation*, where candidates {Iᵢ} are scored by:
+
+
+$$
+\text{score}(I_{i})=\lambda_{\text{CLIP}}\,s_{\text{CLIP}}(I_{i},T)+\lambda_{\text{mask}}\,s_{\text{mask}}(I_{i},S),
+$$
+
+(2)
+
+
+where s_CLIP and s_mask measure semantic alignment (cosine similarity) and structural consistency (IoU/Dice), respectively, and λ_CLIP,λₘₐₛₖ are tuned hyperparameters. The highest-scoring candidate is then selected as the final reconstruction.
+
+## 3 EXPERIMENTS
+
+To evaluate the performance of Brain-GraSP, we followed common best practices in the field as introduced in [[10](#bib.bib4 "Reconstructing the mind’s eye: fmri-to-image with contrastive learning and diffusion priors")]. Reconstructions were generated from fMRI recordings provided by the benchmark NSD dataset for subjects 1, 2, 5, and 7. For a fair comparison, as our GNN-based saliency detector was trained on the last 301 (of 982) images from the NSD test set, we conducted evaluation on the first 681 images, comparing our method against state-of-the-art models (MindEye [[10](#bib.bib4 "Reconstructing the mind’s eye: fmri-to-image with contrastive learning and diffusion priors")], MindBridge [[15](#bib.bib9 "Mindbridge: a cross-subject brain decoding framework")] and BOI [[5](#bib.bib3 "Brain-optimized inference improves reconstructions of fmri brain activity")]) for which reconstructions were either publicly available, provided upon request, or reproduced by us.
+
+We re-evaluated all models on this shared subset using widely adopted metrics, including pixel correlation (PixCorr) for low-level intensity alignment, SSIM for perceptual structural similarity, AlexNet-2/5 [[6](#bib.bib15 "Imagenet classification with deep convolutional neural networks")] features for low- and high-level visual representations, CLIP similarity for semantic alignment, Inception Score [[12](#bib.bib17 "Rethinking the inception architecture for computer vision")] for image quality and diversity, EfficientNet (EffNet-B) [[13](#bib.bib16 "Efficientnet: rethinking model scaling for convolutional neural networks")] features for multi-scale content representation, and SwAV similarity for instance-level consistency in a self-supervised space.
+
+As previously noted, to identify the most effective GNN architecture for detecting saliency directly from embeddings, we evaluated three implementations: GCN, GAT, and GraphSAGE. To train the saliency detectors on the last 301 images of the NSD test set, we employed the EDN model [[17](#bib.bib13 "EDN: salient object detection via extremely-downsampled network")] to generate saliency maps, which served as ground truth since the NSD dataset does not provide salient object masks. It is worth mentioning that using EDN-generated saliency maps as pseudo–ground truth may introduce bias toward that model’s inductive priors and does not reflect absolute human attention. Nevertheless, due to the absence of human-annotated saliency masks in NSD, EDN is used solely as a proxy reference for relative, cross-method comparison, with the analysis focusing on structural consistency rather than agreement with a single saliency model.
+
+Training was performed using the Adam optimizer with a learning rate of 1× 10⁻³. The objective function was defined as
+L=L_wIoU (Sal,GT)+L_wBCE (Sal,GT)
+where Sal is the predicted saliency mask and GT is the ground truth. Here, L_wIoU denotes the weighted Intersection-over-Union (IoU) loss, and L_wBCE represents the weighted binary cross-entropy (BCE) loss. As shown in Table [2](#S4.T2 "Table 2 ‣ 4 Result Analysis and Ablation Studies ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"), the GraphSAGE implementation achieved the highest average performance across the four subjects. Consequently, the saliency generated by this model was selected as the spatial prior for conditioning Stable Diffusion.
+
+The qualitative comparison of reconstructions from each model is presented in Figure [2](#S3.F2 "Figure 2 ‣ 3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+
+![Figure 2](assets/12_2604.10617/x2.png)
+
+
+Fig. 2: Qualitative examples of reconstructions by our model, MindEye, MindBridge and BOI.
+
+
+**Table 1**: Quantitative evaluation of Brain-GraSP against three state-of-the-art models (top), along with a subject-wise performance breakdown. Highlighted scores indicate better performance.
+
+| **Models** | **PixCorr** ↑ | **SSIM** ↑ | **Alex(2)** ↑ | **Alex(5)** ↑ | **Incep** ↑ | **CLIP** ↑ | **EffNet-B** ↓ | **SwAV** ↓ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MindBridge | 0.120 | 0.266 | 85.31% | 93.86% | 91.94% | 93.15% | 0.725 | 0.421 |
+| BOI | 0.260 | 0.268 | 94.38% | 97.78% | 93.72% | 93.97% | 0.649 | 0.364 |
+| MindEye | 0.305 | 0.292 | **95.83%** | **97.92%** | 94.22% | 93.45% | **0.370** | 0.655 |
+| **Brain-GraSP** | **0.326** | **0.299** | 92.79% | 96.68% | **97.85%** | **98.80%** | 0.562 | **0.315** |
+| Subj01 | 0.327 | 0.296 | 93.41% | 97.46% | 98.97% | 99.23% | 0.535 | 0.306 |
+| Subj02 | 0.330 | 0.304 | 93.26% | 97.22% | 98.84% | 99.30% | 0.533 | 0.306 |
+| Subj05 | 0.315 | 0.295 | 90.69% | 94.82% | 94.59% | 97.15% | 0.645 | 0.346 |
+| Subj07 | 0.330 | 0.301 | 93.80% | 97.22% | 99.01% | 99.53% | 0.533 | 0.303 |
+
+
+## 4 Result Analysis and Ablation Studies
+
+According to the performance analysis in Table  [1](#S3.T1 "Table 1 ‣ 3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding") (both in comparison with other models and on a subject-wise basis for our model), the proposed Brain-GraSP demonstrates superior results on most metrics compared to state-of-the-art baselines. The gains are particularly evident in PixCorr, SSIM, Inception, CLIP, and SwAV, which together assess structural fidelity, semantic alignment, and representation-level similarity. These improvements highlight the effectiveness of our strategy that leverages saliency priors and textual cues to enhance object conformity and semantic understanding in the reconstructions. While Brain-GraSP does not achieve the top scores on AlexNet-based features, it consistently outperforms on higher-level metrics, which are more indicative of naturalistic image quality and human-aligned perception.
+
+To ensure a fair comparison, we re-evaluated MindEye, BOI, and MindBridge on a reduced test set of 681 images from NSD and compared their results with the originally reported scores on the full set of 982 images. For most metrics, the re-evaluated scores differed by less than 4% from the full-set results, confirming that the reduced set is highly representative. This indicates that Brain-GraSP’s performance is not only competitive on the reduced set but can also be strongly extended to the full test set, further underscoring its robustness and promise.
+
+To assess the role of saliency and semantic cues in Brain-GraSP, we conducted ablation studies on Subj01 (Table  [2](#S4.T2 "Table 2 ‣ 4 Result Analysis and Ablation Studies ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding")). Saliency priors enhance pixel-level fidelity and semantic alignment, while textual cues improve perceptual and representation-based similarity. Using only embeddings leads to a sharp performance drop, highlighting that gains arise not just from embeddings but from how the architecture leverages them. Notably, Brain-GraSP harnesses MindEye’s precomputed fMRI–CLIP embeddings more effectively than the original MindEye pipeline.
+
+Moreover, in selecting an appropriate GNN-based model for detecting saliency from embeddings—an essential component of our pipeline—Table  [3](#S4.T3 "Table 3 ‣ 4 Result Analysis and Ablation Studies ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding") shows that GraphSAGE achieves the best overall performance. Its higher scores across key metrics indicate more accurate saliency localization, stronger structural preservation, and better alignment with salient regions. This advantage comes from its inductive neighborhood aggregation [[2](#bib.bib20 "Inductive representation learning on large graphs")], which captures local structure and feature diversity more effectively than GCN or GAT, making it well-suited for modeling the distributed patterns in fMRI–CLIP embeddings.
+
+
+**Table 2**: Performance of GNN-based saliency detection methods across four subjects. (Higher is better for all metrics except MAE)
+
+| **Methods** | **MAE ↓** | **F-max ↑** | **E-max ↑** | **Fbw ↑** |
+| --- | --- | --- | --- | --- |
+| GAT | **0.1435** | 0.5627 | 0.7611 | 0.4722 |
+| GraphSAGE | 0.1480 | **0.5813** | **0.7719** | **0.4800** |
+| GCN | 0.1643 | 0.5072 | 0.7206 | 0.4187 |
+
+
+**Table 3**: Performance comparison of three different GNN-based saliency detection methods.
+
+| **Methods** | **PixCorr ↑** | **SSIM ↑** | **Alex(2) ↑** | **SwAV ↓** |
+| --- | --- | --- | --- | --- |
+| w/o Sal. Prior | 0.245 | 0.280 | 89.36% | 0.318 |
+| w/o Text Cues | 0.314 | 0.248 | 86.05% | 0.403 |
+| Only Embeds | 0.110 | 0.206 | 73.32% | 0.440 |
+
+
+## 5 Conclusion
+
+In this work, we propose Brain-GraSP, an fMRI-based VBD model that incorporates saliency masks and textual cues into Stable Diffusion, achieving superior performance over state-of-the-art baselines. While we follow best practices by reusing precomputed CLIP–fMRI embeddings from a seminal work, the tailored design of our pipeline enables Brain-GraSP to outperform that base model.This highlights opportunities for designing modular pipelines that reuse components to reduce cost and enhance VBD with semantic–spatial cues.
+
+#### ACKNOWLEDGMENT:
+
+The authors acknowledge financial support from PNRR
+MUR project PE0000013-FAIR.
+
+## References
+
+- [1]
+  H. Cao, C. Tan, Z. Gao, Y. Xu, G. Chen, P. Heng, and S. Z. Li (2024)
+  A survey on generative diffusion models.
+  IEEE transactions on knowledge and data engineering 36 (7),  pp. 2814–2830.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [2]
+  W. Hamilton, Z. Ying, and J. Leskovec (2017)
+  Inductive representation learning on large graphs.
+  Advances in neural information processing systems 30.
+  Cited by: [§2.3](#S2.SS3.p2.1 "2.3 GNN-based Saliency Modeling ‣ 2 Methodology ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"),
+  [§4](#S4.p4.1 "4 Result Analysis and Ablation Studies ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [3]
+  S. Huang, W. Shao, M. Wang, and D. Zhang (2021)
+  Fmri-based decoding of visual information from human brain activity: a brief review.
+  International Journal of Automation and Computing 18 (2),  pp. 170–184.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [4]
+  T. Kipf (2016)
+  Semi-supervised classification with graph convolutional networks.
+  arXiv preprint arXiv:1609.02907.
+  Cited by: [§2.3](#S2.SS3.p2.1 "2.3 GNN-based Saliency Modeling ‣ 2 Methodology ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [5]
+  R. Kneeland, J. Ojeda, G. St-Yves, and T. Naselaris (2023)
+  Brain-optimized inference improves reconstructions of fmri brain activity.
+  ArXiv,  pp. arXiv–2312.
+  Cited by: [§1](#S1.p3.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"),
+  [§3](#S3.p1.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [6]
+  A. Krizhevsky, I. Sutskever, and G. E. Hinton (2012)
+  Imagenet classification with deep convolutional neural networks.
+  Advances in neural information processing systems 25.
+  Cited by: [§3](#S3.p2.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [7]
+  Y. Ma, Y. Liu, L. Chen, G. Zhu, B. Chen, and N. Zheng (2025)
+  BrainCLIP: brain representation via clip for generic natural visual stimulus decoding.
+  IEEE Transactions on Medical Imaging.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [8]
+  M. Moradi, M. Moradi, M. Grassia, and G. Mangioni (2025)
+  What is wrong with visual brain decoding? a saliency-based investigation.
+  In 2025 International Joint Conference on Neural Networks (IJCNN),
+   pp. 1–8.
+  Cited by: [§1](#S1.p2.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [9]
+  A. Radford, J. W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell, P. Mishkin, J. Clark, et al. (2021)
+  Learning transferable visual models from natural language supervision.
+  In International conference on machine learning,
+   pp. 8748–8763.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [10]
+  P. Scotti, A. Banerjee, J. Goode, S. Shabalin, A. Nguyen, A. Dempster, N. Verlinde, E. Yundler, D. Weisberg, K. Norman, et al. (2023)
+  Reconstructing the mind’s eye: fmri-to-image with contrastive learning and diffusion priors.
+  Advances in Neural Information Processing Systems 36,  pp. 24705–24728.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"),
+  [§1](#S1.p3.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"),
+  [§3](#S3.p1.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [11]
+  P. S. Scotti, M. Tripathy, C. K. T. Villanueva, R. Kneeland, T. Chen, A. Narang, C. Santhirasegaran, J. Xu, T. Naselaris, K. A. Norman, et al. (2024)
+  Mindeye2: shared-subject models enable fmri-to-image with 1 hour of data.
+  arXiv preprint arXiv:2403.11207.
+  Cited by: [§1](#S1.p3.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [12]
+  C. Szegedy, V. Vanhoucke, S. Ioffe, J. Shlens, and Z. Wojna (2016)
+  Rethinking the inception architecture for computer vision.
+  In Proceedings of the IEEE conference on computer vision and pattern recognition,
+   pp. 2818–2826.
+  Cited by: [§3](#S3.p2.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [13]
+  M. Tan and Q. Le (2019)
+  Efficientnet: rethinking model scaling for convolutional neural networks.
+  In International conference on machine learning,
+   pp. 6105–6114.
+  Cited by: [§3](#S3.p2.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [14]
+  P. Veličković, G. Cucurull, A. Casanova, A. Romero, P. Lio, and Y. Bengio (2017)
+  Graph attention networks.
+  arXiv preprint arXiv:1710.10903.
+  Cited by: [§2.3](#S2.SS3.p2.1 "2.3 GNN-based Saliency Modeling ‣ 2 Methodology ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [15]
+  S. Wang, S. Liu, Z. Tan, and X. Wang (2024)
+  Mindbridge: a cross-subject brain decoding framework.
+  In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+   pp. 11333–11342.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding"),
+  [§3](#S3.p1.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [16]
+  Z. Wang, T. Pan, Z. Li, J. Wu, X. Li, and J. Wang (2025)
+  TROI: cross-subject pretraining with sparse voxel selection for enhanced fmri visual decoding.
+  arXiv preprint arXiv:2502.00412.
+  Cited by: [§1](#S1.p3.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [17]
+  Y. Wu, Y. Liu, L. Zhang, M. Cheng, and B. Ren (2022)
+  EDN: salient object detection via extremely-downsampled network.
+  IEEE Transactions on Image Processing 31,  pp. 3125–3136.
+  Cited by: [§3](#S3.p3.1 "3 EXPERIMENTS ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [18]
+  H. Ye, J. Zhang, S. Liu, X. Han, and W. Yang (2023)
+  Ip-adapter: text compatible image prompt adapter for text-to-image diffusion models.
+  arXiv preprint arXiv:2308.06721.
+  Cited by: [§2.5](#S2.SS5.p2.11 "2.5 Saliency-Guided Image Generation ‣ 2 Methodology ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+- [19]
+  J. Zhang, J. Huang, S. Jin, and S. Lu (2024)
+  Vision-language models for vision tasks: a survey.
+  IEEE transactions on pattern analysis and machine intelligence 46 (8),  pp. 5625–5644.
+  Cited by: [§1](#S1.p1.1 "1 Introduction ‣ Brain-Grasp: Graph-based Saliency Priors for Improved fMRI-based Visual Brain Decoding").
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

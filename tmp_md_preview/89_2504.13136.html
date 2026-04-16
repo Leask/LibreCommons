@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>89_2504.13136</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Freezing of the renormalized one-loop primordial scalar power spectrum
+
+Matteo Braglia1, and Lucas Pinol2
+[ˆ1matteo.braglia@cern.ch , ˆ2lucas.pinol@phys.ens.fr](https://arxiv.org/html/2504.13136v2/mailto:%24%CB%861%24matteo.braglia@cern.ch%20%24%E2%80%89,%20%E2%80%89%E2%80%89%20%CB%862%24lucas.pinol@phys.ens.fr)
+1Center for Cosmology and Particle Physics, New York University, 726 Broadway, New York, NY 10003, USA
+
+2Laboratoire de Physique de l’École Normale Supérieure, ENS, CNRS, Université PSL,
+
+Sorbonne Université, Université Paris Cité, F-75005, Paris, France
+
+###### Abstract
+
+The predictive power of cosmic inflation hinges on the existence of a conserved quantity at very large scales, called the primordial curvature perturbation, which is therefore insensitive to the details of reheating and the physics of the hot Big Bang.
+Whether the classical spacetime symmetries responsible for this conservation law can enforce it at the quantum level is an old debate.
+Although this was never explicitly proven, cosmologists often assume that this freezing holds at all loop orders and that inflationary predictions can always be propagated to the radiation era, with primordial fluctuations playing the role of seeds for the large-scale structures that we observe in our universe today.
+In this work, by consistently using the effective field theory of inflationary fluctuations, we explicitly prove for the first time that the renormalized one-loop power spectrum of the primordial curvature perturbation freezes exactly on scales larger than its sound horizon.
+
+## Introduction.
+
+The detection and characterization of Cosmic Microwave Background (CMB) anisotropies established the need for a primordial mechanism to generate a nearly scale-invariant and approximately Gaussian spectrum of density perturbations Akrami *et al.* ([2020](#bib.bib1)); Tristram *et al.* ([2022](#bib.bib2)).
+The leading candidate is cosmic inflation Guth ([1981](#bib.bib3)); Linde ([1982](#bib.bib4)); Albrecht and Steinhardt ([1982](#bib.bib5)), and in its simplest realization, a classical field drives a period of accelerated expansion in the early universe, while its unavoidable quantum fluctuations are stretched beyond the Hubble radius, later seeding the initial cosmological overdensities Mukhanov and Chibisov ([1981](#bib.bib6)); Starobinsky ([1982](#bib.bib7)); Hawking ([1982](#bib.bib8)); Guth and Pi ([1982](#bib.bib9)); Bardeen *et al.* ([1983](#bib.bib10)).
+Thanks to the growing precision of CMB and galaxy surveys, combined with a wave of innovative theoretical techniques, cosmologists have significantly narrowed the range of viable inflationary models.
+
+This progress hinges on the existence of a gauge-invariant quantity, the curvature perturbation ζ which
+classically
+freezes on scales much larger than the Hubble radius Weinberg ([2003](#bib.bib11))¹.
+Its statistics encode the properties of the inflationary dynamics, while being insensitive to the details of the subsequent poorly understood reheating phase².
+The super-horizon freezing of ζ is easy to check in the linear perturbation theory, either under the Slow-Roll (SR) approximation in analytical calculations (see, e.g., Ref. Auclair and Ringeval ([2022](#bib.bib17))) or in numerical analyses.
+Subtleties arise when considering nonlinearities, but there still exists a generic proof of constancy at the fully non-perturbative though classical level Langlois and Vernizzi ([2005](#bib.bib18)).
+However, in order to derive concrete theoretical predictions, we need to perform perturbative quantum calculations with the celebrated in-in formalism Maldacena ([2003](#bib.bib19)); Weinberg ([2005](#bib.bib20)).
+This introduces new challenges, chief among which is the appearance of fictitious late-time divergences in cosmological correlators.
+
+The same property holds for the two polarizations of primordial gravitational waves, γ_[+,×], that we consider in our companion paper Braglia and Pinol ([2025](#bib.bib12)).
+See also Ballesteros *et al.* ([2024](#bib.bib13)) for an explicit proof of their freezing at one-loop order.
+
+These considerations apply to (effectively) single-clock models.
+In multifield scenarios where a non-adiabatic pressure perturbation survives on super-horizon scales a detailed description of the reheating phase is necessary Choi *et al.* ([2009](#bib.bib14)); González *et al.* ([2018](#bib.bib15)); Martin and Pinol ([2021](#bib.bib16)).
+
+Nonlinear interactions in the early universe have two consequences. They generate connected correlation functions beyond the two-point one, i.e. primordial non-Gaussianities, and induce corrections to the Gaussian statistics via the equivalent of loop diagrams in particle physics.
+As for the former, it was shown in Maldacena ([2003](#bib.bib19)) that the various late-time divergences eventually cancel in the primordial bispectra on super-Hubble scales, thus justifying the propagation of these non-Gaussian initial conditions to the radiation era.
+About the latter, in the first attempt of one-loop calculation for inflation Weinberg ([2005](#bib.bib20)), Weinberg wonders whether apparent late-time divergences are an artifact of truncating the calculation at one-loop order and should be resummed in a non-perturbative framework, or whether they hint at the fact that his calculation is incomplete.
+This seminal work sparked an intense debate in the cosmological community.
+It was claimed in Kahya *et al.* ([2011](#bib.bib21)) that indeed the curvature perturbation develops a super-Hubble growth at one loop.
+But then, it was argued in Pimentel *et al.* ([2012](#bib.bib22)) that the Lagrangian used in the prior study was incomplete, and that the constancy of ζ is recovered after incorporating backreaction of quantum fluctuations on the inflationary spacetime.
+Later, Ref. Senatore and Zaldarriaga ([2013a](#bib.bib23)) proposed that ζ is conserved at all loop orders.
+Although these seminal works paved the way to a rigorous investigation of loop effects during inflation, none provides an explicit calculation of the renormalized power spectrum, including its finite terms where late-time divergences may hide.
+We stress that this debate is crucial: nothing but the predictivity of the inflationary theory is at stake, together with its celebrated window into physics at energy scales far beyond the reach of terrestrial experiments.
+
+In this Letter, and in the companion paper Braglia and Pinol ([2025](#bib.bib12)) to which all technical details are deferred,
+we explicitly prove once and for all the large-scale conservation of the curvature perturbation power spectrum, including one-loop corrections from leading gravitational nonlinear interactions.
+To carry out this analysis, we work within the framework of the Effective Field Theory (EFT) of inflationary fluctuations Creminelli *et al.* ([2006](#bib.bib24)); Cheung *et al.* ([2008](#bib.bib25)), which encompasses a large class of models beyond single-field canonical inflation.
+Crucially, the EFT provides a consistent way to identify the dominant self-interactions of the Nambu-Goldstone (NG) boson π, associated with the spontaneous breaking of time diffeomorphism invariance by the inflationary background.
+The NG field π is related to ζ by a simple gauge transformation that allows us to readily obtain the power spectrum of ζ.
+The EFT framework also supplies the counterterms required for renormalization.
+These counterterms are used (i) to cancel tadpole diagrams from cubic interactions, thereby accounting for backreaction, and (ii) to absorb time-dependent UV divergences of the bare loop contributions, identified via dimensional regularization.
+Finally, the EFT description allows for a perturbative renormalization of inflation at low energies, even though gravity is a non-renormalizable theory.
+The resulting renormalized power spectrum of ζ is UV-finite and suppressed by (H/Λᵢ)², the squared ratio of the Hubble scale to the strong coupling scales associated with nonlinear gravitational interactions.
+It is scale invariant and depends on an arbitrary renormalization scale μ, to be fixed observationally via a renormalization condition.
+
+While loop corrections are suppressed in the SR approximation considered in this Letter, our work represents an important step toward more general scenarios, especially those breaking scale invariance. This is of particular interest for models amplifying density fluctuations at small cosmological scales, as relevant for the formation of Primordial Black Holes (PBH) Byrnes *et al.* ([2025](#bib.bib26)) and Scalar-Induced Gravitational Waves (SIGW) Domènech ([2021](#bib.bib27)).
+
+## Goldstone Description.
+
+At leading order in the derivative expansion, the EFT action for fluctuations compatible with the symmetries of a FLRW background reads S=∫d⁴ x√(-g) L with Creminelli *et al.* ([2006](#bib.bib24)); Cheung *et al.* ([2008](#bib.bib25))
+
+
+$$
+\begin{aligned}
+\mathcal{L} &amp; =\frac{M_{\mathrm{pl}}^{2}}{2}\left[R-2\left(\dot{H}+3H^{2}\right)\right]+M_{\mathrm{pl}}^{2}\dot{H}g^{00}+\frac{M_{2}^{4}}{2}\left(\delta g^{00}\right)^{2}
+\end{aligned}
+$$
+
+(1)
+
+
+plus independent operators starting at cubic order in fluctuations.
+Interestingly, these few building blocks are enough to describe gravitational nonlinear interactions together with a generic linear propagation speed cₛ defined through 2M₂⁴≡-ḢMₚₗ²(1/cₛ²-1).
+To elucidate this, we follow a well-established method to extract the leading dynamics of the propagating scalar degree of freedom, so far hidden in spacetime metric fluctuations.
+
+In cosmology, the FLRW background solution breaks general relativity invariance under time diffeomorphisms.
+In order to restore time translations and boosts, the NG boson π(t,x⃗) associated with this spontaneous symmetry breaking can be spelled out.
+Under this so-called Stückelberg procedure, together with a technical assumption called the decoupling limit
+which amounts to assuming ε≡-Ḣ/H²≪1 and H/Mₚₗ≪1,
+the EFT building blocks transform as Cheung *et al.* ([2008](#bib.bib25))
+
+
+$$
+f(t)\rightarrow f(t+\pi)\,,\quad\delta g^{00}\rightarrow-2\dot{\pi}-\dot{\pi}^{2}+\frac{(\partial_{i}\pi)^{2}}{a^{2}}\,.
+$$
+
+(2)
+
+
+Consistently developing the Lagrangian up to quartic order,
+we find
+
+
+$$
+\begin{aligned}
+\mathcal{L}_{\mathrm{decoup.}}^{\pi}= &amp; \,\frac{\epsilon H^{2}M_{\mathrm{pl}}^{2}}{c_{s}^{2}}\left(1+\eta H\pi+\frac{\eta(\eta+\eta_{2})}{2}H^{2}\pi^{2}\right)\\
+\,\times\left[\dot{\pi}^{2}-c_{s}^{2}\frac{(\partial_{i}\pi)^{2}}{a^{2}}\right]+\mathcal{O}\left(\frac{1}{c_{s}^{2}}-1\right)\,,
+\end{aligned}
+$$
+
+(3)
+
+
+where we used η≡ε̇/(Hε) and η₂≡η̇/(Hη).
+In this expression, we have not written, and in the following we will not consider, the cubic and quartic interactions that vanish in the limit cₛ² → 1.
+Our motivation is to focus on the unavoidable gravitational interactions that must be present in any inflationary theory³, while retaining the cₛ-dependence to remain as generic as possible.
+This Lagrangian can be used to study all one-loop corrections to the power spectrum of π, and therefore of ζ using the linear relation ζ≈-Hπ valid on large scales and in the decoupling limit Cheung *et al.* ([2008](#bib.bib25)).
+
+The cubic part of these interactions indeed corresponds to the “gravitational floor” resulting in Maldacena’s consistency relation Maldacena ([2003](#bib.bib19)) that the squeezed limit bispectrum is bounded below by 1-nₛ, i.e. η when ε≪1.
+
+Beyond free propagation, we are in fact interested in the interaction Hamiltonian, which defines the vertices in the perturbative quantum in-in calculations.
+The cubic Hamiltonian is simply given by
+
+
+$$
+\begin{aligned}
+a\mathcal{H}^{(3)}_{\mathrm{int}}=-a^{4}\mathcal{L}^{(3)} &amp; =-a^{4}\epsilon\eta H^{3}M_{\mathrm{pl}}^{2}\pi\left[\frac{1}{c_{s}^{2}}\dot{\pi}^{2}-\frac{(\partial_{i}\pi)^{2}}{a^{2}}\right]\\
+\equiv\mathrm{diagram}\quad+\quad\mathrm{diagram}\,,
+\end{aligned}
+$$
+
+(4)
+
+
+where, here and in the following, we represent free propagators of π with a red line and time-(spatial-)derivative vertices with a black (white) dot.
+The relation between the conjugate momentum p_π and π̇ being nonlinear, the quartic interaction Hamiltonian is not just -a³ L⁽⁴⁾ Wang ([2014](#bib.bib28)).
+A careful Legendre transform actually leads to:
+
+
+$$
+\begin{aligned}
+a\mathcal{H}^{(4)}_{\mathrm{int}} &amp; =\frac{a^{4}}{2}\epsilon\eta H^{4}M_{\mathrm{pl}}^{2}\pi^{2}\left[\frac{\eta-\eta_{2}}{c_{s}^{2}}\dot{\pi}^{2}+(\eta+\eta_{2})\frac{(\partial_{i}\pi)^{2}}{a^{2}}\right]\,\\
+\equiv\mathrm{diagram}\quad+\quad\mathrm{diagram}.
+\end{aligned}
+$$
+
+(5)
+
+
+## Dimensional regularization.
+
+As customary in QFT, the in-in integrals to compute the one-loop correction to the power spectrum of π diverge in the UV.
+We regulate such divergences using dimensional regularization ’t Hooft ([1973](#bib.bib29)), promoting the number of spatial dimensions to d=3+δ.
+With this method, interactions are analytically continued to d spatial dimensions through
+$\int\frac{\mathrm{d}^{3}k}{(2\pi)^{3}}\int\mathrm{d}\tau\,a(\tau)\mapsto\mu^{\delta}\int\frac{\mathrm{d}^{3+\delta}k}{(2\pi)^{3+\delta}}\int\mathrm{d}\tau\,a^{1+\delta}(\tau),$
+where μ is a renormalization scale introduced to maintain a dimensionless action, and the extra power of δ in the integration measure makes the in-in integrals convergent.
+In addition, the freely propagating mode functions are also modified.
+Since we will only encounter UV divergences leading to simple poles, we only need the mode functions up to linear order in δ, which read Senatore and Zaldarriaga ([2010](#bib.bib30)):
+
+
+$$
+\begin{aligned}
+\pi_{k}(x)\underset{\delta\to 0}{=} &amp; -i\frac{1}{2\sqrt{c_{s}\epsilon}}\frac{1}{M_{\mathrm{pl}}k^{3/2}}\left(\frac{H}{\mu c_{s}k}\right)^{\delta/2}(1-ix)e^{ix}\\
+\,\times\Biggl(1+\frac{\delta}{2}\Biggl\lbrace \log\left(x\right)+\frac{1}{1-ix}-\frac{1+ix}{2(1-ix)}e^{-2ix}\\
+\,\times\left[-i\pi+\mathrm{Ei}(2ix)\right]\Biggr\rbrace \Biggr)+\mathcal{O}(\delta^{2}),
+\end{aligned}
+$$
+
+(6)
+
+
+with x=-cₛ kτ and where Ei is the exponential integral function.
+
+The δ-correction in ([Dimensional regularization.](#S0.Ex4 "Dimensional regularization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) makes it challenging to analytically solve the in-in loop integrals, which is part of the reason why almost no explicit loop calculation—including all finite terms at order δ⁰ in the final result—exists in the literature.
+To solve the integrals, we will adopt a new method,
+precisely to deal with this complication.
+Denoting as p⃗ the external momentum, we first introduce the dimensionless variables
+(s, t) related to the momenta flowing in the loop, $\vec{k}\equiv v\,\lvert\vec{p}\rvert\,\hat{k}$ and $\vec{q}=\vec{p}-\vec{k}\equiv u\,\lvert\vec{p}\rvert\,\hat{q}$, by 2u=t+s+1 and 2v=t-s+1.
+Second, we Taylor-expand up to linear order in δ→ 0 the whole integrand, keeping only the factor tᵟ as a regulator of the momentum integral.
+This allows us to perform easily both the s and time integrals, leaving us with a unique layer of the form ∫₀^∞ dt tᵟ [F₀(t)+δ· F₁(t)], though unfortunately not analytically solvable.
+Following Ballesteros *et al.* ([2024](#bib.bib13)), we therefore introduce a fictitious dimensionless cutoff t_UV to separate the small and large t regions.
+In the region t∈[t_UV, ∞[, we expand the integrand in
+t→∞
+so the resulting integral can be performed
+analytically for δ≠0.
+In the small t region, we instead regulate IR divergences with a comoving cutoff t_IR, so we can safely set δ=0 in t∈[t_IR, t_UV] and again the integral can be performed⁴.
+Then, we formally send t_UV →∞ in both regions, and all t_UV-dependent contributions cancel out.
+
+In Braglia and Pinol ([2025](#bib.bib12)), we explain how
+to also tackle IR divergences with dimensional regularization, following Xue *et al.* ([2011](#bib.bib31)).
+
+![Figure 1](assets/89_2504.13136/x1.png)
+
+
+Figure 1: Time evolution of the finite parts of the 1-Loop power spectrum.
+On the top and bottom panels we plot the contributions proportional to (H/Λ_η)² and (H/Λ_η₂)².
+The counterterm finite part is defined as P_π, 1L^c.t., fin=P_π, 1L^c.t.,(Λ,c)+Σᵢ δᵢ P_π, 1L^δᵢ, fin.
+
+## Bare power spectrum.
+
+With these premises, we can now quote the bare one-loop power spectrum:
+
+
+$$
+\begin{aligned}
+\mathcal{P}_{\pi,1\mathrm{L}}^{\mathrm{bare}}(x)= &amp; \,\mathrm{diagram}+\mathrm{diagram}+\mathrm{diagram}\\
+\,+\mathrm{diagram}+\mathrm{diagram}+\mathrm{diagram}
+\end{aligned}
+$$
+
+(7)
+
+
+$$
+\begin{aligned}
+= &amp; -(1+x^{2})\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}H^{2}\Biggl[\frac{\eta(\eta-2\eta_{2})}{4}\frac{1}{\delta}\\
+\,+\frac{\eta(\eta-\eta_{2})}{2}\log t_{\mathrm{IR}}\Biggr]+\mathcal{P}_{\pi,1\mathrm{L}}^{\mathrm{b},\mathrm{fin}}(x)\\
+\underset{x\rightarrow 0}{\sim} &amp; -\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}H^{2}\frac{1}{2}\eta(2\eta-\eta_{2})\log x\,,
+\end{aligned}
+$$
+
+
+where in the last line we show explicitly the dangerous late-time logarithmic divergence, from the
+finite terms P_π,1L^b,fin(x), and whose exact time evolution is shown in Fig. [1](#S0.F1 "Figure 1 ‣ Dimensional regularization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum") in blue.
+Time-dependent UV divergences show up as simple poles in δ, and the power spectrum contains IR logarithmic divergences too.
+We also defined the late-time, tree-level, dimensionless power spectrum of π as $\mathcal{P}_{\pi,\,0}^{\mathrm{tree}}\equiv\underset{x\rightarrow 0}{\mathrm{lim}}\,\,p^{3}\lvert\pi_{p}(x)\rvert^{2}/2\pi^{2}=\left(8\pi^{2}\epsilon\,c_{s}M_{\mathrm{pl}}^{2}\right)^{-1}$.
+
+## Cancellation of all non-1PI diagrams.
+
+Because of the cubic interactions, tadpole diagrams are not vanishing any more at the one-loop level.
+This is a problem as we want to use a perturbation theory defined with zero mean fluctuations, i.e. $\braket{\pi}=0$.
+In order to enforce this property, we consider all one-point counterterms emerging from unitary gauge operators compatible with the EFT symmetries,
+
+
+$$
+\mathcal{L}_{\mathrm{c.t.}}\supset-M_{\mathrm{pl}}^{2}\delta\Lambda(t)-\delta c(t)\,\delta g^{00}\,
+$$
+
+(8)
+
+
+from which we can identify the following linear interaction Hamiltonian,
+
+
+$$
+a\mathcal{H}_{\mathrm{int}}^{(1)}=a^{4}M_{\mathrm{pl}}^{2}\delta\dot{\Lambda}\,\pi+2a^{4}\delta c\,\dot{\pi}\,.
+$$
+
+(9)
+
+
+With an appropriate choice of the time-dependent coefficients δΛ̇(t), δ c(t), tadpole and counterterm contributions to the 1-point function of π can cancel each other:
+
+
+$$
+\langle\pi_{\vec{p}}(\tau)\rangle^{\prime}=\mathrm{diagram}+\mathrm{diagram}+\mathrm{diagram}+\mathrm{diagram}=0\,.\quad \delta\dot{\Lambda}\quad \delta c
+$$
+
+(10)
+
+
+We can actually be more ambitious and ask that the effective one-point interactions appearing in all non-one-particle-irreducible (non-1PI) diagrams of the theory be exactly vanishing, which sets independently
+
+
+$$
+\delta{\dot{\Lambda}}=\frac{3}{16\pi^{2}c_{s}^{3}}\frac{H^{5}}{M_{\mathrm{pl}}^{2}}\eta\,,\quad\delta{c}=-\frac{1}{16\pi^{2}c_{s}^{3}}H^{4}\eta\,.
+$$
+
+(11)
+
+
+## Renormalization.
+
+We now need to
+consider all quadratic counterterms
+in the interaction Hamiltonian that can contribute to the two-point function, as required to perform the renormalization of the quadratic theory.
+To obtain them, we start from the most generic counterterm Lagrangian compatible with EFT symmetries:
+
+
+$$
+\begin{aligned}
+\mathcal{L}_{\mathrm{c.t.}}= &amp; -M_{\mathrm{pl}}^{2}\delta\Lambda-\delta c\,\delta g^{00}+\frac{\delta M_{2}^{4}}{2}\left(\delta g^{00}\right)^{2}\\
+-\frac{\bar{M}_{3}^{2}}{2}\delta K^{2}+\frac{m_{3}^{2}}{2}\left(\partial_{i}\delta g^{00}\right)^{2}\,.
+\end{aligned}
+$$
+
+(12)
+
+
+In the first line, we kept the operators in ([8](#S0.E8 "In Cancellation of all non-1PI diagrams. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), as they also contribute quadratic interactions due to the non-linearly realized symmetries of the EFT, and also considered a possible sound speed renormalization through M₂⁴ → M₂⁴+δ M₂⁴.
+In the second line, we added operators at the next order in the derivative expansion; as we are going to see, those are instrumental in absorbing the time-dependent UV divergences from bare loop contributions ([Bare power spectrum.](#S0.Ex6 "Bare power spectrum. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")).
+
+After restoring π, the second and third operators in ([12](#S0.E12 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) contain π̇’s and therefore, via the Legendre transform of the full Lagrangian, result in non-trivial modifications to the quadratic Hamiltonian:
+
+
+$$
+\begin{aligned}
+\mathcal{H}^{(2)}(\pi,p_{\pi})\supset &amp; -\frac{p_{\pi}^{2}}{4a^{3}\left[-\dot{H}M_{\mathrm{pl}}^{2}+\delta c+2M_{\rm 2}^{4}+2\,\delta M_{2}^{4}\right]}\\
+-a^{3}\left[\dot{H}M_{\mathrm{pl}}^{2}-\delta c\right]\frac{(\partial\pi)^{2}}{a^{2}}.
+\end{aligned}
+$$
+
+(13)
+
+
+While δ c was already fixed by the condition ([10](#S0.E10 "In Cancellation of all non-1PI diagrams. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) enforcing tadpole cancellation, δ M₂⁴ is still free and only starts contributing at quadratic order.
+Therefore, we expand the Hamiltonian at linear order in δ M₂⁴ and treat the resulting quadratic term as an interaction.
+This, together with the other operators in ([12](#S0.E12 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), allows us to write the quadratic Hamiltonian as
+the free one,
+
+
+$$
+\mathcal{H}_{\mathrm{free}}(\pi,p_{\pi})=\frac{c_{s}^{2}}{4a^{3}\epsilon H^{2}M_{\mathrm{pl}}^{2}}p_{\pi}^{2}-a\epsilon H^{2}M_{\mathrm{pl}}^{2}(\partial_{i}\pi)^{2}\,,
+$$
+
+(14)
+
+
+plus quadratic interactions,
+
+
+$$
+\begin{aligned}
+a\mathcal{H}_{\mathrm{int}}^{(2)}= &amp; \frac{a^{4}M_{\mathrm{pl}}^{2}}{2}\,\delta\ddot{\Lambda}\,\pi^{2}-2a^{4}\,\left(\delta\dot{c}\,-\,\eta H\,\delta c\right)\pi\dot{\pi}\\
+\,+a^{4}M_{\mathrm{pl}}^{2}\left[\epsilon H^{2}\delta_{c_{s}^{2}}\dot{\pi}^{2}+\delta_{1}\frac{\left(\partial^{2}\pi\right)^{2}}{a^{4}}+\delta_{2}\frac{\left(\partial_{i}\dot{\pi}\right)^{2}}{a^{2}}\right]\,.
+\end{aligned}
+$$
+
+(15)
+
+
+To match usual notations, we have redefined
+$\epsilon=-\frac{\dot{H}}{H^{2}}\mapsto\epsilon=-\frac{\dot{H}}{H^{2}}+\frac{\delta c}{H^{2}M_{\mathrm{pl}}^{2}}$.
+The effects of the backreaction of the loop corrections onto the background evolution, encoded in ([10](#S0.E10 "In Cancellation of all non-1PI diagrams. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), are thus effectively accounted for by modifying the evolution of the free theory.
+In particular, ([Bare power spectrum.](#S0.Ex6 "Bare power spectrum. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) is still valid once this ε-redefinition is considered.
+
+Using ([11](#S0.E11 "In Cancellation of all non-1PI diagrams. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), the terms in the first line of ([15](#S0.E15 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) give the following contribution to the power spectrum:
+
+
+$$
+\begin{aligned}
+\mathcal{P}_{\pi,\,1\mathrm{L}}^{\mathrm{c.t.},(\Lambda,\,c)}(x)=\mathrm{diagram}+\mathrm{diagram}\quad \delta\ddot{\Lambda}\quad \delta\dot{c}\\
+= &amp; \,\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}H^{2}\frac{\eta(\eta_{2}-2\eta)}{4}\left[4+\left(e^{-2ix}(x-i)^{2}\mathrm{Ei}(2ix)+{\mathrm{c}.c.}\right)\right]\\
+\underset{x\rightarrow 0}{\sim}\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}H^{2}\frac{1}{2}\eta(2\eta-\eta_{2})\log x\,.
+\end{aligned}
+$$
+
+(16)
+
+
+This is a very important result. It proves that, by properly taking into account backreaction, the quantity Pᵇᵃʳᵉ_π, 1L(x)+P_π, 1L^c.t.,(Λ, c)(x) becomes time-independent on super-Hubble scales.
+The time-independence is a built-in feature of the system we have been considering, as we only asked consistency of the perturbation theory to cancel tadpoles; at no point did we tune the size of the quadratic counterterms to cancel the late-time divergences.
+
+On the other hand, the coefficients δᵢ of the terms in the second line of ([15](#S0.E15 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), that are uniquely mapped to the Wilson functions δ M₂⁴, M̅₃², m₃² in ([12](#S0.E12 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")), have yet to be fixed.
+They give the following contributions:
+
+
+$$
+\begin{aligned}
+\mathcal{P}_{\pi,\,1\mathrm{L}}^{\mathrm{c.t.},(\delta_{i})}(x)=\mathrm{diagram}+\mathrm{diagram}+\mathrm{diagram}\quad \delta_{c_{s}^{2}}\quad \delta_{1}\quad \delta_{2}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+=\delta_{c_{s}^{2}}\,\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}\,\pi^{2}c_{s}^{3}M_{\mathrm{pl}}^{2}\epsilon\left(-1+x^{2}\right)\left[1+\delta\log\left(\frac{H}{\mu}\right)\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+-\delta_{1}\,\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}\,\frac{\pi^{2}M_{\mathrm{pl}}^{2}}{2c_{s}}\left(5+5x^{2}+2x^{4}\right)\left[1+\delta\log\left(\frac{H}{\mu}\right)\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\delta_{2}\,\mathcal{P}_{\pi,\,0}^{\mathrm{tree}^{2}}\,\frac{\pi^{2}c_{s}M_{\mathrm{pl}}^{2}}{2}\left(1+x^{2}+2x^{4}\right)\left[1+\delta\log\left(\frac{H}{\mu}\right)\right]
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
++\delta_{c_{s}^{2}}\mathcal{P}_{\pi,\,1\mathrm{L}}^{{\delta_{c_{s}^{2}}},\,\mathrm{fin}}(x)+\delta_{1}\mathcal{P}_{\pi,\,1\mathrm{L}}^{{\delta_{1}},\,\mathrm{fin}}(x)+\delta_{2}\mathcal{P}_{\pi,\,1\mathrm{L}}^{{\delta_{2}},\,\mathrm{fin}}(x)\,,
+\end{aligned}
+$$
+
+(17)
+
+
+where the functions P_π, 1L^δᵢ, fin(x)∼O(δ) are finite at x=0. Requiring that the apparent order O(δ⁰) parts of ([17](#S0.E17 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) cancel the UV divergences in ([Bare power spectrum.](#S0.Ex6 "Bare power spectrum. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) for all times, we get
+
+
+$$
+\begin{aligned}
+\delta_{1}= &amp; -\frac{1}{\delta}\frac{H^{2}}{M_{\mathrm{pl}}^{2}}\frac{c_{s}\eta(\eta-2\eta_{2})}{8\pi^{2}}-\frac{c_{s}^{4}\epsilon}{2}\,\delta_{c_{s}^{2}},\\
+\delta_{2}= &amp; -\frac{1}{\delta}\frac{H^{2}}{M_{\mathrm{pl}}^{2}}\frac{\eta(\eta-2\eta_{2})}{8\pi^{2}c_{s}}+c_{s}^{2}\epsilon\,\delta_{c_{s}^{2}},
+\end{aligned}
+$$
+
+(18)
+
+
+where δ_cₛ² is arbitrary. We therefore simply set δ_cₛ²=0, which agrees with the EFT power counting: gravitational interactions have dimensions strictly greater than four and, as such, modify the dispersion relation at high energies, but do not radiatively affect the linear propagation of the free theory.
+In other words: the sound speed does not get renormalized.
+
+Summing all diagrams,
+we define the renormalized, dimensionless, scale-invariant, one-loop power spectrum of π(t,x⃗) as P_π,1Lʳᵉⁿ(x)=P_π,1Lᵇᵃʳᵉ(x)+P_π, 1L^c.t.,(Λ, c)(x)+P_π, 1L^c.t.,(δᵢ)(x), and show its time evolution in Fig. [1](#S0.F1 "Figure 1 ‣ Dimensional regularization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum"). Quickly after sound horizon crossing at x≈ 1, the renormalized power spectrum freezes to its late time value:
+
+
+$$
+\frac{\mathcal{P}_{\pi,\mathrm{1L},0}^{\mathrm{ren}}}{\mathcal{P}_{\pi,0}^{\mathrm{tree}}}=\,\frac{1}{8\pi^{2}}\left(\frac{H}{\Lambda_{\eta}}\right)^{2}\left[\frac{269-290\log(2)}{160}-\frac{1}{4}\log\left(\frac{H}{\mu}\sqrt{\frac{\pi}{4c_{s}^{2}e^{\gamma_{E}}}}t_{\mathrm{IR}}^{2}\right)\right]+\frac{1}{8\pi^{2}}\left(\frac{H}{\Lambda_{\eta_{2}}}\right)^{2}\left[\frac{11}{24}+\frac{1}{2}\log\left(\frac{H}{\mu}\sqrt{\frac{\pi}{4c_{s}^{2}e^{\gamma_{E}}}}t_{\mathrm{IR}}\right)\right]\,,
+$$
+
+(19)
+
+
+where we have defined the strong coupling scales Λ²_η≡Mₚₗ² ε cₛ/η² and Λ²_η₂≡Mₚₗ² ε cₛ/(ηη₂).
+
+The one-loop renormalized power spectrum of the curvature perturbation at the end of inflation is simply obtained using the linear relation ζ≈-Hπ valid on super-Hubble scales and in the decoupling limit, so that P_[ζ,0]ʳᵉⁿ(μ)=H² (P_[π,0]ᵗʳᵉᵉ+P_π,1L,0ʳᵉⁿ+⋯). A simple renormalization condition in our scale-invariant scenario is to fix P_[ζ,0]ʳᵉⁿ(μ=H)=Aₛ ≃ 2.1× 10⁻⁹ Akrami *et al.* ([2020](#bib.bib1)).
+As a result, we can always rewrite P_[ζ,0]ʳᵉⁿ(μ) in terms of the observed value of Aₛ, and a correction suppressed by two inverse powers of the high energy EFT scales and proportional to the logarithmic running log(H/μ).
+Unfortunately, this running is not observable in scale-invariant scenarios, as there is no scale to run with.
+Despite this unobservability, our results can still be used to place perturbativity bounds by requiring P_π,1L,0ʳᵉⁿ≪P_[π,0]ᵗʳᵉᵉ.
+This sets bounds on the strong coupling scales, that are easily seen to hold at CMB scales, confirming that loop corrections from gravitational nonlinearities are indeed negligible Braglia and Pinol ([2025](#bib.bib12)).
+
+The final result displayed in Eq. ([19](#S0.E19 "In Renormalization. ‣ Freezing of the renormalized one-loop primordial scalar power spectrum")) still contains an explicit dependence on the IR cutoff, appearing as log(p/Λ_IR) once comoving scales are restored. While several compelling works have argued that this dependence is spurious and should vanish when predictions are expressed in terms of primordial fluctuations defined in a coordinate system tied to cosmological observations Urakawa and Tanaka ([2010](#bib.bib32), [2011](#bib.bib33)); Senatore and Zaldarriaga ([2013b](#bib.bib34))—see also Tanaka and Urakawa ([2011](#bib.bib35)); Pajer *et al.* ([2013](#bib.bib36)) for related arguments in the context of the squeezed-limit bispectrum—the status of IR divergences remains debated. For a review, see Seery ([2010](#bib.bib37)), and for a recent counterpoint advocating a physical (rather than comoving) IR cutoff, see Huenupi *et al.* ([2024](#bib.bib38)).
+In this Letter, we have decided to keep track of all IR divergences in the one-loop power spectrum of π, but we postpone the burden of propagating their (potentially null) effects to cosmological observables to a future work.
+
+## Conclusions.
+
+In this Letter, we explicitly computed all contributions to the renormalized one-loop primordial scalar power spectrum, and demonstrated that it freezes shortly after sound horizon crossing.
+While the loop-order constancy of ζ
+has been claimed in several previous works, we provide the first
+full calculation which includes (i) identifying all time-dependent UV divergences appearing as simple poles in δ in dimensional regularization; (ii) computing all finite terms at order δ⁰; (iii) canceling all non-1PI diagrams and time-dependent UV divergences by considering appropriate counterterms; (iv) observing the exact cancellation of late-time divergences as a result of appropriately taking into account backreaction and the non-linearly realized symmetries of the system.
+This result is important: it confirms that effectively single-clock inflationary predictions are reliable and may safely be propagated as initial conditions to the radiation era without the need for a detailed description of reheating.
+
+But the significance of our work also lies in the methodology we developed.
+This is especially timely given the recent debate over whether loop corrections may spoil perturbativity in scenarios where small-scale density perturbations are enhanced and may generate PBH or SIGW Cheng *et al.* ([2022](#bib.bib39)); Inomata *et al.* ([2023](#bib.bib40)); Kristiano and Yokoyama ([2024a](#bib.bib41)); Riotto ([2023](#bib.bib42)); Firouzjahi ([2023](#bib.bib43)); Choudhury *et al.* ([2024](#bib.bib44)); Motohashi and Tada ([2023](#bib.bib45)); Franciolini *et al.* ([2024](#bib.bib46)); Tasinato ([2023](#bib.bib47)); Cheng *et al.* ([2024](#bib.bib48)); Fumagalli ([2023](#bib.bib49)); Maity *et al.* ([2024](#bib.bib50)); Davies *et al.* ([2024](#bib.bib51)); Iacconi *et al.* ([2024](#bib.bib52)); Inomata ([2024](#bib.bib53)); Firouzjahi ([2024a](#bib.bib54)); Caravano *et al.* ([2024](#bib.bib55)); Braglia and Pinol ([2024](#bib.bib56)); Kawaguchi *et al.* ([2024a](#bib.bib57)); Ballesteros and Egea ([2024](#bib.bib58)); Kristiano and Yokoyama ([2024b](#bib.bib59)); Kawaguchi *et al.* ([2024b](#bib.bib60)); Fumagalli ([2025](#bib.bib61)); Caravano *et al.* ([2025](#bib.bib62)); Ruiz and Rey ([2024](#bib.bib63)); Firouzjahi ([2024b](#bib.bib64)); Sheikhahmadi and Nassiri-Rad ([2024](#bib.bib65)); Inomata ([2025a](#bib.bib66)); Fang *et al.* ([2025](#bib.bib67)); Firouzjahi and Nikbakht ([2025a](#bib.bib68), [b](#bib.bib69)); Inomata ([2025b](#bib.bib70)).
+Importantly, in those scenarios, the non-linear interactions involved are precisely the gravitational ones that we have analyzed in this Letter.
+Since such models typically feature strong deviations from scale invariance and violations of SR, they fall outside the regime of validity of our present results.
+Nonetheless, the procedure we have established here is specifically designed to compute all contributions to the renormalized power spectrum in a transparent and explicit manner, allowing its late-time behavior to be accurately assessed.
+Applying our methodology to these more general cases will be essential for obtaining theoretically consistent predictions, which may soon be tested by upcoming gravitational-wave observatories Inomata and Nakama ([2019](#bib.bib71)); Bagui *et al.* ([2025](#bib.bib72)); Braglia *et al.* ([2024](#bib.bib73)); Gammal *et al.* ([2025](#bib.bib74)); Cecchini *et al.* ([2025](#bib.bib75)).
+
+###### Acknowledgements.
+
+We are grateful to
+Guillermo Ballesteros,
+Vadim Briaud, Sebastián Céspedes,
+Jacopo Fumagalli, Jesús Gambín Egea,
+Laura Iacconi, Riccardo Impavido,
+Ryodai Kawaguchi,
+Scott Melville,
+Enrico Pajer,
+Sébastien Renaux-Petel,
+Flavio Riccardi,
+Filippo Vernizzi,
+Denis Werth
+and all the participants of the workshop [Looping in the Primordial Universe](https://indico.cern.ch/event/1433472/) for interesting discussions related to this article. M.B. would like to thank LPENS for
+hospitality during the latest stages of this project. M.B. acknowledges travel support through the India-Italy mobility
+program ‘RELIC’ (INT/Italy/P-39/2022 (ER)).
+
+## References
+
+- Akrami *et al.* (2020)
+  Y. Akrami *et al.* (Planck), [Astron. Astrophys. 641, A10 (2020)](http://dx.doi.org/10.1051/0004-6361/201833887), [arXiv:1807.06211 [astro-ph.CO]](http://arxiv.org/abs/1807.06211) .
+- Tristram *et al.* (2022)
+  M. Tristram *et al.*, [Phys. Rev. D 105, 083524 (2022)](http://dx.doi.org/10.1103/PhysRevD.105.083524), [arXiv:2112.07961 [astro-ph.CO]](http://arxiv.org/abs/2112.07961) .
+- Guth (1981)
+  A. H. Guth, [Phys. Rev. D 23, 347 (1981)](http://dx.doi.org/10.1103/PhysRevD.23.347).
+- Linde (1982)
+  A. D. Linde, [Phys. Lett. B 108, 389 (1982)](http://dx.doi.org/10.1016/0370-2693(82)91219-9).
+- Albrecht and Steinhardt (1982)
+  A. Albrecht and P. J. Steinhardt, [Phys. Rev. Lett. 48, 1220 (1982)](http://dx.doi.org/10.1103/PhysRevLett.48.1220).
+- Mukhanov and Chibisov (1981)
+  V. F. Mukhanov and G. V. Chibisov, JETP Lett. 33, 532 (1981).
+- Starobinsky (1982)
+  A. A. Starobinsky, [Phys. Lett. B 117, 175 (1982)](http://dx.doi.org/10.1016/0370-2693(82)90541-X).
+- Hawking (1982)
+  S. W. Hawking, [Phys. Lett. B 115, 295 (1982)](http://dx.doi.org/10.1016/0370-2693(82)90373-2).
+- Guth and Pi (1982)
+  A. H. Guth and S. Y. Pi, [Phys. Rev. Lett. 49, 1110 (1982)](http://dx.doi.org/10.1103/PhysRevLett.49.1110).
+- Bardeen *et al.* (1983)
+  J. M. Bardeen, P. J. Steinhardt, and M. S. Turner, [Phys. Rev. D 28, 679 (1983)](http://dx.doi.org/10.1103/PhysRevD.28.679).
+- Weinberg (2003)
+  S. Weinberg, [Phys. Rev. D 67, 123504 (2003)](http://dx.doi.org/10.1103/PhysRevD.67.123504), [arXiv:astro-ph/0302326](http://arxiv.org/abs/astro-ph/0302326) .
+- Braglia and Pinol (2025)
+  M. Braglia and L. Pinol, (2025), [arXiv:2504.07926 [astro-ph.CO]](http://arxiv.org/abs/2504.07926) .
+- Ballesteros *et al.* (2024)
+  G. Ballesteros, J. Gambín Egea, and F. Riccardi, (2024), [arXiv:2411.19674 [hep-th]](http://arxiv.org/abs/2411.19674) .
+- Choi *et al.* (2009)
+  K.-Y. Choi, J.-O. Gong, and D. Jeong, [JCAP 02, 032 (2009)](http://dx.doi.org/10.1088/1475-7516/2009/02/032), [arXiv:0810.2299 [hep-ph]](http://arxiv.org/abs/0810.2299) .
+- González *et al.* (2018)
+  P. González, G. A. Palma, and N. Videla, [JCAP 12, 001 (2018)](http://dx.doi.org/10.1088/1475-7516/2018/12/001), [arXiv:1805.10360 [hep-th]](http://arxiv.org/abs/1805.10360) .
+- Martin and Pinol (2021)
+  J. Martin and L. Pinol, [JCAP 12, 022 (2021)](http://dx.doi.org/10.1088/1475-7516/2021/12/022), [arXiv:2105.03301 [astro-ph.CO]](http://arxiv.org/abs/2105.03301) .
+- Auclair and Ringeval (2022)
+  P. Auclair and C. Ringeval, [Phys. Rev. D 106, 063512 (2022)](http://dx.doi.org/10.1103/PhysRevD.106.063512), [arXiv:2205.12608 [astro-ph.CO]](http://arxiv.org/abs/2205.12608) .
+- Langlois and Vernizzi (2005)
+  D. Langlois and F. Vernizzi, [Phys. Rev. D 72, 103501 (2005)](http://dx.doi.org/10.1103/PhysRevD.72.103501), [arXiv:astro-ph/0509078](http://arxiv.org/abs/astro-ph/0509078) .
+- Maldacena (2003)
+  J. M. Maldacena, [JHEP 05, 013 (2003)](http://dx.doi.org/10.1088/1126-6708/2003/05/013), [arXiv:astro-ph/0210603](http://arxiv.org/abs/astro-ph/0210603) .
+- Weinberg (2005)
+  S. Weinberg, [Phys. Rev. D 72, 043514 (2005)](http://dx.doi.org/10.1103/PhysRevD.72.043514), [arXiv:hep-th/0506236](http://arxiv.org/abs/hep-th/0506236) .
+- Kahya *et al.* (2011)
+  E. O. Kahya, V. K. Onemli, and R. P. Woodard, [Phys. Lett. B 694, 101 (2011)](http://dx.doi.org/10.1016/j.physletb.2010.09.050), [arXiv:1006.3999 [astro-ph.CO]](http://arxiv.org/abs/1006.3999) .
+- Pimentel *et al.* (2012)
+  G. L. Pimentel, L. Senatore, and M. Zaldarriaga, [JHEP 07, 166 (2012)](http://dx.doi.org/10.1007/JHEP07(2012)166), [arXiv:1203.6651 [hep-th]](http://arxiv.org/abs/1203.6651) .
+- Senatore and Zaldarriaga (2013a)
+  L. Senatore and M. Zaldarriaga, [JHEP 09, 148 (2013a)](http://dx.doi.org/10.1007/JHEP09(2013)148), [arXiv:1210.6048 [hep-th]](http://arxiv.org/abs/1210.6048) .
+- Creminelli *et al.* (2006)
+  P. Creminelli, M. A. Luty, A. Nicolis, and L. Senatore, [JHEP 12, 080 (2006)](http://dx.doi.org/10.1088/1126-6708/2006/12/080), [arXiv:hep-th/0606090](http://arxiv.org/abs/hep-th/0606090) .
+- Cheung *et al.* (2008)
+  C. Cheung, P. Creminelli, A. L. Fitzpatrick, J. Kaplan, and L. Senatore, [JHEP 03, 014 (2008)](http://dx.doi.org/10.1088/1126-6708/2008/03/014), [arXiv:0709.0293 [hep-th]](http://arxiv.org/abs/0709.0293) .
+- Byrnes *et al.* (2025)
+  C. Byrnes, G. Franciolini, T. Harada, P. Pani, and M. Sasaki, eds., *Primordial Black Holes*, Springer Series in Astrophysics and Cosmology (Springer, 2025).
+- Domènech (2021)
+  G. Domènech, [Universe 7, 398 (2021)](http://dx.doi.org/10.3390/universe7110398), [arXiv:2109.01398 [gr-qc]](http://arxiv.org/abs/2109.01398) .
+- Wang (2014)
+  Y. Wang, [Commun. Theor. Phys. 62, 109 (2014)](http://dx.doi.org/10.1088/0253-6102/62/1/19), [arXiv:1303.1523 [hep-th]](http://arxiv.org/abs/1303.1523) .
+- ’t Hooft (1973)
+  G. ’t Hooft, [Nucl. Phys. B 61, 455 (1973)](http://dx.doi.org/10.1016/0550-3213(73)90376-3).
+- Senatore and Zaldarriaga (2010)
+  L. Senatore and M. Zaldarriaga, [JHEP 12, 008 (2010)](http://dx.doi.org/10.1007/JHEP12(2010)008), [arXiv:0912.2734 [hep-th]](http://arxiv.org/abs/0912.2734) .
+- Xue *et al.* (2011)
+  W. Xue, K. Dasgupta, and R. Brandenberger, [Phys. Rev. D 83, 083520 (2011)](http://dx.doi.org/10.1103/PhysRevD.83.083520), [arXiv:1103.0285 [hep-th]](http://arxiv.org/abs/1103.0285) .
+- Urakawa and Tanaka (2010)
+  Y. Urakawa and T. Tanaka, [Phys. Rev. D 82, 121301 (2010)](http://dx.doi.org/10.1103/PhysRevD.82.121301), [arXiv:1007.0468 [hep-th]](http://arxiv.org/abs/1007.0468) .
+- Urakawa and Tanaka (2011)
+  Y. Urakawa and T. Tanaka, [Prog. Theor. Phys. 125, 1067 (2011)](http://dx.doi.org/10.1143/PTP.125.1067), [arXiv:1009.2947 [hep-th]](http://arxiv.org/abs/1009.2947) .
+- Senatore and Zaldarriaga (2013b)
+  L. Senatore and M. Zaldarriaga, [JHEP 01, 109 (2013b)](http://dx.doi.org/10.1007/JHEP01(2013)109), [arXiv:1203.6354 [hep-th]](http://arxiv.org/abs/1203.6354) .
+- Tanaka and Urakawa (2011)
+  T. Tanaka and Y. Urakawa, [JCAP 05, 014 (2011)](http://dx.doi.org/10.1088/1475-7516/2011/05/014), [arXiv:1103.1251 [astro-ph.CO]](http://arxiv.org/abs/1103.1251) .
+- Pajer *et al.* (2013)
+  E. Pajer, F. Schmidt, and M. Zaldarriaga, [Phys. Rev. D 88, 083502 (2013)](http://dx.doi.org/10.1103/PhysRevD.88.083502), [arXiv:1305.0824 [astro-ph.CO]](http://arxiv.org/abs/1305.0824) .
+- Seery (2010)
+  D. Seery, [Class. Quant. Grav. 27, 124005 (2010)](http://dx.doi.org/10.1088/0264-9381/27/12/124005), [arXiv:1005.1649 [astro-ph.CO]](http://arxiv.org/abs/1005.1649) .
+- Huenupi *et al.* (2024)
+  J. Huenupi, E. Hughes, G. A. Palma, and S. Sypsas, [Phys. Rev. D 110, 123536 (2024)](http://dx.doi.org/10.1103/PhysRevD.110.123536), [arXiv:2406.07610 [hep-th]](http://arxiv.org/abs/2406.07610) .
+- Cheng *et al.* (2022)
+  S.-L. Cheng, D.-S. Lee, and K.-W. Ng, [Phys. Lett. B 827, 136956 (2022)](http://dx.doi.org/10.1016/j.physletb.2022.136956), [arXiv:2106.09275 [astro-ph.CO]](http://arxiv.org/abs/2106.09275) .
+- Inomata *et al.* (2023)
+  K. Inomata, M. Braglia, X. Chen, and S. Renaux-Petel, [JCAP 04, 011 (2023)](http://dx.doi.org/10.1088/1475-7516/2023/04/011), [Erratum: JCAP 09, E01 (2023)], [arXiv:2211.02586 [astro-ph.CO]](http://arxiv.org/abs/2211.02586) .
+- Kristiano and Yokoyama (2024a)
+  J. Kristiano and J. Yokoyama, [Phys. Rev. Lett. 132, 221003 (2024a)](http://dx.doi.org/10.1103/PhysRevLett.132.221003), [arXiv:2211.03395 [hep-th]](http://arxiv.org/abs/2211.03395) .
+- Riotto (2023)
+  A. Riotto, (2023), [arXiv:2301.00599 [astro-ph.CO]](http://arxiv.org/abs/2301.00599) .
+- Firouzjahi (2023)
+  H. Firouzjahi, [JCAP 10, 006 (2023)](http://dx.doi.org/10.1088/1475-7516/2023/10/006), [arXiv:2303.12025 [astro-ph.CO]](http://arxiv.org/abs/2303.12025) .
+- Choudhury *et al.* (2024)
+  S. Choudhury, M. R. Gangopadhyay, and M. Sami, [Eur. Phys. J. C 84, 884 (2024)](http://dx.doi.org/10.1140/epjc/s10052-024-13218-2), [arXiv:2301.10000 [astro-ph.CO]](http://arxiv.org/abs/2301.10000) .
+- Motohashi and Tada (2023)
+  H. Motohashi and Y. Tada, [JCAP 08, 069 (2023)](http://dx.doi.org/10.1088/1475-7516/2023/08/069), [arXiv:2303.16035 [astro-ph.CO]](http://arxiv.org/abs/2303.16035) .
+- Franciolini *et al.* (2024)
+  G. Franciolini, A. Iovino, Junior., M. Taoso, and A. Urbano, [Phys. Rev. D 109, 123550 (2024)](http://dx.doi.org/10.1103/PhysRevD.109.123550), [arXiv:2305.03491 [astro-ph.CO]](http://arxiv.org/abs/2305.03491) .
+- Tasinato (2023)
+  G. Tasinato, [Phys. Rev. D 108, 043526 (2023)](http://dx.doi.org/10.1103/PhysRevD.108.043526), [arXiv:2305.11568 [hep-th]](http://arxiv.org/abs/2305.11568) .
+- Cheng *et al.* (2024)
+  S.-L. Cheng, D.-S. Lee, and K.-W. Ng, [JCAP 03, 008 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/03/008), [arXiv:2305.16810 [astro-ph.CO]](http://arxiv.org/abs/2305.16810) .
+- Fumagalli (2023)
+  J. Fumagalli, (2023), [arXiv:2305.19263 [astro-ph.CO]](http://arxiv.org/abs/2305.19263) .
+- Maity *et al.* (2024)
+  S. Maity, H. V. Ragavendra, S. K. Sethi, and L. Sriramkumar, [JCAP 05, 046 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/05/046), [arXiv:2307.13636 [astro-ph.CO]](http://arxiv.org/abs/2307.13636) .
+- Davies *et al.* (2024)
+  M. W. Davies, L. Iacconi, and D. J. Mulryne, [JCAP 04, 050 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/04/050), [arXiv:2312.05694 [astro-ph.CO]](http://arxiv.org/abs/2312.05694) .
+- Iacconi *et al.* (2024)
+  L. Iacconi, D. Mulryne, and D. Seery, [JCAP 06, 062 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/06/062), [arXiv:2312.12424 [astro-ph.CO]](http://arxiv.org/abs/2312.12424) .
+- Inomata (2024)
+  K. Inomata, [Phys. Rev. Lett. 133, 141001 (2024)](http://dx.doi.org/10.1103/PhysRevLett.133.141001), [arXiv:2403.04682 [astro-ph.CO]](http://arxiv.org/abs/2403.04682) .
+- Firouzjahi (2024a)
+  H. Firouzjahi, [Phys. Rev. D 110, 043519 (2024a)](http://dx.doi.org/10.1103/PhysRevD.110.043519), [arXiv:2403.03841 [astro-ph.CO]](http://arxiv.org/abs/2403.03841) .
+- Caravano *et al.* (2024)
+  A. Caravano, K. Inomata, and S. Renaux-Petel, [Phys. Rev. Lett. 133, 151001 (2024)](http://dx.doi.org/10.1103/PhysRevLett.133.151001), [arXiv:2403.12811 [astro-ph.CO]](http://arxiv.org/abs/2403.12811) .
+- Braglia and Pinol (2024)
+  M. Braglia and L. Pinol, [JHEP 08, 068 (2024)](http://dx.doi.org/10.1007/JHEP08(2024)068), [arXiv:2403.14558 [astro-ph.CO]](http://arxiv.org/abs/2403.14558) .
+- Kawaguchi *et al.* (2024a)
+  R. Kawaguchi, S. Tsujikawa, and Y. Yamada, [Phys. Lett. B 856, 138962 (2024a)](http://dx.doi.org/10.1016/j.physletb.2024.138962), [arXiv:2403.16022 [hep-th]](http://arxiv.org/abs/2403.16022) .
+- Ballesteros and Egea (2024)
+  G. Ballesteros and J. G. Egea, [JCAP 07, 052 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/07/052), [arXiv:2404.07196 [astro-ph.CO]](http://arxiv.org/abs/2404.07196) .
+- Kristiano and Yokoyama (2024b)
+  J. Kristiano and J. Yokoyama, [JCAP 10, 036 (2024b)](http://dx.doi.org/10.1088/1475-7516/2024/10/036), [arXiv:2405.12145 [astro-ph.CO]](http://arxiv.org/abs/2405.12145) .
+- Kawaguchi *et al.* (2024b)
+  R. Kawaguchi, S. Tsujikawa, and Y. Yamada, [JHEP 12, 095 (2024b)](http://dx.doi.org/10.1007/JHEP12(2024)095), [arXiv:2407.19742 [hep-th]](http://arxiv.org/abs/2407.19742) .
+- Fumagalli (2025)
+  J. Fumagalli, [JHEP 01, 108 (2025)](http://dx.doi.org/10.1007/JHEP01(2025)108), [arXiv:2408.08296 [astro-ph.CO]](http://arxiv.org/abs/2408.08296) .
+- Caravano *et al.* (2025)
+  A. Caravano, G. Franciolini, and S. Renaux-Petel, [Phys. Rev. D 111, 063518 (2025)](http://dx.doi.org/10.1103/PhysRevD.111.063518), [arXiv:2410.23942 [astro-ph.CO]](http://arxiv.org/abs/2410.23942) .
+- Ruiz and Rey (2024)
+  J. A. Ruiz and J. Rey, (2024), [arXiv:2410.09014 [astro-ph.CO]](http://arxiv.org/abs/2410.09014) .
+- Firouzjahi (2024b)
+  H. Firouzjahi, [Universe 10, 456 (2024b)](http://dx.doi.org/10.3390/universe10120456), [arXiv:2411.10253 [hep-ph]](http://arxiv.org/abs/2411.10253) .
+- Sheikhahmadi and Nassiri-Rad (2024)
+  H. Sheikhahmadi and A. Nassiri-Rad, (2024), [arXiv:2411.18525 [astro-ph.CO]](http://arxiv.org/abs/2411.18525) .
+- Inomata (2025a)
+  K. Inomata, (2025a), [arXiv:2502.08707 [astro-ph.CO]](http://arxiv.org/abs/2502.08707) .
+- Fang *et al.* (2025)
+  C.-J. Fang, Z.-H. Lyu, C. Chen, and Z.-K. Guo, (2025), [arXiv:2502.09555 [gr-qc]](http://arxiv.org/abs/2502.09555) .
+- Firouzjahi and Nikbakht (2025a)
+  H. Firouzjahi and B. Nikbakht, (2025a), [arXiv:2502.09481 [astro-ph.CO]](http://arxiv.org/abs/2502.09481) .
+- Firouzjahi and Nikbakht (2025b)
+  H. Firouzjahi and B. Nikbakht, (2025b), [arXiv:2502.10287 [astro-ph.CO]](http://arxiv.org/abs/2502.10287) .
+- Inomata (2025b)
+  K. Inomata, (2025b), [arXiv:2502.12112 [astro-ph.CO]](http://arxiv.org/abs/2502.12112) .
+- Inomata and Nakama (2019)
+  K. Inomata and T. Nakama, [Phys. Rev. D 99, 043511 (2019)](http://dx.doi.org/10.1103/PhysRevD.99.043511), [arXiv:1812.00674 [astro-ph.CO]](http://arxiv.org/abs/1812.00674) .
+- Bagui *et al.* (2025)
+  E. Bagui *et al.* (LISA Cosmology Working Group), [Living Rev. Rel. 28, 1 (2025)](http://dx.doi.org/10.1007/s41114-024-00053-w), [arXiv:2310.19857 [astro-ph.CO]](http://arxiv.org/abs/2310.19857) .
+- Braglia *et al.* (2024)
+  M. Braglia *et al.* (LISA Cosmology Working Group), [JCAP 11, 032 (2024)](http://dx.doi.org/10.1088/1475-7516/2024/11/032), [arXiv:2407.04356 [astro-ph.CO]](http://arxiv.org/abs/2407.04356) .
+- Gammal *et al.* (2025)
+  J. E. Gammal *et al.* (LISA Cosmology Working Group), [JCAP 05, 062 (2025)](http://dx.doi.org/10.1088/1475-7516/2025/05/062), [arXiv:2501.11320 [astro-ph.CO]](http://arxiv.org/abs/2501.11320) .
+- Cecchini *et al.* (2025)
+  C. Cecchini, G. Franciolini, and M. Pieroni, [Phys. Rev. D 111, 123536 (2025)](http://dx.doi.org/10.1103/nxx5-gx7d), [arXiv:2503.10805 [astro-ph.CO]](http://arxiv.org/abs/2503.10805) .
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

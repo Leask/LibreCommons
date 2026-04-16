@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../tmp_md/" />
+  <title>80_2408.07836</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+\newabbreviation
+
+CNNCNNConvolutional Neural Network
+\newabbreviationVRVRVirtual Reality
+\newabbreviationARARAugmented Reality
+\newabbreviationGANGANGenerative Adversarial Network
+\newabbreviationMTLMTLMultitask Learning
+\newabbreviationMLPMLPMultilayer Perceptron
+\newabbreviationDNNDNNDeep Neural Network
+\newabbreviationHVSHVSHuman Visual System
+\newabbreviationPSNRPSNRPeak Signal-to-Noise-Ratio
+\newabbreviationSSIMSSIMStructural Similarity Index Measure
+\newabbreviationLPIPSLPIPSLearned Perceptual Image Patch Similarity Metric
+\setcctypeby
+
+# Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays
+
+Doğa Yılmaz
+[0000-0002-2268-7136](https://orcid.org/0000-0002-2268-7136 "ORCID identifier")
+University College LondonDepartment of Computer Science169 Euston RoadLondonUnited KingdomNW1 2AE
+[doga.yilmaz.24@ucl.ac.uk](mailto:doga.yilmaz.24@ucl.ac.uk),
+He Wang
+[0000-0002-2281-5679](https://orcid.org/0000-0002-2281-5679 "ORCID identifier")
+University College LondonAI Center
+
+Department of Computer Science169 Euston RoadLondonUnited KingdomNW1 2AE
+[he˙wang@ucl.ac.uk](mailto:he%CB%99wang@ucl.ac.uk),
+Towaki Takikawa
+[0000-0003-2019-1564](https://orcid.org/0000-0003-2019-1564 "ORCID identifier")
+University of TorontoDepartment of Computer Science40 St George StToronto, OntarioCanada
+[tovacinni@gmail.com](mailto:tovacinni@gmail.com),
+Duygu Ceylan
+[0000-0002-2307-9052](https://orcid.org/0000-0002-2307-9052 "ORCID identifier")
+Adobe Research1 Old Street YardLondonUnited KingdomEC1Y 8AF
+[ceylan@adobe.com](mailto:ceylan@adobe.com)
+ and
+Kaan Akşit
+[0000-0002-5934-5500](https://orcid.org/0000-0002-5934-5500 "ORCID identifier")
+University College LondonDepartment of Computer Science169 Euston RoadLondonUnited KingdomNW1 2AE
+[k.aksit@ucl.ac.uk](mailto:k.aksit@ucl.ac.uk) (2025)
+
+###### Abstract.
+
+Emerging immersive display technologies efficiently utilize resources with perceptual graphics methods such as foveated rendering and denoising.
+Running multiple perceptual graphics methods challenges devices with limited power and computational resources.
+We propose a computationally-lightweight learned multitasking perceptual graphics model.
+Given RGB images and text-prompts, our model performs text-described perceptual tasks in a single inference step.
+Simply daisy-chaining multiple models or training dedicated models can lead to model management issues and exhaust computational resources.
+In contrast, our flexible method unlocks consistent high quality perceptual effects with reasonable compute, supporting various permutations at varied intensities using adjectives in text prompts (e.g. “mildly”, “lightly”).
+Text-guidance provides ease of use for dynamic requirements such as creative processes.
+To train our model, we propose a dataset containing source and perceptually enhanced images with corresponding text prompts.
+We evaluate our model on desktop and embedded platforms and validate perceptual quality through a user study.
+
+Perceptual Graphics, Immersive Displays, Generative Multimedia
+†††††††††
+
+![Figure 1](assets/80_2408.07836/teaser.png)
+
+Figure 1.
+Our novel text-guided model (left) perceptually enhances input images based on given prompts.
+The model supports Chromostereopsis, Denoising, Foveation, and Dynamic Range modification, and their permutations at different intensities using adjectives like “mildly”, “slightly”, and “lightly” within a single inference, eliminating the need for daisy-chaining multiple models.
+Real-world input images in “foveate” and “enhance dynamic range” are attributed to Billy Wilson and Orgthingy. Remaining images are from our test set generated using Stable Diffusion (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35)).
+
+\Description
+
+Learned Multitasking Perceptual Graphics for Immersive Displays.
+
+## 1. Introduction
+
+Immersive display technologies (Koulieris et al., [2019](https://arxiv.org/html/2408.07836v2#bib.bib24)), including glasses, headsets, and large-format displays, are advancing towards more realistic image delivery.
+
+![Figure 2](assets/80_2408.07836/practical_task_limits.png)
+
+
+Figure 2. Four perceptual tasks applied on various baseline models and ours. The capacities are equal per task, see Sec. [4](https://arxiv.org/html/2408.07836v2#S4 "4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+
+However, these devices face constraints due to power, performance, and form-factor limitations, making on-device high-quality rendering a challenge.
+Hence, researchers explore perceptual graphics methods such as foveated rendering (Tariq and Didyk, [2024](https://arxiv.org/html/2408.07836v2#bib.bib38)), dynamic range enhancement (Marzuki and Sim, [2020](https://arxiv.org/html/2408.07836v2#bib.bib28)), image denoising (Conde et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib9)), and chromostereopsis (Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)) to enhance low quality images.
+In practice, these emerging perceptual graphics methods need to be daisy-chained to produce images of high perceptual quality.
+Daisy-chaining these perceptual models or learning models for desired combined perceptual tasks can quickly lead to poor image quality as shown in Fig. [2](https://arxiv.org/html/2408.07836v2#S1.F2 "Figure 2 ‣ 1. Introduction ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+Moreover, these perceptual effects use the same image attributes, such as depth, segmentation, and color, which creates redundancy in the model parameters and computation.
+Mitigating this redundancy, a potentially more resource-efficient alternative to daisy-chaining is to combine multiple perceptual graphics methods with a multitask learning approach.
+Also, recent works in generative models have demonstrated that combined learned multimodal approaches, enables a wide range of image-to-image translation tasks (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35); Huang et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib16)).
+Inspired by these recent works, we propose to unify perceptual tasks in a single model to utilize bandwidth, and computational resources more efficiently while also supporting immersive displays in a device-agnostic manner, thereby meeting their unique rendering requirements.
+
+Our work proposes a text-guided learned multitasking perceptual graphics model for immersive displays.
+The input to this model is an RGB image and text prompt pair to guide the model to output perceptually enhanced images.
+Our model is enabled by our new learned component, which we call as Embedding Mapper module.
+This new module efficiently combines encoded RGB images and embeddings from text prompts at the bottleneck of a multitasking U-Net.
+Leveraging multitask learning, our model supports various perceptual tasks and their combinations, including foveated rendering, dynamic range enhancement, image denoising, and chromostereopsis.
+Utilizing text-embeddings rather than fixed-vectors benefits the practicality and flexibility of our model.
+This choice enables adjustment of effect intensity and supports new tasks without requiring any changes in the architecture.
+Furthermore, by maintaining a plain-text control interface, we ensure seamless compatibility with modern model-conditioning techniques.
+To train our model, we introduce a new dataset comprising pairs of images and their text prompts, each representing a distinct perceptual effect.
+Our model facilitates deployment on both desktop and embedded systems for immersive displays as it is lightweight and fast.
+Furthermore, we validate the perceptual quality of the images generated by our model with a subjective experiment.
+The source code of our learned model, along with our perceptual image dataset and model weights, can be found at &lt;https://complightlab.com/multitasking_perceptual_graphics&gt;.
+Our contributions are as follows:
+
+- Multitasking Perceptual Model. Enabled by our new learned embedding mapper, which efficiently combines image and text embeddings, we propose a learned multitasking perceptual graphics model that transforms RGB images to various perceptually guided image styles.
+  Our model can achieve hybrid tasks that are composed of novel permutations of individual tasks (e.g., enhance dynamic range and foveate) as well as controlling the degree of applied effect (e.g., mildly apply chromostereopsis) in a single inference step.
+  Furthermore, we deploy our model on an NVIDIA Jetson Nano embedded device to demonstrate its effectiveness in computationally limited scenarios.
+- Perceptual Evaluations.
+  We introduce a new dataset that contains pairs of images and their corresponding text prompts.
+  Each pair represents an image-to-image translation of perceptual effects.
+  We also provide a complete pipeline describing the image generation routine in our datasets.
+  Utilizing this dataset and image generation pipelines, we validate the perceptual quality of the generated images from our model with a user study.
+
+## 2. Related Work
+
+Our work enables the simultaneous application of multiple perceptual graphics tasks to efficiently prepare media for immersive displays by leveraging multitask learning.
+We review the relevant literature for each visual perception task we focus on, as well as for learned image processing methods and multitask learning approaches, to provide context for our contributions.
+
+
+Table 1. Overview of perceptual graphics techniques. Our work distinguishes itself by providing support for multiple perceptual effects in a single inference pass, with text-guidance and multitasking, while maintaining a lightweight architecture. Abbreviations: Foveation (F), Chromostereopsis (C), Image Denoising (ID), Dynamic Range Enhancement (DRE).
+
+|  | **Approach** | **Perceptual Tasks** | **Text Guidance** | **Speed** | **Multitasking** |
+| --- | --- | --- | --- | --- | --- |
+| Walton et al. (Walton et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib40)) | Traditional | F | None | Real Time | None |
+| Deza et al. (Deza et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib10)) | Learned | F | None | Real Time | None |
+| Westermann et al. (Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)) | Traditional | C | None | Real Time | None |
+| Conde et al. (Conde et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib9)) | Learned | ID | None | Real Time | None |
+| Marzuki et al. (Marzuki and Sim, [2020](https://arxiv.org/html/2408.07836v2#bib.bib28)) | Learned | DRE | None | Real Time | None |
+| Afifi et al. (Afifi and Brown, [2020](https://arxiv.org/html/2408.07836v2#bib.bib2)) | Learned | None | None | Real Time | Shared Encoder |
+| Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | Learned | None | Fixed Wording | Real Time | Hard Parameter Sharing |
+| Huang et al. (Huang et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib16)) | Learned | None | Open Ended | Offline | Hard Parameter Sharing |
+| Ours | Learned | F, C, ID, DRE | Semi-Open Ended | Real Time | Hard Parameter Sharing |
+
+
+### 2.1. Visual Perception Tasks
+
+Our work focuses on foveation, dynamic range enhancement, image denoising, and chromostereopsis.
+Image denoising and dynamic range enhancement are well established tasks in the literature, whereas foveation and chromostereopsis tasks are actively being explored.
+Here, we refer to dynamic range enhancement as increasing the bits used to represent brightness levels in an image.
+Following the common literature in image denoising (Zhang et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib45); Ohayon et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib30); Conde et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib9)) and dynamic range enhancement (Marzuki and Sim, [2020](https://arxiv.org/html/2408.07836v2#bib.bib28); Choi and Han, [2020](https://arxiv.org/html/2408.07836v2#bib.bib6); Yu et al., [2020](https://arxiv.org/html/2408.07836v2#bib.bib44)), we train our model using pairs of images with low and high dynamic range and image pairs containing noisy and noise-free images, respectively.
+We provide an overview of existing perceptual graphics techniques in Tbl. [1](https://arxiv.org/html/2408.07836v2#S2.T1 "Table 1 ‣ 2. Related Work ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+
+#### Foveation
+
+Foveated rendering promises to reduce computational complexity by rendering perceptually accurate yet lower resolution images in the periphery, leveraging the variation in resolution acuity between the fovea and periphery in the .
+Meng  et al. (Meng et al., [2018](https://arxiv.org/html/2408.07836v2#bib.bib29)) parameterizes foveated rendering by embedding polynomial kernel functions in the classic log-polar mapping, enabling variation in the sampling density and distribution of the rendered images.
+Another class of methods for foveated rendering uses metamers (Deza et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib10); Walton et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib40); Tariq and Didyk, [2024](https://arxiv.org/html/2408.07836v2#bib.bib38)), which are image patches that are perceptually indistinguishable despite being different in terms of pixel values.
+Display hardware devices have recently adopted designs specifically catered towards foveated rendering (Kim et al., [2019](https://arxiv.org/html/2408.07836v2#bib.bib21)), especially for and applications.
+Our model follows the metamer approach proposed by Walton  et al. (Walton et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib40)) to foveate images.
+
+#### Chromostereopsis
+
+Chromostereopsis (Bai et al., [2016](https://arxiv.org/html/2408.07836v2#bib.bib3); Ozolinsh and Muizniece, [2015](https://arxiv.org/html/2408.07836v2#bib.bib31); Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)) is a visual perceptual effect induced by using different colors in images, which leads to an illusion of perceived depth differences in various colors of the images.
+Hong  et al. (Hong et al., [2011](https://arxiv.org/html/2408.07836v2#bib.bib15)) propose an algorithm to enhance perceived depth in images based on chromostereopsis and cubic effects.
+Similarly, Jung  et al. (Jung and Ko, [2012](https://arxiv.org/html/2408.07836v2#bib.bib18)) introduce a depth map-based image enhancement algorithm utilizing chromostereopsis.
+Westermann  et al. (Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)) recently proposed a novel rule-based method to enhance perceived depth in images, using results from a user study.
+Building on Westermann  et al. (Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)), our work focuses on creating artistically appealing chromostereoptic images that maximize perceived depth.
+
+### 2.2. Learned Multitasking Image Processing
+
+#### Learned image-to-image translation
+
+Isola  et al. (Isola et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib17)) investigate conditional as a general-purpose solution for image-to-image translation tasks.
+Zhu  et al. (Zhu et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib47)) propose an unpaired image-to-image translation method using a cycle-consistent approach, which mitigates the need for paired training data.
+Additionally, Choi  et al. (Choi et al., [2018](https://arxiv.org/html/2408.07836v2#bib.bib7)) propose a novel approach for multidomain image-to-image translations using a single model.
+Recently, Ko  et al. (Ko et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib23)) introduced an independent classifier to enhance feature learning, addressing the limitations of Choi  et al.’s method (Choi et al., [2018](https://arxiv.org/html/2408.07836v2#bib.bib7)).
+Ke  et al. (Ke et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib20)) propose a memory efficient learned color mapping for color normalization and stylization.
+Text-guided diffusion-based generative models have also been utilized for image-to-image translation (Brooks et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib4); Huang et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib16); Lin et al., [2025](https://arxiv.org/html/2408.07836v2#bib.bib26); Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)).
+However, these generative models are iterative, requiring multiple passes to obtain good quality images, making them unsuitable for interactive speeds.
+For our perceptual tasks, we examined the diffusion-based approaches proposed by Brooks  et al. (Brooks et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib4)) and InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)).
+Despite the inherent inference speed limitations, we included InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) in our evaluation as a representative state-of-the-art diffusion-based method.
+Additional results for Brooks  et al. (Brooks et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib4)) can be found in the supplementary material (see Sec. LABEL:sec:practical\_experiments).
+Our work stands out as a lightweight application-specific solution suitable for embedded deployment, offering a text-guided perceptual graphics method for immersive displays.
+
+#### Multitask learning
+
+Introduced by Caruana (Caruana, [1997](https://arxiv.org/html/2408.07836v2#bib.bib5)), is an inductive transfer mechanism aimed at improving generalization performance by leveraging the domain-specific information contained in the training signals of related tasks.
+In our work, we focus on hard parameter sharing, where all tasks share the parameters for the same model.
+The work by Sun  et al. (Sun et al., [2020](https://arxiv.org/html/2408.07836v2#bib.bib37)) proposes an efficient sharing scheme that learns separate execution paths for different tasks.
+In addition, Afifi  et al. (Afifi and Brown, [2020](https://arxiv.org/html/2408.07836v2#bib.bib2)) propose a deep multitask learning architecture for auto white balancing, utilizing a single encoder and multiple decoders, each corresponding to a specific task.
+Following up Afifi  et al. (Afifi and Brown, [2020](https://arxiv.org/html/2408.07836v2#bib.bib2)), Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) demonstrate multitasking with a single task-conditioned decoder.
+Alternatively, diffusion-based generative models could be utilized in multitask learning scenarios (Huang et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib16)), but are not suitable for embedded development.
+Similar to the architecture proposed by Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), our work utilizes text embeddings to learn multiple tasks with hard parameter sharing in the encoder and decoder.
+Our primary difference is in how we combine image and text embeddings using our embedding mapper.
+
+The aforementioned perceptual tasks and learned perceptual methods have been well explored individually.
+Yet, the efficient unification of these tasks into a single model remains an open challenge.
+Uniquely, our solution offers a text-guided multitasking model capable of applying all these perceptual tasks within a single, fast, cohesive model that can be deployed in embedded scenarios.
+
+## 3. Text-Guided Perceptual Graphics
+
+Given an input RGB image and a text prompt describing the desired perceptual effect, our model in Fig. [3](https://arxiv.org/html/2408.07836v2#S3.F3 "Figure 3 ‣ 3. Text-Guided Perceptual Graphics ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") applies the effect such as foveation, dynamic range enhancement, image denoising, and chromostereopsis, as well as their permutations at intended scales (e.g. “mildly,” “lightly”).
+
+![Figure 3](assets/80_2408.07836/system.png)
+
+
+Figure 3. Our text-guided perceptual graphics model.
+Perceptual translation component (G) is conditioned on text embeddings (E_T) generated using CLIP (Radford et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib33)) and Embedding Mapper (EM).
+The EM concatenates text embeddings (E_T) and image embeddings (E_I) to generate combined embedding (E_C). Task-aware discriminator (D) evaluates generated image (I_Y) for regularization.
+
+Our model comprises two main components: a perceptual translation component, G, and a task-aware discriminator component, D.
+Firstly, our perceptual translation component, G, a modified U-Net, transforms input images into perceptually enhanced output images.
+This component incorporates our new Embedding Mapper module, EM, which conditions the perceptual translation based on embeddings derived from the provided input text prompts.
+Secondly, our discriminator, D, guides the training of the perceptual translation component, G, by verifying the outputs according to the text embeddings.
+During inference, D is not deployed and is utilized solely during training to enhance the effectiveness of G.
+Additionally, for extreme cases, including low bandwidth and low power, we utilize a pre-trained autoencoder (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35)) to stream the generated images, in a compressed format, to the user from a server with our model.
+
+Our model is trained using a sample size adaptive loss function to scale the loss based on the number of samples available for each task and a task-aware adversarial loss to evaluate the generated images based on the task-specific text embeddings.
+To train and evaluate our model, we introduce a \*\*new\*\* dataset comprising pairs of images, each representing a distinct perceptual enhancement.
+
+#### Perceptual image translation component
+
+Our first component, the perceptual image translation component G, has two primary objectives: (1) to enhance the visual perception of input images with desired effects, and (2) to ensure the model is lightweight and suitable for edge devices.
+To meet all these requirements, we employ a U-Net architecture, similar to (Isola et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib17)), with a modified bottleneck layer, and a pre-trained CLIP model (Radford et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib33)) for text prompt guidance.
+First, we transform the input text prompts, T, into text embeddings, E_T ∈ℝ^B× 1× 512, using the pre-trained CLIP model, CLIP.
+In parallel, we encode the input images, I_X ∈ℝ^B× 3× H× W, into image embeddings, E_I ∈ℝ^B× 1× 2048, using the encoder of the U-Net.
+Following this, we flatten the text embeddings, E_T, and image embeddings, E_I, and concatenate them to form a single embedding, E_T+I.
+This concatenated embedding, E_T+I, is then fed into our embedding mapper module, EM, consisting of an .
+The EM module maps the concatenated embedding, E_T+I, to generate a combined embedding, E_C ∈ℝ^B× 1× 2048.
+We also derived a simple text embedding generator that maps one-hot-encoded text embeddings to the CLIP embedding space to test our model in isolation; see the supplementary Sec. LABEL:sec:simple\_task\_embedding\_generator for details.
+This operation not only merges text and image information into a single embedding but also ensures that the dimensionality of the resulting combined embedding, E_C, is compatible with the symmetric encoder-decoder U-Net architecture.
+The combined embedding, E_C, is then unflattened and fed to the bottleneck of our U-Net decoder to produce the perceptually enhanced image, I_Y ∈ℝ^B× 3× H× W.
+Our EM offers a unique application-specific conditioning solution without requiring computationally demanding conditioning at every layer of a U-Net (Karras et al., [2019](https://arxiv.org/html/2408.07836v2#bib.bib19); Patashnik et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib32)) or a dedicated network for merging images and texts in the input (Xia et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib43)) or enlarged decoder capacity due to size mismatch originated from concatenating text and image embeddings at the bottleneck (Dong et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib11); Vo and Sugimoto, [2022](https://arxiv.org/html/2408.07836v2#bib.bib39)).
+The architecture of our perceptual translation module, G, and our strategy for guiding the model with text prompts are illustrated in Fig. [3](https://arxiv.org/html/2408.07836v2#S3.F3 "Figure 3 ‣ 3. Text-Guided Perceptual Graphics ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+Detailed configurations of EM and the pre-trained CLIP model are in the supplementary’s Sec. LABEL:sec:embedding\_mapper\_details.
+
+#### Sample size adaptive loss
+
+When introducing new tasks in the training of G, the number of samples available for a new task may be different than the existing tasks.
+Thus, we introduce a sample count adaptive loss function that regularizes G in training according to the number of samples available for each task.
+Considering the largest sample count among all tasks, SC_MAX, and the sample counts for each task, SC_T, we calculate boosting factors, B_T, inversely proportional to the sample counts, capped by a maximum boost coefficient, B_MAX.
+These boosting factors are then used to scale the L1 loss for each task,
+
+
+$$
+B_{T}=1+(B_{MAX}(1-\frac{SC_{T}}{SC_{MAX}})),\quad \mathcal{L}_{\text{taL1}}=\mathcal{L}_{L1}(I_{Y},I_{GT})B_{T}.
+$$
+
+(1)
+
+
+By amplifying the loss inversely proportional to the sample counts for tasks with fewer samples, we ensure optimal use of available data and encourage the optimization process to allocate greater updates for these underrepresented tasks.
+We further evaluate sample size adaptive L1 loss in our ablation study in Sec. [4](https://arxiv.org/html/2408.07836v2#S4 "4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+
+#### Task-aware discriminator component
+
+It has been demonstrated that utilizing conditional loss (Isola et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib17)) effectively regularizes image translation tasks by improving the quality of generated images while preserving the original content.
+Building on the image-based conditioning proposed by Isola  et al. (Isola et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib17)), we extend this approach to include task conditioning in our adversarial loss.
+To guide the training of our model, we employ a multitasking task-aware discriminator, D.
+This discriminator processes the generated image, I_Y, the input image, I_X, and the task-specific text embeddings, E_T, to generate probability maps that facilitates the calculation of the task-aware adversarial loss.
+To support this operation, the text embeddings, E_T, are stacked and concatenated along the channel dimension of the I_Y and I_X.
+The resulting tensor, which comprises both the image and task information, is subsequently fed into D to obtain prediction maps of P₀ ∈ℝ^B× 1× H× W and P₁ ∈ℝ^B× 1× H× W.
+Our multitasking task-aware discriminator is illustrated in Fig. [3](https://arxiv.org/html/2408.07836v2#S3.F3 "Figure 3 ‣ 3. Text-Guided Perceptual Graphics ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+We leverage P₀ and P₁ to provide a pixel-wise estimation of the likelihood that each pixel belongs to the perceptually enhanced image, I_Y.
+P₀ and P₁ generated by D are used to enhance task-aware guidance during the training of G as shown in the following equation:
+
+
+$$
+P_{0}=D(I_{X},I_{GT},E_{T}),\quad P_{1}=D(I_{X},I_{Y},E_{T}),\quad \mathcal{L}_{\text{tcGAN}}=\mathbb{E}_{I_{X},I_{GT},E_{T}}[\log P_{0}]+\mathbb{E}_{I_{X},I_{Y},E_{T}}[\log(1-P_{1})].
+$$
+
+(2)
+
+
+#### Objective functions and training procedure
+
+We guide the training of our model by utilizing the following functions: (1) a sample size adaptive L1 loss, and (2) a task-aware adversarial loss.
+Our total loss function is formulated as shown in Eq. ([3](https://arxiv.org/html/2408.07836v2#S3.E3 "In Objective functions and training procedure ‣ 3. Text-Guided Perceptual Graphics ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays")), where λ is a hyperparameter that adjusts the contribution of the sample size adaptive loss to the total loss,
+
+
+$$
+\mathcal{L}_{\text{total}}=\mathcal{L}_{\text{tcGAN}}+\lambda\mathcal{L}_{\text{taL1}}.
+$$
+
+(3)
+
+
+We use a two-phase training strategy.
+Initially, our training dataset is restricted to image pairs from single tasks, which allows the model to focus on learning each task independently.
+After completing this phase, we expand our training dataset by incorporating both single and combined task image pairs, and continue the training process.
+Hyperparameters and training details are available in the supplementary’s Sec. LABEL:sec:hyperparameters\_training\_details.
+
+![Figure 4](assets/80_2408.07836/chromo_fig.png)
+
+
+Figure 4. Utilizing depth (Ranftl et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib34)) and segmentation (Kirillov et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib22)) estimation to generate chromostereopsis images.
+
+#### Embedding streaming component
+
+Optionally, in scenarios where computational resources and bandwidth are extremely limited, streaming the generated images in a compressed form to the user can be beneficial for presenting high quality media.
+For such cases, our model can be deployed on a more powerful server, where the generated images are compressed and streamed to the client.
+To support this, we utilize a distilled version of the pre-trained encoder and decoder (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35)), where images are compressed using the encoder.
+The compressed images are then streamed to the client, where they are decompressed by the decoder to be displayed.
+This component is optional and can be disabled in scenarios where computational and bandwidth resources are not a concern.
+Practical details for our streaming component are available in the supplementary’s Sec. LABEL:sec:embedding\_streaming\_component\_details.
+
+#### Perceptual graphics dataset
+
+As our model learns a mapping from observed images, I_X, and text embeddings, E_T, to perceptually enhanced images, I_Y, denoted as G:(I_X,E_T)→ I_Y, it requires a dedicated set of text prompts paired with corresponding images for training.
+Generating such paired data can be particularly challenging for complex tasks like chromostereopsis, and the challenge can easily stack up as in our combined task cases.
+Thus, we propose a dataset containing 8800 image pairs with corresponding text prompts, each at a resolution of 1024x1024 pixels, distributed equally across various perceptual tasks, including foveated rendering, dynamic range enhancement, image denoising, chromostereopsis, and their permutations.
+Additionally, the prompts in our dataset feature adjectives such as “mildly,” “lightly,” and “slightly” to control the intensity of the applied effect.
+For all of our tasks, we generate RGB source images using Stable Diffusion (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35)).
+Our foveated image examples rely on Walton  et al. ([2021](https://arxiv.org/html/2408.07836v2#bib.bib40)), for dynamic range enhancement we clip the dynamic range of the generated images from 8 bits to 4 bits, and for image denoising we add salt and pepper noise to the generated images.
+To induce the chromostereopsis effect, we first generate a depth map from the ground truth images using the monocular depth estimation method by Ranftl  et al. (Ranftl et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib34)), then segment these images following the method by Kirillov  et al. (Kirillov et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib22)).
+The final chromostereopsis images are produced by adjusting the hue of the foreground segments to red and the background segments to blue, based on the average depth of each segment, as proposed by Westermann  et al. (Westermann, [2022](https://arxiv.org/html/2408.07836v2#bib.bib41)) as shown in Fig. [4](https://arxiv.org/html/2408.07836v2#S3.F4 "Figure 4 ‣ Objective functions and training procedure ‣ 3. Text-Guided Perceptual Graphics ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+For the combined task image pairs, we apply the related methodology of each individual task consecutively.
+All supported tasks are listed in Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), and details about the datasets, including the supported adjectives, can be found in the supplementary Sec. LABEL:sec:dataset\_samples.
+
+## 4. Evaluation
+
+We evaluate our learned model in terms of image quality (see Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays")) and inference speed (see Tbl. [2](https://arxiv.org/html/2408.07836v2#S4.T2 "Table 2 ‣ Inference speed ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays")).
+To assess image quality, we employ metrics such as , , (Zhang et al., [2018](https://arxiv.org/html/2408.07836v2#bib.bib46)), and FovVideoVDP (Mantiuk et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib27)).
+We conducted a user study to further confirm that the image quality produced by our model is comparable to the state-of-the-art methods.
+Visual results for both synthetic and real-world images are presented in Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+For more visual results beyond Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), consult our supplementary’s Sec. LABEL:sec:additional\_visual\_results.
+
+#### Inference speed
+
+We compare our model’s performance against Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)), and relevant baseline models to assess its image quality and inference speed using 32-bit precision (FP32).
+Note that the method proposed by Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) does not support text guidance and is not fully equivalent to our proposed method in this respect.
+To extend the evaluation further, we formulated several baseline models, which consists of vanilla U-Net models trained on our dataset and deployed in three different settings.
+These settings are single-task, daisy-chain, and N-task, where N represents the number of simultaneously applied tasks.
+Here, a single-task model refers to a model trained for a specific task (e.g., foveation); a daisy-chain model refers to running single-task models consecutively (e.g., image denoising and foveation); and an N-task model refers to a model trained with a specific combination of tasks to perform all tasks in a single inference.
+For a fair comparison, we set the model capacity of all models to be equal per task (i.e. ∼ 7.6 million parameters per task) as reported in Tbl. [2](https://arxiv.org/html/2408.07836v2#S4.T2 "Table 2 ‣ Inference speed ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+
+
+Table 2. Performance evaluation results of our model, Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)), and baselines (vanilla U-Net) on desktop (NVIDIA RTX 3090) and embedded devices (NVIDIA Jetson Nano) using 32-bit precision (FP32).
+
+| **Device** | **Model** Single-task | **Inference Speed (ms)** 129.56 ms | **Parameter Count (M)** 7.656 M | **Task Count** 1 |
+| --- | --- | --- | --- | --- |
+|  | Daisy-chain | 409.16 ms | 15.312 M | 2 |
+|  | Daisy-chain | 810.28 ms | 30.624 M | 4 |
+|  | Two-task | 129.56 ms | 7.656 M | 2 |
+|  | Four-task | 129.56 ms | 7.656 M | 4 |
+|  | **Ours (streamed)** | 179.14 ms | 1.222 M | 1-4 |
+| Embedded | **Ours** | 260.82 ms | 50.593 M | 1-4 |
+|  | Single-task | 1.34 ms | 7.656 M | 1 |
+|  | Daisy-chain | 3.79 ms | 15.312 M | 2 |
+|  | Daisy-chain | 7.65 ms | 30.624 M | 4 |
+|  | Two-task | 1.34 ms | 7.656 M | 2 |
+|  | Four-task | 1.34 ms | 7.656 M | 4 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 4.81 ms | 22.124 M | 1-4 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 536.96 ms | 859.530 M | 1-4 |
+| Desktop | **Ours** | 1.74 ms | 50.593 M | 1-4 |
+
+
+Although our model has ∼ 50 million parameters excluding D; the parameters for the U-Net for our model consumes only ∼ 3 million parameters, which is half the size of other baseline models with ∼ 7.6 million parameters dedicated to the U-Net at minimum.
+The remaining ∼ 47 million parameters are used for the Embedding Mapper module (EM), where the feature sizes are close to bottleneck feature size in our U-Net.
+Dedicating more parameters to the EM with small feature sizes help us to achieve inference speeds as fast as a single-task model while supporting all the benefits of text-guidance and multitasking with a single model.
+If the baseline models use lower capacity in their U-Net following our model (∼ 3 million parameters), they render visually distorted blurry images as sampled in Fig. [5](https://arxiv.org/html/2408.07836v2#S4.F5 "Figure 5 ‣ Inference speed ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), making these lower capacity baseline models unusable for comparison.
+Consult our supplementary’s Sec. LABEL:sec:model\_architecture\_details for the lower capacity U-Net details.
+Our baselines (single-task, daisy-chain, and N-task) and the work by Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) are also limited in the number of supported tasks and do not offer full flexibility to blend tasks at will –lightly foveate and fully denoise is not an option for a foveation and denosing baseline–.
+
+![Figure 5](assets/80_2408.07836/lower_capacity.png)
+
+
+Figure 5. Lower capacity per task leads to visual distortions in our baseline models.
+
+This necessitates the training of many models for many tasks, making model management an issue especially for embedded devices.
+In comparison to the single-task and two-task models, Tbl. [2](https://arxiv.org/html/2408.07836v2#S4.T2 "Table 2 ‣ Inference speed ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") shows that our model has similar inference speeds.
+Daisy-chain models are naturally slower than our model in inference speed due to dedicating larger capacities.
+In contrast to our method, InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) has significantly slower inference due to its larger model size and iterative diffusion process.
+As observed in Tbl. [2](https://arxiv.org/html/2408.07836v2#S4.T2 "Table 2 ‣ Inference speed ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), among flexible and controllable models, ours is the fastest, achieving inference speeds 2.5 times faster than the nearest comparable approach.
+
+#### Quantitative image quality
+
+We evaluate the visual quality of our model, method proposed by Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)), and the baselines with established metrics in Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") and provide Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") to sample their task performance qualitatively for both synthetic and real-world images.
+Results in Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") are averaged over the test split.
+
+
+Table 3. Quantitative image quality of our model, Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)), and baseline models (vanilla U-Nets). Abbreviations: Foveation (F), Chromostereopsis (C), Image Denoising (ID), Dynamic Range Enhancement (DRE).
+
+| **Task** | **Model** Single-task | **PSNR (dB) ↑** **27.43** | **SSIM ↑** **0.79** | **LPIPS ↓** 0.18 | **FovVideoVDP ↑** **9.23** |
+| --- | --- | --- | --- | --- | --- |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 27.12 | 0.78 | 0.23 | 9.17 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 25.74 | 0.75 | 0.14 | 8.92 |
+| F | **Ours** | 25.64 (-1.79) | 0.74 (-0.05) | **0.10** (+0.04) | 9.01 (-0.22) |
+|  | Single-task | **33.38** | **0.92** | 0.05 | **9.25** |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 31.92 | 0.91 | 0.06 | 9.21 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 29.89 | 0.90 | **0.03** | 9.19 |
+| DRE | **Ours** | 31.07 (-2.31) | 0.88 (-0.04) | 0.08 (-0.03) | 9.06 (-0.19) |
+|  | Single-task | **35.90** | **0.95** | **0.03** | **9.79** |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 34.26 | 0.94 | 0.04 | 9.76 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 29.49 | 0.83 | 0.07 | 9.53 |
+| ID | **Ours** | 34.05 (-1.85) | 0.92 (-0.03) | 0.08 (-0.05) | 9.77 (-0.02) |
+|  | Single-task | 16.87 | 0.81 | 0.14 | 5.53 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 17.02 | 0.80 | 0.14 | **5.80** |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 17.03 | 0.75 | 0.13 | 5.92 |
+| C | **Ours** | **17.04** (+0.01) | **0.81** (0.00) | **0.13** (0.00) | 5.54 (-0.38) |
+|  | Two-task | 16.94 | **0.81** | 0.15 | 5.45 |
+|  | Daisy-chain | 16.02 | 0.73 | 0.16 | 5.43 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | **17.80** | **0.81** | **0.11** | 5.44 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 17.43 | 0.67 | 0.12 | 4.44 |
+| ID and C | **Ours** | 16.74 (-1.06) | 0.80 (-0.01) | 0.14 (-0.03) | **5.47** (+0.02) |
+|  | Two-task | 16.49 | **0.80** | 0.14 | 5.29 |
+|  | Daisy-chain | 16.27 | 0.80 | 0.14 | 5.27 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 16.53 | **0.80** | 0.15 | 5.33 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | **17.61** | 0.74 | **0.12** | 5.32 |
+| DRE and C | **Ours** | 15.91 (-1.70) | 0.78 (-0.02) | 0.16 (-0.04) | **5.36** (+0.03) |
+|  | Two-task | **27.15** | **0.78** | 0.22 | 9.16 |
+|  | Daisy-chain | **27.15** | **0.78** | 0.20 | **9.17** |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 26.98 | 0.77 | 0.23 | 9.14 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 25.16 | 0.71 | 0.19 | 8.87 |
+| ID and F | **Ours** | 25.65 (-1.50) | 0.71 (-0.07) | **0.11** (+0.8) | 8.98 (-0.19) |
+|  | Two-task | **26.60** | 0.75 | 0.23 | **8.85** |
+|  | Daisy-chain | 26.59 | **0.76** | 0.21 | 8.84 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 26.35 | 0.74 | 0.25 | 8.77 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 24.65 | 0.73 | 0.12 | 8.58 |
+| DRE and F | **Ours** | 25.06 (-1.54) | 0.69 (-0.07) | **0.11** (+0.01) | 8.58 (-0.27) |
+|  | Four-task | 16.27 | 0.62 | 0.22 | 5.30 |
+|  | Daisy-chain | 12.46 | 0.30 | 0.36 | 4.06 |
+|  | Sun et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) | 17.05 | 0.62 | 0.18 | 5.46 |
+|  | InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) | 17.02 | 0.57 | 0.14 | 5.53 |
+| DRE and ID and F and C | **Ours** | **17.14** (+0.09) | **0.66** (+0.04) | **0.14** (+0.04) | **5.61** (+0.08) |
+
+
+Across a variety of metrics, our models achieve on-par performance in terms of image quality when compared to competitor models.
+Beyond image quality, our approach offers notable advantages in versatility, task adaptability, precise control over effect intensity, and the flexibility to deploy either fully or partially on an embedded device.
+By using text-guidance adjectives (e.g., “strongly foveate”) to specify different effect intensities, our model can dynamically adjust perceptual effects, as demonstrated in Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+In contrast, while baseline models lack on-the-fly adaptability, Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)) offer similar functionality with inference speed 2.5 times slower.
+InstructDiffusion (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)) offers on-the-fly adaptability; however, its high computational demands make it unsuitable for real-time applications and deployment on embedded devices.
+Additional visual results for other supported tasks are provided in our supplementary’s Sec. LABEL:sec:additional\_visual\_results.
+Video results of our method are also included, with further details available in Sec. LABEL:sec:video\_inference\_details.
+
+#### Supporting complex tasks
+
+The increasing number of tasks in a combined task compounds the overall complexity, making it more challenging to produce high-quality images.
+As indicated in the last row of Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") and in Fig. [2](https://arxiv.org/html/2408.07836v2#S1.F2 "Figure 2 ‣ 1. Introduction ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), when the task count increases to four, our model surpasses both the daisy-chain method and the four-task models across all measured metrics.
+This indicates that the ability of the four-task model becomes insufficient for generating high-quality images.
+In contrast, our multitasking approach provides a flexible solution, allowing for the blending of tasks and the generation of high-quality images using a single model.
+
+#### Ablation study
+
+![Figure 6](assets/80_2408.07836/sample_adaptive_loss_abl.png)
+
+
+Figure 6. Performance of our model in terms of and across various training sample sizes for two reduced tasks: image denoising and chromostereopsis (top row) and denoise and foveate (bottom row).
+Red curves represent results with sample size adaptive loss, while blue curves represent results without it.
+The plotted curves are second-degree polynomials fitted to the data.
+
+We conducted ablation studies to validate the effectiveness of our proposed components.
+Specifically, we evaluated the performance contribution of each component of our loss function.
+Additionally, we inspected how the parameter count allocated to the EM impacts the model’s performance.
+Task-aware adversarial loss. Fig. [7](https://arxiv.org/html/2408.07836v2#S4.F7 "Figure 7 ‣ Ablation study ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") presents a representative sample image that demonstrates the impact of the task-aware adversarial loss.
+When we include the task-aware adversarial loss in our model, we observe that the model preserves high-frequency details of the image.
+
+![Figure 7](assets/80_2408.07836/tad_abl.png)
+
+
+Figure 7. Our task-aware adversarial loss preserve features at the periphery in foveated rendering.
+
+Without the task-aware adversarial loss, the model fails to preserve these details similar to the baseline models.
+We invite readers to observe the high-frequency details in the foveated regions of the images in Fig. [7](https://arxiv.org/html/2408.07836v2#S4.F7 "Figure 7 ‣ Ablation study ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+Sample size adaptive loss.
+In our training dataset, we reduced the sample count of a set of tasks to simulate a low sample count scenario.
+The reduced sample sizes are as follows: 0, 50, 100, 150, and 200, whereas a non-reduced task contain 880 samples.
+We measured the performance using and (Fig. [6](https://arxiv.org/html/2408.07836v2#S4.F6 "Figure 6 ‣ Ablation study ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays")), showing that the sample size adaptive loss improves performance on low-sample tasks.
+EM parameter count.
+Beginning with the smallest possible EM (∼ 50M parameters), constrained by image dimensions, we incrementally increased its capacity to ∼ 60M and ∼ 100M.
+Our observations indicate that increasing the capacity of EM does not affect the model’s performance.
+Sample images generated using EM of different sizes, along with their corresponding performance metrics, can be found in the supplementary’s Sec. LABEL:sec:embedding\_mapper\_performance\_analysis.
+
+#### Subjective evaluation
+
+![Figure 8](assets/80_2408.07836/user_study.png)
+
+
+Figure 8. Preferences of participants in the user study.
+Our model is on-par with single-task models, two-task models, and daisy-chaining of two models, while outperforming the daisy-chaining of four tasks and the four-task model in terms of user preference. The colored bars indicate preference percentage, while green lines indicate a 95% confidence interval.
+
+We conducted an informal subjective study with 22 participants (age 18–30; 5 female, 17 male), all naïve to the study’s purpose.
+The study comprised five sections, each assessing a different task using 15 image pairs.
+Participant preferences between our model and the baselines are summarized in Fig. [8](https://arxiv.org/html/2408.07836v2#S4.F8 "Figure 8 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), with 95% confidence intervals.
+Before each section, participants were informed about the task and asked to rate the image pairs based on their preferences.
+Participants’ preferences indicate that our model performs on par with single-task models, two-task models, and the daisy-chaining of two models, with half of the participants preferring our model.
+
+![Figure 9](assets/80_2408.07836/results0.png)
+
+
+Figure 9.
+Results of our multitasking perceptual model compared to Sun  et al. (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), InstructDiffusion (InDf) (Geng et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib13)), and task-specific Vanilla U-Nets (Baseline).
+Metrics: (P) ↑ (S) ↑ (L) ↓ FovVideoVDP (V) ↑.
+Dynamic range enhancement results are best seen on video displays.
+(Real-world images in rows 1-4 attributed to Miguel Discart, Michael Kuhn, James Marvin Phelps, and Lahar Jadav. Remaining images from our test set generated using Stable Diffusion (Rombach et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib35)).)
+
+For the four task cases, participants preferred our model with probabilities of 100% and 74% compared to the daisy-chaining of four tasks and the four-task model, respectively.
+The participants’ preferences are consistent with our quantitative results in Tbl. [3](https://arxiv.org/html/2408.07836v2#S4.T3 "Table 3 ‣ Quantitative image quality ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays") and further support our findings about complex tasks in Sec. [4](https://arxiv.org/html/2408.07836v2#S4.SS0.SSS0.Px3 "Supporting complex tasks ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+Additional details about the user study are available in the supplementary’s Sec. LABEL:sec:user\_study\_details.
+
+## 5. Discussion
+
+There are various limitations and potential future research directions that may help overcome the limitations in our learned multitasking perceptual graphics model.
+
+#### Visual artifacts.
+
+In a small set of test cases where adjectives such as “strongly,” “lightly,” or “mildly” are used, we observe color deviations and a minor noise from the ground truth images.
+In scenarios involving multiple tasks, ambiguous cases may occur when two effects target the same region of the image.
+Task prioritization is crucial in such cases to avoid visual artifacts.
+Our experiments indicate that our model tends to prioritize the task with the higher loss value, see supplementary’s Sec. LABEL:sec:task\_prioritization\_analysis.
+Among the tasks we support, chromostereopsis induces the largest change in pixel values and, as a result, is prioritized over other tasks.
+For the extended discussion on visual artifacts, consult our supplementary’s Sec. LABEL:sec:visual\_artifacts.
+
+#### Task-specific visual quality metrics
+
+Generic image quality metrics such as , , and FovVideoVDP are not well suited for chromostereopsis and foveation cases, as shown in the first and third rows of Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays").
+In the case of foveation, these metrics fail to capture the metameric patterns in the peripheral regions, which are essential for the task.
+In the case of chromostereopsis, they do not detect some artifacts that are present.
+This limitation restricts the ability to further improve the quality of the generated images using learned methods, such as super-resolution (Lim et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib25)), as demonstrated in our supplementary Sec. LABEL:sec:super\_resolution\_experiment.
+
+#### Supporting more tasks.
+
+Our model can potentially serve as a post-processor for many real-world applications, such as video streaming, image enhancement, and immersive display technologies.
+For instance, several color-based perceptual tasks could be incorporated to reduce power usage (Duinkharjav et al., [2022](https://arxiv.org/html/2408.07836v2#bib.bib12)), provide stereo view synthesis from a single image, and undertake prescription correction (Güzel et al., [2023](https://arxiv.org/html/2408.07836v2#bib.bib14)), anaglyph rendering (Woods and Harris, [2010](https://arxiv.org/html/2408.07836v2#bib.bib42)), and accommodative rendering (Cholewiak et al., [2017](https://arxiv.org/html/2408.07836v2#bib.bib8)) in immersive displays.
+An extended discussion on the tasks currently supported can be found in the supplementary material’s Sec. LABEL:sec:task\_selection\_applications.
+
+#### Generalizing to unseen prompts and images.
+
+Unlike other methods (Sun et al., [2021](https://arxiv.org/html/2408.07836v2#bib.bib36)), which utilize fixed one-hot-encoded text embeddings, our model can generalize to unseen prompts describing the supported tasks, offering a more flexible and user-friendly operation.
+Examples demonstrating our model’s ability to generalize to unseen real-world images are provided in Fig. [9](https://arxiv.org/html/2408.07836v2#S4.F9 "Figure 9 ‣ Subjective evaluation ‣ 4. Evaluation ‣ Learned Single-Pass Multitasking Perceptual Graphics for Immersive Displays"), and the supplementary’s Sec. LABEL:sec:out\_of\_dataset\_generalization.
+Examples of prompt generalization are also available in the supplementary’s Sec. LABEL:sec:out\_of\_dataset\_generalization.
+From these experiments, we can conclude that our model can generalize to unseen images and prompts that describe the supported tasks using novel wording.
+When we use a prompt that describes an unsupported task, the resulting output image shows negligible changes, validating the language conditioning capability.
+
+#### Conclusion
+
+The key finding from our model is effectively encoding images and text prompts for various perceptual tasks via multitask learning without exhausting computational resources.
+With the help of this key finding, our model efficiently enhances images for immersive displays including headsets and glasses.
+
+## Acknowledgements
+
+The authors wish to thank Furkan Kınlı, Yicheng Zhan, Josef Spjut, and Morgan McGuire for fruitful discussions related to streaming and text-guidance aspects.
+The authors thank anonymous reviewers for their feedback.
+
+## References
+
+- (1)
+- Afifi and Brown (2020)
+
+  Mahmoud Afifi and
+  Michael S Brown. 2020.
+  Deep white-balance editing. In
+  *Proc. of the IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition*. 1397–1406.
+- Bai et al. (2016)
+
+  Yuejin Bai, Yana Zhang,
+  and Zhaohui Li. 2016.
+  Perceived depth modeling based on
+  chromostereopsis. In *2016 2nd IEEE International
+  Conference on Computer and Communications (ICCC)*. IEEE,
+  723–727.
+- Brooks et al. (2023)
+
+  Tim Brooks, Aleksander
+  Holynski, and Alexei A Efros.
+  2023.
+  Instructpix2pix: Learning to follow image editing
+  instructions. In *Proc. of the IEEE/CVF Conference
+  on Computer Vision and Pattern Recognition*. 18392–18402.
+- Caruana (1997)
+
+  Rich Caruana.
+  1997.
+  Multitask learning.
+  *Machine learning* 28 (1997), 41–75.
+- Choi and Han (2020)
+
+  Jinyoung Choi and
+  Bohyung Han. 2020.
+  Task-aware quantization network for jpeg image
+  compression. In *Computer Vision–ECCV 2020: 16th
+  European Conference, Glasgow, UK, August 23–28, 2020, Proceedings, Part XX
+  16*. Springer, 309–324.
+- Choi et al. (2018)
+
+  Yunjey Choi, Minje Choi,
+  Munyoung Kim, Jung-Woo Ha,
+  Sunghun Kim, and Jaegul Choo.
+  2018.
+  StarGAN: Unified Generative Adversarial Networks
+  for Multi-Domain Image-to-Image Translation. In
+  *Proc. of the IEEE Conference on Computer Vision and
+  Pattern Recognition*.
+- Cholewiak et al. (2017)
+
+  Steven A Cholewiak,
+  Gordon D Love, Pratul P Srinivasan,
+  Ren Ng, and Martin S Banks.
+  2017.
+  Chromablur: Rendering chromatic eye aberration
+  improves accommodation and realism.
+  *ACM Transactions on Graphics (TOG)*
+  36, 6 (2017),
+  1–12.
+- Conde et al. (2023)
+
+  Marcos V Conde, Florin
+  Vasluianu, Javier Vazquez-Corral, and
+  Radu Timofte. 2023.
+  Perceptual image enhancement for smartphone
+  real-time applications. In *Proc. of the IEEE/CVF
+  Winter Conference on Applications of Computer Vision*.
+  1848–1858.
+- Deza et al. (2017)
+
+  Arturo Deza, Aditya
+  Jonnalagadda, and Miguel Eckstein.
+  2017.
+  Towards metamerism via foveated style transfer.
+  *arXiv preprint arXiv 1705.10041* (2017).
+- Dong et al. (2017)
+
+  Hao Dong, Simiao Yu,
+  Chao Wu, and Yike Guo.
+  2017.
+  Semantic image synthesis via adversarial learning.
+  In *Proc. of the IEEE International Conference on
+  Computer Vision*. 5706–5714.
+- Duinkharjav et al. (2022)
+
+  Budmonde Duinkharjav,
+  Kenneth Chen, Abhishek Tyagi,
+  Jiayi He, Yuhao Zhu, and
+  Qi Sun. 2022.
+  Color-perception-guided display power reduction for
+  virtual reality.
+  *ACM Transactions on Graphics (TOG)*
+  41, 6 (2022),
+  1–16.
+- Geng et al. (2023)
+
+  Zigang Geng, Binxin Yang,
+  Tiankai Hang, Chen Li,
+  Shuyang Gu, Ting Zhang,
+  Jianmin Bao, Zheng Zhang,
+  Han Hu, Dong Chen, and
+  Baining Guo. 2023.
+  InstructDiffusion: A Generalist Modeling
+  Interface for Vision Tasks.
+  *CoRR* abs/2309.03895 (2023).
+  [doi:10.48550/arXiv.2309.03895](https://doi.org/10.48550/arXiv.2309.03895)
+- Güzel et al. (2023)
+
+  Ahmet H Güzel, Jeanne
+  Beyazian, Praneeth Chakravarthula, and
+  Kaan Akșit. 2023.
+  ChromaCorrect: prescription correction in virtual
+  reality headsets through perceptual guidance.
+  *Biomedical Optics Express*
+  14, 5 (2023),
+  2166–2180.
+- Hong et al. (2011)
+
+  Ji Young Hong, Ho Young
+  Lee, Du Sik Park, and Chang Yeong
+  Kim. 2011.
+  Depth perception enhancement based on
+  chromostereopsis. In *Human Vision and Electronic
+  Imaging XVI*, Vol. 7865. SPIE, 367–376.
+- Huang et al. (2023)
+
+  Lianghua Huang, Di Chen,
+  Yu Liu, Yujun Shen, Deli
+  Zhao, and Jingren Zhou.
+  2023.
+  Composer: Creative and controllable image synthesis
+  with composable conditions.
+  *arXiv preprint arXiv 2302.09778* (2023).
+- Isola et al. (2017)
+
+  Phillip Isola, Jun-Yan
+  Zhu, Tinghui Zhou, and Alexei A
+  Efros. 2017.
+  Image-to-image translation with conditional
+  adversarial networks. In *Proc. of the IEEE
+  conference on Computer Vision and Pattern Recognition*.
+  1125–1134.
+- Jung and Ko (2012)
+
+  Seung-Won Jung and
+  Sung-Jea Ko. 2012.
+  Depth map based image enhancement using color
+  stereopsis.
+  *IEEE Signal Processing Letters*
+  19, 5 (2012),
+  303–306.
+- Karras et al. (2019)
+
+  Tero Karras, Samuli
+  Laine, and Timo Aila. 2019.
+  A style-based generator architecture for generative
+  adversarial networks. In *Proc. of the IEEE/CVF
+  conference on Computer Vision and Pattern Recognition*.
+  4401–4410.
+- Ke et al. (2023)
+
+  Zhanghan Ke, Yuhao Liu,
+  Lei Zhu, Nanxuan Zhao, and
+  Rynson WH Lau. 2023.
+  Neural preset for color style transfer. In
+  *Proc. of the IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition*. 14173–14182.
+- Kim et al. (2019)
+
+  Jonghyun Kim, Youngmo
+  Jeong, Michael Stengel, Kaan Aksit,
+  Rachel A Albert, Ben Boudaoud,
+  Trey Greer, Joohwan Kim,
+  Ward Lopes, Zander Majercik,
+  et al. 2019.
+  Foveated AR: dynamically-foveated augmented reality
+  display.
+  *ACM Trans. Graph.* 38,
+  4 (2019), 99–1.
+- Kirillov et al. (2023)
+
+  Alexander Kirillov, Eric
+  Mintun, Nikhila Ravi, Hanzi Mao,
+  Chloe Rolland, Laura Gustafson,
+  Tete Xiao, Spencer Whitehead,
+  Alexander C Berg, Wan-Yen Lo,
+  et al. 2023.
+  Segment anything.
+  *arXiv preprint arXiv 2304.02643* (2023).
+- Ko et al. (2023)
+
+  Kanghyeok Ko, Taesun
+  Yeom, and Minhyeok Lee.
+  2023.
+  Superstargan: Generative adversarial networks for
+  image-to-image translation in large-scale domains.
+  *Neural Networks* 162 (2023), 330–339.
+- Koulieris et al. (2019)
+
+  George Alex Koulieris,
+  Kaan Akşit, Michael Stengel,
+  Rafał K Mantiuk, Katerina Mania, and
+  Christian Richardt. 2019.
+  Near-eye display and tracking technologies for
+  virtual and augmented reality. In *Computer
+  Graphics Forum*, Vol. 38. Wiley Online Library,
+  493–519.
+- Lim et al. (2017)
+
+  Bee Lim, Sanghyun Son,
+  Heewon Kim, Seungjun Nah, and
+  Kyoung Mu Lee. 2017.
+  Enhanced deep residual networks for single image
+  super-resolution. In *Proc. of the IEEE conference
+  on Computer Vision and Pattern Recognition workshops*.
+  136–144.
+- Lin et al. (2025)
+
+  Weifeng Lin, Xinyu Wei,
+  Renrui Zhang, Le Zhuo,
+  Shitian Zhao, Siyuan Huang,
+  Huan Teng, Junlin Xie,
+  Yu Qiao, Peng Gao, et al.
+  2025.
+  Pixwizard: Versatile image-to-image visual
+  assistant with open-language instructions.
+  *Proc. of the International Conference on
+  Learning Representations* (2025).
+- Mantiuk et al. (2021)
+
+  Rafał K Mantiuk, Gyorgy
+  Denes, Alexandre Chapiro, Anton
+  Kaplanyan, Gizem Rufo, Romain Bachy,
+  Trisha Lian, and Anjul Patney.
+  2021.
+  Fovvideovdp: A visible difference predictor for
+  wide field-of-view video.
+  *ACM Transactions on Graphics (TOG)*
+  40, 4 (2021),
+  1–19.
+- Marzuki and Sim (2020)
+
+  Ismail Marzuki and
+  Donggyu Sim. 2020.
+  Perceptual adaptive quantization parameter
+  selection using deep convolutional features for HEVC encoder.
+  *IEEE Access* 8 (2020), 37052–37065.
+- Meng et al. (2018)
+
+  Xiaoxu Meng, Ruofei Du,
+  Matthias Zwicker, and Amitabh
+  Varshney. 2018.
+  Kernel Foveated Rendering.
+  *Proc. ACM Comput. Graph. Interact. Tech.*
+  1, 1, Article 5 (jul 2018), 20 pages.
+  [doi:10.1145/3203199](https://doi.org/10.1145/3203199)
+- Ohayon et al. (2021)
+
+  Guy Ohayon, Theo Adrai,
+  Gregory Vaksman, Michael Elad, and
+  Peyman Milanfar. 2021.
+  High perceptual quality image denoising with a
+  posterior sampling cgan. In *Proc. of the IEEE/CVF
+  International Conference on Computer Vision*. 1805–1813.
+- Ozolinsh and Muizniece (2015)
+
+  Maris Ozolinsh and
+  Kristine Muizniece. 2015.
+  Color Difference Threshold of Chromostereopsis
+  Induced by Flat Display Emission.
+  *Frontiers in Psychology*
+  6 (2015).
+
+  [doi:10.3389/fpsyg.2015.00337](https://doi.org/10.3389/fpsyg.2015.00337)
+- Patashnik et al. (2021)
+
+  Or Patashnik, Zongze Wu,
+  Eli Shechtman, Daniel Cohen-Or, and
+  Dani Lischinski. 2021.
+  Styleclip: Text-driven manipulation of stylegan
+  imagery. In *Proc. of the IEEE/CVF International
+  Conference on Computer Vision*. 2085–2094.
+- Radford et al. (2021)
+
+  Alec Radford, Jong Wook
+  Kim, Chris Hallacy, Aditya Ramesh,
+  Gabriel Goh, Sandhini Agarwal,
+  Girish Sastry, Amanda Askell,
+  Pamela Mishkin, Jack Clark,
+  et al. 2021.
+  Learning transferable visual models from natural
+  language supervision. In *International conference
+  on machine learning*. PMLR, 8748–8763.
+- Ranftl et al. (2021)
+
+  René Ranftl, Alexey
+  Bochkovskiy, and Vladlen Koltun.
+  2021.
+  Vision transformers for dense prediction. In
+  *Proc. of the IEEE/CVF International Conference on
+  Computer Vision*. 12179–12188.
+- Rombach et al. (2022)
+
+  Robin Rombach, Andreas
+  Blattmann, Dominik Lorenz, Patrick
+  Esser, and Björn Ommer.
+  2022.
+  High-resolution image synthesis with latent
+  diffusion models. In *Proc. of the IEEE/CVF
+  conference on Computer Vision and Pattern Recognition*.
+  10684–10695.
+- Sun et al. (2021)
+
+  Guolei Sun, Thomas
+  Probst, Danda Pani Paudel, Nikola
+  Popović, Menelaos Kanakis, Jagruti
+  Patel, Dengxin Dai, and Luc Van Gool.
+  2021.
+  Task switching network for multi-task learning. In
+  *Proc. of the IEEE/CVF International Conference on
+  Computer Vision*. 8291–8300.
+- Sun et al. (2020)
+
+  Ximeng Sun, Rameswar
+  Panda, Rogerio Feris, and Kate
+  Saenko. 2020.
+  Adashare: Learning what to share for efficient deep
+  multi-task learning.
+  *Advances in Neural Information Processing
+  Systems* 33 (2020),
+  8728–8740.
+- Tariq and Didyk (2024)
+
+  Taimoor Tariq and Piotr
+  Didyk. 2024.
+  Towards Motion Metamers for Foveated Rendering.
+  *ACM Trans. Graph.* (2024).
+- Vo and Sugimoto (2022)
+
+  Duc Minh Vo and Akihiro
+  Sugimoto. 2022.
+  Paired-D++ GAN for image manipulation with text.
+  *Machine Vision and Applications*
+  33, 3 (2022),
+  45.
+- Walton et al. (2021)
+
+  David R Walton,
+  Rafael Kuffner Dos Anjos, Sebastian
+  Friston, David Swapp, Kaan Akşit,
+  Anthony Steed, and Tobias Ritschel.
+  2021.
+  Beyond blur: Real-time ventral metamers for
+  foveated rendering.
+  *ACM Transactions on Graphics*
+  40, 4 (2021),
+  1–14.
+- Westermann (2022)
+
+  Helena Westermann.
+  2022.
+  Using Chromostereopsis to Enhance Depth Perception
+  in Photos by changing the Hue. (2022).
+- Woods and Harris (2010)
+
+  Andrew J Woods and
+  Chris R Harris. 2010.
+  Comparing levels of crosstalk with red/cyan,
+  blue/yellow, and green/magenta anaglyph 3D glasses. In
+  *Stereoscopic displays and applications XXI*,
+  Vol. 7524. SPIE, 235–246.
+- Xia et al. (2021)
+
+  Weihao Xia, Yujiu Yang,
+  Jing-Hao Xue, and Baoyuan Wu.
+  2021.
+  Tedigan: Text-guided diverse face image generation
+  and manipulation. In *Proc. of the IEEE/CVF
+  conference on Computer Vision and Pattern Recognition*.
+  2256–2265.
+- Yu et al. (2020)
+
+  Haibao Yu, Tuopu Wen,
+  Guangliang Cheng, Jiankai Sun,
+  Qi Han, and Jianping Shi.
+  2020.
+  Low-bit quantization needs good distribution. In
+  *Proc. of the IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition Workshops*. 680–681.
+- Zhang et al. (2017)
+
+  Kai Zhang, Wangmeng Zuo,
+  Yunjin Chen, Deyu Meng, and
+  Lei Zhang. 2017.
+  Beyond a gaussian denoiser: Residual learning of
+  deep cnn for image denoising.
+  *IEEE transactions on image processing*
+  26, 7 (2017),
+  3142–3155.
+- Zhang et al. (2018)
+
+  Richard Zhang, Phillip
+  Isola, Alexei A Efros, Eli Shechtman,
+  and Oliver Wang. 2018.
+  The unreasonable effectiveness of deep features as
+  a perceptual metric. In *Proc. of the IEEE
+  conference on Computer Vision and Pattern Recognition*.
+  586–595.
+- Zhu et al. (2017)
+
+  Jun-Yan Zhu, Taesung
+  Park, Phillip Isola, and Alexei A
+  Efros. 2017.
+  Unpaired image-to-image translation using
+  cycle-consistent adversarial networks. In *Proc. of
+  the IEEE International Conference on Computer Vision*.
+  2223–2232.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>
