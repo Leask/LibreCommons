@@ -2516,10 +2516,13 @@ def _plain_text_simple_arxiv_math(
         r'\infty': '∞',
         r'\lambda': 'λ',
         r'\Lambda': 'Λ',
+        r'\Psi': 'Ψ',
         r'\lesssim': '≲',
         r'\gtrsim': '≳',
+        r'\leqslant': '≤',
         r'\leq': '≤',
         r'\le': '≤',
+        r'\geqslant': '≥',
         r'\lt': '<',
         r'\geq': '≥',
         r'\ge': '≥',
@@ -2560,6 +2563,7 @@ def _plain_text_simple_arxiv_math(
         r'\colon': ':',
         r'\bigoplus': '⊕',
         r'\oplus': '⊕',
+        r'\dotplus': '∔',
         r'\odot': '⊙',
         r'\cdots': '⋯',
         r'\prime': '′',
@@ -2575,6 +2579,10 @@ def _plain_text_simple_arxiv_math(
         r'\overbrace': '',
         r'\langle': '⟨',
         r'\rangle': '⟩',
+        r'\lceil': '⌈',
+        r'\rceil': '⌉',
+        r'\lfloor': '⌊',
+        r'\rfloor': '⌋',
         r'\lVert': '‖',
         r'\rVert': '‖',
         r'\Vert': '‖',
@@ -2819,6 +2827,7 @@ def _plain_text_simple_arxiv_atom(tex: str) -> Optional[str]:
         r'\kappa': 'κ',
         r'\lambda': 'λ',
         r'\Lambda': 'Λ',
+        r'\Psi': 'Ψ',
         r'\mu': 'μ',
         r'\nu': 'ν',
         r'\omega': 'ω',
@@ -4451,6 +4460,8 @@ def _demote_dense_inline_math(markdown: str) -> str:
             max_length=180,
         )
         if plain is None:
+            plain = _plain_text_loose_arxiv_math(tex)
+        if plain is None:
             return match.group(0)
 
         renderer_count -= 1
@@ -4467,55 +4478,76 @@ def _demote_dense_display_math(markdown: str) -> str:
     inline_count = len(re.findall(r'(?<!\\)\$[^$\n]+?(?<!\\)\$', markdown))
     display_count = len(re.findall(r'\$\$[\s\S]*?\$\$', markdown))
     renderer_count = inline_count + display_count
-    renderer_target = 150
-    if renderer_count <= 220 and display_count <= 120:
+    renderer_target = 95
+    if renderer_count <= 105 and display_count <= 95:
         return markdown
 
-    def replace_display(match: re.Match[str]) -> str:
+    structured_markers = (
+        r'\begin',
+        r'\left',
+        r'\right',
+        r'\frac',
+        r'\sqrt',
+        r'\sum',
+        r'\prod',
+        r'\int',
+        r'\lim',
+        r'\mathbf',
+        r'\mathbb',
+        r'\mathcal',
+        r'\mathrm',
+        r'\operatorname',
+        r'\overline',
+        r'\widehat',
+        r'\widetilde',
+        r'\\',
+        '&',
+    )
+
+    def replace_display(
+        match: re.Match[str],
+        *,
+        allow_structured: bool,
+    ) -> str:
         nonlocal renderer_count
         if renderer_count <= renderer_target:
             return match.group(0)
         tex = match.group(1).strip()
         if _should_preserve_arxiv_display_math(tex):
             return match.group(0)
-        structured_markers = (
-            r'\begin',
-            r'\left',
-            r'\right',
-            r'\frac',
-            r'\sqrt',
-            r'\sum',
-            r'\prod',
-            r'\int',
-            r'\lim',
-            r'\mathbf',
-            r'\mathbb',
-            r'\mathcal',
-            r'\mathrm',
-            r'\operatorname',
-            r'\overline',
-            r'\widehat',
-            r'\widetilde',
-            r'\\',
-            '&',
-        )
         if (
-            len(tex) > 80
-            or any(marker in tex for marker in structured_markers)
-            or tex.count('_') + tex.count('^') > 2
+            not allow_structured
+            and (
+                len(tex) > 80
+                or any(marker in tex for marker in structured_markers)
+                or tex.count('_') + tex.count('^') > 2
+            )
         ):
             return match.group(0)
         plain = _plain_text_simple_arxiv_math(
             tex,
             allow_large_operators=True,
-            max_length=900,
+            max_length=1600,
         )
+        if plain is None:
+            plain = _plain_text_loose_arxiv_math(tex)
         if plain is None:
             return match.group(0)
         renderer_count -= 1
         return f'\n\n{plain}\n\n'
 
-    return re.sub(r'\$\$\n?([\s\S]*?)\n?\$\$', replace_display, markdown)
+    markdown = re.sub(
+        r'\$\$\n?([\s\S]*?)\n?\$\$',
+        lambda match: replace_display(match, allow_structured=False),
+        markdown,
+    )
+    if renderer_count <= renderer_target:
+        return markdown
+    return re.sub(
+        r'\$\$\n?([\s\S]*?)\n?\$\$',
+        lambda match: replace_display(match, allow_structured=True),
+        markdown,
+    )
 
 
 def _should_preserve_arxiv_display_math(tex: str) -> bool:
@@ -4606,8 +4638,10 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\in': '∈',
         r'\neq': '≠',
         r'\ne': '≠',
+        r'\leqslant': '≤',
         r'\leq': '≤',
         r'\le': '≤',
+        r'\geqslant': '≥',
         r'\geq': '≥',
         r'\ge': '≥',
         r'\lt': '<',
@@ -4617,6 +4651,7 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\setminus': '∖',
         r'\cup': '∪',
         r'\cap': '∩',
+        r'\dotplus': '∔',
         r'\times': '×',
         r'\to': '→',
         r'\forall': '∀',
@@ -4641,6 +4676,10 @@ def _plain_text_loose_arxiv_math(tex: str) -> Optional[str]:
         r'\ldots': '…',
         r'\langle': '⟨',
         r'\rangle': '⟩',
+        r'\lceil': '⌈',
+        r'\rceil': '⌉',
+        r'\lfloor': '⌊',
+        r'\rfloor': '⌋',
         r'\lbrace': '{',
         r'\rbrace': '}',
         r'\Vert': '‖',
