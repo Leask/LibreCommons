@@ -2964,7 +2964,9 @@ def _flatten_arxiv_math_environments(tex: str) -> str:
 
 
 def _format_arxiv_display_math(tex: str) -> str:
-    tex = _flatten_arxiv_math_environments(tex)
+    tex = tex.strip()
+    if _split_arxiv_aligned_display_math(tex) is None:
+        tex = _flatten_arxiv_math_environments(tex)
     return _format_arxiv_display_blocks(tex)
 
 
@@ -2974,6 +2976,10 @@ def _format_arxiv_display_blocks(tex: str) -> str:
 
 
 def _split_arxiv_long_display_math(tex: str) -> list[str]:
+    aligned_rows = _split_arxiv_aligned_display_math(tex)
+    if aligned_rows is not None:
+        return aligned_rows
+
     if len(tex) <= 900:
         return [tex]
 
@@ -2988,23 +2994,40 @@ def _split_arxiv_long_display_math(tex: str) -> list[str]:
         if len(parts) > 1 and max(map(len, parts)) < len(tex):
             return parts
 
-    aligned = re.fullmatch(
+    return [tex]
+
+
+def _split_arxiv_aligned_display_math(tex: str) -> Optional[list[str]]:
+    match = re.fullmatch(
         r'\\begin\{aligned\}\s*([\s\S]*?)\s*\\end\{aligned\}',
         tex.strip(),
     )
-    if aligned:
-        rows = [
-            row.strip()
-            for row in re.split(r'\\\\\s*', aligned.group(1))
-            if row.strip()
-        ]
-        if len(rows) > 1:
-            return [
-                f'\\begin{{aligned}}\n{row}\n\\end{{aligned}}'
-                for row in rows
-            ]
+    if not match:
+        return None
 
-    return [tex]
+    rows = [
+        _plain_arxiv_aligned_display_row(row)
+        for row in re.split(r'\\\\\s*', match.group(1))
+    ]
+    rows = [row for row in rows if row]
+    return rows or [tex.strip()]
+
+
+def _plain_arxiv_aligned_display_row(row: str) -> str:
+    row = _normalize_arxiv_aligned_row(row.strip())
+    row = row.replace('&', ' ')
+    row = re.sub(r'\s+', ' ', row).strip()
+    if not row:
+        return ''
+    relation = (
+        r'=|<|>|\\leq|\\geq|\\le|\\ge|\\lt|\\gt|\\neq|\\ne|'
+        r'\\approx|\\sim|\\simeq|\\equiv|\\in|\\subset|\\subseteq'
+    )
+    if re.fullmatch(rf'\{{\}}\s*(?:{relation})?', row):
+        return ''
+    if re.match(rf'^(?:{relation}|[+\-])', row):
+        return f'{{}} {row}'
+    return row
 
 
 def _format_latexml_text(text: str) -> str:
@@ -4158,7 +4181,7 @@ def _rewrite_markdown_display_math(markdown: str) -> str:
         )
         if not tex:
             return match.group(0)
-        return f'$$\n{tex}\n$$'
+        return _format_arxiv_display_math(tex)
 
     markdown = re.sub(
         r'\$\$\s*([\s\S]*?)\s*\$\$',

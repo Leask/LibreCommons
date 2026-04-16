@@ -2824,6 +2824,24 @@ def test_format_display_math_splits_long_coloneqq_blocks():
     assert r'\alpha_{2}(x)\coloneqq y' in markdown
 
 
+def test_format_display_math_splits_aligned_rows_for_github_katex():
+    tex = (
+        r'\begin{aligned}'
+        r'A & = & B\\'
+        r'&= C\\'
+        r'{}='
+        r'\end{aligned}'
+    )
+
+    markdown = _format_arxiv_display_math(tex)
+
+    assert markdown.count('$$') == 4
+    assert r'\begin{aligned}' not in markdown
+    assert '{}=' not in markdown
+    assert '$$\nA = B\n$$' in markdown
+    assert '$$\n{} = C\n$$' in markdown
+
+
 def test_normalize_arxiv_display_math_unwraps_resizebox_and_demotes_cases():
     tex = _normalize_arxiv_math_tex(
         (
