@@ -1,6 +1,11 @@
 import pytest
 
 import lib.db as db
+from lib.schema import table_name
+
+
+POLICY_CHUNKS_TABLE = table_name('data_policy_ca_chunks')
+POLICY_DOC_TABLE = table_name('data_policy_ca')
 
 
 class _DummyCursorContext:
@@ -39,21 +44,24 @@ def anyio_backend():
 
 
 def test_should_force_primary_for_bm25_operator():
-    sql = 'SELECT id FROM sage_us_ca.chunk WHERE content @@@ %s'
+    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s'
 
     assert db._should_use_read_pool(sql, 'read') is True
     assert db._should_force_primary_for_bm25(sql, 'read') is True
 
 
 def test_should_force_primary_for_paradedb_score():
-    sql = 'SELECT paradedb.score(id) FROM sage_us_ca.chunk LIMIT 1'
+    sql = (
+        'SELECT paradedb.score(id) '
+        f'FROM {POLICY_CHUNKS_TABLE} LIMIT 1'
+    )
 
     assert db._should_use_read_pool(sql, 'auto') is True
     assert db._should_force_primary_for_bm25(sql, 'auto') is True
 
 
 def test_regular_reads_still_use_read_pool():
-    sql = 'SELECT * FROM sage_us_ca.doc_text WHERE id = %s::uuid'
+    sql = f'SELECT * FROM {POLICY_DOC_TABLE} WHERE id = %s::uuid'
 
     assert db._should_use_read_pool(sql, 'read') is True
     assert db._should_force_primary_for_bm25(sql, 'read') is False
@@ -84,7 +92,7 @@ async def test_execute_query_routes_bm25_to_primary(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        'SELECT id FROM sage_us_ca.chunk WHERE content @@@ %s',
+        f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s',
         ('smoke-free campuses',),
         access_mode='read',
     )
@@ -118,7 +126,7 @@ async def test_execute_query_keeps_regular_reads_on_read_pool(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        'SELECT * FROM sage_us_ca.doc_text WHERE id = %s::uuid',
+        f'SELECT * FROM {POLICY_DOC_TABLE} WHERE id = %s::uuid',
         ('00000000-0000-0000-0000-000000000000',),
         access_mode='read',
     )

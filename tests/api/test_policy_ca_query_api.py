@@ -56,11 +56,11 @@ def test_policy_ca_query(api_server, policy_sample):
     assert documents, 'policy_ca query returned no documents.'
 
     first_doc = documents[0]
-    assert first_doc['id'].startswith('policy_ca:')
+    assert first_doc['id'].startswith('policy:')
     assert isinstance(first_doc.get('url_markdown'), str)
     extended = first_doc.get('extended') or {}
     assert isinstance(extended, dict)
-    assert extended.get('doc_text_id')
+    assert extended.get('doc_id')
 
     meta_resp = request(
         api_server,
@@ -69,7 +69,7 @@ def test_policy_ca_query(api_server, policy_sample):
     )
     assert meta_resp.status_code == 200, meta_resp.text
     meta_payload = meta_resp.json().get('paper') or {}
-    assert meta_payload.get('id', '').startswith('policy_ca:')
+    assert meta_payload.get('id', '').startswith('policy:')
 
     markdown_resp = request(
         api_server,
@@ -190,28 +190,27 @@ def test_policy_ca_query_future_date_range_filters_out_all(api_server, policy_sa
     assert documents == []
 
 
-def test_policy_ca_meta_by_chunk_id(api_server, policy_sample):
-    chunk_identifier = f"policy_ca:chunk_id:{policy_sample['chunk_id']}"
+def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     meta_resp = request(
         api_server,
         'get',
-        meta_path(chunk_identifier),
+        meta_path(doc_identifier),
     )
     assert meta_resp.status_code == 200, meta_resp.text
 
     paper = (meta_resp.json() or {}).get('paper') or {}
     extended = paper.get('extended') or {}
-    assert paper.get('id', '').startswith('policy_ca:doc_text_id:')
-    assert extended.get('chunk_id') == policy_sample['chunk_id']
-    assert extended.get('doc_text_id')
+    assert paper.get('id', '').startswith('policy:us-ca:')
+    assert extended.get('doc_id') == policy_sample['doc_id']
 
 
-def test_policy_ca_markdown_by_chunk_id(api_server, policy_sample):
-    chunk_identifier = f"policy_ca:chunk_id:{policy_sample['chunk_id']}"
+def test_policy_ca_markdown_by_doc_id(api_server, policy_sample):
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     markdown_resp = request(
         api_server,
         'get',
-        md_json_path(chunk_identifier),
+        md_json_path(doc_identifier),
     )
     assert markdown_resp.status_code == 200, markdown_resp.text
     markdown_text = (markdown_resp.json() or {}).get('markdown') or ''
@@ -219,11 +218,11 @@ def test_policy_ca_markdown_by_chunk_id(api_server, policy_sample):
     assert '## Content' in markdown_text
 
 
-def test_policy_ca_meta_invalid_chunk_id_returns_400(api_server):
+def test_policy_ca_meta_invalid_doc_id_returns_400(api_server):
     response = request(
         api_server,
         'get',
-        meta_path('policy_ca:chunk_id:not-a-uuid'),
+        meta_path('policy:us-ca:not-a-uuid'),
     )
     assert response.status_code == 400, response.text
 
@@ -247,7 +246,7 @@ def test_policy_ca_query_vector_only(api_server, policy_sample):
 
     documents = (response.json() or {}).get('documents') or []
     assert documents, 'Vector-only policy_ca query returned no documents.'
-    assert documents[0].get('id', '').startswith('policy_ca:')
+    assert documents[0].get('id', '').startswith('policy:')
 
 
 def test_policy_ca_query_hybrid_weighted(api_server, policy_sample):
@@ -269,7 +268,7 @@ def test_policy_ca_query_hybrid_weighted(api_server, policy_sample):
     assert response.status_code == 200, response.text
     documents = (response.json() or {}).get('documents') or []
     assert documents, 'Hybrid-weighted policy_ca query returned no documents.'
-    assert documents[0].get('id', '').startswith('policy_ca:')
+    assert documents[0].get('id', '').startswith('policy:')
 
 
 @pytest.mark.anyio

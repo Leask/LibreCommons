@@ -2,6 +2,10 @@ from dataclasses import replace
 import pytest
 
 import api.sitemaps as sitemaps
+from lib.schema import table_name
+
+
+ARXIV_TABLE = table_name('data_arxiv')
 
 
 @pytest.fixture
@@ -50,7 +54,7 @@ async def test_dataset_prefix_values_probe_then_fetch(monkeypatch):
         calls.append(sql)
         if sql.startswith('SELECT 1 '):
             return [{'exists_flag': 1}]
-        if 'SELECT arxiv.id::text AS value' in sql:
+        if f'SELECT {ARXIV_TABLE}.id::text AS value' in sql:
             return [{'value': '2411.01830', 'lastmod': None}]
         raise AssertionError(f'unexpected query: {sql}')
 
@@ -65,7 +69,7 @@ async def test_dataset_prefix_values_probe_then_fetch(monkeypatch):
     assert values == [sitemaps.SitemapValue(value='2411.01830', lastmod=None)]
     assert len(calls) == 2
     assert calls[0].startswith('SELECT 1 ')
-    assert 'SELECT arxiv.id::text AS value' in calls[1]
+    assert f'SELECT {ARXIV_TABLE}.id::text AS value' in calls[1]
 
 
 @pytest.mark.anyio

@@ -4,21 +4,21 @@
 
 BEGIN;
 
-CREATE INDEX IF NOT EXISTS idx_arxiv_stage_id_inc_updated_at
-ON public.arxiv (id)
+CREATE INDEX IF NOT EXISTS data_arxiv__stage_id_include_updated_at__idx
+ON commons.data_arxiv (id)
 INCLUDE (updated_at)
 WHERE stage > 0;
 
-CREATE INDEX IF NOT EXISTS idx_arxiv_id_text_pattern
-ON public.arxiv ((id::text) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS data_arxiv__id_text_pattern__idx
+ON commons.data_arxiv ((id::text) text_pattern_ops);
 
-ANALYZE public.arxiv;
+ANALYZE commons.data_arxiv;
 
 COMMIT;
 
 -- Verification
 SELECT schemaname, tablename, indexname
 FROM pg_indexes
-WHERE schemaname = 'public'
-  AND tablename = 'arxiv'
-  AND indexname = 'idx_arxiv_stage_id_inc_updated_at';
+WHERE schemaname = 'commons'
+  AND tablename = 'data_arxiv'
+  AND indexname = 'data_arxiv__stage_id_include_updated_at__idx';

@@ -112,8 +112,11 @@ def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
         language='en',
         country='US',
         publication_types=['Journal Article'],
-        mesh_headings=[],
-        chemicals=[],
+        mesh_headings=[{
+            'DescriptorName': 'Diabetes Mellitus',
+            'Qualifiers': ['therapy'],
+        }],
+        chemicals=[{'Name': 'Metformin', 'RegistryNumber': 'D02'}],
         article_ids=[
             {'pub-id-type': 'pmcid', 'value': 'PMC1'},
             {'pub-id-type': 'pmid', 'value': '1'},
@@ -124,9 +127,36 @@ def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
             'pmid': '1',
             'doi': '10.1000/example',
         },
+        keywords=[{
+            'type': 'author',
+            'keywords': ['Insulin resistance', 'Metformin'],
+        }],
+        categories=['Research Article'],
+        citations=[{
+            'pmcid': 'PMC123',
+            'pmid': '123',
+            'doi': '10.1000/cited',
+        }],
         supplementary_materials=[{'label': 'supp-1'}],
         pub_dates={'epub': '2025-01-02'},
     )
     payload = build_article_payload(record)
     assert payload['doi'] == '10.1000/example'
     assert payload['supplementary_json'] == [{'label': 'supp-1'}]
+    assert payload['subjects']['keywords'] == [
+        'Insulin resistance',
+        'Metformin',
+    ]
+    assert payload['categories'] == [
+        'Research Article',
+        'Insulin resistance',
+        'Metformin',
+        'Diabetes Mellitus',
+        'therapy',
+        'Journal Article',
+    ]
+    assert payload['citations'] == [{
+        'pmcid': 'PMC123',
+        'pmid': '123',
+        'doi': '10.1000/cited',
+    }]

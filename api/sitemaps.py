@@ -7,11 +7,14 @@ from urllib.parse import quote, urlsplit
 from fastapi import HTTPException, Request
 
 from lib.db import execute_query
-from lib.policy_ca import policy_ca_table
+from lib.schema import table_name
 from lib.stage import DOCUMENT_STAGE_FETCHED
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
+ARXIV_TABLE = table_name('data_arxiv')
+PUBMED_TABLE = table_name('data_pubmed')
+POLICY_CA_TABLE = table_name('data_policy_ca')
 
 
 async def _run_query(sql: str, values: list) -> list[dict]:
@@ -144,8 +147,8 @@ class SitemapUrlEntry:
 class SitemapDataset:
     key: str
     table: str
-    id_column: str  # e.g. "arxiv.id"
-    value_select: str  # e.g. "arxiv.id::text AS value"
+    id_column: str  # e.g. "<schema>.data_arxiv.id"
+    value_select: str  # e.g. "<schema>.data_arxiv.id::text AS value"
     allowed_chars: frozenset[str]
     url_builder: Callable[[Request, str, str], list[str]]
     value_alias: str = "value"
@@ -617,58 +620,63 @@ def arxiv_document_url_builder(
 ) -> list[str]:
     del source
     base = get_base_url(request)
-    return [f"{base}/documents/arxiv:id:{quote(value, safe='')}"]
+    return [f"{base}/documents/arxiv:{quote(value, safe='')}"]
 
 
 def document_url_builder(request: Request, source: str, value: str) -> list[str]:
     base = get_base_url(request)
+    if source == 'pubmed':
+        return [f"{base}/documents/pubmed:PMC{quote(value, safe='')}"]
     return [f"{base}/documents/{source}:hash:{value}"]
 
 
 def policy_document_url_builder(request: Request, source: str, value: str) -> list[str]:
     del source
     base = get_base_url(request)
-    return [f"{base}/documents/policy_ca:doc_text_id:{value}"]
+    return [f"{base}/documents/policy:us-ca:{value}"]
 
 
 DATASETS: dict[str, SitemapDataset] = {
     "arxiv": SitemapDataset(
         key="arxiv",
-        table="arxiv",
-        id_column="arxiv.id",
-        value_select="arxiv.id::text AS value",
+        table=ARXIV_TABLE,
+        id_column=f"{ARXIV_TABLE}.id",
+        value_select=f"{ARXIV_TABLE}.id::text AS value",
         allowed_chars=frozenset("0123456789abcdefghijklmnopqrstuvwxyz-./"),
         url_builder=arxiv_document_url_builder,
         value_alias="value",
-        order_expression="arxiv.id",
-        base_filters=(f"arxiv.stage > {DOCUMENT_STAGE_FETCHED}",),
-        lastmod_expression="arxiv.updated_at",
+        order_expression=f"{ARXIV_TABLE}.id",
+        base_filters=(
+            f"{ARXIV_TABLE}.stage > {DOCUMENT_STAGE_FETCHED}",
+        ),
+        lastmod_expression=f"{ARXIV_TABLE}.updated_at",
         prefix_mode="text",
     ),
     "pubmed": SitemapDataset(
         key="pubmed",
-        table="pubmed.ts_pubmed_articles",
-        id_column="pubmed.ts_pubmed_articles.article_id",
-        value_select="(pubmed.ts_pubmed_articles.article_uuid::text) AS value",
+        table=PUBMED_TABLE,
+        id_column=f"{PUBMED_TABLE}.pmcid",
+        value_select=f"{PUBMED_TABLE}.pmcid::text AS value",
         allowed_chars=frozenset("0123456789"),
         url_builder=document_url_builder,
         value_alias="value",
-        order_expression="pubmed.ts_pubmed_articles.article_id",
-        base_filters=("pubmed.ts_pubmed_articles.stage > 0",),
-        lastmod_expression="pubmed.ts_pubmed_articles.ingest_ts",
+        order_expression=f"{PUBMED_TABLE}.pmcid",
+        base_filters=(f"{PUBMED_TABLE}.stage > 0",),
+        lastmod_expression=f"{PUBMED_TABLE}.ingest_ts",
+        prefix_mode="text",
         child_discovery_mode="probe_each_child",
         child_lastmod_probe_max_prefix_length=3,
     ),
     "policy_ca": SitemapDataset(
         key="policy_ca",
-        table=policy_ca_table('doc_text'),
-        id_column=f"{policy_ca_table('doc_text')}.id",
-        value_select=f"({policy_ca_table('doc_text')}.id::text) AS value",
+        table=POLICY_CA_TABLE,
+        id_column=f"{POLICY_CA_TABLE}.id",
+        value_select=f"({POLICY_CA_TABLE}.id::text) AS value",
         allowed_chars=frozenset("0123456789abcdef"),
         url_builder=policy_document_url_builder,
         value_alias="value",
-        order_expression=f"{policy_ca_table('doc_text')}.id",
-        lastmod_expression=f"{policy_ca_table('doc_text')}.extracted_at",
+        order_expression=f"{POLICY_CA_TABLE}.id",
+        lastmod_expression=f"{POLICY_CA_TABLE}.extracted_at",
         prefix_mode="hex_uuid",
         prefix_length=32,
     ),

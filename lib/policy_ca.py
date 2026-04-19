@@ -2,7 +2,6 @@ import asyncio
 import calendar
 import json
 import logging
-import os
 from datetime import date
 from typing import Any, Optional
 
@@ -18,7 +17,6 @@ from lib.bm25_backend import (
 )
 from lib.db import SUB_QUERY_COUNT, execute_query
 from lib.ai import (
-    DEFAULT_EMBEDDING_MODEL,
     refine_query,
     rerank,
     text_encode,
@@ -38,29 +36,24 @@ from lib.retrieval import (
     query_cache_async,
     upsert_cache_async,
 )
+from lib.schema import SCHEMA, index_name, table_name
 
-DEFAULT_POLICY_CA_SCHEMA = 'sage_us_ca'
-POLICY_CA_SCHEMA = os.getenv(
-    'POLICY_CA_SCHEMA',
-    DEFAULT_POLICY_CA_SCHEMA,
-).strip() or DEFAULT_POLICY_CA_SCHEMA
-
-
-def policy_ca_table(table_name: str) -> str:
-    return f'{POLICY_CA_SCHEMA}.{table_name}'
+POLICY_CA_SCHEMA = SCHEMA
+policy_ca_table = table_name
 
 POLICY_CA = 'policy_ca'
-POLICY_CA_RETRIEVAL_COLUMN = 'embedding_256'
-POLICY_CA_RETRIEVAL_TABLE = policy_ca_table('embedding')
-POLICY_CA_CHUNK_TABLE = policy_ca_table('chunk')
-POLICY_CA_DOC_TEXT_TABLE = policy_ca_table('doc_text')
-POLICY_CA_DOC_VERSION_TABLE = policy_ca_table('doc_version')
-POLICY_CA_DOC_WORK_TABLE = policy_ca_table('doc_work')
-POLICY_CA_JURISDICTION_TABLE = policy_ca_table('jurisdiction')
-POLICY_CA_ISSUING_BODY_TABLE = policy_ca_table('issuing_body')
-POLICY_CA_SOURCE_TABLE = policy_ca_table('source')
-POLICY_CA_CANONICAL_LOCATION_TABLE = policy_ca_table('canonical_location')
-POLICY_CA_CHUNK_BM25_INDEX = f'{POLICY_CA_SCHEMA}.chunk_bm25_idx'
+POLICY_CA_RETRIEVAL_COLUMN = 'vector'
+POLICY_CA_CHUNK_TABLE = policy_ca_table('data_policy_ca_chunks')
+POLICY_CA_RETRIEVAL_TABLE = POLICY_CA_CHUNK_TABLE
+POLICY_CA_DOC_TABLE = policy_ca_table('data_policy_ca')
+POLICY_CA_JURISDICTION_TABLE = policy_ca_table(
+    'data_policy_jurisdiction'
+)
+POLICY_CA_ISSUING_BODY_TABLE = policy_ca_table('data_policy_issuing_body')
+POLICY_CA_SOURCE_TABLE = policy_ca_table('data_policy_source')
+POLICY_CA_CHUNK_BM25_INDEX = index_name(
+    'data_policy_ca_chunks__content__bm25_idx'
+)
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +125,17 @@ def _normalize_date(value: Any, *, is_end: bool) -> Optional[date]:
         ) from exc
 
 
+def _publish_date_as_date_sql(alias: str = 'd') -> str:
+    column = f'{alias}.publish_date'
+    year = f'(({column}) / 10000)::integer'
+    month = f'((({column}) / 100) %% 100)::integer'
+    day = f'(({column}) %% 100)::integer'
+    return (
+        f'CASE WHEN {column} IS NULL THEN NULL '
+        f'ELSE make_date({year}, {month}, {day}) END'
+    )
+
+
 def _to_iso(value: Any) -> Optional[str]:
     if isinstance(value, date):
         return value.isoformat()
@@ -154,7 +158,7 @@ def _validate_retrieval_column(column: str) -> str:
     column = (column or '').strip().lower()
     if column != POLICY_CA_RETRIEVAL_COLUMN:
         raise ValueError(
-            'policy_ca supports only embedding_256 as retrieval_column'
+            'policy_ca supports only vector as retrieval_column'
         )
     return column
 
@@ -190,28 +194,35 @@ def _build_filter_sql(
 
     normalized_instrument_types = _normalize_strings(instrument_types)
     if normalized_instrument_types:
-        clauses.append('dw.instrument::text = ANY(%s)')
+        clauses.append('d.instrument::text = ANY(%s)')
         values.append(normalized_instrument_types)
 
     normalized_bindingness = _normalize_strings(bindingness)
     if normalized_bindingness:
-        clauses.append('dw.binding::text = ANY(%s)')
+        clauses.append('d.binding::text = ANY(%s)')
         values.append(normalized_bindingness)
 
     normalized_binding_scope = _normalize_strings(binding_scope)
     if normalized_binding_scope:
-        clauses.append('dw.binding_scope::text = ANY(%s)')
+        clauses.append('d.binding_scope::text = ANY(%s)')
         values.append(normalized_binding_scope)
 
     normalized_doc_status = _normalize_strings(doc_status)
     if normalized_doc_status:
-        clauses.append('dv.status::text = ANY(%s)')
+        clauses.append('d.status::text = ANY(%s)')
         values.append(normalized_doc_status)
 
     normalized_jurisdiction_codes = _normalize_strings(jurisdiction_codes)
     if normalized_jurisdiction_codes:
-        clauses.append('j.code = ANY(%s)')
-        values.append(normalized_jurisdiction_codes)
+        clauses.append(
+            '(j.code = ANY(%s) OR j.code_canonical = ANY(%s) '
+            'OR j.code_aliases && %s::text[])'
+        )
+        values.extend([
+            normalized_jurisdiction_codes,
+            normalized_jurisdiction_codes,
+            normalized_jurisdiction_codes,
+        ])
 
     normalized_issuing_body_ids = _normalize_strings(issuing_body_ids)
     if normalized_issuing_body_ids:
@@ -225,16 +236,17 @@ def _build_filter_sql(
 
     start_date = _normalize_date(date_range_start, is_end=False)
     end_date = _normalize_date(date_range_end, is_end=True)
+    publish_date_expr = _publish_date_as_date_sql('d')
     if start_date:
         clauses.append(
-            'coalesce(dv.as_of_date, dv.effective_from, '
-            'dv.published_at, dv.authored_at) >= %s'
+            'coalesce(d.as_of_date, d.effective_from, '
+            f'{publish_date_expr}, d.authored_at) >= %s'
         )
         values.append(start_date)
     if end_date:
         clauses.append(
-            'coalesce(dv.as_of_date, dv.effective_from, '
-            'dv.published_at, dv.authored_at) <= %s'
+            'coalesce(d.as_of_date, d.effective_from, '
+            f'{publish_date_expr}, d.authored_at) <= %s'
         )
         values.append(end_date)
 
@@ -274,47 +286,41 @@ def template_vector_search_policy_ca(
         date_range_end=date_range_end,
         min_chars=min_chars,
     )
-    vector_cast = '::vector::halfvec' if retrieval_column == 'embedding_256' else '::vector'
-    distance_expr = f'e.{retrieval_column} <-> %s{vector_cast}'
+    vector_cast = '::vector::halfvec'
+    distance_expr = f'c.{retrieval_column} <-> %s{vector_cast}'
     sql = f"""
         SELECT c.id::text AS chunk_id,
-               c.doc_text_id::text AS doc_text_id,
+               c.policy_ca_doc_id::text AS doc_id,
                c.source_slug,
                c.content,
                COALESCE(c.content_chars, length(c.content)) AS content_chars,
                {distance_expr} AS retrieval_distance,
-               dv.id::text AS doc_version_id,
-               dw.id::text AS doc_work_id,
-               dw.title AS doc_title,
-               dw.instrument::text AS instrument,
-               dw.binding::text AS bindingness,
-               dw.binding_scope::text AS binding_scope,
-               dw.canonical_citation,
-               dw.canonical_key,
+               d.title AS doc_title,
+               d.instrument::text AS instrument,
+               d.binding::text AS bindingness,
+               d.binding_scope::text AS binding_scope,
+               d.canonical_citation,
+               d.canonical_key,
                j.code AS jurisdiction_code,
                j.name AS jurisdiction_name,
                ib.id::text AS issuing_body_id,
                ib.name AS issuing_body,
-               dv.status::text AS doc_status,
-               dv.kind::text AS version_kind,
-               dv.authored_at,
-               dv.published_at,
-               dv.effective_from,
-               dv.effective_to,
-               dv.as_of_date
-        FROM {POLICY_CA_RETRIEVAL_TABLE} AS e
-        JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.id = e.chunk_id
-        JOIN {POLICY_CA_DOC_TEXT_TABLE} AS dt ON dt.id = c.doc_text_id
-        JOIN {POLICY_CA_DOC_VERSION_TABLE} AS dv ON dv.id = dt.doc_version_id
-        JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
-        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
-        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
-        WHERE e.model = %s
-        AND e.{retrieval_column} IS NOT NULL
-        AND {filter_sql}
+               d.status::text AS doc_status,
+               d.kind::text AS version_kind,
+               d.authored_at,
+               d.publish_date,
+               {_publish_date_as_date_sql('d')} AS published_at,
+               d.effective_from,
+               d.effective_to,
+               d.as_of_date
+        FROM {POLICY_CA_RETRIEVAL_TABLE} AS c
+        JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = c.policy_ca_doc_id
+        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = d.jurisdiction_id
+        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = d.issuing_body_id
+        WHERE {filter_sql}
         ORDER BY retrieval_distance ASC OFFSET %s LIMIT %s
     """
-    values = (vector, DEFAULT_EMBEDDING_MODEL, *filter_values, 0, SUB_QUERY_COUNT)
+    values = (vector, *filter_values, 0, SUB_QUERY_COUNT)
     return sql, values
 
 
@@ -357,36 +363,33 @@ def template_bm25_search_policy_ca(
     if not normalized_keywords:
         sql = f"""
             SELECT c.id::text AS chunk_id,
-                   c.doc_text_id::text AS doc_text_id,
+                   c.policy_ca_doc_id::text AS doc_id,
                    c.source_slug,
                    c.content,
                    COALESCE(c.content_chars, length(c.content)) AS content_chars,
                    0::float AS bm25_score,
-                   dv.id::text AS doc_version_id,
-                   dw.id::text AS doc_work_id,
-                   dw.title AS doc_title,
-                   dw.instrument::text AS instrument,
-                   dw.binding::text AS bindingness,
-                   dw.binding_scope::text AS binding_scope,
-                   dw.canonical_citation,
-                   dw.canonical_key,
+                   d.title AS doc_title,
+                   d.instrument::text AS instrument,
+                   d.binding::text AS bindingness,
+                   d.binding_scope::text AS binding_scope,
+                   d.canonical_citation,
+                   d.canonical_key,
                    j.code AS jurisdiction_code,
                    j.name AS jurisdiction_name,
                    ib.id::text AS issuing_body_id,
                    ib.name AS issuing_body,
-                   dv.status::text AS doc_status,
-                   dv.kind::text AS version_kind,
-                   dv.authored_at,
-                   dv.published_at,
-                   dv.effective_from,
-                   dv.effective_to,
-                   dv.as_of_date
+                   d.status::text AS doc_status,
+                   d.kind::text AS version_kind,
+                   d.authored_at,
+                   d.publish_date,
+                   {_publish_date_as_date_sql('d')} AS published_at,
+                   d.effective_from,
+                   d.effective_to,
+                   d.as_of_date
             FROM {POLICY_CA_CHUNK_TABLE} AS c
-            JOIN {POLICY_CA_DOC_TEXT_TABLE} AS dt ON dt.id = c.doc_text_id
-            JOIN {POLICY_CA_DOC_VERSION_TABLE} AS dv ON dv.id = dt.doc_version_id
-            JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
+            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = c.policy_ca_doc_id
+            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = d.jurisdiction_id
+            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = d.issuing_body_id
             WHERE {filter_sql}
             ORDER BY c.id DESC OFFSET %s LIMIT %s
         """
@@ -414,37 +417,34 @@ def template_bm25_search_policy_ca(
             ) AS h
         )
         SELECT c.id::text AS chunk_id,
-               c.doc_text_id::text AS doc_text_id,
+               c.policy_ca_doc_id::text AS doc_id,
                c.source_slug,
                c.content,
                COALESCE(c.content_chars, length(c.content)) AS content_chars,
                bm25_hits.score AS bm25_score,
-               dv.id::text AS doc_version_id,
-               dw.id::text AS doc_work_id,
-               dw.title AS doc_title,
-               dw.instrument::text AS instrument,
-               dw.binding::text AS bindingness,
-               dw.binding_scope::text AS binding_scope,
-               dw.canonical_citation,
-               dw.canonical_key,
+               d.title AS doc_title,
+               d.instrument::text AS instrument,
+               d.binding::text AS bindingness,
+               d.binding_scope::text AS binding_scope,
+               d.canonical_citation,
+               d.canonical_key,
                j.code AS jurisdiction_code,
                j.name AS jurisdiction_name,
                ib.id::text AS issuing_body_id,
                ib.name AS issuing_body,
-               dv.status::text AS doc_status,
-               dv.kind::text AS version_kind,
-               dv.authored_at,
-               dv.published_at,
-               dv.effective_from,
-               dv.effective_to,
-               dv.as_of_date
+               d.status::text AS doc_status,
+               d.kind::text AS version_kind,
+               d.authored_at,
+               d.publish_date,
+               {_publish_date_as_date_sql('d')} AS published_at,
+               d.effective_from,
+               d.effective_to,
+               d.as_of_date
         FROM bm25_hits
         JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.ctid = bm25_hits.ctid
-        JOIN {POLICY_CA_DOC_TEXT_TABLE} AS dt ON dt.id = c.doc_text_id
-        JOIN {POLICY_CA_DOC_VERSION_TABLE} AS dv ON dv.id = dt.doc_version_id
-        JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
-        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
-        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
+        JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = c.policy_ca_doc_id
+        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = d.jurisdiction_id
+        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = d.issuing_body_id
         WHERE {filter_sql}
         ORDER BY bm25_score DESC, c.id OFFSET %s LIMIT %s
     """
@@ -471,7 +471,7 @@ def _get_score_weights(
 
 
 def _build_url_source(meta: dict[str, Any]) -> str:
-    url = meta.get('canonical_url') or meta.get('source_homepage')
+    url = meta.get('source_homepage')
     if isinstance(url, str):
         return url
     return ''
@@ -501,16 +501,14 @@ def _normalize_temporal_fields(meta: dict[str, Any]) -> dict[str, Any]:
 
 def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     meta = _normalize_temporal_fields(meta)
-    doc_text_id = str(meta.get('doc_text_id') or '').strip()
+    doc_id = str(meta.get('doc_id') or '').strip()
     chunk_id = str(
         meta.get('top_chunk_id') or meta.get('chunk_id') or ''
     ).strip()
     item_id = str(meta.get('id') or '').strip()
     if not item_id:
-        if doc_text_id:
-            item_id = f'{POLICY_CA}:doc_text_id:{doc_text_id}'
-        elif chunk_id:
-            item_id = f'{POLICY_CA}:chunk_id:{chunk_id}'
+        if doc_id:
+            item_id = f'policy:us-ca:{doc_id}'
 
     title = (
         meta.get('doc_title')
@@ -535,9 +533,8 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         categories.append(instrument.strip())
 
     extended = {
-        'doc_text_id': doc_text_id,
-        'doc_version_id': meta.get('doc_version_id'),
-        'doc_work_id': meta.get('doc_work_id'),
+        'policy_ca_doc_id': doc_id,
+        'doc_id': doc_id,
         'chunk_id': chunk_id,
         'source_slug': meta.get('source_slug'),
         'instrument': instrument,
@@ -552,11 +549,11 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         'doc_status': meta.get('doc_status'),
         'version_kind': meta.get('version_kind'),
         'authored_at': _to_iso(meta.get('authored_at')),
+        'publish_date': meta.get('publish_date'),
         'published_at': _to_iso(meta.get('published_at')),
         'effective_from': _to_iso(meta.get('effective_from')),
         'effective_to': _to_iso(meta.get('effective_to')),
         'as_of_date': _to_iso(meta.get('as_of_date')),
-        'canonical_url': meta.get('canonical_url'),
         'source_homepage': meta.get('source_homepage'),
     }
 
@@ -582,25 +579,25 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
+async def _resolve_policy_ca_doc_id(identifier: str) -> Optional[str]:
     source, id_type, id_value = parse_identifier(identifier)
     if source != POLICY_CA:
         raise ValueError(f'Unsupported identifier source: {source}')
 
-    if id_type == 'doc_text_id':
+    if id_type == 'doc_id':
         sql = f"""
-            SELECT id::text AS doc_text_id
-            FROM {POLICY_CA_DOC_TEXT_TABLE}
+            SELECT id::text AS doc_id
+            FROM {POLICY_CA_DOC_TABLE}
             WHERE id = %s::uuid
             LIMIT 1
         """
         rows = await execute_query(sql, (str(id_value),), access_mode='read')
         if not rows:
             return None
-        return rows[0].get('doc_text_id')
+        return rows[0].get('doc_id')
 
     sql = f"""
-        SELECT doc_text_id::text AS doc_text_id
+        SELECT policy_ca_doc_id::text AS doc_id
         FROM {POLICY_CA_CHUNK_TABLE}
         WHERE id = %s::uuid
         LIMIT 1
@@ -608,77 +605,66 @@ async def _resolve_policy_ca_doc_text_id(identifier: str) -> Optional[str]:
     rows = await execute_query(sql, (str(id_value),), access_mode='read')
     if not rows:
         return None
-    return rows[0].get('doc_text_id')
+    return rows[0].get('doc_id')
 
 
 async def _fetch_policy_ca_document(
-    doc_text_id: str,
+    doc_id: str,
     *,
     include_text_content: bool = False,
 ) -> Optional[dict[str, Any]]:
     text_content_select = (
-        'dt.text_content' if include_text_content else 'NULL::text AS text_content'
+        'd.text_content' if include_text_content else 'NULL::text AS text_content'
     )
     sql = f"""
-        SELECT dt.id::text AS doc_text_id,
-               dv.id::text AS doc_version_id,
-               dw.id::text AS doc_work_id,
-               dw.title AS doc_title,
-               dw.instrument::text AS instrument,
-               dw.binding::text AS bindingness,
-               dw.binding_scope::text AS binding_scope,
-               dw.canonical_citation,
-               dw.canonical_key,
+        SELECT d.id::text AS doc_id,
+               d.title AS doc_title,
+               d.instrument::text AS instrument,
+               d.binding::text AS bindingness,
+               d.binding_scope::text AS binding_scope,
+               d.canonical_citation,
+               d.canonical_key,
                j.code AS jurisdiction_code,
                j.name AS jurisdiction_name,
                ib.id::text AS issuing_body_id,
                ib.name AS issuing_body,
-               dv.status::text AS doc_status,
-               dv.kind::text AS version_kind,
-               dv.authored_at,
-               dv.published_at,
-               dv.effective_from,
-               dv.effective_to,
-               dv.as_of_date,
+               d.status::text AS doc_status,
+               d.kind::text AS version_kind,
+               d.authored_at,
+               d.publish_date,
+               {_publish_date_as_date_sql('d')} AS published_at,
+               d.effective_from,
+               d.effective_to,
+               d.as_of_date,
                fc.chunk_id,
                fc.source_slug,
                fc.content AS chunk_content,
                fc.content_chars,
-               cl.url AS canonical_url,
                src.homepage_url AS source_homepage,
                {text_content_select}
-        FROM {POLICY_CA_DOC_TEXT_TABLE} AS dt
-        JOIN {POLICY_CA_DOC_VERSION_TABLE} AS dv ON dv.id = dt.doc_version_id
-        JOIN {POLICY_CA_DOC_WORK_TABLE} AS dw ON dw.id = dv.doc_work_id
-        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = dw.jurisdiction_id
-        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = dw.issuing_body_id
+        FROM {POLICY_CA_DOC_TABLE} AS d
+        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = d.jurisdiction_id
+        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = d.issuing_body_id
         LEFT JOIN LATERAL (
             SELECT c.id::text AS chunk_id,
                    c.source_slug,
                    c.content,
                    COALESCE(c.content_chars, length(c.content)) AS content_chars
             FROM {POLICY_CA_CHUNK_TABLE} AS c
-            WHERE c.doc_text_id = dt.id
+            WHERE c.policy_ca_doc_id = d.id
             ORDER BY c.ordinal
             LIMIT 1
         ) AS fc ON TRUE
-        LEFT JOIN LATERAL (
-            SELECT cl.url
-            FROM {POLICY_CA_CANONICAL_LOCATION_TABLE} AS cl
-            WHERE cl.doc_version_id = dv.id
-            ORDER BY cl.id
-            LIMIT 1
-        ) AS cl ON TRUE
         LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src ON src.slug = fc.source_slug
-        WHERE dt.id = %s::uuid
+        WHERE d.id = %s::uuid
         LIMIT 1
     """
-    rows = await execute_query(sql, (doc_text_id,), access_mode='read')
+    rows = await execute_query(sql, (doc_id,), access_mode='read')
     return rows[0] if rows else None
 
 
 async def _fetch_policy_ca_chunks(
-    doc_text_id: str,
+    doc_id: str,
     *,
     limit: Optional[int] = None,
 ) -> list[dict[str, Any]]:
@@ -691,10 +677,10 @@ async def _fetch_policy_ca_chunks(
                c.source_slug,
                COALESCE(c.content_chars, length(c.content)) AS content_chars
         FROM {POLICY_CA_CHUNK_TABLE} AS c
-        WHERE c.doc_text_id = %s::uuid
+        WHERE c.policy_ca_doc_id = %s::uuid
         ORDER BY c.ordinal
     """
-    values: list[Any] = [doc_text_id]
+    values: list[Any] = [doc_id]
     if limit and limit > 0:
         sql += ' LIMIT %s'
         values.append(limit)
@@ -704,7 +690,7 @@ async def _fetch_policy_ca_chunks(
 async def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
     sql = f"""
         SELECT c.id::text AS chunk_id,
-               c.doc_text_id::text AS doc_text_id,
+               c.policy_ca_doc_id::text AS doc_id,
                c.ordinal,
                c.char_start,
                c.char_end,
@@ -723,18 +709,18 @@ def build_policy_ca_markdown(
     document: dict[str, Any],
     chunks: list[dict[str, Any]],
 ) -> str:
-    doc_text_id = document.get('doc_text_id') or ''
+    doc_id = document.get('doc_id') or ''
     title = (
         document.get('doc_title')
         or document.get('canonical_citation')
         or document.get('canonical_key')
-        or doc_text_id
+        or doc_id
     )
     lines = [f'# {title}', '']
 
     lines.extend([
         '## Metadata',
-        f'- ID: {POLICY_CA}:doc_text_id:{doc_text_id}' if doc_text_id else '',
+        f'- ID: policy:us-ca:{doc_id}' if doc_id else '',
         f"- Source: {document.get('source_slug') or 'N/A'}",
         f"- Instrument: {document.get('instrument') or 'N/A'}",
         f"- Bindingness: {document.get('bindingness') or 'N/A'}",
@@ -769,23 +755,23 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     if source != POLICY_CA:
         return None
 
-    doc_text_id = str(id_value)
+    doc_id = str(id_value)
     target_chunk: Optional[dict[str, Any]] = None
     if id_type == 'chunk_id':
         target_chunk = await _fetch_policy_ca_chunk(str(id_value))
-        doc_text_id = (
-            str(target_chunk.get('doc_text_id'))
-            if target_chunk and target_chunk.get('doc_text_id')
+        doc_id = (
+            str(target_chunk.get('doc_id'))
+            if target_chunk and target_chunk.get('doc_id')
             else ''
         )
-    if not doc_text_id:
+    if not doc_id:
         return None
 
-    raw = await _fetch_policy_ca_document(doc_text_id, include_text_content=False)
+    raw = await _fetch_policy_ca_document(doc_id, include_text_content=False)
     if not raw:
         return None
 
-    raw['id'] = f'{POLICY_CA}:doc_text_id:{doc_text_id}'
+    raw['id'] = f'policy:us-ca:{doc_id}'
     raw['top_chunk_id'] = raw.get('chunk_id')
     if id_type == 'chunk_id':
         raw['chunk_id'] = str(id_value)
@@ -812,12 +798,12 @@ async def get_policy_ca_markdown_content(
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
     del force_fetch
-    doc_text_id = await _resolve_policy_ca_doc_text_id(identifier)
-    if not doc_text_id:
+    doc_id = await _resolve_policy_ca_doc_id(identifier)
+    if not doc_id:
         return None, None
 
     document = await _fetch_policy_ca_document(
-        doc_text_id,
+        doc_id,
         include_text_content=not fast,
     )
     if not document:
@@ -826,7 +812,7 @@ async def get_policy_ca_markdown_content(
     chunks: list[dict[str, Any]] = []
     if not document.get('text_content'):
         chunk_limit = 20 if fast else None
-        chunks = await _fetch_policy_ca_chunks(doc_text_id, limit=chunk_limit)
+        chunks = await _fetch_policy_ca_chunks(doc_id, limit=chunk_limit)
 
     markdown = build_policy_ca_markdown(document, chunks)
     if fast and len(markdown) > 12000:
@@ -837,9 +823,14 @@ async def get_policy_ca_markdown_content(
 async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
     sql = f"""
         SELECT MAX(
-            coalesce(as_of_date, effective_from, published_at, authored_at)
+            coalesce(
+                as_of_date,
+                effective_from,
+                {_publish_date_as_date_sql(POLICY_CA_DOC_TABLE)},
+                authored_at
+            )
         ) AS cutoff
-        FROM {POLICY_CA_DOC_VERSION_TABLE}
+        FROM {POLICY_CA_DOC_TABLE}
     """
     rows = await execute_query(sql, (), access_mode='read')
     if not rows:
@@ -1082,7 +1073,7 @@ async def query_policy_ca(
             existing = chunk_rows.get(chunk_id)
             current = {
                 'chunk_id': chunk_id,
-                'doc_text_id': row.get('doc_text_id'),
+                'doc_id': row.get('doc_id'),
                 'source_slug': row.get('source_slug'),
                 'content': row.get('content') or '',
                 'content_chars': row.get('content_chars') or 0,
@@ -1096,8 +1087,6 @@ async def query_policy_ca(
                     if row.get('bm25_score') is not None
                     else 0.0
                 ),
-                'doc_version_id': row.get('doc_version_id'),
-                'doc_work_id': row.get('doc_work_id'),
                 'doc_title': row.get('doc_title'),
                 'instrument': row.get('instrument'),
                 'bindingness': row.get('bindingness'),
@@ -1111,6 +1100,7 @@ async def query_policy_ca(
                 'doc_status': row.get('doc_status'),
                 'version_kind': row.get('version_kind'),
                 'authored_at': row.get('authored_at'),
+                'publish_date': row.get('publish_date'),
                 'published_at': row.get('published_at'),
                 'effective_from': row.get('effective_from'),
                 'effective_to': row.get('effective_to'),
@@ -1224,16 +1214,16 @@ async def query_policy_ca(
     )
 
     final_results: list[dict[str, Any]] = []
-    seen_doc_text_ids: set[str] = set()
+    seen_doc_ids: set[str] = set()
     for row in merged_chunks:
         normalized_row = _normalize_temporal_fields(row)
-        doc_text_id = str(normalized_row.get('doc_text_id') or '').strip()
-        if not doc_text_id:
+        doc_id = str(normalized_row.get('doc_id') or '').strip()
+        if not doc_id:
             continue
-        if doc_text_id in seen_doc_text_ids:
+        if doc_id in seen_doc_ids:
             continue
-        seen_doc_text_ids.add(doc_text_id)
-        normalized_row['id'] = f'{POLICY_CA}:doc_text_id:{doc_text_id}'
+        seen_doc_ids.add(doc_id)
+        normalized_row['id'] = f'{POLICY_CA}:doc_id:{doc_id}'
         normalized_row['top_chunk_id'] = normalized_row.get('chunk_id')
         normalized_row['snippet'] = _format_snippet(
             normalized_row.get('content'),
@@ -1364,8 +1354,8 @@ async def query_policy_ca_chunks_in_document(
         '> policy_ca chunk search: '
         f'document_id={document_id}, limit={limit}'
     )
-    doc_text_id = await _resolve_policy_ca_doc_text_id(document_id)
-    if not doc_text_id:
+    doc_id = await _resolve_policy_ca_doc_id(document_id)
+    if not doc_id:
         print('> policy_ca chunk search: document not found')
         raise LookupError('Document not found')
     if limit <= 0:
@@ -1383,17 +1373,14 @@ async def query_policy_ca_chunks_in_document(
         query_vector = query_vectors[0]
         sql = f"""
             SELECT c.content,
-                   (e.embedding_256 <-> %s::vector::halfvec) AS distance
-            FROM {POLICY_CA_RETRIEVAL_TABLE} AS e
-            JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.id = e.chunk_id
-            WHERE e.model = %s
-            AND e.embedding_256 IS NOT NULL
-            AND c.doc_text_id = %s::uuid
+                   (c.vector <-> %s::vector::halfvec) AS distance
+            FROM {POLICY_CA_RETRIEVAL_TABLE} AS c
+            WHERE c.policy_ca_doc_id = %s::uuid
             ORDER BY distance ASC LIMIT %s
         """
         rows = await execute_query(
             sql,
-            (query_vector, DEFAULT_EMBEDDING_MODEL, doc_text_id, limit),
+            (query_vector, doc_id, limit),
             access_mode='read',
         )
         if rows:
@@ -1425,13 +1412,13 @@ async def query_policy_ca_chunks_in_document(
                bm25_hits.score AS bm25_score
         FROM bm25_hits
         JOIN {POLICY_CA_CHUNK_TABLE} AS c ON c.ctid = bm25_hits.ctid
-        WHERE c.doc_text_id = %s::uuid
+        WHERE c.policy_ca_doc_id = %s::uuid
         ORDER BY bm25_score DESC, c.ordinal LIMIT %s
     """
     try:
         rows = await execute_query(
             sql,
-            (bm25_query, candidate_k, doc_text_id, limit),
+            (bm25_query, candidate_k, doc_id, limit),
             access_mode='read',
         )
         print(f'> policy_ca chunk search bm25 hits: {len(rows)}')
@@ -1452,7 +1439,7 @@ async def query_policy_ca_chunks_in_document(
                    websearch_to_tsquery('english', %s)
                ) AS fallback_rank
         FROM {POLICY_CA_CHUNK_TABLE} AS c
-        WHERE c.doc_text_id = %s::uuid
+        WHERE c.policy_ca_doc_id = %s::uuid
           AND to_tsvector('english', COALESCE(c.content, ''))
               @@ websearch_to_tsquery('english', %s)
         ORDER BY fallback_rank DESC, c.ordinal
@@ -1460,7 +1447,7 @@ async def query_policy_ca_chunks_in_document(
     """
     rows = await execute_query(
         fallback_sql,
-        (topic_or_keyword, doc_text_id, topic_or_keyword, limit),
+        (topic_or_keyword, doc_id, topic_or_keyword, limit),
         access_mode='read',
     )
     print(f'> policy_ca chunk search fallback hits: {len(rows)}')

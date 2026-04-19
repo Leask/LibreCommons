@@ -19,7 +19,7 @@ the current infrastructure:
 2. Behavior must align with current API/agent contracts
    (follow existing data source implementations).
 3. Unified identifier format is extended to:
-   - `policy_ca:doc_text_id:<uuid>`
+   - `policy_ca:doc_id:<uuid>`
    - `policy_ca:chunk_id:<uuid>`
 4. Search should not be exposed as a rigid mode switch. Follow the existing
    "parameterized wrapper" pattern and expose controllable retrieval parameters
@@ -85,7 +85,7 @@ Initial filter support (wrapped with current project conventions):
 ### 4.4 Identifier Parsing
 
 Extend `parse_identifier` in `lib/shared.py` to support:
-- `policy_ca:doc_text_id:<uuid>`
+- `policy_ca:doc_id:<uuid>`
 - `policy_ca:chunk_id:<uuid>`
 
 Externally returned IDs must follow this format so downstream meta/markdown and
@@ -96,7 +96,7 @@ in-document search can reuse the same identifier flow.
 Extend in-document chunk logic in `lib/iic_agent.py` with a `policy_ca` branch:
 - `policy_ca` does not use `ts_document_chunks`
 - Query `sage_us_ca.chunk` and `sage_us_ca.embedding` directly
-- If input is `chunk_id`, resolve to `doc_text_id` first, then search chunks
+- If input is `chunk_id`, resolve to `doc_id` first, then search chunks
   within that document
 
 ### 4.6 Meta/Markdown Dispatch
@@ -132,7 +132,7 @@ patterns:
 2. Lexical/vector/hybrid retrieval is supported through existing weight-based
    wrappers.
 3. All defined filters work; time filtering remains off by default.
-4. `doc_text_id` and `chunk_id` are both parseable and fully traceable.
+4. `doc_id` and `chunk_id` are both parseable and fully traceable.
 5. In-document chunk search works for `policy_ca`.
 6. Meta/markdown retrieval works and matches existing source output format.
 7. Related tests pass without clear behavior regression.
@@ -148,7 +148,7 @@ patterns:
 - [x] Added `lib/_policy_ca.py` with function-level retrieval migration and
   query wrapper logic.
 - [x] Extended `lib/shared.py` `parse_identifier` to support
-  `policy_ca:doc_text_id` and `policy_ca:chunk_id`.
+  `policy_ca:doc_id` and `policy_ca:chunk_id`.
 - [x] Extended `lib/iic_agent.py`:
   `query_policy_ca_tool` registration, `get_meta_by_id` /
   `get_markdown_by_id` dispatch, and policy chunk-in-document branch.
@@ -181,7 +181,7 @@ patterns:
   `query_policy_ca_documents -> get_document_meta -> get_document_markdown`,
   including meta lookup for `policy_ca:chunk_id`.
 - [x] Extended A2A data method dispatch:
-  added `query_document_chunks` and end-to-end coverage for both `doc_text_id`
+  added `query_document_chunks` and end-to-end coverage for both `doc_id`
   and `chunk_id` chunk-in-document queries.
 - [x] Added `query_document_chunks` parameter/error-path tests:
   missing `id`, missing `topic_or_keyword`, non-integer `limit`,
@@ -194,7 +194,7 @@ patterns:
   retrieval plan (bm25/vector/hybrid/degraded), per-path raw counts, and final
   merge summary.
 - [x] Aligned document existence semantics:
-  `policy_ca:doc_text_id` parse path validates existence and chunk-in-document
+  `policy_ca:doc_id` parse path validates existence and chunk-in-document
   returns `Document not found` for missing documents.
 - [x] Fixed tool registration dedup:
   `register_tool` now overwrites by function name to avoid Gemini
@@ -238,7 +238,7 @@ Key outcomes:
 - Bridge: added `lib/policy_ca.py` for BM25/vector/hybrid retrieval, filter
   assembly, meta/markdown, and in-document chunk search.
 - ID protocol: fully wired
-  `policy_ca:doc_text_id:<uuid>` and `policy_ca:chunk_id:<uuid>`.
+  `policy_ca:doc_id:<uuid>` and `policy_ca:chunk_id:<uuid>`.
 - Dispatch flow: `api/agent.py` now handles query/meta/markdown/chunks for
   `policy_ca` and registers `query_policy_ca_tool`.
 - External interfaces: `api/service.py` now exposes `/api/query/policy-ca` and MCP
@@ -264,7 +264,7 @@ Before running tests, verify:
 - No-mock policy is enforced:
   do not use `patch/Mock/AsyncMock`; run against real services
 - policy_ca tests are DB-sampled via `tests/api/policy_ca_data.py` using real
-  `doc_text_id/chunk_id`
+  `doc_id/chunk_id`
 
 ### 10.2 Recommended Test Order (Repeatable)
 
@@ -337,7 +337,7 @@ pytest -q \
 
 - Retrieval paths: BM25 / vector / hybrid (including weighted)
 - Filters: single and combined filters, plus filters-only (empty query)
-- ID flow: `doc_text_id` / `chunk_id` parse, meta, markdown
+- ID flow: `doc_id` / `chunk_id` parse, meta, markdown
 - Chunk-in-document: both entry IDs, vector path, fallback, not found
 - A2A data:
   `query_policy_ca_documents`, `get_document_meta`,

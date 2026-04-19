@@ -29,13 +29,17 @@ print(f'DEBUG: TEI_API set to {ai_shared.TEI_API}')
 
 from lib.ai import text_encode
 from lib.db import execute_query
+from lib.schema import table_name
+
+
+ARXIV_TABLE = table_name('data_arxiv')
 
 
 async def main():
     print("Fetching top 10 arXiv papers...")
-    sql = """
+    sql = f"""
         SELECT id, abstract, COALESCE(introduction, '') AS introduction, vector
-        FROM arxiv
+        FROM {ARXIV_TABLE}
         ORDER BY id ASC
         LIMIT 10
     """
@@ -65,10 +69,10 @@ async def main():
             continue
 
         stored_vector_val = row.get('vector')
-        print("  Reading stored vector from arxiv.vector...")
+        print(f"  Reading stored vector from {ARXIV_TABLE}.vector...")
 
         if stored_vector_val is None:
-            print("  ERROR: No stored vector found in arxiv.vector.")
+            print(f"  ERROR: No stored vector found in {ARXIV_TABLE}.vector.")
             continue
         print(f"  Stored Vector Type: {type(stored_vector_val)}")
 

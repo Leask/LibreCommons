@@ -8,9 +8,11 @@ from lib.ai import text_encode
 from lib.db import execute_query
 from lib.document import chunk
 from lib.retrieval import generate_markdown_preview, parse_identifier
+from lib.schema import table_name
 
 
 logger = logging.getLogger(__name__)
+DOCUMENT_CHUNKS_TABLE = table_name('sys_chunks')
 
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
 MARKDOWN_EXPAND_ERROR = (
@@ -48,17 +50,15 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         ONLY use this tool when you need to analyze the Markdown content.
 
     Args:
-        identifier: The unified document identifier in this format:
-            `[SOURCE]:[ID_TYPE]:[ID]`.
+        identifier: The unified document identifier.
 
     Example:
-        - ID for arXiv paper: `arxiv:id:2501.01234`
-        - ID for PubMed article:
-          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy document:
-          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy chunk:
-          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - arXiv paper: `arxiv:2501.01234`
+        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
+        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
+        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - California policy document:
+          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content for the target document.
@@ -79,17 +79,15 @@ async def fetch_markdown_by_id_for_view(identifier: str):
         function returns None.
 
     Args:
-        identifier: The unified document identifier in this format:
-            `[SOURCE]:[ID_TYPE]:[ID]`.
+        identifier: The unified document identifier.
 
     Example:
-        - ID for arXiv paper: `arxiv:id:2501.01234`
-        - ID for PubMed article:
-          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy document:
-          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy chunk:
-          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - arXiv paper: `arxiv:2501.01234`
+        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
+        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
+        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - California policy document:
+          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content placeholder for the target document.
@@ -146,17 +144,15 @@ async def get_meta_by_id(identifier: str) -> dict:
     """Fetch document meta for a given supported source document.
 
     Args:
-        identifier: The unified document identifier in this format:
-            `[SOURCE]:[ID_TYPE]:[ID]`.
+        identifier: The unified document identifier.
 
     Example:
-        - ID for arXiv paper: `arxiv:id:2501.01234`
-        - ID for PubMed article:
-          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy document:
-          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - ID for policy chunk:
-          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - arXiv paper: `arxiv:2501.01234`
+        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
+        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
+        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - California policy document:
+          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The structured metadata for the target document.
@@ -245,12 +241,15 @@ async def get_chunks_ready(
     """
     if random.random() < 0.01 and not dry_run:
         await execute_query(
-            "DELETE FROM ts_document_chunks "
+            f"DELETE FROM {DOCUMENT_CHUNKS_TABLE} "
             "WHERE updated_at < NOW() - INTERVAL '5 years'"
         )
 
     parse_identifier(document_id)
-    sql_check = 'SELECT 1 FROM ts_document_chunks WHERE document_id = %s LIMIT 1'
+    sql_check = (
+        f'SELECT 1 FROM {DOCUMENT_CHUNKS_TABLE} '
+        'WHERE document_id = %s LIMIT 1'
+    )
     rows = await execute_query(sql_check, (document_id,))
     if rows and not dry_run:
         return True
@@ -287,7 +286,7 @@ async def get_chunks_ready(
         values_list.extend([document_id, index, content, vector])
 
     sql_insert = f"""
-        INSERT INTO ts_document_chunks (
+        INSERT INTO {DOCUMENT_CHUNKS_TABLE} (
             document_id,
             chunk_id,
             content,
@@ -332,20 +331,17 @@ async def query_chunks_in_document(
         chunks from that document.
 
     Args:
-        document_id: The unified document identifier in this format:
-            `[SOURCE]:[ID_TYPE]:[ID]`.
+        document_id: The unified document identifier.
         topic_or_keyword: The topic description or keyword to search for.
         limit: Max number of chunks to return.
 
     Example:
-        - document_id for arXiv paper:
-          `arxiv:id:2501.01234`
-        - document_id for PubMed article:
-          `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - document_id for policy document:
-          `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-        - document_id for policy chunk:
-          `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - arXiv paper: `arxiv:2501.01234`
+        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
+        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
+        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - California policy document:
+          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         List of chunk contents.
@@ -366,9 +362,9 @@ async def query_chunks_in_document(
     if not query_vectors:
         raise Exception('Error querying document.')
     query_vector = query_vectors[0]
-    sql = """
+    sql = f"""
         SELECT content, (vector <-> %s::vector) AS distance
-        FROM ts_document_chunks
+        FROM {DOCUMENT_CHUNKS_TABLE}
         WHERE document_id = %s
         ORDER BY distance ASC
         LIMIT %s

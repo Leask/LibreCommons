@@ -21,6 +21,7 @@ from a2a.server.agent_execution import RequestContext
 
 from lib.db import execute_query
 from lib.gcs import get_public_blob_path_and_url
+from lib.schema import table_name
 from lib.utilitas import fetch_async, url_exists
 
 CACHE_VERSION = "1.0.9"
@@ -35,6 +36,7 @@ RERANK_FACTOR = 1.3
 SCORING_YEAR_RANGE = 5
 
 logger = logging.getLogger(__name__)
+QUERY_CACHE_TABLE = table_name('sys_cache')
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -47,11 +49,10 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
 IdentifierType = Literal[
     'id',
-    'hash',
     'pmid',
     'pmcid',
     'doi',
-    'doc_text_id',
+    'doc_id',
     'chunk_id',
 ]
 
@@ -115,13 +116,13 @@ async def perform_bm25_search(
 
 
 def template_upsert_query_cache(query: any, result: any) -> tuple:
-    sql = f"""INSERT INTO sc_query_cache (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
+    sql = f"""INSERT INTO {QUERY_CACHE_TABLE} (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
         ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
     return sql, (pack_query_key(query), json.dumps(result))
 
 
 def template_get_query_cache(query: any) -> tuple:
-    sql = f"""SELECT result FROM sc_query_cache WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
+    sql = f"""SELECT result FROM {QUERY_CACHE_TABLE} WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
     return sql, (pack_query_key(query),)
 
 
@@ -164,6 +165,37 @@ def _normalize_arxiv_id(id_value: str) -> str:
     return arxiv_id
 
 
+def _normalize_arxiv_doi(id_value: str) -> str:
+    doi = str(id_value).strip()
+    doi = re.sub(r'^https?://(?:dx\.)?doi\.org/', '', doi, flags=re.I)
+    doi = re.sub(r'^doi:\s*', '', doi, flags=re.I)
+    if not re.match(r'^10\.\S+/\S+$', doi):
+        raise ValueError(f'Invalid arXiv DOI: {id_value}')
+    return doi
+
+
+def _normalize_pubmed_pmcid(id_value: str) -> str:
+    pmcid = str(id_value).strip()
+    if pmcid.upper().startswith('PMC'):
+        pmcid = pmcid[3:]
+    pmcid = pmcid.split('.', 1)[0].strip()
+    if not pmcid or not pmcid.isdigit():
+        raise ValueError(f'Invalid PubMed PMCID: {id_value}')
+    return pmcid
+
+
+def _normalize_pubmed_pmid(id_value: str) -> str:
+    pmid = str(id_value).strip()
+    if pmid.upper().startswith('PMID:'):
+        pmid = pmid[5:]
+    elif pmid.upper().startswith('PMID'):
+        pmid = pmid[4:]
+    pmid = pmid.strip()
+    if not pmid or not pmid.isdigit():
+        raise ValueError(f'Invalid PubMed PMID: {id_value}')
+    return pmid
+
+
 def normalize_identifier(
         source: IdentifierSource,
         id_type: IdentifierType,
@@ -171,41 +203,67 @@ def normalize_identifier(
 ) -> Union[str, int]:
     if source == 'arxiv' and id_type == 'id':
         return _normalize_arxiv_id(id_value)
+    if source == 'arxiv' and id_type == 'doi':
+        return _normalize_arxiv_doi(id_value)
     if source == 'pubmed' and id_type == 'id':
-        return int(id_value)
-    if id_type in ('pmid', 'pmcid', 'doi'):
+        return _normalize_pubmed_pmcid(id_value)
+    if source == 'pubmed' and id_type == 'pmcid':
+        return _normalize_pubmed_pmcid(id_value)
+    if source == 'pubmed' and id_type == 'pmid':
+        return _normalize_pubmed_pmid(id_value)
+    if source == 'pubmed' and id_type == 'doi':
         return str(id_value).strip()
-    if source == 'policy_ca' and id_type in ('doc_text_id', 'chunk_id'):
+    if source == 'policy_ca' and id_type == 'doc_id':
         return str(UUID(str(id_value)))
-    if id_type == 'hash' and source == 'pubmed':
-        return UUID(str(id_value))
     raise ValueError(f"Unsupported id_type: {id_type}")
 
 
 def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType, str]:
     if not identifier:
         raise ValueError('Identifier must be non-empty')
+
     parts = identifier.split(':', 2)
-    if len(parts) != 3:
-        raise ValueError('Identifier must follow source:id_type:value format')
-    source, id_type, value = parts
-    source = source.lower()
-    id_type = id_type.lower()
-    value = value.strip()
-    if not value:
-        raise ValueError('Identifier value must be non-empty')
+    source = parts[0].lower()
+
     if source == 'arxiv':
-        valid_types = ['id']
+        if len(parts) == 2:
+            id_type = 'id'
+            value = parts[1].strip()
+        elif len(parts) == 3 and parts[1].lower() == 'doi':
+            id_type = 'doi'
+            value = parts[2].strip()
+        else:
+            raise ValueError(
+                'arXiv identifiers must be arxiv:<id> or arxiv:doi:<doi>'
+            )
     elif source == 'pubmed':
-        valid_types = ['id', 'pmid', 'pmcid', 'hash', 'doi']
-    elif source == 'policy_ca':
-        valid_types = ['doc_text_id', 'chunk_id']
+        if len(parts) != 2:
+            raise ValueError(
+                'PubMed identifiers must be pubmed:PMC<pmcid> or '
+                'pubmed:PMID<pmid>'
+            )
+        value = parts[1].strip()
+        upper_value = value.upper()
+        if upper_value.startswith('PMC'):
+            id_type = 'pmcid'
+        elif upper_value.startswith('PMID'):
+            id_type = 'pmid'
+        else:
+            raise ValueError(
+                'PubMed identifiers must use a PMC or PMID prefix'
+            )
+    elif source == 'policy':
+        if len(parts) != 3 or parts[1].lower() != 'us-ca':
+            raise ValueError(
+                'Policy identifiers must be policy:us-ca:<document_id>'
+            )
+        source = 'policy_ca'
+        id_type = 'doc_id'
+        value = parts[2].strip()
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
-    if id_type not in valid_types:
-        raise ValueError(
-            f'Unsupported identifier type {id_type!r} for source {source!r}'
-        )
+    if not value:
+        raise ValueError('Identifier value must be non-empty')
     return source, id_type, normalize_identifier(source, id_type, value)
 
 

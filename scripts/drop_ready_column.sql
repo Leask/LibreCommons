@@ -1,3 +1,3 @@
 
--- Drop 'ready' column from pubmed.ts_pubmed_articles
-ALTER TABLE pubmed.ts_pubmed_articles DROP COLUMN IF EXISTS ready;
+-- Drop 'ready' column from commons.data_pubmed
+ALTER TABLE commons.data_pubmed DROP COLUMN IF EXISTS ready;

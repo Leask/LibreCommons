@@ -8,11 +8,14 @@ from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
 from lib.db import get_pool
+from lib.schema import table_name
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '100'))
 DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0'))
 DEFAULT_A2A_MESSAGE_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '100'))
 DEFAULT_A2A_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0'))
+USER_USAGE_TABLE = table_name('user_usage')
+USER_USAGE_LIMITS_TABLE = table_name('user_usage_limits')
 
 
 @dataclass(frozen=True)
@@ -79,9 +82,9 @@ def _current_period_start(now: Optional[datetime] = None) -> date:
 
 async def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
     await cur.execute(
-        """
+        f"""
         SELECT search_request_limit, search_token_limit, a2a_message_limit, a2a_token_limit
-        FROM user_usage_limits
+        FROM {USER_USAGE_LIMITS_TABLE}
         WHERE user_sub = %s
         """,
         (user_sub,),
@@ -105,9 +108,9 @@ def _coerce_limit(value: int) -> Optional[int]:
 
 async def _fetch_usage(cur, user_sub: str, period_start: date) -> UsageTotals:
     await cur.execute(
-        """
+        f"""
         SELECT search_requests, search_tokens, a2a_messages, a2a_tokens
-        FROM user_usage
+        FROM {USER_USAGE_TABLE}
         WHERE user_sub = %s AND period_start = %s
         """,
         (user_sub, period_start),
@@ -145,8 +148,8 @@ async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageT
             async with conn.transaction():
                 plan = await _get_usage_plan(cur, user_sub)
                 await cur.execute(
-                    """
-                    INSERT INTO user_usage (
+                    f"""
+                    INSERT INTO {USER_USAGE_TABLE} AS usage (
                         user_sub,
                         period_start,
                         search_requests,
@@ -157,10 +160,10 @@ async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageT
                     VALUES (%s, %s, %s, %s, %s, %s)
                     ON CONFLICT (user_sub, period_start) DO UPDATE
                     SET
-                        search_requests = user_usage.search_requests + EXCLUDED.search_requests,
-                        search_tokens = user_usage.search_tokens + EXCLUDED.search_tokens,
-                        a2a_messages = user_usage.a2a_messages + EXCLUDED.a2a_messages,
-                        a2a_tokens = user_usage.a2a_tokens + EXCLUDED.a2a_tokens
+                        search_requests = usage.search_requests + EXCLUDED.search_requests,
+                        search_tokens = usage.search_tokens + EXCLUDED.search_tokens,
+                        a2a_messages = usage.a2a_messages + EXCLUDED.a2a_messages,
+                        a2a_tokens = usage.a2a_tokens + EXCLUDED.a2a_tokens
                     RETURNING search_requests, search_tokens, a2a_messages, a2a_tokens
                     """,
                     (

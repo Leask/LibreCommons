@@ -16,8 +16,8 @@ from tests.api.utils import (
 
 ARXIV_ID = "2411.01830"
 PUBMED_PMCID = "10554290"
-ARXIV_IDENTIFIER = f"arxiv:id:{ARXIV_ID}"
-PUBMED_PMC_IDENTIFIER = f"pubmed:pmcid:{PUBMED_PMCID}"
+ARXIV_IDENTIFIER = f"arxiv:{ARXIV_ID}"
+PUBMED_PMC_IDENTIFIER = f"pubmed:PMC{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
 
@@ -97,11 +97,11 @@ def test_sitemap_arxiv_urls(api_server):
     assert response.status_code == 200, response.text
     text_lower = response.text.lower()
     assert "<urlset" in text_lower
-    assert f"/documents/arxiv:id:{ARXIV_ID}".lower() in text_lower
+    assert f"/documents/arxiv:{ARXIV_ID}".lower() in text_lower
 
 
 def test_sitemap_pubmed_urls(api_server):
-    # Get numeric ID and UUID hash from meta
+    # Get PMCID from meta.
     meta_resp = request(api_server, "get", meta_path(PUBMED_PMC_IDENTIFIER))
     assert meta_resp.status_code == 200, meta_resp.text
     article_meta = meta_resp.json().get("paper", {})
@@ -110,10 +110,9 @@ def test_sitemap_pubmed_urls(api_server):
     if not article_meta:
         pytest.skip("Could not retrieve article metadata.")
 
-    article_uuid = article_meta.get("extended", {}).get("hash")
     article_numeric_id = str(article_meta.get("extended", {}).get("_id") or "")
 
-    # We need a numeric ID to build the sitemap prefix.
+    # We need the numeric PMCID to build the sitemap prefix.
     if not (article_numeric_id and article_numeric_id.isdigit()):
         pytest.skip("Article lacks a numeric ID; cannot fetch sitemap entry.")
 
@@ -127,9 +126,10 @@ def test_sitemap_pubmed_urls(api_server):
     text_lower = response.text.lower()
     assert "<urlset" in text_lower
 
-    # Only check for the UUID in the response if it exists on the article.
-    if article_uuid:
-        assert f"/documents/pubmed:hash:{article_uuid}".lower() in text_lower
+    assert (
+        f"/documents/pubmed:PMC{article_numeric_id}".lower()
+        in text_lower
+    )
 
     index_response = request(
         api_server,
@@ -140,10 +140,10 @@ def test_sitemap_pubmed_urls(api_server):
     assert index_response.status_code == 200, index_response.text
     index_text = index_response.text
     if "<urlset" in index_text:
-        # Only check for the UUID in the response if it exists on the article.
-        if article_uuid:
-            assert f"/documents/pubmed:hash:{article_uuid}".lower(
-            ) in index_text.lower()
+        assert (
+            f"/documents/pubmed:PMC{article_numeric_id}".lower()
+            in index_text.lower()
+        )
     else:
         assert "<sitemapindex" in index_text
         assert f"/sitemaps/pubmed/urls.xml?prefix={article_numeric_id}" in index_text

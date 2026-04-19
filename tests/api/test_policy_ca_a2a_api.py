@@ -112,7 +112,7 @@ def test_policy_ca_a2a_data_query_meta_markdown(api_server, policy_sample):
     )
     meta_payload = _extract_a2a_data_json(meta_response)
     metadata = meta_payload.get('metadata') or {}
-    assert metadata.get('id', '').startswith('policy_ca:')
+    assert metadata.get('id', '').startswith('policy:')
 
     markdown_response = _post_a2a_data(
         api_server,
@@ -124,21 +124,21 @@ def test_policy_ca_a2a_data_query_meta_markdown(api_server, policy_sample):
     assert isinstance(markdown, str) and markdown.strip()
 
 
-def test_policy_ca_a2a_data_meta_by_chunk_id(api_server, policy_sample):
+def test_policy_ca_a2a_data_meta_by_doc_id(api_server, policy_sample):
     response = _post_a2a_data(
         api_server,
         'get_document_meta',
-        {'id': f"policy_ca:chunk_id:{policy_sample['chunk_id']}"},
+        {'id': f"policy:us-ca:{policy_sample['doc_id']}"},
     )
     payload = _extract_a2a_data_json(response)
     metadata = payload.get('metadata') or {}
-    assert metadata.get('id', '').startswith('policy_ca:doc_text_id:')
+    assert metadata.get('id', '').startswith('policy:us-ca:')
     extended = metadata.get('extended') or {}
-    assert extended.get('chunk_id') == policy_sample['chunk_id']
+    assert extended.get('doc_id') == policy_sample['doc_id']
 
 
 def test_policy_ca_a2a_data_query_document_chunks(api_server, policy_sample):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     response_by_doc = _post_a2a_data(
         api_server,
         'query_document_chunks',
@@ -154,23 +154,6 @@ def test_policy_ca_a2a_data_query_document_chunks(api_server, policy_sample):
     assert chunks_by_doc
     for item in chunks_by_doc:
         assert isinstance(item, str)
-
-    response_by_chunk = _post_a2a_data(
-        api_server,
-        'query_document_chunks',
-        {
-            'id': f"policy_ca:chunk_id:{policy_sample['chunk_id']}",
-            'topic_or_keyword': build_topic_from_content(policy_sample['content']),
-            'limit': 2,
-        },
-    )
-    payload_by_chunk = _extract_a2a_data_json(response_by_chunk)
-    chunks_by_chunk = payload_by_chunk.get('chunks')
-    assert isinstance(chunks_by_chunk, list)
-    assert chunks_by_chunk
-    for item in chunks_by_chunk:
-        assert isinstance(item, str)
-
 
 def test_policy_ca_a2a_data_query_document_chunks_missing_id(api_server):
     response = _post_a2a_data(
@@ -188,7 +171,7 @@ def test_policy_ca_a2a_data_query_document_chunks_missing_id(api_server):
 def test_policy_ca_a2a_data_query_document_chunks_missing_topic(
     api_server, policy_sample
 ):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     response = _post_a2a_data(
         api_server,
         'query_document_chunks',
@@ -204,7 +187,7 @@ def test_policy_ca_a2a_data_query_document_chunks_missing_topic(
 def test_policy_ca_a2a_data_query_document_chunks_invalid_limit(
     api_server, policy_sample
 ):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     response = _post_a2a_data(
         api_server,
         'query_document_chunks',
@@ -221,7 +204,7 @@ def test_policy_ca_a2a_data_query_document_chunks_invalid_limit(
 def test_policy_ca_a2a_data_query_document_chunks_non_positive_limit(
     api_server, policy_sample
 ):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     response = _post_a2a_data(
         api_server,
         'query_document_chunks',
@@ -240,7 +223,7 @@ def test_policy_ca_a2a_data_query_document_chunks_not_found(api_server):
         api_server,
         'query_document_chunks',
         {
-            'id': 'policy_ca:doc_text_id:00000000-0000-0000-0000-000000000000',
+            'id': 'policy:us-ca:00000000-0000-0000-0000-000000000000',
             'topic_or_keyword': 'stormwater management',
             'limit': 2,
         },

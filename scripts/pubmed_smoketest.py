@@ -495,7 +495,10 @@ async def smoketest(
     # Sanity-check article metadata retrieval for the first result
     sample_id = str(results[0]["id"])
     try:
-        article_detail = await get_article_info_by_id(sample_id, id_type="article_id")
+        article_detail = await get_article_info_by_id(
+            sample_id,
+            id_type="pmcid",
+        )
     except Exception as exc:
         print(f"❌ Article detail lookup failed for id={sample_id}: {exc}")
         raise SystemExit(1) from exc

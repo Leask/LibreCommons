@@ -1,5 +1,6 @@
 import logging
 
+from lib.schema import table_name
 from lib.stage import (
     DOCUMENT_STAGE_EMBEDDED,
     DOCUMENT_STAGE_FETCHED,
@@ -8,10 +9,12 @@ from lib.stage import (
 
 
 logger = logging.getLogger(__name__)
+ARXIV_TABLE = table_name('data_arxiv')
+PUBMED_TABLE = table_name('data_pubmed')
 
 _STAGE_TARGETS = {
-    'arxiv': ('arxiv', 'id'),
-    'pubmed': ('pubmed.ts_pubmed_articles', 'article_id'),
+    'arxiv': (ARXIV_TABLE, 'id'),
+    'pubmed': (PUBMED_TABLE, 'pmcid'),
 }
 
 
@@ -114,8 +117,14 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     # 0. Validate identifier
     source, id_type, doc_pk = parse_identifier(document_id)
-    if id_type != 'id':
-        raise ValueError(f"Invalid identifier type for preprocessing: {id_type} (expected 'id')")
+    valid_id_type = (
+        (source == 'arxiv' and id_type == 'id')
+        or (source == 'pubmed' and id_type == 'pmcid')
+    )
+    if not valid_id_type:
+        raise ValueError(
+            f"Invalid identifier type for preprocessing: {id_type}"
+        )
 
     # 1. Fetch paper info (Abstract) check
     # If we can't get paper info, we should probably fail early as requested
@@ -136,11 +145,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     sections = extract_key_sections(markdown)
     abstract_new = sections.get('abstract') or ""
     introduction = sections.get('introduction') or ""
-    methods = sections.get('methods') or ""
-    results = sections.get('results') or ""
-    discussion = sections.get('discussion') or ""
-    conclusion = sections.get('conclusion') or ""
-    print(f"Extracted sections for {document_id}: intro={len(introduction)}, methods={len(methods)}, results={len(results)}, discussion={len(discussion)}, conc={len(conclusion)}")
+    print(
+        f"Extracted sections for {document_id}: "
+        f"intro={len(introduction)}"
+    )
     # print(f"DEBUG: paper_info abstract: {bool(paper_info.get('abstract'))}, length: {len(paper_info.get('abstract', '') or '')}")
     # print(f"DEBUG: extracted abstract section: {bool(sections.get('abstract'))}, length: {len(sections.get('abstract') or '')}")
     paper_vector = None
@@ -157,8 +165,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     ) if vector_parts else ''
 
     if source == 'arxiv':
-        sql_upsert_intro = """
-            UPDATE arxiv
+        sql_upsert_intro = f"""
+            UPDATE {ARXIV_TABLE}
             SET introduction = COALESCE(NULLIF(%s, ''), introduction)
             WHERE id = %s
         """
@@ -184,8 +192,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 )
 
         if paper_vector:
-            sql_upsert_vector = """
-                UPDATE arxiv
+            sql_upsert_vector = f"""
+                UPDATE {ARXIV_TABLE}
                 SET vector = %s
                 WHERE id = %s
             """
@@ -215,82 +223,20 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             )
 
     elif source == 'pubmed':
-        # PubMed processing
-        # 5. Body Sections Text (ts_pubmed_article_body_sections)
-        # Schema: section_id (auto), article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin, created_at
-        sections_data = [
-            ('introduction', introduction),
-            ('methods', methods),
-            ('results', results),
-            ('discussion', discussion),
-            ('conclusion', conclusion)
-        ]
-
-        valid_sections = [(name, content) for name, content in sections_data if content]
-
-        if valid_sections:
-            # First, delete existing sections to avoid duplicates/stale data (assuming full refresh)
-            sql_delete_sections = "DELETE FROM pubmed.ts_pubmed_article_body_sections WHERE article_id = %s"
-
-            # Prepare Insert Values
-            insert_values = []
-            for idx, (name, content) in enumerate(valid_sections, start=1):
-                # Mapping:
-                # sec_class = name
-                # sec_type = name
-                # sec_id = str(idx) # Using string as per schema character varying
-                # title = name.capitalize()
-                # text = content
-                # depth = 0
-                # order_no = idx
-                # path = '0'
-                # origin = content
-                insert_values.append((
-                    doc_pk,
-                    name,
-                    name,
-                    str(idx),
-                    name.capitalize(),
-                    content,
-                    0,
-                    idx,
-                    '0',
-                    'none'
-                ))
-
-            sql_insert_sections = """
-                INSERT INTO pubmed.ts_pubmed_article_body_sections
-                (article_id, sec_class, sec_type, sec_id, title, text, depth, order_no, path, origin)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        if introduction:
+            sql_intro = f"""
+                UPDATE {PUBMED_TABLE}
+                SET introduction = COALESCE(NULLIF(%s, ''), introduction)
+                WHERE pmcid = %s
             """
-
             if dry_run:
-                print(f"  SQL Delete Sections: {sql_delete_sections.strip()} params={(doc_pk,)}")
-                print(f"  SQL Insert Sections: {sql_insert_sections.strip()} count={len(insert_values)}")
-                # Print first one as sample
-                if insert_values:
-                    for v in insert_values:
-                        print(f"  Insert Params: {v}")
+                print(
+                    f"  SQL Main Introduction: {sql_intro.strip()} "
+                    f"len={len(introduction)}"
+                )
             else:
-                await execute(sql_delete_sections, (doc_pk,))
-                # Batch insert
-                # The shared DB execute helper supports batch=True when values
-                # is a list of tuples.
-                await execute(sql_insert_sections, insert_values, batch=True)
-                print(f"Inserted {len(insert_values)} body sections for {document_id}")
-
-            # [NEW] ts_pubmed_article_introductions
-            if introduction:
-                sql_intro = """
-                INSERT INTO pubmed.ts_pubmed_article_introductions (article_id, introduction_text)
-                VALUES (%s, %s)
-                ON CONFLICT (article_id) DO UPDATE SET introduction_text = EXCLUDED.introduction_text
-                """
-                if dry_run:
-                    print(f"  SQL Insert Introduction: {sql_intro.strip()} len={len(introduction)}")
-                else:
-                    await execute(sql_intro, (doc_pk, introduction))
-                    print(f"Upserted introduction for {document_id}")
+                await execute(sql_intro, (introduction, doc_pk))
+                print(f"Upserted main introduction for {document_id}")
 
         await _mark_document_parsed(source, doc_pk, execute, dry_run=dry_run)
 
@@ -305,10 +251,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 )
 
         if paper_vector:
-            sql_upsert_main_vector = """
-                UPDATE pubmed.ts_pubmed_articles
+            sql_upsert_main_vector = f"""
+                UPDATE {PUBMED_TABLE}
                 SET vector = %s
-                WHERE article_id = %s
+                WHERE pmcid = %s
             """
 
             if dry_run:

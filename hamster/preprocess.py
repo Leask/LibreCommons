@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from lib.db import execute, query
+from lib.schema import table_name
 from lib.stage import (
     DOCUMENT_STAGE_EMBEDDED,
     DOCUMENT_STAGE_FAILED,
@@ -20,21 +21,21 @@ class DatasetConfig:
     name: str
     table_name: str
     pk_field: str
-    id_prefix: str
+    id_template: str
 
 
 DATASETS = [
     DatasetConfig(
         name='arxiv',
-        table_name='arxiv',
+        table_name=table_name('data_arxiv'),
         pk_field='id',
-        id_prefix='arxiv:id',
+        id_template='arxiv:{id}',
     ),
     DatasetConfig(
         name='pubmed',
-        table_name='pubmed.ts_pubmed_articles',
-        pk_field='article_id',
-        id_prefix='pubmed:id',
+        table_name=table_name('data_pubmed'),
+        pk_field='pmcid',
+        id_template='pubmed:PMC{id}',
     ),
 ]
 
@@ -95,7 +96,7 @@ class PreprocessWorker:
         )
 
     async def process_item(self, pk_val: Any) -> None:
-        document_id = f'{self.config.id_prefix}:{pk_val}'
+        document_id = self.config.id_template.format(id=pk_val)
         processor = self.process_document or self.default_process_document
         await processor(document_id)
 

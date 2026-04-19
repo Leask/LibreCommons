@@ -1,7 +1,9 @@
 -- Usage tracking tables for per-user quotas.
 -- Run against the same PostgreSQL database as the API server.
 
-CREATE TABLE IF NOT EXISTS user_usage (
+CREATE SCHEMA IF NOT EXISTS commons;
+
+CREATE TABLE IF NOT EXISTS commons.user_usage (
     user_sub text NOT NULL,
     period_start date NOT NULL,
     search_requests integer NOT NULL DEFAULT 0,
@@ -16,9 +18,10 @@ CREATE TABLE IF NOT EXISTS user_usage (
     CONSTRAINT user_usage_a2a_tokens_nonnegative CHECK (a2a_tokens >= 0)
 );
 
-CREATE INDEX IF NOT EXISTS idx_user_usage_period_start ON user_usage (period_start);
+CREATE INDEX IF NOT EXISTS user_usage__period_start__idx
+ON commons.user_usage (period_start);
 
-CREATE TABLE IF NOT EXISTS user_usage_limits (
+CREATE TABLE IF NOT EXISTS commons.user_usage_limits (
     user_sub text PRIMARY KEY,
     plan_code text NOT NULL DEFAULT 'free',
     search_request_limit integer,
@@ -32,7 +35,7 @@ CREATE TABLE IF NOT EXISTS user_usage_limits (
     CONSTRAINT user_usage_limits_a2a_token_limit_positive CHECK (a2a_token_limit IS NULL OR a2a_token_limit >= 0)
 );
 
-CREATE OR REPLACE FUNCTION touch_user_usage_updated_at()
+CREATE OR REPLACE FUNCTION commons.touch_user_usage_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at := now();
@@ -40,14 +43,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trig_touch_user_usage ON user_usage;
+DROP TRIGGER IF EXISTS trig_touch_user_usage ON commons.user_usage;
 CREATE TRIGGER trig_touch_user_usage
-BEFORE UPDATE ON user_usage
+BEFORE UPDATE ON commons.user_usage
 FOR EACH ROW
-EXECUTE FUNCTION touch_user_usage_updated_at();
+EXECUTE FUNCTION commons.touch_user_usage_updated_at();
 
-DROP TRIGGER IF EXISTS trig_touch_user_usage_limits ON user_usage_limits;
+DROP TRIGGER IF EXISTS trig_touch_user_usage_limits ON commons.user_usage_limits;
 CREATE TRIGGER trig_touch_user_usage_limits
-BEFORE UPDATE ON user_usage_limits
+BEFORE UPDATE ON commons.user_usage_limits
 FOR EACH ROW
-EXECUTE FUNCTION touch_user_usage_updated_at();
+EXECUTE FUNCTION commons.touch_user_usage_updated_at();

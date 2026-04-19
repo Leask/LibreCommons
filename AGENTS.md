@@ -55,8 +55,7 @@ IDs are first-class integration boundaries. Use source-prefixed unified IDs,
 for example:
 - `arxiv:...`
 - `pubmed:...`
-- `policy_ca:doc_text_id:<uuid>`
-- `policy_ca:chunk_id:<uuid>`
+- `policy:us-ca:<uuid>`
 
 Update shared identifier parsing and downstream dispatch whenever adding a new
 identifier type.

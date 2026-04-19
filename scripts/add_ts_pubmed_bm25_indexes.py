@@ -8,49 +8,60 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import lib.db as db
+from lib.schema import SCHEMA, index_name, table_name
 
+
+PUBMED_TABLE = table_name('data_pubmed')
 
 INDEX_STATEMENTS = [
     (
-        'ts_pubmed_articles_title_bm25_idx',
+        'data_pubmed__title__bm25_idx',
         [
-            'DROP INDEX IF EXISTS pubmed.ts_pubmed_articles_title_bm25_idx',
+            'DROP INDEX CONCURRENTLY IF EXISTS '
+            f"{index_name('data_pubmed__title__bm25_idx')}",
             (
-                'CREATE INDEX ts_pubmed_articles_title_bm25_idx '
-                'ON pubmed.ts_pubmed_articles '
-                'USING psql_bm25s '
-                '((psql_bm25s_tokenize_text('
-                "COALESCE(title, ''), true, NULL, false, true"
-                "))) WHERE btrim(COALESCE(title, '')) <> ''"
+                'CREATE INDEX CONCURRENTLY data_pubmed__title__bm25_idx '
+                f'ON {PUBMED_TABLE} '
+                'USING psql_bm25s (title) '
+                "WITH (consistency = 'eventual', "
+                'text_lowercase = true, '
+                'text_stem_english = false, '
+                'text_fold_diacritics = true) '
+                "WHERE btrim(COALESCE(title, '')) <> ''"
             ),
         ],
     ),
     (
-        'ts_pubmed_article_abstracts_bm25_idx',
+        'data_pubmed__abstract__bm25_idx',
         [
-            'DROP INDEX IF EXISTS pubmed.ts_pubmed_article_abstracts_bm25_idx',
+            'DROP INDEX CONCURRENTLY IF EXISTS '
+            f"{index_name('data_pubmed__abstract__bm25_idx')}",
             (
-                'CREATE INDEX ts_pubmed_article_abstracts_bm25_idx '
-                'ON pubmed.ts_pubmed_article_abstracts '
-                'USING psql_bm25s '
-                '((psql_bm25s_tokenize_text('
-                "COALESCE(abstract_text, ''), true, NULL, false, true"
-                "))) WHERE btrim(COALESCE(abstract_text, '')) <> ''"
+                'CREATE INDEX CONCURRENTLY data_pubmed__abstract__bm25_idx '
+                f'ON {PUBMED_TABLE} '
+                'USING psql_bm25s (abstract) '
+                "WITH (consistency = 'eventual', "
+                'text_lowercase = true, '
+                'text_stem_english = false, '
+                'text_fold_diacritics = true) '
+                "WHERE btrim(COALESCE(abstract, '')) <> ''"
             ),
         ],
     ),
     (
-        'ts_pubmed_article_introductions_bm25_idx',
+        'data_pubmed__introduction__bm25_idx',
         [
-            'DROP INDEX IF EXISTS '
-            'pubmed.ts_pubmed_article_introductions_bm25_idx',
+            'DROP INDEX CONCURRENTLY IF EXISTS '
+            f"{index_name('data_pubmed__introduction__bm25_idx')}",
             (
-                'CREATE INDEX ts_pubmed_article_introductions_bm25_idx '
-                'ON pubmed.ts_pubmed_article_introductions '
-                'USING psql_bm25s '
-                '((psql_bm25s_tokenize_text('
-                "COALESCE(introduction_text, ''), true, NULL, false, true"
-                "))) WHERE btrim(COALESCE(introduction_text, '')) <> ''"
+                'CREATE INDEX CONCURRENTLY data_pubmed__introduction__bm25_idx '
+                f'ON {PUBMED_TABLE} '
+                'USING psql_bm25s (introduction) '
+                "WITH (consistency = 'eventual', "
+                'text_lowercase = true, '
+                'text_stem_english = false, '
+                'text_fold_diacritics = true) '
+                "WHERE btrim(COALESCE(introduction, '')) <> ''"
             ),
         ],
     ),
@@ -61,11 +72,11 @@ async def _check_index(index_name: str) -> bool:
     sql = '''
         SELECT 1
         FROM pg_indexes
-        WHERE schemaname = 'pubmed'
+        WHERE schemaname = %s
           AND indexname = %s
         LIMIT 1
     '''
-    rows = await db.query(sql, (index_name,))
+    rows = await db.query(sql, (SCHEMA, index_name))
     return bool(rows)
 
 

@@ -452,7 +452,7 @@ class SearchDocumentsResp(BaseModel):
             "example": {
                 "documents": [
                     {
-                        "id": "arxiv:id:2209.00001",
+                        "id": "arxiv:2209.00001",
                         "doi": "10.48550/arXiv.2209.XXXXX",
                         "title": "Example Title",
                         "abstract": "Example abstract describing the paper.",
@@ -467,11 +467,11 @@ class SearchDocumentsResp(BaseModel):
                         "journal": "Example Journal",
                         "license": "http://creativecommons.org/licenses/by/4.0/",
                         "reference_count": 12,
-                        "url_ii": "https://commons.ii.inc/documents/arxiv:id:2209.00001",
+                        "url_ii": "https://commons.ii.inc/documents/arxiv:2209.00001",
                         "url_source": "https://arxiv.org/abs/2209.00001",
                         "url_markdown": (
                             "https://example/api/markdown/plain/"
-                            "arxiv:id:2209.00001"
+                            "arxiv:2209.00001"
                         ),
                         "extended": {
                             "id": "2209.00001",
@@ -990,7 +990,9 @@ async def get_knowledge_cutoff():
 async def get_md_plain(identifier: str):
     """
     Get an article's markdown as plain text by its unified identifier.
-    Format: 'source:type:value', e.g., 'arxiv:id:2501.01234', 'pubmed:hash:xxx'.
+    Format examples: 'arxiv:2501.01234', 'arxiv:doi:10.xxxx/yyyy',
+    'pubmed:PMC10554290', 'pubmed:PMID12345678',
+    'policy:us-ca:<document_id>'.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1021,7 +1023,9 @@ async def get_md_plain(identifier: str):
 async def get_md_json(identifier: str):
     """
     Get an article's markdown as JSON by its unified identifier.
-    Format: 'source:type:value', e.g., 'arxiv:id:2501.01234', 'pubmed:hash:xxx'.
+    Format examples: 'arxiv:2501.01234', 'arxiv:doi:10.xxxx/yyyy',
+    'pubmed:PMC10554290', 'pubmed:PMID12345678',
+    'policy:us-ca:<document_id>'.
     Returns a JSON object with the markdown content.
     """
     try:

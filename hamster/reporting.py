@@ -70,12 +70,7 @@ def summarize_operations(
         'insert_ts_arxiv',
         'insert_ts_pubmed',
         'insert',
-        'update_origin',
-        'update_origin_preview',
-        'simulate_update_origin',
-        'simulate_update_origin_tar',
         'dryrun_probe',
-        'update_origin_tar',
     }
 
     detail_entries: list[dict[str, Any]] = []
@@ -156,99 +151,18 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                     title=payload.get('title'),
                 )
             )
-        elif action == 'update_origin_preview':
-            detail = entry.get('detail', {})
-            logger.info(
-                '[Hamster] {worker} will upload PDF for paper {paper_id} '
-                'to {target}.'.format(
-                    worker=worker_name,
-                    paper_id=entry.get('paper_id'),
-                    target=detail.get('s3_key'),
-                )
-            )
-        elif action == 'simulate_update_origin':
-            detail = entry.get('detail', {})
-            record_id = entry.get('id') or detail.get('id')
-            sql = detail.get('sql') or (
-                'UPDATE {table} SET origin_storage_id = {storage_id} '
-                'WHERE id = {record_id};'
-            ).format(
-                table=detail.get('table'),
-                storage_id=detail.get('planned_origin_storage_id'),
-                record_id=record_id,
-            )
-            logger.info(
-                '[Hamster] {worker} dry-run plan: {sql} Source={source}'.format(
-                    worker=worker_name,
-                    sql=sql,
-                    source=detail.get('source'),
-                )
-            )
-        elif action == 'update_origin':
-            logger.info(
-                '[Hamster] {worker} will update origin storage for paper '
-                '{paper_id}.'.format(
-                    worker=worker_name,
-                    paper_id=entry.get('paper_id'),
-                )
-            )
-        elif action == 'update_origin_tar':
-            detail = entry.get('detail', {})
-            logger.info(
-                '[Hamster] {worker} will upload TAR package for PMCID '
-                '{pmcid} to {target}.'.format(
-                    worker=worker_name,
-                    pmcid=detail.get('pmcid'),
-                    target=detail.get('s3_key'),
-                )
-            )
-        elif action == 'simulate_update_origin_tar':
-            detail = entry.get('detail', {})
-            sql = detail.get('sql') or (
-                'UPDATE {table} SET original_tar_storage_id = {storage_id} '
-                'WHERE article_id = {article_id} (PMCID {pmcid});'
-            ).format(
-                table=detail.get('table'),
-                storage_id=detail.get('planned_original_tar_storage_id'),
-                article_id=detail.get('article_id'),
-                pmcid=detail.get('pmcid'),
-            )
-            logger.info(
-                '[Hamster] {worker} dry-run plan: {sql}'.format(
-                    worker=worker_name,
-                    sql=sql,
-                )
-            )
         elif action == 'dryrun_probe':
             detail = entry.get('detail', {})
-            probe_type = detail.get('type')
             if detail.get('warning') == 'no_records_available':
                 logger.info(
                     '[Hamster] {worker} dry-run probe skipped: no records '
                     'available for dataset.'.format(worker=worker_name)
                 )
                 continue
-            if probe_type == 'arxiv_pdf':
-                logger.info(
-                    '[Hamster] {worker} dry-run probe: testing ArXiv '
-                    'download for paper {paper_id}.'.format(
-                        worker=worker_name,
-                        paper_id=detail.get('paper_id'),
-                    )
-                )
-            elif probe_type == 'pubmed_tar':
-                logger.info(
-                    '[Hamster] {worker} dry-run probe: testing PubMed TAR '
-                    'download for PMCID {pmcid}.'.format(
-                        worker=worker_name,
-                        pmcid=detail.get('pmcid'),
-                    )
-                )
-            else:
-                logger.info(
-                    '[Hamster] {worker} dry-run probe: testing dataset item.'
-                    .format(worker=worker_name)
-                )
+            logger.info(
+                '[Hamster] {worker} dry-run probe: testing dataset item.'
+                .format(worker=worker_name)
+            )
 
     for action, count in (summary.get('counts') or {}).items():
         logger.info(

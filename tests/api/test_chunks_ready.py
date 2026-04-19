@@ -11,9 +11,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 ARXIV_IDENTIFIER = (
-    'arxiv:id:2411.01830'
+    'arxiv:2411.01830'
 )
-PUBMED_IDENTIFIER = 'pubmed:pmcid:10554290'
+PUBMED_IDENTIFIER = 'pubmed:PMC10554290'
 
 
 @pytest.fixture
@@ -24,8 +24,8 @@ def anyio_backend():
 @pytest.fixture(scope='module')
 def policy_doc_identifier() -> str:
     sample = get_policy_ca_sample()
-    doc_text_id = sample['doc_text_id']
-    return f'policy_ca:doc_text_id:{doc_text_id}'
+    doc_id = sample['doc_id']
+    return f'policy:us-ca:{doc_id}'
 
 
 @pytest.mark.anyio

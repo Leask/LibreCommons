@@ -1,26 +1,45 @@
-CREATE TABLE ts_document_chunks (
+CREATE SCHEMA IF NOT EXISTS commons;
+
+CREATE TABLE commons.sys_chunks (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     document_id TEXT NOT NULL,
     chunk_id INTEGER NOT NULL,
-    content TEXT,
-    vector halfvec(256),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    content TEXT NOT NULL,
+    vector halfvec(256) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_ts_document_chunks_document_id
-ON ts_document_chunks (document_id);
+CREATE OR REPLACE FUNCTION commons.touch_sys_chunks_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at := NOW();
+    RETURN NEW;
+END;
+$$;
 
-CREATE INDEX idx_ts_document_chunks_chunk_id
-ON ts_document_chunks (chunk_id);
+DROP TRIGGER IF EXISTS trig_touch_sys_chunks ON commons.sys_chunks;
 
-CREATE UNIQUE INDEX idx_ts_document_chunks_unique_chunk
-ON ts_document_chunks (document_id, chunk_id);
+CREATE TRIGGER trig_touch_sys_chunks
+BEFORE UPDATE ON commons.sys_chunks
+FOR EACH ROW
+EXECUTE FUNCTION commons.touch_sys_chunks_updated_at();
 
-CREATE INDEX idx_ts_document_chunks_updated_at
-ON ts_document_chunks (updated_at);
+CREATE INDEX sys_chunks__document_id__idx
+ON commons.sys_chunks (document_id);
 
-CREATE INDEX idx_ts_document_chunks_vector
-ON ts_document_chunks
+CREATE INDEX sys_chunks__chunk_id__idx
+ON commons.sys_chunks (chunk_id);
+
+CREATE UNIQUE INDEX sys_chunks__document_id_chunk_id__uidx
+ON commons.sys_chunks (document_id, chunk_id);
+
+CREATE INDEX sys_chunks__updated_at__idx
+ON commons.sys_chunks (updated_at);
+
+CREATE INDEX sys_chunks__vector__vchord_idx
+ON commons.sys_chunks
 USING vchordrq (vector halfvec_l2_ops)
 WITH (options='
     residual_quantization = true

@@ -3,9 +3,12 @@ from typing import Optional, Dict, Any
 
 from lib.db import execute_query
 from lib.retrieval import is_valid_uuid
+from lib.schema import table_name
 
 
 _session_schema_ready = False
+SESSION_TABLE = table_name('agent_sessions')
+HISTORY_TABLE = table_name('agent_history')
 
 
 class Session:
@@ -96,9 +99,13 @@ async def create_session_async(session_id: str, topic: str) -> Session:
 
     await _ensure_session_table_async()
 
-    sql = """
-    INSERT INTO sc_sessions (session_id, topic, token, created_at, updated_at)
-    VALUES (%s, %s, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    sql = f"""
+    INSERT INTO {SESSION_TABLE} (
+        session_id,
+        topic,
+        token
+    )
+    VALUES (%s, %s, 0)
     RETURNING id, session_id, topic, token, created_at, updated_at
     """
     result = await execute_query(sql, (session_id, topic))
@@ -123,11 +130,10 @@ async def update_session_async(
     if not update_fields:
         raise ValueError('At least one field must be provided for update')
 
-    update_fields.append('updated_at = CURRENT_TIMESTAMP')
     values.append(session_id)
 
     sql = f"""
-    UPDATE sc_sessions
+    UPDATE {SESSION_TABLE}
     SET {', '.join(update_fields)}
     WHERE session_id = %s
     RETURNING id, session_id, topic, token, created_at, updated_at
@@ -142,9 +148,9 @@ async def get_session_async(session_id: str) -> Optional[Session]:
     if not is_valid_uuid(session_id):
         return None
     await _ensure_session_table_async()
-    sql = """
+    sql = f"""
     SELECT id, session_id, topic, token, created_at, updated_at
-    FROM sc_sessions
+    FROM {SESSION_TABLE}
     WHERE session_id = %s
     """
     result = await execute_query(sql, (session_id,))
@@ -158,39 +164,83 @@ async def init_session_schema() -> None:
     if _session_schema_ready:
         return
 
-    sessions_sql = """
-    CREATE TABLE IF NOT EXISTS sc_sessions (
+    await execute_query(
+        'CREATE EXTENSION IF NOT EXISTS citext',
+        access_mode='primary',
+    )
+
+    sessions_sql = f"""
+    CREATE TABLE IF NOT EXISTS {SESSION_TABLE} (
         id BIGSERIAL PRIMARY KEY,
         session_id UUID NOT NULL UNIQUE,
-        topic VARCHAR(140) NOT NULL,
+        topic public.citext NOT NULL,
         token INTEGER NOT NULL DEFAULT 0,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT agent_sessions_topic_length_check
+            CHECK (char_length(topic::text) <= 140)
     )
     """
-    history_sql = """
-    CREATE TABLE IF NOT EXISTS sc_history (
+    history_sql = f"""
+    CREATE TABLE IF NOT EXISTS {HISTORY_TABLE} (
         id BIGSERIAL PRIMARY KEY,
         session_id UUID NOT NULL,
         user_message TEXT NOT NULL,
         agent_message TEXT NOT NULL,
         token INTEGER NOT NULL DEFAULT 0,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT agent_history_session_id_fkey
+            FOREIGN KEY (session_id)
+            REFERENCES {SESSION_TABLE} (session_id)
+            ON DELETE CASCADE
     )
     """
     await execute_query(sessions_sql, access_mode='primary')
     await execute_query(history_sql, access_mode='primary')
 
+    trigger_sqls = [
+        """
+        CREATE OR REPLACE FUNCTION commons.touch_agent_sessions_updated_at()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $$
+        BEGIN
+            NEW.updated_at := clock_timestamp();
+            RETURN NEW;
+        END;
+        $$
+        """.strip(),
+        f"""
+        DROP TRIGGER IF EXISTS trig_touch_agent_sessions
+        ON {SESSION_TABLE}
+        """.strip(),
+        f"""
+        CREATE TRIGGER trig_touch_agent_sessions
+        BEFORE UPDATE ON {SESSION_TABLE}
+        FOR EACH ROW
+        EXECUTE FUNCTION commons.touch_agent_sessions_updated_at()
+        """.strip(),
+    ]
+    for trigger_sql in trigger_sqls:
+        await execute_query(trigger_sql, access_mode='primary')
+
     sessions_index_sqls = [
-        'CREATE INDEX IF NOT EXISTS sc_sessions_session_id_index ON sc_sessions (session_id)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_created_at_index ON sc_sessions (created_at)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_updated_at_index ON sc_sessions (updated_at)',
-        'CREATE INDEX IF NOT EXISTS sc_sessions_topic_index ON sc_sessions (topic)',
+        'CREATE INDEX IF NOT EXISTS agent_sessions__session_id__idx '
+        f'ON {SESSION_TABLE} (session_id)',
+        'CREATE INDEX IF NOT EXISTS agent_sessions__created_at__idx '
+        f'ON {SESSION_TABLE} (created_at)',
+        'CREATE INDEX IF NOT EXISTS agent_sessions__updated_at__idx '
+        f'ON {SESSION_TABLE} (updated_at)',
+        'CREATE INDEX IF NOT EXISTS agent_sessions__topic__idx '
+        f'ON {SESSION_TABLE} (topic)',
     ]
     history_index_sqls = [
-        'CREATE INDEX IF NOT EXISTS sc_history_session_id_index ON sc_history (session_id)',
-        'CREATE INDEX IF NOT EXISTS sc_history_created_at_index ON sc_history (created_at)',
-        'CREATE INDEX IF NOT EXISTS sc_history_token_index ON sc_history (token)',
+        'CREATE INDEX IF NOT EXISTS agent_history__session_id__idx '
+        f'ON {HISTORY_TABLE} (session_id)',
+        'CREATE INDEX IF NOT EXISTS agent_history__created_at__idx '
+        f'ON {HISTORY_TABLE} (created_at)',
+        'CREATE INDEX IF NOT EXISTS agent_history__token__idx '
+        f'ON {HISTORY_TABLE} (token)',
     ]
     for index_sql in sessions_index_sqls + history_index_sqls:
         await execute_query(index_sql, access_mode='primary')
@@ -211,14 +261,13 @@ def estimate_tokens(text: str) -> int:
 
 
 async def update_session_tokens_async(session_id: str) -> None:
-    sql = """
-    UPDATE sc_sessions
+    sql = f"""
+    UPDATE {SESSION_TABLE}
     SET token = (
         SELECT COALESCE(SUM(token), 0)
-        FROM sc_history
+        FROM {HISTORY_TABLE}
         WHERE session_id = %s
-    ),
-    updated_at = CURRENT_TIMESTAMP
+    )
     WHERE session_id = %s
     """
     await execute_query(sql, (session_id, session_id))
@@ -250,9 +299,14 @@ async def add_chat_history_async(
     if topic:
         await update_session_async(session_id, topic=topic)
 
-    sql = """
-    INSERT INTO sc_history (session_id, user_message, agent_message, token, created_at)
-    VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
+    sql = f"""
+    INSERT INTO {HISTORY_TABLE} (
+        session_id,
+        user_message,
+        agent_message,
+        token
+    )
+    VALUES (%s, %s, %s, %s)
     RETURNING id, session_id, user_message, agent_message, token, created_at
     """
     result = await execute_query(
@@ -270,11 +324,11 @@ async def get_chat_history_async(
     session_id: str,
     limit: int = 30,
 ) -> list[ChatHistory]:
-    sql = """
+    sql = f"""
     SELECT id, session_id, user_message, agent_message, token, created_at
     FROM (
         SELECT id, session_id, user_message, agent_message, token, created_at
-        FROM sc_history
+        FROM {HISTORY_TABLE}
         WHERE session_id = %s
         ORDER BY created_at DESC
         LIMIT %s
@@ -288,9 +342,9 @@ async def get_chat_history_async(
 
 
 async def get_chat_history_count_async(session_id: str) -> int:
-    sql = """
+    sql = f"""
     SELECT COUNT(*) as count
-    FROM sc_history
+    FROM {HISTORY_TABLE}
     WHERE session_id = %s
     """
     result = await execute_query(sql, (session_id,))
@@ -300,9 +354,9 @@ async def get_chat_history_count_async(session_id: str) -> int:
 
 
 async def get_total_tokens_for_session_async(session_id: str) -> int:
-    sql = """
+    sql = f"""
     SELECT COALESCE(SUM(token), 0) as total_tokens
-    FROM sc_history
+    FROM {HISTORY_TABLE}
     WHERE session_id = %s
     """
     result = await execute_query(sql, (session_id,))

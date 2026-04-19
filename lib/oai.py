@@ -13,11 +13,12 @@ import requests
 
 from lib.env import GlobalConfig
 from lib.db import execute, query
+from lib.schema import table_name
 from lib.utilitas import HEADERS
 
 
 RecordType = TypeVar('RecordType')
-OAI_PROGRESS_TABLE = 'oai_progress'
+OAI_PROGRESS_TABLE = table_name('sys_oai')
 
 
 def _progress_storage_statements() -> List[str]:
@@ -28,33 +29,33 @@ def _progress_storage_statements() -> List[str]:
             harvest_date DATE NOT NULL,
             resumption_token TEXT NOT NULL DEFAULT '',
             completed BOOLEAN NOT NULL DEFAULT FALSE,
-            last_attempt_at TIMESTAMP WITHOUT TIME ZONE NULL,
-            updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_attempt_at TIMESTAMPTZ NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (dataset, harvest_date)
         )
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_dataset
+        CREATE INDEX IF NOT EXISTS sys_oai__dataset__idx
         ON {OAI_PROGRESS_TABLE} (dataset)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_harvest_date
+        CREATE INDEX IF NOT EXISTS sys_oai__harvest_date__idx
         ON {OAI_PROGRESS_TABLE} (harvest_date)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_completed
+        CREATE INDEX IF NOT EXISTS sys_oai__completed__idx
         ON {OAI_PROGRESS_TABLE} (completed)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_resumption_token
+        CREATE INDEX IF NOT EXISTS sys_oai__resumption_token__idx
         ON {OAI_PROGRESS_TABLE} (resumption_token)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_last_attempt_at
+        CREATE INDEX IF NOT EXISTS sys_oai__last_attempt_at__idx
         ON {OAI_PROGRESS_TABLE} (last_attempt_at)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{OAI_PROGRESS_TABLE}_updated_at
+        CREATE INDEX IF NOT EXISTS sys_oai__updated_at__idx
         ON {OAI_PROGRESS_TABLE} (updated_at)
         """.strip(),
     ]

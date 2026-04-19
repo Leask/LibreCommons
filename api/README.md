@@ -102,7 +102,7 @@ The server serves a fully dynamic sitemap tree so you do not have to pre-generat
 
 * `GET /sitemap-index.xml` — top-level index linking to static pages and dataset-specific sitemap indexes.
 * `GET /sitemaps/static.xml` — lists the root site, documentation, and OpenAPI description.
-* `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. arXiv branches on its native paper ID, while PubMed branches on `pubmed.ts_pubmed_articles.article_id`.
+* `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. arXiv branches on its native paper ID, while PubMed branches on `commons.data_pubmed.pmcid`.
   * When a prefix resolves to ≤ 1 000 resources (configurable constant in code), the index endpoint short-circuits and returns a `<urlset>` directly so you do not need to follow an extra hop.
 * `GET /sitemaps/{dataset}/urls.xml` — returns the concrete URLs for a given dataset prefix (only when an exact identifier matches the prefix). This is mainly used when a prefix fans out to more than 50 000 descendants and the index needs to keep delegating.
 

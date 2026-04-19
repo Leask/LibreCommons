@@ -75,7 +75,7 @@ _JSONB_FIELDS = {
     'self_uris_json',
     'source',
     'stored_files_json',
-    'subjects_json',
+    'subjects',
     'supplementary_json',
     'tags',
 }

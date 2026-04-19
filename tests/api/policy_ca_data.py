@@ -1,5 +1,4 @@
 import asyncio
-import os
 import re
 from pathlib import Path
 
@@ -8,77 +7,63 @@ from dotenv import load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
-os.environ.setdefault(
-    'POLICY_CA_SCHEMA',
-    'sage_us_ca_candidate_20260401_normalized',
-)
 
 from lib.db import execute_query
-from lib.ai import DEFAULT_EMBEDDING_MODEL
 from lib.policy_ca import policy_ca_table
 
 
 async def _get_policy_ca_sample_async() -> dict:
     sql = f"""
         WITH candidate_chunks AS (
-            SELECT c.doc_text_id,
+            SELECT c.policy_ca_doc_id,
                    c.id AS chunk_id,
                    c.source_slug,
                    c.content
-            FROM {policy_ca_table('chunk')} AS c
-            JOIN {policy_ca_table('embedding')} AS e ON e.chunk_id = c.id
-            WHERE e.model = %s
-              AND e.embedding_256 IS NOT NULL
-              AND c.content IS NOT NULL
+            FROM {policy_ca_table('data_policy_ca_chunks')} AS c
+            WHERE c.content IS NOT NULL
               AND length(c.content) > 120
               AND c.source_slug IS NOT NULL
             ORDER BY c.id DESC
             LIMIT 200
         )
-        SELECT c.doc_text_id::text AS doc_text_id,
+        SELECT c.policy_ca_doc_id::text AS doc_id,
                c.chunk_id::text AS chunk_id,
                c.source_slug,
                c.content,
-               dw.title AS doc_title,
-               dw.instrument::text AS instrument,
-               dv.status::text AS doc_status,
-               dw.binding::text AS bindingness,
-               dw.binding_scope::text AS binding_scope,
+               d.title AS doc_title,
+               d.instrument::text AS instrument,
+               d.status::text AS doc_status,
+               d.binding::text AS bindingness,
+               d.binding_scope::text AS binding_scope,
                j.code AS jurisdiction_code,
                ib.name AS issuing_body
         FROM candidate_chunks AS c
-        JOIN {policy_ca_table('doc_text')} AS dt ON dt.id = c.doc_text_id
-        JOIN {policy_ca_table('doc_version')} AS dv ON dv.id = dt.doc_version_id
-        JOIN {policy_ca_table('doc_work')} AS dw ON dw.id = dv.doc_work_id
-        LEFT JOIN {policy_ca_table('jurisdiction')} AS j
-            ON j.id = dw.jurisdiction_id
-        LEFT JOIN {policy_ca_table('issuing_body')} AS ib
-            ON ib.id = dw.issuing_body_id
-        WHERE dw.instrument IS NOT NULL
-          AND dv.status IS NOT NULL
-          AND dw.binding IS NOT NULL
-          AND dw.binding_scope IS NOT NULL
+        JOIN {policy_ca_table('data_policy_ca')} AS d ON d.id = c.policy_ca_doc_id
+        LEFT JOIN {policy_ca_table('data_policy_jurisdiction')} AS j
+            ON j.id = d.jurisdiction_id
+        LEFT JOIN {policy_ca_table('data_policy_issuing_body')} AS ib
+            ON ib.id = d.issuing_body_id
+        WHERE d.instrument IS NOT NULL
+          AND d.status IS NOT NULL
+          AND d.binding IS NOT NULL
+          AND d.binding_scope IS NOT NULL
           AND j.code IS NOT NULL
           AND ib.name IS NOT NULL
         ORDER BY c.chunk_id DESC
         LIMIT 1
     """
-    rows = await execute_query(
-        sql,
-        (DEFAULT_EMBEDDING_MODEL,),
-        access_mode='read',
-    )
+    rows = await execute_query(sql, access_mode='read')
     if not rows:
         raise AssertionError('No policy_ca sample row with embedding found.')
     row = rows[0]
-    doc_text_id = (row.get('doc_text_id') or '').strip()
+    doc_id = (row.get('doc_id') or '').strip()
     chunk_id = (row.get('chunk_id') or '').strip()
     source_slug = (row.get('source_slug') or '').strip()
-    if not doc_text_id or not chunk_id or not source_slug:
+    if not doc_id or not chunk_id or not source_slug:
         raise AssertionError(
             'policy_ca sample row is missing required fields.')
     return {
-        'doc_text_id': doc_text_id,
+        'doc_id': doc_id,
         'chunk_id': chunk_id,
         'source_slug': source_slug,
         'content': (row.get('content') or '').strip(),

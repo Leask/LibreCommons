@@ -31,37 +31,35 @@ def policy_sample() -> dict:
     return get_policy_ca_sample()
 
 
-def test_parse_identifier_policy_ca_doc_text_id(policy_sample):
-    doc_text_id = policy_sample['doc_text_id']
+def test_parse_identifier_policy_ca_doc_id(policy_sample):
+    doc_id = policy_sample['doc_id']
     source, id_type, value = parse_identifier(
-        f'policy_ca:doc_text_id:{doc_text_id}'
+        f'policy:us-ca:{doc_id}'
     )
     assert source == 'policy_ca'
-    assert id_type == 'doc_text_id'
-    assert value == doc_text_id
-
-
-def test_parse_identifier_policy_ca_chunk_id(policy_sample):
-    chunk_id = policy_sample['chunk_id']
-    source, id_type, value = parse_identifier(
-        f'policy_ca:chunk_id:{chunk_id}'
-    )
-    assert source == 'policy_ca'
-    assert id_type == 'chunk_id'
-    assert value == chunk_id
+    assert id_type == 'doc_id'
+    assert value == doc_id
 
 
 def test_parse_identifier_policy_ca_invalid_uuid():
     with pytest.raises(ValueError):
-        parse_identifier('policy_ca:doc_text_id:not-a-uuid')
+        parse_identifier('policy:us-ca:not-a-uuid')
+
+
+def test_parse_identifier_policy_ca_rejects_legacy_source():
+    doc_id = '00000000-0000-0000-0000-000000000000'
+    with pytest.raises(ValueError):
+        parse_identifier(f'policy_ca:doc_text_id:{doc_id}')
+    with pytest.raises(ValueError):
+        parse_identifier(f'policy_ca:chunk_id:{doc_id}')
 
 
 @pytest.mark.anyio
 async def test_query_policy_ca_chunks_in_document_vector_path(policy_sample):
-    chunk_identifier = f"policy_ca:chunk_id:{policy_sample['chunk_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
     chunks = await query_policy_ca_chunks_in_document(
-        chunk_identifier,
+        doc_identifier,
         topic,
         limit=2,
     )
@@ -75,7 +73,7 @@ async def test_query_policy_ca_chunks_in_document_vector_path(policy_sample):
 
 @pytest.mark.anyio
 async def test_query_policy_ca_chunks_in_document_limit_zero(policy_sample):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
     chunks = await query_policy_ca_chunks_in_document(
         doc_identifier,
@@ -89,7 +87,7 @@ async def test_query_policy_ca_chunks_in_document_limit_zero(policy_sample):
 async def test_query_policy_ca_chunks_in_document_not_found():
     with pytest.raises(LookupError, match='Document not found'):
         await query_policy_ca_chunks_in_document(
-            'policy_ca:doc_text_id:00000000-0000-0000-0000-000000000000',
+            'policy:us-ca:00000000-0000-0000-0000-000000000000',
             'stormwater control',
             limit=1,
         )
@@ -113,7 +111,7 @@ async def test_query_policy_ca_vector_only_real(policy_sample):
     )
     assert result, 'Vector-only policy_ca query returned no rows.'
     first = result[0]
-    assert first['id'].startswith('policy_ca:doc_text_id:')
+    assert first['id'].startswith('policy:us-ca:')
 
 
 @pytest.mark.anyio
@@ -135,12 +133,12 @@ async def test_query_policy_ca_cache_write_handles_date_fields(policy_sample):
         config=config,
     )
     assert result, 'Expected query_policy_ca to succeed and write cache.'
-    assert result[0]['id'].startswith('policy_ca:doc_text_id:')
+    assert result[0]['id'].startswith('policy:us-ca:')
 
 
 @pytest.mark.anyio
 async def test_iic_agent_query_chunks_dispatches_policy_real(policy_sample):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
     result = await query_chunks_in_document(
         doc_identifier,
@@ -154,25 +152,16 @@ async def test_iic_agent_query_chunks_dispatches_policy_real(policy_sample):
 
 @pytest.mark.anyio
 async def test_iic_agent_get_meta_dispatches_policy_real(policy_sample):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     result = await get_meta_by_id(doc_identifier)
     assert result['id'] == doc_identifier
     extended = result.get('extended') or {}
-    assert extended.get('doc_text_id') == policy_sample['doc_text_id']
-
-
-@pytest.mark.anyio
-async def test_iic_agent_get_meta_by_chunk_dispatches_policy_real(policy_sample):
-    chunk_identifier = f"policy_ca:chunk_id:{policy_sample['chunk_id']}"
-    result = await get_meta_by_id(chunk_identifier)
-    assert result['id'].startswith('policy_ca:doc_text_id:')
-    extended = result.get('extended') or {}
-    assert extended.get('chunk_id') == policy_sample['chunk_id']
+    assert extended.get('doc_id') == policy_sample['doc_id']
 
 
 @pytest.mark.anyio
 async def test_iic_agent_get_markdown_dispatches_policy_real(policy_sample):
-    doc_identifier = f"policy_ca:doc_text_id:{policy_sample['doc_text_id']}"
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     _, markdown = await get_markdown_by_id(
         doc_identifier,
         force_fetch=True,

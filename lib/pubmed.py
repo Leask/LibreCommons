@@ -4,11 +4,8 @@ import hashlib
 import json
 import logging
 import os
-import random
 import re
-import tempfile
 import httpx
-import requests
 import xml.etree.ElementTree as ET
 
 from lib.bm25_backend import (
@@ -19,7 +16,7 @@ from lib.bm25_backend import (
     BM25_QUERY_STEM_ENGLISH,
 )
 from lib.env import GlobalConfig
-from lib.db import SUB_QUERY_COUNT, execute, execute_query, query
+from lib.db import SUB_QUERY_COUNT, execute_query, query
 from lib.jats import jats_to_markdown
 from lib.ai import (
     check_markdown_cache,
@@ -29,14 +26,6 @@ from lib.ai import (
     text_encode,
 )
 from lib.oai import BaseOAIHarvester
-from lib.s3 import (
-    get_address_by_key as _get_address_by_key,
-    upload_file,
-)
-from lib.utilitas import (
-    HEADERS,
-    json_dumps,
-)
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from dateutil.relativedelta import relativedelta
@@ -55,30 +44,29 @@ from lib.retrieval import (
     query_cache_async,
     unaccent, upsert_cache_async,
 )
+from lib.schema import index_name, table_name
 # table names
-PUBMED_ARTICLE_TABLE = "pubmed.ts_pubmed_articles"
+PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
+PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
+PUBMED_JOURNALS_TABLE = table_name('data_pubmed_journals')
 PUBMED_VECTOR_COLUMN = "vector"
-PUBMED_ABSTRACT_VIEW = "pubmed.ts_pubmed_article_abstracts"
-PUBMED_INTRO_VIEW = "pubmed.ts_pubmed_article_introductions"
-PUBMED_CATEGORY_VIEW = "pubmed.ts_pubmed_article_categories"
-PUBMED_PUBDATE_VIEW = "pubmed.ts_pubmed_article_pub_date"
-PUBMED_COUNTS_TABLE = "pubmed.ts_pubmed_article_counts"
-PUBMED_JOURNAL_TABLE = "pubmed.ts_pubmed_journals"
-PUBMED_BODY_SECTION_TABLE = "pubmed.ts_pubmed_article_body_sections"
-PUBMED_AUTHORS_TABLE = "pubmed.ts_pubmed_article_authors_raw"
-PUBMED_TITLE_BM25_INDEX = 'pubmed.ts_pubmed_articles_title_bm25_idx'
-PUBMED_ABSTRACT_BM25_INDEX = 'pubmed.ts_pubmed_article_abstracts_bm25_idx'
-PUBMED_INTRODUCTION_BM25_INDEX = (
-    'pubmed.ts_pubmed_article_introductions_bm25_idx'
+PUBMED_TITLE_BM25_INDEX = index_name('data_pubmed__title__bm25_idx')
+PUBMED_ABSTRACT_BM25_INDEX = index_name('data_pubmed__abstract__bm25_idx')
+PUBMED_INTRODUCTION_BM25_INDEX = index_name(
+    'data_pubmed__introduction__bm25_idx'
 )
 
 # data features
 PUBMED = 'pubmed'
 MAX_REFERENCE_COUNT = 200
+MAX_SMALLINT = 32767
+MIN_PUBLISH_DATE = 17000100
+MAX_PUBLISH_DATE = 21001231
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 0
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 99991231
+JOURNAL_TITLE_KEY_PREFIX = 'title_key:'
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -89,6 +77,60 @@ INTRODUCTION_VECTOR_WEIGHT = 0.2
 DATE_WEIGHT = 0.1
 
 
+def _to_optional_int(value: Optional[str]) -> Optional[int]:
+    if not value:
+        return None
+    normalized = str(value).strip()
+    return int(normalized) if normalized.isdigit() else None
+
+
+def _normalize_numeric_ids(ids: list, id_type: str) -> list[int]:
+    return [
+        int(normalize_identifier(PUBMED, id_type, i))
+        for i in ids
+    ]
+
+
+def publish_date_year_sql(expr: str) -> str:
+    return f"(({expr}) / 10000)::integer"
+
+
+def publish_date_month_sql(expr: str) -> str:
+    return f"((({expr}) / 100) %% 100)::integer"
+
+
+def publish_date_day_sql(expr: str) -> str:
+    return f"(({expr}) %% 100)::integer"
+
+
+def publish_date_start_sql(expr: str) -> str:
+    year = publish_date_year_sql(expr)
+    month = publish_date_month_sql(expr)
+    day = publish_date_day_sql(expr)
+    return (
+        "CASE "
+        f"WHEN {month} = 0 THEN make_date({year}, 1, 1) "
+        f"WHEN {day} = 0 THEN make_date({year}, {month}, 1) "
+        f"ELSE make_date({year}, {month}, {day}) "
+        "END"
+    )
+
+
+def publish_date_end_sql(expr: str) -> str:
+    year = publish_date_year_sql(expr)
+    month = publish_date_month_sql(expr)
+    day = publish_date_day_sql(expr)
+    return (
+        "CASE "
+        f"WHEN {month} = 0 THEN make_date({year}, 12, 31) "
+        f"WHEN {day} = 0 THEN "
+        f"(make_date({year}, {month}, 1) + "
+        "INTERVAL '1 month - 1 day')::date "
+        f"ELSE make_date({year}, {month}, {day}) "
+        "END"
+    )
+
+
 def template_filter(
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
@@ -96,6 +138,7 @@ def template_filter(
     date_range_end: int = DEFAULT_DATE_RANGE_END,
     date_range_start_precision: Optional[str] = None,
     date_range_end_precision: Optional[str] = None,
+    article_alias: str = "base",
 ) -> tuple[str, list]:
     filters: list[str] = []
     values: list = []
@@ -105,24 +148,30 @@ def template_filter(
         if start_date and end_date and start_date > end_date:
             raise ValueError(
                 "date_range_start must be less than or equal to date_range_end")
+        publish_date_expr = f"{article_alias}.publish_date"
         filters.append(
-            "COALESCE(md.pub_date_last_day, DATE '9999-12-31') >= %s "
-            "AND COALESCE(md.pub_date_first_day, DATE '0001-01-01') <= %s"
+            f"{publish_date_end_sql(publish_date_expr)} >= %s "
+            f"AND {publish_date_start_sql(publish_date_expr)} <= %s"
         )
         values.extend([start_date or date.min, end_date or date.max])
         requires_day_precision = any(
             precision == "day" for precision in (date_range_start_precision, date_range_end_precision)
         )
         if requires_day_precision:
-            filters.append("COALESCE(md.date_day, 0) <> 0")
+            filters.append(f"{publish_date_day_sql(publish_date_expr)} <> 0")
     normalized_categories = normalize_categories(categories)
     if normalized_categories:
-        filters.append("COALESCE(mc.categories_flat, ARRAY[]::text[]) && %s")
+        filters.append(
+            f"COALESCE({article_alias}.categories, ARRAY[]::text[]) && %s"
+        )
         values.append(normalized_categories)
     journals = assert_journal(journal)
     if journals:
         filters.append(
-            "(" + " OR ".join(["COALESCE(journ.title, '') ILIKE %s" for _ in journals]) + ")")
+            "(" + " OR ".join([
+                f"COALESCE({article_alias}.journal_title::text, '') ILIKE %s"
+                for _ in journals
+            ]) + ")")
         values.extend([f"%{name}%" for name in journals])
     filter_sql = " AND ".join(filters) if filters else "TRUE"
     return filter_sql, values
@@ -130,55 +179,48 @@ def template_filter(
 
 def template_fetch_pubmed_article_info(
     ids: list,
-    id_type: Literal["id", "pmid", "pmcid", "doi", "hash"] = "id",
+    id_type: Literal["id", "pmid", "pmcid", "doi"] = "id",
 ) -> tuple:
     if not ids:
         raise ValueError("ids must not be empty")
     column_map = {
-        "id": ("a.article_id", "bigint"),
-        "pmid": ("a.pmid", "text"),
-        "pmcid": ("a.pmcid", "text"),
+        "id": ("a.pmcid", "bigint"),
+        "pmid": ("a.pmid", "bigint"),
+        "pmcid": ("a.pmcid", "bigint"),
         "doi": ("a.doi", "text"),
-        "hash": ("a.article_uuid", "uuid"),
     }
     column_name, data_type = column_map[id_type]
-    normalized_ids = [normalize_identifier(PUBMED, id_type, i) for i in ids]
+    if data_type == "bigint":
+        normalized_ids = _normalize_numeric_ids(ids, id_type)
+    else:
+        normalized_ids = [normalize_identifier(PUBMED, id_type, i) for i in ids]
+    publish_date = "a.publish_date"
     sql = f"""WITH input_ids AS (
         SELECT UNNEST(%s::{data_type}[]) AS match_value
     )
-    SELECT a.article_id AS id,
+    SELECT a.pmcid AS id,
         a.pmid,
         a.pmcid,
         a.doi,
         a.article_uuid::text AS hash,
         a.title,
-        COALESCE(ma.abstract_text, '') AS abstract,
-        COALESCE(mi.introduction_text, '') AS introduction,
-        COALESCE(mc.categories_flat, ARRAY[]::text[]) AS categories,
-        COALESCE(md.pub_date_year, 0) AS pub_date_year,
-        COALESCE(md.pub_date_year_month, 0) AS pub_date_year_month,
-        COALESCE(md.pub_date_yyyymmdd, 0) AS pub_date_yyyymmdd,
-        md.pub_date_first_day,
-        md.pub_date_last_day,
-        md.pub_date_source,
-        md.date_month AS pub_date_month,
-        md.date_day AS pub_date_day,
-        COALESCE(cnt.ref_cnt, 0) AS citation_count,
-        COALESCE(journ.title, '') AS journal,
-        COALESCE(auth.authors, ARRAY[]::text[]) AS authors
+        COALESCE(a.abstract, '') AS abstract,
+        COALESCE(a.introduction, '') AS introduction,
+        COALESCE(a.categories, ARRAY[]::text[]) AS categories,
+        a.publish_date,
+        {publish_date_year_sql(publish_date)} AS pub_date_year,
+        (a.publish_date / 100)::integer AS pub_date_year_month,
+        a.publish_date AS pub_date_yyyymmdd,
+        {publish_date_start_sql(publish_date)} AS pub_date_first_day,
+        {publish_date_end_sql(publish_date)} AS pub_date_last_day,
+        NULL::text AS pub_date_source,
+        {publish_date_month_sql(publish_date)} AS pub_date_month,
+        {publish_date_day_sql(publish_date)} AS pub_date_day,
+        COALESCE(a.reference_count, 0) AS reference_count,
+        COALESCE(a.journal_title::text, '') AS journal,
+        COALESCE(a.authors, ARRAY[]::text[]) AS authors
         FROM {PUBMED_ARTICLE_TABLE} AS a
-        JOIN input_ids AS ids ON {column_name} = ids.match_value
-        LEFT JOIN {PUBMED_ABSTRACT_VIEW} AS ma USING (article_id)
-        LEFT JOIN {PUBMED_INTRO_VIEW} AS mi USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_COUNTS_TABLE} AS cnt USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON a.journal_id = journ.journal_id
-        LEFT JOIN LATERAL (
-            SELECT array_remove(array_agg(NULLIF(trim(concat_ws(' ', NULLIF(author.given_raw, ''), NULLIF(author.surname_raw, ''))), '')), NULL) AS authors
-            FROM {PUBMED_AUTHORS_TABLE} AS author
-            WHERE author.article_id = a.article_id
-        ) AS auth ON TRUE"""
+        JOIN input_ids AS ids ON {column_name} = ids.match_value"""
     return sql, (normalized_ids,)
 
 
@@ -199,13 +241,11 @@ def template_vector_search_pubmed(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
+        article_alias="art",
     )
-    sql = f"""SELECT art.article_id AS id,
+    sql = f"""SELECT art.pmcid AS id,
         (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) AS vector_distance
         FROM {table_name} AS art
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON art.journal_id = journ.journal_id
         WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
         AND {filter_sql}
         ORDER BY (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) ASC OFFSET %s LIMIT %s"""
@@ -228,16 +268,13 @@ def template_bm25_search_pubmed_title(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
+        article_alias="art",
     )
     if not b and filter_sql:
-        sql = f"""SELECT art.article_id AS id, 0 AS title_bm25_score
+        sql = f"""SELECT art.pmcid AS id, 0 AS title_bm25_score
             FROM {table_name} AS art
-            JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
-            LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-            LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-            LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
             WHERE {filter_sql}
-            ORDER BY id DESC OFFSET %s LIMIT %s"""
+            ORDER BY art.pmcid DESC OFFSET %s LIMIT %s"""
         values = [*filter_values, 0, SUB_QUERY_COUNT]
         return sql, tuple(values)
     query_text = build_keyword_query(b, base_weight=1.0)
@@ -256,15 +293,11 @@ def template_bm25_search_pubmed_title(
             {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
         ) AS h
     )
-        SELECT art.article_id AS id, bm25_hits.score AS title_bm25_score
+        SELECT art.pmcid AS id, bm25_hits.score AS title_bm25_score
         FROM bm25_hits
         JOIN {table_name} AS art ON art.ctid = bm25_hits.ctid
-        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
         WHERE {filter_sql}
-        ORDER BY title_bm25_score DESC, art.article_id OFFSET %s LIMIT %s"""
+        ORDER BY title_bm25_score DESC, art.pmcid OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -285,6 +318,7 @@ def template_bm25_search_pubmed_abstract(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
+        article_alias="art",
     )
     query_text = build_keyword_query(b, base_weight=1.0)
     candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
@@ -302,16 +336,12 @@ def template_bm25_search_pubmed_abstract(
             {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
         ) AS h
     )
-        SELECT abs.article_id AS id,
+        SELECT art.pmcid AS id,
         bm25_hits.score AS abstract_bm25_score
         FROM bm25_hits
-        JOIN {table_name} AS abs ON abs.ctid = bm25_hits.ctid
-        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
+        JOIN {table_name} AS art ON art.ctid = bm25_hits.ctid
         WHERE {filter_sql}
-        ORDER BY abstract_bm25_score DESC, abs.article_id OFFSET %s LIMIT %s"""
+        ORDER BY abstract_bm25_score DESC, art.pmcid OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -332,6 +362,7 @@ def template_bm25_search_pubmed_introduction(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
+        article_alias="intro",
     )
     query_text = build_keyword_query(b, base_weight=1.0)
     candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
@@ -349,16 +380,12 @@ def template_bm25_search_pubmed_introduction(
             {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
         ) AS h
     )
-        SELECT intro.article_id AS id,
+        SELECT intro.pmcid AS id,
         bm25_hits.score AS introduction_bm25_score
         FROM bm25_hits
         JOIN {table_name} AS intro ON intro.ctid = bm25_hits.ctid
-        JOIN {PUBMED_ARTICLE_TABLE} AS base USING (article_id)
-        LEFT JOIN {PUBMED_PUBDATE_VIEW} AS md USING (article_id)
-        LEFT JOIN {PUBMED_CATEGORY_VIEW} AS mc USING (article_id)
-        LEFT JOIN {PUBMED_JOURNAL_TABLE} AS journ ON base.journal_id = journ.journal_id
         WHERE {filter_sql}
-        ORDER BY introduction_bm25_score DESC, intro.article_id OFFSET %s LIMIT %s"""
+        ORDER BY introduction_bm25_score DESC, intro.pmcid OFFSET %s LIMIT %s"""
     return sql, tuple(values)
 
 
@@ -393,16 +420,13 @@ def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
 async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
     """Return the latest publication date available in PubMed data as an ISO string."""
     sql = f"""SELECT
-        MAX(pub_date_last_day) AS cutoff_last_day,
-        MAX(pub_date_yyyymmdd) AS cutoff_yyyymmdd,
-        MAX(pub_date_year_month) AS cutoff_year_month,
-        MAX(pub_date_year) AS cutoff_year
-        FROM {PUBMED_PUBDATE_VIEW}"""
+        MAX({publish_date_end_sql('publish_date')}) AS cutoff_last_day
+        FROM {PUBMED_ARTICLE_TABLE}
+        WHERE {publish_date_end_sql('publish_date')} <= CURRENT_DATE"""
     result = await execute_query(sql, ())
     if not result:
         return None
     row = result[0]
-    today = date.today()
     cutoff_last_day = row.get('cutoff_last_day')
     if cutoff_last_day:
         try:
@@ -410,37 +434,9 @@ async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
                 cutoff_last_day, date) else date.fromisoformat(str(cutoff_last_day))
         except Exception:
             candidate = None
-        if candidate and candidate <= today:
+        if candidate:
             return candidate.isoformat()
-    cutoff_yyyymmdd = row.get('cutoff_yyyymmdd')
-    if cutoff_yyyymmdd:
-        try:
-            ymd_int = int(cutoff_yyyymmdd)
-            digits = f"{ymd_int:08d}"
-            candidate = date(int(digits[:4]), int(
-                digits[4:6]), int(digits[6:8]))
-        except Exception:
-            candidate = None
-        if candidate and candidate <= today:
-            return candidate.isoformat()
-    cutoff_year_month = row.get('cutoff_year_month')
-    if cutoff_year_month:
-        try:
-            ym_int = int(cutoff_year_month)
-            digits = f"{ym_int:06d}"
-            year = int(digits[:4])
-            month = int(digits[4:6])
-            if month:
-                day = min(28, calendar.monthrange(year, month)[1])
-                candidate = date(year, month, day)
-            else:
-                candidate = None
-        except Exception:
-            candidate = None
-        if candidate and candidate <= today:
-            return candidate.isoformat()
-    # @todo: fix the date in database!
-    return '2025-07-01'
+    return None
 
 
 def get_pub_date_score(pub_date_year: Optional[int]):
@@ -488,6 +484,10 @@ def fusion_sort_key(
 
 
 def _format_pubmed_pub_date(meta: dict) -> str:
+    publish_date = meta.get('publish_date')
+    if publish_date:
+        digits = f"{int(publish_date):08d}"
+        return f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}"
     first_day = meta.get('pub_date_first_day')
     if first_day:
         return first_day
@@ -503,7 +503,15 @@ def _format_pubmed_pub_date(meta: dict) -> str:
 
 def pack_pubmed_meta(meta: dict) -> dict:
     hash_value = meta.get('hash') or ''
-    id = f'pubmed:hash:{hash_value}' if hash_value else ''
+    pmcid = str(meta.get('pmcid') or meta.get('id') or '').strip()
+    if pmcid.upper().startswith('PMC'):
+        pmcid = pmcid[3:]
+    pmid = str(meta.get('pmid') or '').strip()
+    if pmid.upper().startswith('PMID'):
+        pmid = pmid[4:].lstrip(':').strip()
+    id = f'pubmed:PMC{pmcid}' if pmcid else ''
+    if not id and pmid:
+        id = f'pubmed:PMID{pmid}'
     url_source = meta.get('url') or ''
     base_url = get_public_base_url()
     url_ii = f"{base_url}/documents/{id}" if id else ''
@@ -520,15 +528,15 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'pub_date': _format_pubmed_pub_date(meta),
         'journal': meta.get('journal') or '',
         'license': '',
-        'reference_count': meta.get('citation_count') or 0,
+        'reference_count': meta.get('reference_count') or 0,
         'url_ii': url_ii,
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            '_id': str(meta.get('id') or ''),
+            '_id': pmcid,
             'hash': hash_value,
-            'pmid': meta.get('pmid') or '',
-            'pmcid': meta.get('pmcid') or '',
+            'pmid': pmid,
+            'pmcid': pmcid,
         },
     }
 
@@ -536,7 +544,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
 async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
-    Supports unified identifiers: pubmed:pmid:xxx, pubmed:pmcid:xxx, pubmed:doi:xxx.
+    Supports unified identifiers like pubmed:PMC123 and pubmed:PMID123.
     """
     try:
         source, id_type, id_value = parse_identifier(identifier)
@@ -638,10 +646,15 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
             'introduction': '',
             'authors': authors,
             'categories': [],  # Mesh terms could be here but keeping simple
+            'publish_date': (
+                pub_date_year_month * 100
+                if pub_date_year_month
+                else pub_date_year * 10000
+            ),
             'pub_date_year': pub_date_year,
             'pub_date_year_month': pub_date_year_month,
             'journal': journal,
-            'citation_count': 0,
+            'reference_count': 0,
             'url': f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
             'license': '',
         }
@@ -650,7 +663,11 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
 
         # Override fields
         base_url = get_public_base_url()
-        unified_id = f"{source}:{id_type}:{id_value}"
+        unified_id = (
+            f'pubmed:PMC{id_value}'
+            if id_type == 'pmcid'
+            else f'pubmed:PMID{id_value}'
+        )
 
         packed_meta['id'] = unified_id
         packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
@@ -676,6 +693,7 @@ async def get_pubmed_article_info_by_id(
         return []
     if isinstance(ids[0], int):
         id_type = "id"
+        ids = [str(id) for id in ids]
     else:
         _, id_type, _ = parse_identifier(ids[0])
         ids = [parse_identifier(id)[2] for id in ids]
@@ -706,19 +724,10 @@ async def get_pubmed_article_info_by_id(
     if not raw:
         res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
-    if res == None and not multiple and id_type in ("pmcid", "pmid", "doi"):
-        res = await get_pubmed_source_meta_by_id(f"pubmed:{id_type}:{ids[0]}")
+    if res == None and not multiple and id_type in ("pmcid", "pmid"):
+        prefix = 'PMC' if id_type == 'pmcid' else 'PMID'
+        res = await get_pubmed_source_meta_by_id(f"pubmed:{prefix}{ids[0]}")
     return res
-
-
-async def fetch_pubmed_body_sections(article_id: str) -> list[dict]:
-    sql = f"""SELECT title AS section_title, text AS section_text
-        FROM {PUBMED_BODY_SECTION_TABLE}
-        WHERE article_id = %s"""
-    try:
-        return await execute_query(sql, (int(article_id),))
-    except (ValueError, TypeError):
-        return []
 
 
 def _format_author_list(authors: Optional[list[str]]) -> str:
@@ -729,7 +738,7 @@ def _format_author_list(authors: Optional[list[str]]) -> str:
     return ", ".join(authors)
 
 
-def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
+def build_pubmed_markdown(article: dict) -> str:
     assembled: list[str] = []
     title = (article.get("title") or "").strip()
     if title:
@@ -769,28 +778,6 @@ def build_pubmed_markdown(article: dict, sections: list[dict]) -> str:
         formatted_categories = ", ".join(str(cat) for cat in categories if cat)
         if formatted_categories:
             assembled.append(f"**Categories:** {formatted_categories}")
-    has_abstract_section = bool((article.get("abstract") or "").strip())
-    has_introduction_section = bool(
-        (article.get("introduction") or "").strip())
-    body_sections: list[str] = []
-    for section in sections:
-        section_title = (section.get("section_title")
-                         or section.get("title") or "").strip()
-        section_text = (section.get("section_text")
-                        or section.get("text") or "").strip()
-        if not section_text:
-            continue
-        normalized_title = section_title.lower()
-        if "abstract" in normalized_title and has_abstract_section:
-            continue
-        if "introduction" in normalized_title and has_introduction_section:
-            continue
-        if section_title:
-            body_sections.append(f"## {section_title}\n{section_text}")
-        else:
-            body_sections.append(section_text)
-    if body_sections:
-        assembled.extend(body_sections)
     if not assembled:
         return "# PubMed Article\n\nNo content available."
     return "\n\n".join(block for block in assembled if block)
@@ -865,9 +852,7 @@ async def get_pubmed_markdown_content(
                 print(f"PubMed MD => Error processing PDF: {e}")
     # 4. Fallback to Preview
     print("PubMed MD => Generating Basic Preview on the fly...")
-    article_id = meta.get('id')
-    sections = await fetch_pubmed_body_sections(article_id)
-    markdown = build_pubmed_markdown(meta, sections)
+    markdown = build_pubmed_markdown(meta)
     return None, f"**PREVIEW ONLY**\n\n" + markdown
 
 
@@ -982,20 +967,26 @@ def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optio
 def get_sorting_meta(ids: list) -> tuple:
     normalized_ids: list[int] = []
     for raw in ids:
+        value = _to_optional_int(raw)
+        if value is not None:
+            normalized_ids.append(value)
+            continue
         try:
-            normalized_ids.append(int(str(raw)))
+            normalized_ids.append(
+                int(normalize_identifier(PUBMED, 'pmcid', raw))
+            )
         except (TypeError, ValueError):
             continue
     if not normalized_ids:
         return "", ()
-    placeholders = ",".join(["%s"] * len(normalized_ids))
-    sql = f"""SELECT article_id AS id,
-        COALESCE(pub_date_year, 0) AS pub_date_year,
-        COALESCE(pub_date_year_month, 0) AS pub_date_year_month,
-        COALESCE(pub_date_yyyymmdd, 0) AS pub_date_yyyymmdd
-        FROM {PUBMED_PUBDATE_VIEW}
-        WHERE article_id IN ({placeholders})"""
-    return sql, tuple(normalized_ids)
+    sql = f"""SELECT pmcid AS id,
+        publish_date,
+        {publish_date_year_sql('publish_date')} AS pub_date_year,
+        (publish_date / 100)::integer AS pub_date_year_month,
+        publish_date AS pub_date_yyyymmdd
+        FROM {PUBMED_ARTICLE_TABLE}
+        WHERE pmcid = ANY(%s::bigint[])"""
+    return sql, (normalized_ids,)
 
 
 async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationPubMed(), agent_request=False, debug: bool = False):
@@ -1082,13 +1073,13 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
             print("[DEBUG] Scheduling abstract BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp["keywords"], template_bm25_search_pubmed_abstract,
-            PUBMED_ABSTRACT_VIEW, ext_args=search_filter_args)))
+            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
         if debug:
             print("[DEBUG] Scheduling introduction BM25 search")
         tasks.append(asyncio.create_task(_perform_bm25_search(
             tp_resp["keywords"], template_bm25_search_pubmed_introduction,
-            PUBMED_INTRO_VIEW, ext_args=search_filter_args)))
+            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
     if (
         config.abstract_vector_weight + config.introduction_vector_weight > 0
         and tp_resp["vector"]
@@ -1523,340 +1514,6 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
     logger.info(message)
 
 # ---------------------------------------------------------------------------
-# PubMed S3/FTP fetch helpers
-
-
-PUBMED_STORAGE_BUCKET = 'medpub'
-SUB_DIR_TAR = 'oa_package'
-
-
-def build_pubmed_storage_address(sub_dir, rel_path):
-    return _get_address_by_key(
-        os.path.join(sub_dir, rel_path),
-        PUBMED_STORAGE_BUCKET,
-    )
-
-
-# ---------------------------------------------------------------------------
-# PubMed tarball fetcher
-
-
-TAR_BASE_URL = 'https://ftp.ncbi.nlm.nih.gov/pub/pmc/oa_package'
-DEFAULT_TAR_TIMEOUT = (5, 120)
-ERR_NO_PMCID = 'No PMCID available for PubMed record.'
-ERR_TAR_NOT_FOUND = 'Tarball not available for PubMed record.'
-
-
-@dataclass
-class TarFetchStats:
-    processed: int
-    downloaded: int
-    skipped: int
-    errors: int
-
-
-class PubMedTarFetcher:
-    dataset_name = 'pubmed'
-    sleep_seconds = 3
-
-    def __init__(self, *, batch_size: int = 25, request_timeout: Tuple[int, int] = DEFAULT_TAR_TIMEOUT) -> None:
-        self.batch_size = batch_size
-        self.request_timeout = request_timeout
-        self._prepared = False
-        self._operations: List[dict] = []
-
-    async def run_cycle(self, *, sleep: bool = True) -> Optional[Dict[str, Any]]:
-        await self._prepare()
-        items = await self._get_unprocessed()
-        probe_item = await self._ensure_probe(items)
-        if not items:
-            payload = {
-                'dataset': self.dataset_name,
-                'stats': {
-                    'processed': 0,
-                    'downloaded': 0,
-                    'skipped': 0,
-                    'errors': 0,
-                },
-                'operations': [],
-                'active': False,
-            }
-            return payload
-
-        stats = await self._process_items(items, probe_item)
-        operations = self._consume_operations()
-        payload = {
-            'dataset': self.dataset_name,
-            'stats': {
-                'processed': stats.processed,
-                'downloaded': stats.downloaded,
-                'skipped': stats.skipped,
-                'errors': stats.errors,
-            },
-            'operations': operations,
-            'active': bool(stats.processed or stats.downloaded or operations),
-        }
-        if sleep:
-            await asyncio.sleep(self.sleep_seconds)
-        return payload
-
-    async def run_until_idle(self) -> None:
-        while True:
-            result = await self.run_cycle()
-            if result is None or not result.get('active'):
-                break
-
-    async def _prepare(self) -> None:
-        if not self._prepared:
-            self._prepared = True
-
-    async def _get_unprocessed(self) -> List[dict]:
-        sql = (
-            f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
-            "WHERE ready = FALSE "
-            "AND original_tar_storage_id IS NULL "
-            "AND pmcid IS NOT NULL "
-            "AND pmcid != '' "
-            "ORDER BY article_id ASC LIMIT %s"
-        )
-        return await query(sql, (self.batch_size,))
-
-    async def _ensure_probe(self, items: List[dict]) -> Optional[dict]:
-        if not GlobalConfig.DRYRUN:
-            return None
-        probe = random.choice(items) if items else await self._sample_probe_item()
-        if probe and probe not in items:
-            items.append(probe)
-        if probe:
-            self._record_operation(
-                'dryrun_probe',
-                probe,
-                {'type': 'pubmed_tar', 'pmcid': probe.get('pmcid')},
-            )
-            print(
-                "[Dryrun] 🔍 Probing PubMed TAR download for PMCID {pmcid} (article_id {article_id})."
-                .format(
-                    pmcid=probe.get('pmcid'),
-                    article_id=probe.get('article_id'),
-                )
-            )
-        elif GlobalConfig.DRYRUN:
-            self._record_operation(
-                'dryrun_probe',
-                None,
-                {'type': 'pubmed_tar', 'warning': 'no_records_available'},
-            )
-            print(
-                "[Dryrun] ⚠️ Unable to select PubMed TAR probe candidate (no records available).")
-        return probe
-
-    async def _sample_probe_item(self) -> Optional[dict]:
-        sql_candidates = [
-            (
-                f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
-                "TABLESAMPLE SYSTEM (0.5) "
-                "WHERE pmcid IS NOT NULL AND pmcid != '' "
-                "LIMIT 1"
-            ),
-            (
-                f"SELECT article_id, pmcid FROM {PUBMED_ARTICLES_TABLE} "
-                "ORDER BY article_id DESC LIMIT 1"
-            ),
-        ]
-        for sql in sql_candidates:
-            rows = await query(sql)
-            if rows:
-                return rows[0]
-        return None
-
-    async def _process_items(self, items: List[dict], probe_item: Optional[dict]) -> TarFetchStats:
-        processed = 0
-        downloaded = 0
-        skipped = 0
-        errors = 0
-        hash_source = json_dumps(items)
-        task_hash = hashlib.sha256(
-            hash_source.encode('utf-8')).hexdigest()[:16]
-        with tempfile.TemporaryDirectory(suffix=f'-{task_hash}') as tmpdir:
-            for record in items:
-                processed += 1
-                article_id = record.get('article_id')
-                if not GlobalConfig.DRYRUN:
-                    print(f'✨ Processing record: {article_id}')
-                try:
-                    await self._process_single(
-                        record,
-                        tmpdir,
-                        dryrun_probe=GlobalConfig.DRYRUN and probe_item is not None and record is probe_item,
-                    )
-                    downloaded += 1
-                except Exception as exc:  # pragma: no cover - defensive guard
-                    message = str(exc)
-                    if message in {ERR_NO_PMCID, ERR_TAR_NOT_FOUND}:
-                        print(f'⚠️ Skipping {article_id}: {message}')
-                        skipped += 1
-                        if not GlobalConfig.DRYRUN:
-                            await self._update_origin(article_id, '')
-                        continue
-                    print(f'❌ Error handling {article_id}: {message}')
-                    errors += 1
-                    if not GlobalConfig.DRYRUN:
-                        await self._update_origin(article_id, '')
-                    raise
-        return TarFetchStats(processed, downloaded, skipped, errors)
-
-    async def _process_single(self, record: dict, tmpdir: str, *, dryrun_probe: bool = False) -> None:
-        article_id = record['article_id']
-        pmcid = self._normalize_pmcid(record.get('pmcid'))
-        if not pmcid:
-            raise RuntimeError(ERR_NO_PMCID)
-        rel_path = self._build_rel_path(pmcid)
-        tar_url = self._build_tar_url(rel_path)
-        s3_key = build_pubmed_storage_address(SUB_DIR_TAR, rel_path)
-        if GlobalConfig.DRYRUN:
-            self._record_operation(
-                'update_origin_tar',
-                {'article_id': article_id},
-                {'pmcid': pmcid, 's3_key': s3_key,
-                    'tar_url': tar_url, 'article_id': article_id},
-            )
-            if not dryrun_probe:
-                return
-            self._dryrun_download_tar(pmcid, tar_url, tmpdir)
-            self._record_operation(
-                'simulate_update_origin_tar',
-                {'article_id': article_id},
-                {
-                    'table': PUBMED_ARTICLES_TABLE,
-                    'pmcid': pmcid,
-                    'article_id': article_id,
-                    'planned_original_tar_storage_id': s3_key,
-                    'sql': self._format_update_sql(article_id, s3_key),
-                },
-            )
-            return
-
-        local_path = os.path.join(tmpdir, f'{pmcid}.tar.gz')
-        await asyncio.to_thread(self._download_tar, tar_url, local_path)
-        print(f'✅ Downloaded {tar_url} => {local_path}')
-        origin_storage_id = await asyncio.to_thread(
-            upload_file,
-            local_path,
-            s3_key,
-            bucket=PUBMED_STORAGE_BUCKET,
-        )
-        print(f'✅ Uploaded to S3: {origin_storage_id}')
-        await self._update_origin(article_id, origin_storage_id)
-
-    async def _update_origin(self, article_id: int, storage_id: str) -> None:
-        await execute(
-            f"UPDATE {PUBMED_ARTICLES_TABLE} "
-            "SET original_tar_storage_id = %s "
-            "WHERE article_id = %s",
-            (storage_id or '', article_id),
-        )
-        if not GlobalConfig.DRYRUN:
-            print(
-                f"🔥 Updated record {article_id} with TAR storage {storage_id or ''}")
-
-    @staticmethod
-    def _normalize_pmcid(raw: Any) -> Optional[str]:
-        if raw is None:
-            return None
-        text = str(raw).strip()
-        if not text:
-            return None
-        text = text.upper()
-        if text.startswith('PMCID:'):
-            text = text.split(':', 1)[1].strip()
-        if not text.startswith('PMC'):
-            digits_only = ''.join(ch for ch in text if ch.isdigit())
-            if digits_only:
-                text = f'PMC{digits_only}'
-            else:
-                return None
-        digits = ''.join(ch for ch in text if ch.isdigit())
-        if not digits:
-            return None
-        return f'PMC{digits}'
-
-    @staticmethod
-    def _build_rel_path(pmcid: str) -> str:
-        digest = hashlib.md5(pmcid.encode('utf-8')).hexdigest()
-        return os.path.join(digest[:2], digest[2:4], f'{pmcid}.tar.gz')
-
-    @staticmethod
-    def _build_tar_url(rel_path: str) -> str:
-        normalized = rel_path.replace(os.sep, '/')
-        url = f'{TAR_BASE_URL}/{normalized}'
-        print(f'🔗 TAR URL: {url}')
-        return url
-
-    def _download_tar(self, url: str, destination: str) -> None:
-        try:
-            response = requests.get(
-                url,
-                headers=HEADERS,
-                stream=True,
-                timeout=self.request_timeout,
-            )
-        except requests.RequestException as exc:
-            raise RuntimeError(
-                f'Network error fetching tarball: {exc}') from exc
-        if response.status_code == 404:
-            raise RuntimeError(ERR_TAR_NOT_FOUND)
-        try:
-            response.raise_for_status()
-        except requests.HTTPError as exc:
-            raise RuntimeError(f'HTTP error fetching tarball: {exc}') from exc
-        with open(destination, 'wb') as handle:
-            for chunk in response.iter_content(chunk_size=1024 * 1024):
-                if chunk:
-                    handle.write(chunk)
-
-    def _record_operation(self, action: str, meta: Optional[dict], detail: Optional[dict] = None) -> None:
-        if not GlobalConfig.DRYRUN:
-            return
-        record: Dict[str, Any] = {'action': action}
-        if meta:
-            if meta.get('article_id') is not None:
-                record['article_id'] = str(meta['article_id'])
-            elif meta.get('id') is not None:
-                record['id'] = str(meta['id'])
-        if detail is not None:
-            record['detail'] = detail
-        self._operations.append(record)
-
-    def _consume_operations(self) -> List[dict]:
-        if not self._operations:
-            return []
-        ops = list(self._operations)
-        self._operations.clear()
-        return ops
-
-    def _dryrun_download_tar(self, pmcid: str, tar_url: str, tmpdir: str) -> None:
-        local_path = os.path.join(tmpdir, f'dryrun-{pmcid}.tar.gz')
-        print(
-            "[Dryrun] ⬇️ Attempting PubMed TAR download for {pmcid} from {url}."
-            .format(pmcid=pmcid, url=tar_url)
-        )
-        try:
-            self._download_tar(tar_url, local_path)
-            print(f'[Dryrun] ✅ Downloaded TAR: {tar_url}')
-        finally:
-            try:
-                os.remove(local_path)
-            except OSError:
-                pass
-
-    @staticmethod
-    def _format_update_sql(article_id: int, s3_key: str) -> str:
-        return (
-            f"UPDATE {PUBMED_ARTICLES_TABLE} SET original_tar_storage_id = '{s3_key}' "
-            f"WHERE article_id = {article_id};"
-        )
-
-# ---------------------------------------------------------------------------
 # PubMed OAI harvesting
 
 
@@ -1866,7 +1523,7 @@ METADATA_PREFIX = 'pmc_fm'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 10
-PUBMED_ARTICLES_TABLE = 'pubmed.ts_pubmed_articles'
+PUBMED_ARTICLES_TABLE = PUBMED_ARTICLE_TABLE
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 XML_NS = 'http://www.w3.org/XML/1998/namespace'
@@ -1896,11 +1553,44 @@ class PubMedRecord:
     supplementary_materials: List[dict] = field(default_factory=list)
     sections: List[dict] = field(default_factory=list)
     processing_meta: Dict[str, str] = field(default_factory=dict)
-    authors_raw: List[dict] = field(default_factory=list)
     categories: List[str] = field(default_factory=list)
-    counts: Dict[str, int] = field(default_factory=dict)
+    reference_count: Optional[int] = None
     journal_meta: Dict[str, Any] = field(default_factory=dict)
     pub_dates: Dict[str, str] = field(default_factory=dict)
+    citations: List[dict] = field(default_factory=list)
+
+
+def _normalize_pmcid(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    normalized = value.strip()
+    if normalized.lower().startswith('pmc'):
+        normalized = normalized[3:]
+    return normalized if normalized.isdigit() else None
+
+
+def _normalize_pmid(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    normalized = value.strip()
+    return normalized if normalized.isdigit() else None
+
+
+def _normalize_doi(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    normalized = value.strip().lower()
+    if normalized.startswith('doi:'):
+        normalized = normalized[4:].strip()
+    return normalized or None
+
+
+def _journal_title_hash_key(title: Optional[str]) -> Optional[str]:
+    normalized = (title or '').strip()
+    if not normalized:
+        return None
+    digest = hashlib.md5(normalized.upper().encode('utf-8')).hexdigest()
+    return f'{JOURNAL_TITLE_KEY_PREFIX}{digest}'
 
 
 def _collect_journal_meta(front: ET.Element, ns: Dict[str, str]) -> Dict[str, Any]:
@@ -1918,9 +1608,10 @@ def _collect_journal_meta(front: ET.Element, ns: Dict[str, str]) -> Dict[str, An
         elif jid_type == 'iso-abbrev' and not nlm_ta:
             nlm_ta = _extract_text(jid)
     if nlm_ta:
-        meta['nlm_ta'] = nlm_ta
+        meta['nlm_ta'] = nlm_ta.strip()
 
-    meta['title'] = _extract_text(jm.find('j:journal-title-group/j:journal-title', ns))
+    meta['title'] = _extract_text(
+        jm.find('j:journal-title-group/j:journal-title', ns))
 
     for issn in jm.findall('j:issn', ns):
         pub_type = issn.get('pub-type')
@@ -1937,24 +1628,68 @@ def _collect_journal_meta(front: ET.Element, ns: Dict[str, str]) -> Dict[str, An
     return meta
 
 
-def _collect_counts(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, int]:
-    counts = {}
+def _collect_reference_count(
+    article_meta: ET.Element,
+    ns: Dict[str, str],
+) -> Optional[int]:
     counts_node = article_meta.find('j:counts', ns)
-    if counts_node is not None:
-        mapping = {
-            'j:page-count': 'page_cnt',
-            'j:fig-count': 'fig_cnt',
-            'j:table-count': 'table_cnt',
-            'j:equation-count': 'eq_cnt',
-            'j:ref-count': 'ref_cnt'
+    if counts_node is None:
+        return None
+    node = counts_node.find('j:ref-count', ns)
+    if node is None:
+        return None
+    value = node.get('count')
+    if value and value.isdigit():
+        count = int(value)
+        if count <= MAX_SMALLINT:
+            return count
+    return None
+
+
+def _merge_citation_targets(citations: List[dict]) -> List[dict]:
+    merged: List[dict] = []
+    for citation in citations:
+        candidate = {
+            'pmcid': _normalize_pmcid(citation.get('pmcid')),
+            'pmid': _normalize_pmid(citation.get('pmid')),
+            'doi': _normalize_doi(citation.get('doi')),
         }
-        for tag, key in mapping.items():
-            node = counts_node.find(tag, ns)
-            if node is not None:
-                val = node.get('count')
-                if val and val.isdigit():
-                    counts[key] = int(val)
-    return counts
+        if not any(candidate.values()):
+            continue
+
+        target = None
+        for existing in merged:
+            if (
+                candidate['pmcid'] and existing.get('pmcid') == candidate['pmcid']
+                or candidate['pmid'] and existing.get('pmid') == candidate['pmid']
+                or candidate['doi'] and existing.get('doi') == candidate['doi']
+            ):
+                target = existing
+                break
+        if target is None:
+            merged.append(candidate)
+            continue
+        for key, value in candidate.items():
+            if value and not target.get(key):
+                target[key] = value
+    return merged
+
+
+def _collect_citations(article: ET.Element, ns: Dict[str, str]) -> List[dict]:
+    citations: List[dict] = []
+    for ref in article.findall('j:back/j:ref-list//j:ref', ns):
+        citation = {'pmcid': None, 'pmid': None, 'doi': None}
+        for pub_id in ref.findall('.//j:pub-id', ns):
+            id_type = (pub_id.get('pub-id-type') or '').lower()
+            value = _extract_text(pub_id)
+            if id_type in ('pmc', 'pmcid'):
+                citation['pmcid'] = citation['pmcid'] or _normalize_pmcid(value)
+            elif id_type == 'pmid':
+                citation['pmid'] = citation['pmid'] or _normalize_pmid(value)
+            elif id_type == 'doi':
+                citation['doi'] = citation['doi'] or _normalize_doi(value)
+        citations.append(citation)
+    return _merge_citation_targets(citations)
 
 
 def _collect_pub_date(article_meta: ET.Element, ns: Dict[str, str]) -> Dict[str, str]:
@@ -2066,125 +1801,6 @@ def _collect_authors(article_meta: ET.Element, ns: Dict[str, str], affiliations:
             authors.append(f"{name} ({'; '.join(aff_texts)})")
         else:
             authors.append(name)
-    return authors
-
-
-def _collect_raw_authors(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
-    authors: List[dict] = []
-
-    # 1. Collect potential emails from author-notes/corresp if not in contrib
-    # This is a bit heuristic, but common in PMC
-    corresp_emails: Dict[str, str] = {}
-    author_notes = article_meta.find('j:author-notes', ns)
-    if author_notes is not None:
-        for corresp in author_notes.findall('j:corresp', ns):
-            # identifier might be id or via label?
-            # heuristic: just collect all emails found in corresp?
-            # Or map by id if possible.
-            # Many times corresp="yes" in contrib tags it, but link is weak.
-            # For now, let's rely on contrib-based extraction + check global corresp map if needed?
-            # Actually, simplest is to extract what's strictly associated.
-            pass
-
-    index = 0
-    for contrib in article_meta.findall('j:contrib-group/j:contrib', ns):
-        contrib_type = contrib.get('contrib-type')
-        if contrib_type and contrib_type != 'author':
-            continue
-
-        index += 1
-
-        # Name
-        name_node = contrib.find('j:name', ns)
-        surname = _extract_text(
-            name_node.find('j:surname', ns)) if name_node is not None else ''
-        given = _extract_text(
-            name_node.find('j:given-names', ns)) if name_node is not None else ''
-
-        # Fallback to string-name if structured name is missing
-        if not surname and not given:
-            string_name = _extract_text(contrib.find('j:string-name', ns))
-            if string_name:
-                surname = string_name # Put full name in surname? or split?
-                # User schema has surname_raw / given_raw.
-                # Let's just create a raw_json entry for string_name and leave fields empty or best effort.
-                pass
-
-        # Affiliations
-        aff_ids = [xref.get('rid') for xref in contrib.findall(
-            'j:xref[@ref-type=\"aff\"]', ns) if xref.get('rid')]
-        # Unique and sorted
-        aff_ids = sorted(list(set(aff_ids)))
-
-        # ORCID
-        orcid = ''
-        for cid in contrib.findall('j:contrib-id', ns):
-            if cid.get('contrib-id-type') == 'orcid':
-                orcid = _extract_text(cid)
-                break
-
-        # Emails
-        emails: List[str] = []
-        for email_node in contrib.findall('j:email', ns):
-            em = _extract_text(email_node)
-            if em:
-                emails.append(em)
-
-        # Corresponding
-        is_corresponding = contrib.get('corresp') == 'yes'
-
-        # Equal contrib
-        equal_contrib = False
-        # Check explicit role
-        for role in contrib.findall('j:role', ns):
-            if role.get('equal-contrib') == 'yes':
-                equal_contrib = True
-                break
-
-        # Addresses / URI
-        uri = _extract_text(contrib.find('j:uri', ns))
-        if not uri:
-            uri_node = contrib.find('j:address/j:uri', ns)
-            if uri_node is not None:
-                uri = _extract_text(uri_node)
-
-        # Degrees
-        degrees: List[str] = []
-        for deg in contrib.findall('j:degrees', ns):
-            d = _extract_text(deg)
-            if d:
-                degrees.append(d)
-
-        raw_json = {
-            'surname': surname,
-            'given-names': given,
-            'aff_ids': aff_ids,
-            'orcid': orcid,
-            'emails': emails,
-            'corresp': is_corresponding,
-            'equal_contrib': equal_contrib,
-            'degrees': degrees,
-            'uri': uri
-        }
-
-        authors.append({
-            'author_idx': index,
-            'surname_raw': surname,
-            'given_raw': given,
-            'email_raw': emails[0] if emails else None,
-            'phones_raw': [],
-            'equal_contrib': equal_contrib,
-            'aff_ids_raw': aff_ids,
-            'raw_json': raw_json,
-            # 'trans_surname_raw': None,
-            # 'trans_given_raw': None,
-            # 'trans_lang': None,
-            'degrees': degrees,
-            'orcid': orcid,
-            'uri': uri,
-            'corresponding': is_corresponding
-        })
-
     return authors
 
 
@@ -2357,11 +1973,17 @@ async def fetch_existing_identifiers(pmc_ids: List[str], pm_ids: List[str]) -> T
     conditions: List[str] = []
     params = []
     if pmc_ids:
-        conditions.append('pmcid = ANY(%s)')
-        params.append(pmc_ids)
+        conditions.append('pmcid = ANY(%s::bigint[])')
+        params.append([
+            value for value in (_to_optional_int(item) for item in pmc_ids)
+            if value is not None
+        ])
     if pm_ids:
-        conditions.append('pmid = ANY(%s)')
-        params.append(pm_ids)
+        conditions.append('pmid = ANY(%s::bigint[])')
+        params.append([
+            value for value in (_to_optional_int(item) for item in pm_ids)
+            if value is not None
+        ])
     if not conditions:
         return set(), set()
     sql = f"SELECT pmcid, pmid FROM {PUBMED_ARTICLES_TABLE} WHERE " + \
@@ -2406,26 +2028,131 @@ def build_dates_json(record: PubMedRecord) -> Optional[Dict[str, str]]:
     return result or None
 
 
-def build_subjects_json(record: PubMedRecord) -> Optional[Dict[str, list]]:
-    subjects: Dict[str, list] = {}
-    if record.sections:
-        subjects['sections'] = record.sections
-    if record.mesh_headings:
-        subjects['mesh_headings'] = record.mesh_headings
-    if record.publication_types:
-        subjects['publication_types'] = record.publication_types
-    if record.chemicals:
-        subjects['chemicals'] = record.chemicals
-    if record.categories:
-        subjects['heading'] = record.categories
-    return subjects or None
+PUBMED_DATE_SOURCE_PRIORITY = {
+    'epub': 1,
+    'ppub': 2,
+    'pub': 3,
+    'epub-ppub': 4,
+    'collection': 5,
+    'pmc-release': 6,
+    'online': 7,
+    'preprint': 8,
+    'epreprint': 8,
+    'accepted': 9,
+    'corrected-typeset': 10,
+    'received': 11,
+}
 
 
-def build_keywords(record: PubMedRecord) -> Optional[List[str]]:
+def _publish_date_from_parts(
+    year: int,
+    month: int = 0,
+    day: int = 0,
+) -> Optional[int]:
+    if year < 1700 or year > 2100:
+        return None
+    if month < 0 or month > 12:
+        month = 0
+    if month == 0:
+        day = 0
+    elif day < 0:
+        day = 0
+    elif day > 0:
+        day = min(day, calendar.monthrange(year, month)[1])
+    return year * 10000 + month * 100 + day
+
+
+def _parse_pubmed_publish_date(value: str) -> Optional[int]:
+    if not value:
+        return None
+    parts = re.findall(r'\d+', str(value))
+    if not parts or len(parts[0]) < 4:
+        return None
+    year = int(parts[0][:4])
+    month = int(parts[1]) if len(parts) >= 2 and parts[1] else 0
+    day = int(parts[2]) if len(parts) >= 3 and parts[2] else 0
+    return _publish_date_from_parts(year, month, day)
+
+
+def infer_pubmed_publish_date(
+    pub_dates: Dict[str, str],
+    *,
+    fallback: Optional[date] = None,
+) -> Optional[int]:
+    candidates = []
+    for source, value in (pub_dates or {}).items():
+        publish_date = _parse_pubmed_publish_date(value)
+        if not publish_date:
+            continue
+        day = publish_date % 100
+        month = (publish_date // 100) % 100
+        precision_rank = 2 if day else (1 if month else 0)
+        priority = PUBMED_DATE_SOURCE_PRIORITY.get(source, 99)
+        candidates.append((priority, -precision_rank, publish_date))
+    if candidates:
+        candidates.sort()
+        return candidates[0][2]
+    if fallback:
+        return _publish_date_from_parts(fallback.year, fallback.month, fallback.day)
+    return None
+
+
+def _dedupe_text_values(values: Optional[Sequence[Any]]) -> List[str]:
+    normalized: List[str] = []
+    seen: set[str] = set()
+    for value in values or []:
+        if not isinstance(value, str):
+            continue
+        text = value.strip()
+        if text and text not in seen:
+            seen.add(text)
+            normalized.append(text)
+    return normalized
+
+
+def build_keywords(record: PubMedRecord) -> List[str]:
     keywords: List[str] = []
     for group in record.keywords:
         keywords.extend(group.get('keywords', []))
-    return keywords or None
+    return _dedupe_text_values(keywords)
+
+
+def build_subject_metadata(
+    record: PubMedRecord,
+) -> tuple[Optional[Dict[str, Any]], List[str]]:
+    subjects: Dict[str, Any] = {}
+    flat_values: List[str] = []
+
+    def add_flat(values: Sequence[Any]) -> None:
+        flat_values.extend(values)
+
+    heading = _dedupe_text_values(record.categories)
+    if heading:
+        subjects['heading'] = heading
+        add_flat(heading)
+
+    keyword_values = build_keywords(record)
+    if keyword_values:
+        subjects['keywords'] = keyword_values
+        add_flat(keyword_values)
+
+    if record.mesh_headings:
+        subjects['mesh_headings'] = record.mesh_headings
+        for mesh in record.mesh_headings:
+            add_flat([mesh.get('DescriptorName')])
+            add_flat(mesh.get('Qualifiers') or [])
+
+    publication_types = _dedupe_text_values(record.publication_types)
+    if publication_types:
+        subjects['publication_types'] = publication_types
+        add_flat(publication_types)
+
+    if record.chemicals:
+        subjects['chemicals'] = record.chemicals
+        for chemical in record.chemicals:
+            add_flat([chemical.get('Name')])
+
+    return subjects or None, _dedupe_text_values(flat_values)
 
 
 def build_funding(
@@ -2473,14 +2200,8 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'publisher-id') or article_ids.get('publisher')
     article_type_raw = record.processing_meta.get(
         'article_type') if record.processing_meta else None
-    keywords = build_keywords(record)
-    if record.chemicals:
-        for chem in record.chemicals:
-            if chem.get('Name'):
-                keywords.append(chem['Name'])
-
     dates_json = build_dates_json(record)
-    subjects_json = build_subjects_json(record)
+    subjects, categories = build_subject_metadata(record)
     funding_statements, funders_json = build_funding(record)
     (
         license_text,
@@ -2496,6 +2217,11 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'stored_files', []) if record.processing_meta else []
     self_uris_json = record.processing_meta.get(
         'self_uris', []) if record.processing_meta else []
+    publish_date = infer_pubmed_publish_date(
+        record.pub_dates,
+        fallback=date.today(),
+    )
+    journal_title = record.journal_meta.get('title') or record.journal
     return {
         'pmid': pmid,
         'pmcid': pmcid,
@@ -2504,7 +2230,11 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'article_type_raw': article_type_raw,
         'title': record.title,
         'journal': record.journal,
+        'nlm_ta': record.journal_meta.get('nlm_ta'),
+        'journal_title': journal_title,
         'abstract': record.abstract,
+        'reference_count': record.reference_count,
+        'publish_date': publish_date,
         'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',
         'pub_year': record.pub_date_year,
         'dates_json': dates_json,
@@ -2512,8 +2242,8 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'country': record.country,
         'isbn': record.isbn,
         'pub_type': record.publication_types,
-        'subjects_json': subjects_json,
-        'keywords': keywords,
+        'subjects': subjects,
+        'categories': categories,
         'funding_statements': funding_statements,
         'funders_json': funders_json,
         'license_text': license_text,
@@ -2526,79 +2256,49 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'supplementary_json': supplementary_json,
         'stored_files_json': stored_files_json,
         'self_uris_json': self_uris_json,
-        'authors_json': record.authors,
-        'article_authors': record.authors_raw,
+        'authors': record.authors,
         'mesh_headings': record.mesh_headings,
         'chemicals': record.chemicals,
         'article_ids_json': record.article_ids,
         'history_json': record.history,
         'funding_map': record.funding,
         'permissions_json': record.permissions,
+        'citations': record.citations,
         'raw_record_xml': '',  # Placeholder as raw XML is not currently in PubMedRecord
     }
 
 
-async def insert_pubmed_article(payload: Dict[str, Any]) -> None:
-    columns = [
-        'pmid',
-        'pmcid',
-        'doi',
-        'publisher_id_raw',
-        'article_type_raw',
-        'title',
-        'dates_json',
-        'subjects_json',
-        'keywords',
-        'funding_statements',
-        'funders_json',
-        'license_text',
-        'license_href',
-        'license_type',
-        'copyright_statement',
-        'copyright_year',
-        'holder',
-        'permissions_extras',
-        'supplementary_json',
-        'stored_files_json',
-        'self_uris_json',
-        'processing_status',
-        'ready',
-    ]
-    placeholders = ', '.join(['%s'] * len(columns))
-    values = [
-        payload.get('pmid'),
-        payload.get('pmcid'),
-        payload.get('doi'),
-        payload.get('publisher_id_raw'),
-        payload.get('article_type_raw'),
-        payload.get('title'),
-        Jsonb(payload.get('dates_json')) if payload.get(
-            'dates_json') else None,
-        Jsonb(payload.get('subjects_json')) if payload.get(
-            'subjects_json') else None,
-        payload.get('keywords'),
-        payload.get('funding_statements'),
-        Jsonb(payload.get('funders_json')) if payload.get(
-            'funders_json') else None,
-        payload.get('license_text'),
-        payload.get('license_href'),
-        payload.get('license_type'),
-        payload.get('copyright_statement'),
-        payload.get('copyright_year'),
-        payload.get('holder'),
-        Jsonb(payload.get('permissions_extras')) if payload.get(
-            'permissions_extras') else None,
-        Jsonb(payload.get('supplementary_json')) if payload.get(
-            'supplementary_json') else Jsonb([]),
-        Jsonb(payload.get('stored_files_json')) if payload.get(
-            'stored_files_json') else Jsonb([]),
-        Jsonb(payload.get('self_uris_json')) if payload.get(
-            'self_uris_json') else Jsonb([]),
-        'harvested',
-        False,
-    ]
-    sql = f"INSERT INTO {PUBMED_ARTICLES_TABLE} ({', '.join(columns)}) VALUES ({placeholders})"
-    await execute(sql, tuple(values))
+async def persist_pubmed_citations(
+    by_pmcid: Optional[str],
+    citations: List[dict],
+) -> None:
+    normalized_by_pmcid = _normalize_pmcid(by_pmcid)
+    normalized_citations = _merge_citation_targets(citations)
+    if not normalized_by_pmcid or not normalized_citations:
+        return
+    pmcids = [citation.get('pmcid') for citation in normalized_citations]
+    pmids = [citation.get('pmid') for citation in normalized_citations]
+    dois = [citation.get('doi') for citation in normalized_citations]
+    pmcid_values = [_to_optional_int(value) for value in pmcids]
+    pmid_values = [_to_optional_int(value) for value in pmids]
+    await query(
+        f"""
+        INSERT INTO {PUBMED_CITATION_TABLE} (by_pmcid, pmcid, pmid, doi)
+        SELECT %s, item.pmcid, item.pmid, item.doi
+        FROM unnest(%s::bigint[], %s::bigint[], %s::text[])
+            AS item(pmcid, pmid, doi)
+        WHERE item.pmcid IS NOT NULL
+           OR item.pmid IS NOT NULL
+           OR item.doi IS NOT NULL
+        ON CONFLICT DO NOTHING
+        """,
+        (
+            _to_optional_int(normalized_by_pmcid),
+            pmcid_values,
+            pmid_values,
+            dois,
+        ),
+    )
 
 
 def _collect_keywords(article_meta: ET.Element, ns: Dict[str, str]) -> List[dict]:
@@ -2697,81 +2397,6 @@ def _collect_supplementary_materials(article: ET.Element, ns: Dict[str, str]) ->
             'href': href,
         })
     return materials
-
-
-def _get_best_pub_date(pub_dates: Dict[str, str]) -> Optional[dict]:
-    if not pub_dates:
-        return None
-
-    # Priority: pub, epub, others
-    priority = {'pub': 1, 'epub': 2}
-
-    candidates = []
-    for dtype, dstr in pub_dates.items():
-        if not dstr:
-            continue
-        prio = priority.get(dtype, 3)
-        candidates.append((prio, dtype, dstr))
-
-    if not candidates:
-        return None
-
-    candidates.sort(key=lambda x: x[0])
-    best = candidates[0]
-    dtype, dstr = best[1], best[2]
-
-    # Parse YYYY-MM-DD
-    parts = dstr.split('-')
-    year, month, day = 0, 0, 0
-    if len(parts) >= 1 and parts[0].isdigit():
-        year = int(parts[0])
-    if len(parts) >= 2 and parts[1].isdigit():
-        month = int(parts[1])
-    if len(parts) >= 3 and parts[2].isdigit():
-        day = int(parts[2])
-
-    # Calculate derived fields
-    yyyymmdd = 0
-    year_month = 0
-    first_day = None
-    last_day = None
-
-    if year > 0:
-        if month > 0:
-             year_month = year * 100 + month
-             if day > 0:
-                 yyyymmdd = year_month * 100 + day
-                 try:
-                    first_day = date(year, month, day)
-                    last_day = first_day
-                 except ValueError:
-                    pass
-             else:
-                 # Month precision
-                 try:
-                    first_day = date(year, month, 1)
-                    last_day = date(year, month, calendar.monthrange(year, month)[1])
-                 except ValueError:
-                    pass
-        else:
-            # Year precision
-            try:
-                first_day = date(year, 1, 1)
-                last_day = date(year, 12, 31)
-            except ValueError:
-                pass
-
-    return {
-        'pub_date_source': dtype,
-        'pub_date_year': year,
-        'pub_date_year_month': year_month,
-        'pub_date_yyyymmdd': yyyymmdd,
-        'pub_date_first_day': first_day,
-        'pub_date_last_day': last_day,
-        'date_month': month,
-        'date_day': day
-    }
-
 
 def _collect_sections(body: Optional[ET.Element], ns: Dict[str, str]) -> List[dict]:
     sections: List[dict] = []
@@ -2891,7 +2516,6 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             abstract = _extract_abstract(article_meta, ns)
             affiliations = _collect_affiliations(article_meta, ns)
             authors = _collect_authors(article_meta, ns, affiliations)
-            authors_raw = _collect_raw_authors(article_meta, ns)
             journal = _extract_text(front.find(
                 'j:journal-meta/j:journal-title-group/j:journal-title', ns))
             isbn = _extract_issn(front, ns)
@@ -2911,11 +2535,12 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             permissions = _collect_permissions(article_meta, ns)
             supplementary = _collect_supplementary_materials(article, ns)
             categories = _collect_categories(article_meta, ns)
-            counts = _collect_counts(article_meta, ns)
+            reference_count = _collect_reference_count(article_meta, ns)
             journal_meta = _collect_journal_meta(front, ns)
             pub_dates_map = _collect_pub_date(article_meta, ns)
             body = article.find('j:body', ns)
             sections = _collect_sections(body, ns)
+            citations = _collect_citations(article, ns)
             processing_meta = _collect_processing_meta(
                 article.find('j:processing-meta', ns))
 
@@ -2941,11 +2566,11 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 supplementary_materials=supplementary,
                 sections=sections,
                 processing_meta=processing_meta,
-                authors_raw=authors_raw,
                 categories=categories,
-                counts=counts,
+                reference_count=reference_count,
                 journal_meta=journal_meta,
                 pub_dates=pub_dates_map,
+                citations=citations,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -2996,53 +2621,72 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
         existing_pmcids, existing_pmids = await fetch_existing_identifiers(
             pmcid_list, pmid_list)
 
-        # Identify unique journals in this batch
+        # Identify unique journals in this batch.
         unique_journals = {}
         for record in records:
             if record.journal_meta:
-                 key = record.journal_meta.get('nlm_ta') or record.journal_meta.get('title')
-                 if key:
-                     unique_journals[key] = record.journal_meta
+                key = (
+                    record.journal_meta.get('nlm_ta')
+                    or record.journal_meta.get('title')
+                )
+                if key:
+                    unique_journals[key] = record.journal_meta
 
-        # Resolve Journal IDs
-        journal_id_map = {}
         for key, meta in unique_journals.items():
             nlm_ta = meta.get('nlm_ta')
+            title = meta.get('title')
+            if not nlm_ta and title:
+                rows = await query(
+                    'SELECT nlm_ta::text AS nlm_ta '
+                    f'FROM {PUBMED_JOURNALS_TABLE} '
+                    'WHERE title = %s '
+                    "AND nlm_ta::text NOT LIKE 'title_key:%%' "
+                    'ORDER BY nlm_ta::text LIMIT 1',
+                    (title,),
+                )
+                row = rows[0] if rows else None
+                if row:
+                    nlm_ta = row['nlm_ta']
+                else:
+                    nlm_ta = _journal_title_hash_key(title)
+                if nlm_ta:
+                    meta['nlm_ta'] = nlm_ta
             if not nlm_ta:
                 continue
 
-            rows = await query(
-                'SELECT journal_id FROM pubmed.ts_pubmed_journals '
-                'WHERE nlm_ta = %s',
-                (nlm_ta,),
-            )
-            row = rows[0] if rows else None
-            if row:
-                journal_id_map[nlm_ta] = row['journal_id']
-            else:
-                sql_journal = """
-                INSERT INTO pubmed.ts_pubmed_journals (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
-                VALUES (%s, %s, %s, %s, %s)
+            sql_journal = f"""
+                INSERT INTO {PUBMED_JOURNALS_TABLE}
+                    (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
+                VALUES (%s::citext, %s, %s, %s, %s)
                 ON CONFLICT (nlm_ta) DO UPDATE SET
-                    title = EXCLUDED.title,
-                    issn_epub = EXCLUDED.issn_epub,
-                    issn_ppub = EXCLUDED.issn_ppub,
-                    publisher_id = EXCLUDED.publisher_id
-                RETURNING journal_id
-                """
-                try:
-                    res = await query(sql_journal, (
-                        nlm_ta,
-                        meta.get('title'),
-                        meta.get('issn_epub'),
-                        meta.get('issn_ppub'),
-                        meta.get('publisher_id')
-                    ))
-                    row = res[0] if res else None
-                    if row:
-                        journal_id_map[nlm_ta] = row['journal_id']
-                except Exception as e:
-                    logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
+                    title = COALESCE(
+                        NULLIF(EXCLUDED.title, ''),
+                        {PUBMED_JOURNALS_TABLE}.title
+                    ),
+                    issn_epub = COALESCE(
+                        NULLIF(EXCLUDED.issn_epub, ''),
+                        {PUBMED_JOURNALS_TABLE}.issn_epub
+                    ),
+                    issn_ppub = COALESCE(
+                        NULLIF(EXCLUDED.issn_ppub, ''),
+                        {PUBMED_JOURNALS_TABLE}.issn_ppub
+                    ),
+                    publisher_id = COALESCE(
+                        NULLIF(EXCLUDED.publisher_id, ''),
+                        {PUBMED_JOURNALS_TABLE}.publisher_id
+                    )
+                RETURNING nlm_ta::text AS nlm_ta
+            """
+            try:
+                await query(sql_journal, (
+                    nlm_ta,
+                    meta.get('title'),
+                    meta.get('issn_epub'),
+                    meta.get('issn_ppub'),
+                    meta.get('publisher_id'),
+                ))
+            except Exception as e:
+                logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
 
         inserted = 0
         skipped = 0
@@ -3059,12 +2703,6 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             try:
                 payload = build_article_payload(record)
 
-                journal_id = None
-                if record.journal_meta:
-                    nta = record.journal_meta.get('nlm_ta')
-                    if nta:
-                        journal_id = journal_id_map.get(nta)
-
                 if GlobalConfig.DRYRUN:
                     print('[Dryrun] Would insert article', pmcid)
                     if operations is not None:
@@ -3080,29 +2718,39 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     inserted += 1
                     continue
 
-                sql_article = """
-                INSERT INTO pubmed.ts_pubmed_articles
-                (pmcid, pmid, title, journal_id, isbn,
-                 dates_json, subjects_json, keywords,
-                 funding_statements, funders_json,
-                 license_text, license_href, license_type,
-                 copyright_statement, copyright_year, holder,
-                 permissions_extras,
-                 stored_files_json, self_uris_json, supplementary_json)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (article_id) DO NOTHING
-                RETURNING article_id
+                sql_article = f"""
+                    INSERT INTO {PUBMED_ARTICLE_TABLE}
+                    (pmcid, pmid, doi, title, nlm_ta, journal_title, isbn,
+                     dates_json, subjects, categories, abstract,
+                     authors, reference_count, publish_date,
+                     funding_statements, funders_json,
+                     license_text, license_href, license_type,
+                     copyright_statement, copyright_year, holder,
+                     permissions_extras,
+                     stored_files_json, self_uris_json, supplementary_json)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (pmcid) DO NOTHING
+                RETURNING pmcid
                 """
 
-                res = await query(sql_article, (
+                await query(sql_article, (
                     payload['pmcid'],
                     payload['pmid'],
+                    payload['doi'],
                     payload['title'],
-                    payload['journal_id'] if 'journal_id' in payload else journal_id,
+                    payload['nlm_ta'],
+                    payload['journal_title'],
                     payload['isbn'],
                     Jsonb(payload['dates_json']),
-                    Jsonb(payload['subjects_json']),
-                    payload['keywords'],
+                    Jsonb(payload['subjects']) if payload['subjects'] else None,
+                    payload['categories'],
+                    payload['abstract'],
+                    payload['authors'],
+                    payload['reference_count'],
+                    payload['publish_date'],
                     payload['funding_statements'],
                     Jsonb(payload['funders_json']),
                     payload['license_text'],
@@ -3116,199 +2764,10 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     Jsonb(payload['self_uris_json']),
                     Jsonb(payload['supplementary_json'])
                 ))
-
-                article_id = None
-                row = res[0] if res else None
-                if row:
-                    article_id = row['article_id']
-                else:
-                    chk = await query(
-                        'SELECT article_id FROM pubmed.ts_pubmed_articles '
-                        'WHERE pmcid = %s',
-                        (pmcid,),
-                    )
-                    row = chk[0] if chk else None
-                    if row:
-                        article_id = row['article_id']
-
-                if not article_id:
-                    logger.warning(f"Could not resolve article_id for {pmcid}")
-                    continue
-
-                if record.authors_raw:
-                    author_values = []
-                    for auth in record.authors_raw:
-                        author_values.append((
-                            article_id,
-                            auth['author_idx'],
-                            auth['surname_raw'],
-                            auth['given_raw'],
-                            auth['email_raw'],
-                            auth['phones_raw'],
-                            auth['equal_contrib'],
-                            auth['aff_ids_raw'],
-                            Jsonb(auth['raw_json']),
-                            auth['degrees'],
-                            auth['orcid'],
-                            auth['uri'],
-                            auth['corresponding']
-                        ))
-                    if author_values:
-                        sql_auth = """
-                        INSERT INTO pubmed.ts_pubmed_article_authors_raw
-                        (article_id, author_idx, surname_raw, given_raw, email_raw, phones_raw, equal_contrib, aff_ids_raw, raw_json, degrees, orcid, uri, corresponding)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (article_id, author_idx) DO UPDATE SET
-                        surname_raw = EXCLUDED.surname_raw,
-                        given_raw = EXCLUDED.given_raw,
-                        email_raw = EXCLUDED.email_raw,
-                        phones_raw = EXCLUDED.phones_raw,
-                        equal_contrib = EXCLUDED.equal_contrib,
-                        aff_ids_raw = EXCLUDED.aff_ids_raw,
-                        raw_json = EXCLUDED.raw_json,
-                        degrees = EXCLUDED.degrees,
-                        orcid = EXCLUDED.orcid,
-                        uri = EXCLUDED.uri,
-                        corresponding = EXCLUDED.corresponding;
-                        """
-                        await execute(sql_auth, author_values, batch=True)
-
-                if record.abstract:
-                    sql_abs_sec = """
-                    INSERT INTO pubmed.ts_pubmed_article_abstract_sections (article_id, order_no, text, lang)
-                    VALUES (%s, 1, %s, 'en')
-                    ON CONFLICT (article_id, lang, order_no) DO UPDATE SET
-                        text = EXCLUDED.text
-                    """
-                    await execute(sql_abs_sec, (article_id, record.abstract))
-
-                    # [NEW] ts_pubmed_article_abstracts
-                    await execute("""
-                    INSERT INTO pubmed.ts_pubmed_article_abstracts (article_id, abstract_text)
-                    VALUES (%s, %s)
-                    ON CONFLICT (article_id) DO UPDATE SET abstract_text = EXCLUDED.abstract_text
-                    """, (article_id, record.abstract))
-
-                # [NEW] ts_pubmed_article_categories
-                all_cats = set(record.categories or [])
-                if record.mesh_headings:
-                    for mesh in record.mesh_headings:
-                        if 'descriptor_name' in mesh:
-                            all_cats.add(mesh['descriptor_name'])
-                        if 'qualifier_name' in mesh:
-                            all_cats.add(mesh['qualifier_name'])
-                if record.keywords:
-                    for grp in record.keywords:
-                            for kw in grp.get('keywords', []):
-                                all_cats.add(kw)
-                if all_cats:
-                    await execute("""
-                    INSERT INTO pubmed.ts_pubmed_article_categories (article_id, categories_flat)
-                    VALUES (%s, %s)
-                    ON CONFLICT (article_id) DO UPDATE SET categories_flat = EXCLUDED.categories_flat
-                    """, (article_id, list(all_cats)))
-
-                # [NEW] ts_pubmed_article_pub_date
-                best_date = _get_best_pub_date(record.pub_dates)
-                if best_date:
-                    await execute("""
-                    INSERT INTO pubmed.ts_pubmed_article_pub_date
-                    (article_id, pub_date_source, pub_date_year, pub_date_year_month, pub_date_yyyymmdd,
-                        pub_date_first_day, pub_date_last_day, date_month, date_day)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (article_id) DO UPDATE SET
-                        pub_date_source = EXCLUDED.pub_date_source,
-                        pub_date_year = EXCLUDED.pub_date_year,
-                        pub_date_year_month = EXCLUDED.pub_date_year_month,
-                        pub_date_yyyymmdd = EXCLUDED.pub_date_yyyymmdd,
-                        pub_date_first_day = EXCLUDED.pub_date_first_day,
-                        pub_date_last_day = EXCLUDED.pub_date_last_day,
-                        date_month = EXCLUDED.date_month,
-                        date_day = EXCLUDED.date_day
-                    """, (
-                        article_id,
-                        best_date['pub_date_source'],
-                        best_date['pub_date_year'],
-                        best_date['pub_date_year_month'],
-                        best_date['pub_date_yyyymmdd'],
-                        best_date['pub_date_first_day'],
-                        best_date['pub_date_last_day'],
-                        best_date['date_month'],
-                        best_date['date_day']
-                    ))
-
-                if record.counts:
-                    sql_counts = """
-                    INSERT INTO pubmed.ts_pubmed_article_counts
-                    (article_id, page_cnt, fig_cnt, table_cnt, ref_cnt, eq_cnt)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (article_id) DO UPDATE SET
-                        page_cnt = EXCLUDED.page_cnt,
-                        fig_cnt = EXCLUDED.fig_cnt,
-                        table_cnt = EXCLUDED.table_cnt,
-                        ref_cnt = EXCLUDED.ref_cnt,
-                        eq_cnt = EXCLUDED.eq_cnt
-                    """
-                    await execute(sql_counts, (
-                        article_id,
-                        record.counts.get('page_cnt'),
-                        record.counts.get('fig_cnt'),
-                        record.counts.get('table_cnt'),
-                        record.counts.get('ref_cnt'),
-                        record.counts.get('eq_cnt')
-                    ))
-
-                if record.mesh_headings:
-                    # Ensure table exists
-                    await execute("""
-                    CREATE TABLE IF NOT EXISTS pubmed.ts_pubmed_mesh_headings (
-                        id BIGSERIAL PRIMARY KEY,
-                        article_id BIGINT NOT NULL,
-                        DescriptorName VARCHAR NOT NULL,
-                        DescriptorUI VARCHAR NOT NULL,
-                        DescriptorMajor BOOLEAN NOT NULL,
-                        QualifierName VARCHAR DEFAULT NULL,
-                        QualifierUI VARCHAR DEFAULT NULL,
-                        QualifierMajor BOOLEAN DEFAULT NULL,
-                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    );
-                    CREATE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_article_id_index ON pubmed.ts_pubmed_mesh_headings (article_id);
-                    CREATE UNIQUE INDEX IF NOT EXISTS ts_pubmed_mesh_headings_unique ON pubmed.ts_pubmed_mesh_headings
-                        (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor);
-                    """)
-
-                    mesh_values = []
-                    for desc in record.mesh_headings:
-                        qualifiers = desc.get('Qualifiers', [])
-                        if not qualifiers:
-                            qualifiers = [{'QualifierName': None, 'QualifierUI': None, 'MajorTopicYN': None}]
-
-                        d_major = True if desc.get('MajorTopicYN') == 'Y' else False
-
-                        for qual in qualifiers:
-                            q_major = None
-                            if qual.get('MajorTopicYN') is not None:
-                                q_major = True if qual.get('MajorTopicYN') == 'Y' else False
-
-                            mesh_values.append((
-                                article_id,
-                                desc['DescriptorName'],
-                                desc['DescriptorUI'],
-                                d_major,
-                                qual.get('QualifierName'),
-                                qual.get('QualifierUI'),
-                                q_major
-                            ))
-
-                    if mesh_values:
-                        sql_mesh = """
-                        INSERT INTO pubmed.ts_pubmed_mesh_headings
-                        (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (article_id, DescriptorName, DescriptorUI, DescriptorMajor, QualifierName, QualifierUI, QualifierMajor) DO NOTHING
-                        """
-                        await execute(sql_mesh, mesh_values, batch=True)
+                await persist_pubmed_citations(
+                    payload['pmcid'],
+                    payload['citations'],
+                )
 
                 existing_pmcids.add(pmcid)
                 if pmid:
@@ -3344,20 +2803,13 @@ __all__ = [
     "MAX_RERANK_INPUT_LEN",
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
-    "PUBMED_ABSTRACT_VIEW",
     "PUBMED_ARTICLE_TABLE",
-    "PUBMED_AUTHORS_TABLE",
-    "PUBMED_BODY_SECTION_TABLE",
-    "PUBMED_CATEGORY_VIEW",
-    "PUBMED_INTRO_VIEW",
-    "PUBMED_PUBDATE_VIEW",
     "PUBMED_VECTOR_COLUMN",
     "QueryConfigurationPubMed",
     "SCORING_YEAR_RANGE",
     "TITLE_BM25_WEIGHT",
     "PubMedOAIHarvester",
     "PubMedRecord",
-    "PubMedTarFetcher",
     "expand_markdown_placeholders",
     "fetch_pubmed_markdown_by_id_for_analysis",
     "fetch_pubmed_markdown_by_id_for_view",

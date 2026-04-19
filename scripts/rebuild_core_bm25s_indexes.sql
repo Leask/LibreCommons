@@ -1,160 +1,174 @@
 -- Rebuild the core service BM25 indexes on psql_bm25s.
 --
--- This script covers the indexes currently expected by api
--- on the performance branch:
--- - arXiv title / abstract / introduction
--- - arXiv organization fuzzy filtering
--- - PubMed title / abstract / introduction
--- - policy_ca chunk content
+-- This script uses scalar text indexes with the query-first `eventual`
+-- maintenance policy. That policy is intended for large RAG / AI knowledge
+-- base tables where foreground read/write latency matters more than immediate
+-- BM25 freshness, and lets the psql_bm25s worker converge maintenance later.
+--
+-- `CREATE INDEX CONCURRENTLY` cannot run inside an explicit transaction.
 --
 -- Run from repo root:
---   psql "$DATABASE_URL" -f scripts/rebuild_core_bm25s_indexes.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+--       -f scripts/rebuild_core_bm25s_indexes.sql
 
-BEGIN;
+\timing on
 
 CREATE EXTENSION IF NOT EXISTS psql_bm25s;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- arXiv
-DROP INDEX IF EXISTS public.arxiv_title_abstract_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_title_abstract_introduction_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_title_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_abstract_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_introduction_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_sections_introduction_text_index_bm25;
-DROP INDEX IF EXISTS public.arxiv_organizations_index;
-DROP INDEX IF EXISTS public.arxiv_organizations_index_text;
+-- Legacy / obsolete arXiv BM25 index names.
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_title_abstract_index_bm25;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_title_abstract_introduction_index_bm25;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_sections_introduction_text_index_bm25;
 
-CREATE INDEX arxiv_title_index_bm25
-ON public.arxiv
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(title, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+-- arXiv main text fields.
+\echo 'Creating commons.data_arxiv title BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__title__bm25_idx
+ON commons.data_arxiv
+USING psql_bm25s (title)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(title, '')) <> '';
 
-CREATE INDEX arxiv_abstract_index_bm25
-ON public.arxiv
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(abstract, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+\echo 'Creating commons.data_arxiv abstract BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__abstract__bm25_idx
+ON commons.data_arxiv
+USING psql_bm25s (abstract)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(abstract, '')) <> '';
 
-CREATE INDEX arxiv_introduction_index_bm25
-ON public.arxiv
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(introduction, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+\echo 'Creating commons.data_arxiv introduction BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__introduction__bm25_idx
+ON commons.data_arxiv
+USING psql_bm25s (introduction)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(introduction, '')) <> '';
 
-CREATE INDEX IF NOT EXISTS arxiv_organizations_trgm_idx
-ON public.arxiv
+\echo 'Creating commons.data_arxiv organizations trigram index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__organizations__trgm_idx
+ON commons.data_arxiv
 USING gin (organizations gin_trgm_ops);
 
--- PubMed
-DROP INDEX IF EXISTS pubmed.ts_pubmed_articles_title_bm25_idx;
-DROP INDEX IF EXISTS pubmed.ts_pubmed_article_abstracts_bm25_idx;
-DROP INDEX IF EXISTS pubmed.ts_pubmed_article_introductions_bm25_idx;
-
-CREATE INDEX ts_pubmed_articles_title_bm25_idx
-ON pubmed.ts_pubmed_articles
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(title, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+-- PubMed main text fields.
+\echo 'Creating commons.data_pubmed title BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_pubmed__title__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (title)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(title, '')) <> '';
 
-CREATE INDEX ts_pubmed_article_abstracts_bm25_idx
-ON pubmed.ts_pubmed_article_abstracts
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(abstract_text, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+\echo 'Creating commons.data_pubmed abstract BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_pubmed__abstract__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (abstract)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
-WHERE btrim(COALESCE(abstract_text, '')) <> '';
+WHERE btrim(COALESCE(abstract, '')) <> '';
 
-CREATE INDEX ts_pubmed_article_introductions_bm25_idx
-ON pubmed.ts_pubmed_article_introductions
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(introduction_text, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+\echo 'Creating commons.data_pubmed introduction BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_pubmed__introduction__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (introduction)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
-WHERE btrim(COALESCE(introduction_text, '')) <> '';
+WHERE btrim(COALESCE(introduction, '')) <> '';
 
--- policy_ca
-DROP INDEX IF EXISTS sage_us_ca.chunk_bm25_idx;
+-- California policy document-level text fields.
+\echo 'Creating commons.data_policy_ca title BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_policy_ca__title__bm25_idx
+ON commons.data_policy_ca
+USING psql_bm25s (title)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
+)
+WHERE btrim(COALESCE(title, '')) <> '';
 
-CREATE INDEX chunk_bm25_idx
-ON sage_us_ca.chunk
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(content, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+\echo 'Creating commons.data_policy_ca description BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_policy_ca__description__bm25_idx
+ON commons.data_policy_ca
+USING psql_bm25s (description)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
+)
+WHERE btrim(COALESCE(description, '')) <> '';
+
+-- Do not build a scalar BM25 index directly on data_policy_ca.text_content.
+-- On the current dataset this fails with:
+--   invalid memory alloc request size 1143276056
+-- Full-text policy retrieval should use data_policy_ca_chunks.content instead.
+
+-- Chunk text fields.
+\echo 'Creating commons.data_policy_ca_chunks content BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_policy_ca_chunks__content__bm25_idx
+ON commons.data_policy_ca_chunks
+USING psql_bm25s (content)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(content, '')) <> '';
 
-COMMIT;
+\echo 'Creating commons.sys_chunks content BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sys_chunks__content__bm25_idx
+ON commons.sys_chunks
+USING psql_bm25s (content)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
+)
+WHERE btrim(COALESCE(content, '')) <> '';
 
 -- Verification
-SELECT schemaname, tablename, indexname
+SELECT schemaname, tablename, indexname, indexdef
 FROM pg_indexes
 WHERE (schemaname, indexname) IN (
-    ('public', 'arxiv_title_index_bm25'),
-    ('public', 'arxiv_abstract_index_bm25'),
-    ('public', 'arxiv_introduction_index_bm25'),
-    ('public', 'arxiv_organizations_trgm_idx'),
-    ('pubmed', 'ts_pubmed_articles_title_bm25_idx'),
-    ('pubmed', 'ts_pubmed_article_abstracts_bm25_idx'),
-    ('pubmed', 'ts_pubmed_article_introductions_bm25_idx'),
-    ('sage_us_ca', 'chunk_bm25_idx')
+    ('commons', 'data_arxiv__title__bm25_idx'),
+    ('commons', 'data_arxiv__abstract__bm25_idx'),
+    ('commons', 'data_arxiv__introduction__bm25_idx'),
+    ('commons', 'data_arxiv__organizations__trgm_idx'),
+    ('commons', 'data_pubmed__title__bm25_idx'),
+    ('commons', 'data_pubmed__abstract__bm25_idx'),
+    ('commons', 'data_pubmed__introduction__bm25_idx'),
+    ('commons', 'data_policy_ca__title__bm25_idx'),
+    ('commons', 'data_policy_ca__description__bm25_idx'),
+    ('commons', 'data_policy_ca_chunks__content__bm25_idx'),
+    ('commons', 'sys_chunks__content__bm25_idx')
 )
-ORDER BY schemaname, indexname;
+ORDER BY schemaname, tablename, indexname;

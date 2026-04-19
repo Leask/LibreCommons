@@ -22,10 +22,10 @@ from lib.pubmed import get_pubmed_article_info_by_id  # noqa: E402
 from api.lifecycle import clean  # noqa: E402
 
 async def main() -> None:
-    article_id = 6142212
-    info = await get_pubmed_article_info_by_id(article_id)
+    pmcid = '10554290'
+    info = await get_pubmed_article_info_by_id(f'pubmed:PMC{pmcid}')
     if info is None:
-        print(f"No article found for article_id={article_id}")
+        print(f'No article found for pmcid={pmcid}')
         return
     print(json.dumps(info, indent=2, ensure_ascii=False))
 

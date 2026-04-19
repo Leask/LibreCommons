@@ -1,69 +1,62 @@
 -- Rebuild PubMed BM25 indexes on psql_bm25s.
+--
+-- Uses scalar text indexes with the query-first `eventual` maintenance policy
+-- for large RAG / AI knowledge-base tables.
+--
+-- `CREATE INDEX CONCURRENTLY` cannot run inside an explicit transaction.
+--
 -- Run from repo root:
---   psql "$DATABASE_URL" -f scripts/add_ts_pubmed_bm25_indexes.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+--       -f scripts/add_ts_pubmed_bm25_indexes.sql
 
-BEGIN;
+\timing on
 
 CREATE EXTENSION IF NOT EXISTS psql_bm25s;
 
-DROP INDEX IF EXISTS pubmed.ts_pubmed_articles_title_bm25_idx;
-DROP INDEX IF EXISTS pubmed.ts_pubmed_article_abstracts_bm25_idx;
-DROP INDEX IF EXISTS pubmed.ts_pubmed_article_introductions_bm25_idx;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_pubmed__title__bm25_idx;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_pubmed__abstract__bm25_idx;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_pubmed__introduction__bm25_idx;
 
-CREATE INDEX ts_pubmed_articles_title_bm25_idx
-ON pubmed.ts_pubmed_articles
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(title, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+CREATE INDEX CONCURRENTLY data_pubmed__title__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (title)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
 WHERE btrim(COALESCE(title, '')) <> '';
 
-CREATE INDEX IF NOT EXISTS ts_pubmed_article_abstracts_bm25_idx
-ON pubmed.ts_pubmed_article_abstracts
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(abstract_text, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+CREATE INDEX CONCURRENTLY data_pubmed__abstract__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (abstract)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
-WHERE btrim(COALESCE(abstract_text, '')) <> '';
+WHERE btrim(COALESCE(abstract, '')) <> '';
 
-CREATE INDEX IF NOT EXISTS ts_pubmed_article_introductions_bm25_idx
-ON pubmed.ts_pubmed_article_introductions
-USING psql_bm25s (
-    (
-        psql_bm25s_tokenize_text(
-            COALESCE(introduction_text, ''),
-            true,
-            NULL,
-            false,
-            true
-        )
-    )
+CREATE INDEX CONCURRENTLY data_pubmed__introduction__bm25_idx
+ON commons.data_pubmed
+USING psql_bm25s (introduction)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
 )
-WHERE btrim(COALESCE(introduction_text, '')) <> '';
-
-COMMIT;
+WHERE btrim(COALESCE(introduction, '')) <> '';
 
 -- Verification
-SELECT schemaname, tablename, indexname
+SELECT schemaname, tablename, indexname, indexdef
 FROM pg_indexes
-WHERE schemaname = 'pubmed'
+WHERE schemaname = 'commons'
   AND indexname IN (
-    'ts_pubmed_articles_title_bm25_idx',
-    'ts_pubmed_article_abstracts_bm25_idx',
-    'ts_pubmed_article_introductions_bm25_idx'
+    'data_pubmed__title__bm25_idx',
+    'data_pubmed__abstract__bm25_idx',
+    'data_pubmed__introduction__bm25_idx'
   )
 ORDER BY indexname;

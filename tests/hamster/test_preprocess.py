@@ -2,6 +2,11 @@ import asyncio
 
 from hamster.postprocess import _build_paper_vector_parts
 from hamster.preprocess import DatasetConfig, PreprocessWorker
+from lib.schema import table_name
+
+
+ARXIV_TABLE = table_name('data_arxiv')
+PUBMED_TABLE = table_name('data_pubmed')
 
 
 def test_preprocess_worker_marks_success_and_failure():
@@ -26,9 +31,9 @@ def test_preprocess_worker_marks_success_and_failure():
     worker = PreprocessWorker(
         DatasetConfig(
             name='arxiv',
-            table_name='arxiv',
+            table_name=ARXIV_TABLE,
             pk_field='id',
-            id_prefix='arxiv:id',
+            id_template='arxiv:{id}',
         ),
         process_document=fake_process,
         query_fn=fake_query,
@@ -45,12 +50,14 @@ def test_preprocess_worker_marks_success_and_failure():
     }
     assert executed == [
         (
-            'UPDATE arxiv SET stage = 2 WHERE id = %s AND stage >= 1 '
+            f'UPDATE {ARXIV_TABLE} SET stage = 2 '
+            'WHERE id = %s AND stage >= 1 '
             'AND vector IS NOT NULL RETURNING id',
             (1,),
         ),
         (
-            'UPDATE arxiv SET stage = -1 WHERE id = %s AND stage = 0 '
+            f'UPDATE {ARXIV_TABLE} SET stage = -1 '
+            'WHERE id = %s AND stage = 0 '
             'RETURNING id',
             (2,),
         ),
@@ -61,9 +68,9 @@ def test_preprocess_worker_returns_none_when_no_work():
     worker = PreprocessWorker(
         DatasetConfig(
             name='pubmed',
-            table_name='pubmed.ts_pubmed_articles',
-            pk_field='article_id',
-            id_prefix='pubmed:id',
+            table_name=PUBMED_TABLE,
+            pk_field='pmcid',
+            id_template='pubmed:PMC{id}',
         ),
         process_document=lambda document_id: None,
         query_fn=lambda sql, params: [],
@@ -111,7 +118,7 @@ def test_preprocess_worker_sleeps_between_documents_only():
             name='arxiv',
             table_name='arxiv',
             pk_field='id',
-            id_prefix='arxiv:id',
+            id_template='arxiv:{id}',
         ),
         process_document=fake_process,
         query_fn=fake_query,

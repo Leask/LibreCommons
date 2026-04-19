@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 def _normalize_arxiv_paper_id(paper_id: str) -> str:
-    _, _, normalized = parse_identifier(f'arxiv:id:{paper_id}')
+    _, _, normalized = parse_identifier(f'arxiv:{paper_id}')
     return str(normalized)
 
 

@@ -12,9 +12,11 @@ from typing import Any, Dict, Iterable, Optional
 import bcrypt
 
 from lib.db import execute_query
+from lib.schema import table_name
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32
+API_KEYS_TABLE = table_name('user_keys')
 
 
 @dataclass
@@ -56,8 +58,8 @@ async def _insert_api_key(
     key_hash: str,
 ) -> ApiKeyRecord:
     rows = await execute_query(
-        """
-        INSERT INTO api_keys (user_sub, key_prefix, key_hash)
+        f"""
+        INSERT INTO {API_KEYS_TABLE} (user_sub, key_prefix, key_hash)
         VALUES (%s, %s, %s)
         RETURNING id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
         """,
@@ -70,9 +72,9 @@ async def _insert_api_key(
 
 async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
     rows = await execute_query(
-        """
+        f"""
         SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        FROM api_keys
+        FROM {API_KEYS_TABLE}
         WHERE user_sub = %s
         ORDER BY created_at DESC
         """,
@@ -83,8 +85,8 @@ async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
 
 async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
     rows = await execute_query(
-        """
-        UPDATE api_keys
+        f"""
+        UPDATE {API_KEYS_TABLE}
         SET revoked_at = now()
         WHERE id = %s AND user_sub = %s AND revoked_at IS NULL
         RETURNING id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
@@ -98,9 +100,9 @@ async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
 
 async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
     rows = await execute_query(
-        """
+        f"""
         SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        FROM api_keys
+        FROM {API_KEYS_TABLE}
         WHERE key_prefix = %s AND revoked_at IS NULL
         LIMIT 1
         """,
@@ -113,8 +115,8 @@ async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
 
 async def _touch_last_used(key_id: str) -> None:
     await execute_query(
-        """
-        UPDATE api_keys
+        f"""
+        UPDATE {API_KEYS_TABLE}
         SET last_used_at = now()
         WHERE id = %s
         """,

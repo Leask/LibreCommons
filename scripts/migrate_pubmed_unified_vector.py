@@ -10,14 +10,11 @@ import psycopg
 SCRIPT_PATH = Path(__file__).with_suffix('.sql')
 
 DRY_RUN_MESSAGE = '''
-PubMed rebuild-and-swap migration is ready.
+PubMed unified-vector maintenance script is ready.
 
-This migration does not perform in-place updates on
-`pubmed.ts_pubmed_articles.vector`.
-
-It rebuilds `pubmed.ts_pubmed_articles` into a replacement table, fills the
-paper-level vector during `INSERT ... SELECT`, prebuilds indexes, then swaps
-the rebuilt table into place and rebinds foreign keys/materialized views.
+The current PubMed schema stores paper-level vector data directly on the shared
+PubMed table. The matching SQL file only validates the journal foreign key and
+analyzes the table.
 
 Use `--execute` to run:
   /Users/leask/Documents/II/commons-dev/scripts/migrate_pubmed_unified_vector.sql
@@ -48,12 +45,12 @@ def execute_sql(sql_text: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description='Run the PubMed unified-vector rebuild-and-swap migration.',
+        description='Run PubMed unified-vector maintenance SQL.',
     )
     parser.add_argument(
         '--execute',
         action='store_true',
-        help='Execute the rebuild-and-swap SQL against the configured DB.',
+        help='Execute the maintenance SQL against the configured DB.',
     )
     args = parser.parse_args()
 
@@ -66,7 +63,7 @@ def main() -> None:
         return
 
     execute_sql(sql_text)
-    print('PubMed unified-vector rebuild-and-swap completed.')
+    print('PubMed unified-vector maintenance completed.')
 
 
 if __name__ == '__main__':

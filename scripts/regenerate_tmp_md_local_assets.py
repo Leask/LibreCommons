@@ -61,7 +61,7 @@ async def regenerate_one(
             markdown, _ = await html_and_pack_arxiv_markdown(
                 paper_id,
                 cache=False,
-                document_id=f'arxiv:id:{paper_id}',
+                document_id=f'arxiv:{paper_id}',
                 local_image_dir=asset_dir_tmp,
                 local_image_prefix=asset_prefix,
             )

@@ -256,14 +256,14 @@ Policy corpus profile and routing guidance:
 Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
 Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
 
-Documents in the system are uniquely indexed using a unified, encoded ID format: `[SOURCE]:[ID_TYPE]:[ID]`, examples:
-- arXiv paper ID: `arxiv:id:xxxx.xxxxx`
-- PubMed article ID with hash encoded: `pubmed:hash:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-- PubMed article ID with pmid encoded: `pubmed:pmid:xxxxxxxxxx`
-- PubMed article ID with pmcid encoded: `pubmed:pmcid:xxxxxxxxxx`
-- PubMed article ID with doi encoded: `pubmed:doi:xx.xxxx/xxxxx`
-- Policy document ID with doc_text_id encoded: `policy_ca:doc_text_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
-- Policy chunk ID encoded: `policy_ca:chunk_id:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+Documents in the system are uniquely indexed using a unified ID format,
+examples:
+- arXiv paper ID: `arxiv:xxxx.xxxxx`
+- arXiv DOI: `arxiv:doi:xx.xxxx/xxxxx`
+- PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
+- PubMed PMID: `pubmed:PMIDxxxxxxxx`
+- California policy document ID:
+  `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
@@ -319,7 +319,7 @@ Template for PubMed articles:
 - Cite as: [PMID {{pmid}}, PMCID {{pmcid}}, DOI {{doi}}]({{url_source}}) # Please include available identifiers only.
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ...
 - Publish Date: {{pub_date}}
-- Citation count: {{citation_count}}
+- Reference count: {{reference_count}}
 - ID: {{id}} # The unified identifier of the article.
 
 Template for policy/legal documents:
