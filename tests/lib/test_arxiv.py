@@ -1,13 +1,18 @@
 import base64
+import json
 
 import pytest
 
 from lib.arxiv import (
+    ARXIV_OAI_MIN_INTERVAL_SECONDS,
+    ARXIV_OAI_RATE_LIMIT_KEY,
+    ArxivRecord,
     ArxivOAIHarvester,
     build_gcs_url,
     download_arxiv_pdf,
     pack_arxiv_html_markdown,
 )
+from lib.oai import get_request_rate_limiter
 from lib.arxiv_html2md import (
     _clean_markdown_text,
     _format_arxiv_display_math,
@@ -2889,6 +2894,78 @@ def test_parse_arxiv_raw_supplements():
     assert token == 'next-page'
     assert supplements['2411.01830'].submitter == 'Hao Wu'
     assert supplements['2411.01830'].version == 2
+
+
+def test_arxiv_oai_harvester_uses_shared_rate_limiter():
+    harvester = ArxivOAIHarvester()
+
+    assert harvester.request_rate_limiter is get_request_rate_limiter(
+        ARXIV_OAI_RATE_LIMIT_KEY,
+        0.0,
+    )
+    assert (
+        harvester.request_rate_limiter.min_interval_seconds
+        >= ARXIV_OAI_MIN_INTERVAL_SECONDS
+    )
+
+
+@pytest.mark.anyio
+async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
+    calls = {}
+
+    async def fake_existing_ids(paper_ids):
+        assert paper_ids == ['2411.01830']
+        return {'2411.01830'}
+
+    async def fake_execute_query(sql, values):
+        calls['sql'] = sql
+        calls['values'] = values
+        return []
+
+    monkeypatch.setattr('lib.arxiv.fetch_existing_ids', fake_existing_ids)
+    monkeypatch.setattr('lib.arxiv.execute_query', fake_execute_query)
+
+    record = ArxivRecord(
+        paper_id='2411.01830',
+        submitter='Hao Wu',
+        title='Example',
+        abstract='Abstract text',
+        authors=['Hao Wu'],
+        comments='',
+        journal_ref='',
+        doi='10.48550/arXiv.2411.01830',
+        report_no='',
+        categories=['cs.CL'],
+        license='',
+        created=None,
+        updated=None,
+        version=2,
+    )
+
+    inserted, updated = await ArxivOAIHarvester().persist_records([record])
+
+    assert inserted == 0
+    assert updated == 1
+    rows = json.loads(calls['values'][0])
+    assert rows == [{
+        'id': '2411.01830',
+        'submitter': 'Hao Wu',
+        'authors': ['Hao Wu'],
+        'title': 'Example',
+        'comments': '',
+        'journal_ref': '',
+        'doi': '10.48550/arXiv.2411.01830',
+        'report_no': '',
+        'categories': ['cs.CL'],
+        'version': 2,
+        'license': '',
+        'abstract': 'Abstract text',
+        'publish_date': 202411,
+    }]
+    assert "NULLIF(EXCLUDED.title, '')" in calls['sql']
+    assert 'WHEN EXCLUDED.version > existing.version' in calls['sql']
+    assert 'WHEN existing.stage < 0 THEN %s::integer' in calls['sql']
+    assert 'updated_at = CURRENT_TIMESTAMP' in calls['sql']
 
 
 @pytest.mark.anyio

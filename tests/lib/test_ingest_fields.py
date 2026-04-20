@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 from lib.arxiv import (
@@ -9,7 +10,11 @@ from lib.arxiv import (
     normalize_versions,
 )
 from lib.db import normalize_row_data
-from lib.pubmed import PubMedRecord, build_article_payload
+from lib.pubmed import (
+    PubMedPMCOAIHarvester,
+    PubMedRecord,
+    build_article_payload,
+)
 
 
 def test_arxiv_normalize_categories_matches_search_shape() -> None:
@@ -139,9 +144,11 @@ def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
         }],
         supplementary_materials=[{'label': 'supp-1'}],
         pub_dates={'epub': '2025-01-02'},
+        open_access=True,
     )
     payload = build_article_payload(record)
     assert payload['doi'] == '10.1000/example'
+    assert payload['open_access'] is True
     assert payload['supplementary_json'] == [{'label': 'supp-1'}]
     assert payload['subjects']['keywords'] == [
         'Insulin resistance',
@@ -160,3 +167,80 @@ def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
         'pmid': '123',
         'doi': '10.1000/cited',
     }]
+
+
+def test_pubmed_oai_persist_uses_merge_upsert(monkeypatch) -> None:
+    from lib import pubmed as pubmed_module
+
+    query_calls = []
+    citation_calls = []
+
+    async def fake_fetch_existing_identifiers(pmcids, pmids):
+        assert pmcids == ['1']
+        assert pmids == ['11']
+        return {'1'}, {'11'}
+
+    async def fake_query(sql, values=None):
+        query_calls.append((sql, values))
+        return []
+
+    async def fake_persist_pubmed_citations(by_pmcid, citations):
+        citation_calls.append((by_pmcid, citations))
+
+    monkeypatch.setattr(
+        pubmed_module,
+        'fetch_existing_identifiers',
+        fake_fetch_existing_identifiers,
+    )
+    monkeypatch.setattr(pubmed_module, 'query', fake_query)
+    monkeypatch.setattr(
+        pubmed_module,
+        'persist_pubmed_citations',
+        fake_persist_pubmed_citations,
+    )
+
+    record = PubMedRecord(
+        id=1,
+        title='Updated title',
+        abstract='Updated abstract',
+        journal='Journal',
+        authors=['Alice'],
+        isbn='',
+        pub_date_year=2025,
+        language='en',
+        country='US',
+        publication_types=['Journal Article'],
+        mesh_headings=[],
+        chemicals=[],
+        article_ids=[
+            {'pub-id-type': 'pmc', 'value': 'PMC1'},
+            {'pub-id-type': 'pmid', 'value': '11'},
+        ],
+        article_ids_flat={'pmc': 'PMC1', 'pmid': '11'},
+        categories=['Research Article'],
+        pub_dates={'epub': '2025-01-02'},
+        open_access=True,
+    )
+
+    inserted, updated_or_skipped = asyncio.run(
+        PubMedPMCOAIHarvester().persist_records([record])
+    )
+
+    assert inserted == 0
+    assert updated_or_skipped == 1
+    article_sql = next(
+        sql for sql, _values in query_calls
+        if 'INSERT INTO' in sql and 'data_pubmed' in sql
+    )
+    assert 'ON CONFLICT (pmcid) DO UPDATE SET' in article_sql
+    compact_sql = ' '.join(article_sql.split())
+    assert "COALESCE( NULLIF(EXCLUDED.title, ''), existing.title )" in compact_sql
+    assert 'existing.open_access' in article_sql
+    assert 'OR EXCLUDED.open_access' in article_sql
+    assert 'subjects = COALESCE(' in article_sql
+    assert 'existing.subjects || EXCLUDED.subjects' not in article_sql
+    assert 'WHEN cardinality(EXCLUDED.categories) > 0' in article_sql
+    assert 'updated_at = CURRENT_TIMESTAMP' in article_sql
+    assert 'ingest_ts = CURRENT_TIMESTAMP' not in article_sql
+    assert 'DO NOTHING' not in article_sql
+    assert citation_calls == [('1', [])]

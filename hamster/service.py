@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from lib.env import GlobalConfig, load_root_env
 
-from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
+from .preprocess import DATASETS, PreprocessWorker
 from .reporting import select_datasets
 from .scheduler import HamsterScheduler
 
@@ -15,38 +15,35 @@ load_root_env()
 
 logger = logging.getLogger(__name__)
 ArxivOAIHarvester = None
-PubMedOAIHarvester = None
+build_pubmed_oai_harvesters = None
 
 
 def build_pipeline(name: Optional[str]) -> List[object]:
-    global ArxivOAIHarvester, PubMedOAIHarvester
-    if ArxivOAIHarvester is None:
+    global ArxivOAIHarvester, build_pubmed_oai_harvesters
+    dataset_names = select_datasets(name)
+
+    if 'arxiv' in dataset_names and ArxivOAIHarvester is None:
         from lib.arxiv import ArxivOAIHarvester as _ArxivOAIHarvester
 
         ArxivOAIHarvester = _ArxivOAIHarvester
-    if PubMedOAIHarvester is None:
-        from lib.pubmed import PubMedOAIHarvester as _PubMedOAIHarvester
+    if 'pubmed' in dataset_names and build_pubmed_oai_harvesters is None:
+        from lib.pubmed import (
+            build_pubmed_oai_harvesters as _build_pubmed_oai_harvesters,
+        )
 
-        PubMedOAIHarvester = _PubMedOAIHarvester
-
-    dataset_names = select_datasets(name)
-    preprocess_by_name = {
-        processor.config.name: processor
-        for processor in build_default_preprocessors()
-    }
+        build_pubmed_oai_harvesters = _build_pubmed_oai_harvesters
     tasks: List[object] = []
 
     for dataset in dataset_names:
         if dataset == 'arxiv':
+            # arxiv_oai is metadata-only; parse/embed work belongs to a
+            # separate worker path.
             tasks.append(ArxivOAIHarvester())
-            preprocess = preprocess_by_name.get('arxiv')
-            if preprocess is not None:
-                tasks.append(preprocess)
         elif dataset == 'pubmed':
-            tasks.append(PubMedOAIHarvester())
-            preprocess = preprocess_by_name.get('pubmed')
-            if preprocess is not None:
-                tasks.append(preprocess)
+            # PubMed metadata comes from two independent PMC OAI routes.
+            # Downstream parsing/indexing is intentionally not part of this
+            # metadata worker phase.
+            tasks.extend(build_pubmed_oai_harvesters())
 
     if not tasks:
         raise ValueError('Hamster requires at least one supported dataset.')

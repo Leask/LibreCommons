@@ -34,12 +34,15 @@ class HamsterScheduler:
 
     async def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:
         await self.prepare()
-        cycle_results: List[tuple[Any, dict[str, Any]]] = []
-
-        for task in self.tasks:
-            result = await task.run_cycle(sleep=False)
-            if result:
-                cycle_results.append((task, result))
+        task_results = await asyncio.gather(*[
+            task.run_cycle()
+            for task in self.tasks
+        ])
+        cycle_results = [
+            (task, result)
+            for task, result in zip(self.tasks, task_results)
+            if result
+        ]
 
         if GlobalConfig.DRYRUN:
             if not cycle_results:

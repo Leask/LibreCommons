@@ -106,7 +106,7 @@ class PreprocessWorker:
 
         return await get_document_ready(document_id)
 
-    async def run_cycle(self, sleep: bool = True) -> Optional[Dict[str, Any]]:
+    async def run_cycle(self) -> Optional[Dict[str, Any]]:
         items = await self.get_unprocessed()
         if not items:
             return None
@@ -135,7 +135,7 @@ class PreprocessWorker:
                 )
                 await self.mark_failure(pk_val)
                 stats['errors'] += 1
-            if sleep and index < len(items) - 1:
+            if index < len(items) - 1:
                 await asyncio.sleep(self.sleep_seconds)
 
         logger.info('Cycle finished (%s): %s', self.config.name, stats)

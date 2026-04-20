@@ -10,8 +10,7 @@ class _FakeCycleWorker:
     def __init__(self, *results):
         self.results = list(results)
 
-    async def run_cycle(self, sleep=False):
-        assert sleep is False
+    async def run_cycle(self):
         if self.results:
             return self.results.pop(0)
         return None
@@ -70,16 +69,15 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     assert ensure_calls == [True]
 
 
-def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
+def test_build_pipeline_keeps_arxiv_oai_metadata_only(monkeypatch):
     class FakeArxivHarvester:
         pass
 
-    class FakePubMedHarvester:
+    class FakePubMedPMCHarvester:
         pass
 
-    class FakePreprocessWorker:
-        def __init__(self, name):
-            self.config = type('Config', (), {'name': name})()
+    class FakePubMedPMCFMHarvester:
+        pass
 
     monkeypatch.setattr(
         hamster_service,
@@ -88,15 +86,10 @@ def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
     )
     monkeypatch.setattr(
         hamster_service,
-        'PubMedOAIHarvester',
-        FakePubMedHarvester,
-    )
-    monkeypatch.setattr(
-        hamster_service,
-        'build_default_preprocessors',
+        'build_pubmed_oai_harvesters',
         lambda: [
-            FakePreprocessWorker('arxiv'),
-            FakePreprocessWorker('pubmed'),
+            FakePubMedPMCHarvester(),
+            FakePubMedPMCFMHarvester(),
         ],
     )
 
@@ -104,7 +97,6 @@ def test_build_pipeline_attaches_harvester_and_preprocessor(monkeypatch):
 
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivHarvester',
-        'FakePreprocessWorker',
-        'FakePubMedHarvester',
-        'FakePreprocessWorker',
+        'FakePubMedPMCHarvester',
+        'FakePubMedPMCFMHarvester',
     ]

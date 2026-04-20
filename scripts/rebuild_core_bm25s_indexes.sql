@@ -20,43 +20,22 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_title_abstract_index_bm25;
 DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_title_abstract_introduction_index_bm25;
 DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv_sections_introduction_text_index_bm25;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv__title__bm25_idx;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv__abstract__bm25_idx;
+DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv__introduction__bm25_idx;
 
 -- arXiv main text fields.
-\echo 'Creating commons.data_arxiv title BM25 index'
-CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__title__bm25_idx
+\echo 'Creating commons.data_arxiv title+abstract field-aware BM25 index'
+CREATE INDEX CONCURRENTLY IF NOT EXISTS
+data_arxiv__title_abstract__field_aware_bm25_idx
 ON commons.data_arxiv
-USING psql_bm25s (title)
+USING psql_bm25s (title, abstract)
 WITH (
-    consistency = 'eventual',
-    text_lowercase = true,
-    text_stem_english = false,
-    text_fold_diacritics = true
+    field_aware = true,
+    consistency = 'eventual'
 )
-WHERE btrim(COALESCE(title, '')) <> '';
-
-\echo 'Creating commons.data_arxiv abstract BM25 index'
-CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__abstract__bm25_idx
-ON commons.data_arxiv
-USING psql_bm25s (abstract)
-WITH (
-    consistency = 'eventual',
-    text_lowercase = true,
-    text_stem_english = false,
-    text_fold_diacritics = true
-)
-WHERE btrim(COALESCE(abstract, '')) <> '';
-
-\echo 'Creating commons.data_arxiv introduction BM25 index'
-CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__introduction__bm25_idx
-ON commons.data_arxiv
-USING psql_bm25s (introduction)
-WITH (
-    consistency = 'eventual',
-    text_lowercase = true,
-    text_stem_english = false,
-    text_fold_diacritics = true
-)
-WHERE btrim(COALESCE(introduction, '')) <> '';
+WHERE btrim(COALESCE(title, '')) <> ''
+   OR btrim(COALESCE(abstract, '')) <> '';
 
 \echo 'Creating commons.data_arxiv organizations trigram index'
 CREATE INDEX CONCURRENTLY IF NOT EXISTS data_arxiv__organizations__trgm_idx
@@ -159,9 +138,7 @@ WHERE btrim(COALESCE(content, '')) <> '';
 SELECT schemaname, tablename, indexname, indexdef
 FROM pg_indexes
 WHERE (schemaname, indexname) IN (
-    ('commons', 'data_arxiv__title__bm25_idx'),
-    ('commons', 'data_arxiv__abstract__bm25_idx'),
-    ('commons', 'data_arxiv__introduction__bm25_idx'),
+    ('commons', 'data_arxiv__title_abstract__field_aware_bm25_idx'),
     ('commons', 'data_arxiv__organizations__trgm_idx'),
     ('commons', 'data_pubmed__title__bm25_idx'),
     ('commons', 'data_pubmed__abstract__bm25_idx'),

@@ -22,7 +22,11 @@ def select_datasets(name: Optional[str]) -> Sequence[str]:
 
 
 def sanitize_payload(action: str, payload: dict[str, Any]) -> dict[str, Any]:
-    if action in {'insert_ts_pubmed', 'insert'}:
+    if action in {
+        'insert_ts_pubmed',
+        'insert',
+        'upsert_pubmed_oai_metadata',
+    }:
         keep_keys = [
             'pmcid',
             'pmid',
@@ -44,7 +48,11 @@ def sanitize_payload(action: str, payload: dict[str, Any]) -> dict[str, Any]:
             'processing_meta',
         ]
         return {key: payload.get(key) for key in keep_keys if key in payload}
-    if action in {'insert_ts_arxiv', 'insert_arxiv'}:
+    if action in {
+        'insert_ts_arxiv',
+        'insert_arxiv',
+        'upsert_arxiv_oai_metadata',
+    }:
         keep_keys = [
             'id',
             'submitter',
@@ -70,6 +78,8 @@ def summarize_operations(
         'insert_ts_arxiv',
         'insert_ts_pubmed',
         'insert',
+        'upsert_pubmed_oai_metadata',
+        'upsert_arxiv_oai_metadata',
         'dryrun_probe',
     }
 
@@ -125,9 +135,13 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
     for entry in summary.get('detail', []):
         action = entry.get('action')
         payload = entry.get('payload', {})
-        if action in {'insert_ts_pubmed', 'insert'}:
+        if action in {
+            'insert_ts_pubmed',
+            'insert',
+            'upsert_pubmed_oai_metadata',
+        }:
             logger.info(
-                "[Hamster] {worker} will insert PubMed article {pmcid} "
+                "[Hamster] {worker} will upsert PubMed article {pmcid} "
                 "titled '{title}' from '{journal}' published on {pub_date}"
                 "{pmid_info}.".format(
                     worker=worker_name,
@@ -142,9 +156,13 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
                     ),
                 )
             )
-        elif action in {'insert_ts_arxiv', 'insert_arxiv'}:
+        elif action in {
+            'insert_ts_arxiv',
+            'insert_arxiv',
+            'upsert_arxiv_oai_metadata',
+        }:
             logger.info(
-                "[Hamster] {worker} will insert arXiv paper {paper_id} "
+                "[Hamster] {worker} will upsert arXiv paper {paper_id} "
                 "titled '{title}'.".format(
                     worker=worker_name,
                     paper_id=payload.get('id'),

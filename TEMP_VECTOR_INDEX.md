@@ -58,16 +58,17 @@ WHERE (btrim(COALESCE(title, ''::text)) <> ''::text);
 ```
 
 ```sql
-CREATE INDEX data_pubmed_vector_index
+CREATE INDEX data_pubmed__vector__vchord_idx
 ON commons.data_pubmed
 USING vchordrq (vector halfvec_l2_ops)
 WITH (options='
     residual_quantization = true
     [build.internal]
-    lists = [10000]
+    lists = [15000]
     build_threads = 4
     spherical_centroids = false
-');
+')
+WHERE vector IS NOT NULL;
 ```
 
 ## Commons BM Search BM25 Cleanup
@@ -99,4 +100,48 @@ WITH (
     text_fold_diacritics = true
 )
 WHERE (btrim(COALESCE(abstract, ''::text)) <> ''::text);
+```
+
+```sql
+CREATE INDEX data_arxiv__introduction__bm25_idx
+ON commons.data_arxiv
+USING psql_bm25s (introduction)
+WITH (
+    consistency = 'eventual',
+    text_lowercase = true,
+    text_stem_english = false,
+    text_fold_diacritics = true
+)
+WHERE (btrim(COALESCE(introduction, ''::text)) <> ''::text);
+```
+
+The active arXiv BM25 text index is now the field-aware title/abstract index:
+
+```sql
+CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx
+ON commons.data_arxiv
+USING psql_bm25s (title, abstract)
+WITH (field_aware=true, consistency=eventual)
+WHERE (btrim(COALESCE(title, ''::text)) <> ''::text)
+   OR (btrim(COALESCE(abstract, ''::text)) <> ''::text);
+```
+
+## arXiv Vector Index Rebuild
+
+`commons.data_arxiv.vector` uses `halfvec_l2_ops`. The rebuilt index uses
+`lists = [8000]` instead of the old `6500` value to cover arXiv growth beyond
+the current corpus size.
+
+```sql
+CREATE INDEX data_arxiv__vector__vchord_idx
+ON commons.data_arxiv
+USING vchordrq (vector halfvec_l2_ops)
+WITH (options='
+    residual_quantization = true
+    [build.internal]
+    lists = [8000]
+    build_threads = 4
+    spherical_centroids = false
+')
+WHERE vector IS NOT NULL;
 ```

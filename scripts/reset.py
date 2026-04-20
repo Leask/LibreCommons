@@ -41,7 +41,15 @@ async def run_reset():
 
     logger.info('Resetting OAI progress...')
     await execute(
-        f"DELETE FROM {OAI_TABLE} WHERE dataset IN ('arxiv', 'pubmed')"
+        f"""
+        DELETE FROM {OAI_TABLE}
+        WHERE worker IN (
+            'arxiv',
+            'pubmed',
+            'pubmed_pmc',
+            'pubmed_pmc_fm'
+        )
+        """.strip()
     )
 
     logger.info("Reset complete. Run 'python -m hamster' to re-fetch.")

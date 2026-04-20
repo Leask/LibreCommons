@@ -4,13 +4,11 @@
 
 BEGIN;
 
-CREATE INDEX IF NOT EXISTS data_arxiv__stage_id_include_updated_at__idx
-ON commons.data_arxiv (id)
-INCLUDE (updated_at)
-WHERE stage > 0;
-
 CREATE INDEX IF NOT EXISTS data_arxiv__id_text_pattern__idx
 ON commons.data_arxiv ((id::text) text_pattern_ops);
+
+CREATE INDEX IF NOT EXISTS data_arxiv__updated_at__idx
+ON commons.data_arxiv (updated_at);
 
 ANALYZE commons.data_arxiv;
 
@@ -21,4 +19,8 @@ SELECT schemaname, tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'commons'
   AND tablename = 'data_arxiv'
-  AND indexname = 'data_arxiv__stage_id_include_updated_at__idx';
+  AND indexname IN (
+      'data_arxiv__id_text_pattern__idx',
+      'data_arxiv__updated_at__idx'
+  )
+ORDER BY indexname;

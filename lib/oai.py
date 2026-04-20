@@ -13,42 +13,263 @@ import requests
 
 from lib.env import GlobalConfig
 from lib.db import execute, query
-from lib.schema import table_name
+from lib.schema import SCHEMA, table_name
 from lib.utilitas import HEADERS
 
 
 RecordType = TypeVar('RecordType')
 OAI_PROGRESS_TABLE = table_name('sys_oai')
+OAI_PROGRESS_MIGRATION_TABLE = table_name('sys_oai__cursor_migration')
+DEFAULT_REQUEST_RATE_LIMIT_KEY = 'oai'
+
+
+class RequestRateLimiter:
+    def __init__(self, min_interval_seconds: float) -> None:
+        self.min_interval_seconds = min_interval_seconds
+        self.lock = asyncio.Lock()
+        self.last_request_started_at: Optional[float] = None
+
+    async def get(
+        self,
+        url: str,
+        *,
+        params: dict,
+        headers: dict,
+        timeout: Tuple[int, int],
+    ) -> requests.Response:
+        async with self.lock:
+            if self.last_request_started_at is not None:
+                elapsed = time.monotonic() - self.last_request_started_at
+                wait_seconds = self.min_interval_seconds - elapsed
+                if wait_seconds > 0:
+                    await asyncio.sleep(wait_seconds)
+            self.last_request_started_at = time.monotonic()
+            return await asyncio.to_thread(
+                requests.get,
+                url,
+                params=params,
+                headers=headers,
+                timeout=timeout,
+            )
+
+
+_REQUEST_RATE_LIMITERS: dict[str, RequestRateLimiter] = {}
+
+
+def get_request_rate_limiter(
+    key: str,
+    min_interval_seconds: float,
+) -> RequestRateLimiter:
+    limiter = _REQUEST_RATE_LIMITERS.get(key)
+    if limiter is None:
+        limiter = RequestRateLimiter(min_interval_seconds)
+        _REQUEST_RATE_LIMITERS[key] = limiter
+        return limiter
+    limiter.min_interval_seconds = max(
+        limiter.min_interval_seconds,
+        min_interval_seconds,
+    )
+    return limiter
 
 
 def _progress_storage_statements() -> List[str]:
     return [
         f"""
+        DO $$
+        BEGIN
+            IF to_regclass('{OAI_PROGRESS_TABLE}') IS NOT NULL
+               AND EXISTS (
+                   SELECT 1
+                   FROM information_schema.columns
+                   WHERE table_schema = '{SCHEMA}'
+                   AND table_name = 'sys_oai'
+                   AND column_name = 'dataset'
+               )
+               AND EXISTS (
+                   SELECT 1
+                   FROM information_schema.columns
+                   WHERE table_schema = '{SCHEMA}'
+                   AND table_name = 'sys_oai'
+                   AND column_name = 'harvest_date'
+               )
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM information_schema.columns
+                   WHERE table_schema = '{SCHEMA}'
+                   AND table_name = 'sys_oai'
+                   AND column_name = 'worker'
+               ) THEN
+                DROP TABLE IF EXISTS {OAI_PROGRESS_MIGRATION_TABLE};
+                CREATE TABLE {OAI_PROGRESS_MIGRATION_TABLE} (
+                    worker TEXT PRIMARY KEY,
+                    cursor_date DATE NOT NULL,
+                    resumption_token TEXT NULL,
+                    completed BOOLEAN NOT NULL DEFAULT FALSE,
+                    last_attempt_at TIMESTAMPTZ NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                INSERT INTO {OAI_PROGRESS_MIGRATION_TABLE} (
+                    worker,
+                    cursor_date,
+                    resumption_token,
+                    completed,
+                    last_attempt_at,
+                    updated_at
+                )
+                WITH pending AS (
+                    SELECT DISTINCT ON (dataset)
+                        CASE dataset::text
+                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
+                            ELSE dataset::text
+                        END AS worker,
+                        harvest_date AS cursor_date,
+                        NULLIF(resumption_token, '') AS resumption_token,
+                        FALSE AS completed,
+                        last_attempt_at,
+                        updated_at
+                    FROM {OAI_PROGRESS_TABLE}
+                    WHERE completed = FALSE
+                    ORDER BY dataset,
+                        CASE
+                            WHEN COALESCE(resumption_token, '') <> ''
+                            THEN 0
+                            ELSE 1
+                        END,
+                        harvest_date
+                ),
+                finished AS (
+                    SELECT DISTINCT ON (old_oai.dataset)
+                        CASE old_oai.dataset::text
+                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
+                            ELSE old_oai.dataset::text
+                        END AS worker,
+                        old_oai.harvest_date AS cursor_date,
+                        NULL::text AS resumption_token,
+                        TRUE AS completed,
+                        old_oai.last_attempt_at,
+                        old_oai.updated_at
+                    FROM {OAI_PROGRESS_TABLE} AS old_oai
+                    WHERE old_oai.completed = TRUE
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM pending
+                        WHERE pending.worker = CASE old_oai.dataset::text
+                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
+                            ELSE old_oai.dataset::text
+                        END
+                    )
+                    ORDER BY old_oai.dataset, old_oai.harvest_date DESC
+                )
+                SELECT
+                    worker,
+                    cursor_date,
+                    resumption_token,
+                    completed,
+                    last_attempt_at,
+                    updated_at
+                FROM pending
+                UNION ALL
+                SELECT
+                    worker,
+                    cursor_date,
+                    resumption_token,
+                    completed,
+                    last_attempt_at,
+                    updated_at
+                FROM finished;
+
+                DROP TABLE {OAI_PROGRESS_TABLE};
+                ALTER TABLE {OAI_PROGRESS_MIGRATION_TABLE}
+                    RENAME TO sys_oai;
+            END IF;
+        END $$;
+        """.strip(),
+        f"""
         CREATE TABLE IF NOT EXISTS {OAI_PROGRESS_TABLE} (
-            dataset VARCHAR NOT NULL,
-            harvest_date DATE NOT NULL,
-            resumption_token TEXT NOT NULL DEFAULT '',
+            worker TEXT PRIMARY KEY,
+            cursor_date DATE NOT NULL,
+            resumption_token TEXT NULL,
             completed BOOLEAN NOT NULL DEFAULT FALSE,
             last_attempt_at TIMESTAMPTZ NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (dataset, harvest_date)
+            CHECK (
+                resumption_token IS NULL
+                OR btrim(resumption_token) <> ''
+            )
         )
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__dataset__idx
-        ON {OAI_PROGRESS_TABLE} (dataset)
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'sys_oai__cursor_migration_pkey'
+                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
+            ) THEN
+                ALTER TABLE {OAI_PROGRESS_TABLE}
+                    RENAME CONSTRAINT sys_oai__cursor_migration_pkey
+                    TO sys_oai_pkey;
+            END IF;
+            IF EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'sys_oai__cursor_migration_worker_not_null'
+                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
+            ) THEN
+                ALTER TABLE {OAI_PROGRESS_TABLE}
+                    RENAME CONSTRAINT sys_oai__cursor_migration_worker_not_null
+                    TO sys_oai_worker_not_null;
+            END IF;
+            IF EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'sys_oai__cursor_migration_cursor_date_not_null'
+                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
+            ) THEN
+                ALTER TABLE {OAI_PROGRESS_TABLE}
+                    RENAME CONSTRAINT
+                        sys_oai__cursor_migration_cursor_date_not_null
+                    TO sys_oai_cursor_date_not_null;
+            END IF;
+            IF EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'sys_oai__cursor_migration_completed_not_null'
+                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
+            ) THEN
+                ALTER TABLE {OAI_PROGRESS_TABLE}
+                    RENAME CONSTRAINT
+                        sys_oai__cursor_migration_completed_not_null
+                    TO sys_oai_completed_not_null;
+            END IF;
+            IF EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'sys_oai__cursor_migration_updated_at_not_null'
+                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
+            ) THEN
+                ALTER TABLE {OAI_PROGRESS_TABLE}
+                    RENAME CONSTRAINT
+                        sys_oai__cursor_migration_updated_at_not_null
+                    TO sys_oai_updated_at_not_null;
+            END IF;
+        END $$;
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__harvest_date__idx
-        ON {OAI_PROGRESS_TABLE} (harvest_date)
+        DROP INDEX IF EXISTS {table_name('sys_oai__dataset__idx')}
+        """.strip(),
+        f"""
+        DROP INDEX IF EXISTS {table_name('sys_oai__harvest_date__idx')}
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS sys_oai__completed__idx
         ON {OAI_PROGRESS_TABLE} (completed)
         """.strip(),
         f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__resumption_token__idx
-        ON {OAI_PROGRESS_TABLE} (resumption_token)
+        CREATE INDEX IF NOT EXISTS sys_oai__cursor_date__idx
+        ON {OAI_PROGRESS_TABLE} (cursor_date)
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS sys_oai__last_attempt_at__idx
@@ -82,7 +303,7 @@ async def ensure_oai_progress_storage(
 @dataclass
 class HarvestTask:
     harvest_date: date
-    resumption_token: str
+    resumption_token: Optional[str]
     completed: bool
 
 
@@ -102,6 +323,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         sleep_seconds: int,
         logger: logging.Logger,
         debug_prefix: str,
+        request_rate_limit_key: str = DEFAULT_REQUEST_RATE_LIMIT_KEY,
+        request_min_interval_seconds: float = 0.0,
     ) -> None:
         self.dataset_name = dataset_name
         self.progress_table = OAI_PROGRESS_TABLE
@@ -112,12 +335,17 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         self.sleep_seconds = sleep_seconds
         self.logger = logger
         self.debug_prefix = debug_prefix
+        self.request_rate_limiter = get_request_rate_limiter(
+            request_rate_limit_key,
+            request_min_interval_seconds,
+        )
 
         self._prepared = False
         self.operations: Optional[List[dict]] = None
         self.dryrun_state = {
-            'completed': set(),  # set[date]
-            'tokens': {},        # dict[date, str]
+            'cursor_date': None,       # Optional[date]
+            'resumption_token': None,  # Optional[str]
+            'completed': False,
         }
 
     # --- abstract hooks -------------------------------------------------
@@ -168,14 +396,13 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             if GlobalConfig.DRYRUN and not result:
                 break
 
-    async def run_cycle(self, *, sleep: bool = True) -> Optional[dict]:
+    async def run_cycle(self) -> Optional[dict]:
         """Process a single harvest cycle. Returns payload or None if idle."""
         stats, operations = await self.process_next_task()
         if stats is None and not operations:
             return None
 
-        if sleep:
-            await asyncio.sleep(self.sleep_seconds)
+        await asyncio.sleep(self.sleep_seconds)
 
         active = bool(operations)
         if stats:
@@ -215,8 +442,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             return
         self.operations = [] if GlobalConfig.DRYRUN else None
         if GlobalConfig.DRYRUN:
-            self.dryrun_state['completed'].clear()
-            self.dryrun_state['tokens'].clear()
+            self.dryrun_state['cursor_date'] = None
+            self.dryrun_state['resumption_token'] = None
+            self.dryrun_state['completed'] = False
         self._prepared = True
 
     # --- persistence + bookkeeping -------------------------------------
@@ -224,102 +452,107 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     async def load_or_create_task(self) -> Optional[HarvestTask]:
         yesterday = self._yesterday()
         if GlobalConfig.DRYRUN:
-            pending_with_tokens = sorted(
-                [
-                    (day, token)
-                    for day, token in self.dryrun_state['tokens'].items()
-                    if token and day <= yesterday and day not in self.dryrun_state['completed']
-                ],
-                key=lambda item: item[0],
+            task = self._task_from_cursor(
+                cursor_date=self.dryrun_state['cursor_date'],
+                resumption_token=self.dryrun_state['resumption_token'],
+                completed=bool(self.dryrun_state['completed']),
+                cutoff_date=yesterday,
             )
-            if pending_with_tokens:
-                day, token = pending_with_tokens[0]
-                if self.operations is not None:
-                    self.operations.append({
-                        'action': 'dryrun_resume_task',
-                        'harvest_date': day.isoformat(),
-                        'resumption_token': token,
-                    })
-                return HarvestTask(day, token, False)
-
-            candidate = self.harvest_start_date
-            while candidate <= yesterday:
-                if candidate not in self.dryrun_state['completed']:
-                    if self.operations is not None:
-                        self.operations.append({
-                            'action': 'dryrun_select_task',
-                            'harvest_date': candidate.isoformat(),
-                        })
-                    token = self.dryrun_state['tokens'].get(candidate, '')
-                    return HarvestTask(candidate, token, False)
-                candidate += timedelta(days=1)
-            return None
+            if task and self.operations is not None:
+                action = (
+                    'dryrun_resume_task'
+                    if task.resumption_token
+                    else 'dryrun_select_task'
+                )
+                self.operations.append({
+                    'action': action,
+                    'harvest_date': task.harvest_date.isoformat(),
+                    'resumption_token': task.resumption_token,
+                })
+            return task
 
         rows = await query(
             f"""
-            SELECT harvest_date, resumption_token, completed
+            SELECT cursor_date, resumption_token, completed
             FROM {self.progress_table}
-            WHERE dataset = %s AND harvest_date <= %s AND completed = FALSE
-            ORDER BY CASE WHEN resumption_token != '' THEN 0 ELSE 1 END,
-                     COALESCE(last_attempt_at, to_timestamp(0)),
-                     harvest_date
+            WHERE worker = %s
             LIMIT 1
             """.strip(),
-            (self.dataset_name, yesterday),
-        )
-
-        if rows:
-            row = rows[0]
-            return HarvestTask(
-                harvest_date=self._to_date(row['harvest_date']),
-                resumption_token=row.get('resumption_token', '') or '',
-                completed=row.get('completed', False),
-            )
-
-        existing = await query(
-            f"SELECT harvest_date FROM {self.progress_table} WHERE dataset = %s",
             (self.dataset_name,),
         )
-        known_dates = {self._to_date(r['harvest_date']) for r in existing}
-        candidate = self.harvest_start_date
-        while candidate <= yesterday:
-            if candidate not in known_dates:
-                if GlobalConfig.DRYRUN:
-                    if self.operations is not None:
-                        self.operations.append({
-                            'action': 'seed_task',
-                            'harvest_date': candidate.isoformat(),
-                        })
-                    return HarvestTask(candidate, '', False)
-                await execute(
-                    f"""
-                    INSERT INTO {self.progress_table} (dataset, harvest_date)
-                    VALUES (%s, %s)
-                    ON CONFLICT (dataset, harvest_date) DO NOTHING
-                    """.strip(),
-                    (self.dataset_name, candidate),
-                )
-                return HarvestTask(candidate, '', False)
-            candidate += timedelta(days=1)
-        return None
 
-    async def record_attempt(self, harvest_date: date) -> None:
+        row = rows[0] if rows else {}
+        return self._task_from_cursor(
+            cursor_date=row.get('cursor_date'),
+            resumption_token=row.get('resumption_token'),
+            completed=bool(row.get('completed', False)),
+            cutoff_date=yesterday,
+        )
+
+    def _task_from_cursor(
+        self,
+        *,
+        cursor_date: Any,
+        resumption_token: Optional[str],
+        completed: bool,
+        cutoff_date: date,
+    ) -> Optional[HarvestTask]:
+        if cursor_date is None:
+            harvest_date = self.harvest_start_date
+            token = None
+            task_completed = False
+        else:
+            cursor_day = self._to_date(cursor_date)
+            if completed:
+                harvest_date = cursor_day + timedelta(days=1)
+                token = None
+                task_completed = False
+            else:
+                harvest_date = cursor_day
+                token = (resumption_token or '').strip() or None
+                task_completed = False
+
+        if harvest_date > cutoff_date:
+            return None
+        return HarvestTask(harvest_date, token, task_completed)
+
+    async def record_attempt(
+        self,
+        harvest_date: date,
+        resumption_token: Optional[str],
+    ) -> None:
         payload = {
             'action': 'record_attempt',
             'harvest_date': harvest_date.isoformat(),
+            'resumption_token': resumption_token,
         }
         if GlobalConfig.DRYRUN:
             if self.operations is not None:
                 self.operations.append(payload)
+            self.dryrun_state['cursor_date'] = harvest_date
+            self.dryrun_state['resumption_token'] = resumption_token
+            self.dryrun_state['completed'] = False
             return
         await execute(
             f"""
-            UPDATE {self.progress_table}
-            SET last_attempt_at = CURRENT_TIMESTAMP,
+            INSERT INTO {self.progress_table} (
+                worker,
+                cursor_date,
+                resumption_token,
+                completed,
+                last_attempt_at,
+                updated_at
+            )
+            VALUES (%s, %s, NULLIF(%s, ''), FALSE, CURRENT_TIMESTAMP,
+                CURRENT_TIMESTAMP)
+            ON CONFLICT (worker) DO UPDATE
+            SET cursor_date = EXCLUDED.cursor_date,
+                resumption_token = EXCLUDED.resumption_token,
+                completed = FALSE,
+                last_attempt_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dataset = %s AND harvest_date = %s
             """.strip(),
-            (self.dataset_name, harvest_date),
+            (self.dataset_name, harvest_date, resumption_token or ''),
         )
 
     async def save_resumption_token(self, harvest_date: date, token: str) -> None:
@@ -331,17 +564,29 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         if GlobalConfig.DRYRUN:
             if self.operations is not None:
                 self.operations.append(payload)
-            self.dryrun_state['tokens'][harvest_date] = token
+            self.dryrun_state['cursor_date'] = harvest_date
+            self.dryrun_state['resumption_token'] = token
+            self.dryrun_state['completed'] = False
             return
         await execute(
             f"""
-            UPDATE {self.progress_table}
-            SET resumption_token = %s,
+            INSERT INTO {self.progress_table} (
+                worker,
+                cursor_date,
+                resumption_token,
+                completed,
+                last_attempt_at,
+                updated_at
+            )
+            VALUES (%s, %s, %s, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT (worker) DO UPDATE
+            SET cursor_date = EXCLUDED.cursor_date,
+                resumption_token = EXCLUDED.resumption_token,
+                completed = FALSE,
                 last_attempt_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dataset = %s AND harvest_date = %s
             """.strip(),
-            (token, self.dataset_name, harvest_date),
+            (self.dataset_name, harvest_date, token),
         )
 
     async def mark_completed(self, harvest_date: date) -> None:
@@ -352,17 +597,27 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         if GlobalConfig.DRYRUN:
             if self.operations is not None:
                 self.operations.append(payload)
-            self.dryrun_state['completed'].add(harvest_date)
-            self.dryrun_state['tokens'][harvest_date] = ''
+            self.dryrun_state['cursor_date'] = harvest_date
+            self.dryrun_state['resumption_token'] = None
+            self.dryrun_state['completed'] = True
             return
         await execute(
             f"""
-            UPDATE {self.progress_table}
-            SET resumption_token = '',
+            INSERT INTO {self.progress_table} (
+                worker,
+                cursor_date,
+                resumption_token,
+                completed,
+                last_attempt_at,
+                updated_at
+            )
+            VALUES (%s, %s, NULL, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT (worker) DO UPDATE
+            SET cursor_date = EXCLUDED.cursor_date,
+                resumption_token = NULL,
                 completed = TRUE,
                 last_attempt_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dataset = %s AND harvest_date = %s
             """.strip(),
             (self.dataset_name, harvest_date),
         )
@@ -406,8 +661,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             )
         if GlobalConfig.DEBUG:
             self.logger.debug('[%s] GET %s', self.debug_prefix, prepared.url)
-        response = await asyncio.to_thread(
-            requests.get,
+        response = await self.request_rate_limiter.get(
             self.oai_endpoint,
             params=params,
             headers=HEADERS,
@@ -427,11 +681,11 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             'skipped': 0,
             'iterations': 0,
         }
-        current_token = task.resumption_token or ''
+        current_token = task.resumption_token
         while True:
             if GlobalConfig.DRYRUN and stats['iterations'] >= 5:
                 break
-            await self.record_attempt(task.harvest_date)
+            await self.record_attempt(task.harvest_date, current_token)
             try:
                 xml_text = await self.fetch_oai_response(
                     HarvestTask(task.harvest_date, current_token, task.completed),
@@ -462,6 +716,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             stats['fetched'] += len(records)
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)
+            # A page is the durable progress unit: write records first, then
+            # advance the resumption token/completed marker.
             inserted, skipped = await self.persist_records(
                 records, self.operations
             )
@@ -485,9 +741,6 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                         self.debug_prefix,
                         next_token,
                     )
-                    await asyncio.sleep(0.1)
-                else:
-                    await asyncio.sleep(1)
                 continue
 
             await self.mark_completed(task.harvest_date)

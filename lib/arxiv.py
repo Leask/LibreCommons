@@ -12,7 +12,7 @@ import requests
 import sys
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, unquote_to_bytes, urlsplit
 from xml.etree import ElementTree as ET
 
@@ -29,7 +29,6 @@ from lib.bm25_backend import (
 from lib.db import (
     SUB_QUERY_COUNT,
     execute_query,
-    insert_row,
     query,
 )
 from lib.env import GlobalConfig
@@ -111,6 +110,8 @@ OAI_ENDPOINT = 'https://oaipmh.arxiv.org/oai'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 10
+ARXIV_OAI_RATE_LIMIT_KEY = 'arxiv_oai'
+ARXIV_OAI_MIN_INTERVAL_SECONDS = 3.1
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
@@ -332,6 +333,48 @@ def build_record_payload(record: ArxivRecord) -> dict:
     return payload
 
 
+def _dedupe_payloads(payloads: Sequence[dict]) -> List[dict]:
+    deduped: Dict[str, dict] = {}
+    for payload in payloads:
+        record_id = str(payload.get('id') or '').lower()
+        if not record_id:
+            continue
+        deduped[record_id] = payload
+    return list(deduped.values())
+
+
+def _validate_oai_payload(payload: dict) -> None:
+    record_id = payload.get('id')
+    if not record_id:
+        raise ValueError('arXiv OAI payload is missing id')
+    if payload.get('publish_date') is None:
+        raise ValueError(
+            f'arXiv OAI payload for {record_id} is missing publish_date'
+        )
+    if not payload.get('categories'):
+        raise ValueError(
+            f'arXiv OAI payload for {record_id} is missing categories'
+        )
+
+
+def _json_payload(payload: dict) -> dict[str, Any]:
+    return {
+        'id': payload.get('id'),
+        'submitter': payload.get('submitter') or '',
+        'authors': payload.get('authors') or [],
+        'title': payload.get('title') or '',
+        'comments': payload.get('comments') or '',
+        'journal_ref': payload.get('journal_ref') or '',
+        'doi': payload.get('doi') or '',
+        'report_no': payload.get('report_no') or '',
+        'categories': payload.get('categories') or [],
+        'version': payload.get('version') or 1,
+        'license': payload.get('license') or '',
+        'abstract': payload.get('abstract') or '',
+        'publish_date': payload.get('publish_date'),
+    }
+
+
 class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
     def __init__(self) -> None:
         super().__init__(
@@ -343,6 +386,8 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
             sleep_seconds=SLEEP_SECONDS,
             logger=logger,
             debug_prefix='ArXivOAI',
+            request_rate_limit_key=ARXIV_OAI_RATE_LIMIT_KEY,
+            request_min_interval_seconds=ARXIV_OAI_MIN_INTERVAL_SECONDS,
         )
         self._raw_supplement_cache: Dict[date, Dict[str, ArxivRawSupplement]] = {}
 
@@ -527,8 +572,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 harvest_date,
                 token or '',
             )
-            response = await asyncio.to_thread(
-                requests.get,
+            response = await self.request_rate_limiter.get(
                 self.oai_endpoint,
                 params=params,
                 headers=HEADERS,
@@ -544,7 +588,6 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
             if not next_token:
                 break
             token = next_token
-            await asyncio.sleep(0.1 if GlobalConfig.DRYRUN else 1)
 
         self._raw_supplement_cache[harvest_date] = supplements
         return supplements
@@ -575,72 +618,188 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
     ) -> Tuple[int, int]:
         if not records:
             return 0, 0
-        paper_ids = [record.paper_id for record in records]
-        existing = await fetch_existing_ids(paper_ids)
-        inserted = 0
-        skipped = 0
-        for record in records:
-            payload = build_record_payload(record)
-            record_id = payload['id']
-            if GlobalConfig.DRYRUN:
-                print('[Dryrun] Prepared payload',
-                      json.dumps(payload, ensure_ascii=False))
-            if record_id in existing:
-                await self.update_existing_supplement(record_id, payload)
-                skipped += 1
+
+        payloads = _dedupe_payloads(
+            [build_record_payload(record) for record in records]
+        )
+        for payload in payloads:
+            _validate_oai_payload(payload)
+
+        if GlobalConfig.DRYRUN:
+            for payload in payloads:
+                print(
+                    '[Dryrun] Prepared arXiv OAI upsert payload',
+                    json.dumps(payload, ensure_ascii=False),
+                )
                 if operations is not None:
                     operations.append({
-                        'action': 'skip_existing',
-                        'paper_id': record_id,
+                        'action': 'upsert_arxiv_oai_metadata',
+                        'payload': payload,
                     })
-                continue
-            if operations is not None and GlobalConfig.DRYRUN:
-                operations.append({
-                    'action': 'insert_arxiv',
-                    'payload': payload,
-                })
-            else:
-                await insert_row(
-                    ARXIV_TABLE_NAME,
-                    payload,
-                    conflict_columns=['id'],
-                )
-            inserted += 1
-            existing.add(record_id)
-        return inserted, skipped
+            return len(payloads), 0
 
-    async def update_existing_supplement(
+        existing = await fetch_existing_ids(
+            [str(payload['id']) for payload in payloads]
+        )
+        await self.upsert_metadata_payloads(payloads)
+        inserted = sum(
+            1 for payload in payloads
+            if str(payload['id']).lower() not in existing
+        )
+        updated = len(payloads) - inserted
+        return inserted, updated
+
+    async def upsert_metadata_payloads(
         self,
-        record_id: str,
-        payload: dict,
+        payloads: Sequence[dict],
     ) -> None:
-        submitter = normalize_submitter(payload.get('submitter'))
-        version = normalize_version(payload.get('version'))
-        if not submitter and version <= 1:
-            return
-        if GlobalConfig.DRYRUN:
-            if self.operations is not None:
-                self.operations.append({
-                    'action': 'update_arxiv_raw_supplement',
-                    'id': record_id,
-                    'submitter': submitter,
-                    'version': version,
-                })
+        rows = [_json_payload(payload) for payload in payloads]
+        if not rows:
             return
         await execute_query(
             f"""
-            UPDATE {ARXIV_TABLE_NAME}
-            SET submitter = CASE
-                    WHEN %s <> '' THEN %s
-                    ELSE submitter
+            WITH raw AS (
+                SELECT *
+                FROM jsonb_to_recordset(%s::jsonb) AS item(
+                    id text,
+                    submitter text,
+                    authors jsonb,
+                    title text,
+                    comments text,
+                    journal_ref text,
+                    doi text,
+                    report_no text,
+                    categories jsonb,
+                    version integer,
+                    license text,
+                    abstract text,
+                    publish_date integer
+                )
+            ),
+            prepared AS (
+                SELECT
+                    NULLIF(btrim(id), '')::citext AS id,
+                    COALESCE(NULLIF(btrim(submitter), ''), '') AS submitter,
+                    COALESCE((
+                        SELECT array_agg(btrim(value) ORDER BY ordinality)
+                        FROM jsonb_array_elements_text(
+                            COALESCE(authors, '[]'::jsonb)
+                        ) WITH ORDINALITY AS author(value, ordinality)
+                        WHERE btrim(value) <> ''
+                    ), ARRAY[]::text[]) AS authors,
+                    COALESCE(NULLIF(btrim(title), ''), '') AS title,
+                    COALESCE(NULLIF(btrim(comments), ''), '') AS comments,
+                    COALESCE(
+                        NULLIF(btrim(journal_ref), ''),
+                        ''
+                    ) AS journal_ref,
+                    COALESCE(NULLIF(btrim(doi), ''), '') AS doi,
+                    COALESCE(NULLIF(btrim(report_no), ''), '') AS report_no,
+                    COALESCE((
+                        SELECT array_agg(btrim(value) ORDER BY ordinality)
+                        FROM jsonb_array_elements_text(
+                            COALESCE(categories, '[]'::jsonb)
+                        ) WITH ORDINALITY AS category(value, ordinality)
+                        WHERE btrim(value) <> ''
+                    ), ARRAY[]::text[]) AS categories,
+                    GREATEST(COALESCE(version, 1), 1)::smallint AS version,
+                    COALESCE(NULLIF(btrim(license), ''), '') AS license,
+                    COALESCE(NULLIF(btrim(abstract), ''), '') AS abstract,
+                    publish_date,
+                    %s::integer AS stage
+                FROM raw
+            )
+            INSERT INTO {ARXIV_TABLE_NAME} AS existing (
+                id,
+                submitter,
+                authors,
+                title,
+                comments,
+                journal_ref,
+                doi,
+                report_no,
+                categories,
+                version,
+                license,
+                abstract,
+                publish_date,
+                stage,
+                updated_at
+            )
+            SELECT
+                id,
+                submitter,
+                authors,
+                title,
+                comments,
+                journal_ref,
+                doi,
+                report_no,
+                categories,
+                version,
+                license,
+                abstract,
+                publish_date,
+                stage,
+                CURRENT_TIMESTAMP
+            FROM prepared
+            ON CONFLICT (id) DO UPDATE
+            SET submitter = COALESCE(
+                    NULLIF(EXCLUDED.submitter, ''),
+                    existing.submitter
+                ),
+                authors = CASE
+                    WHEN cardinality(EXCLUDED.authors) > 0
+                    THEN EXCLUDED.authors
+                    ELSE existing.authors
+                END,
+                title = COALESCE(NULLIF(EXCLUDED.title, ''), existing.title),
+                comments = COALESCE(
+                    NULLIF(EXCLUDED.comments, ''),
+                    existing.comments
+                ),
+                journal_ref = COALESCE(
+                    NULLIF(EXCLUDED.journal_ref, ''),
+                    existing.journal_ref
+                ),
+                doi = COALESCE(NULLIF(EXCLUDED.doi, ''), existing.doi),
+                report_no = COALESCE(
+                    NULLIF(EXCLUDED.report_no, ''),
+                    existing.report_no
+                ),
+                categories = CASE
+                    WHEN cardinality(EXCLUDED.categories) > 0
+                    THEN EXCLUDED.categories
+                    ELSE existing.categories
                 END,
                 version = CASE
-                    WHEN %s > 0 THEN %s::smallint
-                    ELSE version
-                END
-            WHERE id = %s::citext
+                    WHEN EXCLUDED.version > existing.version
+                    THEN EXCLUDED.version
+                    ELSE existing.version
+                END,
+                license = COALESCE(
+                    NULLIF(EXCLUDED.license, ''),
+                    existing.license
+                ),
+                abstract = COALESCE(
+                    NULLIF(EXCLUDED.abstract, ''),
+                    existing.abstract
+                ),
+                publish_date = COALESCE(
+                    EXCLUDED.publish_date,
+                    existing.publish_date
+                ),
+                stage = CASE
+                    WHEN existing.stage < 0 THEN %s::integer
+                    ELSE existing.stage
+                END,
+                updated_at = CURRENT_TIMESTAMP
             """.strip(),
-            (submitter, submitter, version, version, record_id),
+            (
+                json.dumps(rows, ensure_ascii=False),
+                DOCUMENT_STAGE_FETCHED,
+                DOCUMENT_STAGE_FETCHED,
+            ),
         )
 
     def serialize_record(self, record: ArxivRecord) -> dict:
@@ -665,11 +824,10 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 
 ARXIV_SCHEMA = SCHEMA
 ARXIV_VECTOR_COLUMN = "vector"
-ARXIV_TITLE_BM25_INDEX_NAME = index_name('data_arxiv__title__bm25_idx')
-ARXIV_ABSTRACT_BM25_INDEX_NAME = index_name('data_arxiv__abstract__bm25_idx')
-ARXIV_INTRODUCTION_BM25_INDEX_NAME = index_name(
-    'data_arxiv__introduction__bm25_idx'
+ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
+    'data_arxiv__title_abstract__field_aware_bm25_idx'
 )
+ARXIV_INTRODUCTION_BM25_INDEX_NAME = None
 
 # data features
 GCS_ARXIV_BUCKET = 'arxiv-dataset'
@@ -682,7 +840,7 @@ MAX_DATE_RANGE = 999999
 # default weights
 TITLE_BM25_WEIGHT = 0.2
 ABSTRACT_BM25_WEIGHT = 0.1
-INTRODUCTION_BM25_WEIGHT = 0.1
+INTRODUCTION_BM25_WEIGHT = 0.0
 ABSTRACT_VECTOR_WEIGHT = 0.2
 INTRODUCTION_VECTOR_WEIGHT = 0.2
 REFERENCE_WEIGHT = 0.1
@@ -729,12 +887,15 @@ def template_vector_search_arxiv(
     )
     filter_sql = f"AND {filter_sql}" if filter_sql else ""
     sql = f"""SELECT arxiv.id,
-        (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector) as vector_distance
+        (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)
+        as vector_distance
         FROM {table_name}
         AS arxiv
         WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
         {filter_sql}
-        ORDER BY (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector) ASC
+        ORDER BY (
+            arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
+        ) ASC
         OFFSET %s LIMIT %s"""
     values = (e, *filter_values, e, 0, SUB_QUERY_COUNT)
     return sql, values
@@ -765,10 +926,11 @@ def template_bm25_search_arxiv_title_abstract(
         return sql, values
     query_text = build_keyword_query(b, base_weight=1.0)
     candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    sql = f"""WITH title_hits AS (
-        SELECT h.ctid, h.score
+    sql = f"""WITH bm25_hits AS (
+        SELECT h.ctid,
+            h.score * %s AS title_abstract_bm25_score
         FROM psql_bm25s_query_hits(
-            '{ARXIV_TITLE_BM25_INDEX_NAME}'::regclass,
+            '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
             %s,
             %s,
             NULL,
@@ -777,25 +939,6 @@ def template_bm25_search_arxiv_title_abstract(
             {str(BM25_QUERY_STEM_ENGLISH).upper()},
             {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
         ) AS h
-    ), abstract_hits AS (
-        SELECT h.ctid, h.score
-        FROM psql_bm25s_query_hits(
-            '{ARXIV_ABSTRACT_BM25_INDEX_NAME}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    ), bm25_hits AS (
-        SELECT COALESCE(title_hits.ctid, abstract_hits.ctid) AS ctid,
-            COALESCE(title_hits.score, 0) * %s
-            + COALESCE(abstract_hits.score, 0) * %s
-            AS title_abstract_bm25_score
-        FROM title_hits
-        FULL OUTER JOIN abstract_hits USING (ctid)
     )
         SELECT arxiv.id,
         bm25_hits.title_abstract_bm25_score
@@ -805,12 +948,9 @@ def template_bm25_search_arxiv_title_abstract(
         ORDER BY title_abstract_bm25_score DESC, arxiv.id
         OFFSET %s LIMIT %s"""
     values = (
+        title_bm25_weight + abstract_bm25_weight + 1,
         query_text,
         candidate_k,
-        query_text,
-        candidate_k,
-        title_bm25_weight + 1,
-        abstract_bm25_weight + 1,
         *filter_values,
         0,
         SUB_QUERY_COUNT,
@@ -1418,7 +1558,9 @@ async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurat
                 "abstract_bm25_weight": config.abstract_bm25_weight,
             }
         )))
-    if config.introduction_bm25_weight > 0 and tp_resp['keywords']:
+    if (config.introduction_bm25_weight > 0
+            and ARXIV_INTRODUCTION_BM25_INDEX_NAME
+            and tp_resp['keywords']):
         tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
             tp_resp['keywords'], template_bm25_search_arxiv_introduction,
             ARXIV_TABLE_NAME, ext_args=search_filter_args
@@ -2158,7 +2300,7 @@ Args:
     - max_results: Integer, maximum number of results to return (default: 10, max: 20).
     - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
     - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
+    - introduction_bm25_weight: Float, compatibility option. arXiv introduction BM25 is currently disabled because the standalone introduction BM25 index has been removed (default: 0).
     - abstract_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
     - introduction_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
     - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
@@ -2169,7 +2311,7 @@ Args:
     - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
 
 Tip:
-    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. The two vector weights are combined into a single paper-level vector score internally.
+    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Title and abstract BM25 share a field-aware BM25 index, and the two vector weights are combined into a single paper-level vector score internally.
     - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
     - When filtering for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
     - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
@@ -2186,7 +2328,7 @@ Example 1:
     - max_results: 10
     - title_bm25_weight: 0.2
     - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0.1
+    - introduction_bm25_weight: 0
     - abstract_vector_weight: 0.3
     - introduction_vector_weight: 0.3
 
@@ -2196,7 +2338,7 @@ Example 2:
     - max_results: 10
     - title_bm25_weight: 0.8
     - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0.1
+    - introduction_bm25_weight: 0
     - organizations: ["OpenAI"]
     """
 

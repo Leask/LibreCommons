@@ -66,7 +66,6 @@ DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 0
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 99991231
-JOURNAL_TITLE_KEY_PREFIX = 'title_key:'
 
 # default weights
 TITLE_BM25_WEIGHT = 0.2
@@ -244,11 +243,14 @@ def template_vector_search_pubmed(
         article_alias="art",
     )
     sql = f"""SELECT art.pmcid AS id,
-        (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) AS vector_distance
+        (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)
+        AS vector_distance
         FROM {table_name} AS art
         WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
         AND {filter_sql}
-        ORDER BY (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector) ASC OFFSET %s LIMIT %s"""
+        ORDER BY (
+            art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
+        ) ASC OFFSET %s LIMIT %s"""
     values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
     return sql, tuple(values)
 def template_bm25_search_pubmed_title(
@@ -1517,12 +1519,16 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 # PubMed OAI harvesting
 
 
-PUBMED_DATASET = 'pubmed'
+PUBMED_PMC_DATASET = 'pubmed_pmc'
+PUBMED_PMC_FM_DATASET = 'pubmed_pmc_fm'
 OAI_ENDPOINT = 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/'
-METADATA_PREFIX = 'pmc_fm'
+PMC_METADATA_PREFIX = 'pmc'
+PMC_FM_METADATA_PREFIX = 'pmc_fm'
 HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
-SLEEP_SECONDS = 10
+SLEEP_SECONDS = 20
+PUBMED_OAI_RATE_LIMIT_KEY = 'pmc_oai'
+PUBMED_OAI_MIN_INTERVAL_SECONDS = 0.70
 PUBMED_ARTICLES_TABLE = PUBMED_ARTICLE_TABLE
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
@@ -1558,6 +1564,7 @@ class PubMedRecord:
     journal_meta: Dict[str, Any] = field(default_factory=dict)
     pub_dates: Dict[str, str] = field(default_factory=dict)
     citations: List[dict] = field(default_factory=list)
+    open_access: bool = False
 
 
 def _normalize_pmcid(value: Optional[str]) -> Optional[str]:
@@ -1590,7 +1597,7 @@ def _journal_title_hash_key(title: Optional[str]) -> Optional[str]:
     if not normalized:
         return None
     digest = hashlib.md5(normalized.upper().encode('utf-8')).hexdigest()
-    return f'{JOURNAL_TITLE_KEY_PREFIX}{digest}'
+    return digest
 
 
 def _collect_journal_meta(front: ET.Element, ns: Dict[str, str]) -> Dict[str, Any]:
@@ -2234,6 +2241,7 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'journal_title': journal_title,
         'abstract': record.abstract,
         'reference_count': record.reference_count,
+        'open_access': bool(record.open_access),
         'publish_date': publish_date,
         'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',
         'pub_year': record.pub_date_year,
@@ -2430,16 +2438,24 @@ def _collect_processing_meta(proc_node: Optional[ET.Element]) -> Dict[str, str]:
 
 
 class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        dataset_name: str,
+        metadata_prefix: str,
+        debug_prefix: str,
+    ) -> None:
         super().__init__(
-            dataset_name=PUBMED_DATASET,
+            dataset_name=dataset_name,
             oai_endpoint=OAI_ENDPOINT,
             harvest_start_date=HARVEST_START_DATE,
-            metadata_prefix=METADATA_PREFIX,
+            metadata_prefix=metadata_prefix,
             request_timeout=REQUEST_TIMEOUT,
             sleep_seconds=SLEEP_SECONDS,
             logger=logger,
-            debug_prefix='PubMedOAI',
+            debug_prefix=debug_prefix,
+            request_rate_limit_key=PUBMED_OAI_RATE_LIMIT_KEY,
+            request_min_interval_seconds=PUBMED_OAI_MIN_INTERVAL_SECONDS,
         )
 
     def parse_oai_response(
@@ -2468,6 +2484,12 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             header = record_node.find('oai:header', OAI_NS)
             if header is None or header.get('status') == 'deleted':
                 continue
+            set_specs = [
+                (node.text or '').strip()
+                for node in header.findall('oai:setSpec', OAI_NS)
+                if (node.text or '').strip()
+            ]
+            open_access = 'pmc-open' in set_specs
             metadata = record_node.find('oai:metadata', OAI_NS)
             if metadata is None:
                 continue
@@ -2571,6 +2593,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 journal_meta=journal_meta,
                 pub_dates=pub_dates_map,
                 citations=citations,
+                open_access=open_access,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -2640,7 +2663,6 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     'SELECT nlm_ta::text AS nlm_ta '
                     f'FROM {PUBMED_JOURNALS_TABLE} '
                     'WHERE title = %s '
-                    "AND nlm_ta::text NOT LIKE 'title_key:%%' "
                     'ORDER BY nlm_ta::text LIMIT 1',
                     (title,),
                 )
@@ -2689,40 +2711,37 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 logger.warning(f"Failed to upsert journal {nlm_ta}: {e}")
 
         inserted = 0
+        updated = 0
         skipped = 0
         for (pmcid, pmid), record in zip(extracted, records):
-            if pmcid in existing_pmcids or (pmid and pmid in existing_pmids):
-                skipped += 1
-                if GlobalConfig.DRYRUN and operations is not None:
-                    entry = {'action': 'skip_existing', 'pmcid': pmcid}
-                    if pmid:
-                        entry['pmid'] = pmid
-                    operations.append(entry)
-                continue
-
             try:
                 payload = build_article_payload(record)
 
                 if GlobalConfig.DRYRUN:
-                    print('[Dryrun] Would insert article', pmcid)
+                    print('[Dryrun] Would upsert article', pmcid)
                     if operations is not None:
                         operations.append(
                             {
-                                'action': 'insert_ts_pubmed',
+                                'action': 'upsert_pubmed_oai_metadata',
                                 'payload': payload,
                             }
                         )
-                    existing_pmcids.add(pmcid)
-                    if pmid:
-                        existing_pmids.add(pmid)
-                    inserted += 1
+                    if pmcid in existing_pmcids or (
+                        pmid and pmid in existing_pmids
+                    ):
+                        updated += 1
+                    else:
+                        existing_pmcids.add(pmcid)
+                        if pmid:
+                            existing_pmids.add(pmid)
+                        inserted += 1
                     continue
 
                 sql_article = f"""
-                    INSERT INTO {PUBMED_ARTICLE_TABLE}
+                    INSERT INTO {PUBMED_ARTICLE_TABLE} AS existing
                     (pmcid, pmid, doi, title, nlm_ta, journal_title, isbn,
                      dates_json, subjects, categories, abstract,
-                     authors, reference_count, publish_date,
+                     authors, reference_count, open_access, publish_date,
                      funding_statements, funders_json,
                      license_text, license_href, license_type,
                      copyright_statement, copyright_year, holder,
@@ -2730,10 +2749,130 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                      stored_files_json, self_uris_json, supplementary_json)
                     VALUES (%s, %s, %s, %s, %s, %s, %s,
                             %s, %s, %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s, %s, %s, %s,
                             %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (pmcid) DO NOTHING
-                RETURNING pmcid
+                    ON CONFLICT (pmcid) DO UPDATE SET
+                        pmid = COALESCE(EXCLUDED.pmid, existing.pmid),
+                        doi = COALESCE(
+                            NULLIF(EXCLUDED.doi, ''),
+                            existing.doi
+                        ),
+                        title = COALESCE(
+                            NULLIF(EXCLUDED.title, ''),
+                            existing.title
+                        ),
+                        nlm_ta = COALESCE(EXCLUDED.nlm_ta, existing.nlm_ta),
+                        journal_title = COALESCE(
+                            NULLIF(EXCLUDED.journal_title, ''),
+                            existing.journal_title
+                        ),
+                        isbn = COALESCE(
+                            NULLIF(EXCLUDED.isbn, ''),
+                            existing.isbn
+                        ),
+                        dates_json = CASE
+                            WHEN EXCLUDED.dates_json IS NULL
+                            THEN existing.dates_json
+                            WHEN existing.dates_json IS NULL
+                              OR existing.dates_json = 'null'::jsonb
+                            THEN EXCLUDED.dates_json
+                            WHEN jsonb_typeof(existing.dates_json) = 'object'
+                              AND jsonb_typeof(EXCLUDED.dates_json) = 'object'
+                            THEN existing.dates_json || EXCLUDED.dates_json
+                            ELSE EXCLUDED.dates_json
+                        END,
+                        subjects = COALESCE(
+                            EXCLUDED.subjects,
+                            existing.subjects
+                        ),
+                        categories = CASE
+                            WHEN cardinality(EXCLUDED.categories) > 0
+                            THEN EXCLUDED.categories
+                            ELSE existing.categories
+                        END,
+                        abstract = COALESCE(
+                            NULLIF(EXCLUDED.abstract, ''),
+                            existing.abstract
+                        ),
+                        authors = CASE
+                            WHEN cardinality(EXCLUDED.authors) > 0
+                            THEN EXCLUDED.authors
+                            ELSE existing.authors
+                        END,
+                        reference_count = COALESCE(
+                            EXCLUDED.reference_count,
+                            existing.reference_count
+                        ),
+                        open_access = existing.open_access
+                            OR EXCLUDED.open_access,
+                        publish_date = COALESCE(
+                            EXCLUDED.publish_date,
+                            existing.publish_date
+                        ),
+                        funding_statements = CASE
+                            WHEN cardinality(EXCLUDED.funding_statements) > 0
+                            THEN EXCLUDED.funding_statements
+                            ELSE existing.funding_statements
+                        END,
+                        funders_json = COALESCE(
+                            EXCLUDED.funders_json,
+                            existing.funders_json
+                        ),
+                        license_text = COALESCE(
+                            NULLIF(EXCLUDED.license_text, ''),
+                            existing.license_text
+                        ),
+                        license_href = COALESCE(
+                            NULLIF(EXCLUDED.license_href, ''),
+                            existing.license_href
+                        ),
+                        license_type = COALESCE(
+                            NULLIF(EXCLUDED.license_type, ''),
+                            existing.license_type
+                        ),
+                        copyright_statement = COALESCE(
+                            NULLIF(EXCLUDED.copyright_statement, ''),
+                            existing.copyright_statement
+                        ),
+                        copyright_year = COALESCE(
+                            NULLIF(EXCLUDED.copyright_year, ''),
+                            existing.copyright_year
+                        ),
+                        holder = COALESCE(
+                            NULLIF(EXCLUDED.holder, ''),
+                            existing.holder
+                        ),
+                        permissions_extras = CASE
+                            WHEN EXCLUDED.permissions_extras IS NULL
+                            THEN existing.permissions_extras
+                            WHEN existing.permissions_extras IS NULL
+                              OR existing.permissions_extras = 'null'::jsonb
+                            THEN EXCLUDED.permissions_extras
+                            WHEN jsonb_typeof(existing.permissions_extras)
+                                = 'object'
+                              AND jsonb_typeof(EXCLUDED.permissions_extras)
+                                = 'object'
+                            THEN existing.permissions_extras
+                                || EXCLUDED.permissions_extras
+                            ELSE EXCLUDED.permissions_extras
+                        END,
+                        stored_files_json = COALESCE(
+                            EXCLUDED.stored_files_json,
+                            existing.stored_files_json
+                        ),
+                        self_uris_json = COALESCE(
+                            EXCLUDED.self_uris_json,
+                            existing.self_uris_json
+                        ),
+                        supplementary_json = COALESCE(
+                            EXCLUDED.supplementary_json,
+                            existing.supplementary_json
+                        ),
+                        stage = CASE
+                            WHEN existing.stage < 0 THEN 0
+                            ELSE existing.stage
+                        END,
+                        updated_at = CURRENT_TIMESTAMP
                 """
 
                 await query(sql_article, (
@@ -2744,42 +2883,78 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     payload['nlm_ta'],
                     payload['journal_title'],
                     payload['isbn'],
-                    Jsonb(payload['dates_json']),
-                    Jsonb(payload['subjects']) if payload['subjects'] else None,
+                    Jsonb(payload['dates_json'])
+                    if payload['dates_json'] else None,
+                    Jsonb(payload['subjects'])
+                    if payload['subjects'] else None,
                     payload['categories'],
                     payload['abstract'],
                     payload['authors'],
                     payload['reference_count'],
+                    payload['open_access'],
                     payload['publish_date'],
                     payload['funding_statements'],
-                    Jsonb(payload['funders_json']),
+                    Jsonb(payload['funders_json'])
+                    if payload['funders_json'] else None,
                     payload['license_text'],
                     payload['license_href'],
                     payload['license_type'],
                     payload['copyright_statement'],
                     payload['copyright_year'],
                     payload['holder'],
-                    Jsonb(payload['permissions_extras']),
-                    Jsonb(payload['stored_files_json']),
-                    Jsonb(payload['self_uris_json']),
+                    Jsonb(payload['permissions_extras'])
+                    if payload['permissions_extras'] else None,
+                    Jsonb(payload['stored_files_json'])
+                    if payload['stored_files_json'] else None,
+                    Jsonb(payload['self_uris_json'])
+                    if payload['self_uris_json'] else None,
                     Jsonb(payload['supplementary_json'])
+                    if payload['supplementary_json'] else None,
                 ))
                 await persist_pubmed_citations(
                     payload['pmcid'],
                     payload['citations'],
                 )
 
-                existing_pmcids.add(pmcid)
-                if pmid:
-                    existing_pmids.add(pmid)
-                inserted += 1
+                if pmcid in existing_pmcids or (pmid and pmid in existing_pmids):
+                    updated += 1
+                else:
+                    existing_pmcids.add(pmcid)
+                    if pmid:
+                        existing_pmids.add(pmid)
+                    inserted += 1
             except Exception as exc:
                 skipped += 1
                 logger.warning('Skipping PubMed %s due to %s', record.id, exc)
-        return inserted, skipped
+        return inserted, updated + skipped
 
     def serialize_record(self, record: PubMedRecord) -> dict:
         return asdict(record)
+
+
+class PubMedPMCOAIHarvester(PubMedOAIHarvester):
+    def __init__(self) -> None:
+        super().__init__(
+            dataset_name=PUBMED_PMC_DATASET,
+            metadata_prefix=PMC_METADATA_PREFIX,
+            debug_prefix='PubMedPMC',
+        )
+
+
+class PubMedPMCFMOAIHarvester(PubMedOAIHarvester):
+    def __init__(self) -> None:
+        super().__init__(
+            dataset_name=PUBMED_PMC_FM_DATASET,
+            metadata_prefix=PMC_FM_METADATA_PREFIX,
+            debug_prefix='PubMedPMCFM',
+        )
+
+
+def build_pubmed_oai_harvesters() -> List[PubMedOAIHarvester]:
+    return [
+        PubMedPMCOAIHarvester(),
+        PubMedPMCFMOAIHarvester(),
+    ]
 
 if __name__ == "__main__":
     from lib.env import load_root_env
@@ -2809,7 +2984,10 @@ __all__ = [
     "SCORING_YEAR_RANGE",
     "TITLE_BM25_WEIGHT",
     "PubMedOAIHarvester",
+    "PubMedPMCOAIHarvester",
+    "PubMedPMCFMOAIHarvester",
     "PubMedRecord",
+    "build_pubmed_oai_harvesters",
     "expand_markdown_placeholders",
     "fetch_pubmed_markdown_by_id_for_analysis",
     "fetch_pubmed_markdown_by_id_for_view",

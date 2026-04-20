@@ -40,7 +40,16 @@ def test_preprocess_worker_marks_success_and_failure():
         execute_fn=fake_execute,
     )
 
-    result = asyncio.run(worker.run_cycle(sleep=False))
+    async def fake_sleep(seconds):
+        del seconds
+        return None
+
+    original_sleep = asyncio.sleep
+    asyncio.sleep = fake_sleep
+    try:
+        result = asyncio.run(worker.run_cycle())
+    finally:
+        asyncio.sleep = original_sleep
 
     assert result == {
         'dataset': 'arxiv',
@@ -92,7 +101,7 @@ def test_preprocess_worker_returns_none_when_no_work():
     worker.query_fn = _empty_query
     worker.execute_fn = _empty_execute
 
-    assert asyncio.run(worker.run_cycle(sleep=False)) is None
+    assert asyncio.run(worker.run_cycle()) is None
 
 
 def test_preprocess_worker_sleeps_between_documents_only():
@@ -128,7 +137,7 @@ def test_preprocess_worker_sleeps_between_documents_only():
     original_sleep = asyncio.sleep
     asyncio.sleep = fake_sleep
     try:
-        asyncio.run(worker.run_cycle(sleep=True))
+        asyncio.run(worker.run_cycle())
     finally:
         asyncio.sleep = original_sleep
 
