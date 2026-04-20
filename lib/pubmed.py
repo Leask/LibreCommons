@@ -1564,7 +1564,7 @@ class PubMedRecord:
     journal_meta: Dict[str, Any] = field(default_factory=dict)
     pub_dates: Dict[str, str] = field(default_factory=dict)
     citations: List[dict] = field(default_factory=list)
-    open_access: bool = False
+    open_access: Optional[bool] = None
 
 
 def _normalize_pmcid(value: Optional[str]) -> Optional[str]:
@@ -2241,7 +2241,7 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'journal_title': journal_title,
         'abstract': record.abstract,
         'reference_count': record.reference_count,
-        'open_access': bool(record.open_access),
+        'open_access': record.open_access,
         'publish_date': publish_date,
         'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',
         'pub_year': record.pub_date_year,
@@ -2437,6 +2437,13 @@ def _collect_processing_meta(proc_node: Optional[ET.Element]) -> Dict[str, str]:
     return meta
 
 
+def _collect_open_access(set_specs: Sequence[str]) -> Optional[bool]:
+    normalized = {spec.strip() for spec in set_specs if spec.strip()}
+    if not normalized:
+        return None
+    return 'pmc-open' in normalized
+
+
 class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
     def __init__(
         self,
@@ -2489,7 +2496,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 for node in header.findall('oai:setSpec', OAI_NS)
                 if (node.text or '').strip()
             ]
-            open_access = 'pmc-open' in set_specs
+            open_access = _collect_open_access(set_specs)
             metadata = record_node.find('oai:metadata', OAI_NS)
             if metadata is None:
                 continue
@@ -2737,18 +2744,30 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                         inserted += 1
                     continue
 
+                open_access_observed = payload['open_access'] is not None
+                open_access_columns = (
+                    ', open_access' if open_access_observed else ''
+                )
+                open_access_values = ', %s' if open_access_observed else ''
+                open_access_update = (
+                    '                        '
+                    'open_access = EXCLUDED.open_access,'
+                    if open_access_observed else ''
+                )
+
                 sql_article = f"""
                     INSERT INTO {PUBMED_ARTICLE_TABLE} AS existing
                     (pmcid, pmid, doi, title, nlm_ta, journal_title, isbn,
                      dates_json, subjects, categories, abstract,
-                     authors, reference_count, open_access, publish_date,
+                     authors, reference_count{open_access_columns},
+                     publish_date,
                      funding_statements, funders_json,
                      license_text, license_href, license_type,
                      copyright_statement, copyright_year, holder,
                      permissions_extras,
                      stored_files_json, self_uris_json, supplementary_json)
                     VALUES (%s, %s, %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s, %s, %s{open_access_values},
                             %s, %s, %s, %s, %s, %s, %s,
                             %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (pmcid) DO UPDATE SET
@@ -2803,8 +2822,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                             EXCLUDED.reference_count,
                             existing.reference_count
                         ),
-                        open_access = existing.open_access
-                            OR EXCLUDED.open_access,
+{open_access_update}
                         publish_date = COALESCE(
                             EXCLUDED.publish_date,
                             existing.publish_date
@@ -2875,7 +2893,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                         updated_at = CURRENT_TIMESTAMP
                 """
 
-                await query(sql_article, (
+                article_values = [
                     payload['pmcid'],
                     payload['pmid'],
                     payload['doi'],
@@ -2891,7 +2909,10 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     payload['abstract'],
                     payload['authors'],
                     payload['reference_count'],
-                    payload['open_access'],
+                ]
+                if open_access_observed:
+                    article_values.append(payload['open_access'])
+                article_values.extend([
                     payload['publish_date'],
                     payload['funding_statements'],
                     Jsonb(payload['funders_json'])
@@ -2910,7 +2931,8 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     if payload['self_uris_json'] else None,
                     Jsonb(payload['supplementary_json'])
                     if payload['supplementary_json'] else None,
-                ))
+                ])
+                await query(sql_article, article_values)
                 await persist_pubmed_citations(
                     payload['pmcid'],
                     payload['citations'],

@@ -130,6 +130,52 @@ def test_oai_params_use_date_window_or_resumption_token():
     }
 
 
+def test_pubmed_oai_open_access_is_observed_explicitly():
+    from lib.pubmed import PubMedPMCFMOAIHarvester
+
+    def record_xml(pmcid, set_specs):
+        specs = ''.join(
+            f'<setSpec>{set_spec}</setSpec>'
+            for set_spec in set_specs
+        )
+        return f'''
+            <record>
+                <header>
+                    <identifier>oai:pubmedcentral.nih.gov:{pmcid}</identifier>
+                    {specs}
+                </header>
+                <metadata>
+                    <article xmlns="http://jats.nlm.nih.gov/ns/archiving/1.4/">
+                        <front>
+                            <journal-meta />
+                            <article-meta>
+                                <article-id pub-id-type="pmc">PMC{pmcid}</article-id>
+                                <title-group>
+                                    <article-title>Title {pmcid}</article-title>
+                                </title-group>
+                            </article-meta>
+                        </front>
+                    </article>
+                </metadata>
+            </record>
+        '''
+
+    xml = f'''
+        <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+            <ListRecords>
+                {record_xml(1, ['pmc-open'])}
+                {record_xml(2, ['jrsocmed'])}
+                {record_xml(3, [])}
+            </ListRecords>
+        </OAI-PMH>
+    '''
+
+    records, token = PubMedPMCFMOAIHarvester().parse_oai_response(xml)
+
+    assert token is None
+    assert [record.open_access for record in records] == [True, False, None]
+
+
 def test_pubmed_oai_harvester_uses_pmc_rate_limit():
     from lib.pubmed import (
         PMC_FM_METADATA_PREFIX,
