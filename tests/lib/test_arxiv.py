@@ -2969,6 +2969,50 @@ async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_download_arxiv_pdf_prefers_gcs_before_official(monkeypatch):
+    calls = []
+    expected = b'%PDF-test'
+
+    async def fake_download_resource(url: str, timeout: float = 30.0):
+        del timeout
+        calls.append(url)
+        if url == build_gcs_url('1706.03762', 'v2'):
+            return expected
+        raise AssertionError(f'unexpected fallback url: {url}')
+
+    monkeypatch.setattr('lib.arxiv.download_resource', fake_download_resource)
+
+    content = await download_arxiv_pdf('1706.03762', ['v1', 'v2'])
+
+    assert content == expected
+    assert calls == [build_gcs_url('1706.03762', 'v2')]
+
+
+@pytest.mark.anyio
+async def test_download_arxiv_pdf_falls_back_to_official(monkeypatch):
+    calls = []
+    expected = b'%PDF-fallback'
+
+    async def fake_download_resource(url: str, timeout: float = 30.0):
+        del timeout
+        calls.append(url)
+        if url == 'https://arxiv.org/pdf/1706.03762.pdf':
+            return expected
+        raise RuntimeError('mirror miss')
+
+    monkeypatch.setattr('lib.arxiv.download_resource', fake_download_resource)
+
+    content = await download_arxiv_pdf('1706.03762', ['v1', 'v2'])
+
+    assert content == expected
+    assert calls == [
+        build_gcs_url('1706.03762', 'v2'),
+        build_gcs_url('1706.03762', 'v1'),
+        'https://arxiv.org/pdf/1706.03762.pdf',
+    ]
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     'paper_id,versions',
     [

@@ -19,11 +19,15 @@ from lib.env import GlobalConfig
 from lib.db import SUB_QUERY_COUNT, execute_query, query
 from lib.jats import jats_to_markdown
 from lib.ai import (
-    check_markdown_cache,
-    ocr_and_pack,
     refine_query,
     rerank,
     text_encode,
+)
+from lib.document import (
+    cached_markdown,
+    download_cached_markdown,
+    normalize_standard_document_id,
+    upload_markdown,
 )
 from lib.oai import BaseOAIHarvester
 from dataclasses import asdict, dataclass, field
@@ -785,6 +789,35 @@ def build_pubmed_markdown(article: dict) -> str:
     return "\n\n".join(block for block in assembled if block)
 
 
+async def _standard_pubmed_markdown_id(
+    identifier: str,
+    meta: dict,
+) -> tuple[str, Optional[str]]:
+    _, id_type, id_value = parse_identifier(identifier)
+    extended = meta.get('extended') or {}
+
+    pmcid = str(extended.get('pmcid') or meta.get('pmcid') or '').strip()
+    if not pmcid and id_type == 'pmcid':
+        pmcid = str(id_value)
+    if not pmcid and id_type == 'pmid':
+        pmcid = await resolve_pmid_to_pmcid(str(id_value))
+
+    if pmcid:
+        if not pmcid.upper().startswith('PMC'):
+            pmcid = f'PMC{pmcid}'
+        return normalize_standard_document_id('pubmed', pmcid), pmcid
+
+    pmid = str(extended.get('pmid') or meta.get('pmid') or '').strip()
+    if not pmid and id_type == 'pmid':
+        pmid = str(id_value)
+    if pmid:
+        if not pmid.upper().startswith('PMID'):
+            pmid = f'PMID{pmid}'
+        return normalize_standard_document_id('pubmed', pmid), None
+
+    raise ValueError(f'Unable to normalize PubMed markdown id: {identifier}')
+
+
 async def get_pubmed_markdown_content(
     identifier: str, force_fetch: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
@@ -797,30 +830,24 @@ async def get_pubmed_markdown_content(
         ])
     if not meta:
         return None, None
-    # Check GCS cache
+
+    standard_id, pmcid = await _standard_pubmed_markdown_id(identifier, meta)
+
+    # Check document cache before contacting upstream XML providers.
     try:
-        gcs_url = await check_markdown_cache(meta.get('id'))
-        if gcs_url:
-            print(f'PubMed MD => Found in GCS cache: {gcs_url}')
+        cached = await cached_markdown(standard_id)
+        if cached:
+            print(f'PubMed MD => Found in document cache: {cached.url}')
             if force_fetch:
-                print(f'PubMed MD => Downloading from GCS: {gcs_url}')
-                file_content = await download_resource(gcs_url)
-                if file_content:
-                    return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
-            return gcs_url, None
+                markdown = await download_cached_markdown(standard_id)
+                if markdown:
+                    return None, markdown
+            return cached.url, None
     except Exception as e:
-        print(f'⚠️ Error checking GCS cache: {e}')
-    # Try to get full text
-    # 1. Check for PMCID
-    pmcid = meta.get('extended', {}).get('pmcid')
-    pmid = meta.get('extended', {}).get('pmid')
-    if not pmcid and pmid:
-        # Try to resolve PMID to PMCID
-        print(f"PubMed MD => Resolving PMCID for PMID: {pmid}")
-        pmcid = await resolve_pmid_to_pmcid(pmid)
+        print(f'⚠️ Error checking document cache: {e}')
+
     if pmcid:
         print(f"PubMed MD => Found PMCID: {pmcid}")
-        # 2. Try XML
         print(f"PubMed MD => Fetching XML for {pmcid}...")
         xml_content = await fetch_pmc_xml(pmcid)
         if xml_content:
@@ -828,34 +855,18 @@ async def get_pubmed_markdown_content(
                 markdown = jats_to_markdown(xml_content)
                 if markdown:
                     print(f"PubMed MD => Successfully converted XML to Markdown")
-                    return None, markdown
-            except Exception as e:
-                print(f"PubMed MD => Error converting XML: {e}")
-        # 3. Try PDF
-        print(f"PubMed MD => XML failed/unavailable. Checking for PDF...")
-        pdf_url = await fetch_pmc_pdf_url(pmcid)
-        if pdf_url:
-            print(f"PubMed MD => Found PDF URL: {pdf_url}")
-            try:
-                # Use ocr_and_pack logic
-                # We need to download the PDF first
-                pdf_bytes = await download_resource(pdf_url)
-                if pdf_bytes:
                     try:
-                        print(
-                            f'PubMed MD => OCR processing PDF bytes for {pmcid}')
-                        markdown, url = await ocr_and_pack(pdf_bytes, document_id=meta.get('id'))
+                        cached = await upload_markdown(standard_id, markdown)
                         if force_fetch:
                             return None, markdown
-                        return url, None
+                        return cached.url, None
                     except Exception as e:
-                        print(f'⚠️ Error processing PDF bytes: {e}')
+                        print(f'⚠️ Error uploading PubMed Markdown: {e}')
+                        return None, markdown
             except Exception as e:
-                print(f"PubMed MD => Error processing PDF: {e}")
-    # 4. Fallback to Preview
-    print("PubMed MD => Generating Basic Preview on the fly...")
-    markdown = build_pubmed_markdown(meta)
-    return None, f"**PREVIEW ONLY**\n\n" + markdown
+                print(f"PubMed MD => Error converting XML: {e}")
+
+    return None, None
 
 
 class QueryConfigurationPubMed(BaseModel):

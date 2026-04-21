@@ -18,12 +18,6 @@ from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import errors as genai_errors
 from google.genai import types
-from lib.gcs import (
-    blob_exists_async,
-    get_public_blob_path_and_url,
-    upload_bytes_async,
-    upload_file_async,
-)
 from lib.utilitas import read_file_bytes, split_pdf, to_data_url
 
 REFINE_QUERY_MODEL = 'gemini-3.1-flash-lite-preview'
@@ -953,142 +947,6 @@ async def ocr(
     return merged_resp
 
 
-async def check_markdown_cache(document_id: str) -> Optional[str]:
-    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
-    if not bucket_name:
-        raise EnvironmentError(
-            'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
-        )
-
-    doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
-    blob_path, public_url = get_public_blob_path_and_url(
-        bucket_name,
-        doc_hash,
-        'md',
-        prefix='public/document_cache',
-    )
-
-    if await blob_exists_async(bucket_name, blob_path):
-        return public_url
-    return None
-
-
-async def ocr_and_pack(
-    file_input: Union[str, bytes],
-    document_id: Optional[str] = None,
-):
-    ocr_data = await ocr(file_input, text_only=False)
-
-    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
-    if not bucket_name:
-        raise EnvironmentError(
-            'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
-        )
-
-    merged_markdown = []
-
-    pages = ocr_data.get('pages', [])
-    for page in pages:
-        page_markdown = page.get('markdown', '')
-        images = page.get('images', [])
-
-        for img in images:
-            img_id = img.get('id')
-            img_b64 = img.get('image_base64')
-
-            if not img_id or not img_b64:
-                continue
-
-            if ',' in img_b64:
-                header, encoded = img_b64.split(',', 1)
-            else:
-                header, encoded = '', img_b64
-
-            ext = 'png'
-            if 'image/jpeg' in header:
-                ext = 'jpg'
-            elif 'image/png' in header:
-                ext = 'png'
-            elif 'image/webp' in header:
-                ext = 'webp'
-            elif '.' in img_id:
-                ext = img_id.split('.')[-1]
-
-            file_data = base64.b64decode(encoded)
-            sha256_hash = hashlib.sha256(file_data).hexdigest()
-
-            blob_path, public_url = get_public_blob_path_and_url(
-                bucket_name,
-                sha256_hash,
-                ext,
-                prefix='public/image_cache',
-            )
-
-            await upload_bytes_async(
-                bucket_name,
-                blob_path,
-                file_data,
-                content_type=f'image/{ext}',
-            )
-            page_markdown = page_markdown.replace(img_id, public_url)
-
-        merged_markdown.append(page_markdown)
-
-    final_markdown = '\n\n'.join(merged_markdown)
-
-    if document_id:
-        doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
-
-        pdf_path, _ = get_public_blob_path_and_url(
-            bucket_name,
-            doc_hash,
-            'pdf',
-            prefix='public/document_cache',
-        )
-        if isinstance(file_input, str):
-            await upload_file_async(
-                bucket_name,
-                pdf_path,
-                file_input,
-                content_type='application/pdf',
-            )
-        else:
-            await upload_bytes_async(
-                bucket_name,
-                pdf_path,
-                file_input,
-                content_type='application/pdf',
-            )
-
-        md_path, md_url = get_public_blob_path_and_url(
-            bucket_name,
-            doc_hash,
-            'md',
-            prefix='public/document_cache',
-        )
-        await upload_bytes_async(
-            bucket_name,
-            md_path,
-            final_markdown.encode('utf-8'),
-            content_type='text/markdown',
-        )
-
-        return final_markdown, md_url
-
-    return final_markdown, None
-
-
-if __name__ == '__main__':
-    from lib.env import load_root_env
-
-    load_root_env()
-    test_pdf_path = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), '../tests/test.pdf')
-    )
-    res = asyncio.run(ocr_and_pack(test_pdf_path))
-    print(res)
-
-
 __all__ = [
     'ChatResponseState',
     'DEFAULT_EMBEDDING_MODEL',
@@ -1115,6 +973,4 @@ __all__ = [
     'tools',
     'truncate_normalization',
     'ocr',
-    'ocr_and_pack',
-    'check_markdown_cache',
 ]

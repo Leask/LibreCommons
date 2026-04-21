@@ -1,23 +1,7 @@
-import asyncio
-import os
-from pathlib import Path
-from typing import Optional
-
-from google.cloud import storage
-_gcs_client: Optional[storage.Client] = None
+import re
 
 
-def get_key_by_address(gs_key):
-    return gs_key[5:][gs_key[5:].index('/') + 1:]
-
-
-def get_address_by_key(gs_key):
-    GCS_BUCKET = os.getenv('GCS_BUCKET')
-    return f'gs://{GCS_BUCKET}/{gs_key}'
-
-
-def ensure_key(gs_key):
-    return get_key_by_address(gs_key) if gs_key.startswith('gs://') else gs_key
+GCS_ARXIV_BUCKET = 'arxiv-dataset'
 
 
 def get_public_blob_path_and_url(
@@ -34,104 +18,32 @@ def get_public_blob_path_and_url(
     return blob_path, public_url
 
 
-def get_gcs_client():
-    global _gcs_client
-    if _gcs_client is None:
-        _gcs_client = storage.Client()
-    return _gcs_client
+def build_arxiv_pdf_url(paper_id: str, version: str = 'v1') -> str:
+    if re.match(r'^\d{4}\.', paper_id):
+        yymm = paper_id.split('.')[0]
+        return (
+            f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/'
+            f'arxiv/pdf/{yymm}/{paper_id}{version}.pdf'
+        )
 
+    if '/' in paper_id:
+        category, rest = paper_id.split('/', 1)
+        if len(rest) >= 4 and rest[:4].isdigit():
+            yymm = rest[:4]
+            return (
+                f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/'
+                f'arxiv/{category}/pdf/{yymm}/{rest}{version}.pdf'
+            )
 
-def _blob_exists(bucket_name: str, blob_path: str) -> bool:
-    client = get_gcs_client()
-    bucket = client.bucket(bucket_name)
-    blob = bucket.blob(blob_path)
-    return bool(blob.exists())
-
-
-async def blob_exists_async(bucket_name: str, blob_path: str) -> bool:
-    return await asyncio.to_thread(_blob_exists, bucket_name, blob_path)
-
-
-def _upload_bytes(
-    bucket_name: str,
-    blob_path: str,
-    data: bytes,
-    content_type: str,
-) -> None:
-    client = get_gcs_client()
-    bucket = client.bucket(bucket_name)
-    blob = bucket.blob(blob_path)
-    blob.upload_from_string(data, content_type=content_type)
-
-
-async def upload_bytes_async(
-    bucket_name: str,
-    blob_path: str,
-    data: bytes,
-    content_type: str,
-) -> None:
-    await asyncio.to_thread(
-        _upload_bytes,
-        bucket_name,
-        blob_path,
-        data,
-        content_type,
+    paper_id_clean = paper_id.replace('/', '_')
+    return (
+        f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/'
+        f'arxiv/pdf/{paper_id_clean}{version}.pdf'
     )
-
-
-def _upload_file(
-    bucket_name: str,
-    blob_path: str,
-    file_path: str,
-    content_type: str,
-) -> None:
-    client = get_gcs_client()
-    bucket = client.bucket(bucket_name)
-    blob = bucket.blob(blob_path)
-    with Path(file_path).open('rb') as handle:
-        blob.upload_from_file(handle, content_type=content_type)
-
-
-async def upload_file_async(
-    bucket_name: str,
-    blob_path: str,
-    file_path: str,
-    content_type: str,
-) -> None:
-    await asyncio.to_thread(
-        _upload_file,
-        bucket_name,
-        blob_path,
-        file_path,
-        content_type,
-    )
-
-
-def download_file(gcs_key, filename, bucket=None):
-    GCS_BUCKET = bucket or os.getenv('GCS_BUCKET')
-    bucket_obj = get_gcs_client().bucket(GCS_BUCKET)
-    blob = bucket_obj.blob(ensure_key(gcs_key))
-    blob.download_to_filename(filename)
-    return filename
-
-
-def upload_file(filename, gcs_key, bucket=None):
-    GCS_BUCKET = bucket or os.getenv('GCS_BUCKET')
-    bucket_obj = get_gcs_client().bucket(GCS_BUCKET)
-    blob = bucket_obj.blob(ensure_key(gcs_key))
-    blob.upload_from_filename(filename)
-    return gcs_key
 
 
 __all__ = [
-    'blob_exists_async',
-    'download_file',
-    'ensure_key',
-    'get_address_by_key',
-    'get_gcs_client',
+    'GCS_ARXIV_BUCKET',
+    'build_arxiv_pdf_url',
     'get_public_blob_path_and_url',
-    'get_key_by_address',
-    'upload_bytes_async',
-    'upload_file_async',
-    'upload_file',
 ]

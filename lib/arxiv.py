@@ -32,20 +32,27 @@ from lib.db import (
     query,
 )
 from lib.env import GlobalConfig
-from lib.gcs import get_public_blob_path_and_url, upload_bytes_async
 from lib.ai import (
-    check_markdown_cache,
-    ocr_and_pack,
+    ocr,
     refine_query,
     rerank,
     text_encode,
 )
+from lib.gcs import build_arxiv_pdf_url as build_gcs_url
 from lib.arxiv_html2md import (
     ARXIV_HTML_TIMEOUT,
     _split_arxiv_version_suffix,
     build_arxiv_html_url,
     download_arxiv_html,
     parse_arxiv_html_to_markdown,
+)
+from lib.document import (
+    cached_markdown,
+    download_cached_markdown,
+    normalize_standard_document_id,
+    pack_ocr_markdown,
+    upload_asset,
+    upload_markdown,
 )
 from lib.oai import BaseOAIHarvester
 from lib.retrieval import (
@@ -830,7 +837,6 @@ ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
 ARXIV_INTRODUCTION_BM25_INDEX_NAME = None
 
 # data features
-GCS_ARXIV_BUCKET = 'arxiv-dataset'
 MAX_CITATION_COUNT = 50
 DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 999999
@@ -1799,7 +1805,7 @@ async def _load_arxiv_image_bytes(
 
 async def _cache_arxiv_html_images(
     root,
-    bucket_name: str,
+    standard_id: str,
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> int:
     image_count = 0
@@ -1815,14 +1821,12 @@ async def _cache_arxiv_html_images(
             )
             ext = _guess_image_extension(content_type, src)
             upload_type = _image_content_type(content_type, ext)
-            image_hash = hashlib.sha256(data).hexdigest()
-            blob_path, public_url = get_public_blob_path_and_url(
-                bucket_name,
-                image_hash,
-                ext,
-                prefix='public/image_cache',
+            public_url = await upload_asset(
+                standard_id,
+                src,
+                data,
+                upload_type,
             )
-            await upload_bytes_async(bucket_name, blob_path, data, upload_type)
             img['src'] = public_url
             image_count += 1
         except Exception as exc:
@@ -1916,15 +1920,18 @@ async def pack_arxiv_html_markdown(
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> tuple[str, Optional[str]]:
     """Clean arXiv HTML, upload embedded images, and cache Markdown."""
-    bucket_name = os.getenv('GOOGLE_CLOUD_STORAGE_BUCKET')
+    standard_id = (
+        document_id
+        if document_id and document_id.startswith('arxiv:')
+        else None
+    )
+    if cache and not standard_id:
+        raise ValueError('document_id must be an arxiv:<id> cache key.')
 
     async def process_images(root) -> None:
         if cache:
-            if not bucket_name:
-                raise EnvironmentError(
-                    'GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.'
-                )
-            await _cache_arxiv_html_images(root, bucket_name, timeout=timeout)
+            assert standard_id is not None
+            await _cache_arxiv_html_images(root, standard_id, timeout=timeout)
             return
 
         if local_image_dir:
@@ -1942,21 +1949,17 @@ async def pack_arxiv_html_markdown(
         image_processor=image_processor,
     )
 
-    if cache and document_id:
-        doc_hash = hashlib.sha256(document_id.encode('utf-8')).hexdigest()
-        md_path, md_url = get_public_blob_path_and_url(
-            bucket_name,
-            doc_hash,
-            'md',
-            prefix='public/document_cache',
-        )
-        await upload_bytes_async(
-            bucket_name,
-            md_path,
-            markdown.encode('utf-8'),
-            content_type='text/markdown',
-        )
-        return markdown, md_url
+    if cache and standard_id:
+        try:
+            cached = await upload_markdown(standard_id, markdown)
+            return markdown, cached.url
+        except Exception as exc:
+            logger.warning(
+                'arXiv HTML markdown upload failed id=%s error=%s',
+                standard_id,
+                exc,
+            )
+            return markdown, None
 
     return markdown, None
 
@@ -1990,48 +1993,29 @@ async def html_and_pack_arxiv_markdown(
     )
 
 
-def build_gcs_url(paper_id: str, version: str = 'v1') -> str:
-    # Handle new style IDs (YYMM.NNNNN)
-    # Example: 2507.00002 -> arxiv/pdf/2507/2507.00002v1.pdf
-    if re.match(r'^\d{4}\.', paper_id):
-        yymm = paper_id.split('.')[0]
-        return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{yymm}/{paper_id}{version}.pdf'
-
-    # Handle old style IDs (category/YYMMNNN)
-    # Example: astro-ph/9901001 -> arxiv/astro-ph/pdf/9901/9901001v1.pdf
-    if '/' in paper_id:
-        category, rest = paper_id.split('/', 1)
-        # rest is YYMMNNN, extract YYMM
-        if len(rest) >= 4 and rest[:4].isdigit():
-            yymm = rest[:4]
-            return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/{category}/pdf/{yymm}/{rest}{version}.pdf'
-
-    # Fallback for unknown formats (shouldn't happen for valid IDs)
-    paper_id_clean = paper_id.replace('/', '_')
-    return f'https://storage.googleapis.com/{GCS_ARXIV_BUCKET}/arxiv/pdf/{paper_id_clean}{version}.pdf'
-
-
 async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[bytes]:
-    # Try GCS mirror first (reverse order of versions)
-    # Sort versions descending to try latest first
-    sorted_versions = sorted(versions, key=lambda v: int(
-        v[1:]) if v.startswith('v') and v[1:].isdigit() else 0, reverse=True)
+    base_id, _ = _split_arxiv_version_suffix(paper_id)
+    base_id = normalize_arxiv_paper_id(base_id)
+    version_candidates = list(reversed(normalize_versions(versions or ['v1'])))
+    tried = set()
 
-    for ver in sorted_versions:
-        gcs_url = build_gcs_url(paper_id, ver)
-        print(f'arXiv MD => Trying GCS mirror: {gcs_url}')
+    for version in version_candidates:
+        gcs_url = build_gcs_url(base_id, version)
+        if gcs_url in tried:
+            continue
+        tried.add(gcs_url)
         try:
+            print(f'arXiv MD => Downloading mirrored PDF: {gcs_url}')
             content = await download_resource(gcs_url)
-            if content:
-                print(f'arXiv MD => Downloaded from GCS mirror: {gcs_url}')
+            if isinstance(content, bytes):
                 return content
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f'⚠️ arXiv mirrored PDF download failed: {exc}')
 
-    # Fallback to official arXiv URL
-    arxiv_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
-    print(f'arXiv MD => Fallback to official arXiv: {arxiv_url}')
-    return await download_resource(arxiv_url)
+    arxiv_url = f'https://arxiv.org/pdf/{base_id}.pdf'
+    print(f'arXiv MD => Downloading official arXiv PDF: {arxiv_url}')
+    content = await download_resource(arxiv_url)
+    return content if isinstance(content, bytes) else None
 
 
 async def get_arxiv_markdown_content(
@@ -2047,48 +2031,77 @@ async def get_arxiv_markdown_content(
         ])
     if not meta:
         return None, None
-    # Check GCS cache
+
+    paper_id = meta.get('extended', {}).get('id', '')
+    if not paper_id:
+        try:
+            _, id_type, id_value = parse_identifier(identifier)
+            if id_type == 'id':
+                paper_id = str(id_value)
+        except ValueError:
+            paper_id = ''
+    if not paper_id:
+        return None, None
+
+    standard_id = normalize_standard_document_id('arxiv', paper_id)
+
+    # Check document cache before contacting upstream renderers.
     if not refresh:
         try:
-            gcs_url = await check_markdown_cache(meta.get('id'))
-            if gcs_url:
-                print(f'arXiv MD => Found in GCS cache: {gcs_url}')
+            cached = await cached_markdown(standard_id)
+            if cached:
+                print(f'arXiv MD => Found in document cache: {cached.url}')
                 if force_fetch:
-                    print(f'arXiv MD => Downloading from GCS: {gcs_url}')
-                    file_content = await download_resource(gcs_url)
-                    if file_content:
-                        return None, file_content.decode('utf-8') if isinstance(file_content, bytes) else file_content
-                return gcs_url, None
-        except Exception as e:
-            print(f'⚠️ Error checking GCS cache: {e}')
-    # Fallback: Download PDF and OCR
-    paper_id = meta.get('extended', {}).get('id', '')
-    versions = meta.get('extended', {}).get('versions', [])
-    if paper_id:
-        try:
-            print(f'arXiv MD => Downloading PDF for {paper_id}...')
-            pdf_bytes = await download_arxiv_pdf(paper_id, versions)
-            if pdf_bytes:
-                try:
-                    print(
-                        f'arXiv MD => OCR processing PDF bytes for {paper_id}')
-                    markdown, url = await ocr_and_pack(pdf_bytes, document_id=meta.get('id'))
-                    if force_fetch:
+                    markdown = await download_cached_markdown(standard_id)
+                    if markdown:
                         return None, markdown
-                    print('arXiv MD => Use url redirect:', url)
-                    return url, None
-                except Exception as e:
-                    print(f'⚠️ Error processing PDF bytes: {e}')
+                return cached.url, None
         except Exception as e:
-            print(f'⚠️ Error downloading or processing PDF: {e}')
-    print('arXiv MD => Generating Basic Preview on the fly...')
-    # Fallback to Preview
-    return None, '\n\n'.join([
-        f"**PREVIEW ONLY**",
-        f"# {meta.get('title', 'No Title')}",
-        f"## Abstract\n{meta.get('abstract', 'No abstract available.')}",
-        f"## Introduction\n{meta.get('introduction', 'No introduction available.')}",
-    ])
+            print(f'⚠️ Error checking document cache: {e}')
+
+    versions = meta.get('extended', {}).get('versions', [])
+    try:
+        print(f'arXiv MD => Fetching HTML for {paper_id}...')
+        markdown, url = await html_and_pack_arxiv_markdown(
+            paper_id,
+            versions=versions,
+            document_id=standard_id,
+            cache=True,
+        )
+        if markdown:
+            print('arXiv MD => HTML parser succeeded')
+            if force_fetch or not url:
+                return None, markdown
+            return url, None
+    except Exception as e:
+        print(f'⚠️ arXiv HTML markdown failed: {e}')
+
+    try:
+        print(f'arXiv MD => Downloading PDF for {paper_id}...')
+        pdf_bytes = await download_arxiv_pdf(paper_id, versions)
+        if pdf_bytes:
+            print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
+            ocr_data = await ocr(pdf_bytes, text_only=False)
+            try:
+                markdown, cached = await pack_ocr_markdown(
+                    standard_id,
+                    ocr_data,
+                )
+            except Exception as cache_exc:
+                print(f'⚠️ arXiv OCR markdown upload failed: {cache_exc}')
+                markdown = '\n\n'.join(
+                    page.get('markdown', '')
+                    for page in ocr_data.get('pages', [])
+                )
+                cached = None
+            if markdown:
+                if force_fetch or cached is None:
+                    return None, markdown
+                return cached.url, None
+    except Exception as e:
+        print(f'⚠️ arXiv PDF OCR markdown failed: {e}')
+
+    return None, None
 
 
 async def query_arxiv_tool(

@@ -1,11 +1,30 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import mimetypes
+import os
 import re
 from dataclasses import dataclass
 from typing import Dict, Optional
+from urllib.parse import quote, urlsplit
 
 import nltk
 
+from lib.s3 import (
+    async_download_s3_text,
+    async_put_s3_bytes,
+    async_s3_key_exists,
+    build_public_s3_url,
+    build_s3_uri,
+)
+
 
 nltkReady = False
+DOCUMENT_CACHE_BUCKET_ENV = 'COMMONS_DOCUMENT_CACHE_BUCKET'
+DOCUMENT_CACHE_ENDPOINT_ENV = 'COMMONS_DOCUMENT_CACHE_ENDPOINT'
+DOCUMENT_CACHE_PUBLIC_BASE_URL_ENV = 'COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL'
+DOCUMENT_CACHE_PREFIX_ENV = 'COMMONS_DOCUMENT_CACHE_PREFIX'
 
 
 def init():
@@ -159,10 +178,255 @@ def extract_key_sections(markdown_text: str) -> Dict[str, Optional[str]]:
     }
 
 
+@dataclass(frozen=True)
+class CachedDocument:
+    standard_id: str
+    bucket: str
+    key: str
+    url: str
+
+
+def get_document_cache_bucket() -> str:
+    bucket = os.getenv(DOCUMENT_CACHE_BUCKET_ENV, '').strip()
+    if bucket:
+        return bucket
+    raise RuntimeError(
+        'Document cache bucket is not configured. '
+        f'Set {DOCUMENT_CACHE_BUCKET_ENV}.'
+    )
+
+
+def normalize_standard_document_id(source: str, article_id: str) -> str:
+    normalized_source = source.strip().lower()
+    normalized_article_id = str(article_id).strip()
+    if normalized_source not in {'arxiv', 'pubmed'}:
+        raise ValueError(f'Unsupported document cache source: {source}')
+    if not normalized_article_id:
+        raise ValueError('Document cache article id must be non-empty.')
+    return f'{normalized_source}:{normalized_article_id}'
+
+
+def split_standard_document_id(standard_id: str) -> tuple[str, str]:
+    source, separator, article_id = standard_id.partition(':')
+    if not separator:
+        raise ValueError(f'Invalid standard document id: {standard_id}')
+    return source, article_id
+
+
+def _safe_path_segment(value: str) -> str:
+    return quote(value.strip(), safe='._-')
+
+
+def document_cache_prefix(standard_id: str) -> str:
+    source, article_id = split_standard_document_id(standard_id)
+    digest = hashlib.sha256(standard_id.encode('utf-8')).hexdigest()
+    base_prefix = os.getenv(DOCUMENT_CACHE_PREFIX_ENV, '').strip('/')
+    parts = [
+        source,
+        digest[:2],
+        digest[2:4],
+        digest[4:6],
+        _safe_path_segment(article_id),
+    ]
+    prefix = '/'.join(parts)
+    return f'{base_prefix}/{prefix}' if base_prefix else prefix
+
+
+def document_markdown_key(standard_id: str) -> str:
+    return f'{document_cache_prefix(standard_id)}/index.md'
+
+
+def document_asset_key(standard_id: str, filename: str) -> str:
+    safe_name = _safe_path_segment(filename)
+    return f'{document_cache_prefix(standard_id)}/assets/{safe_name}'
+
+
+def s3_uri_for_key(key: str, bucket: Optional[str] = None) -> str:
+    return build_s3_uri(bucket or get_document_cache_bucket(), key)
+
+
+def _document_cache_endpoint_url() -> Optional[str]:
+    value = (
+        os.getenv(DOCUMENT_CACHE_ENDPOINT_ENV)
+        or os.getenv('AWS_ENDPOINT_URL_S3')
+        or ''
+    )
+    value = value.strip()
+    return value or None
+
+
+def _document_cache_public_endpoint_url() -> Optional[str]:
+    value = (
+        os.getenv('S3_PUBLIC_ENDPOINT')
+        or os.getenv(DOCUMENT_CACHE_ENDPOINT_ENV)
+        or os.getenv('AWS_ENDPOINT_URL_S3')
+        or ''
+    )
+    value = value.strip()
+    return value or None
+
+
+def public_url_for_key(key: str, bucket: Optional[str] = None) -> str:
+    bucket_name = bucket or get_document_cache_bucket()
+    base_url = os.getenv(DOCUMENT_CACHE_PUBLIC_BASE_URL_ENV, '').strip() or None
+    return build_public_s3_url(
+        bucket_name,
+        key,
+        public_base_url=base_url,
+        endpoint_url=_document_cache_public_endpoint_url(),
+    )
+
+
+async def download_cached_markdown(standard_id: str) -> Optional[str]:
+    bucket = get_document_cache_bucket()
+    key = document_markdown_key(standard_id)
+    return await async_download_s3_text(
+        bucket,
+        key,
+        endpoint_url=_document_cache_endpoint_url(),
+    )
+
+
+async def cached_markdown(standard_id: str) -> Optional[CachedDocument]:
+    bucket = get_document_cache_bucket()
+    key = document_markdown_key(standard_id)
+    if await async_s3_key_exists(
+        bucket,
+        key,
+        endpoint_url=_document_cache_endpoint_url(),
+    ):
+        return CachedDocument(
+            standard_id=standard_id,
+            bucket=bucket,
+            key=key,
+            url=public_url_for_key(key, bucket=bucket),
+        )
+    return None
+
+
+async def upload_bytes(
+    key: str,
+    data: bytes,
+    content_type: str,
+    *,
+    bucket: Optional[str] = None,
+) -> str:
+    bucket_name = bucket or get_document_cache_bucket()
+    await async_put_s3_bytes(
+        bucket_name,
+        key,
+        data,
+        content_type,
+        create_bucket_on_missing=True,
+        endpoint_url=_document_cache_endpoint_url(),
+    )
+    return public_url_for_key(key, bucket=bucket_name)
+
+
+async def upload_markdown(standard_id: str, markdown: str) -> CachedDocument:
+    bucket = get_document_cache_bucket()
+    key = document_markdown_key(standard_id)
+    await upload_bytes(
+        key,
+        markdown.encode('utf-8'),
+        'text/markdown; charset=utf-8',
+        bucket=bucket,
+    )
+    return CachedDocument(
+        standard_id=standard_id,
+        bucket=bucket,
+        key=key,
+        url=public_url_for_key(key, bucket=bucket),
+    )
+
+
+def _asset_extension(content_type: str, name: str) -> str:
+    mime = content_type.split(';', 1)[0].strip().lower()
+    ext = mimetypes.guess_extension(mime) if mime else None
+    if ext:
+        ext = ext.lstrip('.')
+    else:
+        ext = os.path.splitext(urlsplit(name).path)[1].lstrip('.') or 'bin'
+    if ext in {'jpe', 'jpeg'}:
+        return 'jpg'
+    if ext == 'svg+xml':
+        return 'svg'
+    return re.sub(r'[^A-Za-z0-9]+', '', ext).lower() or 'bin'
+
+
+def asset_filename(name: str, content_type: str, data: bytes) -> str:
+    ext = _asset_extension(content_type, name)
+    digest = hashlib.sha256(data).hexdigest()[:20]
+    return f'{digest}.{ext}'
+
+
+async def upload_asset(
+    standard_id: str,
+    name: str,
+    data: bytes,
+    content_type: str,
+) -> str:
+    filename = asset_filename(name, content_type, data)
+    key = document_asset_key(standard_id, filename)
+    return await upload_bytes(key, data, content_type)
+
+
+def _decode_ocr_image(image_base64: str) -> tuple[bytes, str]:
+    if ',' in image_base64:
+        header, encoded = image_base64.split(',', 1)
+    else:
+        header, encoded = '', image_base64
+
+    content_type = 'image/png'
+    if header.startswith('data:'):
+        content_type = header[5:].split(';', 1)[0] or content_type
+    return base64.b64decode(encoded), content_type
+
+
+async def pack_ocr_markdown(
+    standard_id: str,
+    ocr_data: dict,
+) -> tuple[str, CachedDocument]:
+    markdown_pages: list[str] = []
+    for page in ocr_data.get('pages', []):
+        page_markdown = page.get('markdown', '')
+        for image in page.get('images', []):
+            image_id = image.get('id')
+            image_base64 = image.get('image_base64')
+            if not image_id or not image_base64:
+                continue
+            image_data, content_type = _decode_ocr_image(image_base64)
+            image_url = await upload_asset(
+                standard_id,
+                str(image_id),
+                image_data,
+                content_type,
+            )
+            page_markdown = page_markdown.replace(str(image_id), image_url)
+        markdown_pages.append(page_markdown)
+
+    markdown = '\n\n'.join(markdown_pages)
+    cached = await upload_markdown(standard_id, markdown)
+    return markdown, cached
+
+
 __all__ = [
+    'CachedDocument',
     'chunk',
     'chunk_by_sentence',
+    'document_asset_key',
+    'document_cache_prefix',
+    'document_markdown_key',
+    'download_cached_markdown',
+    'get_document_cache_bucket',
     'extract_key_sections',
     'HeadingExtractor',
+    'normalize_standard_document_id',
+    'pack_ocr_markdown',
+    'public_url_for_key',
     'SectionContent',
+    's3_uri_for_key',
+    'split_standard_document_id',
+    'upload_asset',
+    'upload_markdown',
 ]

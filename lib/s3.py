@@ -1,139 +1,347 @@
+from __future__ import annotations
+
+import asyncio
 import os
+from functools import lru_cache
+from typing import Optional
+
 import boto3
-import json
-import logging
-import requests
+from botocore.config import Config
+from botocore.exceptions import ClientError
 
 
-S3_BUCKET = os.getenv('S3_BUCKET')
-S3_ENDPOINT = os.getenv('S3_ENDPOINT')
-AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
-AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
-HJ_T01_ENDPOINT = os.getenv('HJ_T01_ENDPOINT')
-logger = logging.getLogger(__name__)
+def _normalize_optional(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    normalized = value.strip()
+    return normalized or None
 
 
-def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
-    del flush
-    message = sep.join(str(part) for part in parts)
-    if end:
-        message = f'{message}{end}'
-    logger.info(message)
-
-s3 = boto3.client(
-    's3', endpoint_url=S3_ENDPOINT, aws_access_key_id=AWS_ACCESS_KEY_ID,
-    aws_secret_access_key=AWS_SECRET_ACCESS_KEY
-)
-
-
-def get_key_by_address(s3_key):
-    return s3_key[5:][s3_key[5:].index('/') + 1:]
-
-
-def get_address_by_key(s3_key, REDACTED):
-    return f's3://{bucket}/{s3_key}'
-
-
-def ensure_key(s3_key):
-    return get_key_by_address(s3_key) if s3_key.startswith('s3://') else s3_key
-
-
-def get_url_by_key(s3_key, REDACTED):
-    return f'https://s3.jhuo.ca/{bucket}/{ensure_key(s3_key)}'
-    # return f'https://s3.leaskh.com/{bucket}/{ensure_key(s3_key)}'
-    # return f'https://ftp.ncbi.nlm.nih.gov/pub/pmc/{ensure_key(s3_key)}'
-
-
-def get_url_by_key_hj_t01(s3_key):
-    return s3_key.replace('s3://', f'{HJ_T01_ENDPOINT}/buckets/')
-
-
-def download_file(s3_key, filename=None, log=False, parse_json=False, REDACTED):
-    import time
-    key = ensure_key(s3_key)
-    start = time.time()
-    if filename:
-        s3.download_file(bucket, key, filename)
-    else:
-        content = s3.get_object(Bucket=bucket, Key=key)['Body'].read()
-        if parse_json:
-            content = json.loads(content)
-    end = time.time()
-    if log:
-        print(f'Downloaded {s3_key} in {end - start} seconds')
-    return filename if filename else content
-
-
-def upload_file(filename, s3_key, REDACTED):
-    s3_key = ensure_key(s3_key)
-    s3.upload_file(filename, bucket, s3_key)
-    return get_address_by_key(s3_key, bucket=bucket)
-
-
-def upload_file_via_http(filename, s3_key, REDACTED):
-    s3_key = ensure_key(s3_key)
-    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
-    with open(filename, 'rb') as f:
-        files = {'file': (os.path.basename(filename), f)}
-        resp = requests.post(url, files=files)
-        resp.raise_for_status()
-    return get_address_by_key(s3_key, bucket=bucket)
-
-
-def put(body, s3_key, REDACTED):
-    s3_key = ensure_key(s3_key)
-    s3.put_object(
-        Bucket=bucket,
-        Key=s3_key,
-        Body=body,
-        ContentType='application/json'
+def default_s3_endpoint_url() -> Optional[str]:
+    return _normalize_optional(
+        os.getenv('AWS_ENDPOINT_URL_S3') or os.getenv('S3_ENDPOINT')
     )
-    return get_address_by_key(s3_key, bucket=bucket)
 
 
-def put_via_http(body, s3_key, REDACTED):
-    s3_key = ensure_key(s3_key)
-    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
-    files = {'file': ('file', body)}
-    resp = requests.post(url, files=files)
-    resp.raise_for_status()
-    return get_address_by_key(s3_key, bucket=bucket)
+def default_s3_region_name() -> Optional[str]:
+    return _normalize_optional(
+        os.getenv('AWS_REGION') or os.getenv('AWS_DEFAULT_REGION')
+    )
 
 
-def head(s3_key):
-    return s3.head_object(Bucket=S3_BUCKET, Key=s3_key)
+def default_s3_access_key_id() -> Optional[str]:
+    return _normalize_optional(os.getenv('AWS_ACCESS_KEY_ID'))
 
 
-def delete(s3_key, REDACTED):
-    return s3.delete_object(Bucket=bucket, Key=ensure_key(s3_key))
+def default_s3_secret_access_key() -> Optional[str]:
+    return _normalize_optional(os.getenv('AWS_SECRET_ACCESS_KEY'))
 
 
-def delete_via_http(s3_key, REDACTED):
-    s3_key = ensure_key(s3_key)
-    url = f'{HJ_T01_ENDPOINT}/buckets/{bucket}/{s3_key}'
-    resp = requests.delete(url)
-    resp.raise_for_status()
-    return get_address_by_key(s3_key, bucket=bucket)
+@lru_cache(maxsize=16)
+def _cached_s3_client(
+    endpoint_url: Optional[str],
+    region_name: Optional[str],
+    access_key_id: Optional[str],
+    secret_access_key: Optional[str],
+):
+    kwargs = {
+        'config': Config(s3={'addressing_style': 'path'}),
+    }
+    if endpoint_url:
+        kwargs['endpoint_url'] = endpoint_url
+    if region_name:
+        kwargs['region_name'] = region_name
+    if access_key_id:
+        kwargs['aws_access_key_id'] = access_key_id
+    if secret_access_key:
+        kwargs['aws_secret_access_key'] = secret_access_key
+    return boto3.client('s3', **kwargs)
 
 
-def exists(s3_key):
+def get_s3_client(
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+):
+    return _cached_s3_client(
+        _normalize_optional(endpoint_url) or default_s3_endpoint_url(),
+        _normalize_optional(region_name) or default_s3_region_name(),
+        _normalize_optional(access_key_id) or default_s3_access_key_id(),
+        _normalize_optional(secret_access_key)
+        or default_s3_secret_access_key(),
+    )
+
+
+def build_s3_uri(bucket: str, key: str) -> str:
+    return f's3://{bucket}/{key}'
+
+
+def build_public_s3_url(
+    bucket: str,
+    key: str,
+    *,
+    public_base_url: Optional[str] = None,
+    endpoint_url: Optional[str] = None,
+) -> str:
+    base_url = _normalize_optional(public_base_url)
+    if base_url:
+        return f'{base_url.rstrip("/")}/{key}'
+
+    public_endpoint = _normalize_optional(endpoint_url)
+    if public_endpoint:
+        return f'{public_endpoint.rstrip("/")}/{bucket}/{key}'
+
+    return f'https://{bucket}.s3.amazonaws.com/{key}'
+
+
+def _is_not_found_error(exc: ClientError) -> bool:
+    status = exc.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+    code = exc.response.get('Error', {}).get('Code')
+    return status == 404 or code in {'404', 'NoSuchKey', 'NotFound'}
+
+
+def s3_key_exists(
+    bucket: str,
+    key: str,
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> bool:
     try:
-        head(ensure_key(s3_key))
+        get_s3_client(
+            endpoint_url=endpoint_url,
+            region_name=region_name,
+            access_key_id=access_key_id,
+            secret_access_key=secret_access_key,
+        ).head_object(Bucket=bucket, Key=key)
         return True
-    except:
-        return False
+    except ClientError as exc:
+        if _is_not_found_error(exc):
+            return False
+        raise
+
+
+async def async_s3_key_exists(
+    bucket: str,
+    key: str,
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> bool:
+    return await asyncio.to_thread(
+        s3_key_exists,
+        bucket,
+        key,
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+
+
+def download_s3_bytes(
+    bucket: str,
+    key: str,
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> Optional[bytes]:
+    try:
+        response = get_s3_client(
+            endpoint_url=endpoint_url,
+            region_name=region_name,
+            access_key_id=access_key_id,
+            secret_access_key=secret_access_key,
+        ).get_object(Bucket=bucket, Key=key)
+        return response['Body'].read()
+    except ClientError as exc:
+        if _is_not_found_error(exc):
+            return None
+        raise
+
+
+async def async_download_s3_bytes(
+    bucket: str,
+    key: str,
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> Optional[bytes]:
+    return await asyncio.to_thread(
+        download_s3_bytes,
+        bucket,
+        key,
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+
+
+def download_s3_text(
+    bucket: str,
+    key: str,
+    *,
+    encoding: str = 'utf-8',
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> Optional[str]:
+    content = download_s3_bytes(
+        bucket,
+        key,
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+    if content is None:
+        return None
+    return content.decode(encoding)
+
+
+async def async_download_s3_text(
+    bucket: str,
+    key: str,
+    *,
+    encoding: str = 'utf-8',
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> Optional[str]:
+    return await asyncio.to_thread(
+        download_s3_text,
+        bucket,
+        key,
+        encoding=encoding,
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+
+
+def create_s3_bucket(
+    bucket: str,
+    *,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> None:
+    resolved_endpoint = _normalize_optional(endpoint_url) or default_s3_endpoint_url()
+    resolved_region = _normalize_optional(region_name) or default_s3_region_name()
+    client = get_s3_client(
+        endpoint_url=resolved_endpoint,
+        region_name=resolved_region,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+    params = {'Bucket': bucket}
+    if resolved_region and resolved_region != 'us-east-1' and not resolved_endpoint:
+        params['CreateBucketConfiguration'] = {
+            'LocationConstraint': resolved_region,
+        }
+    client.create_bucket(**params)
+
+
+def put_s3_bytes(
+    bucket: str,
+    key: str,
+    data: bytes,
+    content_type: str,
+    *,
+    create_bucket_on_missing: bool = False,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> None:
+    client = get_s3_client(
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
+    try:
+        client.put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=data,
+            ContentType=content_type,
+        )
+    except ClientError as exc:
+        code = exc.response.get('Error', {}).get('Code')
+        if code != 'NoSuchBucket' or not create_bucket_on_missing:
+            raise
+        create_s3_bucket(
+            bucket,
+            endpoint_url=endpoint_url,
+            region_name=region_name,
+            access_key_id=access_key_id,
+            secret_access_key=secret_access_key,
+        )
+        client.put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=data,
+            ContentType=content_type,
+        )
+
+
+async def async_put_s3_bytes(
+    bucket: str,
+    key: str,
+    data: bytes,
+    content_type: str,
+    *,
+    create_bucket_on_missing: bool = False,
+    endpoint_url: Optional[str] = None,
+    region_name: Optional[str] = None,
+    access_key_id: Optional[str] = None,
+    secret_access_key: Optional[str] = None,
+) -> None:
+    await asyncio.to_thread(
+        put_s3_bytes,
+        bucket,
+        key,
+        data,
+        content_type,
+        create_bucket_on_missing=create_bucket_on_missing,
+        endpoint_url=endpoint_url,
+        region_name=region_name,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+    )
 
 
 __all__ = [
-    'delete',
-    'download_file',
-    'ensure_key',
-    'exists',
-    'get_address_by_key',
-    'get_key_by_address',
-    'get_url_by_key',
-    'head',
-    'put',
-    's3',
-    'upload_file',
+    'async_download_s3_bytes',
+    'async_download_s3_text',
+    'async_put_s3_bytes',
+    'async_s3_key_exists',
+    'build_public_s3_url',
+    'build_s3_uri',
+    'create_s3_bucket',
+    'default_s3_access_key_id',
+    'default_s3_endpoint_url',
+    'default_s3_region_name',
+    'default_s3_secret_access_key',
+    'download_s3_bytes',
+    'download_s3_text',
+    'get_s3_client',
+    'put_s3_bytes',
+    's3_key_exists',
 ]
