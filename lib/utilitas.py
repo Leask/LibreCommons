@@ -21,6 +21,8 @@ import types
 import warnings
 from typing import List, Optional, Union
 
+from lib.upstream import UpstreamGateSpec, run_upstream_operation
+
 
 ASCII = 'ascii'
 COLOR_BLACK = (0, 0, 0)
@@ -556,20 +558,36 @@ async def url_exists(url: str, timeout: Union[float, tuple] = 5.0) -> bool:
 async def fetch_async(
     url: str,
     timeout: Union[float, tuple] = TIMEOUT,
+    *,
+    rate_limit_key: Optional[str] = None,
+    rate_limit_seconds: Optional[float] = None,
 ) -> httpx.Response:
     if not url:
         raise ValueError('URL is required.')
-    async with httpx.AsyncClient(
-        follow_redirects=True,
-        timeout=_build_httpx_timeout(timeout),
-        headers=HEADERS,
-    ) as client:
-        try:
-            response = await client.get(url)
-            response.raise_for_status()
-            return response
-        except Exception as e:
-            raise RuntimeError(f"Download failed '{url}': {e}") from e
+
+    async def do_fetch() -> httpx.Response:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=_build_httpx_timeout(timeout),
+            headers=HEADERS,
+        ) as client:
+            try:
+                response = await client.get(url)
+                response.raise_for_status()
+                return response
+            except Exception as e:
+                raise RuntimeError(f"Download failed '{url}': {e}") from e
+
+    if rate_limit_key:
+        return await run_upstream_operation(
+            UpstreamGateSpec(
+                rate_limit_key,
+                0.5 if rate_limit_seconds is None else rate_limit_seconds,
+            ),
+            do_fetch,
+        )
+
+    return await do_fetch()
 
 
 async def download(

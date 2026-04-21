@@ -5190,7 +5190,12 @@ async def download_arxiv_html(
     errors = []
     for url in _iter_arxiv_html_urls(paper_id, versions):
         try:
-            response = await fetch_async(url, timeout=timeout)
+            response = await fetch_async(
+                url,
+                timeout=timeout,
+                rate_limit_key='arxiv_html',
+                rate_limit_seconds=0.5,
+            )
             content_type = response.headers.get('Content-Type', '').lower()
             if 'text/html' not in content_type:
                 raise RuntimeError(

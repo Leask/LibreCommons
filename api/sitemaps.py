@@ -8,7 +8,6 @@ from fastapi import HTTPException, Request
 
 from lib.db import execute_query
 from lib.schema import table_name
-from lib.stage import DOCUMENT_STAGE_FETCHED
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 MAX_URLS_PER_SITEMAP = 1000
@@ -646,9 +645,6 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=arxiv_document_url_builder,
         value_alias="value",
         order_expression=f"{ARXIV_TABLE}.id",
-        base_filters=(
-            f"{ARXIV_TABLE}.stage > {DOCUMENT_STAGE_FETCHED}",
-        ),
         lastmod_expression=f"{ARXIV_TABLE}.updated_at",
         prefix_mode="text",
     ),
@@ -661,8 +657,7 @@ DATASETS: dict[str, SitemapDataset] = {
         url_builder=document_url_builder,
         value_alias="value",
         order_expression=f"{PUBMED_TABLE}.pmcid",
-        base_filters=(f"{PUBMED_TABLE}.stage > 0",),
-        lastmod_expression=f"{PUBMED_TABLE}.ingest_ts",
+        lastmod_expression=f"{PUBMED_TABLE}.updated_at",
         prefix_mode="text",
         child_discovery_mode="probe_each_child",
         child_lastmod_probe_max_prefix_length=3,

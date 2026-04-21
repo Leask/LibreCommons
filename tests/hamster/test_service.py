@@ -69,8 +69,20 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     assert ensure_calls == [True]
 
 
-def test_build_pipeline_keeps_arxiv_oai_metadata_only(monkeypatch):
+def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakeArxivHarvester:
+        pass
+
+    class FakeArxivVectorWorker:
+        pass
+
+    class FakeArxivMarkdownWorker:
+        pass
+
+    class FakePubMedVectorWorker:
+        pass
+
+    class FakePubMedMarkdownWorker:
         pass
 
     class FakePubMedPMCHarvester:
@@ -92,11 +104,33 @@ def test_build_pipeline_keeps_arxiv_oai_metadata_only(monkeypatch):
             FakePubMedPMCFMHarvester(),
         ],
     )
+    monkeypatch.setattr(
+        hamster_service,
+        'build_default_preprocessors',
+        lambda dataset_names=None: (
+            [FakeArxivVectorWorker()]
+            if dataset_names == ['arxiv']
+            else [FakePubMedVectorWorker()]
+        ),
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'build_default_markdown_cache_workers',
+        lambda dataset_names=None: (
+            [FakeArxivMarkdownWorker()]
+            if dataset_names == ['arxiv']
+            else [FakePubMedMarkdownWorker()]
+        ),
+    )
 
     workers = hamster_service.build_pipeline('all')
 
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivHarvester',
+        'FakeArxivVectorWorker',
+        'FakeArxivMarkdownWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
+        'FakePubMedVectorWorker',
+        'FakePubMedMarkdownWorker',
     ]

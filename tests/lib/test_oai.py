@@ -3,6 +3,7 @@ import logging
 from datetime import date
 
 from lib.oai import BaseOAIHarvester, HarvestTask, RequestRateLimiter
+from lib.upstream import BACKGROUND_PRIORITY
 
 
 class FakeResponse:
@@ -32,44 +33,43 @@ class DummyHarvester(BaseOAIHarvester[dict]):
         return 0, 0
 
 
-def test_request_rate_limiter_waits_between_requests(monkeypatch):
-    clock = {'now': 0.0}
-    sleep_calls = []
-    request_calls = []
+def test_request_rate_limiter_uses_shared_upstream_gate(monkeypatch):
+    gate_calls = []
 
-    def fake_monotonic():
-        return clock['now']
-
-    async def fake_sleep(seconds):
-        sleep_calls.append(seconds)
-        clock['now'] += seconds
+    async def fake_run_upstream_operation(spec, operation, *, priority=None):
+        gate_calls.append((spec, priority))
+        result = operation()
+        if asyncio.iscoroutine(result):
+            return await result
+        return result
 
     async def fake_to_thread(func, *args, **kwargs):
-        del func
-        request_calls.append((args, kwargs))
+        del func, args, kwargs
         return FakeResponse()
 
-    monkeypatch.setattr('lib.oai.time.monotonic', fake_monotonic)
-    monkeypatch.setattr('lib.oai.asyncio.sleep', fake_sleep)
+    monkeypatch.setattr(
+        'lib.oai.run_upstream_operation',
+        fake_run_upstream_operation,
+    )
     monkeypatch.setattr('lib.oai.asyncio.to_thread', fake_to_thread)
 
-    limiter = RequestRateLimiter(3.1)
-    asyncio.run(limiter.get(
-        'https://oaipmh.arxiv.org/oai',
-        params={'verb': 'Identify'},
-        headers={},
-        timeout=(1, 1),
-    ))
-    clock['now'] += 1.0
-    asyncio.run(limiter.get(
+    limiter = RequestRateLimiter(
+        'test_oai',
+        3.1,
+        priority=BACKGROUND_PRIORITY,
+    )
+    response = asyncio.run(limiter.get(
         'https://oaipmh.arxiv.org/oai',
         params={'verb': 'Identify'},
         headers={},
         timeout=(1, 1),
     ))
 
-    assert len(request_calls) == 2
-    assert sleep_calls == [2.1]
+    assert response.status_code == 200
+    assert len(gate_calls) == 1
+    assert gate_calls[0][0].key == 'test_oai'
+    assert gate_calls[0][0].min_interval_seconds == 3.1
+    assert gate_calls[0][1] == BACKGROUND_PRIORITY
 
 
 def test_oai_cursor_selects_start_resume_and_next_dates():
@@ -176,6 +176,48 @@ def test_pubmed_oai_open_access_is_observed_explicitly():
     assert [record.open_access for record in records] == [True, False, None]
 
 
+def test_pubmed_pmc_oai_captures_raw_article_xml_when_body_exists():
+    from lib.pubmed import PubMedPMCOAIHarvester
+
+    xml = '''
+        <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+            <ListRecords>
+                <record>
+                    <header>
+                        <identifier>oai:pubmedcentral.nih.gov:1</identifier>
+                    </header>
+                    <metadata>
+                        <article xmlns="http://jats.nlm.nih.gov/ns/archiving/1.4/">
+                            <front>
+                                <journal-meta />
+                                <article-meta>
+                                    <article-id pub-id-type="pmc">PMC1</article-id>
+                                    <title-group>
+                                        <article-title>Title 1</article-title>
+                                    </title-group>
+                                </article-meta>
+                            </front>
+                            <body>
+                                <sec id="s1">
+                                    <title>Introduction</title>
+                                    <p>Body text.</p>
+                                </sec>
+                            </body>
+                        </article>
+                    </metadata>
+                </record>
+            </ListRecords>
+        </OAI-PMH>
+    '''
+
+    records, token = PubMedPMCOAIHarvester().parse_oai_response(xml)
+
+    assert token is None
+    assert len(records) == 1
+    assert records[0].raw_article_xml is not None
+    assert '<ns0:body>' in records[0].raw_article_xml
+
+
 def test_pubmed_oai_harvester_uses_pmc_rate_limit():
     from lib.pubmed import (
         PMC_FM_METADATA_PREFIX,
@@ -200,7 +242,10 @@ def test_pubmed_oai_harvester_uses_pmc_rate_limit():
     assert pmc.request_rate_limiter is get_request_rate_limiter(
         PUBMED_OAI_RATE_LIMIT_KEY,
         0.0,
+        priority=BACKGROUND_PRIORITY,
     )
+    assert pmc.request_rate_limiter.key == PUBMED_OAI_RATE_LIMIT_KEY
+    assert pmc.request_rate_limiter.priority == BACKGROUND_PRIORITY
     assert (
         pmc.request_rate_limiter.min_interval_seconds
         >= PUBMED_OAI_MIN_INTERVAL_SECONDS

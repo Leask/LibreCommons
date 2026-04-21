@@ -289,7 +289,6 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
     }
     result = await invoke_mcp_tool(
         api_server,
-        'API_MCP_SERVER_PORT',
         'query_policy_ca',
         arguments,
     )
@@ -325,7 +324,6 @@ async def test_mcp_policy_ca_markdown(api_server, policy_sample):
     }
     query_result = await invoke_mcp_tool(
         api_server,
-        'API_MCP_SERVER_PORT',
         'query_policy_ca',
         query_arguments,
     )
@@ -342,7 +340,6 @@ async def test_mcp_policy_ca_markdown(api_server, policy_sample):
 
     markdown_result = await invoke_mcp_tool(
         api_server,
-        'API_MCP_SERVER_PORT',
         'get_document_markdown',
         {'identifier': identifier},
     )

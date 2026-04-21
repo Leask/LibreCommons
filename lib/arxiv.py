@@ -76,7 +76,6 @@ from lib.retrieval import (
     upsert_cache_async,
 )
 from lib.schema import SCHEMA, index_name, table_name
-from lib.stage import DOCUMENT_STAGE_FETCHED
 from lib.utilitas import (
     HEADERS,
     fetch_async,
@@ -119,6 +118,9 @@ REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 10
 ARXIV_OAI_RATE_LIMIT_KEY = 'arxiv_oai'
 ARXIV_OAI_MIN_INTERVAL_SECONDS = 3.1
+ARXIV_API_RATE_LIMIT_KEY = 'arxiv_api'
+ARXIV_FETCH_MIN_INTERVAL_SECONDS = 0.5
+ARXIV_PDF_RATE_LIMIT_KEY = 'arxiv_pdf'
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
@@ -332,7 +334,6 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'version': normalize_version(record.version),
         'license': record.license,
         'abstract': record.abstract,
-        'stage': DOCUMENT_STAGE_FETCHED,
     }
     publish_date = infer_publish_date(paper_id)
     if publish_date is not None:
@@ -712,8 +713,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                     GREATEST(COALESCE(version, 1), 1)::smallint AS version,
                     COALESCE(NULLIF(btrim(license), ''), '') AS license,
                     COALESCE(NULLIF(btrim(abstract), ''), '') AS abstract,
-                    publish_date,
-                    %s::integer AS stage
+                    publish_date
                 FROM raw
             )
             INSERT INTO {ARXIV_TABLE_NAME} AS existing (
@@ -730,7 +730,6 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 license,
                 abstract,
                 publish_date,
-                stage,
                 updated_at
             )
             SELECT
@@ -747,7 +746,6 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                 license,
                 abstract,
                 publish_date,
-                stage,
                 CURRENT_TIMESTAMP
             FROM prepared
             ON CONFLICT (id) DO UPDATE
@@ -796,17 +794,9 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                     EXCLUDED.publish_date,
                     existing.publish_date
                 ),
-                stage = CASE
-                    WHEN existing.stage < 0 THEN %s::integer
-                    ELSE existing.stage
-                END,
                 updated_at = CURRENT_TIMESTAMP
             """.strip(),
-            (
-                json.dumps(rows, ensure_ascii=False),
-                DOCUMENT_STAGE_FETCHED,
-                DOCUMENT_STAGE_FETCHED,
-            ),
+            (json.dumps(rows, ensure_ascii=False),),
         )
 
     def serialize_record(self, record: ArxivRecord) -> dict:
@@ -859,7 +849,7 @@ def template_filter(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    str_sql = [f'arxiv.stage > {DOCUMENT_STAGE_FETCHED}']
+    str_sql = []
     values = []
     categories = assert_categories(categories)
     organizations = assert_organizations(organizations)
@@ -1273,7 +1263,11 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
 
     url = f"http://export.arxiv.org/api/query?id_list={paper_id}"
     print(f"Fetching arXiv meta from API: {url}")
-    xml_data = await download_resource(url)
+    xml_data = await download_resource(
+        url,
+        rate_limit_key=ARXIV_API_RATE_LIMIT_KEY,
+        rate_limit_seconds=ARXIV_OAI_MIN_INTERVAL_SECONDS,
+    )
     if not xml_data:
         return None
 
@@ -1786,7 +1780,12 @@ async def _load_arxiv_image_bytes(
     last_exc = None
     for attempt in range(1, attempts + 1):
         try:
-            response = await fetch_async(src, timeout=timeout)
+            response = await fetch_async(
+                src,
+                timeout=timeout,
+                rate_limit_key='arxiv_html',
+                rate_limit_seconds=ARXIV_FETCH_MIN_INTERVAL_SECONDS,
+            )
             content_type = response.headers.get('Content-Type', '')
             if 'image/' not in content_type.lower():
                 raise ValueError(
@@ -2014,7 +2013,11 @@ async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[byt
 
     arxiv_url = f'https://arxiv.org/pdf/{base_id}.pdf'
     print(f'arXiv MD => Downloading official arXiv PDF: {arxiv_url}')
-    content = await download_resource(arxiv_url)
+    content = await download_resource(
+        arxiv_url,
+        rate_limit_key=ARXIV_PDF_RATE_LIMIT_KEY,
+        rate_limit_seconds=ARXIV_FETCH_MIN_INTERVAL_SECONDS,
+    )
     return content if isinstance(content, bytes) else None
 
 

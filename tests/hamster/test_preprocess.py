@@ -9,24 +9,28 @@ ARXIV_TABLE = table_name('data_arxiv')
 PUBMED_TABLE = table_name('data_pubmed')
 
 
-def test_preprocess_worker_marks_success_and_failure():
-    executed = []
+def test_preprocess_worker_updates_vector_and_updated_at():
+    query_calls = []
+    execute_calls = []
+    encode_calls = []
 
-    async def fake_query(sql, params):
-        assert 'WHERE stage IN (0, 1)' in sql
-        assert params == (100,)
-        return [{'id': 1, 'stage': 1}, {'id': 2, 'stage': 0}]
+    async def fake_query(sql, params=None):
+        query_calls.append((sql, params))
+        assert 'WHERE vector IS NULL' in sql
+        return [{
+            'id': '1',
+            'title': 'Title',
+            'abstract': 'Abstract',
+            'introduction': 'Introduction',
+        }]
 
     async def fake_execute(sql, params):
-        executed.append((sql, params))
-        if 'RETURNING' in sql and 'SET stage = 2' in sql:
-            return [{'id': params[0]}]
+        execute_calls.append((sql, params))
         return []
 
-    async def fake_process(document_id):
-        if document_id.endswith(':2'):
-            raise RuntimeError('boom')
-        return True
+    async def fake_encode(text):
+        encode_calls.append(text)
+        return [0.1, 0.2]
 
     worker = PreprocessWorker(
         DatasetConfig(
@@ -35,42 +39,142 @@ def test_preprocess_worker_marks_success_and_failure():
             pk_field='id',
             id_template='arxiv:{id}',
         ),
-        process_document=fake_process,
         query_fn=fake_query,
         execute_fn=fake_execute,
+        encode_fn=fake_encode,
     )
 
-    async def fake_sleep(seconds):
-        del seconds
-        return None
-
-    original_sleep = asyncio.sleep
-    asyncio.sleep = fake_sleep
-    try:
-        result = asyncio.run(worker.run_cycle())
-    finally:
-        asyncio.sleep = original_sleep
+    result = asyncio.run(worker.run_cycle())
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 2, 'success': 1, 'errors': 1},
+        'stats': {'processed': 1, 'success': 1, 'errors': 0},
         'operations': [],
         'active': True,
     }
-    assert executed == [
-        (
-            f'UPDATE {ARXIV_TABLE} SET stage = 2 '
-            'WHERE id = %s AND stage >= 1 '
-            'AND vector IS NOT NULL RETURNING id',
-            (1,),
-        ),
-        (
-            f'UPDATE {ARXIV_TABLE} SET stage = -1 '
-            'WHERE id = %s AND stage = 0 '
-            'RETURNING id',
-            (2,),
-        ),
+    assert query_calls == [(
+        f'SELECT id AS id, title, abstract, introduction '
+        f'FROM {ARXIV_TABLE} '
+        f'WHERE vector IS NULL '
+        f'ORDER BY updated_at ASC, id ASC '
+        f'LIMIT 1',
+        None,
+    )]
+    assert encode_calls == [
+        'Title\nTitle\nAbstract\nAbstract\nIntroduction\nIntroduction',
     ]
+    assert execute_calls == [(
+        f'UPDATE {ARXIV_TABLE} '
+        f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+        f'WHERE id = %s',
+        ([0.1, 0.2], '1'),
+    )]
+
+
+def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
+    execute_calls = []
+    encode_calls = []
+
+    async def fake_query(sql, params=None):
+        del params
+        assert (
+            sql
+            == f'SELECT pmcid AS id, title, abstract, introduction '
+            f'FROM {PUBMED_TABLE} '
+            f'WHERE vector IS NULL '
+            f'ORDER BY updated_at ASC, pmcid ASC '
+            f'LIMIT 1'
+        )
+        return [{
+            'id': '11839593',
+            'title': 'Title',
+            'abstract': 'Abstract',
+            'introduction': '',
+        }]
+
+    async def fake_execute(sql, params):
+        execute_calls.append((sql, params))
+        return []
+
+    async def fake_encode(text):
+        encode_calls.append(text)
+        return [0.3, 0.4]
+
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='pubmed',
+            table_name=PUBMED_TABLE,
+            pk_field='pmcid',
+            id_template='pubmed:PMC{id}',
+        ),
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        encode_fn=fake_encode,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'pubmed',
+        'stats': {'processed': 1, 'success': 1, 'errors': 0},
+        'operations': [],
+        'active': True,
+    }
+    assert encode_calls == ['Title\nTitle\nAbstract\nAbstract']
+    assert execute_calls == [(
+        f'UPDATE {PUBMED_TABLE} '
+        f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+        f'WHERE pmcid = %s',
+        ([0.3, 0.4], '11839593'),
+    )]
+
+
+def test_preprocess_worker_touches_updated_at_on_failure():
+    execute_calls = []
+
+    async def fake_query(sql, params=None):
+        del sql, params
+        return [{
+            'id': '2',
+            'title': 'Title',
+            'abstract': 'Abstract',
+            'introduction': '',
+        }]
+
+    async def fake_execute(sql, params):
+        execute_calls.append((sql, params))
+        return []
+
+    async def fake_encode(text):
+        del text
+        raise RuntimeError('boom')
+
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='arxiv',
+            table_name=ARXIV_TABLE,
+            pk_field='id',
+            id_template='arxiv:{id}',
+        ),
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        encode_fn=fake_encode,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'arxiv',
+        'stats': {'processed': 1, 'success': 0, 'errors': 1},
+        'operations': [],
+        'active': True,
+    }
+    assert execute_calls == [(
+        f'UPDATE {ARXIV_TABLE} '
+        f'SET updated_at = CURRENT_TIMESTAMP '
+        f'WHERE id = %s',
+        ('2',),
+    )]
 
 
 def test_preprocess_worker_returns_none_when_no_work():
@@ -81,67 +185,28 @@ def test_preprocess_worker_returns_none_when_no_work():
             pk_field='pmcid',
             id_template='pubmed:PMC{id}',
         ),
-        process_document=lambda document_id: None,
-        query_fn=lambda sql, params: [],
-        execute_fn=lambda sql, params: None,
+        query_fn=lambda sql, params=None: [],
     )
-    async def _noop(document_id):
-        return None
 
-    worker.process_document = _noop
-    worker.query_fn = lambda sql, params: []
-    worker.execute_fn = lambda sql, params: None
-
-    async def _empty_query(sql, params):
+    async def _empty_query(sql, params=None):
+        del sql, params
         return []
 
-    async def _empty_execute(sql, params):
-        return None
-
     worker.query_fn = _empty_query
-    worker.execute_fn = _empty_execute
 
     assert asyncio.run(worker.run_cycle()) is None
 
 
-def test_preprocess_worker_sleeps_between_documents_only():
-    sleep_calls = []
+def test_preprocess_worker_uses_one_second_cadence():
+    assert PreprocessWorker.sleep_seconds == 1
 
-    async def fake_query(sql, params):
-        del sql, params
-        return [{'id': 1}, {'id': 2}]
 
-    async def fake_execute(sql, params):
-        del sql, params
-        return None
+def test_build_default_preprocessors_can_filter_by_dataset():
+    from hamster.preprocess import build_default_preprocessors
 
-    async def fake_process(document_id):
-        del document_id
-        return True
+    workers = build_default_preprocessors(['pubmed'])
 
-    async def fake_sleep(seconds):
-        sleep_calls.append(seconds)
-
-    worker = PreprocessWorker(
-        DatasetConfig(
-            name='arxiv',
-            table_name='arxiv',
-            pk_field='id',
-            id_template='arxiv:{id}',
-        ),
-        process_document=fake_process,
-        query_fn=fake_query,
-        execute_fn=fake_execute,
-    )
-
-    original_sleep = asyncio.sleep
-    asyncio.sleep = fake_sleep
-    try:
-        asyncio.run(worker.run_cycle())
-    finally:
-        asyncio.sleep = original_sleep
-
-    assert sleep_calls == [3]
+    assert [worker.config.name for worker in workers] == ['pubmed']
 
 
 def test_build_paper_vector_parts_uses_title_abstract_intro_order():

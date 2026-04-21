@@ -3,17 +3,22 @@ from __future__ import annotations
 import json
 import logging
 import asyncio
-import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Generic, List, Optional, Sequence, Tuple, TypeVar
+from typing import Any, Awaitable, Callable, Generic, List, Optional, Sequence, Tuple, TypeVar
 
 import requests
 
 from lib.env import GlobalConfig
 from lib.db import execute, query
 from lib.schema import SCHEMA, table_name
+from lib.upstream import (
+    BACKGROUND_PRIORITY,
+    UpstreamBusyError,
+    UpstreamGateSpec,
+    run_upstream_operation,
+)
 from lib.utilitas import HEADERS
 
 
@@ -24,10 +29,16 @@ DEFAULT_REQUEST_RATE_LIMIT_KEY = 'oai'
 
 
 class RequestRateLimiter:
-    def __init__(self, min_interval_seconds: float) -> None:
+    def __init__(
+        self,
+        key: str,
+        min_interval_seconds: float,
+        *,
+        priority: str = BACKGROUND_PRIORITY,
+    ) -> None:
+        self.key = key
         self.min_interval_seconds = min_interval_seconds
-        self.lock = asyncio.Lock()
-        self.last_request_started_at: Optional[float] = None
+        self.priority = priority
 
     async def get(
         self,
@@ -37,33 +48,45 @@ class RequestRateLimiter:
         headers: dict,
         timeout: Tuple[int, int],
     ) -> requests.Response:
-        async with self.lock:
-            if self.last_request_started_at is not None:
-                elapsed = time.monotonic() - self.last_request_started_at
-                wait_seconds = self.min_interval_seconds - elapsed
-                if wait_seconds > 0:
-                    await asyncio.sleep(wait_seconds)
-            self.last_request_started_at = time.monotonic()
-            return await asyncio.to_thread(
+        return await self.run(
+            lambda: asyncio.to_thread(
                 requests.get,
                 url,
                 params=params,
                 headers=headers,
                 timeout=timeout,
             )
+        )
+
+    async def run(self, operation: Callable[[], Awaitable[Any] | Any]) -> Any:
+        return await run_upstream_operation(
+            UpstreamGateSpec(
+                self.key,
+                self.min_interval_seconds,
+            ),
+            operation,
+            priority=self.priority,
+        )
 
 
-_REQUEST_RATE_LIMITERS: dict[str, RequestRateLimiter] = {}
+_REQUEST_RATE_LIMITERS: dict[tuple[str, str], RequestRateLimiter] = {}
 
 
 def get_request_rate_limiter(
     key: str,
     min_interval_seconds: float,
+    *,
+    priority: str = BACKGROUND_PRIORITY,
 ) -> RequestRateLimiter:
-    limiter = _REQUEST_RATE_LIMITERS.get(key)
+    cache_key = (key, priority)
+    limiter = _REQUEST_RATE_LIMITERS.get(cache_key)
     if limiter is None:
-        limiter = RequestRateLimiter(min_interval_seconds)
-        _REQUEST_RATE_LIMITERS[key] = limiter
+        limiter = RequestRateLimiter(
+            key,
+            min_interval_seconds,
+            priority=priority,
+        )
+        _REQUEST_RATE_LIMITERS[cache_key] = limiter
         return limiter
     limiter.min_interval_seconds = max(
         limiter.min_interval_seconds,
@@ -690,6 +713,13 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 xml_text = await self.fetch_oai_response(
                     HarvestTask(task.harvest_date, current_token, task.completed),
                 )
+            except UpstreamBusyError:
+                self.logger.debug(
+                    'Deferred %s OAI request for %s due to upstream gate.',
+                    self.dataset_name,
+                    task.harvest_date,
+                )
+                break
             except requests.RequestException as exc:
                 self.logger.error(
                     'Network error fetching %s OAI records for %s: %s',
@@ -709,10 +739,22 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
 
             stats['iterations'] += 1
             records, next_token = self.parse_oai_response(xml_text)
-            records = await self.enrich_records(
-                records,
-                HarvestTask(task.harvest_date, current_token, task.completed),
-            )
+            try:
+                records = await self.enrich_records(
+                    records,
+                    HarvestTask(
+                        task.harvest_date,
+                        current_token,
+                        task.completed,
+                    ),
+                )
+            except UpstreamBusyError:
+                self.logger.debug(
+                    'Deferred %s enrichment for %s due to upstream gate.',
+                    self.dataset_name,
+                    task.harvest_date,
+                )
+                break
             stats['fetched'] += len(records)
             if GlobalConfig.DRYRUN and GlobalConfig.DEBUG and records:
                 self._debug_records(records)

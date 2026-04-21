@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 import pytest
 import requests
+from a2a.utils.constants import DEFAULT_RPC_URL
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import MCP_SESSION_ID, streamablehttp_client
 
@@ -12,6 +13,7 @@ from tests.api.conftest import log_httpie_command
 
 API_ROOT = "/api"
 MCP_PATH = "/mcp"
+A2A_PATH_PREFIX = "/a2a"
 
 def api_path(path: str) -> str:
     if not path.startswith("/"):
@@ -22,6 +24,13 @@ def root_path(path: str) -> str:
     if not path.startswith("/"):
         path = f"/{path}"
     return path
+
+def a2a_path(path: str = DEFAULT_RPC_URL) -> str:
+    if not path.startswith("/"):
+        path = f"/{path}"
+    if path == "/":
+        return f"{A2A_PATH_PREFIX}/"
+    return f"{A2A_PATH_PREFIX}{path}"
 
 def encode_identifier(identifier: str) -> str:
     return quote(identifier, safe=":")
@@ -70,10 +79,9 @@ def request(api_server, method: str, path: str, **kwargs) -> requests.Response:
 
 # --- MCP Helpers ---
 
-async def invoke_mcp_tool(api_server, port_key: str, tool_keyword: str, arguments: dict):
+async def invoke_mcp_tool(api_server, tool_keyword: str, arguments: dict):
     token = gemini_token(api_server)
-    port = int(api_server.env[port_key])
-    url = f"http://127.0.0.1:{port}{MCP_PATH}?gemini_token={token}"
+    url = f"http://127.0.0.1:{api_server.port}{MCP_PATH}?gemini_token={token}"
 
     # Manually generate a standard UUID for the session ID
     manual_session_id = str(uuid.uuid4())

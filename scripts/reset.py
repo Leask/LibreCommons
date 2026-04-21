@@ -13,31 +13,14 @@ from lib.schema import table_name
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger('reset')
-ARXIV_TABLE = table_name('data_arxiv')
-PUBMED_TABLE = table_name('data_pubmed')
 OAI_TABLE = table_name('sys_oai')
 
 async def run_reset():
     logger.info('Starting RESET procedure...')
     logger.warning(
-        'This will DELETE all unready articles and reset OAI progress.'
+        'This will reset OAI progress. Document rows are no longer deleted '
+        'by stage.'
     )
-
-    # 1. Cleaner Arxiv
-    logger.info('Cleaning Arxiv...')
-
-    # Delete unready articles
-    logger.info(
-        'Deleting stage=0 (pending) and stage=-1 (failed) '
-        'from %s...',
-        ARXIV_TABLE,
-    )
-    await execute(f'DELETE FROM {ARXIV_TABLE} WHERE stage <= 0')
-
-    logger.info('Cleaning PubMed...')
-
-    logger.info('Deleting stage=0 and stage=-1 from %s...', PUBMED_TABLE)
-    await execute(f'DELETE FROM {PUBMED_TABLE} WHERE stage <= 0')
 
     logger.info('Resetting OAI progress...')
     await execute(
@@ -56,7 +39,7 @@ async def run_reset():
 
 if __name__ == "__main__":
     confirm = input(
-        'Are you sure you want to DELETE unready data and progress? '
+        'Are you sure you want to reset OAI progress? '
         "(type 'yes' to confirm): "
     )
     if confirm.strip().lower() == 'yes':

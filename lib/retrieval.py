@@ -364,8 +364,16 @@ def parse_request(context: RequestContext):
 async def download_resource(
     url: str,
     timeout: float = 30.0,
+    *,
+    rate_limit_key: Optional[str] = None,
+    rate_limit_seconds: Optional[float] = None,
 ) -> Union[str, bytes]:
-    response = await fetch_async(url, timeout=timeout)
+    response = await fetch_async(
+        url,
+        timeout=timeout,
+        rate_limit_key=rate_limit_key,
+        rate_limit_seconds=rate_limit_seconds,
+    )
     content_type = response.headers.get('Content-Type', '').lower()
     if (
         'application/pdf' in content_type

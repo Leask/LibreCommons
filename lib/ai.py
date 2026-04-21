@@ -18,6 +18,7 @@ from google import genai
 from google.cloud import discoveryengine_v1 as discoveryengine
 from google.genai import errors as genai_errors
 from google.genai import types
+from lib.upstream import UpstreamGateSpec, run_upstream_operation
 from lib.utilitas import read_file_bytes, split_pdf, to_data_url
 
 REFINE_QUERY_MODEL = 'gemini-3.1-flash-lite-preview'
@@ -911,11 +912,17 @@ async def ocr(
             },
             'include_image_base64': not text_only,
         }
-        response = await client.post(
-            api_url,
-            headers=headers,
-            json=payload,
-            timeout=60.0,
+        response = await run_upstream_operation(
+            UpstreamGateSpec(
+                'azure_ocr',
+                6.0,
+            ),
+            lambda: client.post(
+                api_url,
+                headers=headers,
+                json=payload,
+                timeout=60.0,
+            ),
         )
         if response.status_code != 200:
             print(f'OCR error: {response.text}')

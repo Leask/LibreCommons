@@ -2902,7 +2902,10 @@ def test_arxiv_oai_harvester_uses_shared_rate_limiter():
     assert harvester.request_rate_limiter is get_request_rate_limiter(
         ARXIV_OAI_RATE_LIMIT_KEY,
         0.0,
+        priority='background',
     )
+    assert harvester.request_rate_limiter.key == ARXIV_OAI_RATE_LIMIT_KEY
+    assert harvester.request_rate_limiter.priority == 'background'
     assert (
         harvester.request_rate_limiter.min_interval_seconds
         >= ARXIV_OAI_MIN_INTERVAL_SECONDS
@@ -2964,7 +2967,7 @@ async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
     }]
     assert "NULLIF(EXCLUDED.title, '')" in calls['sql']
     assert 'WHEN EXCLUDED.version > existing.version' in calls['sql']
-    assert 'WHEN existing.stage < 0 THEN %s::integer' in calls['sql']
+    assert 'existing.stage' not in calls['sql']
     assert 'updated_at = CURRENT_TIMESTAMP' in calls['sql']
 
 

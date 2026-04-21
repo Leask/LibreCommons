@@ -5,7 +5,8 @@ from typing import List, Optional
 
 from lib.env import GlobalConfig, load_root_env
 
-from .preprocess import DATASETS, PreprocessWorker
+from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
+from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
 from .reporting import select_datasets
 from .scheduler import HamsterScheduler
 
@@ -39,11 +40,15 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             # arxiv_oai is metadata-only; parse/embed work belongs to a
             # separate worker path.
             tasks.append(ArxivOAIHarvester())
+            tasks.extend(build_default_preprocessors([dataset]))
+            tasks.extend(build_default_markdown_cache_workers([dataset]))
         elif dataset == 'pubmed':
             # PubMed metadata comes from two independent PMC OAI routes.
             # Downstream parsing/indexing is intentionally not part of this
             # metadata worker phase.
             tasks.extend(build_pubmed_oai_harvesters())
+            tasks.extend(build_default_preprocessors([dataset]))
+            tasks.extend(build_default_markdown_cache_workers([dataset]))
 
     if not tasks:
         raise ValueError('Hamster requires at least one supported dataset.')
@@ -97,6 +102,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 __all__ = [
     'DATASETS',
+    'MarkdownCacheWorker',
     'PreprocessWorker',
     'build_pipeline',
     'main',

@@ -2,15 +2,11 @@ import uuid
 
 import pytest
 import requests
-from a2a.utils.constants import DEFAULT_RPC_URL
 from requests.exceptions import ReadTimeout
 
 from tests.api.conftest import log_httpie_command
 from tests.api.policy_ca_data import get_policy_ca_sample
-from tests.api.utils import gemini_token
-
-
-A2A_RPC_PATH = DEFAULT_RPC_URL
+from tests.api.utils import a2a_path, gemini_token
 
 
 @pytest.fixture(scope='module')
@@ -19,8 +15,7 @@ def policy_sample() -> dict:
 
 
 def _post_a2a_text(api_server, query_text: str) -> dict:
-    port = int(api_server.env['API_A2A_SERVER_PORT'])
-    url = f'http://127.0.0.1:{port}{A2A_RPC_PATH}'
+    url = f'http://127.0.0.1:{api_server.port}{a2a_path()}'
     payload = {
         'jsonrpc': '2.0',
         'id': str(uuid.uuid4()),

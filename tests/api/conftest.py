@@ -20,8 +20,6 @@ SERVER_ENTRYPOINT = API_ROOT / '__main__.py'
 dotenv_path = REPO_ROOT / '.env'
 load_dotenv(dotenv_path=dotenv_path)
 REAL_API_PORT = os.getenv('API_SERVER_PORT', '8080')
-REAL_MCP_PORT = os.getenv('API_MCP_SERVER_PORT', '8082')
-REAL_A2A_PORT = os.getenv('API_A2A_SERVER_PORT', '8083')
 STARTUP_TIMEOUT_SECONDS = float(
     os.getenv('API_TEST_SERVER_STARTUP_TIMEOUT', '120')
 )
@@ -48,18 +46,7 @@ def log_httpie_command(
     # Replace the random test port with the real .env port
     try:
         test_port_str = str(url.split(":", 2)[2].split("/")[0])
-
-        # Determine which real port to use based on the URL path
-        target_port = REAL_API_PORT
-        if "/mcp" in url:
-            target_port = REAL_MCP_PORT
-        else:
-            # Check if path is just '/' (A2A usually runs on root)
-            path_part = url.split(test_port_str, 1)[1]
-            if path_part == "" or path_part == "/":
-                target_port = REAL_A2A_PORT
-
-        display_url = url.replace(f":{test_port_str}", f":{target_port}")
+        display_url = url.replace(f":{test_port_str}", f":{REAL_API_PORT}")
     except IndexError:
         display_url = url  # Fallback if URL format is unexpected
 
@@ -140,10 +127,11 @@ def _build_env() -> Dict[str, str]:
 
     base_port = _find_free_port()
     env['API_SERVER_PORT'] = str(base_port)
-    env['API_MCP_SERVER_PORT'] = str(base_port + 1)
-    env['API_A2A_SERVER_PORT'] = str(base_port + 2)
-    env['API_PUBMED_MCP_SERVER_PORT'] = str(base_port + 3)
-    env['API_PUBMED_A2A_SERVER_PORT'] = str(base_port + 4)
+    env['API_MCP_SERVER_PORT'] = str(base_port)
+    env['API_A2A_SERVER_PORT'] = str(base_port)
+    env['API_PUBMED_MCP_SERVER_PORT'] = str(base_port)
+    env['API_PUBMED_A2A_SERVER_PORT'] = str(base_port)
+    env['API_A2A_CARD_URL'] = f'http://127.0.0.1:{base_port}/a2a/'
     env.setdefault('PYTHONUNBUFFERED', '1')
     env.setdefault('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '1000000')
     env.setdefault('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0')
@@ -219,20 +207,14 @@ def api_server() -> Iterator[APIServerHandle]:
 
     handle = APIServerHandle(proc, env, log_path, pgid)
     try:
-        ports_to_wait = {
-            'Main API': handle.port,
-            'MCP': int(env['API_MCP_SERVER_PORT']),
-            'A2A': int(env['API_A2A_SERVER_PORT']),
-        }
-        for name, port in ports_to_wait.items():
-            print(f"[SETUP] Waiting for {name} port ({port})...")
-            _wait_for_port(
-                port,
-                timeout=STARTUP_TIMEOUT_SECONDS,
-                proc=proc,
-                log_path=log_path,
-            )
-            print(f"[SETUP] {name} port is ready!")
+        print(f"[SETUP] Waiting for API port ({handle.port})...")
+        _wait_for_port(
+            handle.port,
+            timeout=STARTUP_TIMEOUT_SECONDS,
+            proc=proc,
+            log_path=log_path,
+        )
+        print("[SETUP] API port is ready!")
 
     except RuntimeError as exc:
         _terminate_process_tree(proc, signal.SIGTERM, pgid)

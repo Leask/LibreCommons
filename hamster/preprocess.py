@@ -1,16 +1,12 @@
-import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
+from lib.ai import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
 from lib.schema import table_name
-from lib.stage import (
-    DOCUMENT_STAGE_EMBEDDED,
-    DOCUMENT_STAGE_FAILED,
-    DOCUMENT_STAGE_FETCHED,
-    DOCUMENT_STAGE_PARSED,
-)
+
+from .postprocess import _build_paper_vector_parts
 
 
 logger = logging.getLogger(__name__)
@@ -41,111 +37,119 @@ DATASETS = [
 
 
 class PreprocessWorker:
-    batch_size = 100
-    sleep_seconds = 3
+    sleep_seconds = 1
 
     def __init__(
         self,
         config: DatasetConfig,
         *,
-        process_document: Optional[Callable[[str], Awaitable[Any]]] = None,
-        query_fn: Callable[..., List[dict]] = query,
-        execute_fn: Callable[..., Any] = execute,
+        query_fn: Callable[..., Awaitable[List[dict]]] = query,
+        execute_fn: Callable[..., Awaitable[Any]] = execute,
+        encode_fn: Callable[..., Awaitable[Optional[list]]] = text_encode,
     ) -> None:
         self.config = config
-        self.process_document = process_document
         self.query_fn = query_fn
         self.execute_fn = execute_fn
+        self.encode_fn = encode_fn
         self.dataset_name = config.name
 
-    async def get_unprocessed(self) -> List[dict]:
+    async def get_next_item(self) -> Optional[dict]:
         sql = (
-            f'SELECT {self.config.pk_field} as id, stage '
+            f'SELECT {self.config.pk_field} AS id, title, abstract, '
+            f'introduction '
             f'FROM {self.config.table_name} '
-            f'WHERE stage IN ({DOCUMENT_STAGE_FETCHED}, '
-            f'{DOCUMENT_STAGE_PARSED}) '
-            f'ORDER BY {self.config.pk_field} DESC LIMIT %s'
+            f'WHERE vector IS NULL '
+            f'ORDER BY updated_at ASC, {self.config.pk_field} ASC '
+            f'LIMIT 1'
         )
-        return await self.query_fn(sql, (self.batch_size,))
-
-    async def mark_success(self, pk_val: Any) -> None:
-        rows = await self.execute_fn(
-            f'UPDATE {self.config.table_name} '
-            f'SET stage = {DOCUMENT_STAGE_EMBEDDED} '
-            f'WHERE {self.config.pk_field} = %s '
-            f'AND stage >= {DOCUMENT_STAGE_PARSED} '
-            f'AND vector IS NOT NULL '
-            f'RETURNING {self.config.pk_field}',
-            (pk_val,),
-        )
-        if not rows:
-            raise RuntimeError(
-                f'{self.config.name}:{pk_val} cannot transition to '
-                f'stage {DOCUMENT_STAGE_EMBEDDED}: parsed stage and '
-                f'non-empty vector are required'
-            )
-
-    async def mark_failure(self, pk_val: Any) -> None:
-        await self.execute_fn(
-            f'UPDATE {self.config.table_name} '
-            f'SET stage = {DOCUMENT_STAGE_FAILED} '
-            f'WHERE {self.config.pk_field} = %s '
-            f'AND stage = {DOCUMENT_STAGE_FETCHED} '
-            f'RETURNING {self.config.pk_field}',
-            (pk_val,),
-        )
-
-    async def process_item(self, pk_val: Any) -> None:
-        document_id = self.config.id_template.format(id=pk_val)
-        processor = self.process_document or self.default_process_document
-        await processor(document_id)
+        rows = await self.query_fn(sql)
+        return rows[0] if rows else None
 
     @staticmethod
-    async def default_process_document(document_id: str) -> Any:
-        from hamster.postprocess import get_document_ready
+    def build_vector_text(item: dict) -> str:
+        vector_parts = _build_paper_vector_parts(
+            title=item.get('title') or '',
+            abstract=item.get('abstract') or '',
+            introduction=item.get('introduction') or '',
+        )
+        if not vector_parts:
+            return ''
+        return trim_tokens('\n'.join(vector_parts), limit=TEI_TOKEN_LIMIT)
 
-        return await get_document_ready(document_id)
+    async def mark_attempted(self, pk_val: Any) -> None:
+        await self.execute_fn(
+            f'UPDATE {self.config.table_name} '
+            f'SET updated_at = CURRENT_TIMESTAMP '
+            f'WHERE {self.config.pk_field} = %s',
+            (pk_val,),
+        )
+
+    async def mark_success(self, pk_val: Any, vector: list) -> None:
+        await self.execute_fn(
+            f'UPDATE {self.config.table_name} '
+            f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+            f'WHERE {self.config.pk_field} = %s',
+            (vector, pk_val),
+        )
+
+    async def process_item(self, item: dict) -> None:
+        pk_val = item['id']
+        vector_text = self.build_vector_text(item)
+        if not vector_text:
+            raise RuntimeError(
+                f'{self.config.name}:{pk_val} has no text for vectorization'
+            )
+
+        vector = await self.encode_fn(vector_text)
+        if not vector:
+            raise RuntimeError(
+                f'{self.config.name}:{pk_val} returned an empty vector'
+            )
+
+        await self.mark_success(pk_val, vector)
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
-        items = await self.get_unprocessed()
-        if not items:
+        item = await self.get_next_item()
+        if not item:
             return None
 
-        stats = {'processed': 0, 'success': 0, 'errors': 0}
+        stats = {'processed': 1, 'success': 0, 'errors': 0}
+        pk_val = item['id']
 
-        for index, item in enumerate(items):
-            stats['processed'] += 1
-            pk_val = item['id']
-            try:
-                await self.process_item(pk_val)
-                await self.mark_success(pk_val)
-                stats['success'] += 1
-                logger.info(
-                    'Successfully processed %s:%s',
-                    self.config.name,
-                    pk_val,
-                )
-            except Exception as exc:
-                logger.error(
-                    'Error processing item %s in %s: %s',
-                    pk_val,
-                    self.config.name,
-                    exc,
-                    exc_info=True,
-                )
-                await self.mark_failure(pk_val)
-                stats['errors'] += 1
-            if index < len(items) - 1:
-                await asyncio.sleep(self.sleep_seconds)
+        try:
+            await self.process_item(item)
+            stats['success'] = 1
+            logger.info(
+                'Successfully generated vector for %s:%s',
+                self.config.name,
+                pk_val,
+            )
+        except Exception as exc:
+            logger.error(
+                'Error generating vector for %s:%s: %s',
+                self.config.name,
+                pk_val,
+                exc,
+                exc_info=True,
+            )
+            await self.mark_attempted(pk_val)
+            stats['errors'] = 1
 
         logger.info('Cycle finished (%s): %s', self.config.name, stats)
         return {
             'dataset': self.config.name,
             'stats': stats,
             'operations': [],
-            'active': bool(stats['processed']),
+            'active': True,
         }
 
 
-def build_default_preprocessors() -> List[PreprocessWorker]:
-    return [PreprocessWorker(cfg) for cfg in DATASETS]
+def build_default_preprocessors(
+    dataset_names: Optional[Sequence[str]] = None,
+) -> List[PreprocessWorker]:
+    allowed = {name.strip().lower() for name in dataset_names} if dataset_names else None
+    return [
+        PreprocessWorker(cfg)
+        for cfg in DATASETS
+        if allowed is None or cfg.name in allowed
+    ]

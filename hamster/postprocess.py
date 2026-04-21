@@ -1,21 +1,11 @@
 import logging
 
 from lib.schema import table_name
-from lib.stage import (
-    DOCUMENT_STAGE_EMBEDDED,
-    DOCUMENT_STAGE_FETCHED,
-    DOCUMENT_STAGE_PARSED,
-)
 
 
 logger = logging.getLogger(__name__)
 ARXIV_TABLE = table_name('data_arxiv')
 PUBMED_TABLE = table_name('data_pubmed')
-
-_STAGE_TARGETS = {
-    'arxiv': (ARXIV_TABLE, 'id'),
-    'pubmed': (PUBMED_TABLE, 'pmcid'),
-}
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -40,59 +30,6 @@ def _build_paper_vector_parts(
         )
         if text
     ]
-
-
-async def _mark_document_parsed(
-    source: str,
-    doc_pk: int | str,
-    execute_fn,
-    *,
-    dry_run: bool = False,
-) -> None:
-    table_name, pk_field = _STAGE_TARGETS[source]
-    sql = (
-        f'UPDATE {table_name} '
-        f'SET stage = GREATEST(stage, {DOCUMENT_STAGE_PARSED}) '
-        f'WHERE {pk_field} = %s '
-        f'AND stage >= {DOCUMENT_STAGE_FETCHED} '
-        f'RETURNING stage'
-    )
-    if dry_run:
-        print(f'  SQL Mark Parsed: {sql} params={(doc_pk,)}')
-        return
-    rows = await execute_fn(sql, (doc_pk,))
-    if not rows:
-        raise RuntimeError(
-            f'{source}:{doc_pk} cannot transition to '
-            f'stage {DOCUMENT_STAGE_PARSED}'
-        )
-
-
-async def _mark_document_embedded(
-    source: str,
-    doc_pk: int | str,
-    execute_fn,
-    *,
-    dry_run: bool = False,
-) -> None:
-    table_name, pk_field = _STAGE_TARGETS[source]
-    sql = (
-        f'UPDATE {table_name} '
-        f'SET stage = {DOCUMENT_STAGE_EMBEDDED} '
-        f'WHERE {pk_field} = %s '
-        f'AND stage >= {DOCUMENT_STAGE_PARSED} '
-        f'AND vector IS NOT NULL '
-        f'RETURNING stage'
-    )
-    if dry_run:
-        print(f'  SQL Mark Embedded: {sql} params={(doc_pk,)}')
-        return
-    rows = await execute_fn(sql, (doc_pk,))
-    if not rows:
-        raise RuntimeError(
-            f'{source}:{doc_pk} cannot transition to '
-            f'stage {DOCUMENT_STAGE_EMBEDDED}: vector is required'
-        )
 
 
 async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
@@ -167,21 +104,15 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     if source == 'arxiv':
         sql_upsert_intro = f"""
             UPDATE {ARXIV_TABLE}
-            SET introduction = COALESCE(NULLIF(%s, ''), introduction)
+            SET introduction = COALESCE(NULLIF(%s, ''), introduction),
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = %s
         """
         if dry_run:
             print(f"[DRY RUN] Plan for {document_id}:")
             print(f"  SQL Main Intro: {sql_upsert_intro.strip()}")
-            await _mark_document_parsed(
-                source,
-                doc_pk,
-                execute,
-                dry_run=True,
-            )
         else:
             await execute(sql_upsert_intro, (introduction, doc_pk))
-            await _mark_document_parsed(source, doc_pk, execute)
 
         if vector_text:
             paper_vector = await text_encode(vector_text)
@@ -194,7 +125,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         if paper_vector:
             sql_upsert_vector = f"""
                 UPDATE {ARXIV_TABLE}
-                SET vector = %s
+                SET vector = %s,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
             """
             if dry_run:
@@ -206,15 +138,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                     f"{sql_upsert_vector.strip()} "
                     f"vector len={len(paper_vector)} source={vector_source}"
                 )
-                await _mark_document_embedded(
-                    source,
-                    doc_pk,
-                    execute,
-                    dry_run=True,
-                )
             else:
                 await execute(sql_upsert_vector, (paper_vector, doc_pk))
-                await _mark_document_embedded(source, doc_pk, execute)
                 print(f"Upserted paper vector for {document_id}")
         elif dry_run:
             print(
@@ -226,7 +151,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         if introduction:
             sql_intro = f"""
                 UPDATE {PUBMED_TABLE}
-                SET introduction = COALESCE(NULLIF(%s, ''), introduction)
+                SET introduction = COALESCE(NULLIF(%s, ''), introduction),
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE pmcid = %s
             """
             if dry_run:
@@ -237,8 +163,6 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
             else:
                 await execute(sql_intro, (introduction, doc_pk))
                 print(f"Upserted main introduction for {document_id}")
-
-        await _mark_document_parsed(source, doc_pk, execute, dry_run=dry_run)
 
         if vector_text:
             paper_vector = await text_encode(
@@ -253,7 +177,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         if paper_vector:
             sql_upsert_main_vector = f"""
                 UPDATE {PUBMED_TABLE}
-                SET vector = %s
+                SET vector = %s,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE pmcid = %s
             """
 
@@ -266,15 +191,8 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                     f"{sql_upsert_main_vector.strip()} "
                     f"vector len={len(paper_vector)} source={vector_source}"
                 )
-                await _mark_document_embedded(
-                    source,
-                    doc_pk,
-                    execute,
-                    dry_run=True,
-                )
             else:
                 await execute(sql_upsert_main_vector, (paper_vector, doc_pk))
-                await _mark_document_embedded(source, doc_pk, execute)
                 print(f"Upserted paper vector for {document_id}")
         elif dry_run:
             print(

@@ -7,18 +7,20 @@ It is the active ingestion control loop for II-Commons and preserves the
 current business behavior:
 
 - harvest source updates for supported datasets
-- run post-processing for newly ingested records
+- run lightweight preprocessing workers where configured
 - keep source-specific business logic in the existing domain modules
 
 ## Scope
 
-The first migration phase keeps the existing domain logic unchanged.
-`hamster` only reorganizes orchestration responsibilities:
+The current runtime splits metadata harvesting from optional downstream
+workers. `hamster` owns orchestration responsibilities:
 
 - source selection
 - long-running scheduling
 - dry-run reporting
-- preprocess stage progression
+- metadata OAI progress
+- vector backfill for rows missing embeddings
+- markdown cache backfill for rows missing document cache objects
 
 ## Current datasets
 
@@ -36,9 +38,12 @@ The first migration phase keeps the existing domain logic unchanged.
 - `reporting.py`
   - dry-run summaries and dataset selection
 - `preprocess.py`
-  - dataset-stage preprocess orchestration
+  - vector-only preprocessing workers
+- `cache.py`
+  - markdown cache workers with head-only S3 checks and shared upstream
+    rate limiting
 - `postprocess.py`
-  - chunking, section extraction, and embedding writes
+  - markdown-driven section extraction helpers and manual backfill path
 
 `hamster` no longer carries separate compatibility workflow wrappers.
 The supported runtime entrypoint is `python -m hamster`.

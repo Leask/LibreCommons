@@ -16,7 +16,7 @@ class HamsterScheduler:
         self,
         tasks: Iterable[Any],
         *,
-        idle_sleep_seconds: int = 3,
+        idle_sleep_seconds: int = 1,
     ) -> None:
         self.tasks = list(tasks)
         self.idle_sleep_seconds = idle_sleep_seconds

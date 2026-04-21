@@ -2,11 +2,10 @@ import copy
 import uuid
 import pytest
 import requests
-from datetime import timedelta
-from a2a.utils.constants import DEFAULT_RPC_URL
 
 from tests.api.conftest import log_httpie_command, full_refresh_enabled
 from tests.api.utils import (
+    a2a_path,
     api_path,
     extract_message,
     gemini_token,
@@ -52,9 +51,6 @@ BASE_PUBMED_QUERY_PAYLOAD = {
     },
     "query": "latest GLP-1 receptor agonist studies",
 }
-
-A2A_RPC_PATH = DEFAULT_RPC_URL
-MCP_PATH = "/mcp"
 
 # --- Helpers ---
 
@@ -152,13 +148,11 @@ def anyio_backend():
 
 def _post_a2a_message(
     api_server,
-    port_key: str,
     query_text: str,
     *,
     context_id: str | None = None,
 ) -> dict:
-    port = int(api_server.env[port_key])
-    url = f"http://127.0.0.1:{port}{A2A_RPC_PATH}"
+    url = f"http://127.0.0.1:{api_server.port}{a2a_path()}"
     if context_id is None:
         context_id = str(uuid.uuid4())
     payload = {
@@ -264,7 +258,7 @@ async def test_mcp_arxiv_query(api_server):
         },
     }
     result = await invoke_mcp_tool(
-        api_server, "API_MCP_SERVER_PORT", "query_arxiv", arguments
+        api_server, "query_arxiv", arguments
     )
     if result.isError:
         message = extract_message(result)
@@ -292,7 +286,7 @@ async def test_mcp_pubmed_query(api_server):
         },
     }
     result = await invoke_mcp_tool(
-        api_server, "API_MCP_SERVER_PORT", "query_pubmed", arguments
+        api_server, "query_pubmed", arguments
     )
     if result.isError:
         message = extract_message(result)
@@ -311,7 +305,6 @@ def test_arxiv_a2a_message_send(api_server):
     api_server.reset_log_cursor()
     response = _post_a2a_message(
         api_server,
-        "API_A2A_SERVER_PORT",
         "Summarize recent CUDA research topics.",
     )
     result = response.get("result")
@@ -324,7 +317,6 @@ def test_pubmed_a2a_message_send(api_server):
     api_server.reset_log_cursor()
     response = _post_a2a_message(
         api_server,
-        "API_A2A_SERVER_PORT",
         "Any new findings about GLP-1 receptor agonists?",
     )
     result = response.get("result")
@@ -338,7 +330,6 @@ def test_a2a_message_send_includes_context_and_task_ids(api_server):
     context_id = str(uuid.uuid4())
     response = _post_a2a_message(
         api_server,
-        "API_A2A_SERVER_PORT",
         "Summarize recent CUDA research topics.",
         context_id=context_id,
     )

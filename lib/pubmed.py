@@ -49,6 +49,7 @@ from lib.retrieval import (
     unaccent, upsert_cache_async,
 )
 from lib.schema import index_name, table_name
+from lib.upstream import UpstreamGateSpec, run_upstream_operation
 # table names
 PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
 PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
@@ -570,7 +571,11 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
 
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={pmid}&retmode=xml"
     print(f"Fetching PubMed meta from API: {url}")
-    xml_data = await download_resource(url)
+    xml_data = await download_resource(
+        url,
+        rate_limit_key=NCBI_EUTILS_RATE_LIMIT_KEY,
+        rate_limit_seconds=NCBI_EUTILS_MIN_INTERVAL_SECONDS,
+    )
     if not xml_data:
         return None
 
@@ -818,6 +823,32 @@ async def _standard_pubmed_markdown_id(
     raise ValueError(f'Unable to normalize PubMed markdown id: {identifier}')
 
 
+def _pubmed_standard_markdown_id_from_pmcid(pmcid: str) -> str:
+    normalized = str(pmcid).strip()
+    if not normalized.upper().startswith('PMC'):
+        normalized = f'PMC{normalized}'
+    return normalize_standard_document_id('pubmed', normalized)
+
+
+def _render_pubmed_markdown(xml_content: str) -> Optional[str]:
+    markdown = jats_to_markdown(xml_content)
+    if not markdown:
+        return None
+    markdown = markdown.strip()
+    return markdown or None
+
+
+async def _cache_pubmed_markdown_xml(
+    standard_id: str,
+    xml_content: str,
+) -> tuple[str, str]:
+    markdown = _render_pubmed_markdown(xml_content)
+    if not markdown:
+        raise ValueError('PubMed JATS markdown conversion produced no content.')
+    cached = await upload_markdown(standard_id, markdown)
+    return cached.url, markdown
+
+
 async def get_pubmed_markdown_content(
     identifier: str, force_fetch: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
@@ -852,17 +883,15 @@ async def get_pubmed_markdown_content(
         xml_content = await fetch_pmc_xml(pmcid)
         if xml_content:
             try:
-                markdown = jats_to_markdown(xml_content)
+                cached_url, markdown = await _cache_pubmed_markdown_xml(
+                    standard_id,
+                    xml_content,
+                )
                 if markdown:
                     print(f"PubMed MD => Successfully converted XML to Markdown")
-                    try:
-                        cached = await upload_markdown(standard_id, markdown)
-                        if force_fetch:
-                            return None, markdown
-                        return cached.url, None
-                    except Exception as e:
-                        print(f'⚠️ Error uploading PubMed Markdown: {e}')
+                    if force_fetch:
                         return None, markdown
+                    return cached_url, None
             except Exception as e:
                 print(f"PubMed MD => Error converting XML: {e}")
 
@@ -1364,6 +1393,12 @@ Example 2:
 ID_CONVERTER_URL = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
 # Europe PMC API
 EUROPE_PMC_BASE_URL = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+PMC_IDCONV_RATE_LIMIT_KEY = 'pmc_idconv'
+PMC_IDCONV_MIN_INTERVAL_SECONDS = 0.5
+EUROPE_PMC_RATE_LIMIT_KEY = 'europe_pmc'
+EUROPE_PMC_MIN_INTERVAL_SECONDS = 0.5
+NCBI_EUTILS_RATE_LIMIT_KEY = 'ncbi_eutils'
+NCBI_EUTILS_MIN_INTERVAL_SECONDS = 0.34
 
 # User-agent and email for NCBI compliance (should be configured via env vars ideally, setting defaults here)
 TOOL_NAME = "ii-commons-agent"
@@ -1393,7 +1428,17 @@ async def fetch_id_conversion(ids: str) -> Optional[dict]:
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
         try:
-            response = await client.get(ID_CONVERTER_URL, params=params, timeout=10.0)
+            response = await run_upstream_operation(
+                UpstreamGateSpec(
+                    PMC_IDCONV_RATE_LIMIT_KEY,
+                    PMC_IDCONV_MIN_INTERVAL_SECONDS,
+                ),
+                lambda: client.get(
+                    ID_CONVERTER_URL,
+                    params=params,
+                    timeout=10.0,
+                ),
+            )
             response.raise_for_status()
             data = response.json()
 
@@ -1450,7 +1495,13 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
         try:
-            response = await client.get(url, timeout=30.0)
+            response = await run_upstream_operation(
+                UpstreamGateSpec(
+                    EUROPE_PMC_RATE_LIMIT_KEY,
+                    EUROPE_PMC_MIN_INTERVAL_SECONDS,
+                ),
+                lambda: client.get(url, timeout=30.0),
+            )
             response.raise_for_status()
             content = response.text
             # Basic check if it's valid XML
@@ -1488,7 +1539,17 @@ async def fetch_pmc_pdf_url(pmcid: str) -> Optional[str]:
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
         try:
-            response = await client.get(url, params=params, timeout=10.0)
+            response = await run_upstream_operation(
+                UpstreamGateSpec(
+                    EUROPE_PMC_RATE_LIMIT_KEY,
+                    EUROPE_PMC_MIN_INTERVAL_SECONDS,
+                ),
+                lambda: client.get(
+                    url,
+                    params=params,
+                    timeout=10.0,
+                ),
+            )
             response.raise_for_status()
             data = response.json()
 
@@ -1576,6 +1637,7 @@ class PubMedRecord:
     pub_dates: Dict[str, str] = field(default_factory=dict)
     citations: List[dict] = field(default_factory=list)
     open_access: Optional[bool] = None
+    raw_article_xml: Optional[str] = None
 
 
 def _normalize_pmcid(value: Optional[str]) -> Optional[str]:
@@ -2283,7 +2345,7 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'funding_map': record.funding,
         'permissions_json': record.permissions,
         'citations': record.citations,
-        'raw_record_xml': '',  # Placeholder as raw XML is not currently in PubMedRecord
+        'raw_record_xml': record.raw_article_xml or '',
     }
 
 
@@ -2583,6 +2645,10 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             citations = _collect_citations(article, ns)
             processing_meta = _collect_processing_meta(
                 article.find('j:processing-meta', ns))
+            raw_article_xml = (
+                ET.tostring(article, encoding='unicode')
+                if body is not None else None
+            )
 
             records.append(PubMedRecord(
                 id=pmcid,
@@ -2612,6 +2678,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 pub_dates=pub_dates_map,
                 citations=citations,
                 open_access=open_access,
+                raw_article_xml=raw_article_xml,
             ))
 
         if GlobalConfig.DRYRUN:
@@ -2897,10 +2964,6 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                             EXCLUDED.supplementary_json,
                             existing.supplementary_json
                         ),
-                        stage = CASE
-                            WHEN existing.stage < 0 THEN 0
-                            ELSE existing.stage
-                        END,
                         updated_at = CURRENT_TIMESTAMP
                 """
 
@@ -2948,6 +3011,14 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     payload['pmcid'],
                     payload['citations'],
                 )
+                try:
+                    await self.cache_record_markdown(record)
+                except Exception as exc:
+                    logger.warning(
+                        'Unable to cache PubMed markdown for PMC%s: %s',
+                        payload['pmcid'],
+                        exc,
+                    )
 
                 if pmcid in existing_pmcids or (pmid and pmid in existing_pmids):
                     updated += 1
@@ -2961,6 +3032,9 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                 logger.warning('Skipping PubMed %s due to %s', record.id, exc)
         return inserted, updated + skipped
 
+    async def cache_record_markdown(self, record: PubMedRecord) -> None:
+        del record
+
     def serialize_record(self, record: PubMedRecord) -> dict:
         return asdict(record)
 
@@ -2972,6 +3046,13 @@ class PubMedPMCOAIHarvester(PubMedOAIHarvester):
             metadata_prefix=PMC_METADATA_PREFIX,
             debug_prefix='PubMedPMC',
         )
+
+    async def cache_record_markdown(self, record: PubMedRecord) -> None:
+        if not record.raw_article_xml:
+            return
+        pmcid, _ = extract_identifiers(record)
+        standard_id = _pubmed_standard_markdown_id_from_pmcid(pmcid)
+        await _cache_pubmed_markdown_xml(standard_id, record.raw_article_xml)
 
 
 class PubMedPMCFMOAIHarvester(PubMedOAIHarvester):

@@ -41,7 +41,6 @@ from uuid import uuid4
 from typing import Any, Dict, List, Optional
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, ConfigDict
-from multiprocessing import Process
 from lib.pubmed import (
     query_pubmed as _query_pubmed,
     QueryConfigurationPubMed,
@@ -58,7 +57,7 @@ from api.lifecycle import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from api.auth.usage import UsageLimitExceeded, record_search_usage
 from api.auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from api.auth.gemini import GeminiTokenBypassMiddleware
@@ -68,12 +67,13 @@ from api.auth.service import AuthLevel, AuthManager, setup_auth
 import warnings
 import logging
 import uvicorn
-import signal
 import os
 import json
 
 
 logger = logging.getLogger(__name__)
+MCP_MOUNT_PATH = '/mcp'
+A2A_MOUNT_PATH = '/a2a'
 
 
 def _configure_warning_filters() -> None:
@@ -547,6 +547,21 @@ def _resolve_auth_level(payload: dict) -> AuthLevel:
         return AuthLevel.AUTHENTICATED
 
 
+def _normalize_path_prefix(path: str) -> str:
+    normalized = (path or '/').rstrip('/')
+    return normalized or '/'
+
+
+def _join_path_prefix(base_path: str, child_path: str) -> str:
+    base = _normalize_path_prefix(base_path)
+    child = _normalize_path_prefix(child_path)
+    if base == '/':
+        return child
+    if child == '/':
+        return base
+    return f'{base}{child}'
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -554,8 +569,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.exception('Failed to initialize services: %s', e)
         raise e
-    yield
-    await clean()
+    try:
+        async with AsyncExitStack() as stack:
+            await stack.enter_async_context(mcp_http_app.router.lifespan_context(mcp_http_app))
+            await stack.enter_async_context(a2a_http_app.router.lifespan_context(a2a_http_app))
+            yield
+    finally:
+        await clean()
 
 
 def render_markdown(content: str):
@@ -1124,29 +1144,22 @@ mcp_app.add_api_route(
 mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
 
 
-def run_arxiv_mcp_server(mcp_port: int) -> None:
+def build_mcp_http_app():
     _configure_warning_filters()
-    logger.info('Starting MCP server on port %s...', mcp_port)
-    app = mcp_server.http_app()
-    mcp_path = getattr(app.state, "path", DEFAULT_RPC_URL) or DEFAULT_RPC_URL
-    app.add_middleware(
+    mcp_http_app = mcp_server.http_app(path='/')
+    internal_path = getattr(mcp_http_app.state, 'path', '/') or '/'
+    external_path = _join_path_prefix(MCP_MOUNT_PATH, internal_path)
+    mcp_http_app.add_middleware(
         GeminiTokenBypassMiddleware,
-        allowed_path_prefixes=[mcp_path],
+        allowed_path_prefixes=[external_path],
         allowed_methods={"POST"},
         env_override="GEMINI_BYPASS_MCP_PATHS",
     )
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=mcp_port,
-        timeout_keep_alive=180,
-        timeout_graceful_shutdown=180,
-    )
+    return mcp_http_app
 
 
-def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
+def build_iic_a2a_app(a2a_card_url: str):
     _configure_warning_filters()
-    logger.info('Starting A2A server on port %s...', a2a_port)
     security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
         id="document_query_skill",
@@ -1187,34 +1200,48 @@ def run_iic_a2a_server(a2a_port: int, a2a_card_url: str) -> None:
     )
     ping_interval = server.sse_ping_interval_seconds
     logger.info('A2A SSE ping interval: %ss', ping_interval)
-    app = server.build()
-    _install_replay_logging(app, "IIC-A2A")
-    app.add_middleware(
+    a2a_app = server.build()
+    _install_replay_logging(a2a_app, "IIC-A2A")
+    rpc_path = _join_path_prefix(A2A_MOUNT_PATH, DEFAULT_RPC_URL)
+    a2a_app.add_middleware(
         A2ABearerAuthMiddleware,
-        rpc_path=DEFAULT_RPC_URL,
+        rpc_path=rpc_path,
         guard_disabled=auth_manager.settings.guard_disabled,
         auth_manager=auth_manager,
     )
-    app.add_middleware(
+    a2a_app.add_middleware(
         GeminiTokenBypassMiddleware,
-        allowed_path_prefixes=[DEFAULT_RPC_URL],
+        allowed_path_prefixes=[rpc_path],
         allowed_methods={"POST"},
         env_override="GEMINI_BYPASS_A2A_PATHS",
     )
-    app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=a2a_port,
-        timeout_keep_alive=180,
-        timeout_graceful_shutdown=180,
-    )
+    a2a_app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
+    return a2a_app
+
+
+def _default_a2a_card_url(port: int) -> str:
+    return os.getenv('API_A2A_CARD_URL') or f'http://localhost:{port}{A2A_MOUNT_PATH}/'
+
+
+def mount_protocol_apps() -> None:
+    mounts = {route.path for route in app.router.routes if hasattr(route, 'path')}
+    if MCP_MOUNT_PATH not in mounts:
+        app.mount(MCP_MOUNT_PATH, mcp_http_app)
+    if A2A_MOUNT_PATH not in mounts:
+        app.mount(A2A_MOUNT_PATH, a2a_http_app)
 
 
 def run_uvicorn_server(port: int) -> None:
     _configure_warning_filters()
     logger.info('Starting API server on port %s...', port)
     uvicorn.run(app, host="0.0.0.0", port=port)
+
+
+mcp_http_app = build_mcp_http_app()
+a2a_http_app = build_iic_a2a_app(
+    _default_a2a_card_url(int(os.getenv('API_SERVER_PORT', '8080')))
+)
+mount_protocol_apps()
 
 
 def main() -> int:
@@ -1238,47 +1265,12 @@ def main() -> int:
     )
 
     port = int(os.getenv('API_SERVER_PORT', 8080))
-    mcp_port = int(os.getenv('API_MCP_SERVER_PORT', port + 1))
-    a2a_port = int(os.getenv('API_A2A_SERVER_PORT', port + 2))
-    a2a_card_url = os.getenv(
-        'API_A2A_CARD_URL') or f'http://localhost:{a2a_port}/'
-
-    mcp_process = Process(target=run_arxiv_mcp_server, args=(mcp_port,))
-    uvicorn_process = Process(target=run_uvicorn_server, args=(port,))
-    a2a_process = Process(
-        target=run_iic_a2a_server, args=(a2a_port, a2a_card_url))
-
-    # Function to handle SIGINT (Ctrl+C)
-    def handle_sigint(signal_number, frame):
-        logger.info('Shutting down gracefully...')
-        # Terminate processes if they exist and are alive
-        if mcp_process and mcp_process.is_alive():
-            mcp_process.terminate()
-        if a2a_process and a2a_process.is_alive():
-            a2a_process.terminate()
-        if uvicorn_process and uvicorn_process.is_alive():
-            uvicorn_process.terminate()
-        # Join processes if they exist
-        if mcp_process:
-            mcp_process.join()
-        if a2a_process:
-            a2a_process.join()
-        if uvicorn_process:
-            uvicorn_process.join()
-        logger.info('All processes terminated.')
-        exit(0)
-
-    # Register the signal handler
-    signal.signal(signal.SIGINT, handle_sigint)
-
-    # Start both processes
-    mcp_process.start()
-    a2a_process.start()
-    uvicorn_process.start()
-    # Wait for both processes to complete
-    mcp_process.join()
-    a2a_process.join()
-    uvicorn_process.join()
+    logger.info(
+        'Serving REST, MCP, and A2A on one port with mounts: %s, %s',
+        MCP_MOUNT_PATH,
+        A2A_MOUNT_PATH,
+    )
+    run_uvicorn_server(port)
     return 0
 
 

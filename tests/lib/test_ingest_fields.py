@@ -54,7 +54,6 @@ def test_arxiv_build_record_payload_normalizes_categories() -> None:
     assert payload['submitter'] == 'Alice Submitter'
     assert payload['categories'] == ['cs.AI', 'cs.LG', 'cs.SI']
     assert payload['version'] == 2
-    assert payload['stage'] == 0
 
 
 def test_arxiv_normalize_version_matches_storage_shape() -> None:
@@ -333,3 +332,142 @@ def test_pubmed_oai_persist_skips_unknown_open_access(monkeypatch) -> None:
         if 'INSERT INTO' in sql and 'data_pubmed' in sql
     )
     assert 'open_access' not in article_sql
+
+
+def test_pubmed_pmc_oai_persist_caches_markdown_best_effort(monkeypatch) -> None:
+    from lib import pubmed as pubmed_module
+
+    query_calls = []
+    cached_calls = []
+
+    async def fake_fetch_existing_identifiers(pmcids, pmids):
+        assert pmcids == ['3']
+        assert pmids == []
+        return set(), set()
+
+    async def fake_query(sql, values=None):
+        query_calls.append((sql, values))
+        return []
+
+    async def fake_persist_pubmed_citations(by_pmcid, citations):
+        assert by_pmcid == '3'
+        assert citations == []
+
+    async def fake_cache_pubmed_markdown_xml(standard_id, xml_content):
+        cached_calls.append((standard_id, xml_content))
+        return 'https://example.invalid/index.md', '# Title'
+
+    monkeypatch.setattr(
+        pubmed_module,
+        'fetch_existing_identifiers',
+        fake_fetch_existing_identifiers,
+    )
+    monkeypatch.setattr(pubmed_module, 'query', fake_query)
+    monkeypatch.setattr(
+        pubmed_module,
+        'persist_pubmed_citations',
+        fake_persist_pubmed_citations,
+    )
+    monkeypatch.setattr(
+        pubmed_module,
+        '_cache_pubmed_markdown_xml',
+        fake_cache_pubmed_markdown_xml,
+    )
+
+    record = PubMedRecord(
+        id=3,
+        title='Updated title',
+        abstract='Updated abstract',
+        journal='Journal',
+        authors=['Alice'],
+        isbn='',
+        pub_date_year=2025,
+        language='en',
+        country='US',
+        publication_types=['Journal Article'],
+        mesh_headings=[],
+        chemicals=[],
+        article_ids=[{'pub-id-type': 'pmc', 'value': 'PMC3'}],
+        article_ids_flat={'pmc': 'PMC3'},
+        pub_dates={'epub': '2025-01-02'},
+        raw_article_xml='<article><body><sec><title>Introduction</title></sec></body></article>',
+    )
+
+    inserted, updated_or_skipped = asyncio.run(
+        PubMedPMCOAIHarvester().persist_records([record])
+    )
+
+    assert inserted == 1
+    assert updated_or_skipped == 0
+    assert cached_calls == [(
+        'pubmed:PMC3',
+        '<article><body><sec><title>Introduction</title></sec></body></article>',
+    )]
+    assert any('data_pubmed' in sql for sql, _values in query_calls)
+
+
+def test_pubmed_pmc_oai_persist_keeps_metadata_when_cache_fails(monkeypatch) -> None:
+    from lib import pubmed as pubmed_module
+
+    query_calls = []
+
+    async def fake_fetch_existing_identifiers(pmcids, pmids):
+        assert pmcids == ['4']
+        assert pmids == []
+        return set(), set()
+
+    async def fake_query(sql, values=None):
+        query_calls.append((sql, values))
+        return []
+
+    async def fake_persist_pubmed_citations(by_pmcid, citations):
+        assert by_pmcid == '4'
+        assert citations == []
+
+    async def fake_cache_pubmed_markdown_xml(standard_id, xml_content):
+        del standard_id, xml_content
+        raise RuntimeError('s3 unavailable')
+
+    monkeypatch.setattr(
+        pubmed_module,
+        'fetch_existing_identifiers',
+        fake_fetch_existing_identifiers,
+    )
+    monkeypatch.setattr(pubmed_module, 'query', fake_query)
+    monkeypatch.setattr(
+        pubmed_module,
+        'persist_pubmed_citations',
+        fake_persist_pubmed_citations,
+    )
+    monkeypatch.setattr(
+        pubmed_module,
+        '_cache_pubmed_markdown_xml',
+        fake_cache_pubmed_markdown_xml,
+    )
+
+    record = PubMedRecord(
+        id=4,
+        title='Updated title',
+        abstract='Updated abstract',
+        journal='Journal',
+        authors=['Alice'],
+        isbn='',
+        pub_date_year=2025,
+        language='en',
+        country='US',
+        publication_types=['Journal Article'],
+        mesh_headings=[],
+        chemicals=[],
+        article_ids=[{'pub-id-type': 'pmc', 'value': 'PMC4'}],
+        article_ids_flat={'pmc': 'PMC4'},
+        pub_dates={'epub': '2025-01-02'},
+        raw_article_xml='<article><body /></article>',
+    )
+
+    inserted, updated_or_skipped = asyncio.run(
+        PubMedPMCOAIHarvester().persist_records([record])
+    )
+
+    assert inserted == 1
+    assert updated_or_skipped == 0
+    assert any('data_pubmed' in sql for sql, _values in query_calls)

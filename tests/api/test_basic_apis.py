@@ -3,6 +3,7 @@ import requests
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
 from tests.api.conftest import log_httpie_command
 from tests.api.utils import (
+    a2a_path,
     request,
     api_path,
     root_path,
@@ -21,9 +22,8 @@ PUBMED_PMC_IDENTIFIER = f"pubmed:PMC{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
 
-def _get_agent_card(api_server, port_key: str) -> dict:
-    port = int(api_server.env[port_key])
-    url = f"http://127.0.0.1:{port}{A2A_AGENT_CARD_PATH}"
+def _get_agent_card(api_server) -> dict:
+    url = f"http://127.0.0.1:{api_server.port}{a2a_path(A2A_AGENT_CARD_PATH)}"
     headers = {"Accept": "application/json"}
     log_httpie_command("GET", url, headers=headers)
     response = requests.get(url, headers=headers, timeout=30)
@@ -234,7 +234,7 @@ def test_session_get_404(api_server):
 
 def test_arxiv_a2a_agent_card(api_server):
     api_server.reset_log_cursor()
-    card = _get_agent_card(api_server, "API_A2A_SERVER_PORT")
+    card = _get_agent_card(api_server)
     assert "arxiv" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
 
@@ -266,7 +266,7 @@ def test_api_preview_document(api_server):
 
 def test_pubmed_a2a_agent_card(api_server):
     api_server.reset_log_cursor()
-    card = _get_agent_card(api_server, "API_A2A_SERVER_PORT")
+    card = _get_agent_card(api_server)
     assert "pubmed" in (card.get("description") or "").lower(
     ) or "pubmed" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
@@ -283,7 +283,7 @@ def anyio_backend():
 async def test_mcp_knowledge_cutoff(api_server):
     api_server.reset_log_cursor()
     result = await invoke_mcp_tool(
-        api_server, "API_MCP_SERVER_PORT", "get_knowledge_cutoff", {}
+        api_server, "get_knowledge_cutoff", {}
     )
     if result.isError:
         message = extract_message(result)
@@ -301,7 +301,7 @@ async def test_mcp_markdown_json(api_server):
     api_server.reset_log_cursor()
     arguments = {"identifier": ARXIV_IDENTIFIER}
     result = await invoke_mcp_tool(
-        api_server, "API_MCP_SERVER_PORT", "get_document_markdown", arguments
+        api_server, "get_document_markdown", arguments
     )
     if result.isError:
         message = extract_message(result)
