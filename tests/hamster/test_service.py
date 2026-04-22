@@ -91,6 +91,9 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakePubMedPMCFMHarvester:
         pass
 
+    class FakeCleanupWorker:
+        pass
+
     monkeypatch.setattr(
         hamster_service,
         'ArxivOAIHarvester',
@@ -122,6 +125,11 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
             else [FakePubMedMarkdownWorker()]
         ),
     )
+    monkeypatch.setattr(
+        hamster_service,
+        'CleanupWorker',
+        FakeCleanupWorker,
+    )
 
     workers = hamster_service.build_pipeline('all')
 
@@ -133,4 +141,5 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakePubMedPMCFMHarvester',
         'FakePubMedVectorWorker',
         'FakePubMedMarkdownWorker',
+        'FakeCleanupWorker',
     ]

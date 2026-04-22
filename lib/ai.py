@@ -1,13 +1,10 @@
 import asyncio
-import base64
-import hashlib
 import inspect
 import json
 import logging
 import math
 import os
 import random
-import re
 import threading
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -27,6 +24,26 @@ KEY_WORDS_COUNT = 3
 MAX_IMAGE_SIZE = (384, 384)
 TEI_API = os.getenv('TEI_API', 'http://127.0.0.1:8084')
 TEI_TOKEN_LIMIT = 8192
+TEI_CONNECT_TIMEOUT_SECONDS = max(
+    1.0,
+    float(os.getenv('TEI_CONNECT_TIMEOUT_SECONDS', '5')),
+)
+TEI_READ_TIMEOUT_SECONDS = max(
+    1.0,
+    float(os.getenv('TEI_READ_TIMEOUT_SECONDS', '60')),
+)
+TEI_WRITE_TIMEOUT_SECONDS = max(
+    1.0,
+    float(os.getenv('TEI_WRITE_TIMEOUT_SECONDS', '30')),
+)
+TEI_POOL_TIMEOUT_SECONDS = max(
+    1.0,
+    float(os.getenv('TEI_POOL_TIMEOUT_SECONDS', '30')),
+)
+TEI_MAX_RETRY_ATTEMPTS = max(
+    1,
+    int(os.getenv('TEI_MAX_RETRY_ATTEMPTS', '2')),
+)
 QUERY_PREFIX = 'query: '
 DEFAULT_EMBEDDING_MODEL = 'Snowflake/snowflake-arctic-embed-m-v2.0'
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
@@ -222,8 +239,8 @@ def register_tool(func: Callable[..., Any]):
     return tools
 
 
-def tool_test(str_arg: str) -> str:
-    return f'Success! The input is: {str_arg}.'
+# def tool_test(str_arg: str) -> str:
+#     return f'Success! The input is: {str_arg}.'
 
 
 def estimate_tokens(text: str) -> int:
@@ -852,12 +869,37 @@ async def text_encode(
             text = QUERY_PREFIX + text
         processed_inputs.append(trim_tokens(text, limit=TEI_TOKEN_LIMIT))
 
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f'{TEI_API}/embed',
-            json={'inputs': processed_inputs},
-            headers={'Content-Type': 'application/json'},
-        )
+    timeout = httpx.Timeout(
+        connect=TEI_CONNECT_TIMEOUT_SECONDS,
+        read=TEI_READ_TIMEOUT_SECONDS,
+        write=TEI_WRITE_TIMEOUT_SECONDS,
+        pool=TEI_POOL_TIMEOUT_SECONDS,
+    )
+    response = None
+    for attempt in range(1, TEI_MAX_RETRY_ATTEMPTS + 1):
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                response = await client.post(
+                    f'{TEI_API}/embed',
+                    json={'inputs': processed_inputs},
+                    headers={'Content-Type': 'application/json'},
+                )
+            break
+        except (
+            httpx.TimeoutException,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+        ) as exc:
+            if attempt >= TEI_MAX_RETRY_ATTEMPTS:
+                raise
+            await asyncio.sleep(min(2.0, 0.5 * attempt))
+            print(
+                f'[TEI retry] attempt={attempt + 1}/{TEI_MAX_RETRY_ATTEMPTS} '
+                f'reason={exc}',
+                flush=True,
+            )
+
+    assert response is not None
 
     if response.status_code != 200:
         print('Error:', response.status_code, response.text)
@@ -976,7 +1018,6 @@ __all__ = [
     'stream_chat_response',
     'text_encode',
     'trim_tokens',
-    'tool_test',
     'tools',
     'truncate_normalization',
     'ocr',

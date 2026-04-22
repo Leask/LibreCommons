@@ -341,30 +341,6 @@ async def get_chat_history_async(
     return []
 
 
-async def get_chat_history_count_async(session_id: str) -> int:
-    sql = f"""
-    SELECT COUNT(*) as count
-    FROM {HISTORY_TABLE}
-    WHERE session_id = %s
-    """
-    result = await execute_query(sql, (session_id,))
-    if result:
-        return result[0]['count']
-    return 0
-
-
-async def get_total_tokens_for_session_async(session_id: str) -> int:
-    sql = f"""
-    SELECT COALESCE(SUM(token), 0) as total_tokens
-    FROM {HISTORY_TABLE}
-    WHERE session_id = %s
-    """
-    result = await execute_query(sql, (session_id,))
-    if result:
-        return result[0]['total_tokens']
-    return 0
-
-
 async def get_or_create_session_async(
     session_id: str,
     topic: str = None,
@@ -384,6 +360,4 @@ __all__ = [
     'get_or_create_session_async',
     'add_chat_history_async',
     'get_chat_history_async',
-    'get_chat_history_count_async',
-    'get_total_tokens_for_session_async',
 ]

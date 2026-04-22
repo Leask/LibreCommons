@@ -5,6 +5,7 @@ import inspect
 import io
 import json
 import logging
+import math
 import os
 import re
 import textwrap
@@ -24,16 +25,20 @@ from lib.gcs import get_public_blob_path_and_url
 from lib.schema import table_name
 from lib.utilitas import fetch_async, url_exists
 
-CACHE_VERSION = "1.0.9"
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_DISTANCE = 2
 MAX_RERANK_INPUT_LEN = 50
+MIN_RERANK_INPUT_LEN = 20
 MAX_RESULTS = 20
 MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
-RERANK_FACTOR = 1.3
+RERANK_FACTOR = 2.0
 SCORING_YEAR_RANGE = 5
+HYBRID_VECTOR_CONF_FULL_DISTANCE = 0.95
+HYBRID_VECTOR_CONF_ZERO_DISTANCE = 1.18
+HYBRID_BM25_WEIGHT = 0.6
+HYBRID_SEMANTIC_SCORE_MAX = 1.0 + HYBRID_BM25_WEIGHT
 
 logger = logging.getLogger(__name__)
 QUERY_CACHE_TABLE = table_name('sys_cache')
@@ -91,6 +96,143 @@ def pack_max_score(values):
     if not numeric_values:
         return 'N/A'
     return f'{max(numeric_values):.4f}'
+
+
+def get_rerank_input_limit(final_k: int) -> int:
+    target = max(1, int(final_k or 0))
+    expanded = max(
+        MIN_RERANK_INPUT_LEN,
+        int(target * RERANK_FACTOR),
+    )
+    return min(MAX_RERANK_INPUT_LEN, expanded)
+
+
+def hybrid_vector_similarity(distance: float | None) -> float:
+    if distance is None:
+        return 0.0
+    vector_sim = 1.0 - ((float(distance) * float(distance)) / 2.0)
+    return max(0.0, vector_sim)
+
+
+def hybrid_vector_conf(distance: float | None) -> float:
+    if distance is None:
+        return 0.0
+    value = float(distance)
+    if value <= HYBRID_VECTOR_CONF_FULL_DISTANCE:
+        return 1.0
+    if value >= HYBRID_VECTOR_CONF_ZERO_DISTANCE:
+        return 0.0
+    return (
+        HYBRID_VECTOR_CONF_ZERO_DISTANCE - value
+    ) / (
+        HYBRID_VECTOR_CONF_ZERO_DISTANCE
+        - HYBRID_VECTOR_CONF_FULL_DISTANCE
+    )
+
+
+def hybrid_vector_component(distance: float | None) -> float:
+    vector_sim = hybrid_vector_similarity(distance)
+    if vector_sim <= 0.0:
+        return 0.0
+    return hybrid_vector_conf(distance) * math.sqrt(vector_sim)
+
+
+def hybrid_vector_component_sql(
+    distance_expr: str = 'vector_distance',
+    vector_sim_expr: str = 'vector_sim',
+) -> str:
+    full_distance = f'{HYBRID_VECTOR_CONF_FULL_DISTANCE:.2f}'
+    zero_distance = f'{HYBRID_VECTOR_CONF_ZERO_DISTANCE:.2f}'
+    return (
+        'CASE\n'
+        f'            WHEN {distance_expr} <= {full_distance}::real\n'
+        '                THEN 1.0::double precision\n'
+        f'            WHEN {distance_expr} >= {zero_distance}::real\n'
+        '                THEN 0.0::double precision\n'
+        '            ELSE (\n'
+        f'                {zero_distance}::double precision\n'
+        f'                    - {distance_expr}::double precision\n'
+        '            ) / (\n'
+        f'                {zero_distance}::double precision\n'
+        f'                    - {full_distance}::double precision\n'
+        '            )\n'
+        '        END * COALESCE(\n'
+        f'            SQRT({vector_sim_expr}),\n'
+        '            0.0::double precision\n'
+        '        )'
+    )
+
+
+def hybrid_bm25_component_sql(
+    bm25_norm_expr: str = 'bm25_norm',
+    *,
+    weight: float = HYBRID_BM25_WEIGHT,
+) -> str:
+    return (
+        f'{weight:.1f}::double precision * COALESCE('
+        f'{bm25_norm_expr}::double precision, '
+        '0.0::double precision)'
+    )
+
+
+def hybrid_semantic_score_sql(
+    vector_component_expr: str,
+    bm25_component_expr: str,
+) -> str:
+    # Normalize the combined semantic score into roughly [0, 1] before
+    # adding any auxiliary priors such as recency. This keeps recency as
+    # a bounded tie-breaker instead of letting it compete with raw
+    # hybrid magnitudes directly.
+    return (
+        '(\n'
+        f'            ({vector_component_expr})\n'
+        f'                + ({bm25_component_expr})\n'
+        '        ) / '
+        f'{HYBRID_SEMANTIC_SCORE_MAX:.1f}::double precision'
+    )
+
+
+def hybrid_linear_recency_score_sql(
+    published_on_expr: str,
+    *,
+    window_days: int,
+) -> str:
+    capped_window_days = max(1, int(window_days))
+    elapsed_days_sql = f"""LEAST(
+        GREATEST(
+            (CURRENT_DATE - {published_on_expr})::double precision,
+            0.0::double precision
+        ),
+        {capped_window_days}::double precision
+    )"""
+    return f"""CASE
+        WHEN {published_on_expr} IS NULL THEN 0.0::double precision
+        ELSE GREATEST(
+            0.0::double precision,
+            1.0::double precision - (
+                {elapsed_days_sql}
+                    / {capped_window_days}::double precision
+            )
+        )
+    END"""
+
+
+def hybrid_weighted_fusion_sql(
+    semantic_score_expr: str,
+    recency_score_expr: str,
+    *,
+    semantic_weight: float,
+    recency_weight: float,
+) -> str:
+    # Recency is a bounded prior, not a replacement for semantic
+    # relevance. Keep the semantic path dominant and let recency act as
+    # a mild ordering bias inside otherwise relevant candidates.
+    return (
+        f'{semantic_weight:.2f}::double precision * '
+        f'({semantic_score_expr})\n'
+        f'                + {recency_weight:.2f}::double precision * '
+        f'({recency_score_expr})'
+    )
 
 
 @timeit
@@ -268,7 +410,7 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
 
 
 def pack_query_key(query: any) -> str:
-    return f"CACHE_VERSION:{CACHE_VERSION} > {json.dumps(query, sort_keys=True).strip().lower()}"
+    return json.dumps(query, sort_keys=True).strip().lower()
 
 
 def unaccent(text: str) -> str:
@@ -629,6 +771,7 @@ __all__ = [
     "MAX_DISTANCE",
     # "MAX_L2_DISTANCE",
     "MAX_RERANK_INPUT_LEN",
+    "MIN_RERANK_INPUT_LEN",
     "MAX_RESULTS",
     "MAX_SCORE",
     "MAX_SUBQUERY_COUNT",
@@ -637,6 +780,13 @@ __all__ = [
     "download_resource",
     "generate_markdown_preview",
     "get_public_base_url",
+    "get_rerank_input_limit",
+    "hybrid_bm25_component_sql",
+    "hybrid_linear_recency_score_sql",
+    "hybrid_semantic_score_sql",
+    "hybrid_vector_component",
+    "hybrid_vector_component_sql",
+    "hybrid_weighted_fusion_sql",
     "is_valid_uuid",
     "normalize_identifier",
     "pack_max_score",

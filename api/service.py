@@ -13,12 +13,15 @@ from api.sitemaps import (
     apply_base_url,
     build_sitemap_index,
     build_urlset,
-    dataset_child_characters,
-    dataset_exact_lastmod,
-    dataset_prefix_values,
-    dataset_values,
+    dataset_day_entries,
+    dataset_day_page_count,
+    dataset_month_entries,
+    dataset_page_values,
+    dataset_year_entries,
+    format_bucket,
     get_base_url,
     get_dataset,
+    page_count_to_total_pages,
 )
 
 from api.agent import (
@@ -349,13 +352,6 @@ class TextRequestArxiv(BaseModel):
                 "options": {
                     "refine_query": True,
                     "rerank": True,
-                    "title_bm25_weight": 0.2,
-                    "abstract_bm25_weight": 0.1,
-                    "abstract_vector_weight": 0.2,
-                    "introduction_bm25_weight": 0.1,
-                    "introduction_vector_weight": 0.2,
-                    "reference_weight": 0.1,
-                    "date_weight": 0.1,
                     "categories": ["cs.AI", "cs.LG"],
                     "organizations": ["NVIDIA", "Google"],
                     "date_range_start": 198905,
@@ -379,12 +375,6 @@ class TextRequestPubMed(BaseModel):
                 "options": {
                     "refine_query": True,
                     "rerank": True,
-                    "title_bm25_weight": 0.2,
-                    "abstract_bm25_weight": 0.1,
-                    "abstract_vector_weight": 0.2,
-                    "introduction_bm25_weight": 0.1,
-                    "introduction_vector_weight": 0.2,
-                    "date_weight": 0.1,
                     "categories": ["Diabetes", "Metabolism"],
                     "journal": ["The Lancet"],
                     "date_range_start": 20190101,
@@ -408,10 +398,6 @@ class TextRequestPolicyCA(BaseModel):
                 'options': {
                     'refine_query': True,
                     'rerank': True,
-                    'bm25_weight': 0.8,
-                    'vector_weight': 0.2,
-                    'hybrid_strategy': 'rrf',
-                    'hybrid_rrf_k': 60,
                     'source_slugs': ['ca_dir_iwc_wage_orders'],
                     'instrument_types': ['regulation'],
                     'bindingness': ['binding'],
@@ -530,11 +516,6 @@ class GetMarkdown(BaseModel):
     markdown: str
 
 
-class ErrorResp(BaseModel):
-    error: str
-    message: str
-
-
 class MetaResponse(BaseModel):
     paper: dict[str, Any]
 
@@ -637,10 +618,89 @@ async def robots_txt(request: Request):
 
 
 def _url_for_dataset_route(request: Request, route_name: str, dataset_key: str, prefix: str) -> str:
+    del prefix
     url = request.url_for(route_name, dataset=dataset_key)
-    if prefix:
-        url = url.include_query_params(prefix=prefix)
     return apply_base_url(request, str(url))
+
+
+def _url_for_year_route(
+    request: Request,
+    dataset_key: str,
+    year: int,
+) -> str:
+    return apply_base_url(
+        request,
+        str(
+            request.url_for(
+                'dataset_sitemap_year_index',
+                dataset=dataset_key,
+                year=year,
+            )
+        ),
+    )
+
+
+def _url_for_month_route(
+    request: Request,
+    dataset_key: str,
+    year: int,
+    month: int,
+) -> str:
+    return apply_base_url(
+        request,
+        str(
+            request.url_for(
+                'dataset_sitemap_month_index',
+                dataset=dataset_key,
+                year=year,
+                month=format_bucket(month),
+            )
+        ),
+    )
+
+
+def _url_for_day_route(
+    request: Request,
+    dataset_key: str,
+    year: int,
+    month: int,
+    day: int,
+) -> str:
+    return apply_base_url(
+        request,
+        str(
+            request.url_for(
+                'dataset_sitemap_day_index',
+                dataset=dataset_key,
+                year=year,
+                month=format_bucket(month),
+                day=format_bucket(day),
+            )
+        ),
+    )
+
+
+def _url_for_page_route(
+    request: Request,
+    dataset_key: str,
+    year: int,
+    month: int,
+    day: int,
+    page: int,
+) -> str:
+    return apply_base_url(
+        request,
+        str(
+            request.url_for(
+                'dataset_sitemap_page',
+                dataset=dataset_key,
+                year=year,
+                month=format_bucket(month),
+                day=format_bucket(day),
+                page=page,
+            )
+        ),
+    )
 
 
 @app.get("/sitemap-index.xml", include_in_schema=False, name="root_sitemap_index")
@@ -681,52 +741,14 @@ async def static_sitemap(request: Request):
     include_in_schema=False,
     name="dataset_sitemap_index",
 )
-async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""):
+async def dataset_sitemap_index(dataset: str, request: Request):
     dataset_cfg = get_dataset(dataset)
-    normalized_prefix = dataset_cfg.normalize_prefix(prefix)
-    values_for_prefix = []
-    truncated = False
-    if normalized_prefix:
-        values_for_prefix, truncated = await dataset_prefix_values(dataset_cfg, normalized_prefix)
-    if normalized_prefix and values_for_prefix and not truncated:
-        url_entries: list[SitemapUrlEntry] = []
-        for item in values_for_prefix:
-            for url in dataset_cfg.url_builder(request, dataset_cfg.key, item.value):
-                url_entries.append(SitemapUrlEntry(
-                    loc=url, lastmod=item.lastmod))
-        xml = build_urlset(url_entries)
-        return Response(content=xml, media_type="application/xml")
-
-    child_chars = await dataset_child_characters(dataset_cfg, normalized_prefix)
-    has_exact, exact_lastmod = await dataset_exact_lastmod(dataset_cfg, normalized_prefix)
-    if not has_exact and not child_chars:
-        raise HTTPException(
-            status_code=404, detail="No sitemap entries for prefix.")
-
+    years = await dataset_year_entries(dataset_cfg)
     locations: list[SitemapLocation] = []
-    if has_exact:
+    for item in years:
         locations.append(
             SitemapLocation(
-                loc=_url_for_dataset_route(
-                    request,
-                    "dataset_sitemap_urls",
-                    dataset_cfg.key,
-                    normalized_prefix,
-                ),
-                lastmod=exact_lastmod,
-            )
-        )
-    for child in child_chars:
-        child_prefix = normalized_prefix + child.char
-        locations.append(
-            SitemapLocation(
-                loc=_url_for_dataset_route(
-                    request,
-                    "dataset_sitemap_index",
-                    dataset_cfg.key,
-                    child_prefix,
-                ),
-                lastmod=child.lastmod,
+                loc=_url_for_year_route(request, dataset_cfg.key, item.value),
             )
         )
     xml = build_sitemap_index(locations)
@@ -734,16 +756,124 @@ async def dataset_sitemap_index(dataset: str, request: Request, prefix: str = ""
 
 
 @app.get(
-    "/sitemaps/{dataset}/urls.xml",
+    "/sitemaps/{dataset}/{year}/index.xml",
     include_in_schema=False,
-    name="dataset_sitemap_urls",
+    name="dataset_sitemap_year_index",
 )
-async def dataset_sitemap_urls(dataset: str, request: Request, prefix: str):
+async def dataset_sitemap_year_index(
+    dataset: str,
+    year: int,
+    request: Request,
+):
     dataset_cfg = get_dataset(dataset)
-    normalized_prefix = dataset_cfg.normalize_prefix(prefix)
-    values = await dataset_values(dataset_cfg, normalized_prefix)
+    months = await dataset_month_entries(dataset_cfg, year)
+    locations: list[SitemapLocation] = []
+    for item in months:
+        locations.append(
+            SitemapLocation(
+                loc=_url_for_month_route(
+                    request,
+                    dataset_cfg.key,
+                    year,
+                    item.value,
+                ),
+            )
+        )
+    xml = build_sitemap_index(locations)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get(
+    "/sitemaps/{dataset}/{year}/{month}/index.xml",
+    include_in_schema=False,
+    name="dataset_sitemap_month_index",
+)
+async def dataset_sitemap_month_index(
+    dataset: str,
+    year: int,
+    month: int,
+    request: Request,
+):
+    dataset_cfg = get_dataset(dataset)
+    days = await dataset_day_entries(dataset_cfg, year, month)
+    locations: list[SitemapLocation] = []
+    for item in days:
+        locations.append(
+            SitemapLocation(
+                loc=_url_for_day_route(
+                    request,
+                    dataset_cfg.key,
+                    year,
+                    month,
+                    item.value,
+                ),
+            )
+        )
+    xml = build_sitemap_index(locations)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get(
+    "/sitemaps/{dataset}/{year}/{month}/{day}/index.xml",
+    include_in_schema=False,
+    name="dataset_sitemap_day_index",
+)
+async def dataset_sitemap_day_index(
+    dataset: str,
+    year: int,
+    month: int,
+    day: int,
+    request: Request,
+):
+    dataset_cfg = get_dataset(dataset)
+    doc_count = await dataset_day_page_count(
+        dataset_cfg,
+        year,
+        month,
+        day,
+    )
+    total_pages = page_count_to_total_pages(doc_count)
+    locations: list[SitemapLocation] = []
+    for page in range(1, total_pages + 1):
+        locations.append(
+            SitemapLocation(
+                loc=_url_for_page_route(
+                    request,
+                    dataset_cfg.key,
+                    year,
+                    month,
+                    day,
+                    page,
+                ),
+            )
+        )
+    xml = build_sitemap_index(locations)
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get(
+    "/sitemaps/{dataset}/{year}/{month}/{day}/{page}.xml",
+    include_in_schema=False,
+    name="dataset_sitemap_page",
+)
+async def dataset_sitemap_page(
+    dataset: str,
+    year: int,
+    month: int,
+    day: int,
+    page: int,
+    request: Request,
+):
+    dataset_cfg = get_dataset(dataset)
+    values = await dataset_page_values(
+        dataset_cfg,
+        year,
+        month,
+        day,
+        page,
+    )
     if not values:
-        raise HTTPException(status_code=404, detail="No URLs for prefix.")
+        raise HTTPException(status_code=404, detail='No URLs for page.')
     url_entries: list[SitemapUrlEntry] = []
     for item in values:
         for url in dataset_cfg.url_builder(request, dataset_cfg.key, item.value):
@@ -1085,15 +1215,11 @@ async def get_session_with_history(session_id: str, limit: int = 300):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# Auth for MCP endpoints only needs API key enforcement.
-# mcp_auth_provider = MCPAPIKeyAuthProvider(
-#     base_url=os.getenv("API_MCP_BASE_URL"),
-#     guard_disabled=auth_manager.settings.guard_disabled,
-# )
-# pubmed_mcp_auth_provider = MCPAPIKeyAuthProvider(
-#     base_url=os.getenv("API_PUBMED_MCP_BASE_URL"),
-#     guard_disabled=auth_manager.settings.guard_disabled,
-# )
+mcp_auth_provider = MCPAPIKeyAuthProvider(
+    base_url=os.getenv('API_MCP_BASE_URL'),
+    guard_disabled=auth_manager.settings.guard_disabled,
+)
+
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
@@ -1141,7 +1267,7 @@ mcp_app.add_api_route(
     name="get_document_markdown",
 )
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
-mcp_server = FastMCP.from_fastapi(mcp_app)  # , auth=mcp_auth_provider
+mcp_server = FastMCP.from_fastapi(mcp_app, auth=mcp_auth_provider)
 
 
 def build_mcp_http_app():

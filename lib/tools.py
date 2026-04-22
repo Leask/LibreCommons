@@ -1,23 +1,40 @@
 import asyncio
 import logging
+import os
 import random
 import re
 from typing import List, Optional
 
 from lib.ai import text_encode
+from lib.chunk_hybrid import query_hybrid_chunks_in_document
 from lib.db import execute_query
 from lib.document import chunk
-from lib.retrieval import generate_markdown_preview, parse_identifier
-from lib.schema import table_name
+from lib.ai import rerank
+from lib.retrieval import (
+    generate_markdown_preview,
+    get_rerank_input_limit,
+    parse_identifier,
+)
+from lib.schema import index_name, table_name
 
 
 logger = logging.getLogger(__name__)
 DOCUMENT_CHUNKS_TABLE = table_name('sys_chunks')
+DOCUMENT_CHUNK_BM25_INDEX = index_name('sys_chunks__content__bm25_idx')
+CHUNK_EMBED_CONCURRENCY = max(
+    1,
+    int(os.getenv('DOCUMENT_CHUNK_EMBED_CONCURRENCY', '16')),
+)
 
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
 MARKDOWN_EXPAND_ERROR = (
     "Sorry, I can't retrieve the paper content right now. Please try again later."
 )
+
+_chunk_ready_lock_guard = asyncio.Lock()
+_chunk_ready_locks: dict[str, asyncio.Lock] = {}
+_chunk_storage_ready = False
+_chunk_storage_lock = asyncio.Lock()
 
 
 from lib.arxiv import (  # noqa: E402
@@ -230,6 +247,191 @@ async def get_preview_by_id(
         return 'https://webstatics.ii.inc/OGImage-final.png'
 
 
+async def _get_document_prepare_lock(document_id: str) -> asyncio.Lock:
+    async with _chunk_ready_lock_guard:
+        lock = _chunk_ready_locks.get(document_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            _chunk_ready_locks[document_id] = lock
+        return lock
+
+
+async def ensure_document_chunk_storage() -> None:
+    global _chunk_storage_ready
+    if _chunk_storage_ready:
+        return
+
+    async with _chunk_storage_lock:
+        if _chunk_storage_ready:
+            return
+
+        sql_statements = [
+            f"""
+            CREATE TABLE IF NOT EXISTS {DOCUMENT_CHUNKS_TABLE} (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                document_id TEXT NOT NULL,
+                chunk_id INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """,
+            f"""
+            ALTER TABLE {DOCUMENT_CHUNKS_TABLE}
+            ADD COLUMN IF NOT EXISTS vector halfvec(256)
+            """,
+            f"""
+            DELETE FROM {DOCUMENT_CHUNKS_TABLE}
+            WHERE vector IS NULL
+            """,
+            f"""
+            ALTER TABLE {DOCUMENT_CHUNKS_TABLE}
+            ALTER COLUMN vector SET NOT NULL
+            """,
+            f"""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+                sys_chunks__document_id_chunk_id__uidx
+            ON {DOCUMENT_CHUNKS_TABLE} (document_id, chunk_id)
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS sys_chunks__document_id__idx
+            ON {DOCUMENT_CHUNKS_TABLE} (document_id)
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
+            ON {DOCUMENT_CHUNKS_TABLE} (chunk_id)
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS sys_chunks__updated_at__idx
+            ON {DOCUMENT_CHUNKS_TABLE} (updated_at)
+            """,
+        ]
+
+        for sql in sql_statements:
+            await execute_query(sql, access_mode='primary')
+
+        _chunk_storage_ready = True
+
+
+async def _get_chunk_readiness_stats(document_id: str) -> dict:
+    rows = await execute_query(
+        f"""
+        SELECT COUNT(*)::int AS total_count
+        FROM {DOCUMENT_CHUNKS_TABLE}
+        WHERE document_id = %s
+        """,
+        (document_id,),
+        access_mode='read',
+    )
+    return rows[0] if rows else {'total_count': 0}
+
+
+async def _upsert_document_chunk(
+    document_id: str,
+    chunk_id: int,
+    content: str,
+    vector: list[float],
+    *,
+    dry_run: bool = False,
+) -> None:
+    sql = f"""
+        INSERT INTO {DOCUMENT_CHUNKS_TABLE} (
+            document_id,
+            chunk_id,
+            content,
+            vector
+        )
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (document_id, chunk_id)
+        DO UPDATE SET
+            content = EXCLUDED.content,
+            vector = EXCLUDED.vector,
+            updated_at = NOW()
+    """
+    values = (document_id, chunk_id, content, vector)
+
+    if dry_run:
+        logger.info(
+            '[DRY RUN] sys_chunks upsert document_id=%s chunk_id=%s',
+            document_id,
+            chunk_id,
+        )
+        return
+
+    await execute_query(sql, values, access_mode='primary')
+
+
+async def _embed_and_store_chunk(
+    document_id: str,
+    chunk_id: int,
+    content: str,
+    *,
+    dry_run: bool = False,
+) -> None:
+    vector = await text_encode(content)
+    if not vector:
+        raise RuntimeError(
+            f'Failed to compute embedding for {document_id} chunk {chunk_id}'
+        )
+
+    await _upsert_document_chunk(
+        document_id,
+        chunk_id,
+        content,
+        vector,
+        dry_run=dry_run,
+    )
+
+
+async def _prepare_document_chunks(
+    document_id: str,
+    chunks: list[str],
+    *,
+    dry_run: bool = False,
+) -> None:
+    if dry_run:
+        logger.info(
+            '[DRY RUN] sys_chunks rebuild document_id=%s chunks=%s',
+            document_id,
+            len(chunks),
+        )
+        return
+
+    semaphore = asyncio.Semaphore(CHUNK_EMBED_CONCURRENCY)
+
+    async def worker(chunk_id: int, content: str) -> None:
+        async with semaphore:
+            await _embed_and_store_chunk(
+                document_id,
+                chunk_id,
+                content,
+                dry_run=dry_run,
+            )
+
+    tasks = [
+        asyncio.create_task(worker(chunk_id, content))
+        for chunk_id, content in enumerate(chunks)
+    ]
+
+    try:
+        for task in asyncio.as_completed(tasks):
+            await task
+    except Exception:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+    await execute_query(
+        f"""
+        DELETE FROM {DOCUMENT_CHUNKS_TABLE}
+        WHERE document_id = %s
+          AND chunk_id >= %s
+        """,
+        (document_id, len(chunks)),
+        access_mode='primary',
+    )
+
+
 async def get_chunks_ready(
     document_id: str,
     dry_run: bool = False,
@@ -239,81 +441,48 @@ async def get_chunks_ready(
     1. Check if chunks exist for the document_id.
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
+    source, _, _ = parse_identifier(document_id)
+    if source not in {'arxiv', 'pubmed'}:
+        raise ValueError(
+            f'Chunk preparation is not supported for source: {source}'
+        )
+
+    await ensure_document_chunk_storage()
+
     if random.random() < 0.01 and not dry_run:
         await execute_query(
             f"DELETE FROM {DOCUMENT_CHUNKS_TABLE} "
-            "WHERE updated_at < NOW() - INTERVAL '5 years'"
+            "WHERE updated_at < NOW() - INTERVAL '5 years'",
+            access_mode='primary',
         )
 
-    parse_identifier(document_id)
-    sql_check = (
-        f'SELECT 1 FROM {DOCUMENT_CHUNKS_TABLE} '
-        'WHERE document_id = %s LIMIT 1'
-    )
-    rows = await execute_query(sql_check, (document_id,))
-    if rows and not dry_run:
-        return True
+    document_lock = await _get_document_prepare_lock(document_id)
+    async with document_lock:
+        stats = await _get_chunk_readiness_stats(document_id)
+        if stats['total_count'] > 0 and not dry_run:
+            return True
 
-    markdown = await fetch_markdown_by_id_for_analysis(document_id)
-    if not markdown:
-        raise Exception('Document analysis failed')
+        markdown = await fetch_markdown_by_id_for_analysis(document_id)
+        if not markdown:
+            raise Exception('Document analysis failed')
 
-    chunks = chunk(markdown)
-    if not chunks:
-        raise Exception('Document chunking failed: No chunks produced')
+        chunks = chunk(markdown)
+        if not chunks:
+            raise Exception('Document chunking failed: No chunks produced')
 
-    batch_size = 3
-    embeddings = []
-    for index in range(0, len(chunks), batch_size):
-        batch = chunks[index:index + batch_size]
-        batch_embeddings = await text_encode(batch)
-        if not batch_embeddings:
-            raise Exception(
-                f'Failed to compute embeddings for batch {index}'
-            )
-        embeddings.extend(batch_embeddings)
-
-    if len(embeddings) != len(chunks):
-        raise Exception(
-            'Embedding count mismatch: '
-            f'{len(embeddings)} vs {len(chunks)}'
-        )
-
-    values_list = []
-    placeholders = []
-    for index, (content, vector) in enumerate(zip(chunks, embeddings)):
-        placeholders.append('(%s, %s, %s, %s)')
-        values_list.extend([document_id, index, content, vector])
-
-    sql_insert = f"""
-        INSERT INTO {DOCUMENT_CHUNKS_TABLE} (
+        logger.info(
+            'Preparing sys_chunks for %s: chunks=%s existing=%s embedded=%s',
             document_id,
-            chunk_id,
-            content,
-            vector
+            len(chunks),
+            stats['total_count'],
+            stats['total_count'],
         )
-        VALUES {','.join(placeholders)}
-        ON CONFLICT (document_id, chunk_id)
-        DO UPDATE SET
-            content = EXCLUDED.content,
-            vector = EXCLUDED.vector,
-            updated_at = NOW()
-    """
 
-    if dry_run:
-        logger.info(
-            '[DRY RUN] Plan to execute SQL check: %s with params %s',
-            sql_check,
-            (document_id,),
+        await _prepare_document_chunks(
+            document_id,
+            chunks,
+            dry_run=dry_run,
         )
-        logger.info(
-            '[DRY RUN] Plan to execute SQL insert: %s... (truncated) '
-            'with %s values',
-            sql_insert[:200],
-            len(values_list),
-        )
-    else:
-        await execute_query(sql_insert, tuple(values_list))
 
     return True
 
@@ -362,15 +531,40 @@ async def query_chunks_in_document(
     if not query_vectors:
         raise Exception('Error querying document.')
     query_vector = query_vectors[0]
-    sql = f"""
-        SELECT content, (vector <-> %s::vector) AS distance
-        FROM {DOCUMENT_CHUNKS_TABLE}
-        WHERE document_id = %s
-        ORDER BY distance ASC
-        LIMIT %s
-    """
-    rows = await execute_query(sql, (query_vector, document_id, limit))
-    return [row['content'] for row in rows]
+    rerank_input_limit = get_rerank_input_limit(limit)
+    candidates = await query_hybrid_chunks_in_document(
+        table_name=DOCUMENT_CHUNKS_TABLE,
+        bm25_index_name=DOCUMENT_CHUNK_BM25_INDEX,
+        document_filter_sql='{alias}.document_id = %s',
+        candidate_id_column='id',
+        order_column='chunk_id',
+        query_vector=query_vector,
+        topic_or_keyword=topic_or_keyword,
+        document_id_value=document_id,
+        limit=rerank_input_limit,
+        vector_candidate_k=rerank_input_limit,
+        bm25_candidate_k=rerank_input_limit,
+    )
+    if len(candidates) <= 1:
+        return candidates[:limit]
+    try:
+        scores = await rerank(
+            topic_or_keyword,
+            [candidate[:1536] for candidate in candidates],
+        )
+        ranked = sorted(
+            zip(candidates, scores),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        return [candidate for candidate, _ in ranked[:limit]]
+    except Exception as exc:
+        logger.warning(
+            'chunk rerank failed for %s: %s',
+            document_id,
+            exc,
+        )
+        return candidates[:limit]
 
 
 __all__ = [

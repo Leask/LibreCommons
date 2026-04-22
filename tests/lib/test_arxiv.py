@@ -1,5 +1,6 @@
 import base64
 import json
+from datetime import datetime
 
 import pytest
 
@@ -2940,7 +2941,7 @@ async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
         report_no='',
         categories=['cs.CL'],
         license='',
-        created=None,
+        created=datetime(2024, 11, 5),
         updated=None,
         version=2,
     )
@@ -2963,7 +2964,7 @@ async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
         'version': 2,
         'license': '',
         'abstract': 'Abstract text',
-        'publish_date': 202411,
+        'publish_date': 20241105,
     }]
     assert "NULLIF(EXCLUDED.title, '')" in calls['sql']
     assert 'WHEN EXCLUDED.version > existing.version' in calls['sql']
@@ -2996,8 +2997,13 @@ async def test_download_arxiv_pdf_falls_back_to_official(monkeypatch):
     calls = []
     expected = b'%PDF-fallback'
 
-    async def fake_download_resource(url: str, timeout: float = 30.0):
+    async def fake_download_resource(
+        url: str,
+        timeout: float = 30.0,
+        **kwargs,
+    ):
         del timeout
+        del kwargs
         calls.append(url)
         if url == 'https://arxiv.org/pdf/1706.03762.pdf':
             return expected

@@ -32,8 +32,6 @@ def _build_policy_ca_payload(policy_sample: dict) -> dict:
         'options': {
             'refine_query': False,
             'rerank': False,
-            'bm25_weight': 0.0,
-            'vector_weight': 1.0,
             'source_slugs': [policy_sample['source_slug']],
             'min_chars': 0,
             'refresh': True,
@@ -151,8 +149,6 @@ def test_policy_ca_query_filters_only_without_topic(api_server, policy_sample):
         'source_slugs': [policy_sample['source_slug']],
         'instrument_types': [policy_sample['instrument']],
         'doc_status': [policy_sample['doc_status']],
-        'bm25_weight': 1.0,
-        'vector_weight': 0.0,
     })
     response = request(
         api_server,
@@ -230,11 +226,7 @@ def test_policy_ca_meta_invalid_doc_id_returns_400(api_server):
 def test_policy_ca_query_vector_only(api_server, policy_sample):
     token = gemini_token(api_server)
     payload = _build_policy_ca_payload(policy_sample)
-    payload['options'].update({
-        'bm25_weight': 0.0,
-        'vector_weight': 1.0,
-        'rerank': False,
-    })
+    payload['options'].update({'rerank': False})
     response = request(
         api_server,
         'post',
@@ -249,28 +241,6 @@ def test_policy_ca_query_vector_only(api_server, policy_sample):
     assert documents[0].get('id', '').startswith('policy:')
 
 
-def test_policy_ca_query_hybrid_weighted(api_server, policy_sample):
-    token = gemini_token(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
-    payload['options'].update({
-        'bm25_weight': 0.6,
-        'vector_weight': 0.4,
-        'hybrid_strategy': 'weighted',
-        'rerank': False,
-    })
-    response = request(
-        api_server,
-        'post',
-        api_path('/query/policy-ca'),
-        params={'gemini_token': token},
-        json=payload,
-    )
-    assert response.status_code == 200, response.text
-    documents = (response.json() or {}).get('documents') or []
-    assert documents, 'Hybrid-weighted policy_ca query returned no documents.'
-    assert documents[0].get('id', '').startswith('policy:')
-
-
 @pytest.mark.anyio
 async def test_mcp_policy_ca_query(api_server, policy_sample):
     api_server.reset_log_cursor()
@@ -280,8 +250,6 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
         'options': {
             'refine_query': False,
             'rerank': False,
-            'bm25_weight': 0.0,
-            'vector_weight': 1.0,
             'source_slugs': [policy_sample['source_slug']],
             'min_chars': 0,
             'refresh': True,
@@ -315,8 +283,6 @@ async def test_mcp_policy_ca_markdown(api_server, policy_sample):
         'options': {
             'refine_query': False,
             'rerank': False,
-            'bm25_weight': 0.0,
-            'vector_weight': 1.0,
             'source_slugs': [policy_sample['source_slug']],
             'min_chars': 0,
             'refresh': True,

@@ -216,14 +216,6 @@ async def record_a2a_usage(
     return await _increment_usage(user_sub, increments)
 
 
-async def record_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
-    return await _increment_usage(user_sub, increments)
-
-
-async def get_current_usage(user_sub: str) -> UsageTotals:
-    return await _increment_usage(user_sub, UsageIncrements())
-
-
 __all__ = [
     'UsagePlan',
     'UsageTotals',
@@ -231,6 +223,4 @@ __all__ = [
     'UsageLimitExceeded',
     'record_search_usage',
     'record_a2a_usage',
-    'record_usage',
-    'get_current_usage',
 ]

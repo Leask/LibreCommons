@@ -6,6 +6,7 @@ from typing import List, Optional
 from lib.env import GlobalConfig, load_root_env
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
+from .cleanup import CleanupWorker
 from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
 from .reporting import select_datasets
 from .scheduler import HamsterScheduler
@@ -49,6 +50,8 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             tasks.extend(build_pubmed_oai_harvesters())
             tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
+
+    tasks.append(CleanupWorker())
 
     if not tasks:
         raise ValueError('Hamster requires at least one supported dataset.')
@@ -101,6 +104,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 __all__ = [
+    'CleanupWorker',
     'DATASETS',
     'MarkdownCacheWorker',
     'PreprocessWorker',

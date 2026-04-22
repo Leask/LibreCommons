@@ -1,5 +1,7 @@
 import pytest
 import requests
+import xml.etree.ElementTree as ET
+from urllib.parse import urlsplit
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
 from tests.api.conftest import log_httpie_command
 from tests.api.utils import (
@@ -33,6 +35,52 @@ def _get_agent_card(api_server) -> dict:
     return response.json()
 
 
+def _parse_pub_date_parts(pub_date: str) -> tuple[int, int, int]:
+    parts = str(pub_date or '').split('-')
+    if len(parts) < 3:
+        raise ValueError(f'Invalid pub_date: {pub_date}')
+    year = int(parts[0])
+    month = int(parts[1])
+    day = int(parts[2])
+    return year, month, day
+
+
+def _extract_sitemap_locs(xml_text: str) -> list[str]:
+    root = ET.fromstring(xml_text)
+    ns = {'sm': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+    return [
+        element.text or ''
+        for element in root.findall('.//sm:loc', ns)
+        if element.text
+    ]
+
+
+def _assert_document_in_sitemap_pages(
+    api_server,
+    page_urls: list[str],
+    expected_path_fragment: str,
+):
+    expected = expected_path_fragment.lower()
+    for page_url in page_urls:
+        parsed = urlsplit(page_url)
+        request_path = parsed.path or page_url
+        if parsed.query:
+            request_path = f'{request_path}?{parsed.query}'
+        response = request(api_server, "get", request_path)
+        assert response.status_code == 200, response.text
+        text_lower = response.text.lower()
+        assert "<urlset" in text_lower
+        if expected in text_lower:
+            warnings = api_server.drain_warnings()
+            assert not warnings, (
+                f"API server warnings/errors: {'; '.join(warnings)}"
+            )
+            return
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"API server warnings/errors: {'; '.join(warnings)}"
+    raise AssertionError(f'{expected_path_fragment} not found in sitemap pages')
+
+
 def test_robots_txt(api_server):
     response = request(api_server, "get", root_path("/robots.txt"))
     if response.status_code == 404:
@@ -60,6 +108,7 @@ def test_sitemap_index(api_server):
     assert "static.xml" in text
     assert "sitemaps/arxiv/index.xml" in text
     assert "sitemaps/pubmed/index.xml" in text
+    assert "sitemaps/policy_ca/index.xml" in text
 
 
 def test_static_sitemap(api_server):
@@ -73,12 +122,25 @@ def test_static_sitemap(api_server):
 
 
 def test_sitemap_arxiv_index(api_server):
-    response = request(api_server, "get", root_path(
-        "/sitemaps/arxiv/index.xml"))
+    meta_response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
+    assert meta_response.status_code == 200, meta_response.text
+    paper_meta = meta_response.json().get("paper") or {}
+    pub_date = paper_meta.get("pub_date") or ""
+    year, _, _ = _parse_pub_date_parts(pub_date)
+
+    response = request(api_server, "get", root_path("/sitemaps/arxiv/index.xml"))
     assert response.status_code == 200, response.text
     text = response.text
     assert "<sitemapindex" in text
-    assert "sitemaps/arxiv/index.xml?prefix=" in text
+    assert f"/sitemaps/arxiv/{year}/index.xml" in text
+
+    year_response = request(
+        api_server,
+        "get",
+        root_path(f"/sitemaps/arxiv/{year}/index.xml"),
+    )
+    assert year_response.status_code == 200, year_response.text
+    assert f"/sitemaps/arxiv/{year}/11/index.xml" in year_response.text
 
 
 def test_sitemap_arxiv_urls(api_server):
@@ -86,18 +148,27 @@ def test_sitemap_arxiv_urls(api_server):
     assert meta_response.status_code == 200, meta_response.text
     paper_meta = meta_response.json().get("paper") or {}
     arxiv_id = str(paper_meta.get("extended", {}).get("id") or "")
+    pub_date = paper_meta.get("pub_date") or ""
     assert arxiv_id == ARXIV_ID
+    year, month, day = _parse_pub_date_parts(pub_date)
 
-    response = request(
+    day_index = request(
         api_server,
         "get",
-        root_path("/sitemaps/arxiv/urls.xml"),
-        params={"prefix": arxiv_id},
+        root_path(f"/sitemaps/arxiv/{year}/{month:02d}/{day:02d}/index.xml"),
     )
-    assert response.status_code == 200, response.text
-    text_lower = response.text.lower()
-    assert "<urlset" in text_lower
-    assert f"/documents/arxiv:{ARXIV_ID}".lower() in text_lower
+    assert day_index.status_code == 200, day_index.text
+    page_urls = _extract_sitemap_locs(day_index.text)
+    assert page_urls
+    assert any(
+        url.endswith(f"/sitemaps/arxiv/{year}/{month:02d}/{day:02d}/1.xml")
+        for url in page_urls
+    )
+    _assert_document_in_sitemap_pages(
+        api_server,
+        page_urls,
+        f"/documents/arxiv:{ARXIV_ID}",
+    )
 
 
 def test_sitemap_pubmed_urls(api_server):
@@ -110,43 +181,37 @@ def test_sitemap_pubmed_urls(api_server):
     if not article_meta:
         pytest.skip("Could not retrieve article metadata.")
 
-    article_numeric_id = str(article_meta.get("extended", {}).get("_id") or "")
-
-    # We need the numeric PMCID to build the sitemap prefix.
-    if not (article_numeric_id and article_numeric_id.isdigit()):
-        pytest.skip("Article lacks a numeric ID; cannot fetch sitemap entry.")
-
-    response = request(
-        api_server,
-        "get",
-        root_path("/sitemaps/pubmed/urls.xml"),
-        params={"prefix": article_numeric_id},
-    )
-    assert response.status_code == 200, response.text
-    text_lower = response.text.lower()
-    assert "<urlset" in text_lower
-
-    assert (
-        f"/documents/pubmed:PMC{article_numeric_id}".lower()
-        in text_lower
-    )
+    pub_date = article_meta.get("pub_date") or ""
+    if not pub_date:
+        pytest.skip("Article lacks publish date; cannot fetch sitemap entry.")
+    year, month, day = _parse_pub_date_parts(pub_date)
 
     index_response = request(
         api_server,
         "get",
-        root_path("/sitemaps/pubmed/index.xml"),
-        params={"prefix": article_numeric_id},
+        root_path(f"/sitemaps/pubmed/{year}/{month:02d}/{day:02d}/index.xml"),
     )
     assert index_response.status_code == 200, index_response.text
     index_text = index_response.text
-    if "<urlset" in index_text:
-        assert (
-            f"/documents/pubmed:PMC{article_numeric_id}".lower()
-            in index_text.lower()
-        )
-    else:
-        assert "<sitemapindex" in index_text
-        assert f"/sitemaps/pubmed/urls.xml?prefix={article_numeric_id}" in index_text
+    assert "<sitemapindex" in index_text
+    page_urls = _extract_sitemap_locs(index_text)
+    assert page_urls
+    assert any(
+        url.endswith(f"/sitemaps/pubmed/{year}/{month:02d}/{day:02d}/1.xml")
+        for url in page_urls
+    )
+    _assert_document_in_sitemap_pages(
+        api_server,
+        page_urls,
+        f"/documents/pubmed:PMC{PUBMED_PMCID}",
+    )
+
+    year_response = request(
+        api_server,
+        "get",
+        root_path(f"/sitemaps/pubmed/{year}/index.xml"),
+    )
+    assert year_response.status_code == 200, year_response.text
 
 
 def test_knowledge_cutoff(api_server):

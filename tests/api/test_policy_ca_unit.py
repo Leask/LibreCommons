@@ -99,8 +99,6 @@ async def test_query_policy_ca_vector_only_real(policy_sample):
     config = QueryConfigurationPolicyCA(
         refine_query=False,
         rerank=False,
-        bm25_weight=0.0,
-        vector_weight=1.0,
         source_slugs=[policy_sample['source_slug']] or None,
         refresh=True,
     )
@@ -121,8 +119,6 @@ async def test_query_policy_ca_cache_write_handles_date_fields(policy_sample):
     config = QueryConfigurationPolicyCA(
         refine_query=False,
         rerank=False,
-        bm25_weight=0.0,
-        vector_weight=1.0,
         source_slugs=[policy_sample['source_slug']] or None,
         snippet_chars=331,
         refresh=False,

@@ -3,18 +3,11 @@ import calendar
 import hashlib
 import json
 import logging
-import os
 import re
 import httpx
 import xml.etree.ElementTree as ET
 
-from lib.bm25_backend import (
-    bm25_candidate_k,
-    build_keyword_query,
-    BM25_QUERY_FOLD_DIACRITICS,
-    BM25_QUERY_LOWERCASE,
-    BM25_QUERY_STEM_ENGLISH,
-)
+from lib.bm25_backend import normalize_keywords
 from lib.env import GlobalConfig
 from lib.db import SUB_QUERY_COUNT, execute_query, query
 from lib.jats import jats_to_markdown
@@ -32,20 +25,24 @@ from lib.document import (
 from lib.oai import BaseOAIHarvester
 from dataclasses import asdict, dataclass, field
 from datetime import date
-from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 from psycopg.types.json import Jsonb
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
 from lib.retrieval import (
-    DEFAULT_RESULTS, MAX_AUTHORS_AND_ORGS, MAX_DISTANCE, MAX_RERANK_INPUT_LEN,
-    MAX_RESULTS, MAX_SCORE, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
-    SCORING_YEAR_RANGE, download_resource, get_public_base_url,
+    DEFAULT_RESULTS, MAX_RERANK_INPUT_LEN,
+    MAX_RESULTS, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
+    download_resource, get_public_base_url,
+    get_rerank_input_limit,
+    hybrid_bm25_component_sql,
+    hybrid_linear_recency_score_sql,
+    hybrid_semantic_score_sql,
+    hybrid_vector_component_sql,
+    hybrid_weighted_fusion_sql,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
     parse_identifier,
-    perform_bm25_search as _perform_bm25_search,
-    perform_embedding_search as _perform_embedding_search,
     query_cache_async,
+    SCORING_YEAR_RANGE,
     unaccent, upsert_cache_async,
 )
 from lib.schema import index_name, table_name
@@ -55,10 +52,40 @@ PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
 PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
 PUBMED_JOURNALS_TABLE = table_name('data_pubmed_journals')
 PUBMED_VECTOR_COLUMN = "vector"
-PUBMED_TITLE_BM25_INDEX = index_name('data_pubmed__title__bm25_idx')
-PUBMED_ABSTRACT_BM25_INDEX = index_name('data_pubmed__abstract__bm25_idx')
-PUBMED_INTRODUCTION_BM25_INDEX = index_name(
-    'data_pubmed__introduction__bm25_idx'
+PUBMED_TITLE_ABSTRACT_BM25_INDEX = index_name(
+    'data_pubmed__title_abstract__field_aware_bm25_idx'
+)
+PUBMED_HYBRID_BM25_FIELDS = ['title', 'abstract']
+PUBMED_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
+PUBMED_HYBRID_VECTOR_CANDIDATE_K = 300
+PUBMED_HYBRID_BM25_CANDIDATE_K = 300
+# PubMed gets a weaker recency prior than arXiv because older landmark
+# papers still remain highly relevant in medical search.
+PUBMED_SEMANTIC_WEIGHT = 0.95
+PUBMED_RECENCY_WEIGHT = 0.05
+PUBMED_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
+PUBMED_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
+    'scored.vector_distance',
+    'scored.vector_sim',
+)
+PUBMED_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
+    'scored.bm25_norm'
+)
+PUBMED_VECTOR_ONLY_SIM_SQL = (
+    'GREATEST(\n'
+    '                0.0::double precision,\n'
+    '                1.0::double precision\n'
+    '                    - (\n'
+    '                        (\n'
+    '                            docs.vector_distance::double precision\n'
+    '                            * docs.vector_distance::double precision\n'
+    '                        ) / 2.0::double precision\n'
+    '                    )\n'
+    '            )'
+)
+PUBMED_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
+    'docs.vector_distance',
+    PUBMED_VECTOR_ONLY_SIM_SQL,
 )
 
 # data features
@@ -71,15 +98,6 @@ DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 0
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 99991231
-
-# default weights
-TITLE_BM25_WEIGHT = 0.2
-ABSTRACT_BM25_WEIGHT = 0.2
-INTRODUCTION_BM25_WEIGHT = 0.1
-ABSTRACT_VECTOR_WEIGHT = 0.2
-INTRODUCTION_VECTOR_WEIGHT = 0.2
-DATE_WEIGHT = 0.1
-
 
 def _to_optional_int(value: Optional[str]) -> Optional[int]:
     if not value:
@@ -228,15 +246,46 @@ def template_fetch_pubmed_article_info(
     return sql, (normalized_ids,)
 
 
-def template_vector_search_pubmed(
+def _build_hybrid_query_text(keywords: Sequence[str]) -> str:
+    return ' '.join(normalize_keywords(keywords))
+
+
+def _build_pubmed_recency_date_sql(publish_date_expr: str) -> str:
+    year = publish_date_year_sql(publish_date_expr)
+    month = publish_date_month_sql(publish_date_expr)
+    day = publish_date_day_sql(publish_date_expr)
+    # PubMed dates are often year-only or year-month. Use a midpoint-like
+    # representative date so coarse metadata does not get over-rewarded
+    # as if it landed on the latest possible day in the period.
+    return f"""CASE
+        WHEN {publish_date_expr} IS NULL OR {publish_date_expr} <= 0
+            THEN NULL::date
+        WHEN {month} = 0
+            THEN make_date({year}, 7, 1)
+        WHEN {day} = 0
+            THEN make_date({year}, {month}, 15)
+        ELSE make_date({year}, {month}, {day})
+    END"""
+
+
+def _build_pubmed_recency_score_sql(publish_date_expr: str) -> str:
+    return hybrid_linear_recency_score_sql(
+        _build_pubmed_recency_date_sql(publish_date_expr),
+        window_days=PUBMED_RECENCY_WINDOW_DAYS,
+    )
+
+
+def template_hybrid_search_pubmed(
     table_name: str,
-    e: any,
+    vector: Optional[str],
+    keywords: Sequence[str],
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = DEFAULT_DATE_RANGE_END,
     date_range_start_precision: Optional[str] = None,
     date_range_end_precision: Optional[str] = None,
+    final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -247,153 +296,272 @@ def template_vector_search_pubmed(
         date_range_end_precision=date_range_end_precision,
         article_alias="art",
     )
-    sql = f"""SELECT art.pmcid AS id,
-        (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)
-        AS vector_distance
-        FROM {table_name} AS art
-        WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
-        AND {filter_sql}
-        ORDER BY (
-            art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
-        ) ASC OFFSET %s LIMIT %s"""
-    values = [e, *filter_values, e, 0, SUB_QUERY_COUNT]
-    return sql, tuple(values)
-def template_bm25_search_pubmed_title(
-    table_name: str,
-    b: any,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = DEFAULT_DATE_RANGE_END,
-    date_range_start_precision: Optional[str] = None,
-    date_range_end_precision: Optional[str] = None,
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        journal=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        date_range_start_precision=date_range_start_precision,
-        date_range_end_precision=date_range_end_precision,
-        article_alias="art",
-    )
-    if not b and filter_sql:
-        sql = f"""SELECT art.pmcid AS id, 0 AS title_bm25_score
+    query_text = _build_hybrid_query_text(keywords)
+    has_vector = bool(vector)
+    has_bm25 = bool(query_text)
+    limit = max(int(final_k or 0), 1)
+    if has_vector and has_bm25:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::text AS bm25_query,
+                %s::text[] AS field_names,
+                %s::real[] AS field_weights,
+                %s::int4 AS vector_candidate_k,
+                %s::int4 AS bm25_candidate_k,
+                %s::int4 AS final_k
+        ),
+        vector_candidates AS (
+            SELECT
+                art.pmcid AS id,
+                (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
+                    AS vector_distance
             FROM {table_name} AS art
+            WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
+            ORDER BY art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
+            LIMIT (SELECT vector_candidate_k FROM params)
+        ),
+        bm25_candidates AS (
+            SELECT
+                art.pmcid AS id,
+                h.score AS title_abstract_bm25_score
+            FROM params AS p
+            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
+                '{PUBMED_TITLE_ABSTRACT_BM25_INDEX}'::regclass,
+                p.bm25_query,
+                p.field_names,
+                p.field_weights,
+                p.bm25_candidate_k
+            ) AS h
+            JOIN {table_name} AS art ON art.ctid = h.ctid
+        ),
+        candidate_pool AS (
+            SELECT id FROM vector_candidates
+            UNION
+            SELECT id FROM bm25_candidates
+        ),
+        filtered_docs AS (
+            SELECT
+                art.pmcid AS id,
+                art.publish_date
+            FROM candidate_pool AS pool
+            JOIN {table_name} AS art ON art.pmcid = pool.id
             WHERE {filter_sql}
-            ORDER BY art.pmcid DESC OFFSET %s LIMIT %s"""
-        values = [*filter_values, 0, SUB_QUERY_COUNT]
-        return sql, tuple(values)
-    query_text = build_keyword_query(b, base_weight=1.0)
-    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""WITH bm25_hits AS (
-        SELECT h.ctid, h.score
-        FROM psql_bm25s_query_hits(
-            '{PUBMED_TITLE_BM25_INDEX}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    )
-        SELECT art.pmcid AS id, bm25_hits.score AS title_bm25_score
-        FROM bm25_hits
-        JOIN {table_name} AS art ON art.ctid = bm25_hits.ctid
+        ),
+        pool_max AS (
+            SELECT COALESCE(
+                MAX(b.title_abstract_bm25_score),
+                0.0::real
+            ) AS max_bm25_score
+            FROM filtered_docs AS docs
+            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
+        ),
+        scored AS (
+            SELECT
+                docs.id,
+                docs.publish_date,
+                v.vector_distance,
+                COALESCE(b.title_abstract_bm25_score, 0.0::real)
+                    AS title_abstract_bm25_score,
+                GREATEST(
+                    0.0::double precision,
+                    1.0::double precision
+                        - (
+                            (
+                                v.vector_distance::double precision
+                                * v.vector_distance::double precision
+                            ) / 2.0::double precision
+                        )
+                ) AS vector_sim,
+                CASE
+                    WHEN max_scores.max_bm25_score > 0.0::real
+                        THEN COALESCE(
+                            b.title_abstract_bm25_score,
+                            0.0::real
+                        ) / max_scores.max_bm25_score
+                    ELSE 0.0::real
+                END AS bm25_norm
+            FROM filtered_docs AS docs
+            LEFT JOIN vector_candidates AS v ON v.id = docs.id
+            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
+            CROSS JOIN pool_max AS max_scores
+        )
+        SELECT
+            scored.id,
+            scored.vector_distance,
+            scored.title_abstract_bm25_score,
+            scored.vector_sim,
+            scored.bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        PUBMED_HYBRID_VECTOR_COMPONENT_SQL,
+                        PUBMED_HYBRID_BM25_COMPONENT_SQL,
+                    ),
+                    _build_pubmed_recency_score_sql('scored.publish_date'),
+                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
+                    recency_weight=PUBMED_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM scored
+        ORDER BY fusion_score DESC, scored.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            query_text,
+            PUBMED_HYBRID_BM25_FIELDS,
+            PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
+            PUBMED_HYBRID_VECTOR_CANDIDATE_K,
+            PUBMED_HYBRID_BM25_CANDIDATE_K,
+            limit,
+            vector,
+            vector,
+            *filter_values,
+        )
+        return sql, values
+    if has_bm25:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::text AS bm25_query,
+                %s::text[] AS field_names,
+                %s::real[] AS field_weights,
+                %s::int4 AS bm25_candidate_k,
+                %s::int4 AS final_k
+        ),
+        bm25_candidates AS (
+            SELECT
+                art.pmcid AS id,
+                h.score AS title_abstract_bm25_score
+            FROM params AS p
+            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
+                '{PUBMED_TITLE_ABSTRACT_BM25_INDEX}'::regclass,
+                p.bm25_query,
+                p.field_names,
+                p.field_weights,
+                p.bm25_candidate_k
+            ) AS h
+            JOIN {table_name} AS art ON art.ctid = h.ctid
+        ),
+        filtered_docs AS (
+            SELECT
+                art.pmcid AS id,
+                art.publish_date,
+                candidates.title_abstract_bm25_score
+            FROM bm25_candidates AS candidates
+            JOIN {table_name} AS art ON art.pmcid = candidates.id
+            WHERE {filter_sql}
+        ),
+        pool_max AS (
+            SELECT COALESCE(
+                MAX(title_abstract_bm25_score),
+                0.0::real
+            ) AS max_bm25_score
+            FROM filtered_docs
+        )
+        SELECT
+            docs.id,
+            NULL::real AS vector_distance,
+            docs.title_abstract_bm25_score,
+            0.0::double precision AS vector_sim,
+            CASE
+                WHEN max_scores.max_bm25_score > 0.0::real
+                    THEN docs.title_abstract_bm25_score
+                        / max_scores.max_bm25_score
+                ELSE 0.0::real
+            END AS bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        '0.0::double precision',
+                        '0.6::double precision * CASE\n'
+                        '                WHEN max_scores.max_bm25_score > 0.0::real\n'
+                        '                    THEN docs.title_abstract_bm25_score\n'
+                        '                        / max_scores.max_bm25_score\n'
+                        '                ELSE 0.0::real\n'
+                        '            END',
+                    ),
+                    _build_pubmed_recency_score_sql('docs.publish_date'),
+                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
+                    recency_weight=PUBMED_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM filtered_docs AS docs
+        CROSS JOIN pool_max AS max_scores
+        ORDER BY fusion_score DESC, docs.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            query_text,
+            PUBMED_HYBRID_BM25_FIELDS,
+            PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
+            PUBMED_HYBRID_BM25_CANDIDATE_K,
+            limit,
+            *filter_values,
+        )
+        return sql, values
+    if has_vector:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::int4 AS vector_candidate_k,
+                %s::int4 AS final_k
+        ),
+        vector_candidates AS (
+            SELECT
+                art.pmcid AS id,
+                (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
+                    AS vector_distance
+            FROM {table_name} AS art
+            WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
+            ORDER BY art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
+            LIMIT (SELECT vector_candidate_k FROM params)
+        ),
+        filtered_docs AS (
+            SELECT
+                art.pmcid AS id,
+                art.publish_date,
+                candidates.vector_distance
+            FROM vector_candidates AS candidates
+            JOIN {table_name} AS art ON art.pmcid = candidates.id
+            WHERE {filter_sql}
+        )
+        SELECT
+            docs.id,
+            docs.vector_distance,
+            0.0::real AS title_abstract_bm25_score,
+            {PUBMED_VECTOR_ONLY_SIM_SQL} AS vector_sim,
+            0.0::real AS bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        PUBMED_VECTOR_ONLY_COMPONENT_SQL,
+                        '0.0::double precision',
+                    ),
+                    _build_pubmed_recency_score_sql('docs.publish_date'),
+                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
+                    recency_weight=PUBMED_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM filtered_docs AS docs
+        ORDER BY fusion_score DESC, docs.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            PUBMED_HYBRID_VECTOR_CANDIDATE_K,
+            limit,
+            vector,
+            vector,
+            *filter_values,
+        )
+        return sql, values
+    sql = f"""SELECT
+        art.pmcid AS id,
+        NULL::real AS vector_distance,
+        0.0::real AS title_abstract_bm25_score,
+        0.0::double precision AS vector_sim,
+        0.0::real AS bm25_norm,
+        0.0::double precision AS fusion_score
+        FROM {table_name} AS art
         WHERE {filter_sql}
-        ORDER BY title_bm25_score DESC, art.pmcid OFFSET %s LIMIT %s"""
-    return sql, tuple(values)
-
-
-def template_bm25_search_pubmed_abstract(
-    table_name: str,
-    b: any,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = DEFAULT_DATE_RANGE_END,
-    date_range_start_precision: Optional[str] = None,
-    date_range_end_precision: Optional[str] = None,
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        journal=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        date_range_start_precision=date_range_start_precision,
-        date_range_end_precision=date_range_end_precision,
-        article_alias="art",
-    )
-    query_text = build_keyword_query(b, base_weight=1.0)
-    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""WITH bm25_hits AS (
-        SELECT h.ctid, h.score
-        FROM psql_bm25s_query_hits(
-            '{PUBMED_ABSTRACT_BM25_INDEX}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    )
-        SELECT art.pmcid AS id,
-        bm25_hits.score AS abstract_bm25_score
-        FROM bm25_hits
-        JOIN {table_name} AS art ON art.ctid = bm25_hits.ctid
-        WHERE {filter_sql}
-        ORDER BY abstract_bm25_score DESC, art.pmcid OFFSET %s LIMIT %s"""
-    return sql, tuple(values)
-
-
-def template_bm25_search_pubmed_introduction(
-    table_name: str,
-    b: any,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = DEFAULT_DATE_RANGE_END,
-    date_range_start_precision: Optional[str] = None,
-    date_range_end_precision: Optional[str] = None,
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        journal=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        date_range_start_precision=date_range_start_precision,
-        date_range_end_precision=date_range_end_precision,
-        article_alias="intro",
-    )
-    query_text = build_keyword_query(b, base_weight=1.0)
-    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    values = [query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT]
-    sql = f"""WITH bm25_hits AS (
-        SELECT h.ctid, h.score
-        FROM psql_bm25s_query_hits(
-            '{PUBMED_INTRODUCTION_BM25_INDEX}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    )
-        SELECT intro.pmcid AS id,
-        bm25_hits.score AS introduction_bm25_score
-        FROM bm25_hits
-        JOIN {table_name} AS intro ON intro.ctid = bm25_hits.ctid
-        WHERE {filter_sql}
-        ORDER BY introduction_bm25_score DESC, intro.pmcid OFFSET %s LIMIT %s"""
-    return sql, tuple(values)
+        ORDER BY art.publish_date DESC NULLS LAST, art.pmcid DESC
+        LIMIT %s"""
+    values = (*filter_values, limit)
+    return sql, values
 
 
 def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
@@ -444,52 +612,6 @@ async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
         if candidate:
             return candidate.isoformat()
     return None
-
-
-def get_pub_date_score(pub_date_year: Optional[int]):
-    pub_date_year = pub_date_year or 0
-    today = date.today()
-    start_date = today - relativedelta(years=SCORING_YEAR_RANGE)
-    min_pub_year = start_date.year
-    max_pub_year = today.year
-    return max(0, min(1,
-                      (pub_date_year - min_pub_year) /
-                      (max_pub_year - min_pub_year)
-                      ))
-
-
-def fusion_sort_key(
-    result,
-    title_bm25_weight=TITLE_BM25_WEIGHT,
-    abstract_bm25_weight=ABSTRACT_BM25_WEIGHT,
-    introduction_bm25_weight=INTRODUCTION_BM25_WEIGHT,
-    abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
-    introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
-    date_weight=DATE_WEIGHT,
-    vector_weight: Optional[float] = None,
-):
-    title_bm25_score = result.get("title_bm25_score") or 0
-    abstract_bm25_score = result.get("abstract_bm25_score") or 0
-    introduction_bm25_score = result.get("introduction_bm25_score") or 0
-    vector_distance = result.get("vector_distance")
-    if vector_distance is None:
-        vector_distance = MAX_DISTANCE
-    normalized_title_bm25_score = title_bm25_score / MAX_SCORE
-    normalized_abstract_bm25_score = abstract_bm25_score / MAX_SCORE
-    normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
-    if vector_weight is None:
-        vector_weight = abstract_vector_weight + introduction_vector_weight
-    fusion_score = (
-        title_bm25_weight * normalized_title_bm25_score
-        + abstract_bm25_weight * normalized_abstract_bm25_score
-        + introduction_bm25_weight * normalized_introduction_bm25_score
-        + vector_weight * normalized_vector_distance
-        + date_weight * (result.get("date_score") or 0)
-    )
-    return fusion_score
-
-
 def _format_pubmed_pub_date(meta: dict) -> str:
     publish_date = meta.get('publish_date')
     if publish_date:
@@ -741,59 +863,6 @@ async def get_pubmed_article_info_by_id(
     return res
 
 
-def _format_author_list(authors: Optional[list[str]]) -> str:
-    if not authors:
-        return ""
-    if len(authors) > MAX_AUTHORS_AND_ORGS:
-        return ", ".join(authors[:MAX_AUTHORS_AND_ORGS]) + ", ..."
-    return ", ".join(authors)
-
-
-def build_pubmed_markdown(article: dict) -> str:
-    assembled: list[str] = []
-    title = (article.get("title") or "").strip()
-    if title:
-        assembled.append(f"# {title}")
-    metadata_lines: list[str] = []
-    authors = _format_author_list(article.get("authors"))
-    if authors:
-        metadata_lines.append(f"**Authors:** {authors}")
-    journal = article.get("journal")
-    if journal:
-        metadata_lines.append(f"**Journal:** {journal}")
-    pub_year = article.get("pub_date_year")
-    if pub_year:
-        metadata_lines.append(f"**Publication Year:** {pub_year}")
-    doi = article.get("doi")
-    if doi:
-        metadata_lines.append(f"**DOI:** {doi}")
-    pmid = article.get("pmid")
-    if pmid:
-        metadata_lines.append(f"**PMID:** {pmid}")
-    pmcid = article.get("pmcid")
-    if pmcid:
-        metadata_lines.append(f"**PMCID:** {pmcid}")
-    url = article.get("url")
-    if url:
-        metadata_lines.append(f"[View on PubMed]({url})")
-    if metadata_lines:
-        assembled.append("\n".join(metadata_lines))
-    abstract = (article.get("abstract") or "").strip()
-    if abstract:
-        assembled.append(f"## Abstract\n{abstract}")
-    introduction = (article.get("introduction") or "").strip()
-    if introduction:
-        assembled.append(f"## Introduction\n{introduction}")
-    categories = article.get("categories") or []
-    if categories:
-        formatted_categories = ", ".join(str(cat) for cat in categories if cat)
-        if formatted_categories:
-            assembled.append(f"**Categories:** {formatted_categories}")
-    if not assembled:
-        return "# PubMed Article\n\nNo content available."
-    return "\n\n".join(block for block in assembled if block)
-
-
 async def _standard_pubmed_markdown_id(
     identifier: str,
     meta: dict,
@@ -901,12 +970,6 @@ async def get_pubmed_markdown_content(
 class QueryConfigurationPubMed(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    title_bm25_weight: float = TITLE_BM25_WEIGHT
-    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
-    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
-    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
-    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
-    date_weight: float = DATE_WEIGHT
     categories: Optional[list[str]] = None
     journal: Optional[list[str]] = None
     date_range_start: int = DEFAULT_DATE_RANGE_START
@@ -917,12 +980,6 @@ class QueryConfigurationPubMed(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "title_bm25_weight": TITLE_BM25_WEIGHT,
-                "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
-                "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
-                "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
-                "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
-                "date_weight": DATE_WEIGHT,
                 "categories": ["Diabetes", "Metabolism"],
                 "journal": ["The Lancet"],
                 "date_range_start": 20190101,
@@ -1006,31 +1063,6 @@ def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optio
     return None
 
 
-def get_sorting_meta(ids: list) -> tuple:
-    normalized_ids: list[int] = []
-    for raw in ids:
-        value = _to_optional_int(raw)
-        if value is not None:
-            normalized_ids.append(value)
-            continue
-        try:
-            normalized_ids.append(
-                int(normalize_identifier(PUBMED, 'pmcid', raw))
-            )
-        except (TypeError, ValueError):
-            continue
-    if not normalized_ids:
-        return "", ()
-    sql = f"""SELECT pmcid AS id,
-        publish_date,
-        {publish_date_year_sql('publish_date')} AS pub_date_year,
-        (publish_date / 100)::integer AS pub_date_year_month,
-        publish_date AS pub_date_yyyymmdd
-        FROM {PUBMED_ARTICLE_TABLE}
-        WHERE pmcid = ANY(%s::bigint[])"""
-    return sql, (normalized_ids,)
-
-
 async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationPubMed(), agent_request=False, debug: bool = False):
     print("QUERY PUBMED: Input ================================================")
     print(topic, max_results, config)
@@ -1063,7 +1095,6 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
         cached_result = await query_cache_async(query_cache_key, pack_pubmed_meta)
         if cached_result:
             return cached_result
-    raw_results = []
     tp_resp = None
     if isinstance(topic, dict) and ("sentences" in topic or "keywords" in topic):
         tp_resp = {
@@ -1093,142 +1124,38 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps(tp_resp, indent=2))
-    search_filter_args = {
-        "categories": config.categories,
-        "journal": config.journal,
-        "date_range_start": config.date_range_start,
-        "date_range_end": config.date_range_end,
-        "date_range_start_precision": start_precision,
-        "date_range_end_precision": end_precision,
-    }
-    tasks = []
-    if config.title_bm25_weight > 0 and tp_resp["keywords"] or \
-            (not tp_resp['keywords'] and not tp_resp['sentences']):
-        if debug:
-            print("[DEBUG] Scheduling title BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
-            template_bm25_search_pubmed_title,
-            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
-    if config.abstract_bm25_weight > 0 and tp_resp["keywords"]:
-        if debug:
-            print("[DEBUG] Scheduling abstract BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp["keywords"], template_bm25_search_pubmed_abstract,
-            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
-    if config.introduction_bm25_weight > 0 and tp_resp["keywords"]:
-        if debug:
-            print("[DEBUG] Scheduling introduction BM25 search")
-        tasks.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp["keywords"], template_bm25_search_pubmed_introduction,
-            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
-    if (
-        config.abstract_vector_weight + config.introduction_vector_weight > 0
-        and tp_resp["vector"]
-    ):
-        if debug:
-            print("[DEBUG] Scheduling unified paper embedding search")
-        tasks.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_pubmed,
-            PUBMED_ARTICLE_TABLE, ext_args=search_filter_args)))
-    if tasks:
-        task_results = await asyncio.gather(*tasks)
-        for rs in task_results:
-            if debug:
-                print(f"[DEBUG] Task result chunk (size={len(rs)}):")
-                print(json.dumps(rs, indent=2))
-            raw_results.extend(rs)
-    print("> Merge RAW results...")
-    merged_results = {}
-    for row in raw_results:
-        if debug:
-            print("[DEBUG] Raw result row before merge:")
-            print(json.dumps(row, indent=2))
-        identifier = row["id"]
-        row = {
-            "title_bm25_score": 0,
-            "abstract_bm25_score": 0,
-            "introduction_bm25_score": 0,
-            # Preserve response shape while PubMed now reads only the unified
-            # paper-level vector from the main article table.
-            "abstract_vector_distance": MAX_DISTANCE,
-            "introduction_vector_distance": MAX_DISTANCE,
-            "vector_distance": MAX_DISTANCE,
-            **row,
-        }
-        if row.get("vector_distance") is not None:
-            row["abstract_vector_distance"] = row["vector_distance"]
-            row["introduction_vector_distance"] = row["vector_distance"]
-        if identifier not in merged_results:
-            merged_results[identifier] = row
-        else:
-            merged_results[identifier] = {
-                **row,
-                'title_bm25_score': min(MAX_SCORE, max(
-                    merged_results[identifier]["title_bm25_score"],
-                    row["title_bm25_score"]
-                )),
-                'abstract_bm25_score': min(MAX_SCORE, max(
-                    merged_results[identifier]["abstract_bm25_score"],
-                    row["abstract_bm25_score"]
-                )),
-                'introduction_bm25_score': min(MAX_SCORE, max(
-                    merged_results[identifier]["introduction_bm25_score"],
-                    row["introduction_bm25_score"]
-                )),
-                'abstract_vector_distance': min(
-                    merged_results[identifier]["abstract_vector_distance"],
-                    row["abstract_vector_distance"]
-                ),
-                'introduction_vector_distance': min(
-                    merged_results[identifier]["introduction_vector_distance"],
-                    row["introduction_vector_distance"]
-                ),
-                'vector_distance': min(
-                    merged_results[identifier]["vector_distance"],
-                    row["vector_distance"]
-                ),
-            }
-
-    if merged_results.values():
-        print("> Get sorting meta...")
-        sql, values = get_sorting_meta(
-            [row["id"] for row in merged_results.values()]
-        )
-        filtered_res = await execute_query(sql, values)
-        filtered_map = {row["id"]: row for row in filtered_res}
-        new_merged_results = {}
-        for key in merged_results:
-            if key in filtered_map:
-                new_merged_results[key] = {
-                    **merged_results[key], **filtered_map[key]}
-        merged_results = new_merged_results
-
-    enriched_results = merged_results.values()
+    rerank_input_limit = get_rerank_input_limit(max_results)
+    sql, values = template_hybrid_search_pubmed(
+        PUBMED_ARTICLE_TABLE,
+        tp_resp["vector"],
+        tp_resp["keywords"] or [],
+        categories=config.categories,
+        journal=config.journal,
+        date_range_start=config.date_range_start,
+        date_range_end=config.date_range_end,
+        date_range_start_precision=start_precision,
+        date_range_end_precision=end_precision,
+        final_k=rerank_input_limit,
+    )
+    if debug:
+        print("[DEBUG] Hybrid SQL:")
+        print(sql)
+        print("[DEBUG] Hybrid SQL values:")
+        print(values)
+    enriched_results = await execute_query(sql, values, access_mode='read')
     if enriched_results:
-        print("> Fuse Score...")
-        for row in enriched_results:
-            row['date_score'] = get_pub_date_score(row.get("pub_date_year"))
-            row["fusion_score"] = fusion_sort_key(
-                row, title_bm25_weight=config.title_bm25_weight,
-                abstract_bm25_weight=config.abstract_bm25_weight,
-                introduction_bm25_weight=config.introduction_bm25_weight,
-                abstract_vector_weight=config.abstract_vector_weight,
-                introduction_vector_weight=config.introduction_vector_weight,
-                date_weight=config.date_weight,
-            )
-        # Pre-sort by fusion score
-        enriched_results = sorted(
-            enriched_results, key=lambda x: x["fusion_score"], reverse=True)
-        enriched_results = enriched_results[: min(
-            MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
         print("> Enrich results...")
         articles_res = await get_pubmed_article_info_by_id([
             row["id"] for row in enriched_results
         ], raw=True)
         articles_map = {row["id"]: row for row in articles_res}
+        new_enriched_results = []
         for row in enriched_results:
-            row.update(articles_map[row["id"]])
+            article = articles_map.get(row["id"])
+            if not article:
+                continue
+            new_enriched_results.append({**article, **row})
+        enriched_results = new_enriched_results
 
     rerank_success = False
     if config.rerank and len(enriched_results) > 1:
@@ -1257,27 +1184,18 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
     final_results = final_results[: max_results]
     if final_results:
         print("Final Results:")
-        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'REF':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<40}   {'URL':<45}")
-        print("-" * 200)
+        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<40}   {'URL':<45}")
+        print("-" * 180)
         for row in final_results:
-            distance = pack_max_score(
-                (
-                    row.get("vector_distance"),
-                    row.get("abstract_vector_distance"),
-                    row.get("introduction_vector_distance"),
-                )
-            )
-            bm25_score = pack_max_score((row.get("title_bm25_score"), row.get(
-                "abstract_bm25_score"), row.get("introduction_bm25_score")))
-            reference_score = pack_max_score((row.get("citation_score"),))
-            date_score = pack_max_score((row.get("date_score"),))
+            distance = pack_max_score((row.get("vector_distance"),))
+            bm25_score = pack_max_score((row.get("title_abstract_bm25_score"),))
             fusion_score = pack_max_score((row.get("fusion_score"),))
             rank_score = pack_max_score((row.get("rank_score"),))
             title = f"{row['title'][:37]}..." if len(
                 row["title"]) >= 40 else row["title"]
             url = f"{row['url'][:42]}..." if len(
                 row["url"]) >= 45 else row["url"]
-            print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {reference_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
+            print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
         # Update query cache
         await upsert_cache_async(query_cache_key, final_results, debug=debug)
     else:
@@ -1286,82 +1204,25 @@ async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigura
 
 
 async def query_pubmed_tool(
-        topic_descriptions: Optional[list[str]] = None,
-        topic_keywords: Optional[list[str]] = None,
-        max_results: int = MAX_RESULTS,
-        title_bm25_weight: float = TITLE_BM25_WEIGHT,
-        abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
-        introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
-        abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
-        introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
-        date_weight: float = DATE_WEIGHT,
-        categories: Optional[list[str]] = None,
-        journal: Optional[list[str]] = None,
-        date_range_start: int = MIN_DATE_RANGE,
-        date_range_end: int = MAX_DATE_RANGE):
+    topic_descriptions: Optional[list[str]] = None,
+    topic_keywords: Optional[list[str]] = None,
+    max_results: int = MAX_RESULTS,
+    categories: Optional[list[str]] = None,
+    journal: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+):
     """
-Query PubMed articles by related `topic_descriptions` and `topic_keywords` or just filter by other conditions.
+Query PubMed articles with the unified SQL hybrid ranker.
 
-This function will use embedding vector to match the `topic_descriptions`.
-This function will use BM25 to match the `topic_keywords`.
-
-Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation. When users do not have a specific search topic but possess other search conditions such as dates or journal etc., you can set both lists to empty arrays. This allows filtering articles based only on these alternative conditions.
-
-Args:
-    - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["heart disease", "type 2 diabetes"]), maximum is 3.
-    - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["heart", "diabetes"]), maximum is 3.
-    - max_results: Integer, maximum number of results to return (default: 10, max: 20).
-    - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-    - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - introduction_bm25_weight: Float, weight for introduction BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - abstract_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
-    - introduction_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
-    - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
-    - categories: List, items is string, categories to filter, e.g. ["Diabetes"].
-    - journal: List, items is string, journals to filter, e.g. ["The Lancet"] (default is `null` means no journal filter).
-    - date_range_start: The start date (YYYY, YYYYMM, or YYYYMMDD) to filter the results. Missing components collapse to earliest possible day.
-    - date_range_end: The end date (YYYY, YYYYMM, or YYYYMMDD) to filter the results. Missing components collapse to latest possible day.
-
-Tip:
-    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, introduction_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. The two vector weights are combined into a single paper-level vector score internally.
-    - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant articles.
-    - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
-    - When the user asks for the latest, newest, most recent, current, or recent articles, explicitly use `date_range_start` / `date_range_end` and raise `date_weight`. Do not rely on semantic relevance alone.
-    - Reasonable defaults for recency intent: use the last 3 months for `latest` / `newest` / `most recent`, and about the last 12 months for `recent`, then widen gradually only if the first pass is too sparse.
-    - For recency-focused requests, avoid letting older, highly cited articles dominate the ranking unless you clearly explain that the newer search window was too narrow.
-
-Returns:
-    List, items is dictionary, article metadata.
-
-Example 1:
-    - topic_descriptions: ["heart disease", "type 2 diabetes"]
-    - topic_keywords: ["heart", "diabetes"]
-    - max_results: 10,
-    - title_bm25_weight: 0.2
-    - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0.1
-    - abstract_vector_weight: 0.3
-    - introduction_vector_weight: 0.3
-
-Example 2:
-    - topic_descriptions: []
-    - topic_keywords: ["heart", "diabetes"]
-    - max_results: 10,
-    - title_bm25_weight: 0.8
-    - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0.1
-    - journal: ["The Lancet"]
+Use `topic_descriptions` for semantic recall and `topic_keywords` for
+lexical precision. The service applies its own internal hybrid scoring;
+query-time weight tuning is not exposed.
     """
 
     # Create config object
     config = QueryConfigurationPubMed(
         refine_query=False,
-        title_bm25_weight=title_bm25_weight,
-        abstract_bm25_weight=abstract_bm25_weight,
-        introduction_bm25_weight=introduction_bm25_weight,
-        abstract_vector_weight=abstract_vector_weight,
-        introduction_vector_weight=introduction_vector_weight,
-        date_weight=date_weight,
         categories=categories,
         journal=journal,
         date_range_start=date_range_start,
@@ -3074,19 +2935,16 @@ if __name__ == "__main__":
     from lib.env import load_root_env
 
     load_root_env()
-    asyncio.run(query_pubmed_tool(
-        "type 2 diabetes", date_range_start=20150101))
+    asyncio.run(query_pubmed(
+        "type 2 diabetes", config=QueryConfigurationPubMed(
+            date_range_start=20150101
+        )))
 
 
 __all__ = [
-    "ABSTRACT_BM25_WEIGHT",
-    "ABSTRACT_VECTOR_WEIGHT",
-    "DATE_WEIGHT",
     "DEFAULT_DATE_RANGE_END",
     "DEFAULT_DATE_RANGE_START",
     "HARVEST_START_DATE",
-    "INTRODUCTION_BM25_WEIGHT",
-    "INTRODUCTION_VECTOR_WEIGHT",
     "MAX_DATE_RANGE",
     "MAX_REFERENCE_COUNT",
     "MAX_RERANK_INPUT_LEN",
@@ -3095,8 +2953,6 @@ __all__ = [
     "PUBMED_ARTICLE_TABLE",
     "PUBMED_VECTOR_COLUMN",
     "QueryConfigurationPubMed",
-    "SCORING_YEAR_RANGE",
-    "TITLE_BM25_WEIGHT",
     "PubMedOAIHarvester",
     "PubMedPMCOAIHarvester",
     "PubMedPMCFMOAIHarvester",

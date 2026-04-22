@@ -236,12 +236,11 @@ class JATSDocument:
         return self.conclusion
 
 
-def convert_jats_document(xml_path: str | Path) -> JATSDocument:
-    return JATSDocument.from_file(xml_path)
+# def convert_jats_document(xml_path: str | Path) -> JATSDocument:
+#     return JATSDocument.from_file(xml_path)
 
 
 __all__ = [
-    'convert_jats_document',
     'jats_to_markdown',
     'JATSDocument',
 ]

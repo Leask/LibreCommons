@@ -102,13 +102,19 @@ The server serves a fully dynamic sitemap tree so you do not have to pre-generat
 
 * `GET /sitemap-index.xml` — top-level index linking to static pages and dataset-specific sitemap indexes.
 * `GET /sitemaps/static.xml` — lists the root site, documentation, and OpenAPI description.
-* `GET /sitemaps/{dataset}/index.xml` — recursive sitemap indexes for `arxiv-md`, `arxiv-paper`, and `pubmed-md`. Pass an optional `prefix` query parameter to navigate deeper into the prefix tree. arXiv branches on its native paper ID, while PubMed branches on `commons.data_pubmed.pmcid`.
-  * When a prefix resolves to ≤ 1 000 resources (configurable constant in code), the index endpoint short-circuits and returns a `<urlset>` directly so you do not need to follow an extra hop.
-* `GET /sitemaps/{dataset}/urls.xml` — returns the concrete URLs for a given dataset prefix (only when an exact identifier matches the prefix). This is mainly used when a prefix fans out to more than 50 000 descendants and the index needs to keep delegating.
+* `GET /sitemaps/{dataset}/index.xml` — dataset-level sitemap index, partitioned by publish year.
+* `GET /sitemaps/{dataset}/{year}/index.xml` — year-level sitemap index, partitioned by publish month.
+* `GET /sitemaps/{dataset}/{year}/{month}/index.xml` — month-level sitemap index, partitioned by publish day.
+* `GET /sitemaps/{dataset}/{year}/{month}/{day}/index.xml` — day-level sitemap index, partitioned into numbered sitemap pages.
+* `GET /sitemaps/{dataset}/{year}/{month}/{day}/{page}.xml` — concrete `<urlset>` page for one publish-date bucket, ordered mechanically by dataset identifier.
 
 Set `NEXT_PUBLIC_BASE_URL` if you want sitemap links (and the static sitemap) to point at an external hostname; otherwise the server falls back to the incoming request’s origin.
 
-Each dataset index enumerates both the `urls.xml` endpoint for the current prefix and its child prefixes. Crawlers can follow the tree until the prefix resolves to a concrete identifier, ensuring compliance with the 50,000 URL / 50 MB sitemap limits without up-front computation.
+All datasets use the same date-tree layout. The structural sitemap layers are
+generated mechanically from `publish_date` integer ranges rather than by
+grouping every populated bucket. `publish_date` is treated uniformly as an
+integer `YYYYMMDD` across datasets. Missing month/day components encoded as
+`00` are surfaced directly as `/00/` sitemap segments.
 
 ### PostgreSQL Cluster Usage
 

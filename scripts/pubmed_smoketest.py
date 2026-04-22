@@ -272,14 +272,6 @@ async def smoketest(
     journal_list = [entry for entry in (journals or []) if entry]
     cfg = QueryConfigurationPubMed(
         refine_query=False,          # avoid the local refine service
-        abstract_vector_weight=(
-            QueryConfigurationPubMed.model_fields["abstract_vector_weight"].default
-            if enable_embeddings else 0.0
-        ),
-        introduction_vector_weight=(
-            QueryConfigurationPubMed.model_fields["introduction_vector_weight"].default
-            if enable_embeddings else 0.0
-        ),
         categories=category_list,
         journal=journal_list or None,
         date_range_start=resolve_range_value(
@@ -314,7 +306,10 @@ async def smoketest(
     print(query_summary + "\n")
 
     results = await query_pubmed(
-        topic,
+        topic if enable_embeddings else {
+            'sentences': [],
+            'keywords': [topic],
+        },
         max_results=max_results,
         config=cfg,
         debug=verbosity > 1,

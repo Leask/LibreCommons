@@ -5,7 +5,7 @@ import os
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
-from typing import Any, List, Optional
+from typing import Any, Optional
 
 import lib.ai as shared_ai
 

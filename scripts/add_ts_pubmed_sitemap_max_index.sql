@@ -1,42 +1,26 @@
--- Add index for sitemap MAX(updated_at) + PMCID range queries on PubMed table.
+-- Add the indexes needed by sitemap range queries on PubMed.
 -- Usage:
---   psql "$DATABASE_URL" -f scripts/add_ts_pubmed_sitemap_max_index.sql
+--   psql "$DATABASE_URL" \
+--     -f scripts/add_ts_pubmed_sitemap_max_index.sql
 
-BEGIN;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS data_pubmed__publish_date__idx
+ON commons.data_pubmed (publish_date);
 
-CREATE INDEX IF NOT EXISTS data_pubmed__stage_pmcid_include_updated_at__idx
-ON commons.data_pubmed (pmcid)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS
+    data_pubmed__publish_date__pmcid__include_updated_at__idx
+ON commons.data_pubmed (publish_date, pmcid)
 INCLUDE (updated_at)
-WHERE stage > 0;
-
-CREATE INDEX IF NOT EXISTS data_pubmed__stage_pmcid_prefix1_updated_at_desc__idx
-ON commons.data_pubmed (
-    (SUBSTRING(pmcid::text FROM 1 FOR 1)),
-    updated_at DESC
-)
-WHERE stage > 0;
-
-CREATE INDEX IF NOT EXISTS data_pubmed__stage_pmcid_prefix2_updated_at_desc__idx
-ON commons.data_pubmed (
-    (SUBSTRING(pmcid::text FROM 1 FOR 2)),
-    updated_at DESC
-)
-WHERE stage > 0;
-
-CREATE INDEX IF NOT EXISTS data_pubmed__stage_pmcid_prefix3_updated_at_desc__idx
-ON commons.data_pubmed (
-    (SUBSTRING(pmcid::text FROM 1 FOR 3)),
-    updated_at DESC
-)
-WHERE stage > 0;
+WHERE publish_date > 0;
 
 ANALYZE commons.data_pubmed;
-
-COMMIT;
 
 -- Verification
 SELECT schemaname, tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'commons'
   AND tablename = 'data_pubmed'
-  AND indexname = 'data_pubmed__stage_pmcid_include_updated_at__idx';
+  AND indexname IN (
+      'data_pubmed__publish_date__idx',
+      'data_pubmed__publish_date__pmcid__include_updated_at__idx'
+  )
+ORDER BY indexname;

@@ -37,14 +37,3 @@ ON commons.sys_chunks (document_id, chunk_id);
 
 CREATE INDEX sys_chunks__updated_at__idx
 ON commons.sys_chunks (updated_at);
-
-CREATE INDEX sys_chunks__vector__vchord_idx
-ON commons.sys_chunks
-USING vchordrq (vector halfvec_l2_ops)
-WITH (options='
-    residual_quantization = true
-    [build.internal]
-    lists = [6500]
-    build_threads = 4
-    spherical_centroids = false
-');

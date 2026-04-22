@@ -168,24 +168,24 @@ def download_s3_bytes(
         raise
 
 
-async def async_download_s3_bytes(
-    bucket: str,
-    key: str,
-    *,
-    endpoint_url: Optional[str] = None,
-    region_name: Optional[str] = None,
-    access_key_id: Optional[str] = None,
-    secret_access_key: Optional[str] = None,
-) -> Optional[bytes]:
-    return await asyncio.to_thread(
-        download_s3_bytes,
-        bucket,
-        key,
-        endpoint_url=endpoint_url,
-        region_name=region_name,
-        access_key_id=access_key_id,
-        secret_access_key=secret_access_key,
-    )
+# async def async_download_s3_bytes(
+#     bucket: str,
+#     key: str,
+#     *,
+#     endpoint_url: Optional[str] = None,
+#     region_name: Optional[str] = None,
+#     access_key_id: Optional[str] = None,
+#     secret_access_key: Optional[str] = None,
+# ) -> Optional[bytes]:
+#     return await asyncio.to_thread(
+#         download_s3_bytes,
+#         bucket,
+#         key,
+#         endpoint_url=endpoint_url,
+#         region_name=region_name,
+#         access_key_id=access_key_id,
+#         secret_access_key=secret_access_key,
+#     )
 
 
 def download_s3_text(
@@ -328,7 +328,6 @@ async def async_put_s3_bytes(
 
 
 __all__ = [
-    'async_download_s3_bytes',
     'async_download_s3_text',
     'async_put_s3_bytes',
     'async_s3_key_exists',

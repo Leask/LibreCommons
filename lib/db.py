@@ -402,10 +402,6 @@ async def query(sql=None, values=None, **kwargs):
     return await execute(sql, values, **kwargs)
 
 
-async def batch_insert(sql=None, values=None, **kwargs):
-    return await execute(sql, values, batch=True, **kwargs)
-
-
 def normalize_row_data(
     data: Dict[str, Any],
     *,
@@ -460,49 +456,8 @@ async def insert_rows(
     return results
 
 
-async def insert_row(
-    table_name: str,
-    row: Dict[str, Any],
-    *,
-    conflict_columns: Optional[Sequence[str]] = None,
-    tail: str = '',
-):
-    results = await insert_rows(
-        table_name,
-        row,
-        conflict_columns=conflict_columns,
-        tail=tail,
-    )
-    return results[0]
-
-
-async def update_row_by_id(
-    table_name: str,
-    item_id: Any,
-    data: Dict[str, Any],
-    *,
-    tail: str = '',
-):
-    if item_id is None or item_id == '':
-        raise ValueError('item_id is required')
-    if not data:
-        raise ValueError('data is required')
-
-    prepared = normalize_row_data(data)
-    items = list(prepared.items())
-    columns = ', '.join(key for key, _ in items)
-    placeholders = ', '.join(['%s'] * len(items))
-    values = tuple(value for _, value in items)
-    sql = (
-        f'UPDATE {table_name} SET ({columns}) = ({placeholders}) '
-        f'WHERE id = %s {tail}'
-    )
-    return await query(sql, values + (item_id,))
-
-
 __all__ = [
     'SUB_QUERY_COUNT',
-    'batch_insert',
     'get_pool',
     'init_db',
     'clean_db',
@@ -510,9 +465,7 @@ __all__ = [
     'execute_query',
     'ensure_extensions',
     'execute',
-    'insert_row',
     'insert_rows',
     'normalize_row_data',
     'query',
-    'update_row_by_id',
 ]

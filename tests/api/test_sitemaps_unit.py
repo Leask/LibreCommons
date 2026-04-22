@@ -1,11 +1,6 @@
-from dataclasses import replace
 import pytest
 
 import api.sitemaps as sitemaps
-from lib.schema import table_name
-
-
-ARXIV_TABLE = table_name('data_arxiv')
 
 
 @pytest.fixture
@@ -14,97 +9,123 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_dataset_prefix_values_probe_short_circuits_truncated(monkeypatch):
-    async def fake_get_max_digits(dataset):
-        assert dataset.key == 'arxiv'
-        return 10
-
-    calls: list[str] = []
+async def test_dataset_year_entries_use_min_max_span(monkeypatch):
+    calls = []
 
     async def fake_run_query(sql, values):
-        del values
-        calls.append(sql)
-        if sql.startswith('SELECT 1 '):
-            return [{}] * (sitemaps.MAX_URLS_PER_SITEMAP + 1)
-        raise AssertionError(f'unexpected query: {sql}')
+        calls.append((sql, values))
+        return [{'min_value': 20240100, 'max_value': 20250327}]
 
-    monkeypatch.setattr(sitemaps, '_get_max_digits', fake_get_max_digits)
     monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
 
-    values, truncated = await sitemaps.dataset_prefix_values(
-        sitemaps.DATASETS['arxiv'], '2411'
-    )
+    values = await sitemaps.dataset_year_entries(sitemaps.DATASETS['arxiv'])
 
-    assert values == []
-    assert truncated is True
-    assert len(calls) == 1
-    assert calls[0].startswith('SELECT 1 ')
-
-
-@pytest.mark.anyio
-async def test_dataset_prefix_values_probe_then_fetch(monkeypatch):
-    async def fake_get_max_digits(dataset):
-        assert dataset.key == 'arxiv'
-        return 10
-
-    calls: list[str] = []
-
-    async def fake_run_query(sql, values):
-        del values
-        calls.append(sql)
-        if sql.startswith('SELECT 1 '):
-            return [{'exists_flag': 1}]
-        if f'SELECT {ARXIV_TABLE}.id::text AS value' in sql:
-            return [{'value': '2411.01830', 'lastmod': None}]
-        raise AssertionError(f'unexpected query: {sql}')
-
-    monkeypatch.setattr(sitemaps, '_get_max_digits', fake_get_max_digits)
-    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
-
-    values, truncated = await sitemaps.dataset_prefix_values(
-        sitemaps.DATASETS['arxiv'], '2411.01830'
-    )
-
-    assert truncated is False
-    assert values == [sitemaps.SitemapValue(value='2411.01830', lastmod=None)]
-    assert len(calls) == 2
-    assert calls[0].startswith('SELECT 1 ')
-    assert f'SELECT {ARXIV_TABLE}.id::text AS value' in calls[1]
-
-
-@pytest.mark.anyio
-async def test_dataset_child_characters_probe_each_child(monkeypatch):
-    dataset = replace(
-        sitemaps.DATASETS['pubmed'],
-        child_discovery_mode='probe_each_child',
-        child_lastmod_probe_max_prefix_length=3,
-    )
-
-    async def fake_get_max_digits(input_dataset):
-        assert input_dataset.key == 'pubmed'
-        return 8
-
-    calls: list[tuple[str, tuple]] = []
-
-    async def fake_run_query(sql, values):
-        calls.append((sql, tuple(values)))
-        if not sql.startswith('SELECT MAX('):
-            raise AssertionError(f'unexpected query: {sql}')
-        prefix = values[0]
-        if prefix == '10':
-            return [{'lastmod': '2026-01-01'}]
-        if prefix == '11':
-            return [{'lastmod': '2026-01-02'}]
-        return [{'lastmod': None}]
-
-    monkeypatch.setattr(sitemaps, '_get_max_digits', fake_get_max_digits)
-    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
-
-    children = await sitemaps.dataset_child_characters(dataset, '1')
-
-    assert children == [
-        sitemaps.SitemapChild(char='0', lastmod='2026-01-01'),
-        sitemaps.SitemapChild(char='1', lastmod='2026-01-02'),
+    assert values == [
+        sitemaps.SitemapBucket(value=2025, lastmod=None),
+        sitemaps.SitemapBucket(value=2024, lastmod=None),
     ]
-    assert calls
-    assert all(sql.startswith('SELECT MAX(') for sql, _ in calls)
+    assert len(calls) == 1
+    assert 'MIN(commons.data_arxiv.publish_date)' in calls[0][0]
+    assert 'MAX(commons.data_arxiv.publish_date)' in calls[0][0]
+
+
+@pytest.mark.anyio
+async def test_dataset_day_entries_allow_zero_day_range(monkeypatch):
+    calls = []
+
+    async def fake_run_query(sql, values):
+        calls.append((sql, values))
+        return [{'min_value': 20240000, 'max_value': 20241231}]
+
+    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
+
+    values = await sitemaps.dataset_day_entries(
+        sitemaps.DATASETS['pubmed'],
+        2024,
+        0,
+    )
+
+    assert values[0] == sitemaps.SitemapBucket(value=31, lastmod=None)
+    assert values[-1] == sitemaps.SitemapBucket(value=0, lastmod=None)
+    assert len(calls) == 1
+    assert calls[0][1] == [20240000, 20240099]
+
+
+@pytest.mark.anyio
+async def test_dataset_day_entries_allow_zero_day_range_for_arxiv(monkeypatch):
+    calls = []
+
+    async def fake_run_query(sql, values):
+        calls.append((sql, values))
+        return [{'min_value': 20241100, 'max_value': 20241127}]
+
+    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
+
+    values = await sitemaps.dataset_day_entries(
+        sitemaps.DATASETS['arxiv'],
+        2024,
+        11,
+    )
+
+    assert values[0] == sitemaps.SitemapBucket(value=27, lastmod=None)
+    assert values[-1] == sitemaps.SitemapBucket(value=0, lastmod=None)
+    assert len(calls) == 1
+    assert calls[0][1] == [20241100, 20241199]
+
+
+@pytest.mark.anyio
+async def test_dataset_day_page_count_uses_pubmed_exact_day_range(monkeypatch):
+    calls = []
+
+    async def fake_run_query(sql, values):
+        calls.append((sql, values))
+        return [{'doc_count': 60001}]
+
+    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
+
+    doc_count = await sitemaps.dataset_day_page_count(
+        sitemaps.DATASETS['pubmed'],
+        2025,
+        5,
+        16,
+    )
+
+    assert doc_count == 60001
+    assert len(calls) == 1
+    assert calls[0][1] == [20250516, 20250516]
+    assert sitemaps.page_count_to_total_pages(doc_count) == 61
+
+
+@pytest.mark.anyio
+async def test_dataset_page_values_orders_and_paginates(monkeypatch):
+    calls = []
+
+    async def fake_run_query(sql, values):
+        calls.append((sql, values))
+        return [
+            {'value': 'PMC1', 'lastmod': '2026-01-01'},
+            {'value': 'PMC2', 'lastmod': '2026-01-02'},
+        ]
+
+    monkeypatch.setattr(sitemaps, '_run_query', fake_run_query)
+
+    values = await sitemaps.dataset_page_values(
+        sitemaps.DATASETS['pubmed'],
+        2025,
+        5,
+        16,
+        2,
+    )
+
+    assert values == [
+        sitemaps.SitemapValue(value='PMC1', lastmod='2026-01-01'),
+        sitemaps.SitemapValue(value='PMC2', lastmod='2026-01-02'),
+    ]
+    assert len(calls) == 1
+    assert 'ORDER BY commons.data_pubmed.pmcid' in calls[0][0]
+    assert calls[0][1] == [
+        20250516,
+        20250516,
+        sitemaps.MAX_URLS_PER_SITEMAP,
+        sitemaps.MAX_URLS_PER_SITEMAP,
+    ]

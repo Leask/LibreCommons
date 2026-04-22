@@ -8,24 +8,15 @@ import mimetypes
 import asyncio
 import os
 import re
-import requests
-import sys
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, unquote_to_bytes, urlsplit
 from xml.etree import ElementTree as ET
 
-from dateutil.relativedelta import relativedelta
 from pydantic import BaseModel, ConfigDict
 
-from lib.bm25_backend import (
-    BM25_QUERY_FOLD_DIACRITICS,
-    BM25_QUERY_LOWERCASE,
-    BM25_QUERY_STEM_ENGLISH,
-    bm25_candidate_k,
-    build_keyword_query,
-)
+from lib.bm25_backend import normalize_keywords
 from lib.db import (
     SUB_QUERY_COUNT,
     execute_query,
@@ -42,7 +33,6 @@ from lib.gcs import build_arxiv_pdf_url as build_gcs_url
 from lib.arxiv_html2md import (
     ARXIV_HTML_TIMEOUT,
     _split_arxiv_version_suffix,
-    build_arxiv_html_url,
     download_arxiv_html,
     parse_arxiv_html_to_markdown,
 )
@@ -57,10 +47,14 @@ from lib.document import (
 from lib.oai import BaseOAIHarvester
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    MAX_DISTANCE,
+    get_rerank_input_limit,
+    hybrid_bm25_component_sql,
+    hybrid_linear_recency_score_sql,
+    hybrid_semantic_score_sql,
+    hybrid_vector_component_sql,
+    hybrid_weighted_fusion_sql,
     MAX_RERANK_INPUT_LEN,
     MAX_RESULTS,
-    MAX_SCORE,
     MAX_SUBQUERY_COUNT,
     RERANK_FACTOR,
     SCORING_YEAR_RANGE,
@@ -69,8 +63,6 @@ from lib.retrieval import (
     pack_resp_for_agent,
     pack_max_score,
     parse_identifier,
-    perform_bm25_search as _perform_bm25_search,
-    perform_embedding_search as _perform_embedding_search,
     query_cache_async,
     unaccent,
     upsert_cache_async,
@@ -94,6 +86,29 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 
 ARXIV_TABLE_NAME = table_name('data_arxiv')
 ARXIV_ORGANIZATION_TABLE_NAME = table_name('data_arxiv_organizations')
+ARXIV_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
+    'scored.vector_distance',
+    'scored.vector_sim',
+)
+ARXIV_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
+    'scored.bm25_norm'
+)
+ARXIV_VECTOR_ONLY_SIM_SQL = (
+    'GREATEST(\n'
+    '                0.0::double precision,\n'
+    '                1.0::double precision\n'
+    '                    - (\n'
+    '                        (\n'
+    '                            docs.vector_distance::double precision\n'
+    '                            * docs.vector_distance::double precision\n'
+    '                        ) / 2.0::double precision\n'
+    '                    )\n'
+    '            )'
+)
+ARXIV_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
+    'docs.vector_distance',
+    ARXIV_VECTOR_ONLY_SIM_SQL,
+)
 
 
 def normalize_arxiv_paper_id(paper_id: str) -> str:
@@ -194,27 +209,16 @@ def extract_raw_version(raw_node: ET.Element) -> int:
     return normalize_version(versions)
 
 
-def infer_publish_date(paper_id: str) -> Optional[int]:
-    try:
-        pid_parts = paper_id.split('/')
-        match len(pid_parts):
-            case 1:
-                core = pid_parts[0]
-                yy = int(core[:2])
-                mm = int(core[2:4])
-                yy += 2000 if yy >= 7 else 2100
-            case 2:
-                suffix = pid_parts[1]
-                yy = int(suffix[:2])
-                mm = int(suffix[2:4])
-                yy += 2000 if yy <= 7 else 1900
-            case _:
-                return None
-        if mm < 1 or mm > 12 or yy < 1900 or yy > 2100:
-            return None
-        return yy * 100 + mm
-    except Exception:  # pragma: no cover - defensive
+def encode_publish_date(value: Optional[date | datetime]) -> Optional[int]:
+    if value is None:
         return None
+    if isinstance(value, datetime):
+        current = value.date()
+    elif isinstance(value, date):
+        current = value
+    else:  # pragma: no cover - defensive
+        return None
+    return current.year * 10000 + current.month * 100 + current.day
 
 
 def record_to_dict(record: ArxivRecord) -> dict:
@@ -335,7 +339,7 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'license': record.license,
         'abstract': record.abstract,
     }
-    publish_date = infer_publish_date(paper_id)
+    publish_date = encode_publish_date(record.created)
     if publish_date is not None:
         payload['publish_date'] = publish_date
     return payload
@@ -824,24 +828,22 @@ ARXIV_VECTOR_COLUMN = "vector"
 ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
     'data_arxiv__title_abstract__field_aware_bm25_idx'
 )
-ARXIV_INTRODUCTION_BM25_INDEX_NAME = None
+ARXIV_HYBRID_BM25_FIELDS = ['title', 'abstract']
+ARXIV_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
+ARXIV_HYBRID_VECTOR_CANDIDATE_K = 300
+ARXIV_HYBRID_BM25_CANDIDATE_K = 300
+# arXiv benefits from a slightly stronger recency prior because new
+# preprints often supersede earlier drafts and discussions quickly.
+ARXIV_SEMANTIC_WEIGHT = 0.9
+ARXIV_RECENCY_WEIGHT = 0.1
+ARXIV_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
 
 # data features
 MAX_CITATION_COUNT = 50
 DEFAULT_DATE_RANGE_START = 0
-DEFAULT_DATE_RANGE_END = 999999
+DEFAULT_DATE_RANGE_END = 99999999
 MIN_DATE_RANGE = 0
-MAX_DATE_RANGE = 999999
-
-# default weights
-TITLE_BM25_WEIGHT = 0.2
-ABSTRACT_BM25_WEIGHT = 0.1
-INTRODUCTION_BM25_WEIGHT = 0.0
-ABSTRACT_VECTOR_WEIGHT = 0.2
-INTRODUCTION_VECTOR_WEIGHT = 0.2
-REFERENCE_WEIGHT = 0.1
-DATE_WEIGHT = 0.1
-
+MAX_DATE_RANGE = 99999999
 
 def template_filter(
     categories: Optional[list[str]] = None,
@@ -868,43 +870,39 @@ def template_filter(
     return ' AND '.join(str_sql), values
 
 
-def template_vector_search_arxiv(
-    table_name: str, e: any,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end
+def _build_hybrid_query_text(keywords: Sequence[str]) -> str:
+    return ' '.join(normalize_keywords(keywords))
+
+
+def _build_publish_date_sql(publish_date_expr: str) -> str:
+    padded = f"LPAD({publish_date_expr}::text, 8, '0')"
+    parsed = f"TO_DATE({padded}, 'YYYYMMDD')"
+    return f"""CASE
+        WHEN {publish_date_expr} IS NULL OR {publish_date_expr} <= 0
+            THEN NULL::date
+        WHEN TO_CHAR({parsed}, 'YYYYMMDD') = {padded}
+            THEN {parsed}
+        ELSE NULL::date
+    END"""
+
+
+def _build_recency_score_sql(publish_date_expr: str) -> str:
+    published_on_sql = _build_publish_date_sql(publish_date_expr)
+    return hybrid_linear_recency_score_sql(
+        published_on_sql,
+        window_days=ARXIV_RECENCY_WINDOW_DAYS,
     )
-    filter_sql = f"AND {filter_sql}" if filter_sql else ""
-    sql = f"""SELECT arxiv.id,
-        (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)
-        as vector_distance
-        FROM {table_name}
-        AS arxiv
-        WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
-        {filter_sql}
-        ORDER BY (
-            arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
-        ) ASC
-        OFFSET %s LIMIT %s"""
-    values = (e, *filter_values, e, 0, SUB_QUERY_COUNT)
-    return sql, values
 
 
-def template_bm25_search_arxiv_title_abstract(
-    table_name: str, b: any,
+def template_hybrid_search_arxiv(
+    table_name: str,
+    vector: Optional[str],
+    keywords: Sequence[str],
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE,
-    title_bm25_weight: float = TITLE_BM25_WEIGHT,
-    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
+    final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
     filter_sql, filter_values = template_filter(
         categories=categories,
@@ -912,96 +910,273 @@ def template_bm25_search_arxiv_title_abstract(
         date_range_start=date_range_start,
         date_range_end=date_range_end
     )
-    filter_sql = f"WHERE {filter_sql}" if filter_sql else ""
-    if not b:
-        # special case for empty topic with filter
-        sql = f"""SELECT arxiv.id, 0 as title_abstract_bm25_score
+    filter_sql = f'WHERE {filter_sql}' if filter_sql else ''
+    query_text = _build_hybrid_query_text(keywords)
+    has_vector = bool(vector)
+    has_bm25 = bool(query_text)
+    limit = max(int(final_k or 0), 1)
+    if has_vector and has_bm25:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::text AS bm25_query,
+                %s::text[] AS field_names,
+                %s::real[] AS field_weights,
+                %s::int4 AS vector_candidate_k,
+                %s::int4 AS bm25_candidate_k,
+                %s::int4 AS final_k
+        ),
+        vector_candidates AS (
+            SELECT
+                arxiv.id,
+                (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
+                    AS vector_distance
             FROM {table_name} AS arxiv
-            {filter_sql} ORDER BY arxiv.id DESC OFFSET %s LIMIT %s"""
-        values = (*filter_values, 0, SUB_QUERY_COUNT)
+            WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
+            ORDER BY arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
+            LIMIT (SELECT vector_candidate_k FROM params)
+        ),
+        bm25_candidates AS (
+            SELECT
+                arxiv.id,
+                h.score AS title_abstract_bm25_score
+            FROM params AS p
+            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
+                '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
+                p.bm25_query,
+                p.field_names,
+                p.field_weights,
+                p.bm25_candidate_k
+            ) AS h
+            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
+        ),
+        candidate_pool AS (
+            SELECT id FROM vector_candidates
+            UNION
+            SELECT id FROM bm25_candidates
+        ),
+        filtered_docs AS (
+            SELECT arxiv.id, arxiv.publish_date
+            FROM candidate_pool AS pool
+            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
+            {filter_sql}
+        ),
+        pool_max AS (
+            SELECT COALESCE(
+                MAX(b.title_abstract_bm25_score),
+                0.0::real
+            ) AS max_bm25_score
+            FROM filtered_docs AS docs
+            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
+        ),
+        scored AS (
+            SELECT
+                docs.id,
+                docs.publish_date,
+                v.vector_distance,
+                COALESCE(b.title_abstract_bm25_score, 0.0::real)
+                    AS title_abstract_bm25_score,
+                GREATEST(
+                    0.0::double precision,
+                    1.0::double precision
+                        - (
+                            (
+                                v.vector_distance::double precision
+                                * v.vector_distance::double precision
+                            ) / 2.0::double precision
+                        )
+                ) AS vector_sim,
+                CASE
+                    WHEN max_scores.max_bm25_score > 0.0::real
+                        THEN COALESCE(
+                            b.title_abstract_bm25_score,
+                            0.0::real
+                        ) / max_scores.max_bm25_score
+                    ELSE 0.0::real
+                END AS bm25_norm
+            FROM filtered_docs AS docs
+            LEFT JOIN vector_candidates AS v ON v.id = docs.id
+            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
+            CROSS JOIN pool_max AS max_scores
+        )
+        SELECT
+            scored.id,
+            scored.vector_distance,
+            scored.title_abstract_bm25_score,
+            scored.vector_sim,
+            scored.bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
+                        ARXIV_HYBRID_BM25_COMPONENT_SQL,
+                    ),
+                    _build_recency_score_sql('scored.publish_date'),
+                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+                    recency_weight=ARXIV_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM scored
+        ORDER BY fusion_score DESC, scored.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            query_text,
+            ARXIV_HYBRID_BM25_FIELDS,
+            ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
+            ARXIV_HYBRID_VECTOR_CANDIDATE_K,
+            ARXIV_HYBRID_BM25_CANDIDATE_K,
+            limit,
+            vector,
+            vector,
+            *filter_values,
+        )
         return sql, values
-    query_text = build_keyword_query(b, base_weight=1.0)
-    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    sql = f"""WITH bm25_hits AS (
-        SELECT h.ctid,
-            h.score * %s AS title_abstract_bm25_score
-        FROM psql_bm25s_query_hits(
-            '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    )
-        SELECT arxiv.id,
-        bm25_hits.title_abstract_bm25_score
-        FROM bm25_hits
-        JOIN {table_name} AS arxiv ON arxiv.ctid = bm25_hits.ctid
+    if has_bm25:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::text AS bm25_query,
+                %s::text[] AS field_names,
+                %s::real[] AS field_weights,
+                %s::int4 AS bm25_candidate_k,
+                %s::int4 AS final_k
+        ),
+        bm25_candidates AS (
+            SELECT
+                arxiv.id,
+                h.score AS title_abstract_bm25_score
+            FROM params AS p
+            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
+                '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
+                p.bm25_query,
+                p.field_names,
+                p.field_weights,
+                p.bm25_candidate_k
+            ) AS h
+            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
+        ),
+        filtered_docs AS (
+            SELECT
+                arxiv.id,
+                arxiv.publish_date,
+                candidates.title_abstract_bm25_score
+            FROM bm25_candidates AS candidates
+            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
+            {filter_sql}
+        ),
+        pool_max AS (
+            SELECT COALESCE(
+                MAX(title_abstract_bm25_score),
+                0.0::real
+            ) AS max_bm25_score
+            FROM filtered_docs
+        )
+        SELECT
+            docs.id,
+            NULL::real AS vector_distance,
+            docs.title_abstract_bm25_score,
+            0.0::double precision AS vector_sim,
+            CASE
+                WHEN max_scores.max_bm25_score > 0.0::real
+                    THEN docs.title_abstract_bm25_score
+                        / max_scores.max_bm25_score
+                ELSE 0.0::real
+            END AS bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        '0.0::double precision',
+                        'CASE\n'
+                        '                    WHEN max_scores.max_bm25_score > 0.0::real\n'
+                        '                        THEN docs.title_abstract_bm25_score\n'
+                        '                            / max_scores.max_bm25_score\n'
+                        '                    ELSE 0.0::real\n'
+                        '                END',
+                    ),
+                    _build_recency_score_sql('docs.publish_date'),
+                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+                    recency_weight=ARXIV_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM filtered_docs AS docs
+        CROSS JOIN pool_max AS max_scores
+        ORDER BY fusion_score DESC, docs.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            query_text,
+            ARXIV_HYBRID_BM25_FIELDS,
+            ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
+            ARXIV_HYBRID_BM25_CANDIDATE_K,
+            limit,
+            *filter_values,
+        )
+        return sql, values
+    if has_vector:
+        sql = f"""WITH params AS (
+            SELECT
+                %s::int4 AS vector_candidate_k,
+                %s::int4 AS final_k
+        ),
+        vector_candidates AS (
+            SELECT
+                arxiv.id,
+                (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
+                    AS vector_distance
+            FROM {table_name} AS arxiv
+            WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
+            ORDER BY arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
+            LIMIT (SELECT vector_candidate_k FROM params)
+        ),
+        filtered_docs AS (
+            SELECT
+                arxiv.id,
+                arxiv.publish_date,
+                candidates.vector_distance
+            FROM vector_candidates AS candidates
+            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
+            {filter_sql}
+        )
+        SELECT
+            docs.id,
+            docs.vector_distance,
+            0.0::real AS title_abstract_bm25_score,
+            {ARXIV_VECTOR_ONLY_SIM_SQL} AS vector_sim,
+            0.0::real AS bm25_norm,
+            (
+                {hybrid_weighted_fusion_sql(
+                    hybrid_semantic_score_sql(
+                        ARXIV_VECTOR_ONLY_COMPONENT_SQL,
+                        '0.0::double precision',
+                    ),
+                    _build_recency_score_sql('docs.publish_date'),
+                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+                    recency_weight=ARXIV_RECENCY_WEIGHT,
+                )}
+            ) AS fusion_score
+        FROM filtered_docs AS docs
+        ORDER BY fusion_score DESC, docs.id
+        LIMIT (SELECT final_k FROM params)"""
+        values = (
+            ARXIV_HYBRID_VECTOR_CANDIDATE_K,
+            limit,
+            vector,
+            vector,
+            *filter_values,
+        )
+        return sql, values
+    sql = f"""SELECT
+        arxiv.id,
+        NULL::real AS vector_distance,
+        0.0::real AS title_abstract_bm25_score,
+        0.0::double precision AS vector_sim,
+        0.0::real AS bm25_norm,
+        0.0::double precision AS fusion_score
+        FROM {table_name} AS arxiv
         {filter_sql}
-        ORDER BY title_abstract_bm25_score DESC, arxiv.id
-        OFFSET %s LIMIT %s"""
-    values = (
-        title_bm25_weight + abstract_bm25_weight + 1,
-        query_text,
-        candidate_k,
-        *filter_values,
-        0,
-        SUB_QUERY_COUNT,
-    )
+        ORDER BY arxiv.publish_date DESC NULLS LAST,
+            arxiv.citation_count DESC NULLS LAST,
+            arxiv.id DESC
+        LIMIT %s"""
+    values = (*filter_values, limit)
     return sql, values
-
-
-def template_bm25_search_arxiv_introduction(
-    table_name: str, b: any,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
-    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
-) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end
-    )
-    filter_sql = f"WHERE {filter_sql}" if filter_sql else ""
-    query_text = build_keyword_query(
-        b,
-        base_weight=introduction_bm25_weight + 1,
-    )
-    candidate_k = bm25_candidate_k(SUB_QUERY_COUNT)
-    sql = f"""WITH bm25_hits AS (
-        SELECT h.ctid, h.score
-        FROM psql_bm25s_query_hits(
-            '{ARXIV_INTRODUCTION_BM25_INDEX_NAME}'::regclass,
-            %s,
-            %s,
-            NULL,
-            {str(BM25_QUERY_LOWERCASE).upper()},
-            NULL,
-            {str(BM25_QUERY_STEM_ENGLISH).upper()},
-            {str(BM25_QUERY_FOLD_DIACRITICS).upper()}
-        ) AS h
-    )
-        SELECT arxiv.id,
-        bm25_hits.score AS introduction_bm25_score
-        FROM bm25_hits
-        JOIN {table_name} AS arxiv ON arxiv.ctid = bm25_hits.ctid
-        {filter_sql}
-        ORDER BY introduction_bm25_score DESC, arxiv.id
-        OFFSET %s LIMIT %s"""
-    values = (query_text, candidate_k, *filter_values, 0, SUB_QUERY_COUNT)
-    return sql, values
-
-
-def template_get_sorting_meta(ids: list) -> tuple:
-    sql = f"""SELECT id, citation_count, publish_date
-        FROM {ARXIV_TABLE_NAME} WHERE id = ANY(%s::citext[])"""
-    return sql, ([str(id) for id in ids],)
 
 
 def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
@@ -1057,7 +1232,7 @@ async def get_organization_names_by_keys(
 
 
 async def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
-    """Return the latest publication month available in arxiv as a YYYY-MM string."""
+    """Return the latest publication date available in arxiv as YYYY-MM-DD."""
     sql = f"SELECT MAX(publish_date) AS cutoff FROM {ARXIV_TABLE_NAME}"
     result = await execute_query(sql, ())
     cutoff_value = result[0]['cutoff'] if result else None
@@ -1068,11 +1243,18 @@ async def get_arxiv_knowledge_cutoff_date() -> Optional[str]:
     except (TypeError, ValueError) as exc:
         raise ValueError(
             f"Invalid publish_date value: {cutoff_value}") from exc
-    year, month = divmod(cutoff_int, 100)
-    if not 1 <= month <= 12:
+    digits = f'{cutoff_int:08d}'
+    year = int(digits[:4])
+    month = int(digits[4:6])
+    day = int(digits[6:8])
+    if month < 0 or month > 12:
         raise ValueError(
             f"Invalid month extracted from publish_date: {cutoff_int}")
-    return f"{year:04d}-{month:02d}"
+    if day < 0 or day > 31:
+        raise ValueError(
+            f'Invalid day extracted from publish_date: {cutoff_int}'
+        )
+    return f'{year:04d}-{month:02d}-{day:02d}'
 
 
 def assert_categories(categories: Optional[list[str]] = None) -> list[str]:
@@ -1095,63 +1277,17 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     return list(res.keys())
 
 
-def get_pub_date_score(publish_date):
-    publish_date = publish_date or 0
-    today = date.today()
-    start_date = today - relativedelta(years=SCORING_YEAR_RANGE)
-    min_pub_date = start_date.year * 100 + start_date.month
-    max_pub_date = today.year * 100 + today.month
-    return max(0, min(1,
-                      (publish_date - min_pub_date) /
-                      (max_pub_date - min_pub_date)
-                      ))
-
-
-def fusion_sort_key(
-    result, title_bm25_weight=TITLE_BM25_WEIGHT,
-    abstract_bm25_weight=ABSTRACT_BM25_WEIGHT,
-    introduction_bm25_weight=INTRODUCTION_BM25_WEIGHT,
-    abstract_vector_weight=ABSTRACT_VECTOR_WEIGHT,
-    introduction_vector_weight=INTRODUCTION_VECTOR_WEIGHT,
-    reference_weight=REFERENCE_WEIGHT,
-    date_weight=DATE_WEIGHT,
-    vector_weight: Optional[float] = None,
-):
-    title_abstract_bm25_score = result['title_abstract_bm25_score'] if result.get(
-        'title_abstract_bm25_score') is not None else 0
-    introduction_bm25_score = result['introduction_bm25_score'] if result.get(
-        'introduction_bm25_score') is not None else 0
-    vector_distance = result.get('vector_distance')
-    if vector_distance is None:
-        vector_distance = min(
-            result['abstract_vector_distance'] if result.get(
-                'abstract_vector_distance') is not None else MAX_DISTANCE,
-            result['introduction_vector_distance'] if result.get(
-                'introduction_vector_distance') is not None else MAX_DISTANCE,
-        )
-    normalized_title_abstract_bm25_score = title_abstract_bm25_score / MAX_SCORE
-    normalized_introduction_bm25_score = introduction_bm25_score / MAX_SCORE
-    normalized_vector_distance = 1 - (vector_distance / MAX_DISTANCE)
-    if vector_weight is None:
-        vector_weight = abstract_vector_weight + introduction_vector_weight
-    fusion_score = (title_bm25_weight + abstract_bm25_weight) * normalized_title_abstract_bm25_score \
-        + introduction_bm25_weight * normalized_introduction_bm25_score \
-        + vector_weight * normalized_vector_distance \
-        + reference_weight * result['citation_score'] \
-        + date_weight * result['date_score']
-    return fusion_score
-
-
 def format_arxiv_pub_date(publish_date: Optional[int]) -> str:
     if not publish_date:
-        return "0000-00-00"
+        return '0000-00-00'
     try:
-        digits = f"{int(publish_date):06d}"
+        digits = f'{int(publish_date):08d}'
         year = digits[:4]
         month = digits[4:6]
-        return f"{year}-{month}-00"
+        day = digits[6:8]
+        return f'{year}-{month}-{day}'
     except Exception:
-        return "0000-00-00"
+        return '0000-00-00'
 
 
 def _parse_version_number(version: object) -> Optional[int]:
@@ -1313,7 +1449,9 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
         if published:
             try:
                 dt = datetime.fromisoformat(published.replace('Z', '+00:00'))
-                publish_date = dt.year * 100 + dt.month
+                publish_date = (
+                    dt.year * 10000 + dt.month * 100 + dt.day
+                )
             except Exception as e:
                 print(f"Error parsing date {published}: {e}")
 
@@ -1431,13 +1569,6 @@ async def get_arxiv_paper_info_by_id(
 class QueryConfigurationArxiv(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    title_bm25_weight: float = TITLE_BM25_WEIGHT
-    abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT
-    abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT
-    introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT
-    introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT
-    reference_weight: float = REFERENCE_WEIGHT
-    date_weight: float = DATE_WEIGHT
     categories: Optional[list[str]] = None
     organizations: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
@@ -1448,13 +1579,6 @@ class QueryConfigurationArxiv(BaseModel):
             "example": {
                 "refine_query": True,
                 "rerank": True,
-                "title_bm25_weight": TITLE_BM25_WEIGHT,
-                "abstract_bm25_weight": ABSTRACT_BM25_WEIGHT,
-                "abstract_vector_weight": ABSTRACT_VECTOR_WEIGHT,
-                "introduction_bm25_weight": INTRODUCTION_BM25_WEIGHT,
-                "introduction_vector_weight": INTRODUCTION_VECTOR_WEIGHT,
-                "reference_weight": REFERENCE_WEIGHT,
-                "date_weight": DATE_WEIGHT,
                 "categories": ["cs.AI", "cs.LG"],
                 "organizations": ["NVIDIA", "Google"],
                 "date_range_start": 198905,
@@ -1471,252 +1595,156 @@ def fix_date_range(date_range) -> int:
     return int(date_range)
 
 
-async def query_arxiv(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationArxiv(), agent_request=False, debug=False):
-    print("QUERY ARXIV: Input ================================================")
+async def query_arxiv(
+    topic,
+    max_results=DEFAULT_RESULTS,
+    config=QueryConfigurationArxiv(),
+    agent_request=False,
+    debug=False,
+):
+    print('QUERY ARXIV: Input ================================================')
     print(topic, max_results, config)
 
     max_results = min(max_results, MAX_RESULTS)
-    # If config is a dict, create a new QueryConfigurationArxiv object with dict values overriding defaults
-    # Tips: if config is a dict, this may be a agent request
     if agent_request:
         print('🤖  Call from agent request.')
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
-    # fix date range
     if config.date_range_start:
         config.date_range_start = fix_date_range(config.date_range_start)
     if config.date_range_end:
         config.date_range_end = fix_date_range(config.date_range_end)
-    # Check query cache
     query_cache_key = {
-        "dataset": "arxiv",
-        "query": topic,
-        "config": config.model_dump(),
+        'dataset': 'arxiv',
+        'query': topic,
+        'config': config.model_dump(),
     }
-    # avoid refresh value in query cache key
     del query_cache_key['config']['refresh']
     if config.refresh:
-        print(f"🔍 Skipping query cache: {query_cache_key}")
+        print(f'🔍 Skipping query cache: {query_cache_key}')
     else:
         cached_result = await query_cache_async(query_cache_key, pack_arxiv_meta)
         if cached_result:
             return cached_result
 
-    m_res_final = []  # Initialize final results lists
-    raw_res_final = []  # Intermediate data storage for search results
-
     tp_resp = None
-    # If the topic is already parsed.
     if isinstance(topic, dict) and ('sentences' in topic or 'keywords' in topic):
         tp_resp = {
-            "sentences": topic['sentences'] if 'sentences' in topic else [],
-            "keywords": topic['keywords'] if 'keywords' in topic else []
+            'sentences': topic['sentences'] if 'sentences' in topic else [],
+            'keywords': topic['keywords'] if 'keywords' in topic else [],
         }
-    # if topic is a wrong format
     if not isinstance(topic, str):
         topic = json.dumps(topic).replace('"', ' ').replace(
             '{', ' ').replace('}', ' ').strip()
-    # If the topic still needs query parsing/refinement.
     if not tp_resp:
-        tp_resp = {"sentences": [topic], "keywords": [topic]}
+        tp_resp = {'sentences': [topic], 'keywords': [topic]}
         if config.refine_query:
-            print("> Refining query...")
+            print('> Refining query...')
             try:
                 refined_resp = await refine_query(topic)
-                assert isinstance(
-                    refined_resp, dict) and 'sentences' in refined_resp and 'keywords' in refined_resp
+                assert isinstance(refined_resp, dict)
+                assert 'sentences' in refined_resp and 'keywords' in refined_resp
                 tp_resp = refined_resp
-            except Exception as e:
-                print(f"Error refining query: {e}")
-                print("Failed to refine query, using original topic.")
+            except Exception as exc:
+                print(f'Error refining query: {exc}')
+                print('Failed to refine query, using original topic.')
 
-    tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
-    tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
+    tp_resp['sentences'] = tp_resp['sentences'][:MAX_SUBQUERY_COUNT]
+    tp_resp['keywords'] = tp_resp['keywords'][:MAX_SUBQUERY_COUNT]
     print('Parsed query: ', tp_resp)
-    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]), query=True)) \
-        if tp_resp["sentences"] else None
-    tasks_to_run = []
-    vector_weight = (
-        config.abstract_vector_weight + config.introduction_vector_weight
+    tp_resp['vector'] = (
+        await text_encode(', '.join(tp_resp['sentences']), query=True)
+        if tp_resp['sentences'] else None
     )
-    search_filter_args = {
-        "categories": config.categories,
-        "organizations": config.organizations,
-        "date_range_start": config.date_range_start,
-        "date_range_end": config.date_range_end
-    }
-
-    if (config.title_bm25_weight > 0 or config.abstract_bm25_weight > 0) \
-            and tp_resp['keywords'] or \
-            (not tp_resp['keywords'] and not tp_resp['sentences']):
-        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp['keywords'] or [''],  # fixed topic for empty topic query
-            template_bm25_search_arxiv_title_abstract,
-            ARXIV_TABLE_NAME, ext_args={
-                **search_filter_args,
-                "title_bm25_weight": config.title_bm25_weight,
-                "abstract_bm25_weight": config.abstract_bm25_weight,
-            }
-        )))
-    if (config.introduction_bm25_weight > 0
-            and ARXIV_INTRODUCTION_BM25_INDEX_NAME
-            and tp_resp['keywords']):
-        tasks_to_run.append(asyncio.create_task(_perform_bm25_search(
-            tp_resp['keywords'], template_bm25_search_arxiv_introduction,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
-        )))
-    if vector_weight > 0 and tp_resp["vector"]:
-        tasks_to_run.append(asyncio.create_task(_perform_embedding_search(
-            tp_resp["vector"], template_vector_search_arxiv,
-            ARXIV_TABLE_NAME, ext_args=search_filter_args
-        )))
-
-    if tasks_to_run:
-        all_task_results = await asyncio.gather(*tasks_to_run)
-        for rs in all_task_results:
-            raw_res_final.extend(rs)
-
-    # Merge RAW results
-    print("> Merge RAW results...")
-    merged_text_results = {}
-    for row in raw_res_final:
-        id = row['id']
-        row = {
-            'title_abstract_bm25_score': 0,
-            'introduction_bm25_score': 0,
-            'abstract_vector_distance': MAX_DISTANCE,
-            'introduction_vector_distance': MAX_DISTANCE,
-            'vector_distance': MAX_DISTANCE,
-            **row,
-        }
-        if row.get('vector_distance') is not None:
-            row['abstract_vector_distance'] = row['vector_distance']
-            row['introduction_vector_distance'] = row['vector_distance']
-        if id not in merged_text_results:
-            merged_text_results[id] = row
-        else:
-            merged_text_results[id] = {
-                **row,
-                'title_abstract_bm25_score': min(MAX_SCORE, max(
-                    merged_text_results[id]['title_abstract_bm25_score'],
-                    row['title_abstract_bm25_score']
-                )),
-                'introduction_bm25_score': min(MAX_SCORE, max(
-                    merged_text_results[id]['introduction_bm25_score'],
-                    row['introduction_bm25_score']
-                )),
-                'abstract_vector_distance': min(
-                    merged_text_results[id]['abstract_vector_distance'],
-                    row['abstract_vector_distance']
-                ),
-                'introduction_vector_distance': min(
-                    merged_text_results[id]['introduction_vector_distance'],
-                    row['introduction_vector_distance']
-                ),
-                'vector_distance': min(
-                    merged_text_results[id]['vector_distance'],
-                    row['vector_distance']
-                ),
-            }
-
-    if merged_text_results.values():
-        print("> Get sorting meta...")
-        sql, values = template_get_sorting_meta(
-            [row['id'] for row in merged_text_results.values()]
-        )
-        filtered_res = await execute_query(sql, values)
-        filtered_map = {row['id']: row for row in filtered_res}
-        new_merged_text_results = {}
-        for key in merged_text_results:
-            if key in filtered_map:
-                new_merged_text_results[key] = {
-                    **merged_text_results[key], **filtered_map[key]}
-        merged_text_results = new_merged_text_results
-
-    m_res_intermediate = merged_text_results.values()
+    rerank_input_limit = get_rerank_input_limit(max_results)
+    sql, values = template_hybrid_search_arxiv(
+        ARXIV_TABLE_NAME,
+        tp_resp['vector'],
+        tp_resp['keywords'] or [],
+        categories=config.categories,
+        organizations=config.organizations,
+        date_range_start=config.date_range_start,
+        date_range_end=config.date_range_end,
+        final_k=rerank_input_limit,
+    )
+    if debug:
+        print('[DEBUG] Hybrid SQL:')
+        print(sql)
+        print('[DEBUG] Hybrid SQL values:')
+        print(values)
+    m_res_intermediate = await execute_query(sql, values, access_mode='read')
     if m_res_intermediate:
-        print("> Fuse Score...")
-        for row in m_res_intermediate:
-            row['citation_score'] = min(
-                1, (row['citation_count'] or 0) / MAX_CITATION_COUNT)
-            row['date_score'] = get_pub_date_score(row['publish_date'])
-            row['fusion_score'] = fusion_sort_key(
-                row, title_bm25_weight=config.title_bm25_weight,
-                abstract_bm25_weight=config.abstract_bm25_weight,
-                introduction_bm25_weight=config.introduction_bm25_weight,
-                abstract_vector_weight=config.abstract_vector_weight,
-                introduction_vector_weight=config.introduction_vector_weight,
-                vector_weight=vector_weight,
-                reference_weight=config.reference_weight,
-                date_weight=config.date_weight
-            )
-        # Pre-sort by fusion score
-        m_res_intermediate = sorted(
-            m_res_intermediate, key=lambda x: x['fusion_score'], reverse=True
+        print('> Enrich results...')
+        papers_res = await get_arxiv_paper_info_by_id(
+            [row['id'] for row in m_res_intermediate],
+            raw=True,
         )
-        m_res_intermediate = m_res_intermediate[:min(
-            MAX_RERANK_INPUT_LEN, int(max_results * RERANK_FACTOR))]
-        print("> Enrich results...")
-        papers_res = await get_arxiv_paper_info_by_id([
-            row['id'] for row in m_res_intermediate
-        ], raw=True)
         papers_map = {row['id']: row for row in papers_res}
+        enriched_rows = []
         for row in m_res_intermediate:
-            row.update(papers_map[row['id']])
+            paper = papers_map.get(row['id'])
+            if not paper:
+                continue
+            enriched_rows.append({**paper, **row})
+        m_res_intermediate = enriched_rows
 
-    # Rerank
     rerank_success = False
     if config.rerank and len(m_res_intermediate) > 1:
-        print("> Reranking...")
-        print("> Input size: ", len(m_res_intermediate))
+        print('> Reranking...')
+        print('> Input size: ', len(m_res_intermediate))
         try:
             scores = await rerank(topic, ['\n'.join([
                 f"Title: {row['title']}",
                 f"Abstract: {row['abstract'][:1024]}",
-                f"Introduction: {row['introduction'][:1024]}"
+                f"Introduction: {row['introduction'][:1024]}",
             ]) for row in m_res_intermediate])
-            for i in range(len(m_res_intermediate)):
-                m_res_intermediate[i]['rank_score'] = scores[i]
+            for idx, score in enumerate(scores):
+                m_res_intermediate[idx]['rank_score'] = score
             rerank_success = True
-        except Exception as e:
-            print(f"Error: {e}")
+        except Exception as exc:
+            print(f'Error: {exc}')
     if not rerank_success:
-        for i in range(len(m_res_intermediate)):
-            m_res_intermediate[i]['rank_score'] = m_res_intermediate[i]['fusion_score']
-    m_res_final = sorted(m_res_intermediate,
-                         key=lambda x: x['rank_score'], reverse=True)
-    m_res_final = m_res_final[:max_results]
+        for row in m_res_intermediate:
+            row['rank_score'] = row['fusion_score']
+    m_res_final = sorted(
+        m_res_intermediate,
+        key=lambda row: row['rank_score'],
+        reverse=True,
+    )[:max_results]
 
     if m_res_final:
-        print("Final Results:")
-        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'CIT':<8}   {'Date':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}")
-        print("-" * 200)
+        print('Final Results:')
+        print(
+            f"{'ID':<14}   {'Vector':<8}   {'BM25':<8}   {'Fusion':<8}   "
+            f"{'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}"
+        )
+        print('-' * 180)
         for row in m_res_final:
-            distance = pack_max_score((
-                row['vector_distance'],
-            ))
-            bm25_score = pack_max_score((
-                row['title_abstract_bm25_score'],
-                row['introduction_bm25_score']
-            ))
-            citation_score = pack_max_score((row['citation_score'],))
-            date_score = pack_max_score((row['date_score'],))
-            fusion_score = pack_max_score((row['fusion_score'],))
-            rank_score = pack_max_score((row['rank_score'],))
-            title = f"{row['title'][:27]}..." if len(
-                row['title']) >= 30 else row['title']
+            distance = pack_max_score((row.get('vector_distance'),))
+            bm25_score = pack_max_score((row.get('title_abstract_bm25_score'),))
+            fusion_score = pack_max_score((row.get('fusion_score'),))
+            rank_score = pack_max_score((row.get('rank_score'),))
+            title = (
+                f"{row['title'][:27]}..."
+                if len(row['title']) >= 30 else row['title']
+            )
             url_pdf = build_arxiv_pdf_url(row['id'])
             url = f"{url_pdf[:37]}..." if len(url_pdf) >= 40 else url_pdf
             text = '\n'.join(
-                [row['abstract'], row['introduction']]).replace('\n', ' ')
+                [row['abstract'], row['introduction']]
+            ).replace('\n', ' ')
             start = max(0, (len(text) - 47) // 2)
-            text_display = f"...{text[start:start + 47 - 6]}..." if len(
-                text) > 47 else text
+            text_display = (
+                f"...{text[start:start + 41]}..."
+                if len(text) > 47 else text
+            )
             print(
-                f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {citation_score:<8}   {date_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<30}   {url:<40}   {text_display:<50}")
-        # Update query cache
+                f"{row['id']:<14}   {distance:<8}   {bm25_score:<8}   "
+                f"{fusion_score:<8}   {rank_score:<8}   {title:<30}   "
+                f"{url:<40}   {text_display:<50}"
+            )
         await upsert_cache_async(query_cache_key, m_res_final, debug=debug)
-    else:  # No text results from fusion
+    else:
         m_res_final = []
     return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
 
@@ -2108,266 +2136,27 @@ async def get_arxiv_markdown_content(
 
 
 async def query_arxiv_tool(
-        topic_descriptions: Optional[list[str]] = None,
-        topic_keywords: Optional[list[str]] = None,
-        max_results: int = MAX_RESULTS,
-        title_bm25_weight: float = TITLE_BM25_WEIGHT,
-        abstract_bm25_weight: float = ABSTRACT_BM25_WEIGHT,
-        introduction_bm25_weight: float = INTRODUCTION_BM25_WEIGHT,
-        abstract_vector_weight: float = ABSTRACT_VECTOR_WEIGHT,
-        introduction_vector_weight: float = INTRODUCTION_VECTOR_WEIGHT,
-        reference_weight: float = REFERENCE_WEIGHT,
-        date_weight: float = DATE_WEIGHT,
-        categories: Optional[list[str]] = None,
-        organizations: Optional[list[str]] = None,
-        date_range_start: int = MIN_DATE_RANGE,
-        date_range_end: int = MAX_DATE_RANGE):
+    topic_descriptions: Optional[list[str]] = None,
+    topic_keywords: Optional[list[str]] = None,
+    max_results: int = MAX_RESULTS,
+    categories: Optional[list[str]] = None,
+    organizations: Optional[list[str]] = None,
+    date_range_start: int = MIN_DATE_RANGE,
+    date_range_end: int = MAX_DATE_RANGE,
+):
     """
-Query arXiv papers by related `topic_descriptions` and `topic_keywords` or just filter by other conditions.
+Query arXiv papers with the unified SQL hybrid ranker.
 
-This function will use embedding vector to match the `topic_descriptions`.
-This function will use BM25 to match the `topic_keywords`.
+Use `topic_descriptions` for semantic recall and `topic_keywords` for
+lexical precision. The service applies its own internal hybrid scoring;
+query-time weight tuning is not exposed.
 
-Generate a list of short `topic_descriptions` and `topic_keywords` based on user queries. These short descriptions help describe and expand the user's question and will be used as sources for embedding to assist AI models in retrieving relevant documents from the knowledge base via semantic vector RAG. The keyword list will be used for BM25 searches to find related documents in the BM25 index of the knowledge base. Only need to provide relevant outputs based on your understanding, without reviewing the topic itself, and maximize your efforts to help users with information extraction. You might need to think divergently and provide some potential keywords and phrases to enrich the content needed to answer this question as thoroughly as possible. Short descriptions and keywords are ranked by thematic relevance, with more relevant or important ones listed first. Return the most important 3 description items and 3 keywords in English. For searching specific concept topics or exclusive professional terms, keywords with a higher bm25_weight are more effective. However, for knowledge points requiring descriptive statements or semantic explanations, descriptions with a higher vector weight are more useful. You should choose, adjust, and mix search parameters based on the specific situation. When users do not have a specific search topic but possess other search conditions such as dates, categories, or organizations etc., you can set both lists to empty arrays. This allows filtering papers based only on these alternative conditions.
-
-Some of the arXiv categories can be used, be sure to use the `categorie id` (like `cs.AI`) in the `categories` field, NOT the `categorie name` (like `Artificial Intelligence`):
-
-{
-    "Computer Science": {
-        "cs.AI": "Artificial Intelligence",
-        "cs.AR": "Hardware Architecture",
-        "cs.CC": "Computational Complexity",
-        "cs.CE": "Computational Engineering, Finance, and Science",
-        "cs.CG": "Computational Geometry",
-        "cs.CL": "Computation and Language",
-        "cs.CR": "Cryptography and Security",
-        "cs.CV": "Computer Vision and Pattern Recognition",
-        "cs.CY": "Computers and Society",
-        "cs.DB": "Databases",
-        "cs.DC": "Distributed, Parallel, and Cluster Computing",
-        "cs.DL": "Digital Libraries",
-        "cs.DM": "Discrete Mathematics",
-        "cs.DS": "Data Structures and Algorithms",
-        "cs.ET": "Emerging Technologies",
-        "cs.FL": "Formal Languages and Automata Theory",
-        "cs.GL": "General Literature",
-        "cs.GR": "Graphics",
-        "cs.GT": "Computer Science and Game Theory",
-        "cs.HC": "Human-Computer Interaction",
-        "cs.IR": "Information Retrieval",
-        "cs.IT": "Information Theory",
-        "cs.LG": "Machine Learning",
-        "cs.LO": "Logic in Computer Science",
-        "cs.MA": "Multiagent Systems",
-        "cs.MM": "Multimedia",
-        "cs.MS": "Mathematical Software",
-        "cs.NA": "Numerical Analysis (alias of math.NA)",
-        "cs.NE": "Neural and Evolutionary Computing",
-        "cs.NI": "Networking and Internet Architecture",
-        "cs.OH": "Other Computer Science",
-        "cs.OS": "Operating Systems",
-        "cs.PF": "Performance",
-        "cs.PL": "Programming Languages",
-        "cs.RO": "Robotics",
-        "cs.SC": "Symbolic Computation",
-        "cs.SD": "Sound",
-        "cs.SE": "Software Engineering",
-        "cs.SI": "Social and Information Networks",
-        "cs.SY": "Systems and Control (alias of eess.SY)"
-    },
-    "Economics": {
-        "econ.EM": "Econometrics",
-        "econ.GN": "General Economics",
-        "econ.TH": "Theoretical Economics"
-    },
-    "Electrical Engineering and Systems Science": {
-        "eess.AS": "Audio and Speech Processing",
-        "eess.IV": "Image and Video Processing",
-        "eess.SP": "Signal Processing",
-        "eess.SY": "Systems and Control"
-    },
-    "Mathematics": {
-        "math.AC": "Commutative Algebra",
-        "math.AG": "Algebraic Geometry",
-        "math.AP": "Analysis of PDEs",
-        "math.AT": "Algebraic Topology",
-        "math.CA": "Classical Analysis and ODEs",
-        "math.CO": "Combinatorics",
-        "math.CT": "Category Theory",
-        "math.CV": "Complex Variables",
-        "math.DG": "Differential Geometry",
-        "math.DS": "Dynamical Systems",
-        "math.FA": "Functional Analysis",
-        "math.GM": "General Mathematics",
-        "math.GN": "General Topology",
-        "math.GR": "Group Theory",
-        "math.GT": "Geometric Topology",
-        "math.HO": "History and Overview",
-        "math.IT": "Information Theory (alias of cs.IT)",
-        "math.KT": "K-Theory and Homology",
-        "math.LO": "Logic",
-        "math.MG": "Metric Geometry",
-        "math.MP": "Mathematical Physics (alias of math-ph)",
-        "math.NA": "Numerical Analysis",
-        "math.NT": "Number Theory",
-        "math.OA": "Operator Algebras",
-        "math.OC": "Optimization and Control",
-        "math.PR": "Probability",
-        "math.QA": "Quantum Algebra",
-        "math.RA": "Rings and Algebras",
-        "math.RT": "Representation Theory",
-        "math.SG": "Symplectic Geometry",
-        "math.SP": "Spectral Theory",
-        "math.ST": "Statistics Theory"
-    },
-    "Physics - Astrophysics": {
-        "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
-        "astro-ph.EP": "Earth and Planetary Astrophysics",
-        "astro-ph.GA": "Astrophysics of Galaxies",
-        "astro-ph.HE": "High Energy Astrophysical Phenomena",
-        "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
-        "astro-ph.SR": "Solar and Stellar Astrophysics"
-    },
-    "Physics - Condensed Matter": {
-        "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
-        "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
-        "cond-mat.mtrl-sci": "Materials Science",
-        "cond-mat.other": "Other Condensed Matter",
-        "cond-mat.quant-gas": "Quantum Gases",
-        "cond-mat.soft": "Soft Condensed Matter",
-        "cond-mat.stat-mech": "Statistical Mechanics",
-        "cond-mat.str-el": "Strongly Correlated Electrons",
-        "cond-mat.supr-con": "Superconductivity"
-    },
-    "Physics - Other": {
-        "gr-qc": "General Relativity and Quantum Cosmology",
-        "hep-ex": "High Energy Physics - Experiment",
-        "hep-lat": "High Energy Physics - Lattice",
-        "hep-ph": "High Energy Physics - Phenomenology",
-        "hep-th": "High Energy Physics - Theory",
-        "math-ph": "Mathematical Physics",
-        "nlin.AO": "Adaptation and Self-Organizing Systems",
-        "nlin.CD": "Chaotic Dynamics",
-        "nlin.CG": "Cellular Automata and Lattice Gases",
-        "nlin.PS": "Pattern Formation and Solitons",
-        "nlin.SI": "Exactly Solvable and Integrable Systems",
-        "nucl-ex": "Nuclear Experiment",
-        "nucl-th": "Nuclear Theory",
-        "physics.acc-ph": "Accelerator Physics",
-        "physics.ao-ph": "Atmospheric and Oceanic Physics",
-        "physics.app-ph": "Applied Physics",
-        "physics.atm-clus": "Atomic and Molecular Clusters",
-        "physics.atom-ph": "Atomic Physics",
-        "physics.bio-ph": "Biological Physics",
-        "physics.chem-ph": "Chemical Physics",
-        "physics.class-ph": "Classical Physics",
-        "physics.comp-ph": "Computational Physics",
-        "physics.data-an": "Data Analysis, Statistics and Probability",
-        "physics.ed-ph": "Physics Education",
-        "physics.flu-dyn": "Fluid Dynamics",
-        "physics.gen-ph": "General Physics",
-        "physics.geo-ph": "Geophysics",
-        "physics.hist-ph": "History and Philosophy of Physics",
-        "physics.ins-det": "Instrumentation and Detectors",
-        "physics.med-ph": "Medical Physics",
-        "physics.optics": "Optics",
-        "physics.plasm-ph": "Plasma Physics",
-        "physics.pop-ph": "Popular Physics",
-        "physics.soc-ph": "Physics and Society",
-        "physics.space-ph": "Space Physics",
-        "quant-ph": "Quantum Physics"
-    },
-    "Quantitative Biology": {
-        "q-bio.BM": "Biomolecules",
-        "q-bio.CB": "Cell Behavior",
-        "q-bio.GN": "Genomics",
-        "q-bio.MN": "Molecular Networks",
-        "q-bio.NC": "Neurons and Cognition",
-        "q-bio.OT": "Other Quantitative Biology",
-        "q-bio.PE": "Populations and Evolution",
-        "q-bio.QM": "Quantitative Methods",
-        "q-bio.SC": "Subcellular Processes",
-        "q-bio.TO": "Tissues and Organs"
-    },
-    "Quantitative Finance": {
-        "q-fin.CP": "Computational Finance",
-        "q-fin.EC": "Economics (alias of econ.GN)",
-        "q-fin.GN": "General Finance",
-        "q-fin.MF": "Mathematical Finance",
-        "q-fin.PM": "Portfolio Management",
-        "q-fin.PR": "Pricing of Securities",
-        "q-fin.RM": "Risk Management",
-        "q-fin.ST": "Statistical Finance",
-        "q-fin.TR": "Trading and Market Microstructure"
-    },
-    "Statistics": {
-        "stat.AP": "Applications",
-        "stat.CO": "Computation",
-        "stat.ME": "Methodology",
-        "stat.ML": "Machine Learning",
-        "stat.OT": "Other Statistics",
-        "stat.TH": "Statistics Theory (alias of math.ST)"
-    }
-}
-
-Args:
-    - topic_descriptions: List, items is string, descriptions to describe the search topic (e.g., ["machine learning", "CUDA programming"]), maximum is 3.
-    - topic_keywords: List, items is string, keywords related to the search topic (e.g., ["ai", "CUDA"]), maximum is 3.
-    - max_results: Integer, maximum number of results to return (default: 10, max: 20).
-    - title_bm25_weight: Float, weight for title BM25 scoring (default: 0.2, maximum is 1, use 0 to disable this source).
-    - abstract_bm25_weight: Float, weight for abstract BM25 scoring (default: 0.1, maximum is 1, use 0 to disable this source).
-    - introduction_bm25_weight: Float, compatibility option. arXiv introduction BM25 is currently disabled because the standalone introduction BM25 index has been removed (default: 0).
-    - abstract_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
-    - introduction_vector_weight: Float, compatibility alias for unified paper vector scoring (default: 0.2, maximum is 1, use 0 to disable this contribution).
-    - reference_weight: Float, weight for citation count scoring, higher citation count has higher score (default: 0.1, maximum is 1).
-    - date_weight: Float, weight for publication date scoring, latest papers have higher score (default: 0.1, maximum is 1).
-    - categories: List, items is string, categories to filter, e.g. ["cs.AI", "cs.LG"] (default is `null` means no category filter).
-    - organizations: List, items is string, organizations to filter, e.g. ["NVIDIA", "Google"] (default is `null` means no organization filter).
-    - date_range_start: The start year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
-    - date_range_end: The end year and month (in format YYYYMM) to filter the results, default is `null` means no filter, default is no filter.
-
-Tip:
-    - You DO NOT need to use all the index sources (title_bm25_weight, abstract_bm25_weight, abstract_vector_weight, introduction_vector_weight), you can use some of them or all of them. Title and abstract BM25 share a field-aware BM25 index, and the two vector weights are combined into a single paper-level vector score internally.
-    - You DO NOT need to use all parameters and filters, you can use some of them or all of them. Try your best to help users find the most relevant papers.
-    - When filtering for organizations, omitting terms like `university`, `college`, `school` etc and focusing on the core institution name can improve the accuracy of search results whenever possible.
-    - When a user requests sorting, various `weights` can be applied to influence the sorting outcome.
-    - When the user asks for the latest, newest, most recent, current, or recent papers, you should explicitly use `date_range_start` / `date_range_end` plus a higher `date_weight`. Do not rely on relevance alone.
-    - Reasonable defaults for recency intent: use the last 3 months for `latest` / `newest` / `most recent`, and about the last 12 months for `recent`, then widen gradually only if the first pass is too sparse.
-    - For recency-focused requests, reduce reliance on citation/reference popularity and avoid returning older classic papers as `latest` unless you clearly say that newer matches were insufficient.
-
-Returns:
-    List, items is dictionary, paper metadata.
-
-Example 1:
-    - topic_descriptions: ["CUDA is a parallel computing platform and programming model created by NVIDIA."]
-    - topic_keywords: ["CUDA", "NVIDIA", "GPU"]
-    - max_results: 10
-    - title_bm25_weight: 0.2
-    - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0
-    - abstract_vector_weight: 0.3
-    - introduction_vector_weight: 0.3
-
-Example 2:
-    - topic_descriptions: []
-    - topic_keywords: ["CUDA", "GPU", "Parallel Computing"]
-    - max_results: 10
-    - title_bm25_weight: 0.8
-    - abstract_bm25_weight: 0.1
-    - introduction_bm25_weight: 0
-    - organizations: ["OpenAI"]
+Use arXiv category IDs such as `cs.AI`, not category names.
     """
 
     # Create config object
     config = QueryConfigurationArxiv(
         refine_query=False,
-        title_bm25_weight=title_bm25_weight,
-        abstract_bm25_weight=abstract_bm25_weight,
-        introduction_bm25_weight=introduction_bm25_weight,
-        abstract_vector_weight=abstract_vector_weight,
-        introduction_vector_weight=introduction_vector_weight,
-        reference_weight=reference_weight,
-        date_weight=date_weight,
         categories=categories,
         organizations=organizations,
         date_range_start=date_range_start,
@@ -2390,29 +2179,21 @@ Example 2:
 
 
 __all__ = [
-    'ABSTRACT_BM25_WEIGHT',
-    'ABSTRACT_VECTOR_WEIGHT',
     'ARXIV_TABLE_NAME',
     'ARXIV_VECTOR_COLUMN',
     'ArxivOAIHarvester',
     'ArxivRecord',
-    'DATE_WEIGHT',
     'DEFAULT_DATE_RANGE_END',
     'DEFAULT_DATE_RANGE_START',
     'HARVEST_START_DATE',
-    'INTRODUCTION_BM25_WEIGHT',
-    'INTRODUCTION_VECTOR_WEIGHT',
     'MAX_CITATION_COUNT',
     'MAX_DATE_RANGE',
     'MAX_RERANK_INPUT_LEN',
     'MAX_SUBQUERY_COUNT',
     'MIN_DATE_RANGE',
     'QueryConfigurationArxiv',
-    'REFERENCE_WEIGHT',
     'SCORING_YEAR_RANGE',
-    'TITLE_BM25_WEIGHT',
     'build_gcs_url',
-    'build_arxiv_html_url',
     'download_arxiv_pdf',
     'expand_markdown_placeholders',
     'get_arxiv_knowledge_cutoff_date',

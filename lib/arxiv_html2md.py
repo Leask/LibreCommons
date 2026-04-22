@@ -5215,31 +5215,30 @@ async def download_arxiv_html(
 _download_arxiv_html = download_arxiv_html
 
 
-async def html_and_parse_arxiv_markdown(
-    paper_id: str,
-    versions: Optional[Sequence[Union[int, str]]] = None,
-    *,
-    image_processor: Optional[ImageProcessor] = None,
-    timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
-) -> tuple[str, str]:
-    """Download official arXiv HTML and parse it into normalized Markdown."""
-    html, source_url = await download_arxiv_html(
-        paper_id,
-        versions=versions,
-        timeout=timeout,
-    )
-    markdown = await parse_arxiv_html_to_markdown(
-        html,
-        source_url,
-        image_processor=image_processor,
-    )
-    return markdown, source_url
+# async def html_and_parse_arxiv_markdown(
+#     paper_id: str,
+#     versions: Optional[Sequence[Union[int, str]]] = None,
+#     *,
+#     image_processor: Optional[ImageProcessor] = None,
+#     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
+# ) -> tuple[str, str]:
+#     """Download official arXiv HTML and parse it into normalized Markdown."""
+#     html, source_url = await download_arxiv_html(
+#         paper_id,
+#         versions=versions,
+#         timeout=timeout,
+#     )
+#     markdown = await parse_arxiv_html_to_markdown(
+#         html,
+#         source_url,
+#         image_processor=image_processor,
+#     )
+#     return markdown, source_url
 
 
 __all__ = [
     'ARXIV_HTML_TIMEOUT',
     'build_arxiv_html_url',
     'download_arxiv_html',
-    'html_and_parse_arxiv_markdown',
     'parse_arxiv_html_to_markdown',
 ]
