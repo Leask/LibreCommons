@@ -9,7 +9,10 @@ from tests.api.policy_ca_data import (
     build_topic_from_content,
     get_policy_ca_sample,
 )
-from tests.api.utils import a2a_path, gemini_token
+from tests.api.utils import a2a_path, llm_api_key
+
+
+pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture(scope='module')
@@ -22,14 +25,13 @@ def _post_a2a_data(api_server, method: str, params: dict) -> dict:
     payload = {
         'jsonrpc': '2.0',
         'id': str(uuid.uuid4()),
-        'method': 'message/send',
+        'method': 'SendMessage',
         'params': {
             'message': {
                 'message_id': str(uuid.uuid4()),
                 'context_id': str(uuid.uuid4()),
-                'role': 'user',
+                'role': 'ROLE_USER',
                 'parts': [{
-                    'kind': 'data',
                     'data': {
                         'method': method,
                         'params': params,
@@ -37,7 +39,7 @@ def _post_a2a_data(api_server, method: str, params: dict) -> dict:
                 }],
             },
             'configuration': {
-                'blocking': True,
+                'returnImmediately': False,
                 'acceptedOutputModes': ['application/json', 'text/plain'],
             },
         },
@@ -45,7 +47,8 @@ def _post_a2a_data(api_server, method: str, params: dict) -> dict:
     headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'GEMINI_API_KEY': gemini_token(api_server),
+        'A2A-Version': '1.0',
+        'AZURE_OPENAI_API_KEY': llm_api_key(api_server),
     }
     log_httpie_command('POST', url, headers=headers, json_body=payload)
     response = requests.post(url, json=payload, headers=headers, timeout=120)
@@ -57,8 +60,8 @@ def _post_a2a_data(api_server, method: str, params: dict) -> dict:
 
 def _extract_a2a_data_json(a2a_response: dict) -> dict:
     result = a2a_response.get('result') or {}
-    assert result.get('kind') == 'message', a2a_response
-    parts = result.get('parts') or []
+    message = result.get('message') or {}
+    parts = message.get('parts') or []
     assert parts, a2a_response
     text = parts[0].get('text')
     assert isinstance(text, str) and text.strip(), a2a_response
@@ -107,7 +110,7 @@ def test_policy_ca_a2a_data_query_meta_markdown(api_server, policy_sample):
     )
     meta_payload = _extract_a2a_data_json(meta_response)
     metadata = meta_payload.get('metadata') or {}
-    assert metadata.get('id', '').startswith('policy:')
+    assert metadata.get('id', '').startswith('policy:us-ca:')
 
     markdown_response = _post_a2a_data(
         api_server,

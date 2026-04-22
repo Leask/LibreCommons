@@ -2,11 +2,12 @@ import uuid
 from datetime import timedelta
 from urllib.parse import quote
 
+import httpx
 import pytest
 import requests
 from a2a.utils.constants import DEFAULT_RPC_URL
 from mcp.client.session import ClientSession
-from mcp.client.streamable_http import MCP_SESSION_ID, streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 from tests.api.conftest import log_httpie_command
 
@@ -44,14 +45,17 @@ def md_plain_path(identifier: str) -> str:
 def md_json_path(identifier: str) -> str:
     return api_path(f"/markdown/json/{encode_identifier(identifier)}")
 
-def gemini_token(api_server) -> str:
+def llm_api_key(api_server) -> str:
     token = (
-        api_server.env.get("GEMINI_TOKEN")
-        or api_server.env.get("GEMINI_API_KEY")
+        api_server.env.get("AZURE_OPENAI_API_KEY")
+        or api_server.env.get("OPENAI_API_KEY")
         or ""
     ).strip()
     if not token:
-        pytest.skip("No GEMINI_TOKEN or GEMINI_API_KEY configured for HTTP tests.")
+        pytest.skip(
+            'No AZURE_OPENAI_API_KEY or OPENAI_API_KEY configured '
+            'for HTTP tests.'
+        )
     return token
 
 def request(api_server, method: str, path: str, **kwargs) -> requests.Response:
@@ -80,11 +84,8 @@ def request(api_server, method: str, path: str, **kwargs) -> requests.Response:
 # --- MCP Helpers ---
 
 async def invoke_mcp_tool(api_server, tool_keyword: str, arguments: dict):
-    token = gemini_token(api_server)
-    url = f"http://127.0.0.1:{api_server.port}{MCP_PATH}?gemini_token={token}"
-
-    # Manually generate a standard UUID for the session ID
-    manual_session_id = str(uuid.uuid4())
+    token = llm_api_key(api_server)
+    url = f"http://127.0.0.1:{api_server.port}{MCP_PATH}?llm_api_key={token}"
 
     # Log the command before connection to ensure it's printed even on failure
     preview_payload = {
@@ -99,27 +100,36 @@ async def invoke_mcp_tool(api_server, tool_keyword: str, arguments: dict):
     headers = {
         "Accept": "application/json, text/event-stream",
         "Content-Type": "application/json",
-        MCP_SESSION_ID: manual_session_id,
     }
     log_httpie_command("POST", url, headers=headers, json_body=preview_payload)
 
-    async with streamablehttp_client(
-        url,
-        timeout=15,
-        sse_read_timeout=20,
-    ) as (read_stream, write_stream, get_session_id):
-        async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
-            tools = await session.list_tools()
-            tool = next((t for t in tools.tools if tool_keyword in t.name), None)
-            assert tool is not None, f"Tool containing '{tool_keyword}' not found."
-            
-            result = await session.call_tool(
-                tool.name,
-                arguments,
-                read_timeout_seconds=timedelta(seconds=30),
-            )
-            return result
+    timeout = httpx.Timeout(15.0, read=20.0)
+    async with httpx.AsyncClient(
+        headers=headers,
+        timeout=timeout,
+        follow_redirects=True,
+    ) as http_client:
+        async with streamable_http_client(
+            url,
+            http_client=http_client,
+        ) as (read_stream, write_stream, get_session_id):
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                tool = next(
+                    (t for t in tools.tools if tool_keyword in t.name),
+                    None,
+                )
+                assert tool is not None, (
+                    f"Tool containing '{tool_keyword}' not found."
+                )
+
+                result = await session.call_tool(
+                    tool.name,
+                    arguments,
+                    read_timeout_seconds=timedelta(seconds=30),
+                )
+                return result
 
 
 def extract_message(result) -> str:

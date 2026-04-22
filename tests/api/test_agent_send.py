@@ -11,10 +11,13 @@ from lib.ai import register_tool
 from api.agent import send
 
 
+pytestmark = [pytest.mark.live_llm, pytest.mark.full_flow]
+
+
 SKIP_REASON = (
     'API key not set'
-    if not os.environ.get('GEMINI_API_KEY')
-    and not os.environ.get('GOOGLE_API_KEY')
+    if not os.environ.get('AZURE_OPENAI_API_KEY')
+    and not os.environ.get('OPENAI_API_KEY')
     else ''
 )
 
@@ -82,7 +85,7 @@ def test_real_send_multi_tool():
 
 @pytest.mark.skipif(bool(SKIP_REASON), reason=SKIP_REASON)
 def test_real_send_grounding():
-    """Observe flow with Google Search grounding and compare with specialized tools."""
+    """Observe flow with web grounding and compare with specialized tools."""
     session_id = str(uuid.uuid4())
     message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
 

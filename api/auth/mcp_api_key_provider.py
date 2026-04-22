@@ -6,7 +6,7 @@ from typing import Optional
 from fastmcp.server.auth.auth import AccessToken, TokenVerifier
 
 from .api_keys import verify_api_key_token
-from .gemini import extract_gemini_bypass_token
+from .llm import extract_llm_bypass_token
 
 
 class MCPAPIKeyAuthProvider(TokenVerifier):
@@ -35,13 +35,17 @@ class MCPAPIKeyAuthProvider(TokenVerifier):
         if not token:
             return None
 
-        bypass_token = extract_gemini_bypass_token(token)
+        bypass_token = extract_llm_bypass_token(token)
         if bypass_token:
             return AccessToken(
                 token=token,
-                client_id="gemini-token",
+                client_id='llm-api-key',
                 scopes=[],
-                claims={"sub": "__gemini__", "via": "gemini_token", "gemini_token": bypass_token},
+                claims={
+                    'sub': '__llm__',
+                    'via': 'llm_api_key',
+                    'llm_api_key': bypass_token,
+                },
             )
 
         record = await verify_api_key_token(token)

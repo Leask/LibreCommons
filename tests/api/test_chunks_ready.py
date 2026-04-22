@@ -7,6 +7,9 @@ from lib.tools import get_chunks_ready, query_chunks_in_document
 from tests.api.policy_ca_data import get_policy_ca_sample
 
 
+pytestmark = pytest.mark.e2e
+
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 

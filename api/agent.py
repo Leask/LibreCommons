@@ -10,24 +10,20 @@ from typing import Any, Optional
 import lib.ai as shared_ai
 
 from a2a.extensions.common import HTTP_EXTENSION_HEADER
+from a2a.helpers import new_text_message, new_text_status_update_event
 from a2a.server.agent_execution import AgentExecutor, RequestContext
-from a2a.server.apps import A2AStarletteApplication
 from a2a.server.context import ServerCallContext
 from a2a.server.events import EventQueue
+from a2a.server.routes import create_agent_card_routes
+from a2a.server.routes.jsonrpc_dispatcher import JsonRpcDispatcher
 from a2a.types import (
-    JSONRPCErrorResponse,
-    JSONRPCResponse,
-    Message,
-    Part,
+    AgentCard,
     Role,
-    SendStreamingMessageResponse,
+    SecurityRequirement,
+    StringList,
     TaskState,
-    TaskStatus,
-    TaskStatusUpdateEvent,
-    TextPart,
 )
-from a2a.utils.message import new_agent_parts_message
-from api.auth.gemini import current_gemini_token
+from api.auth.llm import current_llm_api_key
 from lib.ai import ChatResponseState, build_contents
 from lib.arxiv import query_arxiv, query_arxiv_tool
 from lib.policy_ca import query_policy_ca, query_policy_ca_tool
@@ -35,7 +31,9 @@ from lib.pubmed import query_pubmed, query_pubmed_tool
 from lib.retrieval import MAX_AUTHORS_AND_ORGS, MAX_RESULTS, parse_request
 from sse_starlette.event import ServerSentEvent
 from sse_starlette.sse import EventSourceResponse
+from starlette.applications import Starlette
 from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
 
 from lib.tools import (
     expand_markdown_placeholders,
@@ -85,10 +83,76 @@ def _build_ping_message() -> ServerSentEvent:
     timestamp = datetime.now(timezone.utc).isoformat()
     return ServerSentEvent(comment=f'a2a-ping {timestamp}')
 
-
-class ConfigurableA2AStarletteApplication(A2AStarletteApplication):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+class ConfigurableJsonRpcDispatcher(JsonRpcDispatcher):
+    def __init__(
+        self,
+        *args: Any,
+        sse_ping_interval_seconds: int,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(*args, **kwargs)
+        self._sse_ping_interval_seconds = sse_ping_interval_seconds
+
+    @property
+    def sse_ping_interval_seconds(self) -> int:
+        return self._sse_ping_interval_seconds
+
+    def _create_response(
+        self,
+        context: ServerCallContext,
+        handler_result: AsyncGenerator[Any] | dict[str, Any] | Any,
+    ) -> Response:
+        headers = {}
+        extensions = getattr(context, 'requested_extensions', None)
+        if extensions:
+            headers[HTTP_EXTENSION_HEADER] = ', '.join(sorted(extensions))
+
+        if isinstance(handler_result, AsyncGenerator):
+            async def event_generator(
+                stream: AsyncGenerator[Any],
+            ) -> AsyncGenerator[dict[str, str]]:
+                async for item in stream:
+                    event = {'data': _serialize_a2a_payload(item)}
+                    if isinstance(item, dict) and 'error' in item:
+                        event['event'] = 'error'
+                    yield event
+
+            return EventSourceResponse(
+                event_generator(handler_result),
+                headers=headers,
+                ping=self._sse_ping_interval_seconds,
+                ping_message_factory=_build_ping_message,
+            )
+
+        if isinstance(handler_result, dict):
+            return JSONResponse(handler_result, headers=headers)
+
+        return JSONResponse(
+            _serialize_a2a_payload_object(handler_result),
+            headers=headers,
+        )
+
+
+def _serialize_a2a_payload(payload: Any) -> str:
+    return json.dumps(_serialize_a2a_payload_object(payload))
+
+
+def _serialize_a2a_payload_object(payload: Any) -> Any:
+    if hasattr(payload, 'root') and hasattr(payload.root, 'model_dump_json'):
+        return json.loads(payload.root.model_dump_json(exclude_none=True))
+    if hasattr(payload, 'root') and hasattr(payload.root, 'model_dump'):
+        return payload.root.model_dump(mode='json', exclude_none=True)
+    if hasattr(payload, 'model_dump_json'):
+        return json.loads(payload.model_dump_json(exclude_none=True))
+    if hasattr(payload, 'model_dump'):
+        return payload.model_dump(mode='json', exclude_none=True)
+    return payload
+
+
+class A2AHttpApplication:
+    def __init__(self, *, agent_card: AgentCard, http_handler: Any) -> None:
+        self.agent_card = agent_card
+        self.http_handler = http_handler
         self._sse_ping_interval_seconds = (
             _resolve_sse_ping_interval_seconds()
         )
@@ -100,57 +164,61 @@ class ConfigurableA2AStarletteApplication(A2AStarletteApplication):
     def _create_response(
         self,
         context: ServerCallContext,
-        handler_result: (
-            AsyncGenerator[SendStreamingMessageResponse]
-            | JSONRPCErrorResponse
-            | JSONRPCResponse
-        ),
+        handler_result: AsyncGenerator[Any] | dict[str, Any] | Any,
     ) -> Response:
-        headers = {}
-        if exts := context.activated_extensions:
-            headers[HTTP_EXTENSION_HEADER] = ', '.join(sorted(exts))
-
-        if isinstance(handler_result, AsyncGenerator):
-            async def event_generator(
-                stream: AsyncGenerator[SendStreamingMessageResponse],
-            ) -> AsyncGenerator[dict[str, str]]:
-                async for item in stream:
-                    yield {
-                        'data': item.root.model_dump_json(
-                            exclude_none=True,
-                        )
-                    }
-
-            return EventSourceResponse(
-                event_generator(handler_result),
-                headers=headers,
-                ping=self._sse_ping_interval_seconds,
-                ping_message_factory=_build_ping_message,
-            )
-
-        if isinstance(handler_result, JSONRPCErrorResponse):
-            return JSONResponse(
-                handler_result.model_dump(
-                    mode='json',
-                    exclude_none=True,
-                ),
-                headers=headers,
-            )
-
-        return JSONResponse(
-            handler_result.root.model_dump(
-                mode='json',
-                exclude_none=True,
-            ),
-            headers=headers,
+        dispatcher = ConfigurableJsonRpcDispatcher(
+            request_handler=self.http_handler,
+            sse_ping_interval_seconds=self._sse_ping_interval_seconds,
+        )
+        return dispatcher._create_response(
+            context=context,
+            handler_result=handler_result,
         )
 
+    def build(
+        self,
+        *,
+        rpc_url: str = '/',
+        agent_card_url: str = '/.well-known/agent-card.json',
+        **kwargs: Any,
+    ) -> Starlette:
+        dispatcher = ConfigurableJsonRpcDispatcher(
+            request_handler=self.http_handler,
+            sse_ping_interval_seconds=self._sse_ping_interval_seconds,
+        )
+        routes: list[Route] = []
+        routes.extend(
+            create_agent_card_routes(
+                self.agent_card,
+                card_url=agent_card_url,
+            )
+        )
+        routes.append(
+            Route(
+                path=rpc_url,
+                endpoint=dispatcher.handle_requests,
+                methods=['POST'],
+            )
+        )
+        return Starlette(routes=routes, **kwargs)
 
-def _resolve_gemini_token(gemini_token: Optional[str]) -> Optional[str]:
-    normalized_token = gemini_token.strip() if gemini_token else None
+
+def build_security_requirement(
+    scheme_name: str,
+    scopes: list[str] | None = None,
+) -> SecurityRequirement:
+    requirement = SecurityRequirement()
+    string_list = StringList()
+    string_list.list.extend(scopes or [])
+    requirement.schemes[scheme_name].CopyFrom(string_list)
+    return requirement
+
+
+def _resolve_llm_api_key(llm_api_key: Optional[str]) -> Optional[str]:
+    normalized_token = llm_api_key.strip() if llm_api_key else None
     if normalized_token:
         return normalized_token
-    return current_gemini_token.get()
+    return current_llm_api_key.get()
 
 
 def _normalize_session_id(session_id: Optional[str]) -> str:
@@ -178,7 +246,7 @@ async def send_text(
     yield_thinking: bool = False,
     yield_tools: bool = False,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ) -> str:
     chunks: list[str] = []
     try:
@@ -188,7 +256,7 @@ async def send_text(
             system_instruction=system_instruction,
             yield_thinking=yield_thinking,
             yield_tools=yield_tools,
-            gemini_token=gemini_token,
+            llm_api_key=llm_api_key,
         ):
             chunks.append(chunk)
     except Exception as exc:
@@ -204,7 +272,7 @@ async def send(
     yield_thinking: bool = False,
     yield_tools: bool = False,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
     template_expender=None,
 ):
     normalized_session_id, contents = await _prepare_request(
@@ -212,13 +280,13 @@ async def send(
         message,
     )
     state = ChatResponseState()
-    resolved_gemini_token = _resolve_gemini_token(gemini_token)
+    resolved_llm_api_key = _resolve_llm_api_key(llm_api_key)
 
     try:
         async for chunk in shared_ai.stream_chat_response(
             contents,
             system_instruction=system_instruction,
-            gemini_token=resolved_gemini_token,
+            llm_api_key=resolved_llm_api_key,
             yield_thinking=yield_thinking,
             yield_tools=yield_tools,
             template_expender=template_expender,
@@ -273,7 +341,7 @@ You will have access to external tools to help you complete tasks, including:
 - Query document chunks using by topic description or keyword search.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
-- `google_search` tool: Used to search for topic-related information, the latest papers, research progress, and more. When a user wants updated data, you can use this tool to obtain supplemental information. You may combine the built-in lookup tools with external search tools to merge the results for the user.
+- `web_search` tool: Used to search for topic-related information, the latest papers, research progress, and more. When a user wants updated data, you can use this tool to obtain supplemental information. You may combine the built-in lookup tools with external search tools to merge the results for the user.
 
 Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers, PubMed articles, or policy/legal documents, politely inform them and offer relevant suggestions.
 
@@ -337,7 +405,7 @@ Template for policy/legal documents:
 
 Subsequently, if you need to output document search results, please adhere strictly to this template. When re-referencing the basic information of a document for subsequent outputs, ensure accuracy and strict consistency of details without any modifications.
 
-When you obtain a paper's URL or a specific ID from an external source, you should encode it into our unified ID format. If you find supplementary paper information through `google_search`, you should also organize the data according to the format defined above.
+When you obtain a paper's URL or a specific ID from an external source, you should encode it into our unified ID format. If you find supplementary paper information through `web_search`, you should also organize the data according to the format defined above.
 """
 
 
@@ -352,7 +420,7 @@ class IICAgent:
             input_data,
             is_streaming,
             session_id,
-            gemini_token,
+            llm_api_key,
         ) = parse_request(context)
         if input_data is not None:
             result = await process_data_request(input_data)
@@ -363,14 +431,14 @@ class IICAgent:
                 async for chunk in iter_text_stream(
                     input_text,
                     session_id,
-                    gemini_token=gemini_token,
+                    llm_api_key=llm_api_key,
                 ):
                     yield chunk
             else:
                 result = await process_text_request(
                     input_text,
                     session_id,
-                    gemini_token=gemini_token,
+                    llm_api_key=llm_api_key,
                 )
                 yield result
             return
@@ -408,45 +476,24 @@ class IICAgentExecutor(AgentExecutor):
                 raise ValueError('Streaming execution requires a context_id')
             streamed = True
             accumulated_text += chunk_text
-            message = Message(
-                role=Role.agent,
-                message_id=stream_message_id,
-                parts=[TextPart(text=chunk_text)],
+            event = new_text_status_update_event(
                 task_id=task_id,
                 context_id=context_id,
+                state=TaskState.TASK_STATE_WORKING,
+                text=chunk_text,
             )
-            status = TaskStatus(
-                state=TaskState.working,
-                message=message,
-            )
-            event = TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=status,
-                final=False,
-            )
+            event.status.message.message_id = stream_message_id
             await event_queue.enqueue_event(event)
             await asyncio.sleep(0)
         if streamed:
-            final_message = None
-            if accumulated_text:
-                final_message = Message(
-                    role=Role.agent,
-                    message_id=stream_message_id,
-                    parts=[TextPart(text=accumulated_text)],
-                    task_id=task_id,
-                    context_id=context_id,
-                )
-            final_status = TaskStatus(
-                state=TaskState.completed,
-                message=final_message,
-            )
-            final_event = TaskStatusUpdateEvent(
+            final_text = accumulated_text or ''
+            final_event = new_text_status_update_event(
                 task_id=task_id,
                 context_id=context_id,
-                status=final_status,
-                final=True,
+                state=TaskState.TASK_STATE_COMPLETED,
+                text=final_text,
             )
+            final_event.status.message.message_id = stream_message_id
             await event_queue.enqueue_event(final_event)
             return
         if buffered_payload is None:
@@ -468,11 +515,11 @@ class IICAgentExecutor(AgentExecutor):
                 text_segments.append(str(entry))
 
         combined_text = ''.join(text_segments)
-        part = Part(root=TextPart(kind='text', text=combined_text))
-        message = new_agent_parts_message(
-            [part],
+        message = new_text_message(
+            combined_text,
             context_id=context_id,
             task_id=task_id,
+            role=Role.ROLE_AGENT,
         )
         await event_queue.enqueue_event(message)
 
@@ -490,13 +537,13 @@ async def handle_llm_input(
     streaming: bool = False,
     session_id: Optional[str] = None,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ):
     if streaming:
         return handle_llm_input_stream(
             input_data,
             session_id,
-            gemini_token=gemini_token,
+            llm_api_key=llm_api_key,
         )
 
     try:
@@ -505,7 +552,7 @@ async def handle_llm_input(
             session_id,
             input_data,
             system_instruction,
-            gemini_token=gemini_token,
+            llm_api_key=llm_api_key,
         )
         if text:
             expanded_text = await expand_markdown_placeholders(text)
@@ -520,14 +567,14 @@ async def iter_llm_chunks(
     input_data: str,
     session_id: Optional[str] = None,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ):
     system_instruction = await get_system_instruction()
     async for chunk in send(
         session_id,
         input_data,
         system_instruction,
-        gemini_token=gemini_token,
+        llm_api_key=llm_api_key,
         template_expender=expand_markdown_placeholders,
     ):
         if chunk:
@@ -538,13 +585,13 @@ async def handle_llm_input_stream(
     input_data: str,
     session_id: Optional[str] = None,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ):
     try:
         async for chunk in iter_llm_chunks(
             input_data,
             session_id=session_id,
-            gemini_token=gemini_token,
+            llm_api_key=llm_api_key,
         ):
             yield chunk
         yield ''
@@ -644,13 +691,13 @@ async def process_text_request(
     input_text: str,
     session_id: Optional[str] = None,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ) -> list:
     return await handle_llm_input(
         input_text,
         streaming=False,
         session_id=session_id,
-        gemini_token=gemini_token,
+        llm_api_key=llm_api_key,
     )
 
 
@@ -662,12 +709,12 @@ def iter_text_stream(
     input_text: str,
     session_id: Optional[str] = None,
     *,
-    gemini_token: Optional[str] = None,
+    llm_api_key: Optional[str] = None,
 ):
     return handle_llm_input_stream(
         input_text,
         session_id,
-        gemini_token=gemini_token,
+        llm_api_key=llm_api_key,
     )
 
 
@@ -680,7 +727,7 @@ shared_ai.register_tool(fetch_markdown_by_id_for_view)
 shared_ai.register_tool(fetch_markdown_by_id_for_analysis)
 
 __all__ = [
-    'ConfigurableA2AStarletteApplication',
+    'A2AHttpApplication',
     'IICAgentExecutor',
     '_build_ping_message',
     '_resolve_sse_ping_interval_seconds',

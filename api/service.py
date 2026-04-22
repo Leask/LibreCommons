@@ -25,8 +25,9 @@ from api.sitemaps import (
 )
 
 from api.agent import (
-    ConfigurableA2AStarletteApplication,
+    A2AHttpApplication,
     IICAgentExecutor,
+    build_security_requirement,
 )
 from lib.tools import (
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
@@ -63,7 +64,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from contextlib import AsyncExitStack, asynccontextmanager
 from api.auth.usage import UsageLimitExceeded, record_search_usage
 from api.auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
-from api.auth.gemini import GeminiTokenBypassMiddleware
+from api.auth.llm import LLMTokenBypassMiddleware
 from api.auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from api.auth.service import AuthLevel, AuthManager, setup_auth
 
@@ -113,6 +114,7 @@ with warnings.catch_warnings():
     from a2a.types import (
         AgentCapabilities,
         AgentCard,
+        AgentInterface,
         AgentSkill,
         HTTPAuthSecurityScheme,
         SecurityScheme,
@@ -331,7 +333,7 @@ def _build_robots_lines() -> list[str]:
 
 def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list[str]]]]:
     scheme = SecurityScheme(
-        HTTPAuthSecurityScheme(
+        http_auth_security_scheme=HTTPAuthSecurityScheme(
             scheme="Bearer",
             bearer_format="II Commons API key",
             description="Present the issued API key via `Authorization: Bearer <api_key>`.",
@@ -581,7 +583,7 @@ if auth_manager.settings.session_cookie_max_age_seconds is not None:
     session_middleware_kwargs["max_age"] = auth_manager.settings.session_cookie_max_age_seconds
 
 app.add_middleware(
-    GeminiTokenBypassMiddleware,
+    LLMTokenBypassMiddleware,
     allowed_path_prefixes=[
         '/messages',
         '/query',
@@ -589,7 +591,7 @@ app.add_middleware(
         '/api/query',
     ],
     allowed_methods={"POST"},
-    env_override="GEMINI_BYPASS_FASTAPI_PATHS",
+    env_override='LLM_BYPASS_FASTAPI_PATHS',
 )
 _install_replay_logging(app, "REST")
 
@@ -899,7 +901,7 @@ async def preview_document(document_id: str, refresh: bool = False):
 async def query_arxiv(
     request: TextRequestArxiv,
     auth_user: dict = Depends(
-        auth_manager.auth_dependency({"api_key", "gemini_token"})),
+        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
 ):
     """
     Query arXiv papers by topic.
@@ -957,7 +959,7 @@ async def query_arxiv(
 async def query_pubmed(
     request: TextRequestPubMed,
     auth_user: dict = Depends(
-        auth_manager.auth_dependency({"api_key", "gemini_token"})),
+        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
 ):
     """
     Query PubMed articles by topic.
@@ -1015,7 +1017,7 @@ async def query_pubmed(
 async def query_policy_ca(
     request: TextRequestPolicyCA,
     auth_user: dict = Depends(
-        auth_manager.auth_dependency({"api_key", "gemini_token"})),
+        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
 ):
     """
     Query policy_ca documents by topic.
@@ -1270,15 +1272,15 @@ def build_mcp_http_app():
     internal_path = getattr(mcp_http_app.state, 'path', '/') or '/'
     external_path = _join_path_prefix(MCP_MOUNT_PATH, internal_path)
     mcp_http_app.add_middleware(
-        GeminiTokenBypassMiddleware,
+        LLMTokenBypassMiddleware,
         allowed_path_prefixes=[external_path],
         allowed_methods={"POST"},
-        env_override="GEMINI_BYPASS_MCP_PATHS",
+        env_override='LLM_BYPASS_MCP_PATHS',
     )
     return mcp_http_app
 
 
-def build_iic_a2a_app(a2a_card_url: str):
+def build_iic_a2a_app(a2a_base_url: str):
     _configure_warning_filters()
     security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
@@ -1299,22 +1301,32 @@ def build_iic_a2a_app(a2a_card_url: str):
             "This agent can query arXiv papers, PubMed articles, and "
             "policy documents and answer related questions."
         ),
-        url=a2a_card_url,
         version="1.0.0",
         default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain",
-                              "application/json", "text/markdown"],
+        default_output_modes=["text/plain", "application/json", "text/markdown"],
         capabilities=AgentCapabilities(streaming=True),
         skills=[document_query_skill],
-        securitySchemes=security_schemes,
-        security=security,
-        supports_authenticated_extended_card=False,
     )
+    public_agent_card.supported_interfaces.extend([
+        AgentInterface(
+            protocol_binding='JSONRPC',
+            protocol_version='1.0',
+            url=a2a_base_url,
+        )
+    ])
+    for name, scheme in security_schemes.items():
+        public_agent_card.security_schemes[name].CopyFrom(scheme)
+    public_agent_card.security_requirements.extend([
+        build_security_requirement(name, scopes)
+        for requirement in security
+        for name, scopes in requirement.items()
+    ])
     request_handler = DefaultRequestHandler(
         agent_executor=IICAgentExecutor(),
         task_store=InMemoryTaskStore(),
+        agent_card=public_agent_card,
     )
-    server = ConfigurableA2AStarletteApplication(
+    server = A2AHttpApplication(
         agent_card=public_agent_card,
         http_handler=request_handler,
     )
@@ -1330,10 +1342,10 @@ def build_iic_a2a_app(a2a_card_url: str):
         auth_manager=auth_manager,
     )
     a2a_app.add_middleware(
-        GeminiTokenBypassMiddleware,
+        LLMTokenBypassMiddleware,
         allowed_path_prefixes=[rpc_path],
         allowed_methods={"POST"},
-        env_override="GEMINI_BYPASS_A2A_PATHS",
+        env_override='LLM_BYPASS_A2A_PATHS',
     )
     a2a_app.add_middleware(SessionMiddleware, **session_middleware_kwargs)
     return a2a_app

@@ -37,7 +37,7 @@ const PRESET_QUESTIONS: string[] = [
   'Show me arXiv research on large language models for science.',
   'Find PubMed studies about Alzheimer\'s disease biomarkers.',
 ]
-const ACTIVE_PROVIDER: LlmProviderId = 'gemini'
+const ACTIVE_PROVIDER: LlmProviderId = 'azure_openai'
 
 export default observer(({
   sessionStorageKey = 'all-agent-sessions',
@@ -149,7 +149,7 @@ export default observer(({
     try {
       const legacyKey = window.localStorage.getItem('ii-commons-a2a-api-key')
       if (legacyKey && legacyKey.trim()) {
-        nextStore.gemini = {
+        nextStore.azure_openai = {
           key: legacyKey.trim(),
           source: 'byok',
           updatedAt: Date.now(),

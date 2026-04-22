@@ -179,7 +179,7 @@ def _policy_ca_document_prior_penalty_sql(alias: str = 'docs') -> str:
             THEN {POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY:.2f}
                 ::double precision
         WHEN {alias}.source_slug = 'ca_lao'
-            AND {alias}.doc_title LIKE '%(PDF)'
+            AND {alias}.doc_title LIKE '%%(PDF)'
             THEN {POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY:.2f}
                 ::double precision
         WHEN {alias}.source_slug = 'ca_state_auditor_reports'
@@ -187,7 +187,7 @@ def _policy_ca_document_prior_penalty_sql(alias: str = 'docs') -> str:
             THEN {POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY:.2f}
                 ::double precision
         WHEN {alias}.source_slug = 'ca_cppa_ccpa_bundle'
-            AND {alias}.doc_title LIKE 'Regulations [/%'
+            AND {alias}.doc_title LIKE 'Regulations [/%%'
             THEN {POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY:.2f}
                 ::double precision
         WHEN {alias}.source_slug = 'ca_oag_public_resources'
@@ -774,10 +774,7 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     chunk_id = str(
         meta.get('top_chunk_id') or meta.get('chunk_id') or ''
     ).strip()
-    item_id = str(meta.get('id') or '').strip()
-    if not item_id:
-        if doc_id:
-            item_id = f'policy:us-ca:{doc_id}'
+    item_id = f'policy:us-ca:{doc_id}' if doc_id else ''
 
     title = (
         meta.get('doc_title')
@@ -956,24 +953,6 @@ async def _fetch_policy_ca_chunks(
     return await execute_query(sql, tuple(values), access_mode='read')
 
 
-async def _fetch_policy_ca_chunk(chunk_id: str) -> Optional[dict[str, Any]]:
-    sql = f"""
-        SELECT c.id::text AS chunk_id,
-               c.policy_ca_doc_id::text AS doc_id,
-               c.ordinal,
-               c.char_start,
-               c.char_end,
-               c.content,
-               c.source_slug,
-               COALESCE(c.content_chars, length(c.content)) AS content_chars
-        FROM {POLICY_CA_CHUNK_TABLE} AS c
-        WHERE c.id = %s::uuid
-        LIMIT 1
-    """
-    rows = await execute_query(sql, (chunk_id,), access_mode='read')
-    return rows[0] if rows else None
-
-
 def build_policy_ca_markdown(document: dict[str, Any]) -> str:
     doc_id = document.get('doc_id') or ''
     title = (
@@ -1018,14 +997,6 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
         return None
 
     doc_id = str(id_value)
-    target_chunk: Optional[dict[str, Any]] = None
-    if id_type == 'chunk_id':
-        target_chunk = await _fetch_policy_ca_chunk(str(id_value))
-        doc_id = (
-            str(target_chunk.get('doc_id'))
-            if target_chunk and target_chunk.get('doc_id')
-            else ''
-        )
     if not doc_id:
         return None
 
@@ -1035,17 +1006,6 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
 
     raw['id'] = f'policy:us-ca:{doc_id}'
     raw['top_chunk_id'] = raw.get('chunk_id')
-    if id_type == 'chunk_id':
-        raw['chunk_id'] = str(id_value)
-        raw['top_chunk_id'] = str(id_value)
-        if target_chunk:
-            raw['chunk_content'] = target_chunk.get('content') or ''
-            raw['source_slug'] = (
-                target_chunk.get('source_slug') or raw.get('source_slug')
-            )
-            raw['content_chars'] = (
-                target_chunk.get('content_chars') or raw.get('content_chars')
-            )
     raw['content'] = raw.get('chunk_content') or ''
     raw['snippet'] = _format_snippet(
         raw.get('content'),
@@ -1214,7 +1174,7 @@ async def query_policy_ca(
         doc_id = str(normalized_row.get('doc_id') or '').strip()
         if not doc_id:
             continue
-        normalized_row['id'] = f'{POLICY_CA}:doc_id:{doc_id}'
+        normalized_row['id'] = f'policy:us-ca:{doc_id}'
         normalized_row['chunk_id'] = normalized_row.get('top_chunk_id')
         snippet_source = (
             normalized_row.get('top_chunk_content')

@@ -7,12 +7,15 @@ from tests.api.policy_ca_data import (
 from tests.api.utils import (
     api_path,
     extract_message,
-    gemini_token,
+    llm_api_key,
     invoke_mcp_tool,
     md_json_path,
     meta_path,
     request,
 )
+
+
+pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
@@ -38,12 +41,12 @@ def _build_policy_ca_payload(policy_sample: dict) -> dict:
 
 
 def test_policy_ca_query(api_server, policy_sample):
-    token = gemini_token(api_server)
+    token = llm_api_key(api_server)
     response = request(
         api_server,
         'post',
         api_path('/query/policy-ca'),
-        params={'gemini_token': token},
+        params={'llm_api_key': token},
         json=_build_policy_ca_payload(policy_sample),
     )
     assert response.status_code == 200, response.text
@@ -52,7 +55,7 @@ def test_policy_ca_query(api_server, policy_sample):
     assert documents, 'policy_ca query returned no documents.'
 
     first_doc = documents[0]
-    assert first_doc['id'].startswith('policy:')
+    assert first_doc['id'].startswith('policy:us-ca:')
     assert isinstance(first_doc.get('url_markdown'), str)
     extended = first_doc.get('extended') or {}
     assert isinstance(extended, dict)
@@ -65,7 +68,7 @@ def test_policy_ca_query(api_server, policy_sample):
     )
     assert meta_resp.status_code == 200, meta_resp.text
     meta_payload = meta_resp.json().get('paper') or {}
-    assert meta_payload.get('id', '').startswith('policy:')
+    assert meta_payload.get('id', '').startswith('policy:us-ca:')
 
     markdown_resp = request(
         api_server,
@@ -115,21 +118,21 @@ def test_policy_ca_meta_invalid_doc_id_returns_400(api_server):
 
 
 def test_policy_ca_query_vector_only(api_server, policy_sample):
-    token = gemini_token(api_server)
+    token = llm_api_key(api_server)
     payload = _build_policy_ca_payload(policy_sample)
     payload['options'].update({'rerank': False})
     response = request(
         api_server,
         'post',
         api_path('/query/policy-ca'),
-        params={'gemini_token': token},
+        params={'llm_api_key': token},
         json=payload,
     )
     assert response.status_code == 200, response.text
 
     documents = (response.json() or {}).get('documents') or []
     assert documents, 'Vector-only policy_ca query returned no documents.'
-    assert documents[0].get('id', '').startswith('policy:')
+    assert documents[0].get('id', '').startswith('policy:us-ca:')
 
 
 @pytest.mark.anyio

@@ -14,11 +14,13 @@ from lib.policy_ca import (
     query_policy_ca_chunks_in_document,
 )
 from lib.tools import get_markdown_by_id, get_meta_by_id, query_chunks_in_document
-from lib.retrieval import parse_identifier
 from tests.api.policy_ca_data import (
     build_topic_from_content,
     get_policy_ca_sample,
 )
+
+
+pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
@@ -29,29 +31,6 @@ def anyio_backend():
 @pytest.fixture(scope='module')
 def policy_sample() -> dict:
     return get_policy_ca_sample()
-
-
-def test_parse_identifier_policy_ca_doc_id(policy_sample):
-    doc_id = policy_sample['doc_id']
-    source, id_type, value = parse_identifier(
-        f'policy:us-ca:{doc_id}'
-    )
-    assert source == 'policy_ca'
-    assert id_type == 'doc_id'
-    assert value == doc_id
-
-
-def test_parse_identifier_policy_ca_invalid_uuid():
-    with pytest.raises(ValueError):
-        parse_identifier('policy:us-ca:not-a-uuid')
-
-
-def test_parse_identifier_policy_ca_rejects_legacy_source():
-    doc_id = '00000000-0000-0000-0000-000000000000'
-    with pytest.raises(ValueError):
-        parse_identifier(f'policy_ca:doc_text_id:{doc_id}')
-    with pytest.raises(ValueError):
-        parse_identifier(f'policy_ca:chunk_id:{doc_id}')
 
 
 @pytest.mark.anyio

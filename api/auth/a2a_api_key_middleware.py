@@ -43,10 +43,13 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         if not self._is_protected_path(request.url.path):
             return await call_next(request)
 
-        gemini_header_token = request.headers.get("GEMINI_API_KEY")
-        if gemini_header_token:
-            request.state.auth_via = "gemini_api_key"
-            request.state.gemini_token = gemini_header_token.strip() or None
+        llm_header_token = (
+            request.headers.get('AZURE_OPENAI_API_KEY')
+            or request.headers.get('OPENAI_API_KEY')
+        )
+        if llm_header_token:
+            request.state.auth_via = 'llm_api_key'
+            request.state.llm_api_key = llm_header_token.strip() or None
             return await call_next(request)
 
         authorization = request.headers.get("authorization")

@@ -14,14 +14,9 @@ import pytest
 
 import httpx
 
-from a2a.client import A2ACardResolver, ClientFactory
-from a2a.client.client import ClientConfig
-from a2a.types import (
-    Message,
-    MessageSendConfiguration,
-    MessageSendParams,
-    TaskStatusUpdateEvent,
-)
+from a2a.client import ClientConfig, create_client
+from a2a.helpers import get_stream_response_text, new_text_message
+from a2a.types import Role, SendMessageConfiguration, SendMessageRequest
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -57,67 +52,31 @@ def live_server():
     os.killpg(os.getpgid(server_process.pid), signal.SIGTERM)
     server_process.wait()
 
-def extract_text_from_message(chunk: Message) -> str:
-    """Extract text content from a Message object."""
-    text_content = ''
-    if hasattr(chunk, 'parts') and chunk.parts:
-        for part in chunk.parts:
-            if hasattr(part, 'text') and part.text:
-                text_content += part.text
-            elif hasattr(part, 'root') and hasattr(part.root, 'text'):
-                text_content += part.root.text
-    elif hasattr(chunk, 'content'):
-        text_content = chunk.content
-    elif hasattr(chunk, 'text'):
-        text_content = chunk.text
-    return text_content
-
 async def run_test_query(client, session_id, query_text):
     """Sends a query to the A2A server and returns the response."""
-    message = Message(
-        role='user',
-        parts=[{'kind': 'text', 'text': query_text}],
-        message_id=str(uuid4()),
-        context_id=session_id,
-    )
-
-    server_supports_streaming = (await client.get_card()).capabilities.streaming
-    mode_text = 'streaming' if server_supports_streaming else 'non-streaming'
-    logger.info(
-        'Starting %s request for query %r...',
-        mode_text,
+    message = new_text_message(
         query_text,
+        context_id=session_id,
+        role=Role.ROLE_USER,
+    )
+    request = SendMessageRequest(
+        message=message,
+        configuration=SendMessageConfiguration(
+            accepted_output_modes=[
+                'text/plain',
+                'application/json',
+                'text/markdown',
+            ],
+            return_immediately=False,
+        ),
     )
 
     message_parts = []
-    if server_supports_streaming:
-        config = MessageSendConfiguration(
-            accepted_output_modes=client._config.accepted_output_modes,
-            blocking=False,
-        )
-        params = MessageSendParams(message=message, configuration=config)
-        stream_generator = client._transport.send_message_streaming(params, context=None)
-        async for chunk in stream_generator:
-            if isinstance(chunk, Message):
-                text_content = extract_text_from_message(chunk)
-                if text_content:
-                    message_parts.append(text_content)
-            elif isinstance(chunk, TaskStatusUpdateEvent):
-                if chunk.status and chunk.status.message:
-                    text_content = extract_text_from_message(chunk.status.message)
-                    if text_content:
-                        message_parts.append(text_content)
-    else:
-        async for chunk in client.send_message(message):
-            if isinstance(chunk, Message):
-                text_content = extract_text_from_message(chunk)
-                if text_content:
-                    message_parts.append(text_content)
-            elif isinstance(chunk, TaskStatusUpdateEvent):
-                if chunk.status and chunk.status.message:
-                    text_content = extract_text_from_message(chunk.status.message)
-                    if text_content:
-                        message_parts.append(text_content)
+    logger.info('Starting request for query %r...', query_text)
+    async for chunk in client.send_message(request):
+        text_content = get_stream_response_text(chunk)
+        if text_content:
+            message_parts.append(text_content)
 
     full_message = ''.join(message_parts)
     logger.info('Full response for %r: %s', query_text, full_message)
@@ -128,35 +87,39 @@ def test_unified_server_queries(live_server):
     async def async_test():
         base_url = os.getenv('A2A_TEST_BASE_URL', 'http://localhost:8082/')
         token = os.getenv('A2A_TEST_BEARER_TOKEN')
-        gemini_api_key = os.getenv('GEMINI_API_KEY')
+        llm_api_key = (
+            os.getenv('AZURE_OPENAI_API_KEY')
+            or os.getenv('OPENAI_API_KEY')
+        )
 
         timeout = httpx.Timeout(300.0)
         default_headers = {}
         if token:
             default_headers['Authorization'] = f'Bearer {token}'
-        if gemini_api_key:
-            default_headers['GEMINI_API_KEY'] = f'{gemini_api_key}'
+        if llm_api_key:
+            default_headers['AZURE_OPENAI_API_KEY'] = f'{llm_api_key}'
 
         async with httpx.AsyncClient(timeout=timeout, headers=default_headers) as httpx_client:
-            resolver = A2ACardResolver(httpx_client=httpx_client, base_url=base_url)
-            
             try:
-                agent_card = await resolver.get_agent_card()
-                logger.info('Successfully fetched agent card.')
+                client = await create_client(
+                    base_url,
+                    client_config=ClientConfig(
+                        httpx_client=httpx_client,
+                        streaming=True,
+                        polling=False,
+                        accepted_output_modes=[
+                            'text/plain',
+                            'application/json',
+                            'text/markdown',
+                        ],
+                    ),
+                )
+                logger.info('Successfully created A2A client.')
             except Exception as e:
-                pytest.fail(f'Failed to fetch agent card: {e}')
+                pytest.fail(f'Failed to create A2A client: {e}')
 
-            client_config = ClientConfig(
-                httpx_client=httpx_client,
-                streaming=agent_card.capabilities.streaming,
-                polling=not agent_card.capabilities.streaming,
-                accepted_output_modes=['text/plain', 'application/json', 'text/markdown']
-            )
-            factory = ClientFactory(client_config)
-            client = factory.create(agent_card)
-            
             session_id = str(uuid4())
-            
+
             # Test arXiv query
             arxiv_response = await run_test_query(
                 client,
@@ -173,5 +136,6 @@ def test_unified_server_queries(live_server):
             )
             assert len(pubmed_response) > 0
             assert 'healthcare' in pubmed_response or 'PubMed' in pubmed_response
+            await client.close()
     
     asyncio.run(async_test())

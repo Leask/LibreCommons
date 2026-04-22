@@ -12,6 +12,7 @@ import textwrap
 import time
 import unicodedata
 
+from google.protobuf.json_format import MessageToDict
 from google.cloud import storage
 from PIL import Image, ImageDraw, ImageFont
 
@@ -58,7 +59,6 @@ IdentifierType = Literal[
     'pmcid',
     'doi',
     'doc_id',
-    'chunk_id',
 ]
 
 # # Initialize vector search:
@@ -402,7 +402,8 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
     elif source == 'policy':
         if len(parts) != 3 or parts[1].lower() != 'us-ca':
             raise ValueError(
-                'Policy identifiers must be policy:us-ca:<document_id>'
+                'Policy identifiers must be '
+                'policy:us-ca:<document_id>'
             )
         source = 'policy_ca'
         id_type = 'doc_id'
@@ -434,11 +435,11 @@ def is_valid_uuid(uuid_string: str) -> bool:
 
 
 def parse_request(context: RequestContext):
-    """Parse RequestContext into (input_text, input_data, is_streaming, session_id, gemini_token)."""
+    """Parse RequestContext into (input_text, input_data, is_streaming, session_id, llm_api_key)."""
     input_text, input_data = None, None
     is_streaming = False
     session_id = None
-    gemini_token = None
+    llm_api_key = None
 
     # Get session ID from context_id (conversation context) or task_id
     session_id = context.context_id or context.task_id
@@ -448,21 +449,18 @@ def parse_request(context: RequestContext):
         raise ValueError(
             f"Invalid session_id format: {session_id}. Expected UUID format.")
 
-    # Check if this is a streaming request by examining configuration
+    # Check whether the request arrived through the streaming RPC method.
     config = context.configuration
-    streaming_modes = ["text/stream",
-                       "application/stream", "text/plain+stream"]
-    is_streaming = (
-        config
-        and config.accepted_output_modes
-        and any(mode in config.accepted_output_modes for mode in streaming_modes)
-    ) or (not config.blocking if (config and config.blocking is not None) else False)
+    call_context = context.call_context
+    method = None
+    if call_context and isinstance(getattr(call_context, 'state', None), dict):
+        method = call_context.state.get('method')
+    is_streaming = method in {'SendStreamingMessage', 'SubscribeToTask'}
 
     metadata = context.metadata
     if metadata and 'streaming' in metadata:
         is_streaming = metadata.get('streaming', False)
 
-    call_context = context.call_context
     if call_context and isinstance(getattr(call_context, "state", None), dict):
         state = call_context.state
         headers = state.get("headers") or {}
@@ -470,17 +468,34 @@ def parse_request(context: RequestContext):
         header_token = None
         header_getter = headers.get if hasattr(headers, "get") else None
 
+        header_names = (
+            'AZURE_OPENAI_API_KEY',
+            'azure_openai_api_key',
+            'OPENAI_API_KEY',
+            'openai_api_key',
+        )
+
         if isinstance(headers, Mapping):
-            header_token = headers.get(
-                "GEMINI_API_KEY") or headers.get("gemini_api_key")
+            for header_name in header_names:
+                header_token = headers.get(header_name)
+                if header_token:
+                    break
             if header_token is None:
                 for key, value in headers.items():
-                    if isinstance(key, str) and key.lower().replace('-', '_') == "gemini_api_key":
+                    if not isinstance(key, str):
+                        continue
+                    normalized_key = key.lower().replace('-', '_')
+                    if normalized_key in {
+                        'azure_openai_api_key',
+                        'openai_api_key',
+                    }:
                         header_token = value
                         break
         elif callable(header_getter):
-            header_token = header_getter(
-                "GEMINI_API_KEY") or header_getter("gemini_api_key")
+            for header_name in header_names:
+                header_token = header_getter(header_name)
+                if header_token:
+                    break
 
         if isinstance(header_token, (list, tuple)):
             header_token = header_token[0] if header_token else None
@@ -489,23 +504,36 @@ def parse_request(context: RequestContext):
             header_token = header_token.strip() or None
 
         if header_token:
-            gemini_token = header_token
+            llm_api_key = header_token
 
-    if not gemini_token:
-        env_token = os.getenv("GEMINI_API_KEY")
-        if isinstance(env_token, str):
-            env_token = env_token.strip() or None
-        gemini_token = env_token
+    if not llm_api_key:
+        env_token = None
+        for env_name in (
+            'AZURE_OPENAI_API_KEY',
+            'OPENAI_API_KEY',
+        ):
+            candidate = os.getenv(env_name)
+            if isinstance(candidate, str):
+                candidate = candidate.strip() or None
+            if candidate:
+                env_token = candidate
+                break
+        llm_api_key = env_token
 
     print(f'[USER]: streaming={is_streaming}, session_id={session_id}')
     for part in context.message.parts:
-        if part.root.kind == "data":
-            input_data = part.root.data
+        content_kind = part.WhichOneof('content')
+        if content_kind == 'data':
+            payload = MessageToDict(part.data)
+            input_data = (
+                payload if isinstance(payload, dict)
+                else {'value': payload}
+            )
             break
-        if part.root.kind == "text":
-            input_text = part.root.text
+        if content_kind == 'text':
+            input_text = part.text
             break
-    return input_text, input_data, is_streaming, session_id, gemini_token
+    return input_text, input_data, is_streaming, session_id, llm_api_key
 
 
 async def download_resource(

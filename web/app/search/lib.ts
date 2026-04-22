@@ -220,8 +220,8 @@ export function generateUuid(): string {
  * Each builder receives the raw token and returns a header object.
  */
 const providerAuthHeaderBuilders: Record<string, (token: string) => Record<string, string>> = {
-  gemini: token => ({ GEMINI_API_KEY: token }),
-  openai: token => ({ Authorization: `Bearer ${token}` }),
+  azure_openai: token => ({ AZURE_OPENAI_API_KEY: token }),
+  openai: token => ({ OPENAI_API_KEY: token }),
 }
 
 /**

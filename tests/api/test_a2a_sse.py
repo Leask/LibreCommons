@@ -1,29 +1,40 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from a2a.server.context import ServerCallContext
-from a2a.types import AgentCapabilities, AgentCard
+from a2a.types import AgentCapabilities, AgentCard, AgentInterface
 from sse_starlette.sse import EventSourceResponse
 
-from api.agent import ConfigurableA2AStarletteApplication
+from api.agent import A2AHttpApplication
 from api.agent import _resolve_sse_ping_interval_seconds
 
 
+pytestmark = pytest.mark.unit
+
+
 def _build_agent_card() -> AgentCard:
-    return AgentCard(
+    card = AgentCard(
         name='test-agent',
         description='test agent',
-        url='http://127.0.0.1:8083/',
         version='1.0.0',
-        defaultInputModes=['text/plain'],
-        defaultOutputModes=['text/plain'],
+        default_input_modes=['text/plain'],
+        default_output_modes=['text/plain'],
         capabilities=AgentCapabilities(streaming=True),
         skills=[],
     )
+    card.supported_interfaces.extend([
+        AgentInterface(
+            protocol_binding='JSONRPC',
+            protocol_version='1.0',
+            url='http://127.0.0.1:8083/',
+        )
+    ])
+    return card
 
 
-def _build_app() -> ConfigurableA2AStarletteApplication:
-    return ConfigurableA2AStarletteApplication(
+def _build_app() -> A2AHttpApplication:
+    return A2AHttpApplication(
         agent_card=_build_agent_card(),
         http_handler=Mock(),
     )

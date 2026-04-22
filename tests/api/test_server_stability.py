@@ -3,7 +3,10 @@ import asyncio
 import pytest
 import requests
 
-from tests.api.utils import api_path, gemini_token, md_json_path, meta_path
+from tests.api.utils import api_path, llm_api_key, md_json_path, meta_path
+
+
+pytestmark = pytest.mark.e2e
 
 
 ARXIV_IDENTIFIER = (
@@ -46,7 +49,7 @@ def _request(api_server, method: str, path: str, **kwargs):
 @pytest.mark.anyio
 async def test_api_server_handles_multiple_concurrent_requests(api_server):
     api_server.reset_log_cursor()
-    token = gemini_token(api_server)
+    token = llm_api_key(api_server)
 
     responses = await asyncio.gather(
         asyncio.to_thread(
@@ -78,7 +81,7 @@ async def test_api_server_handles_multiple_concurrent_requests(api_server):
             api_server,
             'post',
             api_path('/query/arxiv'),
-            params={'gemini_token': token},
+            params={'llm_api_key': token},
             json=ARXIV_QUERY_PAYLOAD,
         ),
         asyncio.to_thread(
@@ -86,7 +89,7 @@ async def test_api_server_handles_multiple_concurrent_requests(api_server):
             api_server,
             'post',
             api_path('/query/pubmed'),
-            params={'gemini_token': token},
+            params={'llm_api_key': token},
             json=PUBMED_QUERY_PAYLOAD,
         ),
     )

@@ -12,10 +12,13 @@ from tests.api.utils import (
     meta_path,
     md_plain_path,
     md_json_path,
-    gemini_token,
+    llm_api_key,
     invoke_mcp_tool,
     extract_message,
 )
+
+pytestmark = pytest.mark.e2e
+
 
 ARXIV_ID = "2411.01830"
 PUBMED_PMCID = "10554290"

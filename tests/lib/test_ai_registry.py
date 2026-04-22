@@ -19,7 +19,7 @@ def test_register_tool_deduplicates_by_function_name():
         tools[:] = original_tools
 
 
-def test_build_tool_list_keeps_google_search_and_custom_tools():
+def test_build_tool_list_keeps_web_search_and_custom_tools():
     original_tools = list(tools)
 
     def sample_tool(value: str) -> str:
@@ -33,7 +33,7 @@ def test_build_tool_list_keeps_google_search_and_custom_tools():
 
         assert any(
             callable(tool)
-            and getattr(tool, '__name__', None) == 'google_search'
+            and getattr(tool, '__name__', None) == 'web_search'
             for tool in configured_tools
         )
         assert any(callable(tool) and tool is sample_tool for tool in configured_tools)

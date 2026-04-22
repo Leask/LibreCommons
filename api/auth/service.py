@@ -23,7 +23,7 @@ from .api_keys import (
     revoke_api_key_for_user,
     verify_api_key_token,
 )
-from .gemini import current_gemini_token, extract_gemini_bypass_token
+from .llm import current_llm_api_key, extract_llm_bypass_token
 
 SESSION_DATA_KEY = 'auth'
 SESSION_STATE_KEY = 'oauth_state'
@@ -645,24 +645,27 @@ class AuthManager:
             bypass_token: Optional[str] = None
             if (
                 allowed_normalized is None
-                or 'gemini_token' in allowed_normalized
+                or 'llm_api_key' in allowed_normalized
             ):
-                bypass_token = request.headers.get(
-                    'GEMINI_API_KEY'
-                ) or request.headers.get('gemini_api_key')
+                bypass_token = (
+                    request.headers.get('AZURE_OPENAI_API_KEY')
+                    or request.headers.get('azure_openai_api_key')
+                    or request.headers.get('OPENAI_API_KEY')
+                    or request.headers.get('openai_api_key')
+                )
                 if not bypass_token:
                     state = request.scope.get('state')
                     if isinstance(state, dict):
-                        bypass_token = state.get('gemini_token_bypass')
+                        bypass_token = state.get('llm_api_key_bypass')
                 if not bypass_token:
-                    bypass_token = current_gemini_token.get()
+                    bypass_token = current_llm_api_key.get()
                 if bypass_token:
                     return _ensure_allowed(
                         {
-                            'sub': '__gemini__',
+                            'sub': '__llm__',
                             'email': None,
-                            'via': 'gemini_token',
-                            'gemini_token': bypass_token,
+                            'via': 'llm_api_key',
+                            'llm_api_key': bypass_token,
                             'auth_level': AuthLevel.AUTHENTICATED.value,
                             'session_id': None,
                         }
@@ -738,22 +741,22 @@ class AuthManager:
                 }
 
             token = self._extract_bearer_token(authorization)
-            bypass_token = extract_gemini_bypass_token(token)
+            bypass_token = extract_llm_bypass_token(token)
             if bypass_token:
                 return {
-                    'sub': '__gemini__',
+                    'sub': '__llm__',
                     'email': None,
-                    'via': 'gemini_token',
-                    'gemini_token': bypass_token,
+                    'via': 'llm_api_key',
+                    'llm_api_key': bypass_token,
                     'auth_level': AuthLevel.AUTHENTICATED.value,
                 }
-            bypass_token = current_gemini_token.get()
+            bypass_token = current_llm_api_key.get()
             if bypass_token:
                 return {
-                    'sub': '__gemini__',
+                    'sub': '__llm__',
                     'email': None,
-                    'via': 'gemini_token',
-                    'gemini_token': bypass_token,
+                    'via': 'llm_api_key',
+                    'llm_api_key': bypass_token,
                     'auth_level': AuthLevel.AUTHENTICATED.value,
                 }
             if not token:

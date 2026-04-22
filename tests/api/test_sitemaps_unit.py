@@ -3,6 +3,9 @@ import pytest
 import api.sitemaps as sitemaps
 
 
+pytestmark = pytest.mark.unit
+
+
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'

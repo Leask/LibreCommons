@@ -1,6 +1,6 @@
 export const LLM_KEYS_STORAGE_KEY = 'ii-commons-llm-keys'
 
-export type LlmProviderId = 'gemini' | 'openai' | string
+export type LlmProviderId = 'azure_openai' | 'openai' | string
 
 type KeySource = 'byok' | 'provisioned'
 

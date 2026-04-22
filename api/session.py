@@ -1,3 +1,5 @@
+import asyncio
+
 from datetime import datetime
 from typing import Optional, Dict, Any
 
@@ -9,6 +11,7 @@ from lib.schema import table_name
 _session_schema_ready = False
 SESSION_TABLE = table_name('agent_sessions')
 HISTORY_TABLE = table_name('agent_history')
+_SESSION_SCHEMA_RETRYABLE_ERROR = 'tuple concurrently updated'
 
 
 class Session:
@@ -164,7 +167,7 @@ async def init_session_schema() -> None:
     if _session_schema_ready:
         return
 
-    await execute_query(
+    await _execute_session_schema_ddl(
         'CREATE EXTENSION IF NOT EXISTS citext',
         access_mode='primary',
     )
@@ -195,8 +198,8 @@ async def init_session_schema() -> None:
             ON DELETE CASCADE
     )
     """
-    await execute_query(sessions_sql, access_mode='primary')
-    await execute_query(history_sql, access_mode='primary')
+    await _execute_session_schema_ddl(sessions_sql, access_mode='primary')
+    await _execute_session_schema_ddl(history_sql, access_mode='primary')
 
     trigger_sqls = [
         """
@@ -211,18 +214,29 @@ async def init_session_schema() -> None:
         $$
         """.strip(),
         f"""
-        DROP TRIGGER IF EXISTS trig_touch_agent_sessions
-        ON {SESSION_TABLE}
-        """.strip(),
-        f"""
-        CREATE TRIGGER trig_touch_agent_sessions
-        BEFORE UPDATE ON {SESSION_TABLE}
-        FOR EACH ROW
-        EXECUTE FUNCTION commons.touch_agent_sessions_updated_at()
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_trigger
+                WHERE tgname = 'trig_touch_agent_sessions'
+                  AND tgrelid = '{SESSION_TABLE}'::regclass
+                  AND NOT tgisinternal
+            ) THEN
+                CREATE TRIGGER trig_touch_agent_sessions
+                BEFORE UPDATE ON {SESSION_TABLE}
+                FOR EACH ROW
+                EXECUTE FUNCTION commons.touch_agent_sessions_updated_at();
+            END IF;
+        EXCEPTION
+            WHEN duplicate_object THEN
+                NULL;
+        END;
+        $$;
         """.strip(),
     ]
     for trigger_sql in trigger_sqls:
-        await execute_query(trigger_sql, access_mode='primary')
+        await _execute_session_schema_ddl(trigger_sql, access_mode='primary')
 
     sessions_index_sqls = [
         'CREATE INDEX IF NOT EXISTS agent_sessions__session_id__idx '
@@ -243,7 +257,7 @@ async def init_session_schema() -> None:
         f'ON {HISTORY_TABLE} (token)',
     ]
     for index_sql in sessions_index_sqls + history_index_sqls:
-        await execute_query(index_sql, access_mode='primary')
+        await _execute_session_schema_ddl(index_sql, access_mode='primary')
 
     _session_schema_ready = True
 
@@ -252,6 +266,25 @@ async def _ensure_session_table_async() -> None:
     # Provision session schema during service startup instead of on request
     # paths to avoid DDL under traffic.
     return None
+
+
+async def _execute_session_schema_ddl(
+    sql: str,
+    *,
+    access_mode: str = 'primary',
+    max_attempts: int = 5,
+) -> None:
+    for attempt in range(1, max_attempts + 1):
+        try:
+            await execute_query(sql, access_mode=access_mode)
+            return
+        except Exception as exc:
+            if (
+                _SESSION_SCHEMA_RETRYABLE_ERROR not in str(exc).lower()
+                or attempt >= max_attempts
+            ):
+                raise
+            await asyncio.sleep(0.1 * attempt)
 
 
 def estimate_tokens(text: str) -> int:

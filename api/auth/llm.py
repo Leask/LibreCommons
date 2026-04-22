@@ -1,4 +1,4 @@
-"""Utilities for bypassing auth via the gemini_token query parameter."""
+"""Utilities for bypassing auth via the llm_api_key query parameter."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from urllib.parse import parse_qs
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 
-BYPASS_QUERY_PARAM = "gemini_token"
-BYPASS_HEADER_PREFIX = "gemini::"
-DEFAULT_ALLOWED_METHODS: Set[str] = {"POST"}
+BYPASS_QUERY_PARAM = 'llm_api_key'
+BYPASS_HEADER_PREFIX = 'llm::'
+DEFAULT_ALLOWED_METHODS: Set[str] = {'POST'}
 DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
     '/',
     '/messages',
@@ -22,32 +22,39 @@ DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
 }
 
 
-current_gemini_token: ContextVar[str | None] = ContextVar(
-    "current_gemini_token",
+current_llm_api_key: ContextVar[str | None] = ContextVar(
+    'current_llm_api_key',
     default=None,
 )
 
 
 def _normalize_path(path: str | None) -> str:
-    if not path or path == "/":
-        return "/"
-    normalized = path.rstrip("/")
-    return normalized or "/"
+    if not path or path == '/':
+        return '/'
+    normalized = path.rstrip('/')
+    return normalized or '/'
 
 
-def _load_path_prefixes(default: Set[str], overrides: Sequence[str] | None) -> Set[str]:
+def _load_path_prefixes(
+    default: Set[str],
+    overrides: Sequence[str] | None,
+) -> Set[str]:
     if overrides:
-        return {(_normalize_path(p) if p else "/") for p in overrides}
+        return {(_normalize_path(p) if p else '/') for p in overrides}
     return set(default)
 
 
 def _split_env_list(value: str | None) -> list[str]:
     if not value:
         return []
-    return [item.strip() for item in value.split(",") if item.strip()]
+    return [item.strip() for item in value.split(',') if item.strip()]
 
 
-def extract_gemini_bypass_token(token: str | None, *, prefix: str = BYPASS_HEADER_PREFIX) -> str | None:
+def extract_llm_bypass_token(
+    token: str | None,
+    *,
+    prefix: str = BYPASS_HEADER_PREFIX,
+) -> str | None:
     if not token:
         return None
     if not token.startswith(prefix):
@@ -56,7 +63,7 @@ def extract_gemini_bypass_token(token: str | None, *, prefix: str = BYPASS_HEADE
     return payload or None
 
 
-class GeminiTokenBypassMiddleware:
+class LLMTokenBypassMiddleware:
     def __init__(
         self,
         app: ASGIApp,
@@ -71,7 +78,8 @@ class GeminiTokenBypassMiddleware:
         self.query_param = query_param
         self.header_prefix = header_prefix
         env_paths = _split_env_list(
-            os.getenv(env_override, "") if env_override else None)
+            os.getenv(env_override, '') if env_override else None
+        )
         combined_paths: list[str] | None
         if allowed_path_prefixes:
             combined_paths = list(allowed_path_prefixes)
@@ -89,24 +97,24 @@ class GeminiTokenBypassMiddleware:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope.get("type") != "http":
+        if scope.get('type') != 'http':
             await self.app(scope, receive, send)
             return
 
-        method = scope.get("method", "").upper()
-        path = _normalize_path(scope.get("path"))
+        method = scope.get('method', '').upper()
+        path = _normalize_path(scope.get('path'))
         token = None
 
         if not self.allowed_methods or method in self.allowed_methods:
             if any(
-                path == prefix or path.startswith(prefix + "/")
+                path == prefix or path.startswith(prefix + '/')
                 for prefix in self.allowed_path_prefixes
             ):
-                raw_qs = scope.get("query_string", b"")
+                raw_qs = scope.get('query_string', b'')
                 if raw_qs:
                     try:
                         query_params = parse_qs(
-                            raw_qs.decode("utf-8", errors="ignore"),
+                            raw_qs.decode('utf-8', errors='ignore'),
                             keep_blank_values=True,
                         )
                     except Exception:
@@ -115,35 +123,35 @@ class GeminiTokenBypassMiddleware:
                     token_candidates = query_params.get(self.query_param)
                     if token_candidates:
                         token = next(
-                            (value for value in reversed(
-                                token_candidates) if value),
+                            (value for value in reversed(token_candidates) if value),
                             None,
                         )
 
-        scope_state = scope.setdefault("state", {})
+        scope_state = scope.setdefault('state', {})
         token_context = None
 
         if token:
-            scope_state["gemini_token_bypass"] = token
-            header_value = f"Bearer {self.header_prefix}{token}".encode(
-                "latin-1")
-            headers = list(scope.get("headers", []))
-            if not any(key.lower() == b"authorization" for key, _ in headers):
-                headers.append((b"authorization", header_value))
-                scope["headers"] = headers
-            token_context = current_gemini_token.set(token)
+            scope_state['llm_api_key_bypass'] = token
+            header_value = f'Bearer {self.header_prefix}{token}'.encode(
+                'latin-1'
+            )
+            headers = list(scope.get('headers', []))
+            if not any(key.lower() == b'authorization' for key, _ in headers):
+                headers.append((b'authorization', header_value))
+                scope['headers'] = headers
+            token_context = current_llm_api_key.set(token)
 
         try:
             await self.app(scope, receive, send)
         finally:
             if token_context is not None:
-                current_gemini_token.reset(token_context)
+                current_llm_api_key.reset(token_context)
 
 
 __all__ = [
-    "BYPASS_HEADER_PREFIX",
-    "BYPASS_QUERY_PARAM",
-    "GeminiTokenBypassMiddleware",
-    "extract_gemini_bypass_token",
-    "current_gemini_token",
+    'BYPASS_HEADER_PREFIX',
+    'BYPASS_QUERY_PARAM',
+    'LLMTokenBypassMiddleware',
+    'extract_llm_bypass_token',
+    'current_llm_api_key',
 ]
