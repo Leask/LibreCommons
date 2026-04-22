@@ -20,7 +20,6 @@ from pydantic import Field, create_model
 from lib.azure_openai import (
     AZURE_OPENAI_DEPLOYMENT,
     AZURE_OPENAI_REFINE_DEPLOYMENT,
-    AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT,
     get_azure_client,
     resolve_azure_api_key,
 )
@@ -96,7 +95,7 @@ _default_client: Optional[AsyncAzureOpenAI] = None
 DEFAULT_SAMPLING = {
     'temperature': 0.3,
     'top_p': 0.95,
-    'max_completion_tokens': MODEL_MAX_OUTPUT_TOKENS,
+    'max_output_tokens': MODEL_MAX_OUTPUT_TOKENS,
 }
 MAX_TOOL_RESULT_ITEMS = max(
     1,
@@ -105,10 +104,6 @@ MAX_TOOL_RESULT_ITEMS = max(
 MAX_TOOL_RESULT_TEXT_CHARS = max(
     256,
     int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', '1200')),
-)
-MAX_WEB_SEARCH_RESULT_CHARS = max(
-    512,
-    int(os.getenv('LLM_WEB_SEARCH_RESULT_CHARS', '5000')),
 )
 SEARCH_TOOL_NAMES = {
     'query_arxiv_tool',
@@ -270,22 +265,18 @@ async def generate(
     client = get_client(llm_api_key)
     request_kwargs: dict[str, Any] = {
         'model': model,
-        'messages': [{'role': 'user', 'content': prompt}],
+        'input': prompt,
         **DEFAULT_SAMPLING,
     }
     if json:
-        request_kwargs['response_format'] = {'type': 'json_object'}
+        request_kwargs['text'] = {'format': {'type': 'json_object'}}
     response = await _call_with_model_retries(
         'generate',
-        lambda: client.chat.completions.create(**request_kwargs),
+        lambda: client.responses.create(**request_kwargs),
     )
     usage_metadata = getattr(response, 'usage', None)
     log_usage('generate', usage_metadata)
-    choices = getattr(response, 'choices', None) or []
-    if not choices:
-        return ''
-    message = getattr(choices[0], 'message', None)
-    return _message_text(getattr(message, 'content', None))
+    return getattr(response, 'output_text', None) or ''
 
 
 def register_tool(func: Callable[..., Any]):
@@ -374,61 +365,33 @@ def _usage_fields(
     return prompt_tokens, completion_tokens, total_tokens
 
 
-def _convert_contents_to_messages(
+def _convert_contents_to_input_items(
     contents: list[ChatMessage],
-    system_instruction: Optional[str] = None,
 ) -> list[ChatMessage]:
     messages: list[dict[str, Any]] = []
-    if system_instruction:
-        messages.append({'role': 'system', 'content': system_instruction})
-
     for content in contents:
         role = str(content.get('role') or 'user').strip() or 'user'
+        if role not in {'user', 'assistant', 'system', 'developer'}:
+            continue
         text = _message_text(content.get('content')).strip()
         if not text:
             continue
-        messages.append({'role': role, 'content': text})
-
+        message: dict[str, Any] = {
+            'type': 'message',
+            'role': role,
+            'content': text,
+        }
+        if role == 'assistant':
+            message['phase'] = 'final_answer'
+        messages.append(message)
     return messages
 
 
-async def _run_grounded_search(
-    query: str,
-    llm_api_key: Optional[str] = None,
-) -> str:
-    client = get_client(llm_api_key)
-    response = await _call_with_model_retries(
-        'web_search',
-        lambda: client.responses.create(
-            model=AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT,
-            tools=[{'type': 'web_search'}],
-            tool_choice='auto',
-            input=query,
-        ),
-    )
-    log_usage('web_search', getattr(response, 'usage', None))
-    return getattr(response, 'output_text', None) or ''
-
-
-def _build_web_search_tool(
-    llm_api_key: Optional[str] = None,
-) -> Callable[..., Any]:
-    async def web_search(query: str) -> str:
-        """Search the web for up-to-date information.
-
-        Args:
-          query: The web search query.
-        """
-        return await _run_grounded_search(query, llm_api_key=llm_api_key)
-
-    return web_search
-
-
-def _build_tool_list(llm_api_key: Optional[str] = None) -> list[Any]:
+def _build_tool_list() -> list[Any]:
     configured_tools: list[Any] = []
     seen_names: set[str] = set()
 
-    for tool in [_build_web_search_tool(llm_api_key), *list(tools)]:
+    for tool in list(tools):
         tool_name = getattr(tool, '__name__', None)
         if tool_name and tool_name in seen_names:
             continue
@@ -517,25 +480,29 @@ def _build_tool_param_model(tool: Callable[..., Any]) -> type[Any]:
     return model
 
 
-def _build_openai_tool_specs(
-    llm_api_key: Optional[str] = None,
-) -> tuple[list[Any], dict[str, Callable[..., Any]]]:
+def _build_responses_tool_specs() -> tuple[list[Any], dict[str, Callable[..., Any]]]:
     tool_specs: list[Any] = []
     tool_map: dict[str, Callable[..., Any]] = {}
 
-    for tool in _build_tool_list(llm_api_key):
+    tool_specs.append({'type': 'web_search'})
+
+    for tool in _build_tool_list():
         tool_name = getattr(tool, '__name__', None)
         if not tool_name:
             continue
         tool_map[tool_name] = tool
         description, _ = _docstring_sections(tool)
         param_model = _build_tool_param_model(tool)
+        schema = param_model.model_json_schema()
+        schema.setdefault('additionalProperties', False)
         tool_specs.append(
-            openai.pydantic_function_tool(
-                param_model,
-                name=tool_name,
-                description=description or None,
-            )
+            {
+                'type': 'function',
+                'name': tool_name,
+                'description': description or '',
+                'parameters': schema,
+                'strict': False,
+            }
         )
 
     return tool_specs, tool_map
@@ -584,8 +551,6 @@ def _compact_search_result_entry(result: Mapping[str, Any]) -> dict[str, Any]:
 def _compact_tool_result(result: Any, tool_name: str) -> Any:
     if result is None:
         return ''
-    if tool_name == 'web_search' and isinstance(result, str):
-        return _truncate_text(result, MAX_WEB_SEARCH_RESULT_CHARS)
     if tool_name in SEARCH_TOOL_NAMES and isinstance(result, list):
         compact_results: list[Any] = []
         for item in result[:MAX_TOOL_RESULT_ITEMS]:
@@ -655,6 +620,15 @@ async def _execute_tool_call(
         return f'Error executing tool {function_name}: {exc}'
 
 
+def _extract_response_function_calls(response: Any) -> list[Any]:
+    output_items = getattr(response, 'output', None) or []
+    return [
+        item
+        for item in output_items
+        if getattr(item, 'type', None) == 'function_call'
+    ]
+
+
 def log_usage(
     label: str,
     usage_metadata: Any,
@@ -692,13 +666,14 @@ async def stream_chat_response(
     template_expender: Optional[Callable[[str], Any]] = None,
     state: Optional[ChatResponseState] = None,
 ) -> AsyncIterator[str]:
-    conversation = _convert_contents_to_messages(contents, system_instruction)
+    pending_input: Any = _convert_contents_to_input_items(contents)
     client = get_client(llm_api_key)
-    tool_specs, tool_map = _build_openai_tool_specs(llm_api_key)
+    tool_specs, tool_map = _build_responses_tool_specs()
 
     response_text = ''
     total_token_count = 0
     usage_metadata = None
+    previous_response_id: Optional[str] = None
 
     iteration = 0
     while True:
@@ -707,142 +682,89 @@ async def stream_chat_response(
         if DEBUG:
             print(
                 f'\n[Agent send] Iteration {iteration}, '
-                f'contents turns: {len(conversation)}'
+                f'previous_response_id={previous_response_id}'
             )
-            for index, content in enumerate(conversation):
-                print(
-                    f'  Turn {index}: role={content.get("role")}, '
-                    f'has_tool_calls={bool(content.get("tool_calls"))}'
-                )
 
         attempt = 0
         while True:
             attempt += 1
-            thinking_open = False
             emitted_output = False
             turn_usage_metadata = None
             line_buffer = ''
-            function_calls_this_turn: list[dict[str, Any]] = []
-            tool_call_buffers: dict[int, dict[str, Any]] = {}
+            function_calls_this_turn: list[Any] = []
             turn_response_text = ''
+            completed_response = None
 
             try:
-                stream = await client.chat.completions.create(
-                    model=MODEL_LLM,
-                    messages=conversation,
-                    tools=tool_specs or openai.NOT_GIVEN,
-                    tool_choice='auto' if tool_specs else openai.NOT_GIVEN,
-                    parallel_tool_calls=(
-                        True if tool_specs else openai.NOT_GIVEN
+                request_kwargs: dict[str, Any] = {
+                    'model': MODEL_LLM,
+                    'input': pending_input,
+                    'tools': tool_specs or openai.NOT_GIVEN,
+                    'tool_choice': 'auto',
+                    'parallel_tool_calls': True,
+                    'stream': True,
+                    'previous_response_id': (
+                        previous_response_id or openai.NOT_GIVEN
                     ),
-                    stream=True,
-                    stream_options={'include_usage': True},
                     **DEFAULT_SAMPLING,
-                )
-                async for chunk in stream:
-                    usage = getattr(chunk, 'usage', None)
-                    if usage is not None:
-                        turn_usage_metadata = usage
+                }
+                if previous_response_id is None and system_instruction:
+                    request_kwargs['instructions'] = system_instruction
 
-                    choices = getattr(chunk, 'choices', None)
-                    if not isinstance(choices, list) or not choices:
-                        continue
-
-                    for choice in choices:
-                        delta = getattr(choice, 'delta', None)
-                        if delta is None:
+                stream = await client.responses.create(**request_kwargs)
+                async for event in stream:
+                    event_type = getattr(event, 'type', '')
+                    if event_type == 'response.output_text.delta':
+                        delta_text = getattr(event, 'delta', '') or ''
+                        if not delta_text:
                             continue
 
-                        if thinking_open and not yield_thinking:
-                            thinking_open = False
+                        turn_response_text += delta_text
+                        line_buffer += delta_text
 
-                        delta_text = _message_text(
-                            getattr(delta, 'content', None)
-                        )
-                        if delta_text:
-                            if thinking_open:
-                                yield '\n</think>\n\n'
-                                emitted_output = True
-                                thinking_open = False
-
-                            turn_response_text += delta_text
-                            line_buffer += delta_text
-
-                            if '\n' in line_buffer:
-                                while True:
-                                    newline_index = line_buffer.find('\n')
-                                    if newline_index == -1:
-                                        break
-                                    to_yield = line_buffer[:newline_index + 1]
-                                    yield await _render_chunk(
-                                        to_yield,
-                                        template_expender,
-                                    )
-                                    emitted_output = True
-                                    line_buffer = (
-                                        line_buffer[newline_index + 1:]
-                                    )
-                            elif len(line_buffer) > 100:
-                                if 'MARKDOWN:' not in line_buffer[-20:]:
-                                    yield await _render_chunk(
-                                        line_buffer,
-                                        template_expender,
-                                    )
-                                    emitted_output = True
-                                    line_buffer = ''
-
-                        tool_calls = getattr(delta, 'tool_calls', None) or []
-                        for tool_call in tool_calls:
-                            index = getattr(tool_call, 'index', None)
-                            if index is None:
-                                index = len(tool_call_buffers)
-                            entry = tool_call_buffers.setdefault(
-                                index,
-                                {
-                                    'id': None,
-                                    'type': 'function',
-                                    'function': {
-                                        'name': '',
-                                        'arguments': '',
-                                    },
-                                },
-                            )
-                            tool_call_id = getattr(tool_call, 'id', None)
-                            if tool_call_id:
-                                entry['id'] = tool_call_id
-                            tool_call_type = getattr(tool_call, 'type', None)
-                            if tool_call_type:
-                                entry['type'] = tool_call_type
-                            function = getattr(tool_call, 'function', None)
-                            if function is None:
-                                continue
-                            function_name = getattr(function, 'name', None)
-                            if function_name:
-                                entry['function']['name'] = function_name
-                            function_arguments = getattr(
-                                function,
-                                'arguments',
-                                None,
-                            )
-                            if function_arguments:
-                                entry['function']['arguments'] += (
-                                    function_arguments
+                        if '\n' in line_buffer:
+                            while True:
+                                newline_index = line_buffer.find('\n')
+                                if newline_index == -1:
+                                    break
+                                to_yield = line_buffer[:newline_index + 1]
+                                yield await _render_chunk(
+                                    to_yield,
+                                    template_expender,
                                 )
+                                emitted_output = True
+                                line_buffer = (
+                                    line_buffer[newline_index + 1:]
+                                )
+                        elif len(line_buffer) > 100:
+                            if 'MARKDOWN:' not in line_buffer[-20:]:
+                                yield await _render_chunk(
+                                    line_buffer,
+                                    template_expender,
+                                )
+                                emitted_output = True
+                                line_buffer = ''
+                        continue
 
-                if thinking_open:
-                    yield '\n</think>\n\n'
-                    emitted_output = True
+                    if event_type == 'response.completed':
+                        completed_response = getattr(event, 'response', None)
+
                 if line_buffer:
                     yield await _render_chunk(line_buffer, template_expender)
                     emitted_output = True
 
+                if completed_response is None:
+                    raise RuntimeError(
+                        'Responses stream ended without a completed response.'
+                    )
+
                 response_text += turn_response_text
+                turn_usage_metadata = getattr(completed_response, 'usage', None)
                 usage_metadata = turn_usage_metadata
-                function_calls_this_turn = [
-                    value
-                    for _, value in sorted(tool_call_buffers.items())
-                    if value.get('function', {}).get('name')
-                ]
+                function_calls_this_turn = _extract_response_function_calls(
+                    completed_response
+                )
+                previous_response_id = getattr(completed_response, 'id', None)
                 break
             except Exception as exc:
                 can_retry = (
@@ -859,7 +781,7 @@ async def stream_chat_response(
             elapsed = time.perf_counter() - iteration_started
             print(
                 f'[Agent send] Turn {iteration} finished. '
-                f'FCs: {len(function_calls_this_turn)} '
+                f'FCs={len(function_calls_this_turn)} '
                 f'elapsed={elapsed:.3f}s'
             )
 
@@ -869,23 +791,16 @@ async def stream_chat_response(
                 total_token_count = 0
 
         if function_calls_this_turn:
-            assistant_message: dict[str, Any] = {
-                'role': 'assistant',
-                'content': turn_response_text,
-                'tool_calls': [],
-            }
-            conversation.append(assistant_message)
             if yield_tools and DEBUG:
                 yield '\n<tools>\n'
 
             tool_invocations: list[tuple[str, str, dict[str, Any]]] = []
             for index, function_call in enumerate(function_calls_this_turn):
-                function_name = function_call['function']['name']
+                function_name = getattr(function_call, 'name', None) or ''
                 function_args_text = (
-                    function_call.get('function', {}).get('arguments')
-                    or '{}'
+                    getattr(function_call, 'arguments', None) or '{}'
                 )
-                function_id = function_call.get('id') or (
+                function_id = getattr(function_call, 'call_id', None) or (
                     f'call_{iteration}_{index}'
                 )
                 try:
@@ -901,19 +816,6 @@ async def stream_chat_response(
                         tools_str += f'\n- {arg_key}: {arg_val}'
                     yield tools_str + '\n'
 
-                assistant_message['tool_calls'].append(
-                    {
-                        'id': function_id,
-                        'type': 'function',
-                        'function': {
-                            'name': function_name,
-                            'arguments': json.dumps(
-                                function_args,
-                                ensure_ascii=False,
-                            ),
-                        },
-                    }
-                )
                 tool_invocations.append(
                     (function_id, function_name, function_args)
                 )
@@ -929,21 +831,22 @@ async def stream_chat_response(
                 ]
             )
 
+            pending_outputs: list[dict[str, Any]] = []
             for (
                 function_id,
-                _function_name,
+                function_name,
                 _function_args,
             ), result in zip(tool_invocations, tool_results):
                 if yield_tools and DEBUG:
                     yield f'= {result}\n'
 
-                conversation.append(
+                pending_outputs.append(
                     {
-                        'role': 'tool',
-                        'tool_call_id': function_id,
-                        'content': _serialize_tool_result(
+                        'type': 'function_call_output',
+                        'call_id': function_id,
+                        'output': _serialize_tool_result(
                             result,
-                            tool_name=_function_name,
+                            tool_name=function_name,
                         ),
                     }
                 )
@@ -951,15 +854,9 @@ async def stream_chat_response(
             if yield_tools and DEBUG:
                 yield '</tools>\n'
 
+            pending_input = pending_outputs
             continue
 
-        if turn_response_text:
-            conversation.append(
-                {
-                    'role': 'assistant',
-                    'content': turn_response_text,
-                }
-            )
         break
 
     if state is not None:
@@ -1015,26 +912,22 @@ async def _refine_query_with_llm(prompt: str, as_json: bool = False) -> str:
     client = get_client()
     request_kwargs: dict[str, Any] = {
         'model': REFINE_QUERY_MODEL,
-        'messages': [{'role': 'user', 'content': prompt}],
+        'input': prompt,
         'temperature': 0.7,
         'top_p': 0.95,
-        'max_completion_tokens': 8192,
+        'max_output_tokens': 8192,
     }
     if as_json:
-        request_kwargs['response_format'] = {'type': 'json_object'}
+        request_kwargs['text'] = {'format': {'type': 'json_object'}}
     try:
         response = await _call_with_model_retries(
             'refine_query',
-            lambda: client.chat.completions.create(**request_kwargs),
+            lambda: client.responses.create(**request_kwargs),
         )
     finally:
         if proxy:
             os.environ.pop('ALL_PROXY', None)
-    choices = getattr(response, 'choices', None) or []
-    if not choices:
-        return ''
-    message = getattr(choices[0], 'message', None)
-    return _message_text(getattr(message, 'content', None))
+    return getattr(response, 'output_text', None) or ''
 
 
 async def refine_query(query: str) -> Mapping[str, List[str]]:
@@ -1355,9 +1248,9 @@ __all__ = [
     'MODEL_LLM',
     'TEI_API',
     'TEI_TOKEN_LIMIT',
-    '_build_openai_tool_specs',
+    '_build_responses_tool_specs',
     '_build_tool_list',
-    '_convert_contents_to_messages',
+    '_convert_contents_to_input_items',
     'count_tokens',
     'build_contents',
     'generate',

@@ -8,34 +8,47 @@ import httpx
 import lib.ai as shared_ai
 
 
-class _FakeGenerateModels:
+def _usage(
+    prompt_tokens: int = 1,
+    completion_tokens: int = 1,
+    total_tokens: int = 2,
+):
+    return SimpleNamespace(
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+    )
+
+
+def _completed_response(output, *, response_id='resp_1', output_text=''):
+    return SimpleNamespace(
+        id=response_id,
+        output=output,
+        output_text=output_text,
+        usage=_usage(),
+    )
+
+
+class _FakeResponsesGenerate:
     def __init__(self):
         self.calls = 0
 
-    async def generate_content(self, **kwargs):
+    async def create(self, **kwargs):
         del kwargs
         self.calls += 1
         if self.calls == 1:
             raise httpx.ReadTimeout('temporary overload')
         return SimpleNamespace(
-            choices=[
-                SimpleNamespace(
-                    message=SimpleNamespace(content='ok'),
-                )
-            ],
-            usage=SimpleNamespace(
-                prompt_tokens=1,
-                completion_tokens=1,
-                total_tokens=2,
-            ),
+            output_text='ok',
+            usage=_usage(),
         )
 
 
-class _FakeStreamModels:
+class _FakeResponsesStream:
     def __init__(self):
         self.calls = 0
 
-    async def generate_content_stream(self, **kwargs):
+    async def create(self, **kwargs):
         del kwargs
         self.calls += 1
         if self.calls == 1:
@@ -47,33 +60,23 @@ class _FakeStreamModels:
 
         async def success_stream():
             yield SimpleNamespace(
-                usage=SimpleNamespace(
-                    prompt_tokens=1,
-                    completion_tokens=1,
-                    total_tokens=2,
+                type='response.output_text.delta',
+                delta='hello\n',
+            )
+            yield SimpleNamespace(
+                type='response.completed',
+                response=_completed_response(
+                    [SimpleNamespace(type='message')],
+                    output_text='hello\n',
                 ),
-                choices=[
-                    SimpleNamespace(
-                        delta=SimpleNamespace(
-                            content='hello\n',
-                            tool_calls=None,
-                        )
-                    )
-                ],
             )
 
         return success_stream()
 
 
 def test_generate_retries_retryable_model_errors(monkeypatch):
-    fake_models = _FakeGenerateModels()
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=fake_models.generate_content,
-            )
-        )
-    )
+    fake_responses = _FakeResponsesGenerate()
+    fake_client = SimpleNamespace(responses=fake_responses)
     retry_calls = []
 
     async def fake_sleep_before_retry(label, attempt, exc):
@@ -90,20 +93,14 @@ def test_generate_retries_retryable_model_errors(monkeypatch):
     result = asyncio.run(shared_ai.generate('test prompt'))
 
     assert result == 'ok'
-    assert fake_models.calls == 2
+    assert fake_responses.calls == 2
     assert len(retry_calls) == 1
     assert retry_calls[0][0] == 'generate'
 
 
 def test_send_retries_stream_errors_before_output(monkeypatch):
-    fake_models = _FakeStreamModels()
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=fake_models.generate_content_stream,
-            )
-        )
-    )
+    fake_responses = _FakeResponsesStream()
+    fake_client = SimpleNamespace(responses=fake_responses)
     retry_calls = []
 
     async def fake_sleep_before_retry(label, attempt, exc):
@@ -127,13 +124,13 @@ def test_send_retries_stream_errors_before_output(monkeypatch):
     result = asyncio.run(collect_output())
 
     assert result == 'hello\n'
-    assert fake_models.calls == 2
+    assert fake_responses.calls == 2
     assert len(retry_calls) == 1
     assert retry_calls[0][0] == 'send'
 
 
 def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
-    class _FakeStreamingCompletions:
+    class _FakeResponses:
         def __init__(self):
             self.calls = 0
 
@@ -144,37 +141,23 @@ def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
             if self.calls == 1:
                 async def tool_stream():
                     yield SimpleNamespace(
-                        choices=[
-                            SimpleNamespace(
-                                delta=SimpleNamespace(
-                                    content='',
-                                    tool_calls=[
-                                        SimpleNamespace(
-                                            index=0,
-                                            id='call_0',
-                                            type='function',
-                                            function=SimpleNamespace(
-                                                name='slow_tool',
-                                                arguments=json.dumps({'delay': 0.2}),
-                                            ),
-                                        ),
-                                        SimpleNamespace(
-                                            index=1,
-                                            id='call_1',
-                                            type='function',
-                                            function=SimpleNamespace(
-                                                name='slow_tool',
-                                                arguments=json.dumps({'delay': 0.2}),
-                                            ),
-                                        ),
-                                    ],
-                                )
-                            )
-                        ],
-                        usage=SimpleNamespace(
-                            prompt_tokens=1,
-                            completion_tokens=1,
-                            total_tokens=2,
+                        type='response.completed',
+                        response=_completed_response(
+                            [
+                                SimpleNamespace(
+                                    type='function_call',
+                                    call_id='call_0',
+                                    name='slow_tool',
+                                    arguments=json.dumps({'delay': 0.2}),
+                                ),
+                                SimpleNamespace(
+                                    type='function_call',
+                                    call_id='call_1',
+                                    name='slow_tool',
+                                    arguments=json.dumps({'delay': 0.2}),
+                                ),
+                            ],
+                            response_id='resp_tools',
                         ),
                     )
 
@@ -182,18 +165,15 @@ def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
 
             async def final_stream():
                 yield SimpleNamespace(
-                    choices=[
-                        SimpleNamespace(
-                            delta=SimpleNamespace(
-                                content='done\n',
-                                tool_calls=None,
-                            )
-                        )
-                    ],
-                    usage=SimpleNamespace(
-                        prompt_tokens=2,
-                        completion_tokens=1,
-                        total_tokens=3,
+                    type='response.output_text.delta',
+                    delta='done\n',
+                )
+                yield SimpleNamespace(
+                    type='response.completed',
+                    response=_completed_response(
+                        [SimpleNamespace(type='message')],
+                        response_id='resp_done',
+                        output_text='done\n',
                     ),
                 )
 
@@ -203,11 +183,7 @@ def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
         await asyncio.sleep(delay)
         return f'slept {delay}'
 
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=_FakeStreamingCompletions(),
-        )
-    )
+    fake_client = SimpleNamespace(responses=_FakeResponses())
     original_tools = list(shared_ai.tools)
 
     async def collect_output():
@@ -235,16 +211,6 @@ def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
 
     assert result == 'done\n'
     assert elapsed < 0.35
-
-
-def test_serialize_tool_result_truncates_web_search_payload():
-    result = shared_ai._serialize_tool_result(  # type: ignore[attr-defined]
-        'x' * (shared_ai.MAX_WEB_SEARCH_RESULT_CHARS + 200),  # type: ignore[attr-defined]
-        tool_name='web_search',
-    )
-
-    assert len(result) < shared_ai.MAX_WEB_SEARCH_RESULT_CHARS + 64  # type: ignore[attr-defined]
-    assert result.endswith('...[truncated]')
 
 
 def test_serialize_tool_result_compacts_search_documents():

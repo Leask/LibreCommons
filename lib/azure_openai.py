@@ -51,10 +51,6 @@ AZURE_OPENAI_REFINE_DEPLOYMENT = os.getenv(
     'AZURE_OPENAI_REFINE_DEPLOYMENT',
     AZURE_OPENAI_DEPLOYMENT,
 )
-AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT = os.getenv(
-    'AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT',
-    AZURE_OPENAI_DEPLOYMENT,
-)
 
 _default_client: Optional[AsyncAzureOpenAI] = None
 
@@ -123,7 +119,6 @@ __all__ = [
     'AZURE_OPENAI_DEPLOYMENT',
     'AZURE_OPENAI_ENDPOINT',
     'AZURE_OPENAI_REFINE_DEPLOYMENT',
-    'AZURE_OPENAI_WEB_SEARCH_DEPLOYMENT',
     'get_azure_client',
     'resolve_azure_api_key',
 ]

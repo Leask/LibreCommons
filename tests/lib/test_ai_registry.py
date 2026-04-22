@@ -1,4 +1,4 @@
-from lib.ai import _build_tool_list, register_tool, tools
+from lib.ai import _build_responses_tool_specs, _build_tool_list, register_tool, tools
 
 
 def test_register_tool_deduplicates_by_function_name():
@@ -19,7 +19,7 @@ def test_register_tool_deduplicates_by_function_name():
         tools[:] = original_tools
 
 
-def test_build_tool_list_keeps_web_search_and_custom_tools():
+def test_build_tool_list_keeps_custom_tools():
     original_tools = list(tools)
 
     def sample_tool(value: str) -> str:
@@ -31,11 +31,28 @@ def test_build_tool_list_keeps_web_search_and_custom_tools():
 
         configured_tools = _build_tool_list()
 
+        assert any(callable(tool) and tool is sample_tool for tool in configured_tools)
+    finally:
+        tools[:] = original_tools
+
+
+def test_build_responses_tool_specs_include_web_search_and_custom_tools():
+    original_tools = list(tools)
+
+    def sample_tool(value: str) -> str:
+        return value
+
+    try:
+        tools[:] = []
+        register_tool(sample_tool)
+
+        configured_tools, _ = _build_responses_tool_specs()
+
+        assert any(tool.get('type') == 'web_search' for tool in configured_tools)
         assert any(
-            callable(tool)
-            and getattr(tool, '__name__', None) == 'web_search'
+            tool.get('type') == 'function'
+            and tool.get('name') == 'sample_tool'
             for tool in configured_tools
         )
-        assert any(callable(tool) and tool is sample_tool for tool in configured_tools)
     finally:
         tools[:] = original_tools

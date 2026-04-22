@@ -2,7 +2,7 @@
 
 This script:
 1. Runs turn 1 and turn 2 through the current app path.
-2. Replays turn 3 through a raw Azure chat-completions call using the same
+2. Replays turn 3 through a raw Azure responses call using the same
    system prompt, history, and tool schema.
 3. Runs turn 3 again through the app path for comparison.
 """
@@ -35,8 +35,8 @@ from api.session import get_chat_history_async
 from lib.ai import (
     DEFAULT_SAMPLING,
     MODEL_LLM,
-    _build_openai_tool_specs,
-    _convert_contents_to_messages,
+    _build_responses_tool_specs,
+    _convert_contents_to_input_items,
     build_contents,
     get_client,
 )
@@ -78,30 +78,26 @@ async def _run_raw_azure_turn_3(
 ) -> None:
     history = await get_chat_history_async(session_id)
     contents = build_contents(history, TURN_3)
-    messages = _convert_contents_to_messages(contents, system_instruction)
-    tool_specs, _ = _build_openai_tool_specs()
+    input_items = _convert_contents_to_input_items(contents)
+    tool_specs, _ = _build_responses_tool_specs()
     client = get_client()
 
     print('=== RAW AZURE TURN 3 ===')
-    print(json.dumps(messages[-3:], indent=2, ensure_ascii=False))
+    print(json.dumps(input_items[-3:], indent=2, ensure_ascii=False))
     print()
 
     try:
-        stream = await client.chat.completions.create(
+        stream = await client.responses.create(
             model=MODEL_LLM,
-            messages=messages,
+            instructions=system_instruction,
+            input=input_items,
             tools=tool_specs or openai.NOT_GIVEN,
-            tool_choice='auto' if tool_specs else openai.NOT_GIVEN,
-            parallel_tool_calls=(
-                True if tool_specs else openai.NOT_GIVEN
-            ),
+            tool_choice='auto',
+            parallel_tool_calls=True,
             stream=True,
-            stream_options={'include_usage': True},
             **DEFAULT_SAMPLING,
         )
-        chunks = []
-        async for chunk in stream:
-            chunks.append(chunk)
+        chunks = [event async for event in stream]
         print('Raw Azure turn 3 unexpectedly succeeded.')
         print(f'Chunk count: {len(chunks)}')
     except Exception as exc:
