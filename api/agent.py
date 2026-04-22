@@ -10,7 +10,7 @@ from typing import Any, Optional
 import lib.ai as shared_ai
 
 from a2a.extensions.common import HTTP_EXTENSION_HEADER
-from a2a.helpers import new_text_message, new_text_status_update_event
+from a2a.helpers import new_task, new_text_message, new_text_status_update_event
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.context import ServerCallContext
 from a2a.server.events import EventQueue
@@ -341,9 +341,9 @@ You will have access to external tools to help you complete tasks, including:
 - Query document chunks using by topic description or keyword search.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
-- `web_search` tool: Used to search for topic-related information, the latest papers, research progress, and more. When a user wants updated data, you can use this tool to obtain supplemental information. You may combine the built-in lookup tools with external search tools to merge the results for the user.
+- `web_search` tool: Use this sparingly for information that is clearly outside the local corpora, explicitly requires the latest external updates, or remains unanswered after checking the built-in corpus tools. Prefer local arXiv, PubMed, and policy tools first when they are relevant.
 
-Please use the available tools when appropriate to obtain the latest document information. If the user's question is not related to arXiv papers, PubMed articles, or policy/legal documents, politely inform them and offer relevant suggestions.
+Use the available tools when appropriate, but avoid unnecessary external searches if the local corpora already cover the user's need. If the user's question is not related to arXiv papers, PubMed articles, or policy/legal documents, politely inform them and offer relevant suggestions.
 
 You should attempt to infer the user's intent by considering the context, even if the input contains misspellings or incomplete words. If a user's input is a technical term, a specific keyword, or a well-defined topic, the system can immediately begin generating related suggestions and assembling parameters for the search. There is no need to wait for further confirmation from the user.
 
@@ -474,6 +474,14 @@ class IICAgentExecutor(AgentExecutor):
                 raise ValueError('Streaming execution requires a task_id')
             if context_id is None:
                 raise ValueError('Streaming execution requires a context_id')
+            if not streamed:
+                await event_queue.enqueue_event(
+                    new_task(
+                        task_id=task_id,
+                        context_id=context_id,
+                        state=TaskState.TASK_STATE_WORKING,
+                    )
+                )
             streamed = True
             accumulated_text += chunk_text
             event = new_text_status_update_event(

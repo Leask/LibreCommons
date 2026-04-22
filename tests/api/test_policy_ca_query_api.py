@@ -60,6 +60,7 @@ def test_policy_ca_query(api_server, policy_sample):
     extended = first_doc.get('extended') or {}
     assert isinstance(extended, dict)
     assert extended.get('doc_id')
+    assert 'chunk_id' not in extended
 
     meta_resp = request(
         api_server,
@@ -93,6 +94,7 @@ def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
     extended = paper.get('extended') or {}
     assert paper.get('id', '').startswith('policy:us-ca:')
     assert extended.get('doc_id') == policy_sample['doc_id']
+    assert 'chunk_id' not in extended
 
 
 def test_policy_ca_markdown_by_doc_id(api_server, policy_sample):

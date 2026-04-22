@@ -1598,11 +1598,17 @@ def fix_date_range(date_range) -> int:
 async def query_arxiv(
     topic,
     max_results=DEFAULT_RESULTS,
-    config=QueryConfigurationArxiv(),
+    config=None,
     agent_request=False,
     debug=False,
 ):
     print('QUERY ARXIV: Input ================================================')
+    if config is None:
+        config = QueryConfigurationArxiv()
+    elif isinstance(config, dict):
+        config = QueryConfigurationArxiv(**config)
+    else:
+        config = config.model_copy(deep=True)
     print(topic, max_results, config)
 
     max_results = min(max_results, MAX_RESULTS)

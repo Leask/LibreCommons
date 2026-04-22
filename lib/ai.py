@@ -6,6 +6,7 @@ import math
 import os
 import random
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional, Sequence, Union
@@ -96,6 +97,41 @@ DEFAULT_SAMPLING = {
     'temperature': 0.3,
     'top_p': 0.95,
     'max_completion_tokens': MODEL_MAX_OUTPUT_TOKENS,
+}
+MAX_TOOL_RESULT_ITEMS = max(
+    1,
+    int(os.getenv('LLM_TOOL_RESULT_ITEMS', '5')),
+)
+MAX_TOOL_RESULT_TEXT_CHARS = max(
+    256,
+    int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', '1200')),
+)
+MAX_WEB_SEARCH_RESULT_CHARS = max(
+    512,
+    int(os.getenv('LLM_WEB_SEARCH_RESULT_CHARS', '5000')),
+)
+SEARCH_TOOL_NAMES = {
+    'query_arxiv_tool',
+    'query_pubmed_tool',
+    'query_policy_ca_tool',
+}
+SEARCH_RESULT_PRIORITY_KEYS = (
+    'id',
+    'title',
+    'abstract',
+    'pub_date',
+    'journal',
+    'categories',
+    'authors',
+    'url_source',
+    'url_ii',
+)
+SEARCH_RESULT_DROP_KEYS = {
+    'introduction',
+    'content',
+    'markdown',
+    'chunk_content',
+    'text_content',
 }
 
 
@@ -505,13 +541,70 @@ def _build_openai_tool_specs(
     return tool_specs, tool_map
 
 
-def _serialize_tool_result(result: Any) -> str:
+def _truncate_text(value: str, limit: int) -> str:
+    if len(value) <= limit:
+        return value
+    return f'{value[:limit].rstrip()}\n...[truncated]'
+
+
+def _compact_search_result_entry(result: Mapping[str, Any]) -> dict[str, Any]:
+    compact: dict[str, Any] = {}
+    for key in SEARCH_RESULT_PRIORITY_KEYS:
+        if key not in result:
+            continue
+        value = result[key]
+        if key == 'abstract' and isinstance(value, str):
+            compact[key] = _truncate_text(
+                value,
+                MAX_TOOL_RESULT_TEXT_CHARS,
+            )
+        elif key == 'authors' and isinstance(value, list):
+            compact[key] = value[:8]
+        elif key == 'categories' and isinstance(value, list):
+            compact[key] = value[:8]
+        else:
+            compact[key] = value
+
+    for key in result:
+        if key in compact or key in SEARCH_RESULT_DROP_KEYS:
+            continue
+        value = result[key]
+        if isinstance(value, str):
+            compact[key] = _truncate_text(
+                value,
+                min(256, MAX_TOOL_RESULT_TEXT_CHARS),
+            )
+        elif isinstance(value, list):
+            compact[key] = value[:8]
+        else:
+            compact[key] = value
+    return compact
+
+
+def _compact_tool_result(result: Any, tool_name: str) -> Any:
     if result is None:
         return ''
-    if isinstance(result, str):
-        return result
+    if tool_name == 'web_search' and isinstance(result, str):
+        return _truncate_text(result, MAX_WEB_SEARCH_RESULT_CHARS)
+    if tool_name in SEARCH_TOOL_NAMES and isinstance(result, list):
+        compact_results: list[Any] = []
+        for item in result[:MAX_TOOL_RESULT_ITEMS]:
+            if isinstance(item, Mapping):
+                compact_results.append(_compact_search_result_entry(item))
+            else:
+                compact_results.append(item)
+        return compact_results
+    return result
+
+
+def _serialize_tool_result(result: Any, tool_name: str = '') -> str:
+    if result is None:
+        return ''
+    compact_result = _compact_tool_result(result, tool_name)
+    if isinstance(compact_result, str):
+        return compact_result
     return json.dumps(
-        result,
+        compact_result,
         ensure_ascii=False,
         default=str,
     )
@@ -527,6 +620,39 @@ async def _render_chunk(
     if inspect.isawaitable(rendered):
         return await rendered
     return rendered
+
+
+async def _invoke_tool_function(
+    function: Callable[..., Any],
+    function_args: dict[str, Any],
+) -> Any:
+    if inspect.iscoroutinefunction(function):
+        return await function(**function_args)
+    return await asyncio.to_thread(function, **function_args)
+
+
+async def _execute_tool_call(
+    function_name: str,
+    function: Optional[Callable[..., Any]],
+    function_args: dict[str, Any],
+) -> Any:
+    started = time.perf_counter()
+    if function is None:
+        return f'Error: Tool {function_name} not found.'
+    try:
+        result = await _invoke_tool_function(function, function_args)
+        elapsed = time.perf_counter() - started
+        print(
+            f'[Agent tool] {function_name} completed in {elapsed:.3f}s',
+        )
+        return result
+    except Exception as exc:
+        elapsed = time.perf_counter() - started
+        print(
+            f'[Agent tool] {function_name} failed in {elapsed:.3f}s: {exc}',
+        )
+        print(f'Tool execution error: {exc}')
+        return f'Error executing tool {function_name}: {exc}'
 
 
 def log_usage(
@@ -577,6 +703,7 @@ async def stream_chat_response(
     iteration = 0
     while True:
         iteration += 1
+        iteration_started = time.perf_counter()
         if DEBUG:
             print(
                 f'\n[Agent send] Iteration {iteration}, '
@@ -729,9 +856,11 @@ async def stream_chat_response(
                 raise
 
         if DEBUG:
+            elapsed = time.perf_counter() - iteration_started
             print(
                 f'[Agent send] Turn {iteration} finished. '
-                f'FCs: {len(function_calls_this_turn)}'
+                f'FCs: {len(function_calls_this_turn)} '
+                f'elapsed={elapsed:.3f}s'
             )
 
         if usage_metadata is not None:
@@ -749,6 +878,7 @@ async def stream_chat_response(
             if yield_tools and DEBUG:
                 yield '\n<tools>\n'
 
+            tool_invocations: list[tuple[str, str, dict[str, Any]]] = []
             for index, function_call in enumerate(function_calls_this_turn):
                 function_name = function_call['function']['name']
                 function_args_text = (
@@ -784,22 +914,26 @@ async def stream_chat_response(
                         },
                     }
                 )
+                tool_invocations.append(
+                    (function_id, function_name, function_args)
+                )
 
-                if function_name in tool_map:
-                    try:
-                        function = tool_map[function_name]
-                        if inspect.iscoroutinefunction(function):
-                            result = await function(**function_args)
-                        else:
-                            result = function(**function_args)
-                    except Exception as exc:
-                        result = (
-                            f'Error executing tool {function_name}: {exc}'
-                        )
-                        print(f'Tool execution error: {exc}')
-                else:
-                    result = f'Error: Tool {function_name} not found.'
+            tool_results = await asyncio.gather(
+                *[
+                    _execute_tool_call(
+                        function_name,
+                        tool_map.get(function_name),
+                        function_args,
+                    )
+                    for _, function_name, function_args in tool_invocations
+                ]
+            )
 
+            for (
+                function_id,
+                _function_name,
+                _function_args,
+            ), result in zip(tool_invocations, tool_results):
                 if yield_tools and DEBUG:
                     yield f'= {result}\n'
 
@@ -807,7 +941,10 @@ async def stream_chat_response(
                     {
                         'role': 'tool',
                         'tool_call_id': function_id,
-                        'content': _serialize_tool_result(result),
+                        'content': _serialize_tool_result(
+                            result,
+                            tool_name=_function_name,
+                        ),
                     }
                 )
 

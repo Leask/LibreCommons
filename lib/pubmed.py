@@ -1063,8 +1063,20 @@ def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optio
     return None
 
 
-async def query_pubmed(topic, max_results=DEFAULT_RESULTS, config=QueryConfigurationPubMed(), agent_request=False, debug: bool = False):
+async def query_pubmed(
+    topic,
+    max_results=DEFAULT_RESULTS,
+    config=None,
+    agent_request=False,
+    debug: bool = False,
+):
     print("QUERY PUBMED: Input ================================================")
+    if config is None:
+        config = QueryConfigurationPubMed()
+    elif isinstance(config, dict):
+        config = QueryConfigurationPubMed(**config)
+    else:
+        config = config.model_copy(deep=True)
     print(topic, max_results, config)
     max_results = min(max_results, MAX_RESULTS)
     if agent_request:

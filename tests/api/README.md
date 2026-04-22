@@ -52,7 +52,7 @@ Run all API end-to-end tests:
 pytest -q -m e2e
 ```
 
-Run only the slower business-flow coverage:
+Run only the slower service-backed business-flow coverage:
 
 ```bash
 pytest -q -m full_flow
@@ -71,6 +71,9 @@ Run:
 ```bash
 pytest -q -m live_llm
 ```
+
+The convenience script `scripts/run_api_full_flow_tests.sh` runs both layers:
+the service-backed `full_flow` tests and the direct `live_llm` tests.
 
 ## Current Naming Notes
 

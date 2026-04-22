@@ -127,10 +127,6 @@ def _build_env() -> Dict[str, str]:
 
     base_port = _find_free_port()
     env['API_SERVER_PORT'] = str(base_port)
-    env['API_MCP_SERVER_PORT'] = str(base_port)
-    env['API_A2A_SERVER_PORT'] = str(base_port)
-    env['API_PUBMED_MCP_SERVER_PORT'] = str(base_port)
-    env['API_PUBMED_A2A_SERVER_PORT'] = str(base_port)
     env['API_A2A_CARD_URL'] = f'http://127.0.0.1:{base_port}/a2a/'
     env.setdefault('PYTHONUNBUFFERED', '1')
     env.setdefault('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '1000000')

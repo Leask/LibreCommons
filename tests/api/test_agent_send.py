@@ -11,7 +11,7 @@ from lib.ai import register_tool
 from api.agent import send
 
 
-pytestmark = [pytest.mark.live_llm, pytest.mark.full_flow]
+pytestmark = pytest.mark.live_llm
 
 
 SKIP_REASON = (

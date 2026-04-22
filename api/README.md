@@ -1,15 +1,31 @@
 # Retrieval API Server
 
-This project provides a FastAPI-based API server for retrieving documents and related images from a knowledge base using text queries. It leverages a PostgreSQL database utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and `psql_bm25s` for efficient similarity search, uses a configurable Text Embeddings Inference (TEI) service for embeddings, and bundles the query expansion, reranking, and SigLIP image/text encoders directly inside the API service. Additionally, it automatically exposes its search functionality through an integrated MCP (Model Context Protocol) server.
+This service exposes the II Commons research and policy retrieval stack
+through three surfaces mounted on the same FastAPI process:
+
+- REST endpoints under `/api`
+- MCP under `/mcp`
+- A2A under `/a2a`
+
+It queries three corpora directly from PostgreSQL:
+
+- arXiv
+- PubMed
+- California policy documents
+
+The service uses [VectorChord](https://github.com/tensorchord/VectorChord)
+for vector search, `psql_bm25s` for BM25 search, TEI for embeddings, and
+Azure OpenAI / OpenAI-compatible deployments for the live agent path.
 
 ## Features
 
-*   Text-based search for relevant documents and images.
-*   Configurable search options (e.g., reranking).
-*   Integration with PostgreSQL, utilizing [VectorChord](https://github.com/tensorchord/VectorChord) and `psql_bm25s` for vector storage and BM25 search.
-*   Built with Python and FastAPI, providing interactive API documentation (Swagger UI and ReDoc).
-*   Includes a Dockerfile for easy containerization and deployment.
-*   Provides an integrated MCP server exposing the search functionality.
+* Text and data access for arXiv, PubMed, and policy documents.
+* Unified identifier lookup such as `arxiv:...`, `pubmed:PMC...`, and
+  `policy:us-ca:<uuid>`.
+* Real REST, MCP, and A2A surfaces backed by the same source modules.
+* PostgreSQL-backed hybrid retrieval with vector and BM25 ranking.
+* On-the-fly chunk preparation for arXiv and PubMed document analysis.
+* Built with Python and FastAPI, with Swagger UI and ReDoc.
 
 ## Prerequisites
 
@@ -60,23 +76,24 @@ root `.env.example` template.
     POSTGRES_PASSWORD="your_postgres_password"
     POSTGRES_DB="your_database_name"
 
-    # Optional NLTK Proxy (if needed for downloading NLTK data behind a proxy)
-    NLTK_PROXY="http://your_proxy_host:port"
+    # Embedding service
+    TEI_API="http://127.0.0.1:8084"
 
-    # Optional: override reranker backend (mirrors former model_server flags)
-    # USE_RERANK="google_api"  # valid: google_api, none
+    # Azure / OpenAI-compatible chat deployment
+    AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/"
+    AZURE_OPENAI_API_KEY="your_api_key"
+    AZURE_OPENAI_DEPLOYMENT="gpt-5.4-ii-agent"
 
-    # Port for the API Server
+    # Unified service port
     API_SERVER_PORT=8080
-    # Port for the unified MCP Server (SSE)
-    API_MCP_SERVER_PORT=8081
-    # Port for the unified A2A server (streaming agent)
-    API_A2A_SERVER_PORT=8082
-    # Optional public URL override for the unified agent card
+
+    # Optional public URL override for the A2A agent card
     API_A2A_CARD_URL=
     ```
 
-    All text embeddings are fetched from the configured TEI service (defaults to `http://127.0.0.1:8084`). Ensure the TEI endpoint is reachable before starting the API server because local embedding backends have been removed.
+All text embeddings are fetched from the configured TEI service. Ensure the
+TEI endpoint is reachable before starting the API server because local
+embedding backends have been removed.
 
 ### Robots.txt
 
@@ -86,15 +103,18 @@ The REST application exposes `GET /robots.txt`, returning a crawler policy tailo
 User-agent: *
 Disallow: /
 Allow: /$
+Allow: /api
 Allow: /docs
 Allow: /redoc
+Allow: /documents
 Allow: /openapi.json
-Allow: /api/pubmed/md/
-Allow: /api/arxiv/md/
-Allow: /documents/
+Allow: /sitemaps
+Allow: /sitemap-index.xml
 ```
 
-This keeps the API surface private while allowing crawlers to fetch the root landing page, documentation (`/docs`, `/redoc`, `/openapi.json`), PubMed markdown, arXiv markdown, and canonical paper URLs without enumerating individual identifiers. If you need broader coverage, serve additional URLs via sitemap files rather than modifying the robots output.
+This keeps the API surface private while allowing crawlers to fetch the root
+landing page, documentation, API paths, canonical document URLs, and sitemap
+entrypoints without enumerating identifiers manually.
 
 ### Dynamic sitemaps
 
@@ -130,17 +150,16 @@ You can run the server directly using Python or via Docker.
 python -m api
 ```
 
-This command starts multiple processes:
-1.  The FastAPI/Uvicorn REST server on `API_SERVER_PORT` (default: 8080).
-2.  The Unified MCP server on `API_MCP_SERVER_PORT` (default: `API_SERVER_PORT + 1`).
-3.  The Unified A2A server on `API_A2A_SERVER_PORT` (default: `API_SERVER_PORT + 2`).
+This command starts one FastAPI/Uvicorn process and mounts MCP and A2A
+inside the same server.
 
 Key endpoints:
 
 *   REST API base: `http://localhost:{API_SERVER_PORT}/`
 *   Interactive API Docs (Swagger): `http://localhost:{API_SERVER_PORT}/docs`
 *   ReDoc: `http://localhost:{API_SERVER_PORT}/redoc`
-*   Unified MCP SSE Endpoint: `http://localhost:{API_MCP_SERVER_PORT}/sse`
+*   MCP endpoint: `http://localhost:{API_SERVER_PORT}/mcp`
+*   A2A endpoint: `http://localhost:{API_SERVER_PORT}/a2a/`
 
 ### Using Anonymous Guest Sessions
 
@@ -152,7 +171,7 @@ Anonymous visitors can call the protected query endpoints without logging in by 
       -c guest.cookies \
       -H 'Content-Type: application/json' \
       -d '{"query":"quantum computing","max_results":1,"options":{}}' \
-      http://localhost:8080/api/arxiv/query
+      http://localhost:8080/api/query/arxiv
     ```
     The `Set-Cookie` header in the response contains the anonymous session. Adjust the host/port if you changed `API_SERVER_PORT`.
 
@@ -162,7 +181,7 @@ Anonymous visitors can call the protected query endpoints without logging in by 
       -b guest.cookies \
       -H 'Content-Type: application/json' \
       -d '{"query":"graph neural networks","max_results":5,"options":{"rerank":true}}' \
-      http://localhost:8080/api/arxiv/query
+      http://localhost:8080/api/query/arxiv
     ```
     The same cookie can be used for PubMed queries:
     ```bash
@@ -170,7 +189,7 @@ Anonymous visitors can call the protected query endpoints without logging in by 
       -b guest.cookies \
       -H 'Content-Type: application/json' \
       -d '{"query":"type 2 diabetes","max_results":3,"options":{}}' \
-      http://localhost:8080/api/pubmed/query
+      http://localhost:8080/api/query/pubmed
     ```
 
 3. **Reset the guest identity** by deleting `guest.cookies` (or omitting `-b/-c`), forcing the server to mint a new anonymous session on the next request.
@@ -194,12 +213,11 @@ Anonymous session lifetime is controlled via environment variables:
     # Replace 8080 with the PORT specified in your .env if different
     docker run --rm -p 8080:8080 --env-file .env retrieval-api-server
     ```
-    This will start the container, and the API server will be accessible on `http://localhost:8080` (or the mapped port) on your host machine. The MCP server will run inside the container on port `PORT + 1`.
+    This will start the container, and the unified service will be accessible
+    on `http://localhost:8080` (or the mapped port) on your host machine.
 
 ## MCP Server
 
-The application automatically starts an MCP server that mirrors the functionality of the `/search` API endpoint.
-
-*   **Host:** `0.0.0.0`
-*   **Port:** Listens on the port defined by the `API_MCP_SERVER_PORT` environment variable, which defaults to `API_SERVER_PORT + 1`.
-*   **Tool:** Exposes the search and retrieval functionality for both arXiv and PubMed. You can connect to this server using an MCP client to utilize the search capabilities programmatically.
+The application automatically mounts MCP under `/mcp` on the main API
+server. MCP tools expose search, metadata, markdown, and chunk-query
+functionality for the supported corpora.

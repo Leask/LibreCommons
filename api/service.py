@@ -44,7 +44,7 @@ from api.session import (
 from uuid import uuid4
 from typing import Any, Dict, List, Optional
 from starlette.middleware.sessions import SessionMiddleware
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from lib.pubmed import (
     query_pubmed as _query_pubmed,
     QueryConfigurationPubMed,
@@ -345,7 +345,9 @@ def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list
 class TextRequestArxiv(BaseModel):
     query: str
     max_results: int = 20
-    options: QueryConfigurationArxiv = QueryConfigurationArxiv()
+    options: QueryConfigurationArxiv = Field(
+        default_factory=QueryConfigurationArxiv
+    )
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -368,7 +370,9 @@ class TextRequestArxiv(BaseModel):
 class TextRequestPubMed(BaseModel):
     query: str
     max_results: int = 20
-    options: QueryConfigurationPubMed = QueryConfigurationPubMed()
+    options: QueryConfigurationPubMed = Field(
+        default_factory=QueryConfigurationPubMed
+    )
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -391,7 +395,9 @@ class TextRequestPubMed(BaseModel):
 class TextRequestPolicyCA(BaseModel):
     query: str
     max_results: int = 20
-    options: QueryConfigurationPolicyCA = QueryConfigurationPolicyCA()
+    options: QueryConfigurationPolicyCA = Field(
+        default_factory=QueryConfigurationPolicyCA
+    )
     model_config = ConfigDict(
         json_schema_extra={
             'example': {

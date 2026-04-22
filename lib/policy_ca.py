@@ -771,9 +771,6 @@ def _normalize_temporal_fields(meta: dict[str, Any]) -> dict[str, Any]:
 def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     meta = _normalize_temporal_fields(meta)
     doc_id = str(meta.get('doc_id') or '').strip()
-    chunk_id = str(
-        meta.get('top_chunk_id') or meta.get('chunk_id') or ''
-    ).strip()
     item_id = f'policy:us-ca:{doc_id}' if doc_id else ''
 
     title = (
@@ -801,7 +798,6 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     extended = {
         'policy_ca_doc_id': doc_id,
         'doc_id': doc_id,
-        'chunk_id': chunk_id,
         'source_slug': meta.get('source_slug'),
         'instrument': instrument,
         'bindingness': meta.get('bindingness'),
@@ -1075,15 +1071,18 @@ class QueryConfigurationPolicyCA(BaseModel):
 async def query_policy_ca(
     topic,
     max_results: int = DEFAULT_RESULTS,
-    config: QueryConfigurationPolicyCA = QueryConfigurationPolicyCA(),
+    config: QueryConfigurationPolicyCA | dict | None = None,
     agent_request: bool = False,
     debug: bool = False,
 ):
     print('QUERY POLICY_CA: Input ============================================')
-    print(topic, max_results, config)
-
-    if isinstance(config, dict):
+    if config is None:
+        config = QueryConfigurationPolicyCA()
+    elif isinstance(config, dict):
         config = QueryConfigurationPolicyCA(**config)
+    else:
+        config = config.model_copy(deep=True)
+    print(topic, max_results, config)
 
     max_results = min(max_results, MAX_RESULTS)
     if agent_request:
@@ -1175,7 +1174,6 @@ async def query_policy_ca(
         if not doc_id:
             continue
         normalized_row['id'] = f'policy:us-ca:{doc_id}'
-        normalized_row['chunk_id'] = normalized_row.get('top_chunk_id')
         snippet_source = (
             normalized_row.get('top_chunk_content')
             or normalized_row.get('description')
