@@ -1,8 +1,10 @@
 import argparse
 import asyncio
 import logging
+import os
 from typing import List, Optional
 
+from lib.db import init_db
 from lib.env import GlobalConfig, load_root_env
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
@@ -60,6 +62,12 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
 def run(name: Optional[str]) -> None:
     async def _run() -> None:
+        await init_db(
+            min_size=1,
+            max_size=1,
+            primary_only=True,
+            application_name=f'hamster@{os.getpid()}',
+        )
         tasks = build_pipeline(name)
         dataset_names = select_datasets(name)
         logger.info(

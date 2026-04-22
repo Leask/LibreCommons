@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import sys
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
@@ -38,6 +39,7 @@ _primary_pool: Optional[AsyncConnectionPool] = None
 _read_pools: List[AsyncConnectionPool] = []
 _pool_labels: Dict[int, str] = {}
 _ASYNC_POOL_OPEN_LOCK = asyncio.Lock()
+_pool_runtime_config: Dict[str, Any] = {}
 
 _extensions_ensured = False
 _EXTENSION_LOCK = asyncio.Lock()
@@ -119,12 +121,28 @@ def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
     return [(host.strip(), port.strip())]
 
 
+def _default_application_name() -> str:
+    explicit = os.getenv('POSTGRES_APPLICATION_NAME')
+    if explicit:
+        return f'{explicit}@{os.getpid()}'
+
+    argv0 = os.path.basename(sys.argv[0] or '').strip()
+    stem, _ = os.path.splitext(argv0)
+    if stem == '__main__':
+        parent = os.path.basename(os.path.dirname(sys.argv[0] or ''))
+        stem = parent or 'python'
+    if not stem or stem in {'-c', '-'}:
+        stem = 'python'
+    return f'{stem}@{os.getpid()}'
+
+
 def _build_conninfo(
     host: str,
     port: str,
     user: str,
     password: str,
     db: str,
+    application_name: str,
 ) -> str:
     return make_conninfo(
         '',
@@ -133,7 +151,29 @@ def _build_conninfo(
         user=user,
         password=password,
         dbname=db,
+        application_name=application_name,
     )
+
+
+def configure_db_pool(
+    *,
+    min_size: Optional[int] = None,
+    max_size: Optional[int] = None,
+    primary_only: Optional[bool] = None,
+    application_name: Optional[str] = None,
+) -> None:
+    if _primary_pool is not None:
+        raise RuntimeError(
+            'Cannot reconfigure PostgreSQL pools after initialization.'
+        )
+    if min_size is not None:
+        _pool_runtime_config['min_size'] = int(min_size)
+    if max_size is not None:
+        _pool_runtime_config['max_size'] = int(max_size)
+    if primary_only is not None:
+        _pool_runtime_config['primary_only'] = bool(primary_only)
+    if application_name:
+        _pool_runtime_config['application_name'] = application_name
 
 
 async def _ensure_pools() -> None:
@@ -156,7 +196,16 @@ async def _ensure_pools() -> None:
                 'missing.'
             )
 
+        min_size = max(1, int(_pool_runtime_config.get('min_size', 1)))
+        max_size = max(min_size, int(_pool_runtime_config.get('max_size', 16)))
+        primary_only = bool(_pool_runtime_config.get('primary_only', False))
+        application_name = _pool_runtime_config.get(
+            'application_name',
+            _default_application_name(),
+        )
         nodes = _parse_nodes(postgres_port)
+        if primary_only and nodes:
+            nodes = nodes[:1]
         pools: List[AsyncConnectionPool] = []
         for index, (host, port) in enumerate(nodes):
             print(f'> Connecting PostgreSQL node {index} at {host}:{port}...', flush=True)
@@ -167,10 +216,11 @@ async def _ensure_pools() -> None:
                     postgres_user,
                     postgres_password,
                     postgres_db,
+                    application_name,
                 ),
                 kwargs={'autocommit': True},
-                min_size=8,
-                max_size=64,
+                min_size=min_size,
+                max_size=max_size,
                 open=False,
             )
             await pool.open()
@@ -187,7 +237,19 @@ async def get_pool() -> AsyncConnectionPool:
     return _primary_pool
 
 
-async def init_db() -> None:
+async def init_db(
+    *,
+    min_size: Optional[int] = None,
+    max_size: Optional[int] = None,
+    primary_only: Optional[bool] = None,
+    application_name: Optional[str] = None,
+) -> None:
+    configure_db_pool(
+        min_size=min_size,
+        max_size=max_size,
+        primary_only=primary_only,
+        application_name=application_name,
+    )
     await _ensure_pools()
 
 
