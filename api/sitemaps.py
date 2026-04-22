@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 from fastapi import HTTPException, Request
 
 from lib.db import execute_query
-from lib.schema import table_name
+from lib.db import table_name
 
 SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 MAX_URLS_PER_SITEMAP = 1000

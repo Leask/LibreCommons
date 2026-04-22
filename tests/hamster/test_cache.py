@@ -1,7 +1,7 @@
 import asyncio
 
 from hamster.cache import MarkdownCacheConfig, MarkdownCacheWorker
-from lib.schema import table_name
+from lib.db import table_name
 from lib.upstream import current_upstream_priority
 
 

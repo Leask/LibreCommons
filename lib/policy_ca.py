@@ -5,34 +5,35 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from lib.bm25_backend import (
-    normalize_keywords,
-)
-from lib.chunk_hybrid import query_hybrid_chunks_in_document
-from lib.db import SUB_QUERY_COUNT, execute_query
-from lib.ai import (
-    refine_query,
+from lib.db import SUB_QUERY_COUNT, execute_query, normalize_keywords
+from lib.embedding import text_encode
+from lib.llm import refine_query
+from lib.reranker import (
+    RERANK_FACTOR,
+    get_rerank_input_limit,
     rerank,
-    text_encode,
 )
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    get_rerank_input_limit,
-    hybrid_bm25_component_sql,
+    HYBRID_BM25_WEIGHT,
+    HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     hybrid_vector_component,
-    hybrid_vector_component_sql,
     MAX_RESULTS,
     MAX_SUBQUERY_COUNT,
-    RERANK_FACTOR,
     get_public_base_url,
     pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
     upsert_cache_async,
 )
-from lib.schema import SCHEMA, index_name, table_name
+from lib.db import index_name, table_name
+from lib.sql import (
+    hybrid_bm25_component_sql,
+    hybrid_vector_component_sql,
+    query_hybrid_chunks_in_document,
+)
 
-POLICY_CA_SCHEMA = SCHEMA
 policy_ca_table_name = table_name
 policy_ca_table = policy_ca_table_name
 
@@ -57,9 +58,12 @@ POLICY_CA_HYBRID_BM25_CANDIDATE_K = 100
 POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
     'scored.vector_distance',
     'scored.vector_sim',
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 POLICY_CA_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm'
+    'scored.bm25_norm',
+    weight=HYBRID_BM25_WEIGHT,
 )
 POLICY_CA_VECTOR_ONLY_SIM_SQL = (
     'GREATEST(\n'
@@ -76,6 +80,8 @@ POLICY_CA_VECTOR_ONLY_SIM_SQL = (
 POLICY_CA_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
     'docs.vector_distance',
     POLICY_CA_VECTOR_ONLY_SIM_SQL,
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 
 logger = logging.getLogger(__name__)
@@ -1230,32 +1236,27 @@ async def query_policy_ca(
 
 
 async def query_policy_ca_tool(
-    topic_descriptions: Optional[list[str]] = None,
-    topic_keywords: Optional[list[str]] = None,
-    max_results: int = MAX_RESULTS,
+    query: str,
+    max_results: int,
 ):
     """
-Query California policy documents with the unified SQL hybrid ranker.
+Search California policy documents using a natural-language query.
 
 Args:
-    - topic_descriptions: Semantic descriptions for vector search.
-    - topic_keywords: Keywords for BM25 search.
-    - max_results: Max returned documents (default 20).
+    query: The user intent or search request as plain text.
+    max_results: Maximum number of documents to return.
 
 Returns:
     List of unified policy document metadata.
     """
 
     config = QueryConfigurationPolicyCA(
-        refine_query=False,
+        refine_query=True,
     )
 
     try:
         return await query_policy_ca(
-            {
-                'sentences': topic_descriptions if topic_descriptions else [],
-                'keywords': topic_keywords if topic_keywords else [],
-            },
+            query,
             max_results=max_results,
             config=config,
             agent_request=True,
@@ -1306,6 +1307,9 @@ async def query_policy_ca_chunks_in_document(
         limit=rerank_input_limit,
         vector_candidate_k=rerank_input_limit,
         bm25_candidate_k=rerank_input_limit,
+        vector_conf_full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+        vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+        bm25_weight=HYBRID_BM25_WEIGHT,
     )
     print(f'> policy_ca chunk search hybrid hits: {len(rows)}')
     if len(rows) <= 1:

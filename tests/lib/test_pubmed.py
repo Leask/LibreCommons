@@ -54,7 +54,7 @@ async def test_fetch_pmc_pdf_url_real():
 @pytest.mark.anyio
 async def test_get_pubmed_markdown_content_real():
     _, markdown = await get_pubmed_markdown_content(
-        f'pubmed:PMID{REAL_PMID}',
+        f'pubmed:PM{REAL_PMID}',
         force_fetch=True,
     )
     assert isinstance(markdown, str)

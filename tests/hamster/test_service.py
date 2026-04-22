@@ -143,3 +143,57 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakePubMedMarkdownWorker',
         'FakeCleanupWorker',
     ]
+
+
+def test_main_routes_reset_without_scheduler(monkeypatch):
+    reset_calls = []
+    run_calls = []
+
+    monkeypatch.setattr(
+        hamster_service,
+        'run_reset',
+        lambda *, force=False: reset_calls.append(force) or 0,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'run',
+        lambda name: run_calls.append(name),
+    )
+
+    exit_code = hamster_service.main(['reset', '--yes'])
+
+    assert exit_code == 0
+    assert reset_calls == [True]
+    assert run_calls == []
+
+
+def test_main_routes_dataset_run(monkeypatch):
+    reset_calls = []
+    run_calls = []
+
+    monkeypatch.setattr(
+        hamster_service,
+        'run_reset',
+        lambda *, force=False: reset_calls.append(force) or 0,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'run',
+        lambda name: run_calls.append(name),
+    )
+
+    exit_code = hamster_service.main(['arxiv'])
+
+    assert exit_code == 0
+    assert reset_calls == []
+    assert run_calls == ['arxiv']
+
+
+def test_run_reset_cancels_without_confirmation(monkeypatch, capsys):
+    monkeypatch.setattr('builtins.input', lambda _: 'no')
+
+    exit_code = hamster_service.run_reset()
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert 'Operation cancelled.' in captured.out

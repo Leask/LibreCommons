@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional, Tuple
 
 from lib.db import get_pool
-from lib.schema import table_name
+from lib.db import table_name
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '100'))
 DEFAULT_SEARCH_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0'))
@@ -16,6 +17,8 @@ DEFAULT_A2A_MESSAGE_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '10
 DEFAULT_A2A_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0'))
 USER_USAGE_TABLE = table_name('user_usage')
 USER_USAGE_LIMITS_TABLE = table_name('user_usage_limits')
+_usage_storage_ready = False
+_usage_storage_lock = asyncio.Lock()
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,126 @@ def _current_period_start(now: Optional[datetime] = None) -> date:
     return date(ts.year, ts.month, 1)
 
 
+async def ensure_usage_storage() -> None:
+    global _usage_storage_ready
+    if _usage_storage_ready:
+        return
+
+    async with _usage_storage_lock:
+        if _usage_storage_ready:
+            return
+
+        pool = await get_pool()
+        statements = [
+            'CREATE SCHEMA IF NOT EXISTS commons',
+            f"""
+            CREATE TABLE IF NOT EXISTS {USER_USAGE_TABLE} (
+                user_sub text NOT NULL,
+                period_start date NOT NULL,
+                search_requests integer NOT NULL DEFAULT 0,
+                search_tokens bigint NOT NULL DEFAULT 0,
+                a2a_messages integer NOT NULL DEFAULT 0,
+                a2a_tokens bigint NOT NULL DEFAULT 0,
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                PRIMARY KEY (user_sub, period_start),
+                CONSTRAINT user_usage_search_requests_nonnegative
+                    CHECK (search_requests >= 0),
+                CONSTRAINT user_usage_search_tokens_nonnegative
+                    CHECK (search_tokens >= 0),
+                CONSTRAINT user_usage_a2a_messages_nonnegative
+                    CHECK (a2a_messages >= 0),
+                CONSTRAINT user_usage_a2a_tokens_nonnegative
+                    CHECK (a2a_tokens >= 0)
+            )
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS user_usage__period_start__idx
+            ON {USER_USAGE_TABLE} (period_start)
+            """,
+            f"""
+            CREATE TABLE IF NOT EXISTS {USER_USAGE_LIMITS_TABLE} (
+                user_sub text PRIMARY KEY,
+                plan_code text NOT NULL DEFAULT 'free',
+                search_request_limit integer,
+                search_token_limit bigint,
+                a2a_message_limit integer,
+                a2a_token_limit bigint,
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT user_usage_limits_search_request_limit_positive
+                    CHECK (
+                        search_request_limit IS NULL
+                        OR search_request_limit >= 0
+                    ),
+                CONSTRAINT user_usage_limits_search_token_limit_positive
+                    CHECK (
+                        search_token_limit IS NULL
+                        OR search_token_limit >= 0
+                    ),
+                CONSTRAINT user_usage_limits_a2a_message_limit_positive
+                    CHECK (
+                        a2a_message_limit IS NULL
+                        OR a2a_message_limit >= 0
+                    ),
+                CONSTRAINT user_usage_limits_a2a_token_limit_positive
+                    CHECK (
+                        a2a_token_limit IS NULL
+                        OR a2a_token_limit >= 0
+                    )
+            )
+            """,
+            """
+            CREATE OR REPLACE FUNCTION commons.touch_user_usage_updated_at()
+            RETURNS TRIGGER AS $$
+            BEGIN
+                NEW.updated_at := now();
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql
+            """,
+            f"""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM pg_trigger
+                    WHERE tgname = 'trig_touch_user_usage'
+                      AND tgrelid = '{USER_USAGE_TABLE}'::regclass
+                      AND NOT tgisinternal
+                ) THEN
+                    CREATE TRIGGER trig_touch_user_usage
+                    BEFORE UPDATE ON {USER_USAGE_TABLE}
+                    FOR EACH ROW
+                    EXECUTE FUNCTION commons.touch_user_usage_updated_at();
+                END IF;
+            END $$;
+            """,
+            f"""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM pg_trigger
+                    WHERE tgname = 'trig_touch_user_usage_limits'
+                      AND tgrelid = '{USER_USAGE_LIMITS_TABLE}'::regclass
+                      AND NOT tgisinternal
+                ) THEN
+                    CREATE TRIGGER trig_touch_user_usage_limits
+                    BEFORE UPDATE ON {USER_USAGE_LIMITS_TABLE}
+                    FOR EACH ROW
+                    EXECUTE FUNCTION commons.touch_user_usage_updated_at();
+                END IF;
+            END $$;
+            """,
+        ]
+
+        async with pool.connection() as conn:
+            async with conn.cursor() as cur:
+                for statement in statements:
+                    await cur.execute(statement)
+
+        _usage_storage_ready = True
+
+
 async def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
     await cur.execute(
         f"""
@@ -138,6 +261,7 @@ def _apply_limits(
 
 
 async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
+    await ensure_usage_storage()
     pool = await get_pool()
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
@@ -217,6 +341,7 @@ async def record_a2a_usage(
 
 
 __all__ = [
+    'ensure_usage_storage',
     'UsagePlan',
     'UsageTotals',
     'UsageIncrements',

@@ -5,7 +5,7 @@ import os
 import random
 import re
 import sys
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from psycopg.rows import dict_row
@@ -63,6 +63,10 @@ _BM25_PRIMARY_MARKERS = (
     '@@@',
     'paradedb.score(',
 )
+DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
+    os.getenv('BM25_CANDIDATE_MULTIPLIER', '5')
+)
+SCHEMA = 'commons'
 
 _JSONB_FIELDS = {
     'article_ids',
@@ -89,6 +93,18 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
     if end:
         message = f'{message}{end}'
     logger.info(message)
+
+
+def schema_name(name: str) -> str:
+    return f'{SCHEMA}.{name}'
+
+
+def table_name(name: str) -> str:
+    return schema_name(name)
+
+
+def index_name(name: str) -> str:
+    return schema_name(name)
 
 
 def _parse_nodes(default_port: Optional[str]) -> List[Tuple[str, str]]:
@@ -310,6 +326,62 @@ def _render_sql_for_logging(sql, values):
     return sql or ''
 
 
+def normalize_keywords(keywords: Sequence[str]) -> list[str]:
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for keyword in keywords:
+        if not isinstance(keyword, str):
+            continue
+        text = keyword.strip()
+        if not text:
+            continue
+        if text not in seen:
+            seen.add(text)
+            normalized.append(text)
+    return normalized
+
+
+def escape_query_term(term: str) -> str:
+    if not isinstance(term, str):
+        return str(term)
+    return term.replace('\\', '\\\\').replace('"', '\\"')
+
+
+def build_phrase_query(term: str) -> str:
+    escaped = escape_query_term(' '.join((term or '').split()))
+    if not escaped:
+        return ''
+    return escaped
+
+
+def build_keyword_query(
+    keywords: Sequence[str],
+    *,
+    base_weight: float,
+) -> str:
+    del base_weight
+    phrases = [
+        build_phrase_query(keyword)
+        for keyword in normalize_keywords(keywords)
+    ]
+    phrases = [phrase for phrase in phrases if phrase]
+    return ' OR '.join(phrases)
+
+
+def build_multi_field_query(
+    keywords: Sequence[str],
+    field_weights: Mapping[str, float],
+) -> str:
+    del field_weights
+    return build_keyword_query(keywords, base_weight=1.0)
+
+
+def bm25_candidate_k(final_k: int, *, multiplier: int | None = None) -> int:
+    target = max(int(final_k or 0), 1)
+    factor = multiplier or DEFAULT_BM25_CANDIDATE_MULTIPLIER
+    return max(target, target * factor)
+
+
 def _format_db_params(values):
     if values is None:
         return None
@@ -420,7 +492,7 @@ async def ensure_extensions() -> None:
     async with _EXTENSION_LOCK:
         if _extensions_ensured:
             return
-        await init_db()
+        await _ensure_pools()
         sqls = [
             'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
             'CREATE EXTENSION IF NOT EXISTS psql_bm25s',
@@ -519,7 +591,13 @@ async def insert_rows(
 
 
 __all__ = [
+    'SCHEMA',
     'SUB_QUERY_COUNT',
+    'bm25_candidate_k',
+    'build_keyword_query',
+    'build_multi_field_query',
+    'build_phrase_query',
+    'escape_query_term',
     'get_pool',
     'init_db',
     'clean_db',
@@ -527,7 +605,11 @@ __all__ = [
     'execute_query',
     'ensure_extensions',
     'execute',
+    'index_name',
     'insert_rows',
+    'normalize_keywords',
     'normalize_row_data',
     'query',
+    'schema_name',
+    'table_name',
 ]

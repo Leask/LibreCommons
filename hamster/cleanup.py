@@ -2,7 +2,8 @@ import logging
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 from lib.db import query
-from lib.schema import table_name
+from lib.retrieval import ensure_query_cache_storage
+from lib.db import table_name
 from lib.tools import ensure_document_chunk_storage
 
 
@@ -84,6 +85,7 @@ class CleanupWorker:
         }
 
     async def cleanup_sys_cache(self) -> dict[str, int]:
+        await ensure_query_cache_storage()
         sql = f"""
             WITH total_entries AS (
                 SELECT COUNT(*)::int AS total_entries

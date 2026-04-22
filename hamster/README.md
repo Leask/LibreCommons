@@ -1,63 +1,107 @@
 # Hamster Service
 
-`hamster` is the long-running ingestion orchestration service for
-II-Commons.
+`hamster` is the long-running ingestion and maintenance service for the
+current II-Commons backend.
 
-It is the active ingestion control loop for II-Commons and preserves the
-current business behavior:
+It owns metadata harvesting and background maintenance for the live corpora
+that still ingest through OAI workflows.
 
-- harvest source updates for supported datasets
-- run lightweight preprocessing workers where configured
-- keep source-specific business logic in the existing domain modules
+## Current scope
 
-## Scope
-
-The current runtime splits metadata harvesting from optional downstream
-workers. `hamster` owns orchestration responsibilities:
-
-- source selection
-- long-running scheduling
-- dry-run reporting
-- metadata OAI progress
-- vector backfill for rows missing embeddings
-- markdown cache backfill for rows missing document cache objects
-
-## Current datasets
+Supported datasets:
 
 - `arxiv`
 - `pubmed`
 
+Current responsibilities:
+
+- OAI metadata harvesting
+- OAI progress tracking
+- vector backfill for rows missing embeddings
+- markdown cache backfill
+- lightweight operational cleanup
+
+`hamster` is not a generic legacy workflow wrapper. The supported runtime
+entrypoint is `python3 -m hamster`.
+
 ## Layout
 
-- `__main__.py`
-  - package entrypoint for `python -m hamster`
 - `service.py`
-  - builds the active ingestion pipeline
+  - active pipeline assembly and CLI entrypoint
 - `scheduler.py`
-  - long-running control loop
+  - long-running loop
 - `reporting.py`
-  - dry-run summaries and dataset selection
+  - dataset selection and dry-run reporting helpers
 - `preprocess.py`
   - vector-only preprocessing workers
 - `cache.py`
-  - markdown cache workers with head-only S3 checks and shared upstream
-    rate limiting
-- `postprocess.py`
-  - markdown-driven section extraction helpers and manual backfill path
+  - markdown cache workers
+- `cleanup.py`
+  - operational cleanup for shared tables
 
-`hamster` no longer carries separate compatibility workflow wrappers.
-The supported runtime entrypoint is `python -m hamster`.
+## Running
 
-## Docker
-
-Build the service image from the repository root:
+Run all supported datasets:
 
 ```bash
-docker build -f hamster/Dockerfile -t ii-commons-hamster .
+python3 -m hamster
 ```
 
-Run the service with the repository root `.env` mounted or provided:
+Run a single dataset:
 
 ```bash
-docker run --rm --env-file .env ii-commons-hamster
+python3 -m hamster arxiv
+python3 -m hamster pubmed
+```
+
+Reset OAI cursor progress before a full re-harvest:
+
+```bash
+python3 -m hamster reset
+```
+
+Verbose logging:
+
+```bash
+python3 -m hamster --verbose
+```
+
+## Database ownership
+
+Hamster assumes the corpus tables already exist in `commons`.
+
+It writes or maintains:
+
+- `commons.sys_oai`
+  - OAI cursor / completion state
+
+It also exercises shared operational paths that may lazily ensure:
+
+- `commons.sys_chunks`
+- `commons.sys_cache`
+- `commons.sys_locks`
+
+## Operational notes
+
+- arXiv harvesting is metadata-first. Full markdown and chunk prep are handled
+  by later worker paths or on-the-fly analysis paths.
+- PubMed harvesting includes the active PMC OAI routes used by the current
+  runtime.
+- Cleanup is operational, not a historical stage-based migration tool.
+
+## Testing
+
+Run hamster-focused tests:
+
+```bash
+pytest -q tests/hamster
+```
+
+Useful focused subsets:
+
+```bash
+pytest -q tests/hamster/test_service.py
+pytest -q tests/hamster/test_cleanup.py
+pytest -q tests/hamster/test_preprocess.py
+pytest -q tests/hamster/test_cache.py
 ```

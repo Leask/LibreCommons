@@ -5,13 +5,13 @@ import uuid
 import pytest
 
 import api.agent as agent
-import lib.ai as shared_ai
+import lib.llm as shared_llm
 from lib.arxiv import query_arxiv_tool
-from lib.ai import register_tool
+from lib.llm import register_tool
 from api.agent import send
 
 
-pytestmark = pytest.mark.live_llm
+pytestmark = pytest.mark.llm
 
 
 SKIP_REASON = (
@@ -47,7 +47,7 @@ def test_real_send_with_arxiv():
     message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
 
     print(f'\n--- Starting Real Integration Test (Session: {session_id}) ---')
-    shared_ai.DEBUG = True
+    shared_llm.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(
@@ -70,7 +70,7 @@ def test_real_send_multi_tool():
     message = 'What is 123 + 456? Use the simple_calculator tool.'
 
     print(f'\n--- Starting Real Calculator Test (Session: {session_id}) ---')
-    shared_ai.DEBUG = True
+    shared_llm.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(
@@ -90,7 +90,7 @@ def test_real_send_grounding():
     message = "Search for recent papers about 'CUDA' on arXiv and summarize one."
 
     print(f'\n--- Starting Real Grounding Comparison Test (Session: {session_id}) ---')
-    shared_ai.DEBUG = True
+    shared_llm.DEBUG = True
 
     print('\n--- AI Output (Streaming) ---')
     full_output = _collect_chunks(

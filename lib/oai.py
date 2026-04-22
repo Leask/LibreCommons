@@ -12,7 +12,7 @@ import requests
 
 from lib.env import GlobalConfig
 from lib.db import execute, query
-from lib.schema import SCHEMA, table_name
+from lib.db import table_name
 from lib.upstream import (
     BACKGROUND_PRIORITY,
     UpstreamBusyError,
@@ -24,7 +24,6 @@ from lib.utilitas import HEADERS
 
 RecordType = TypeVar('RecordType')
 OAI_PROGRESS_TABLE = table_name('sys_oai')
-OAI_PROGRESS_MIGRATION_TABLE = table_name('sys_oai__cursor_migration')
 DEFAULT_REQUEST_RATE_LIMIT_KEY = 'oai'
 
 
@@ -98,117 +97,6 @@ def get_request_rate_limiter(
 def _progress_storage_statements() -> List[str]:
     return [
         f"""
-        DO $$
-        BEGIN
-            IF to_regclass('{OAI_PROGRESS_TABLE}') IS NOT NULL
-               AND EXISTS (
-                   SELECT 1
-                   FROM information_schema.columns
-                   WHERE table_schema = '{SCHEMA}'
-                   AND table_name = 'sys_oai'
-                   AND column_name = 'dataset'
-               )
-               AND EXISTS (
-                   SELECT 1
-                   FROM information_schema.columns
-                   WHERE table_schema = '{SCHEMA}'
-                   AND table_name = 'sys_oai'
-                   AND column_name = 'harvest_date'
-               )
-               AND NOT EXISTS (
-                   SELECT 1
-                   FROM information_schema.columns
-                   WHERE table_schema = '{SCHEMA}'
-                   AND table_name = 'sys_oai'
-                   AND column_name = 'worker'
-               ) THEN
-                DROP TABLE IF EXISTS {OAI_PROGRESS_MIGRATION_TABLE};
-                CREATE TABLE {OAI_PROGRESS_MIGRATION_TABLE} (
-                    worker TEXT PRIMARY KEY,
-                    cursor_date DATE NOT NULL,
-                    resumption_token TEXT NULL,
-                    completed BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_attempt_at TIMESTAMPTZ NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-                );
-
-                INSERT INTO {OAI_PROGRESS_MIGRATION_TABLE} (
-                    worker,
-                    cursor_date,
-                    resumption_token,
-                    completed,
-                    last_attempt_at,
-                    updated_at
-                )
-                WITH pending AS (
-                    SELECT DISTINCT ON (dataset)
-                        CASE dataset::text
-                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
-                            ELSE dataset::text
-                        END AS worker,
-                        harvest_date AS cursor_date,
-                        NULLIF(resumption_token, '') AS resumption_token,
-                        FALSE AS completed,
-                        last_attempt_at,
-                        updated_at
-                    FROM {OAI_PROGRESS_TABLE}
-                    WHERE completed = FALSE
-                    ORDER BY dataset,
-                        CASE
-                            WHEN COALESCE(resumption_token, '') <> ''
-                            THEN 0
-                            ELSE 1
-                        END,
-                        harvest_date
-                ),
-                finished AS (
-                    SELECT DISTINCT ON (old_oai.dataset)
-                        CASE old_oai.dataset::text
-                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
-                            ELSE old_oai.dataset::text
-                        END AS worker,
-                        old_oai.harvest_date AS cursor_date,
-                        NULL::text AS resumption_token,
-                        TRUE AS completed,
-                        old_oai.last_attempt_at,
-                        old_oai.updated_at
-                    FROM {OAI_PROGRESS_TABLE} AS old_oai
-                    WHERE old_oai.completed = TRUE
-                    AND NOT EXISTS (
-                        SELECT 1
-                        FROM pending
-                        WHERE pending.worker = CASE old_oai.dataset::text
-                            WHEN 'pubmed' THEN 'pubmed_pmc_fm'
-                            ELSE old_oai.dataset::text
-                        END
-                    )
-                    ORDER BY old_oai.dataset, old_oai.harvest_date DESC
-                )
-                SELECT
-                    worker,
-                    cursor_date,
-                    resumption_token,
-                    completed,
-                    last_attempt_at,
-                    updated_at
-                FROM pending
-                UNION ALL
-                SELECT
-                    worker,
-                    cursor_date,
-                    resumption_token,
-                    completed,
-                    last_attempt_at,
-                    updated_at
-                FROM finished;
-
-                DROP TABLE {OAI_PROGRESS_TABLE};
-                ALTER TABLE {OAI_PROGRESS_MIGRATION_TABLE}
-                    RENAME TO sys_oai;
-            END IF;
-        END $$;
-        """.strip(),
-        f"""
         CREATE TABLE IF NOT EXISTS {OAI_PROGRESS_TABLE} (
             worker TEXT PRIMARY KEY,
             cursor_date DATE NOT NULL,
@@ -221,70 +109,6 @@ def _progress_storage_statements() -> List[str]:
                 OR btrim(resumption_token) <> ''
             )
         )
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conname = 'sys_oai__cursor_migration_pkey'
-                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
-            ) THEN
-                ALTER TABLE {OAI_PROGRESS_TABLE}
-                    RENAME CONSTRAINT sys_oai__cursor_migration_pkey
-                    TO sys_oai_pkey;
-            END IF;
-            IF EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conname = 'sys_oai__cursor_migration_worker_not_null'
-                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
-            ) THEN
-                ALTER TABLE {OAI_PROGRESS_TABLE}
-                    RENAME CONSTRAINT sys_oai__cursor_migration_worker_not_null
-                    TO sys_oai_worker_not_null;
-            END IF;
-            IF EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conname = 'sys_oai__cursor_migration_cursor_date_not_null'
-                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
-            ) THEN
-                ALTER TABLE {OAI_PROGRESS_TABLE}
-                    RENAME CONSTRAINT
-                        sys_oai__cursor_migration_cursor_date_not_null
-                    TO sys_oai_cursor_date_not_null;
-            END IF;
-            IF EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conname = 'sys_oai__cursor_migration_completed_not_null'
-                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
-            ) THEN
-                ALTER TABLE {OAI_PROGRESS_TABLE}
-                    RENAME CONSTRAINT
-                        sys_oai__cursor_migration_completed_not_null
-                    TO sys_oai_completed_not_null;
-            END IF;
-            IF EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conname = 'sys_oai__cursor_migration_updated_at_not_null'
-                AND conrelid = '{OAI_PROGRESS_TABLE}'::regclass
-            ) THEN
-                ALTER TABLE {OAI_PROGRESS_TABLE}
-                    RENAME CONSTRAINT
-                        sys_oai__cursor_migration_updated_at_not_null
-                    TO sys_oai_updated_at_not_null;
-            END IF;
-        END $$;
-        """.strip(),
-        f"""
-        DROP INDEX IF EXISTS {table_name('sys_oai__dataset__idx')}
-        """.strip(),
-        f"""
-        DROP INDEX IF EXISTS {table_name('sys_oai__harvest_date__idx')}
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS sys_oai__completed__idx

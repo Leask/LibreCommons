@@ -1,21 +1,137 @@
+import json
 from typing import Any, Optional
 
-from lib.bm25_backend import build_phrase_query
-from lib.db import execute_query
-from lib.retrieval import (
-    HYBRID_BM25_WEIGHT,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
-)
+from lib.db import build_phrase_query, execute_query
+
+
+def hybrid_vector_component_sql(
+    distance_expr: str = 'vector_distance',
+    vector_sim_expr: str = 'vector_sim',
+    *,
+    full_distance: float,
+    zero_distance: float,
+) -> str:
+    full_distance_sql = f'{float(full_distance):.2f}'
+    zero_distance_sql = f'{float(zero_distance):.2f}'
+    return (
+        'COALESCE(\n'
+        '        (\n'
+        '            CASE\n'
+        f'                WHEN {distance_expr} <= {full_distance_sql}::real\n'
+        '                    THEN 1.0::double precision\n'
+        f'                WHEN {distance_expr} >= {zero_distance_sql}::real\n'
+        '                    THEN 0.0::double precision\n'
+        '                ELSE (\n'
+        f'                    {zero_distance_sql}::double precision\n'
+        f'                        - {distance_expr}::double precision\n'
+        '                ) / (\n'
+        f'                    {zero_distance_sql}::double precision\n'
+        f'                        - {full_distance_sql}::double precision\n'
+        '                )\n'
+        '            END\n'
+        '        ) * COALESCE(\n'
+        f'            SQRT({vector_sim_expr}),\n'
+        '            0.0::double precision\n'
+        '        ),\n'
+        '        0.0::double precision\n'
+        '        )'
+    )
+
+
+def hybrid_bm25_component_sql(
+    bm25_norm_expr: str = 'bm25_norm',
+    *,
+    weight: float,
+) -> str:
+    return (
+        f'{float(weight):.1f}::double precision * COALESCE('
+        f'{bm25_norm_expr}::double precision, '
+        '0.0::double precision)'
+    )
+
+
+def hybrid_semantic_score_sql(
+    vector_component_expr: str,
+    bm25_component_expr: str,
+    *,
+    semantic_score_max: float,
+) -> str:
+    return (
+        '(\n'
+        f'            ({vector_component_expr})\n'
+        f'                + ({bm25_component_expr})\n'
+        '        ) / '
+        f'{float(semantic_score_max):.1f}::double precision'
+    )
+
+
+def hybrid_linear_recency_score_sql(
+    published_on_expr: str,
+    *,
+    window_days: int,
+) -> str:
+    capped_window_days = max(1, int(window_days))
+    elapsed_days_sql = f"""LEAST(
+        GREATEST(
+            (CURRENT_DATE - {published_on_expr})::double precision,
+            0.0::double precision
+        ),
+        {capped_window_days}::double precision
+    )"""
+    return f"""CASE
+        WHEN {published_on_expr} IS NULL THEN 0.0::double precision
+        ELSE GREATEST(
+            0.0::double precision,
+            1.0::double precision - (
+                {elapsed_days_sql}
+                    / {capped_window_days}::double precision
+            )
+        )
+    END"""
+
+
+def hybrid_weighted_fusion_sql(
+    semantic_score_expr: str,
+    recency_score_expr: str,
+    *,
+    semantic_weight: float,
+    recency_weight: float,
+) -> str:
+    return (
+        f'{float(semantic_weight):.2f}::double precision * '
+        f'({semantic_score_expr})\n'
+        f'                + {float(recency_weight):.2f}::double precision * '
+        f'({recency_score_expr})'
+    )
+
+
+def template_upsert_query_cache(
+    cache_table: str,
+    query_key: str,
+    result: Any,
+) -> tuple[str, tuple[str, str]]:
+    sql = (
+        f'INSERT INTO {cache_table} (query, result, touched_at) '
+        'VALUES (%s, %s::jsonb, NOW()) '
+        'ON CONFLICT (query) DO UPDATE SET '
+        'result = EXCLUDED.result, touched_at = NOW()'
+    )
+    return sql, (query_key, json.dumps(result))
+
+
+def template_get_query_cache(
+    cache_table: str,
+    query_key: str,
+) -> tuple[str, tuple[str]]:
+    sql = (
+        f'SELECT result FROM {cache_table} '
+        "WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"
+    )
+    return sql, (query_key,)
 
 
 CHUNK_HYBRID_VECTOR_CANDIDATE_K = 20
 CHUNK_HYBRID_BM25_CANDIDATE_K = 20
-CHUNK_HYBRID_VECTOR_CONF_FULL_DISTANCE = HYBRID_VECTOR_CONF_FULL_DISTANCE
-CHUNK_HYBRID_VECTOR_CONF_ZERO_DISTANCE = HYBRID_VECTOR_CONF_ZERO_DISTANCE
-CHUNK_HYBRID_BM25_WEIGHT = HYBRID_BM25_WEIGHT
 
 
 def template_hybrid_chunks_in_document(
@@ -31,6 +147,9 @@ def template_hybrid_chunks_in_document(
     limit: int,
     vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
     bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
+    vector_conf_full_distance: float,
+    vector_conf_zero_distance: float,
+    bm25_weight: float,
 ) -> tuple[str, tuple[Any, ...]]:
     has_vector = bool(query_vector)
     has_bm25 = bool(query_text)
@@ -210,8 +329,11 @@ def template_hybrid_chunks_in_document(
         ])
     ctes.append(')')
 
-    vector_component_sql = hybrid_vector_component_sql()
-    bm25_component_sql = hybrid_bm25_component_sql()
+    vector_component_sql = hybrid_vector_component_sql(
+        full_distance=vector_conf_full_distance,
+        zero_distance=vector_conf_zero_distance,
+    )
+    bm25_component_sql = hybrid_bm25_component_sql(weight=bm25_weight)
 
     if has_vector and has_bm25:
         hybrid_score_sql = (
@@ -252,6 +374,9 @@ async def query_hybrid_chunks_in_document(
     limit: int,
     vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
     bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
+    vector_conf_full_distance: float,
+    vector_conf_zero_distance: float,
+    bm25_weight: float,
 ) -> list[str]:
     query_text = build_phrase_query(topic_or_keyword or '')
     sql, values = template_hybrid_chunks_in_document(
@@ -266,8 +391,26 @@ async def query_hybrid_chunks_in_document(
         limit=limit,
         vector_candidate_k=vector_candidate_k,
         bm25_candidate_k=bm25_candidate_k,
+        vector_conf_full_distance=vector_conf_full_distance,
+        vector_conf_zero_distance=vector_conf_zero_distance,
+        bm25_weight=bm25_weight,
     )
     if not sql:
         return []
     rows = await execute_query(sql, values, access_mode='read')
     return [row.get('content') or '' for row in rows]
+
+
+__all__ = [
+    'CHUNK_HYBRID_BM25_CANDIDATE_K',
+    'CHUNK_HYBRID_VECTOR_CANDIDATE_K',
+    'hybrid_bm25_component_sql',
+    'hybrid_linear_recency_score_sql',
+    'hybrid_semantic_score_sql',
+    'hybrid_vector_component_sql',
+    'hybrid_weighted_fusion_sql',
+    'query_hybrid_chunks_in_document',
+    'template_get_query_cache',
+    'template_hybrid_chunks_in_document',
+    'template_upsert_query_cache',
+]

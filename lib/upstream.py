@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Iterator, Optional
 
 from lib.db import execute, query
-from lib.schema import table_name
+from lib.db import table_name
 
 
 SYS_LOCKS_TABLE = table_name('sys_locks')

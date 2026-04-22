@@ -10,7 +10,7 @@ from lib.document import cached_markdown
 from lib.pubmed import (
     get_pubmed_markdown_content,
 )
-from lib.schema import table_name
+from lib.db import table_name
 from lib.upstream import UpstreamBusyError, upstream_request_priority
 
 

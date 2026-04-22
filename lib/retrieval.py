@@ -13,7 +13,6 @@ import time
 import unicodedata
 
 from google.protobuf.json_format import MessageToDict
-from google.cloud import storage
 from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
@@ -21,20 +20,25 @@ from collections.abc import Mapping
 from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
-from lib.db import execute_query
-from lib.gcs import get_public_blob_path_and_url
-from lib.schema import table_name
+from lib.db import execute_query, table_name
+from lib.document import get_document_cache_bucket
+from lib.sql import (
+    template_get_query_cache,
+    template_upsert_query_cache,
+)
+from lib.s3 import (
+    build_public_s3_url,
+    put_s3_bytes,
+    s3_key_exists,
+)
 from lib.utilitas import fetch_async, url_exists
 
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
 MAX_DISTANCE = 2
-MAX_RERANK_INPUT_LEN = 50
-MIN_RERANK_INPUT_LEN = 20
 MAX_RESULTS = 20
 MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
-RERANK_FACTOR = 2.0
 SCORING_YEAR_RANGE = 5
 HYBRID_VECTOR_CONF_FULL_DISTANCE = 0.95
 HYBRID_VECTOR_CONF_ZERO_DISTANCE = 1.18
@@ -43,6 +47,12 @@ HYBRID_SEMANTIC_SCORE_MAX = 1.0 + HYBRID_BM25_WEIGHT
 
 logger = logging.getLogger(__name__)
 QUERY_CACHE_TABLE = table_name('sys_cache')
+_query_cache_storage_ready = False
+_query_cache_storage_lock = asyncio.Lock()
+PREVIEW_BUCKET_ENV = 'COMMONS_PREVIEW_BUCKET'
+PREVIEW_ENDPOINT_ENV = 'COMMONS_PREVIEW_ENDPOINT'
+PREVIEW_PUBLIC_BASE_URL_ENV = 'COMMONS_PREVIEW_PUBLIC_BASE_URL'
+PREVIEW_PREFIX_ENV = 'COMMONS_PREVIEW_PREFIX'
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -98,15 +108,6 @@ def pack_max_score(values):
     return f'{max(numeric_values):.4f}'
 
 
-def get_rerank_input_limit(final_k: int) -> int:
-    target = max(1, int(final_k or 0))
-    expanded = max(
-        MIN_RERANK_INPUT_LEN,
-        int(target * RERANK_FACTOR),
-    )
-    return min(MAX_RERANK_INPUT_LEN, expanded)
-
-
 def hybrid_vector_similarity(distance: float | None) -> float:
     if distance is None:
         return 0.0
@@ -137,109 +138,6 @@ def hybrid_vector_component(distance: float | None) -> float:
     return hybrid_vector_conf(distance) * math.sqrt(vector_sim)
 
 
-def hybrid_vector_component_sql(
-    distance_expr: str = 'vector_distance',
-    vector_sim_expr: str = 'vector_sim',
-) -> str:
-    full_distance = f'{HYBRID_VECTOR_CONF_FULL_DISTANCE:.2f}'
-    zero_distance = f'{HYBRID_VECTOR_CONF_ZERO_DISTANCE:.2f}'
-    return (
-        'COALESCE(\n'
-        '        (\n'
-        '            CASE\n'
-        f'                WHEN {distance_expr} <= {full_distance}::real\n'
-        '                    THEN 1.0::double precision\n'
-        f'                WHEN {distance_expr} >= {zero_distance}::real\n'
-        '                    THEN 0.0::double precision\n'
-        '                ELSE (\n'
-        f'                    {zero_distance}::double precision\n'
-        f'                        - {distance_expr}::double precision\n'
-        '                ) / (\n'
-        f'                    {zero_distance}::double precision\n'
-        f'                        - {full_distance}::double precision\n'
-        '                )\n'
-        '            END\n'
-        '        ) * COALESCE(\n'
-        f'            SQRT({vector_sim_expr}),\n'
-        '            0.0::double precision\n'
-        '        ),\n'
-        '        0.0::double precision\n'
-        '        )'
-    )
-
-
-def hybrid_bm25_component_sql(
-    bm25_norm_expr: str = 'bm25_norm',
-    *,
-    weight: float = HYBRID_BM25_WEIGHT,
-) -> str:
-    return (
-        f'{weight:.1f}::double precision * COALESCE('
-        f'{bm25_norm_expr}::double precision, '
-        '0.0::double precision)'
-    )
-
-
-def hybrid_semantic_score_sql(
-    vector_component_expr: str,
-    bm25_component_expr: str,
-) -> str:
-    # Normalize the combined semantic score into roughly [0, 1] before
-    # adding any auxiliary priors such as recency. This keeps recency as
-    # a bounded tie-breaker instead of letting it compete with raw
-    # hybrid magnitudes directly.
-    return (
-        '(\n'
-        f'            ({vector_component_expr})\n'
-        f'                + ({bm25_component_expr})\n'
-        '        ) / '
-        f'{HYBRID_SEMANTIC_SCORE_MAX:.1f}::double precision'
-    )
-
-
-def hybrid_linear_recency_score_sql(
-    published_on_expr: str,
-    *,
-    window_days: int,
-) -> str:
-    capped_window_days = max(1, int(window_days))
-    elapsed_days_sql = f"""LEAST(
-        GREATEST(
-            (CURRENT_DATE - {published_on_expr})::double precision,
-            0.0::double precision
-        ),
-        {capped_window_days}::double precision
-    )"""
-    return f"""CASE
-        WHEN {published_on_expr} IS NULL THEN 0.0::double precision
-        ELSE GREATEST(
-            0.0::double precision,
-            1.0::double precision - (
-                {elapsed_days_sql}
-                    / {capped_window_days}::double precision
-            )
-        )
-    END"""
-
-
-def hybrid_weighted_fusion_sql(
-    semantic_score_expr: str,
-    recency_score_expr: str,
-    *,
-    semantic_weight: float,
-    recency_weight: float,
-) -> str:
-    # Recency is a bounded prior, not a replacement for semantic
-    # relevance. Keep the semantic path dominant and let recency act as
-    # a mild ordering bias inside otherwise relevant candidates.
-    return (
-        f'{semantic_weight:.2f}::double precision * '
-        f'({semantic_score_expr})\n'
-        f'                + {recency_weight:.2f}::double precision * '
-        f'({recency_score_expr})'
-    )
-
-
 @timeit
 async def perform_embedding_search(
     vector, v_search_tmpl_builder, table_name, ext_args={},
@@ -262,17 +160,6 @@ async def perform_bm25_search(
     return await execute_query(sql, values, access_mode='read')
 
 
-def template_upsert_query_cache(query: any, result: any) -> tuple:
-    sql = f"""INSERT INTO {QUERY_CACHE_TABLE} (query, result, touched_at) VALUES (%s, %s::jsonb, NOW())
-        ON CONFLICT (query) DO UPDATE SET result = EXCLUDED.result, touched_at = NOW()"""
-    return sql, (pack_query_key(query), json.dumps(result))
-
-
-def template_get_query_cache(query: any) -> tuple:
-    sql = f"""SELECT result FROM {QUERY_CACHE_TABLE} WHERE query = %s AND touched_at > NOW() - INTERVAL '1 week'"""
-    return sql, (pack_query_key(query),)
-
-
 def _pack_cached_result(result, query_key: dict, pack_func=None):
     if result:
         print(f"🔍 Query cache hit: {query_key}")
@@ -284,18 +171,62 @@ def _pack_cached_result(result, query_key: dict, pack_func=None):
     return None
 
 
+async def ensure_query_cache_storage() -> None:
+    global _query_cache_storage_ready
+    if _query_cache_storage_ready:
+        return
+
+    async with _query_cache_storage_lock:
+        if _query_cache_storage_ready:
+            return
+
+        statements = [
+            'CREATE EXTENSION IF NOT EXISTS citext',
+            'CREATE SCHEMA IF NOT EXISTS commons',
+            f"""
+            CREATE TABLE IF NOT EXISTS {QUERY_CACHE_TABLE} (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                query public.citext NOT NULL,
+                result jsonb NOT NULL,
+                touched_at timestamptz NOT NULL DEFAULT now()
+            )
+            """,
+            f"""
+            CREATE UNIQUE INDEX IF NOT EXISTS sys_cache__query__uidx
+            ON {QUERY_CACHE_TABLE} (query)
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS sys_cache__touched_at__idx
+            ON {QUERY_CACHE_TABLE} (touched_at DESC, id DESC)
+            """,
+        ]
+        for statement in statements:
+            await execute_query(statement, access_mode='primary')
+
+        _query_cache_storage_ready = True
+
+
 async def query_cache_async(query_key: dict, pack_func=None):
-    cache_sql, cache_values = template_get_query_cache(query_key)
+    await ensure_query_cache_storage()
+    cache_sql, cache_values = template_get_query_cache(
+        QUERY_CACHE_TABLE,
+        pack_query_key(query_key),
+    )
     result = await execute_query(cache_sql, cache_values)
     return _pack_cached_result(result, query_key, pack_func)
 
 
 async def upsert_cache_async(query_key: dict, result: any, debug=False):
+    await ensure_query_cache_storage()
     print("🔍 Update query cache for: ", query_key)
     if debug:
         print("[DEBUG] Final results payload:")
         print(json.dumps(result, indent=2))
-    cache_sql, cache_values = template_upsert_query_cache(query_key, result)
+    cache_sql, cache_values = template_upsert_query_cache(
+        QUERY_CACHE_TABLE,
+        pack_query_key(query_key),
+        result,
+    )
     try:
         await execute_query(cache_sql, cache_values)
     except Exception as e:
@@ -333,13 +264,13 @@ def _normalize_pubmed_pmcid(id_value: str) -> str:
 
 def _normalize_pubmed_pmid(id_value: str) -> str:
     pmid = str(id_value).strip()
-    if pmid.upper().startswith('PMID:'):
-        pmid = pmid[5:]
-    elif pmid.upper().startswith('PMID'):
-        pmid = pmid[4:]
+    if pmid.upper().startswith('PM:'):
+        pmid = pmid[3:]
+    elif pmid.upper().startswith('PM'):
+        pmid = pmid[2:]
     pmid = pmid.strip()
     if not pmid or not pmid.isdigit():
-        raise ValueError(f'Invalid PubMed PMID: {id_value}')
+        raise ValueError(f'Invalid PubMed PM identifier: {id_value}')
     return pmid
 
 
@@ -386,18 +317,18 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
     elif source == 'pubmed':
         if len(parts) != 2:
             raise ValueError(
-                'PubMed identifiers must be pubmed:PMC<pmcid> or '
-                'pubmed:PMID<pmid>'
+                'PubMed identifiers must be pubmed:PMC<pmcid> '
+                'or pubmed:PM<pmid>'
             )
         value = parts[1].strip()
         upper_value = value.upper()
         if upper_value.startswith('PMC'):
             id_type = 'pmcid'
-        elif upper_value.startswith('PMID'):
+        elif upper_value.startswith('PM'):
             id_type = 'pmid'
         else:
             raise ValueError(
-                'PubMed identifiers must use a PMC or PMID prefix'
+                'PubMed identifiers must use a PMC or PM prefix'
             )
     elif source == 'policy':
         if len(parts) != 3 or parts[1].lower() != 'us-ca':
@@ -583,30 +514,53 @@ def _generate_markdown_preview_sync(
     Generates a PNG preview of the given markdown text.
     The image is 1200x628, with content centered in a 628x628 square.
     The background is dark, and the content area is white (document style).
-    Returns the google storage public url of the generated file.
+    Returns the public URL of the generated preview image.
     """
-    bucket_name = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET")
-    if not bucket_name:
-        raise EnvironmentError(
-            "GOOGLE_CLOUD_STORAGE_BUCKET environment variable is not set.")
+    bucket_name = (
+        os.getenv(PREVIEW_BUCKET_ENV, '').strip()
+        or get_document_cache_bucket()
+    )
 
     # Calculate Hash for Caching
     # format: preview + markdown_text
     hash_input = f"preview: {markdown_text}"
     sha256_hash = hashlib.sha256(hash_input.encode('utf-8')).hexdigest()
 
-    # Check GCS Cache
-    storage_client = storage.Client()
-    bucket = storage_client.bucket(bucket_name)
-    blob_path, public_url = get_public_blob_path_and_url(
-        bucket_name,
-        sha256_hash,
-        'png',
-        prefix='public/image_cache',
+    preview_prefix = (
+        os.getenv(PREVIEW_PREFIX_ENV, '').strip().strip('/')
+        or 'public/image_cache'
     )
-    blob = bucket.blob(blob_path)
+    blob_path = f'{preview_prefix}/{sha256_hash}.png'
+    preview_endpoint = (
+        os.getenv(PREVIEW_ENDPOINT_ENV, '').strip()
+        or os.getenv('COMMONS_DOCUMENT_CACHE_ENDPOINT', '').strip()
+        or os.getenv('AWS_ENDPOINT_URL_S3', '').strip()
+        or None
+    )
+    preview_public_base_url = (
+        os.getenv(PREVIEW_PUBLIC_BASE_URL_ENV, '').strip()
+        or os.getenv('COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL', '').strip()
+        or None
+    )
+    preview_public_endpoint = (
+        os.getenv('S3_PUBLIC_ENDPOINT', '').strip()
+        or os.getenv(PREVIEW_ENDPOINT_ENV, '').strip()
+        or os.getenv('COMMONS_DOCUMENT_CACHE_ENDPOINT', '').strip()
+        or os.getenv('AWS_ENDPOINT_URL_S3', '').strip()
+        or None
+    )
+    public_url = build_public_s3_url(
+        bucket_name,
+        blob_path,
+        public_base_url=preview_public_base_url,
+        endpoint_url=preview_public_endpoint,
+    )
 
-    if not refresh and blob.exists():
+    if not refresh and s3_key_exists(
+        bucket_name,
+        blob_path,
+        endpoint_url=preview_endpoint,
+    ):
         print(f"🔍 Preview cache hit: {public_url}")
         return public_url
 
@@ -779,12 +733,19 @@ def _generate_markdown_preview_sync(
     img_byte_arr.seek(0)
     file_data = img_byte_arr.getvalue()
 
-    # Upload to GCS
+    # Upload to S3-compatible storage
     try:
-        blob.upload_from_string(file_data, content_type="image/png")
+        put_s3_bytes(
+            bucket_name,
+            blob_path,
+            file_data,
+            'image/png',
+            create_bucket_on_missing=True,
+            endpoint_url=preview_endpoint,
+        )
         return public_url
     except Exception as e:
-        raise Exception(f"Error uploading to GCS: {e}") from e
+        raise Exception(f"Error uploading preview image: {e}") from e
 
 
 async def generate_markdown_preview(
@@ -803,23 +764,14 @@ __all__ = [
     "MAX_AUTHORS_AND_ORGS",
     "MAX_DISTANCE",
     # "MAX_L2_DISTANCE",
-    "MAX_RERANK_INPUT_LEN",
-    "MIN_RERANK_INPUT_LEN",
     "MAX_RESULTS",
     "MAX_SCORE",
     "MAX_SUBQUERY_COUNT",
-    "RERANK_FACTOR",
     "SCORING_YEAR_RANGE",
     "download_resource",
     "generate_markdown_preview",
     "get_public_base_url",
-    "get_rerank_input_limit",
-    "hybrid_bm25_component_sql",
-    "hybrid_linear_recency_score_sql",
-    "hybrid_semantic_score_sql",
     "hybrid_vector_component",
-    "hybrid_vector_component_sql",
-    "hybrid_weighted_fusion_sql",
     "is_valid_uuid",
     "normalize_identifier",
     "pack_max_score",
@@ -829,8 +781,6 @@ __all__ = [
     "perform_bm25_search",
     "perform_embedding_search",
     "query_cache_async",
-    "template_get_query_cache",
-    "template_upsert_query_cache",
     "unaccent",
     "upsert_cache_async",
     "url_exists",

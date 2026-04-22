@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import calendar
 import json
 import logging
 import mimetypes
@@ -16,18 +17,20 @@ from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel, ConfigDict
 
-from lib.bm25_backend import normalize_keywords
 from lib.db import (
     SUB_QUERY_COUNT,
     execute_query,
+    normalize_keywords,
     query,
 )
 from lib.env import GlobalConfig
-from lib.ai import (
-    ocr,
-    refine_query,
+from lib.embedding import ocr, text_encode
+from lib.llm import refine_query
+from lib.reranker import (
+    MAX_RERANK_INPUT_LEN,
+    RERANK_FACTOR,
+    get_rerank_input_limit,
     rerank,
-    text_encode,
 )
 from lib.gcs import build_arxiv_pdf_url as build_gcs_url
 from lib.arxiv_html2md import (
@@ -47,16 +50,12 @@ from lib.document import (
 from lib.oai import BaseOAIHarvester
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    get_rerank_input_limit,
-    hybrid_bm25_component_sql,
-    hybrid_linear_recency_score_sql,
-    hybrid_semantic_score_sql,
-    hybrid_vector_component_sql,
-    hybrid_weighted_fusion_sql,
-    MAX_RERANK_INPUT_LEN,
+    HYBRID_BM25_WEIGHT,
+    HYBRID_SEMANTIC_SCORE_MAX,
+    HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     MAX_RESULTS,
     MAX_SUBQUERY_COUNT,
-    RERANK_FACTOR,
     SCORING_YEAR_RANGE,
     download_resource,
     get_public_base_url,
@@ -67,7 +66,14 @@ from lib.retrieval import (
     unaccent,
     upsert_cache_async,
 )
-from lib.schema import SCHEMA, index_name, table_name
+from lib.db import SCHEMA, index_name, table_name
+from lib.sql import (
+    hybrid_bm25_component_sql,
+    hybrid_linear_recency_score_sql,
+    hybrid_semantic_score_sql,
+    hybrid_vector_component_sql,
+    hybrid_weighted_fusion_sql,
+)
 from lib.utilitas import (
     HEADERS,
     fetch_async,
@@ -89,9 +95,12 @@ ARXIV_ORGANIZATION_TABLE_NAME = table_name('data_arxiv_organizations')
 ARXIV_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
     'scored.vector_distance',
     'scored.vector_sim',
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 ARXIV_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm'
+    'scored.bm25_norm',
+    weight=HYBRID_BM25_WEIGHT,
 )
 ARXIV_VECTOR_ONLY_SIM_SQL = (
     'GREATEST(\n'
@@ -108,6 +117,8 @@ ARXIV_VECTOR_ONLY_SIM_SQL = (
 ARXIV_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
     'docs.vector_distance',
     ARXIV_VECTOR_ONLY_SIM_SQL,
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 
 
@@ -1009,6 +1020,7 @@ def template_hybrid_search_arxiv(
                     hybrid_semantic_score_sql(
                         ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
                         ARXIV_HYBRID_BM25_COMPONENT_SQL,
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_recency_score_sql('scored.publish_date'),
                     semantic_weight=ARXIV_SEMANTIC_WEIGHT,
@@ -1090,6 +1102,7 @@ def template_hybrid_search_arxiv(
                         '                            / max_scores.max_bm25_score\n'
                         '                    ELSE 0.0::real\n'
                         '                END',
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_recency_score_sql('docs.publish_date'),
                     semantic_weight=ARXIV_SEMANTIC_WEIGHT,
@@ -1145,6 +1158,7 @@ def template_hybrid_search_arxiv(
                     hybrid_semantic_score_sql(
                         ARXIV_VECTOR_ONLY_COMPONENT_SQL,
                         '0.0::double precision',
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_recency_score_sql('docs.publish_date'),
                     semantic_weight=ARXIV_SEMANTIC_WEIGHT,
@@ -1588,11 +1602,40 @@ class QueryConfigurationArxiv(BaseModel):
         }
     )
 
+def normalize_date_range(date_range, *, is_start: bool) -> int:
+    digits = ''.join(ch for ch in str(date_range) if ch.isdigit())
+    if not digits:
+        raise ValueError(f'Invalid date range: {date_range}')
+    if len(digits) == 4:
+        year = int(digits)
+        return year * 10000 if is_start else year * 10000 + 1231
+    if len(digits) == 6:
+        year = int(digits[:4])
+        month = int(digits[4:6])
+        if month < 1 or month > 12:
+            raise ValueError(f'Invalid date range: {date_range}')
+        if is_start:
+            return year * 10000 + month * 100
+        last_day = calendar.monthrange(year, month)[1]
+        return year * 10000 + month * 100 + last_day
+    if len(digits) == 8:
+        return int(digits)
+    return int(digits)
+
+
 def fix_date_range(date_range) -> int:
-    date_range = str(date_range)
-    if len(date_range) == 8:
-        date_range = date_range[:6]
-    return int(date_range)
+    return normalize_date_range(date_range, is_start=True)
+
+
+def _normalize_tool_categories(
+    categories: Optional[list[str]] = None,
+) -> Optional[list[str]]:
+    normalized = [
+        category
+        for category in assert_categories(categories)
+        if '.' in category
+    ]
+    return normalized or None
 
 
 async def query_arxiv(
@@ -1617,9 +1660,15 @@ async def query_arxiv(
         config.rerank = False
         max_results = int(max_results * RERANK_FACTOR)
     if config.date_range_start:
-        config.date_range_start = fix_date_range(config.date_range_start)
+        config.date_range_start = normalize_date_range(
+            config.date_range_start,
+            is_start=True,
+        )
     if config.date_range_end:
-        config.date_range_end = fix_date_range(config.date_range_end)
+        config.date_range_end = normalize_date_range(
+            config.date_range_end,
+            is_start=False,
+        )
     query_cache_key = {
         'dataset': 'arxiv',
         'query': topic,
@@ -2142,39 +2191,43 @@ async def get_arxiv_markdown_content(
 
 
 async def query_arxiv_tool(
-    topic_descriptions: Optional[list[str]] = None,
-    topic_keywords: Optional[list[str]] = None,
-    max_results: int = MAX_RESULTS,
-    categories: Optional[list[str]] = None,
-    organizations: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    query: str,
+    max_results: int,
+    categories: list[str] | None = None,
+    organizations: list[str] | None = None,
+    date_range_start: int | None = None,
+    date_range_end: int | None = None,
 ):
     """
-Query arXiv papers with the unified SQL hybrid ranker.
+Search arXiv papers using a natural-language query.
 
-Use `topic_descriptions` for semantic recall and `topic_keywords` for
-lexical precision. The service applies its own internal hybrid scoring;
-query-time weight tuning is not exposed.
-
-Use arXiv category IDs such as `cs.AI`, not category names.
+Args:
+    query: The user intent or search request as plain text.
+    max_results: Maximum number of documents to return.
+    categories: Optional arXiv category filters such as `cs.AI`.
+    organizations: Optional organization filters such as `NVIDIA`.
+    date_range_start: Optional start date filter in YYYY, YYYYMM, or
+        YYYYMMDD form.
+    date_range_end: Optional end date filter in YYYY, YYYYMM, or
+        YYYYMMDD form.
     """
-
-    # Create config object
-    config = QueryConfigurationArxiv(
-        refine_query=False,
-        categories=categories,
-        organizations=organizations,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-    )
-
-    # Run the async function
+    config_kwargs = {
+        'refine_query': True,
+        'categories': _normalize_tool_categories(categories),
+        'organizations': organizations,
+    }
+    if date_range_start is not None:
+        config_kwargs['date_range_start'] = date_range_start
+    if date_range_end is not None:
+        config_kwargs['date_range_end'] = date_range_end
+    config = QueryConfigurationArxiv(**config_kwargs)
     try:
-        return await query_arxiv({
-            "sentences": topic_descriptions if topic_descriptions else [],
-            "keywords": topic_keywords if topic_keywords else []
-        }, max_results=max_results, config=config, agent_request=True)
+        return await query_arxiv(
+            query,
+            max_results=max_results,
+            config=config,
+            agent_request=True,
+        )
     except Exception as e:
         import traceback
         print(f"⚠️  Error querying arXiv: {e}")

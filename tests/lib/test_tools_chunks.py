@@ -74,3 +74,30 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
 
     assert await tools.get_chunks_ready('arxiv:2411.01830') is True
     assert insert_order == [1, 0]
+
+
+@pytest.mark.anyio
+async def test_fetch_markdown_for_analysis_falls_back_to_fast_markdown(
+    monkeypatch,
+):
+    calls: list[tuple[bool, bool]] = []
+
+    async def fake_get_markdown_by_id(
+        identifier: str,
+        force_fetch: bool = False,
+        fast: bool = False,
+    ):
+        del identifier
+        calls.append((force_fetch, fast))
+        if force_fetch:
+            return None, None
+        if fast:
+            return None, 'fallback markdown'
+        return None, None
+
+    monkeypatch.setattr(tools, 'get_markdown_by_id', fake_get_markdown_by_id)
+
+    result = await tools.fetch_markdown_by_id_for_analysis('arxiv:2503.19779')
+
+    assert result == 'fallback markdown'
+    assert calls == [(True, False), (False, True)]

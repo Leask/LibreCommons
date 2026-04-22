@@ -28,8 +28,7 @@ ai_shared.TEI_API = os.getenv(
 print(f'DEBUG: TEI_API set to {ai_shared.TEI_API}')
 
 from lib.ai import text_encode
-from lib.db import execute_query
-from lib.schema import table_name
+from lib.db import execute_query, table_name
 
 
 ARXIV_TABLE = table_name('data_arxiv')

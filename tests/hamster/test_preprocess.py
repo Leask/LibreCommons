@@ -2,7 +2,7 @@ import asyncio
 
 from hamster.postprocess import _build_paper_vector_parts
 from hamster.preprocess import DatasetConfig, PreprocessWorker
-from lib.schema import table_name
+from lib.db import table_name
 
 
 ARXIV_TABLE = table_name('data_arxiv')

@@ -1,6 +1,6 @@
 import logging
 
-from lib.schema import table_name
+from lib.db import table_name
 
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
         get_chunks_ready,
         get_meta_by_id,
     )
-    from lib.ai import TEI_TOKEN_LIMIT, text_encode, trim_tokens
+    from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
     from lib.retrieval import (
         parse_identifier,
     )

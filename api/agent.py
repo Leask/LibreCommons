@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import lib.ai as shared_ai
+import lib.llm as shared_llm
 
 from a2a.extensions.common import HTTP_EXTENSION_HEADER
 from a2a.helpers import new_task, new_text_message, new_text_status_update_event
@@ -24,7 +24,7 @@ from a2a.types import (
     TaskState,
 )
 from api.auth.llm import current_llm_api_key
-from lib.ai import ChatResponseState, build_contents
+from lib.llm import ChatResponseState, build_contents
 from lib.arxiv import query_arxiv, query_arxiv_tool
 from lib.policy_ca import query_policy_ca, query_policy_ca_tool
 from lib.pubmed import query_pubmed, query_pubmed_tool
@@ -283,7 +283,7 @@ async def send(
     resolved_llm_api_key = _resolve_llm_api_key(llm_api_key)
 
     try:
-        async for chunk in shared_ai.stream_chat_response(
+        async for chunk in shared_llm.stream_chat_response(
             contents,
             system_instruction=system_instruction,
             llm_api_key=resolved_llm_api_key,
@@ -297,7 +297,7 @@ async def send(
         logger.exception('Error in send: %s', exc)
         yield f'Error in agent: {exc}'
 
-    shared_ai.log_usage('send', state.usage_metadata, normalized_session_id)
+    shared_llm.log_usage('send', state.usage_metadata, normalized_session_id)
     if state.response_text:
         await add_chat_history_async(
             session_id=normalized_session_id,
@@ -319,7 +319,7 @@ Policy corpus profile and routing guidance:
 - Use the policy corpus by default when user intent is about California law, regulation, agency rules, compliance obligations, public-sector operational guidance, or California policy interpretation.
 - Prefer arXiv/PubMed when the user intent is primarily scientific research rather than California legal/policy content; combine corpora only when the question clearly spans both.
 - Policy sub-collections have uneven embedding coverage. Do not rely on vector-only retrieval for policy by default. Start with hybrid retrieval, and increase BM25 weight when queries contain exact legal phrases, section/rule numbers, citations, form names, notice titles, or OCR-noisy text patterns.
-- When users mention a known California agency, program, or document family, apply policy filters (especially `source_slugs`, jurisdiction, issuing body, status, and date range) to narrow scope before broad semantic expansion.
+- When users mention a known California agency, program, or document family, preserve those constraints explicitly in the policy search query. The current policy tool does not expose separate structured filter fields.
 
 Currently system datetime is {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}.
 Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
@@ -328,16 +328,16 @@ Documents in the system are uniquely indexed using a unified ID format,
 examples:
 - arXiv paper ID: `arxiv:xxxx.xxxxx`
 - arXiv DOI: `arxiv:doi:xx.xxxx/xxxxx`
-- PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-- PubMed PMID: `pubmed:PMIDxxxxxxxx`
+- PubMed PMCID: `pubmed:PMCxxxxxxxxxx` (preferred standard output)
+- PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
 - California policy document ID:
   `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
 You will have access to external tools to help you complete tasks, including:
-- Search research papers by descriptions and keywords with configurable filters.
-- Search research papers by other metadata fields even without a description or keywords.
+- Search arXiv, PubMed, and policy corpora with plain-text queries.
+- Retrieve document metadata, markdown, and in-document chunks for deeper analysis.
 - Query document chunks using by topic description or keyword search.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
@@ -349,7 +349,7 @@ You should attempt to infer the user's intent by considering the context, even i
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specify organizations, categories, journal, date range, prioritize using the corresponding filter parameters in your search to refine the results. Even without a specified topic, users can still find relevant documents by applying explicit filtering conditions.
+When users specify organizations, categories, journals, or date ranges for arXiv or PubMed, preserve those constraints in the natural-language query and also pass them through the corresponding structured tool fields when available. For policy queries, preserve those constraints explicitly in the natural-language search query, because the current policy search tool does not expose separate structured filter parameters.
 
 If a user explicitly identifies an document, providing its unique ID or relevant citation details, and wishes to query or ask questions about its content, use the `query_chunks_in_document` tool to retrieve the document's content. Subsequently, answer their questions and allow them to pose further in-depth questions about the document's knowledge, facilitating a comprehensive discussion.
 
@@ -388,7 +388,7 @@ Template for PubMed articles:
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ...
 - Publish Date: {{pub_date}}
 - Reference count: {{reference_count}}
-- ID: {{id}} # The unified identifier of the article.
+- ID: {{id}} # Use the PMCID-based unified identifier when available.
 
 Template for policy/legal documents:
 
@@ -726,13 +726,13 @@ def iter_text_stream(
     )
 
 
-shared_ai.register_tool(query_arxiv_tool)
-shared_ai.register_tool(query_pubmed_tool)
-shared_ai.register_tool(query_policy_ca_tool)
-shared_ai.register_tool(query_chunks_in_document)
-shared_ai.register_tool(get_meta_by_id)
-shared_ai.register_tool(fetch_markdown_by_id_for_view)
-shared_ai.register_tool(fetch_markdown_by_id_for_analysis)
+shared_llm.register_tool(query_arxiv_tool)
+shared_llm.register_tool(query_pubmed_tool)
+shared_llm.register_tool(query_policy_ca_tool)
+shared_llm.register_tool(query_chunks_in_document)
+shared_llm.register_tool(get_meta_by_id)
+shared_llm.register_tool(fetch_markdown_by_id_for_view)
+shared_llm.register_tool(fetch_markdown_by_id_for_analysis)
 
 __all__ = [
     'A2AHttpApplication',

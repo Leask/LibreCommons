@@ -9,8 +9,11 @@ from lib.arxiv import (
     ARXIV_OAI_RATE_LIMIT_KEY,
     ArxivRecord,
     ArxivOAIHarvester,
+    _normalize_tool_categories,
     build_gcs_url,
     download_arxiv_pdf,
+    fix_date_range,
+    normalize_date_range,
     pack_arxiv_html_markdown,
 )
 from lib.oai import get_request_rate_limiter
@@ -56,6 +59,34 @@ def test_build_arxiv_html_url():
         build_arxiv_html_url('2411.01830', labs=True)
         == 'https://ar5iv.labs.arxiv.org/html/2411.01830'
     )
+
+
+def test_fix_date_range_preserves_yyyymmdd_precision():
+    assert fix_date_range(20250101) == 20250101
+    assert fix_date_range('2026-04-22') == 20260422
+
+
+def test_fix_date_range_expands_yyyymm_precision():
+    assert fix_date_range(202501) == 20250100
+    assert fix_date_range('2026-04') == 20260400
+
+
+def test_normalize_date_range_expands_year_end_precision():
+    assert normalize_date_range(2025, is_start=True) == 20250000
+    assert normalize_date_range(2025, is_start=False) == 20251231
+
+
+def test_normalize_date_range_expands_month_end_precision():
+    assert normalize_date_range(202501, is_start=True) == 20250100
+    assert normalize_date_range(202501, is_start=False) == 20250131
+
+
+def test_normalize_tool_categories_discards_broad_roots():
+    assert _normalize_tool_categories(['cs', 'stat', 'cs.AI', 'cs.LG']) == [
+        'cs.AI',
+        'cs.LG',
+    ]
+    assert _normalize_tool_categories(['cs', 'stat']) is None
 
 
 def test_format_arxiv_inline_math_simplifies_symbolic_algorithm_terms():

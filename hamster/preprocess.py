@@ -2,9 +2,9 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
-from lib.ai import TEI_TOKEN_LIMIT, text_encode, trim_tokens
+from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
-from lib.schema import table_name
+from lib.db import table_name
 
 from .postprocess import _build_paper_vector_parts
 

@@ -4,17 +4,29 @@ import logging
 import os
 
 from api.session import init_session_schema
+from api.auth.api_keys import ensure_api_key_storage
+from api.auth.usage import ensure_usage_storage
 from lib.db import clean_db, init_db
+from lib.reranker import ensure_reranker_ready
+from lib.retrieval import ensure_query_cache_storage
 
 
 logger = logging.getLogger(__name__)
 
 
 async def init() -> None:
+    logger.info('Validating reranker configuration...')
+    ensure_reranker_ready()
     logger.info('Initializing PostgreSQL connection pools...')
     await init_db(application_name=f'api@{os.getpid()}')
     logger.info('Ensuring API session schema...')
     await init_session_schema()
+    logger.info('Ensuring API key storage...')
+    await ensure_api_key_storage()
+    logger.info('Ensuring usage storage...')
+    await ensure_usage_storage()
+    logger.info('Ensuring query cache storage...')
+    await ensure_query_cache_storage()
     logger.info('Shared resources ready.')
 
 

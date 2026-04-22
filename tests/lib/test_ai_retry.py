@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 
-import lib.ai as shared_ai
+import lib.llm as shared_llm
 
 
 def _usage(
@@ -83,14 +83,14 @@ def test_generate_retries_retryable_model_errors(monkeypatch):
         retry_calls.append((label, attempt, str(exc)))
 
     monkeypatch.setattr(
-        shared_ai,
+        shared_llm,
         'get_client',
         lambda llm_api_key=None: fake_client,
     )
-    monkeypatch.setattr(shared_ai, '_sleep_before_retry', fake_sleep_before_retry)
-    monkeypatch.setattr(shared_ai, 'MODEL_MAX_RETRY_ATTEMPTS', 2)
+    monkeypatch.setattr(shared_llm, '_sleep_before_retry', fake_sleep_before_retry)
+    monkeypatch.setattr(shared_llm, 'MODEL_MAX_RETRY_ATTEMPTS', 2)
 
-    result = asyncio.run(shared_ai.generate('test prompt'))
+    result = asyncio.run(shared_llm.generate('test prompt'))
 
     assert result == 'ok'
     assert fake_responses.calls == 2
@@ -109,17 +109,17 @@ def test_send_retries_stream_errors_before_output(monkeypatch):
     async def collect_output():
         chunks = []
         contents = [{'role': 'user', 'content': 'hello world'}]
-        async for chunk in shared_ai.stream_chat_response(contents):
+        async for chunk in shared_llm.stream_chat_response(contents):
             chunks.append(chunk)
         return ''.join(chunks)
 
     monkeypatch.setattr(
-        shared_ai,
+        shared_llm,
         'get_client',
         lambda llm_api_key=None: fake_client,
     )
-    monkeypatch.setattr(shared_ai, '_sleep_before_retry', fake_sleep_before_retry)
-    monkeypatch.setattr(shared_ai, 'MODEL_MAX_RETRY_ATTEMPTS', 2)
+    monkeypatch.setattr(shared_llm, '_sleep_before_retry', fake_sleep_before_retry)
+    monkeypatch.setattr(shared_llm, 'MODEL_MAX_RETRY_ATTEMPTS', 2)
 
     result = asyncio.run(collect_output())
 
@@ -129,7 +129,7 @@ def test_send_retries_stream_errors_before_output(monkeypatch):
     assert retry_calls[0][0] == 'send'
 
 
-def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
+def test_send_executes_function_calls_in_parallel(monkeypatch):
     class _FakeResponses:
         def __init__(self):
             self.calls = 0
@@ -184,30 +184,30 @@ def test_send_executes_parallel_tool_calls_concurrently(monkeypatch):
         return f'slept {delay}'
 
     fake_client = SimpleNamespace(responses=_FakeResponses())
-    original_tools = list(shared_ai.tools)
+    original_tools = list(shared_llm.tools)
 
     async def collect_output():
         chunks = []
         contents = [{'role': 'user', 'content': 'hello world'}]
-        async for chunk in shared_ai.stream_chat_response(contents):
+        async for chunk in shared_llm.stream_chat_response(contents):
             chunks.append(chunk)
         return ''.join(chunks)
 
     monkeypatch.setattr(
-        shared_ai,
+        shared_llm,
         'get_client',
         lambda llm_api_key=None: fake_client,
     )
 
     try:
-        shared_ai.tools[:] = []
-        shared_ai.register_tool(slow_tool)
+        shared_llm.tools[:] = []
+        shared_llm.register_tool(slow_tool)
 
         started = time.perf_counter()
         result = asyncio.run(collect_output())
         elapsed = time.perf_counter() - started
     finally:
-        shared_ai.tools[:] = original_tools
+        shared_llm.tools[:] = original_tools
 
     assert result == 'done\n'
     assert elapsed < 0.35
@@ -224,16 +224,16 @@ def test_serialize_tool_result_compacts_search_documents():
             'categories': [f'cat-{i}' for i in range(12)],
             'url_source': 'https://example.com',
         }
-        for _ in range(shared_ai.MAX_TOOL_RESULT_ITEMS + 2)  # type: ignore[attr-defined]
+        for _ in range(shared_llm.MAX_TOOL_RESULT_ITEMS + 2)  # type: ignore[attr-defined]
     ]
 
-    payload = shared_ai._serialize_tool_result(  # type: ignore[attr-defined]
+    payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
         documents,
         tool_name='query_arxiv_tool',
     )
     parsed = json.loads(payload)
 
-    assert len(parsed) == shared_ai.MAX_TOOL_RESULT_ITEMS  # type: ignore[attr-defined]
+    assert len(parsed) == shared_llm.MAX_TOOL_RESULT_ITEMS  # type: ignore[attr-defined]
     assert 'introduction' not in parsed[0]
     assert len(parsed[0]['authors']) == 8
     assert len(parsed[0]['categories']) == 8

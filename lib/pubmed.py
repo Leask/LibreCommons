@@ -7,14 +7,16 @@ import re
 import httpx
 import xml.etree.ElementTree as ET
 
-from lib.bm25_backend import normalize_keywords
 from lib.env import GlobalConfig
-from lib.db import SUB_QUERY_COUNT, execute_query, query
+from lib.db import SUB_QUERY_COUNT, execute_query, normalize_keywords, query
 from lib.jats import jats_to_markdown
-from lib.ai import (
-    refine_query,
+from lib.embedding import text_encode
+from lib.llm import refine_query
+from lib.reranker import (
+    MAX_RERANK_INPUT_LEN,
+    RERANK_FACTOR,
+    get_rerank_input_limit,
     rerank,
-    text_encode,
 )
 from lib.document import (
     cached_markdown,
@@ -30,22 +32,27 @@ from psycopg.types.json import Jsonb
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
 from lib.retrieval import (
-    DEFAULT_RESULTS, MAX_RERANK_INPUT_LEN,
-    MAX_RESULTS, MAX_SUBQUERY_COUNT, RERANK_FACTOR,
+    DEFAULT_RESULTS,
+    MAX_RESULTS, MAX_SUBQUERY_COUNT,
     download_resource, get_public_base_url,
-    get_rerank_input_limit,
-    hybrid_bm25_component_sql,
-    hybrid_linear_recency_score_sql,
-    hybrid_semantic_score_sql,
-    hybrid_vector_component_sql,
-    hybrid_weighted_fusion_sql,
+    HYBRID_BM25_WEIGHT,
+    HYBRID_SEMANTIC_SCORE_MAX,
+    HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
     SCORING_YEAR_RANGE,
     unaccent, upsert_cache_async,
 )
-from lib.schema import index_name, table_name
+from lib.db import index_name, table_name
+from lib.sql import (
+    hybrid_bm25_component_sql,
+    hybrid_linear_recency_score_sql,
+    hybrid_semantic_score_sql,
+    hybrid_vector_component_sql,
+    hybrid_weighted_fusion_sql,
+)
 from lib.upstream import UpstreamGateSpec, run_upstream_operation
 # table names
 PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
@@ -67,9 +74,12 @@ PUBMED_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
 PUBMED_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
     'scored.vector_distance',
     'scored.vector_sim',
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 PUBMED_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm'
+    'scored.bm25_norm',
+    weight=HYBRID_BM25_WEIGHT,
 )
 PUBMED_VECTOR_ONLY_SIM_SQL = (
     'GREATEST(\n'
@@ -86,6 +96,8 @@ PUBMED_VECTOR_ONLY_SIM_SQL = (
 PUBMED_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
     'docs.vector_distance',
     PUBMED_VECTOR_ONLY_SIM_SQL,
+    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
 
 # data features
@@ -396,6 +408,7 @@ def template_hybrid_search_pubmed(
                     hybrid_semantic_score_sql(
                         PUBMED_HYBRID_VECTOR_COMPONENT_SQL,
                         PUBMED_HYBRID_BM25_COMPONENT_SQL,
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_pubmed_recency_score_sql('scored.publish_date'),
                     semantic_weight=PUBMED_SEMANTIC_WEIGHT,
@@ -477,6 +490,7 @@ def template_hybrid_search_pubmed(
                         '                        / max_scores.max_bm25_score\n'
                         '                ELSE 0.0::real\n'
                         '            END',
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_pubmed_recency_score_sql('docs.publish_date'),
                     semantic_weight=PUBMED_SEMANTIC_WEIGHT,
@@ -532,6 +546,7 @@ def template_hybrid_search_pubmed(
                     hybrid_semantic_score_sql(
                         PUBMED_VECTOR_ONLY_COMPONENT_SQL,
                         '0.0::double precision',
+                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
                     ),
                     _build_pubmed_recency_score_sql('docs.publish_date'),
                     semantic_weight=PUBMED_SEMANTIC_WEIGHT,
@@ -640,7 +655,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
         pmid = pmid[4:].lstrip(':').strip()
     id = f'pubmed:PMC{pmcid}' if pmcid else ''
     if not id and pmid:
-        id = f'pubmed:PMID{pmid}'
+        id = f'pubmed:PM{pmid}'
     url_source = meta.get('url') or ''
     base_url = get_public_base_url()
     url_ii = f"{base_url}/documents/{id}" if id else ''
@@ -673,7 +688,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
 async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
-    Supports unified identifiers like pubmed:PMC123 and pubmed:PMID123.
+    Supports unified identifiers like pubmed:PMC123 and pubmed:PM123.
     """
     try:
         source, id_type, id_value = parse_identifier(identifier)
@@ -795,18 +810,15 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
         packed_meta = pack_pubmed_meta(meta)
 
         # Override fields
-        base_url = get_public_base_url()
-        unified_id = (
-            f'pubmed:PMC{id_value}'
-            if id_type == 'pmcid'
-            else f'pubmed:PMID{id_value}'
-        )
+        unified_id = packed_meta.get('id') or ''
+        if unified_id:
+            base_url = get_public_base_url()
+            packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
+            packed_meta['url_markdown'] = (
+                f"{base_url}/api/markdown/plain/{unified_id}"
+            )
 
-        packed_meta['id'] = unified_id
-        packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
-        packed_meta['url_markdown'] = f"{base_url}/api/markdown/plain/{unified_id}"
-
-        print(f'✈️ OTF PubMed Meta fetched: {unified_id}')
+        print(f'✈️ OTF PubMed Meta fetched: {unified_id or identifier}')
         return packed_meta
     except Exception as e:
         print(f"Error parsing PubMed API response: {e}")
@@ -858,8 +870,19 @@ async def get_pubmed_article_info_by_id(
         res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
     if res == None and not multiple and id_type in ("pmcid", "pmid"):
-        prefix = 'PMC' if id_type == 'pmcid' else 'PMID'
+        prefix = 'PMC' if id_type == 'pmcid' else 'PM'
         res = await get_pubmed_source_meta_by_id(f"pubmed:{prefix}{ids[0]}")
+    if (
+        res is not None
+        and not multiple
+        and not raw
+        and id_type in ('pmid', 'pmcid')
+    ):
+        res = await _ensure_standard_pubmed_meta_id(
+            res,
+            requested_id_type=id_type,
+            requested_id_value=str(ids[0]),
+        )
     return res
 
 
@@ -885,8 +908,8 @@ async def _standard_pubmed_markdown_id(
     if not pmid and id_type == 'pmid':
         pmid = str(id_value)
     if pmid:
-        if not pmid.upper().startswith('PMID'):
-            pmid = f'PMID{pmid}'
+        if not pmid.upper().startswith('PM'):
+            pmid = f'PM{pmid}'
         return normalize_standard_document_id('pubmed', pmid), None
 
     raise ValueError(f'Unable to normalize PubMed markdown id: {identifier}')
@@ -897,6 +920,57 @@ def _pubmed_standard_markdown_id_from_pmcid(pmcid: str) -> str:
     if not normalized.upper().startswith('PMC'):
         normalized = f'PMC{normalized}'
     return normalize_standard_document_id('pubmed', normalized)
+
+
+async def _ensure_standard_pubmed_meta_id(
+    meta: dict,
+    *,
+    requested_id_type: str,
+    requested_id_value: str,
+) -> dict:
+    current_id = str(meta.get('id') or '').strip()
+    if current_id.startswith('pubmed:PMC'):
+        return meta
+    if requested_id_type == 'pmcid':
+        normalized_pmcid = str(requested_id_value).strip()
+        if not normalized_pmcid.upper().startswith('PMC'):
+            normalized_pmcid = f'PMC{normalized_pmcid}'
+        standard_id = normalize_standard_document_id(
+            'pubmed',
+            normalized_pmcid,
+        )
+        updated = dict(meta)
+        extended = dict(updated.get('extended') or {})
+        extended['pmcid'] = normalized_pmcid[3:]
+        updated['extended'] = extended
+        updated['id'] = standard_id
+        base_url = get_public_base_url()
+        updated['url_ii'] = f'{base_url}/documents/{standard_id}'
+        updated['url_markdown'] = (
+            f'{base_url}/api/markdown/plain/{standard_id}'
+        )
+        return updated
+    if requested_id_type != 'pmid':
+        return meta
+
+    pmcid = await resolve_pmid_to_pmcid(str(requested_id_value))
+    if not pmcid:
+        return meta
+
+    if not pmcid.upper().startswith('PMC'):
+        pmcid = f'PMC{pmcid}'
+    standard_id = normalize_standard_document_id('pubmed', pmcid)
+    updated = dict(meta)
+    extended = dict(updated.get('extended') or {})
+    extended['pmcid'] = pmcid[3:]
+    updated['extended'] = extended
+    updated['id'] = standard_id
+    base_url = get_public_base_url()
+    updated['url_ii'] = f'{base_url}/documents/{standard_id}'
+    updated['url_markdown'] = (
+        f'{base_url}/api/markdown/plain/{standard_id}'
+    )
+    return updated
 
 
 def _render_pubmed_markdown(xml_content: str) -> Optional[str]:
@@ -1216,36 +1290,39 @@ async def query_pubmed(
 
 
 async def query_pubmed_tool(
-    topic_descriptions: Optional[list[str]] = None,
-    topic_keywords: Optional[list[str]] = None,
-    max_results: int = MAX_RESULTS,
-    categories: Optional[list[str]] = None,
-    journal: Optional[list[str]] = None,
-    date_range_start: int = MIN_DATE_RANGE,
-    date_range_end: int = MAX_DATE_RANGE,
+    query: str,
+    max_results: int,
+    categories: list[str] | None = None,
+    journal: list[str] | None = None,
+    date_range_start: int | None = None,
+    date_range_end: int | None = None,
 ):
     """
-Query PubMed articles with the unified SQL hybrid ranker.
+Search PubMed articles using a natural-language query.
 
-Use `topic_descriptions` for semantic recall and `topic_keywords` for
-lexical precision. The service applies its own internal hybrid scoring;
-query-time weight tuning is not exposed.
+Args:
+    query: The user intent or search request as plain text.
+    max_results: Maximum number of documents to return.
+    categories: Optional subject filters.
+    journal: Optional journal-title filters.
+    date_range_start: Optional start date filter in YYYY, YYYYMM, or
+        YYYYMMDD form.
+    date_range_end: Optional end date filter in YYYY, YYYYMM, or
+        YYYYMMDD form.
     """
-
-    # Create config object
-    config = QueryConfigurationPubMed(
-        refine_query=False,
-        categories=categories,
-        journal=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-    )
+    config_kwargs = {
+        'refine_query': True,
+        'categories': categories,
+        'journal': journal,
+    }
+    if date_range_start is not None:
+        config_kwargs['date_range_start'] = date_range_start
+    if date_range_end is not None:
+        config_kwargs['date_range_end'] = date_range_end
+    config = QueryConfigurationPubMed(**config_kwargs)
     try:
         return await query_pubmed(
-            {
-                "sentences": topic_descriptions if topic_descriptions else [],
-                "keywords": topic_keywords if topic_keywords else [],
-            },
+            query,
             max_results=max_results,
             config=config,
             agent_request=True,

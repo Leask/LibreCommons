@@ -12,11 +12,13 @@ from typing import Any, Dict, Iterable, Optional
 import bcrypt
 
 from lib.db import execute_query
-from lib.schema import table_name
+from lib.db import table_name
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32
 API_KEYS_TABLE = table_name('user_keys')
+_api_key_storage_ready = False
+_api_key_storage_lock = asyncio.Lock()
 
 
 @dataclass
@@ -124,7 +126,54 @@ async def _touch_last_used(key_id: str) -> None:
     )
 
 
+async def ensure_api_key_storage() -> None:
+    global _api_key_storage_ready
+    if _api_key_storage_ready:
+        return
+
+    async with _api_key_storage_lock:
+        if _api_key_storage_ready:
+            return
+
+        statements = [
+            'CREATE EXTENSION IF NOT EXISTS pgcrypto',
+            'CREATE SCHEMA IF NOT EXISTS commons',
+            f"""
+            CREATE TABLE IF NOT EXISTS {API_KEYS_TABLE} (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_sub text NOT NULL,
+                key_prefix varchar(32) NOT NULL,
+                key_hash text NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                last_used_at timestamptz,
+                revoked_at timestamptz,
+                CONSTRAINT user_keys_key_prefix_key UNIQUE (key_prefix),
+                CONSTRAINT user_keys_revoked_after_created
+                    CHECK (revoked_at IS NULL OR revoked_at >= created_at)
+            )
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS user_keys__user_sub__idx
+            ON {API_KEYS_TABLE} (user_sub)
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS user_keys__active__idx
+            ON {API_KEYS_TABLE} (user_sub)
+            WHERE revoked_at IS NULL
+            """,
+            f"""
+            CREATE INDEX IF NOT EXISTS user_keys__key_prefix__idx
+            ON {API_KEYS_TABLE} (key_prefix)
+            """,
+        ]
+        for statement in statements:
+            await execute_query(statement, access_mode='primary')
+
+        _api_key_storage_ready = True
+
+
 async def verify_api_key_token(token: str) -> Optional[ApiKeyRecord]:
+    await ensure_api_key_storage()
     prefix, sep, secret = token.partition('.')
     if not prefix or not secret or sep != '.':
         return None
@@ -150,6 +199,7 @@ async def create_api_key_for_user(
     *,
     prefix_len: int = 8,
 ) -> Dict[str, Any]:
+    await ensure_api_key_storage()
     prefix = _generate_prefix(prefix_len)
     secret = secrets.token_urlsafe(_SECRET_BYTES)
     key_hash = await _hash_secret(secret)
@@ -161,6 +211,7 @@ async def create_api_key_for_user(
 
 
 async def list_api_keys_for_user(user_sub: str) -> Dict[str, Any]:
+    await ensure_api_key_storage()
     records = [
         record.to_safe_dict()
         for record in await _list_api_keys(user_sub)
@@ -173,11 +224,13 @@ async def revoke_api_key_for_user(
     user_sub: str,
     key_id: str,
 ) -> Optional[Dict[str, Any]]:
+    await ensure_api_key_storage()
     record = await _revoke_api_key(user_sub, key_id)
     return record.to_safe_dict() if record else None
 
 
 __all__ = [
+    'ensure_api_key_storage',
     'create_api_key_for_user',
     'list_api_keys_for_user',
     'revoke_api_key_for_user',

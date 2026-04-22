@@ -21,8 +21,11 @@ pytestmark = pytest.mark.e2e
 
 
 ARXIV_ID = "2411.01830"
+ARXIV_DOI_ID = "2311.03749"
+ARXIV_DOI = "10.1109/ACCESS.2023.3329364"
 PUBMED_PMCID = "10554290"
 ARXIV_IDENTIFIER = f"arxiv:{ARXIV_ID}"
+ARXIV_DOI_IDENTIFIER = f"arxiv:doi:{ARXIV_DOI}"
 PUBMED_PMC_IDENTIFIER = f"pubmed:PMC{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
@@ -233,6 +236,14 @@ def test_arxiv_meta_by_id(api_server):
     assert payload["paper"]["id"] == ARXIV_IDENTIFIER
 
 
+def test_arxiv_meta_by_doi(api_server):
+    response = request(api_server, "get", meta_path(ARXIV_DOI_IDENTIFIER))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["paper"]["id"] == f"arxiv:{ARXIV_DOI_ID}"
+    assert payload["paper"]["doi"] == ARXIV_DOI
+
+
 def test_arxiv_markdown_plain(api_server):
     response = request(api_server, "get", md_plain_path(ARXIV_IDENTIFIER))
     assert response.status_code in (200, 302)
@@ -321,10 +332,10 @@ def test_api_preview_document(api_server):
     location = response.headers.get("location")
     assert location, "Location header missing"
     assert location.startswith("http"), f"Invalid location: {location}"
-    # Verify it points to GCS or Fallback
+    # Verify it points to S3-compatible storage or fallback
     allowed_hosts = (
-        "storage.googleapis.com",
         "commons-storage.ii.inc",
+        ".s3.amazonaws.com",
         "webstatics.ii.inc",
     )
     assert any(host in location for host in allowed_hosts), (

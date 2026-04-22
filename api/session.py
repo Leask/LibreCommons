@@ -5,7 +5,7 @@ from typing import Optional, Dict, Any
 
 from lib.db import execute_query
 from lib.retrieval import is_valid_uuid
-from lib.schema import table_name
+from lib.db import table_name
 
 
 _session_schema_ready = False

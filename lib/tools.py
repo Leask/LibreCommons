@@ -5,17 +5,19 @@ import random
 import re
 from typing import List, Optional
 
-from lib.ai import text_encode
-from lib.chunk_hybrid import query_hybrid_chunks_in_document
+from lib.embedding import text_encode
 from lib.db import execute_query
 from lib.document import chunk
-from lib.ai import rerank
+from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
     generate_markdown_preview,
-    get_rerank_input_limit,
+    HYBRID_BM25_WEIGHT,
+    HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     parse_identifier,
 )
-from lib.schema import index_name, table_name
+from lib.db import index_name, table_name
+from lib.sql import query_hybrid_chunks_in_document
 
 
 logger = logging.getLogger(__name__)
@@ -73,7 +75,7 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
           `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
@@ -81,7 +83,14 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         The markdown content for the target document.
     """
     _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
-    return markdown
+    if markdown:
+        return markdown
+    _, fallback_markdown = await get_markdown_by_id(
+        identifier,
+        force_fetch=False,
+        fast=True,
+    )
+    return fallback_markdown
 
 
 async def fetch_markdown_by_id_for_view(identifier: str):
@@ -102,7 +111,7 @@ async def fetch_markdown_by_id_for_view(identifier: str):
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
           `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
@@ -167,7 +176,7 @@ async def get_meta_by_id(identifier: str) -> dict:
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
           `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
@@ -490,7 +499,7 @@ async def get_chunks_ready(
 async def query_chunks_in_document(
     document_id: str,
     topic_or_keyword: str,
-    limit: int = 3,
+    limit: int,
 ) -> List[str]:
     """Query document chunks by topic description or keyword.
 
@@ -508,7 +517,7 @@ async def query_chunks_in_document(
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PMID: `pubmed:PMIDxxxxxxxx`
+        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
           `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
@@ -544,6 +553,9 @@ async def query_chunks_in_document(
         limit=rerank_input_limit,
         vector_candidate_k=rerank_input_limit,
         bm25_candidate_k=rerank_input_limit,
+        vector_conf_full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+        vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+        bm25_weight=HYBRID_BM25_WEIGHT,
     )
     if len(candidates) <= 1:
         return candidates[:limit]

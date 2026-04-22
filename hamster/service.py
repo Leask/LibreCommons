@@ -4,8 +4,9 @@ import logging
 import os
 from typing import List, Optional
 
-from lib.db import init_db
+from lib.db import execute, init_db, table_name
 from lib.env import GlobalConfig, load_root_env
+from lib.reranker import ensure_reranker_ready
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
@@ -20,6 +21,13 @@ load_root_env()
 logger = logging.getLogger(__name__)
 ArxivOAIHarvester = None
 build_pubmed_oai_harvesters = None
+OAI_TABLE = table_name('sys_oai')
+RESET_WORKERS = (
+    'arxiv',
+    'pubmed',
+    'pubmed_pmc',
+    'pubmed_pmc_fm',
+)
 
 
 def build_pipeline(name: Optional[str]) -> List[object]:
@@ -62,6 +70,7 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
 def run(name: Optional[str]) -> None:
     async def _run() -> None:
+        ensure_reranker_ready()
         await init_db(
             min_size=1,
             max_size=1,
@@ -80,21 +89,67 @@ def run(name: Optional[str]) -> None:
     asyncio.run(_run())
 
 
+async def reset_oai_progress() -> None:
+    logger.info('Starting RESET procedure...')
+    logger.warning(
+        'This will reset OAI progress. Document rows are no longer deleted '
+        'by stage.'
+    )
+    logger.info('Resetting OAI progress...')
+    worker_list = ', '.join(f"'{worker}'" for worker in RESET_WORKERS)
+    await execute(
+        f"""
+        DELETE FROM {OAI_TABLE}
+        WHERE worker IN ({worker_list})
+        """.strip()
+    )
+    logger.info("Reset complete. Run 'python3 -m hamster' to re-fetch.")
+
+
+def run_reset(*, force: bool = False) -> int:
+    if not force:
+        confirm = input(
+            'Are you sure you want to reset OAI progress? '
+            "(type 'yes' to confirm): "
+        )
+        if confirm.strip().lower() != 'yes':
+            print('Operation cancelled.')
+            return 0
+
+    async def _run() -> None:
+        await init_db(
+            min_size=1,
+            max_size=1,
+            primary_only=True,
+            application_name=f'hamster-reset@{os.getpid()}',
+        )
+        await reset_oai_progress()
+
+    asyncio.run(_run())
+    return 0
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description='Run the hamster ingestion pipeline.',
     )
     parser.add_argument(
-        'dataset',
+        'target',
         nargs='?',
         default=None,
-        help='Optional dataset name, for example arxiv or pubmed.',
+        help='Optional dataset name, or "reset" to clear OAI progress.',
     )
     parser.add_argument(
         '-v',
         '--verbose',
         action='store_true',
         help='Enable debug logging.',
+    )
+    parser.add_argument(
+        '-y',
+        '--yes',
+        action='store_true',
+        help='Skip the reset confirmation prompt.',
     )
     return parser.parse_args(argv)
 
@@ -107,7 +162,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         level=GlobalConfig.LOG_LEVEL,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     )
-    run(args.dataset)
+    if args.target == 'reset':
+        return run_reset(force=args.yes)
+    run(args.target)
     return 0
 
 
@@ -119,5 +176,7 @@ __all__ = [
     'build_pipeline',
     'main',
     'parse_args',
+    'reset_oai_progress',
     'run',
+    'run_reset',
 ]
