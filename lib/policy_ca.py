@@ -1,4 +1,3 @@
-import calendar
 import json
 import logging
 from datetime import date
@@ -35,6 +34,7 @@ from lib.schema import SCHEMA, index_name, table_name
 
 POLICY_CA_SCHEMA = SCHEMA
 policy_ca_table_name = table_name
+policy_ca_table = policy_ca_table_name
 
 POLICY_CA = 'policy_ca'
 POLICY_CA_CHUNK_TABLE = policy_ca_table_name('data_policy_ca_chunks')
@@ -52,7 +52,7 @@ POLICY_CA_DOC_BM25_INDEX = index_name(
 )
 POLICY_CA_HYBRID_BM25_FIELDS = ['title', 'description']
 POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K = 1000
+POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K = 300
 POLICY_CA_HYBRID_BM25_CANDIDATE_K = 100
 POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
     'scored.vector_distance',
@@ -88,67 +88,26 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
         message = f'{message}{end}'
     logger.info(message)
 
-DEFAULT_MIN_CHARS = 0
 DEFAULT_SNIPPET_CHARS = 280
-
-
-def _normalize_strings(values: Optional[list[str]]) -> list[str]:
-    if not values:
-        return []
-    seen: dict[str, bool] = {}
-    for value in values:
-        if not isinstance(value, str):
-            continue
-        text = value.strip()
-        if text and text not in seen:
-            seen[text] = True
-    return list(seen.keys())
-
-
-def _normalize_like(value: Optional[str]) -> Optional[str]:
-    if not isinstance(value, str):
-        return None
-    value = value.strip()
-    return value or None
-
-
-def _normalize_date(value: Any, *, is_end: bool) -> Optional[date]:
-    if value in (None, ''):
-        return None
-    if isinstance(value, date):
-        return value
-    text = str(value).strip()
-    if not text:
-        return None
-    if text.isdigit():
-        if len(text) == 8:
-            return date(
-                int(text[0:4]),
-                int(text[4:6]),
-                int(text[6:8]),
-            )
-        if len(text) == 6:
-            year = int(text[0:4])
-            month = int(text[4:6])
-            day = calendar.monthrange(year, month)[1] if is_end else 1
-            return date(year, month, day)
-        if len(text) == 4:
-            year = int(text)
-            return date(year, 12, 31) if is_end else date(year, 1, 1)
-    try:
-        return date.fromisoformat(text)
-    except ValueError as exc:
-        raise ValueError(
-            f'Invalid date value {value!r}; expected YYYY, YYYYMM, '
-            'YYYYMMDD, or YYYY-MM-DD'
-        ) from exc
+POLICY_CA_ANALYSIS_PRIOR_PENALTY = 0.12
+POLICY_CA_PDF_TITLE_PRIOR_PENALTY = 0.18
+POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY = 0.22
+POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY = 0.18
+POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY = 0.06
+POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY = 0.16
+POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY = 0.14
+POLICY_CA_DOCX_TITLE_PRIOR_PENALTY = 0.18
+POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY = 0.08
+POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY = 0.18
 
 
 def _publish_date_as_date_sql(alias: str = 'd') -> str:
     column = f'{alias}.publish_date'
     year = f'(({column}) / 10000)::integer'
-    month = f'((({column}) / 100) % 100)::integer'
-    day = f'(({column}) % 100)::integer'
+    # Escape modulo operators because psycopg still parses `%` in SQL strings
+    # that also contain `%s` placeholders.
+    month = f'((({column}) / 100) %% 100)::integer'
+    day = f'(({column}) %% 100)::integer'
     return (
         f'CASE WHEN {column} IS NULL THEN NULL '
         f'ELSE make_date({year}, {month}, {day}) END'
@@ -173,123 +132,70 @@ def _format_snippet(text: Optional[str], snippet_chars: int) -> str:
     return snippet
 
 
-def _build_filter_sql(
-    source_slugs: Optional[list[str]] = None,
-    source_slug_like: Optional[str] = None,
-    instrument_types: Optional[list[str]] = None,
-    bindingness: Optional[list[str]] = None,
-    binding_scope: Optional[list[str]] = None,
-    doc_status: Optional[list[str]] = None,
-    jurisdiction_codes: Optional[list[str]] = None,
-    issuing_body_ids: Optional[list[str]] = None,
-    issuing_body_names: Optional[list[str]] = None,
-    date_range_start: Optional[Any] = None,
-    date_range_end: Optional[Any] = None,
-    min_chars: int = DEFAULT_MIN_CHARS,
-) -> tuple[str, list[Any]]:
-    clauses: list[str] = [
-        'COALESCE(c.content_chars, length(c.content)) >= %s',
-    ]
-    values: list[Any] = [min_chars]
-
-    exact_source_slugs = _normalize_strings(source_slugs)
-    if exact_source_slugs:
-        clauses.append('c.source_slug = ANY(%s)')
-        values.append(exact_source_slugs)
-
-    slug_like = _normalize_like(source_slug_like)
-    if slug_like:
-        clauses.append('c.source_slug LIKE %s')
-        values.append(slug_like)
-
-    return ' AND '.join(clauses) if clauses else 'TRUE', values
-
-
-def _build_doc_filter_sql(
-    source_slugs: Optional[list[str]] = None,
-    source_slug_like: Optional[str] = None,
-    instrument_types: Optional[list[str]] = None,
-    bindingness: Optional[list[str]] = None,
-    binding_scope: Optional[list[str]] = None,
-    doc_status: Optional[list[str]] = None,
-    jurisdiction_codes: Optional[list[str]] = None,
-    issuing_body_ids: Optional[list[str]] = None,
-    issuing_body_names: Optional[list[str]] = None,
-    date_range_start: Optional[Any] = None,
-    date_range_end: Optional[Any] = None,
-) -> tuple[str, list[Any]]:
-    clauses: list[str] = []
-    values: list[Any] = []
-
-    exact_source_slugs = _normalize_strings(source_slugs)
-    if exact_source_slugs:
-        clauses.append('src.slug = ANY(%s)')
-        values.append(exact_source_slugs)
-
-    slug_like = _normalize_like(source_slug_like)
-    if slug_like:
-        clauses.append('src.slug LIKE %s')
-        values.append(slug_like)
-
-    normalized_instrument_types = _normalize_strings(instrument_types)
-    if normalized_instrument_types:
-        clauses.append('d.instrument::text = ANY(%s)')
-        values.append(normalized_instrument_types)
-
-    normalized_bindingness = _normalize_strings(bindingness)
-    if normalized_bindingness:
-        clauses.append('d.binding::text = ANY(%s)')
-        values.append(normalized_bindingness)
-
-    normalized_binding_scope = _normalize_strings(binding_scope)
-    if normalized_binding_scope:
-        clauses.append('d.binding_scope::text = ANY(%s)')
-        values.append(normalized_binding_scope)
-
-    normalized_doc_status = _normalize_strings(doc_status)
-    if normalized_doc_status:
-        clauses.append('d.status::text = ANY(%s)')
-        values.append(normalized_doc_status)
-
-    normalized_jurisdiction_codes = _normalize_strings(jurisdiction_codes)
-    if normalized_jurisdiction_codes:
-        clauses.append(
-            '(j.code = ANY(%s) OR j.code_canonical = ANY(%s) '
-            'OR j.code_aliases && %s::text[])'
+def _policy_ca_document_prior_penalty_sql(alias: str = 'docs') -> str:
+    # Keep the core hybrid score focused on semantic/lexical relevance and use
+    # only small additive priors for known secondary or shell-like document
+    # titles seen in live ranking reviews.
+    #
+    # `Analysis for ...` rows are committee analyses rather than canonical bill
+    # text. `PDF`, `DOCX`, `Print (PDF)`, `Read the Print Version`, and
+    # `Full Report (PDF)` are shell/attachment titles that can outrank more
+    # canonical records despite carrying less user-facing semantics.
+    # Short language-label titles such as `English` or `Chinese` are usually
+    # language selector / voter-guide shell pages rather than the substantive
+    # document a user wants from a document-level search.
+    # `Regulations [/%` in `ca_cppa_ccpa_bundle` is a malformed shell title.
+    # `, pdf` rows in `ca_oag_public_resources` and `(...PDF)` rows in `ca_lao`
+    # remain useful report-style materials, so only apply light penalties
+    # there instead of broadly suppressing report titles.
+    return f"""CASE
+        WHEN {alias}.source_slug = 'ca_leginfo_pubinfo'
+            AND {alias}.doc_title LIKE 'Analysis for %%'
+            THEN {POLICY_CA_ANALYSIS_PRIOR_PENALTY:.2f}::double precision
+        WHEN {alias}.doc_title = 'PDF'
+            THEN {POLICY_CA_PDF_TITLE_PRIOR_PENALTY:.2f}::double precision
+        WHEN {alias}.doc_title = 'Print (PDF)'
+            THEN {POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.doc_title = 'DOCX'
+            THEN {POLICY_CA_DOCX_TITLE_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.doc_title IN (
+            'English',
+            'Spanish',
+            'Chinese',
+            '中文',
+            'Español',
+            '한국어',
+            'Tagalog',
+            'Tiếng Việt',
+            'Audio VIG',
+            '收聽錄音版'
         )
-        values.extend([
-            normalized_jurisdiction_codes,
-            normalized_jurisdiction_codes,
-            normalized_jurisdiction_codes,
-        ])
-
-    normalized_issuing_body_ids = _normalize_strings(issuing_body_ids)
-    if normalized_issuing_body_ids:
-        clauses.append('ib.id::text = ANY(%s)')
-        values.append(normalized_issuing_body_ids)
-
-    normalized_issuing_body_names = _normalize_strings(issuing_body_names)
-    if normalized_issuing_body_names:
-        clauses.append('ib.name = ANY(%s)')
-        values.append(normalized_issuing_body_names)
-
-    start_date = _normalize_date(date_range_start, is_end=False)
-    end_date = _normalize_date(date_range_end, is_end=True)
-    publish_date_expr = _publish_date_as_date_sql('d')
-    if start_date:
-        clauses.append(
-            'coalesce(d.as_of_date, d.effective_from, '
-            f'{publish_date_expr}, d.authored_at) >= %s'
-        )
-        values.append(start_date)
-    if end_date:
-        clauses.append(
-            'coalesce(d.as_of_date, d.effective_from, '
-            f'{publish_date_expr}, d.authored_at) <= %s'
-        )
-        values.append(end_date)
-
-    return ' AND '.join(clauses) if clauses else 'TRUE', values
+            THEN {POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.source_slug = 'ca_lao'
+            AND {alias}.doc_title = 'Read the Print Version'
+            THEN {POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.source_slug = 'ca_lao'
+            AND {alias}.doc_title LIKE '%(PDF)'
+            THEN {POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.source_slug = 'ca_state_auditor_reports'
+            AND {alias}.doc_title = 'Full Report (PDF)'
+            THEN {POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.source_slug = 'ca_cppa_ccpa_bundle'
+            AND {alias}.doc_title LIKE 'Regulations [/%'
+            THEN {POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY:.2f}
+                ::double precision
+        WHEN {alias}.source_slug = 'ca_oag_public_resources'
+            AND {alias}.doc_title ~ ', pdf$'
+            THEN {POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY:.2f}
+                ::double precision
+        ELSE 0.0::double precision
+    END"""
 
 
 def _build_hybrid_query_text(keywords: list[str]) -> str:
@@ -300,52 +206,17 @@ def template_hybrid_search_policy_ca(
     table_name: str,
     vector: Optional[str],
     keywords: list[str],
-    source_slugs: Optional[list[str]] = None,
-    source_slug_like: Optional[str] = None,
-    instrument_types: Optional[list[str]] = None,
-    bindingness: Optional[list[str]] = None,
-    binding_scope: Optional[list[str]] = None,
-    doc_status: Optional[list[str]] = None,
-    jurisdiction_codes: Optional[list[str]] = None,
-    issuing_body_ids: Optional[list[str]] = None,
-    issuing_body_names: Optional[list[str]] = None,
-    date_range_start: Optional[Any] = None,
-    date_range_end: Optional[Any] = None,
-    min_chars: int = DEFAULT_MIN_CHARS,
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple[str, tuple[Any, ...]]:
     # Keep the doc-level retrieval shape aligned with arXiv/PubMed:
     # chunk-level vector recall, doc-level lexical scoring, then one
     # unified fusion pass.
+    #
+    # Keep semantic scoring aligned with the other datasets and layer any
+    # policy-specific document priors separately. That keeps the hybrid
+    # formula stable while still letting us demote known shell/secondary
+    # titles discovered during live ranking review.
     del table_name
-    chunk_filter_sql, chunk_filter_values = _build_filter_sql(
-        source_slugs=source_slugs,
-        source_slug_like=source_slug_like,
-        instrument_types=instrument_types,
-        bindingness=bindingness,
-        binding_scope=binding_scope,
-        doc_status=doc_status,
-        jurisdiction_codes=jurisdiction_codes,
-        issuing_body_ids=issuing_body_ids,
-        issuing_body_names=issuing_body_names,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        min_chars=min_chars,
-    )
-    doc_filter_sql, doc_filter_values = _build_doc_filter_sql(
-        source_slugs=source_slugs,
-        source_slug_like=source_slug_like,
-        instrument_types=instrument_types,
-        bindingness=bindingness,
-        binding_scope=binding_scope,
-        doc_status=doc_status,
-        jurisdiction_codes=jurisdiction_codes,
-        issuing_body_ids=issuing_body_ids,
-        issuing_body_names=issuing_body_names,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-    )
-
     query_text = _build_hybrid_query_text(keywords)
     has_vector = bool(vector)
     has_bm25 = bool(query_text)
@@ -371,7 +242,6 @@ def template_hybrid_search_policy_ca(
                 c.ordinal,
                 (c.vector <-> %s::vector::halfvec)::real AS vector_distance
             FROM {POLICY_CA_CHUNK_TABLE} AS c
-            WHERE {chunk_filter_sql}
             ORDER BY c.vector <-> %s::vector::halfvec ASC
             LIMIT (SELECT vector_chunk_candidate_k FROM params)
         ),
@@ -434,7 +304,6 @@ def template_hybrid_search_policy_ca(
                 ON ib.id = d.issuing_body_id
             LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
                 ON src.id = d.origin_source_id
-            WHERE {doc_filter_sql}
         ),
         candidate_pool AS (
             SELECT doc_id FROM vector_doc_candidates
@@ -473,7 +342,6 @@ def template_hybrid_search_policy_ca(
                 ON ib.id = d.issuing_body_id
             LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
                 ON src.id = d.origin_source_id
-            WHERE {doc_filter_sql}
         ),
         pool_max AS (
             SELECT COALESCE(
@@ -510,7 +378,9 @@ def template_hybrid_search_policy_ca(
                             0.0::real
                         ) / max_scores.max_bm25_score
                     ELSE 0.0::real
-                END AS bm25_norm
+                END AS bm25_norm,
+                {_policy_ca_document_prior_penalty_sql('docs')}
+                    AS document_prior_penalty
             FROM filtered_docs AS docs
             LEFT JOIN vector_doc_candidates AS v
                 ON v.doc_id = docs.doc_id
@@ -549,9 +419,11 @@ def template_hybrid_search_policy_ca(
             scored.title_description_bm25_score,
             scored.vector_sim,
             scored.bm25_norm,
+            scored.document_prior_penalty,
             (
                 {POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL}
                 + {POLICY_CA_HYBRID_BM25_COMPONENT_SQL}
+                - scored.document_prior_penalty
             ) AS fusion_score
         FROM scored
         ORDER BY fusion_score DESC, scored.doc_id
@@ -564,10 +436,7 @@ def template_hybrid_search_policy_ca(
             POLICY_CA_HYBRID_BM25_CANDIDATE_K,
             limit,
             vector,
-            *chunk_filter_values,
             vector,
-            *doc_filter_values,
-            *doc_filter_values,
         )
         return sql, values
 
@@ -599,7 +468,6 @@ def template_hybrid_search_policy_ca(
                 ON ib.id = d.issuing_body_id
             LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
                 ON src.id = d.origin_source_id
-            WHERE {doc_filter_sql}
         ),
         filtered_docs AS (
             SELECT
@@ -708,7 +576,6 @@ def template_hybrid_search_policy_ca(
                 c.ordinal,
                 (c.vector <-> %s::vector::halfvec)::real AS vector_distance
             FROM {POLICY_CA_CHUNK_TABLE} AS c
-            WHERE {chunk_filter_sql}
             ORDER BY c.vector <-> %s::vector::halfvec ASC
             LIMIT (SELECT vector_chunk_candidate_k FROM params)
         ),
@@ -777,7 +644,6 @@ def template_hybrid_search_policy_ca(
                 ON ib.id = d.issuing_body_id
             LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
                 ON src.id = d.origin_source_id
-            WHERE {doc_filter_sql}
         )
         SELECT
             docs.doc_id::text AS doc_id,
@@ -818,9 +684,7 @@ def template_hybrid_search_policy_ca(
             POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
             limit,
             vector,
-            *chunk_filter_values,
             vector,
-            *doc_filter_values,
         )
         return sql, values
 
@@ -1234,35 +1098,14 @@ async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
 class QueryConfigurationPolicyCA(BaseModel):
     refine_query: bool = True
     rerank: bool = True
-    min_chars: int = DEFAULT_MIN_CHARS
     snippet_chars: int = DEFAULT_SNIPPET_CHARS
-    source_slugs: Optional[list[str]] = None
-    source_slug_like: Optional[str] = None
-    instrument_types: Optional[list[str]] = None
-    bindingness: Optional[list[str]] = None
-    binding_scope: Optional[list[str]] = None
-    doc_status: Optional[list[str]] = None
-    jurisdiction_codes: Optional[list[str]] = None
-    issuing_body_ids: Optional[list[str]] = None
-    issuing_body_names: Optional[list[str]] = None
-    date_range_start: Optional[str] = None
-    date_range_end: Optional[str] = None
     refresh: bool = False
     model_config = ConfigDict(
         json_schema_extra={
             'example': {
                 'refine_query': True,
                 'rerank': True,
-                'min_chars': 0,
                 'snippet_chars': 280,
-                'source_slugs': ['ca_leginfo_pubinfo'],
-                'instrument_types': ['bill'],
-                'bindingness': ['binding'],
-                'binding_scope': ['unspecified'],
-                'doc_status': ['effective'],
-                'jurisdiction_codes': ['US-CA'],
-                'date_range_start': None,
-                'date_range_end': None,
                 'refresh': False,
             }
         }
@@ -1353,18 +1196,6 @@ async def query_policy_ca(
         POLICY_CA_DOC_TABLE,
         query_vector,
         bm25_keywords,
-        source_slugs=config.source_slugs,
-        source_slug_like=config.source_slug_like,
-        instrument_types=config.instrument_types,
-        bindingness=config.bindingness,
-        binding_scope=config.binding_scope,
-        doc_status=config.doc_status,
-        jurisdiction_codes=config.jurisdiction_codes,
-        issuing_body_ids=config.issuing_body_ids,
-        issuing_body_names=config.issuing_body_names,
-        date_range_start=config.date_range_start,
-        date_range_end=config.date_range_end,
-        min_chars=config.min_chars,
         final_k=rerank_input_limit,
     )
     if debug:
@@ -1444,18 +1275,6 @@ async def query_policy_ca_tool(
     topic_descriptions: Optional[list[str]] = None,
     topic_keywords: Optional[list[str]] = None,
     max_results: int = MAX_RESULTS,
-    min_chars: int = DEFAULT_MIN_CHARS,
-    source_slugs: Optional[list[str]] = None,
-    source_slug_like: Optional[str] = None,
-    instrument_types: Optional[list[str]] = None,
-    bindingness: Optional[list[str]] = None,
-    binding_scope: Optional[list[str]] = None,
-    doc_status: Optional[list[str]] = None,
-    jurisdiction_codes: Optional[list[str]] = None,
-    issuing_body_ids: Optional[list[str]] = None,
-    issuing_body_names: Optional[list[str]] = None,
-    date_range_start: Optional[str] = None,
-    date_range_end: Optional[str] = None,
 ):
     """
 Query California policy documents with the unified SQL hybrid ranker.
@@ -1464,24 +1283,6 @@ Args:
     - topic_descriptions: Semantic descriptions for vector search.
     - topic_keywords: Keywords for BM25 search.
     - max_results: Max returned documents (default 20).
-    - min_chars: Minimum chunk length filter.
-    - source_slugs/source_slug_like: Source filters.
-    - instrument_types/bindingness/binding_scope/doc_status: Enum filters.
-    - jurisdiction_codes/issuing_body_ids/issuing_body_names: Scope filters.
-    - date_range_start/date_range_end: Optional date range filters.
-
-Tip:
-    - When the user asks for the latest, newest, most recent, current,
-      or recent policy documents, explicitly use `date_range_start` /
-      `date_range_end` instead of relying on topical relevance alone.
-    - Reasonable defaults for recency intent: start with a narrow
-      recent window for `latest` / `newest` / `most recent`, use a
-      broader recent window for `recent`, and widen gradually only if
-      the first pass is too sparse.
-    - If the user asks for current regulatory or policy materials,
-      combine date filters with high-precision lexical constraints such
-      as agency names, rule numbers, form names, or exact titles
-      whenever available.
 
 Returns:
     List of unified policy document metadata.
@@ -1489,18 +1290,6 @@ Returns:
 
     config = QueryConfigurationPolicyCA(
         refine_query=False,
-        min_chars=min_chars,
-        source_slugs=source_slugs,
-        source_slug_like=source_slug_like,
-        instrument_types=instrument_types,
-        bindingness=bindingness,
-        binding_scope=binding_scope,
-        doc_status=doc_status,
-        jurisdiction_codes=jurisdiction_codes,
-        issuing_body_ids=issuing_body_ids,
-        issuing_body_names=issuing_body_names,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
     )
 
     try:

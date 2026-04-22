@@ -32,8 +32,6 @@ def _build_policy_ca_payload(policy_sample: dict) -> dict:
         'options': {
             'refine_query': False,
             'rerank': False,
-            'source_slugs': [policy_sample['source_slug']],
-            'min_chars': 0,
             'refresh': True,
         },
     }
@@ -77,113 +75,6 @@ def test_policy_ca_query(api_server, policy_sample):
     assert markdown_resp.status_code == 200, markdown_resp.text
     markdown_text = markdown_resp.json().get('markdown') or ''
     assert isinstance(markdown_text, str) and markdown_text.strip()
-
-
-def test_policy_ca_query_filters_apply(api_server, policy_sample):
-    token = gemini_token(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
-    payload['options'].update({
-        'instrument_types': [policy_sample['instrument']],
-        'doc_status': [policy_sample['doc_status']],
-    })
-    response = request(
-        api_server,
-        'post',
-        api_path('/query/policy-ca'),
-        params={'gemini_token': token},
-        json=payload,
-    )
-    assert response.status_code == 200, response.text
-
-    documents = (response.json() or {}).get('documents') or []
-    assert documents, 'No documents returned with filter constraints.'
-
-    for doc in documents:
-        extended = doc.get('extended') or {}
-        assert extended.get('instrument') == policy_sample['instrument']
-        assert extended.get('doc_status') == policy_sample['doc_status']
-
-
-def test_policy_ca_query_filter_combinations_apply(api_server, policy_sample):
-    token = gemini_token(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
-    payload['options'].update({
-        'source_slug_like': f"{policy_sample['source_slug'].split('_')[0]}%",
-        'instrument_types': [policy_sample['instrument']],
-        'bindingness': [policy_sample['bindingness']],
-        'binding_scope': [policy_sample['binding_scope']],
-        'doc_status': [policy_sample['doc_status']],
-        'jurisdiction_codes': [policy_sample['jurisdiction_code']],
-        'issuing_body_names': [policy_sample['issuing_body']],
-    })
-    response = request(
-        api_server,
-        'post',
-        api_path('/query/policy-ca'),
-        params={'gemini_token': token},
-        json=payload,
-    )
-    assert response.status_code == 200, response.text
-
-    documents = (response.json() or {}).get('documents') or []
-    assert documents, 'No documents returned with combined filters.'
-
-    for doc in documents:
-        extended = doc.get('extended') or {}
-        assert (extended.get('source_slug') or '').startswith(
-            policy_sample['source_slug'].split('_')[0]
-        )
-        assert extended.get('instrument') == policy_sample['instrument']
-        assert extended.get('bindingness') == policy_sample['bindingness']
-        assert extended.get('binding_scope') == policy_sample['binding_scope']
-        assert extended.get('doc_status') == policy_sample['doc_status']
-        assert extended.get('jurisdiction_code') == policy_sample['jurisdiction_code']
-        assert extended.get('issuing_body') == policy_sample['issuing_body']
-
-
-def test_policy_ca_query_filters_only_without_topic(api_server, policy_sample):
-    token = gemini_token(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
-    payload['query'] = ''
-    payload['options'].update({
-        'source_slugs': [policy_sample['source_slug']],
-        'instrument_types': [policy_sample['instrument']],
-        'doc_status': [policy_sample['doc_status']],
-    })
-    response = request(
-        api_server,
-        'post',
-        api_path('/query/policy-ca'),
-        params={'gemini_token': token},
-        json=payload,
-    )
-    assert response.status_code == 200, response.text
-    documents = (response.json() or {}).get('documents') or []
-    assert documents, 'Expected documents for filters-only policy_ca search.'
-
-    for doc in documents:
-        extended = doc.get('extended') or {}
-        assert extended.get('instrument') == policy_sample['instrument']
-        assert extended.get('doc_status') == policy_sample['doc_status']
-
-
-def test_policy_ca_query_future_date_range_filters_out_all(api_server, policy_sample):
-    token = gemini_token(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
-    payload['options'].update({
-        'date_range_start': '2100',
-        'date_range_end': '2101',
-    })
-    response = request(
-        api_server,
-        'post',
-        api_path('/query/policy-ca'),
-        params={'gemini_token': token},
-        json=payload,
-    )
-    assert response.status_code == 200, response.text
-    documents = (response.json() or {}).get('documents') or []
-    assert documents == []
 
 
 def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
@@ -250,8 +141,6 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
         'options': {
             'refine_query': False,
             'rerank': False,
-            'source_slugs': [policy_sample['source_slug']],
-            'min_chars': 0,
             'refresh': True,
         },
     }
@@ -283,8 +172,6 @@ async def test_mcp_policy_ca_markdown(api_server, policy_sample):
         'options': {
             'refine_query': False,
             'rerank': False,
-            'source_slugs': [policy_sample['source_slug']],
-            'min_chars': 0,
             'refresh': True,
         },
     }

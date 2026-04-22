@@ -398,13 +398,7 @@ class TextRequestPolicyCA(BaseModel):
                 'options': {
                     'refine_query': True,
                     'rerank': True,
-                    'source_slugs': ['ca_dir_iwc_wage_orders'],
-                    'instrument_types': ['regulation'],
-                    'bindingness': ['binding'],
-                    'doc_status': ['effective'],
-                    'jurisdiction_codes': ['US-CA'],
-                    'date_range_start': None,
-                    'date_range_end': None,
+                    'snippet_chars': 280,
                     'refresh': False,
                 },
             }
