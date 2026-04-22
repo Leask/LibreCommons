@@ -14,7 +14,6 @@ from lib.embedding import text_encode
 from lib.llm import refine_query
 from lib.reranker import (
     MAX_RERANK_INPUT_LEN,
-    RERANK_FACTOR,
     get_rerank_input_limit,
     rerank,
 )
@@ -1042,8 +1041,8 @@ async def get_pubmed_markdown_content(
 
 
 class QueryConfigurationPubMed(BaseModel):
-    refine_query: bool = True
-    rerank: bool = True
+    refine_query: bool = False
+    rerank: bool = False
     categories: Optional[list[str]] = None
     journal: Optional[list[str]] = None
     date_range_start: int = DEFAULT_DATE_RANGE_START
@@ -1052,8 +1051,8 @@ class QueryConfigurationPubMed(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "refine_query": True,
-                "rerank": True,
+                "refine_query": False,
+                "rerank": False,
                 "categories": ["Diabetes", "Metabolism"],
                 "journal": ["The Lancet"],
                 "date_range_start": 20190101,
@@ -1155,8 +1154,6 @@ async def query_pubmed(
     max_results = min(max_results, MAX_RESULTS)
     if agent_request:
         print("🤖  Call from agent request.")
-        config.rerank = False
-        max_results = int(max_results * RERANK_FACTOR)
     raw_date_range_start = config.date_range_start
     raw_date_range_end = config.date_range_end
     if config.date_range_start:
@@ -1311,7 +1308,8 @@ Args:
         YYYYMMDD form.
     """
     config_kwargs = {
-        'refine_query': True,
+        'refine_query': False,
+        'rerank': True,
         'categories': categories,
         'journal': journal,
     }

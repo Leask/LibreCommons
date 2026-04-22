@@ -342,11 +342,23 @@ def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list
     return {A2A_SECURITY_SCHEME_NAME: scheme}, [{A2A_SECURITY_SCHEME_NAME: []}]
 
 
+def _default_arxiv_options() -> QueryConfigurationArxiv:
+    return QueryConfigurationArxiv(refine_query=True, rerank=True)
+
+
+def _default_pubmed_options() -> QueryConfigurationPubMed:
+    return QueryConfigurationPubMed(refine_query=True, rerank=True)
+
+
+def _default_policy_ca_options() -> QueryConfigurationPolicyCA:
+    return QueryConfigurationPolicyCA(refine_query=True, rerank=True)
+
+
 class TextRequestArxiv(BaseModel):
     query: str
     max_results: int = 20
     options: QueryConfigurationArxiv = Field(
-        default_factory=QueryConfigurationArxiv
+        default_factory=_default_arxiv_options
     )
     model_config = ConfigDict(
         json_schema_extra={
@@ -371,7 +383,7 @@ class TextRequestPubMed(BaseModel):
     query: str
     max_results: int = 20
     options: QueryConfigurationPubMed = Field(
-        default_factory=QueryConfigurationPubMed
+        default_factory=_default_pubmed_options
     )
     model_config = ConfigDict(
         json_schema_extra={
@@ -396,7 +408,7 @@ class TextRequestPolicyCA(BaseModel):
     query: str
     max_results: int = 20
     options: QueryConfigurationPolicyCA = Field(
-        default_factory=QueryConfigurationPolicyCA
+        default_factory=_default_policy_ca_options
     )
     model_config = ConfigDict(
         json_schema_extra={

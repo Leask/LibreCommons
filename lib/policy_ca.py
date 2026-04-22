@@ -9,7 +9,6 @@ from lib.db import SUB_QUERY_COUNT, execute_query, normalize_keywords
 from lib.embedding import text_encode
 from lib.llm import refine_query
 from lib.reranker import (
-    RERANK_FACTOR,
     get_rerank_input_limit,
     rerank,
 )
@@ -1058,15 +1057,15 @@ async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
 
 
 class QueryConfigurationPolicyCA(BaseModel):
-    refine_query: bool = True
-    rerank: bool = True
+    refine_query: bool = False
+    rerank: bool = False
     snippet_chars: int = DEFAULT_SNIPPET_CHARS
     refresh: bool = False
     model_config = ConfigDict(
         json_schema_extra={
             'example': {
-                'refine_query': True,
-                'rerank': True,
+                'refine_query': False,
+                'rerank': False,
                 'snippet_chars': 280,
                 'refresh': False,
             }
@@ -1093,8 +1092,6 @@ async def query_policy_ca(
     max_results = min(max_results, MAX_RESULTS)
     if agent_request:
         print('🤖  Call from agent request.')
-        config.rerank = False
-        max_results = max(1, int(max_results * RERANK_FACTOR))
 
     query_cache_key = {
         'dataset': POLICY_CA,
@@ -1251,7 +1248,8 @@ Returns:
     """
 
     config = QueryConfigurationPolicyCA(
-        refine_query=True,
+        refine_query=False,
+        rerank=True,
     )
 
     try:

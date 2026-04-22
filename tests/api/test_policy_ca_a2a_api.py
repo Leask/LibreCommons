@@ -70,25 +70,6 @@ def _extract_a2a_data_json(a2a_response: dict) -> dict:
     except json.JSONDecodeError as exc:
         raise AssertionError(f'Expected JSON text from A2A, got: {text}') from exc
 
-
-def _query_policy_documents_via_a2a(
-    api_server,
-    topic: str,
-    max_results: int = 2,
-) -> list[dict]:
-    response = _post_a2a_data(
-        api_server,
-        'query_policy_ca_documents',
-        {
-            'topic': topic,
-            'max_results': max_results,
-        },
-    )
-    payload = _extract_a2a_data_json(response)
-    documents = payload.get('documents') or []
-    return documents
-
-
 def _assert_a2a_data_error(payload: dict, expected_substring: str) -> None:
     error_text = payload.get('error') or ''
     assert isinstance(error_text, str), payload
@@ -96,12 +77,7 @@ def _assert_a2a_data_error(payload: dict, expected_substring: str) -> None:
 
 
 def test_policy_ca_a2a_data_query_meta_markdown(api_server, policy_sample):
-    topic = build_topic_from_content(policy_sample['content'])
-    documents = _query_policy_documents_via_a2a(api_server, topic, max_results=2)
-    assert documents, 'A2A policy query returned no documents.'
-
-    document_id = (documents[0].get('id') or '').strip()
-    assert document_id, 'A2A policy query result has no document id.'
+    document_id = f"policy:us-ca:{policy_sample['doc_id']}"
 
     meta_response = _post_a2a_data(
         api_server,
@@ -228,3 +204,16 @@ def test_policy_ca_a2a_data_query_document_chunks_not_found(api_server):
     )
     payload = _extract_a2a_data_json(response)
     _assert_a2a_data_error(payload, 'Execution failed: Document not found')
+
+
+def test_policy_ca_a2a_data_rejects_search_rpc(api_server):
+    response = _post_a2a_data(
+        api_server,
+        'query_policy_ca_documents',
+        {
+            'topic': 'overtime rules',
+            'max_results': 2,
+        },
+    )
+    payload = _extract_a2a_data_json(response)
+    _assert_a2a_data_error(payload, 'Unknown method: query_policy_ca_documents')

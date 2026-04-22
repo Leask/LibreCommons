@@ -5,10 +5,7 @@ import pytest
 import requests
 
 from tests.api.conftest import log_httpie_command
-from tests.api.policy_ca_data import (
-    build_topic_from_content,
-    get_policy_ca_sample,
-)
+from tests.api.policy_ca_data import get_policy_ca_sample
 from tests.api.utils import (
     a2a_path,
     api_path,
@@ -140,22 +137,7 @@ async def test_mcp_query_and_markdown_smoke(api_server):
 
 def test_a2a_policy_data_smoke(api_server, policy_sample):
     api_server.reset_log_cursor()
-    topic = build_topic_from_content(policy_sample['content'])
-
-    query_response = _post_a2a_data(
-        api_server,
-        'query_policy_ca_documents',
-        {
-            'topic': topic,
-            'max_results': 2,
-        },
-    )
-    query_payload = _extract_a2a_json_payload(query_response)
-    documents = query_payload.get('documents') or []
-    assert documents
-
-    document_id = (documents[0].get('id') or '').strip()
-    assert document_id.startswith('policy:us-ca:')
+    document_id = f"policy:us-ca:{policy_sample['doc_id']}"
 
     meta_response = _post_a2a_data(
         api_server,
@@ -165,3 +147,17 @@ def test_a2a_policy_data_smoke(api_server, policy_sample):
     meta_payload = _extract_a2a_json_payload(meta_response)
     metadata = meta_payload.get('metadata') or {}
     assert metadata.get('id') == document_id
+
+    unsupported_response = _post_a2a_data(
+        api_server,
+        'query_policy_ca_documents',
+        {
+            'topic': 'overtime rules',
+            'max_results': 2,
+        },
+    )
+    unsupported_payload = _extract_a2a_json_payload(unsupported_response)
+    assert (
+        unsupported_payload.get('error')
+        == 'Unknown method: query_policy_ca_documents'
+    )

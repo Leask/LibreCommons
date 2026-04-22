@@ -25,10 +25,10 @@ from a2a.types import (
 )
 from api.auth.llm import current_llm_api_key
 from lib.llm import ChatResponseState, build_contents
-from lib.arxiv import query_arxiv, query_arxiv_tool
-from lib.policy_ca import query_policy_ca, query_policy_ca_tool
-from lib.pubmed import query_pubmed, query_pubmed_tool
-from lib.retrieval import MAX_AUTHORS_AND_ORGS, MAX_RESULTS, parse_request
+from lib.arxiv import query_arxiv_tool
+from lib.policy_ca import query_policy_ca_tool
+from lib.pubmed import query_pubmed_tool
+from lib.retrieval import MAX_AUTHORS_AND_ORGS, parse_request
 from sse_starlette.event import ServerSentEvent
 from sse_starlette.sse import EventSourceResponse
 from starlette.applications import Starlette
@@ -617,36 +617,6 @@ async def handle_data_input(input_data: dict):
         return [{'data': {'error': "Field 'params' must be a dictionary"}, 'kind': 'data'}]
     try:
         match method:
-            case 'query_arxiv_papers':
-                topic = params.get('topic', '').strip()
-                if not topic:
-                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
-                try:
-                    max_results = int(params.get('max_results', MAX_RESULTS))
-                except (ValueError, TypeError):
-                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
-                result = await query_arxiv(topic, max_results=max_results)
-                return [{'data': {'documents': result}, 'kind': 'data'}]
-            case 'query_pubmed_articles':
-                topic = params.get('topic', '').strip()
-                if not topic:
-                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
-                try:
-                    max_results = int(params.get('max_results', MAX_RESULTS))
-                except (ValueError, TypeError):
-                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
-                result = await query_pubmed(topic, max_results=max_results)
-                return [{'data': {'documents': result}, 'kind': 'data'}]
-            case 'query_policy_ca_documents':
-                topic = params.get('topic', '').strip()
-                if not topic:
-                    return [{'data': {'error': 'Missing required field in params: topic'}, 'kind': 'data'}]
-                try:
-                    max_results = int(params.get('max_results', MAX_RESULTS))
-                except (ValueError, TypeError):
-                    return [{'data': {'error': "Parameter 'max_results' must be an integer"}, 'kind': 'data'}]
-                result = await query_policy_ca(topic, max_results=max_results)
-                return [{'data': {'documents': result}, 'kind': 'data'}]
             case 'get_document_meta':
                 document_id = params.get('id', '').strip()
                 if not document_id:

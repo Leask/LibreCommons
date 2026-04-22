@@ -28,7 +28,6 @@ from lib.embedding import ocr, text_encode
 from lib.llm import refine_query
 from lib.reranker import (
     MAX_RERANK_INPUT_LEN,
-    RERANK_FACTOR,
     get_rerank_input_limit,
     rerank,
 )
@@ -1581,8 +1580,8 @@ async def get_arxiv_paper_info_by_id(
 
 
 class QueryConfigurationArxiv(BaseModel):
-    refine_query: bool = True
-    rerank: bool = True
+    refine_query: bool = False
+    rerank: bool = False
     categories: Optional[list[str]] = None
     organizations: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
@@ -1591,8 +1590,8 @@ class QueryConfigurationArxiv(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "refine_query": True,
-                "rerank": True,
+                "refine_query": False,
+                "rerank": False,
                 "categories": ["cs.AI", "cs.LG"],
                 "organizations": ["NVIDIA", "Google"],
                 "date_range_start": 198905,
@@ -1657,8 +1656,6 @@ async def query_arxiv(
     max_results = min(max_results, MAX_RESULTS)
     if agent_request:
         print('🤖  Call from agent request.')
-        config.rerank = False
-        max_results = int(max_results * RERANK_FACTOR)
     if config.date_range_start:
         config.date_range_start = normalize_date_range(
             config.date_range_start,
@@ -2212,7 +2209,8 @@ Args:
         YYYYMMDD form.
     """
     config_kwargs = {
-        'refine_query': True,
+        'refine_query': False,
+        'rerank': True,
         'categories': _normalize_tool_categories(categories),
         'organizations': organizations,
     }
