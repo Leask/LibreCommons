@@ -42,7 +42,7 @@ Broader service-backed coverage:
 - `tests/api/test_query_a2a_e2e.py`
 - `tests/api/test_a2a_streaming_e2e.py`
 - `tests/api/test_policy_ca_query_api.py`
-- `tests/api/test_policy_ca_a2a_api.py`
+- `tests/api/test_a2a_data_rejected.py`
 - `tests/api/test_policy_ca_a2a_text.py`
 - `tests/api/test_policy_ca_integration.py`
 - `tests/api/test_chunks_ready.py`
@@ -98,3 +98,11 @@ pytest -q -m llm
 - direct-pipeline `llm`
 
 They overlap in business intent, but not in system boundary coverage.
+
+### A2A scope
+
+`A2A` is now text/task oriented only.
+
+- conversational agent requests go through A2A text
+- deterministic search and document APIs live on REST/MCP
+- structured A2A `data` parts are rejected on purpose

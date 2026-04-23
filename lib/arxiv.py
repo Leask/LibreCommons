@@ -20,7 +20,6 @@ from pydantic import BaseModel, ConfigDict
 from lib.db import (
     SUB_QUERY_COUNT,
     execute_query,
-    normalize_keywords,
     query,
 )
 from lib.env import GlobalConfig
@@ -67,11 +66,12 @@ from lib.retrieval import (
 )
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
+    build_arxiv_filter_sql,
+    build_fetch_arxiv_paper_info_sql,
+    build_hybrid_search_arxiv_sql,
+    build_upsert_arxiv_metadata_sql,
     hybrid_bm25_component_sql,
-    hybrid_linear_recency_score_sql,
-    hybrid_semantic_score_sql,
     hybrid_vector_component_sql,
-    hybrid_weighted_fusion_sql,
 )
 from lib.utilitas import (
     HEADERS,
@@ -679,137 +679,9 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         if not rows:
             return
         await execute_query(
-            f"""
-            WITH raw AS (
-                SELECT *
-                FROM jsonb_to_recordset(%s::jsonb) AS item(
-                    id text,
-                    submitter text,
-                    authors jsonb,
-                    title text,
-                    comments text,
-                    journal_ref text,
-                    doi text,
-                    report_no text,
-                    categories jsonb,
-                    version integer,
-                    license text,
-                    abstract text,
-                    publish_date integer
-                )
+            build_upsert_arxiv_metadata_sql(
+                table_name=ARXIV_TABLE_NAME,
             ),
-            prepared AS (
-                SELECT
-                    NULLIF(btrim(id), '')::citext AS id,
-                    COALESCE(NULLIF(btrim(submitter), ''), '') AS submitter,
-                    COALESCE((
-                        SELECT array_agg(btrim(value) ORDER BY ordinality)
-                        FROM jsonb_array_elements_text(
-                            COALESCE(authors, '[]'::jsonb)
-                        ) WITH ORDINALITY AS author(value, ordinality)
-                        WHERE btrim(value) <> ''
-                    ), ARRAY[]::text[]) AS authors,
-                    COALESCE(NULLIF(btrim(title), ''), '') AS title,
-                    COALESCE(NULLIF(btrim(comments), ''), '') AS comments,
-                    COALESCE(
-                        NULLIF(btrim(journal_ref), ''),
-                        ''
-                    ) AS journal_ref,
-                    COALESCE(NULLIF(btrim(doi), ''), '') AS doi,
-                    COALESCE(NULLIF(btrim(report_no), ''), '') AS report_no,
-                    COALESCE((
-                        SELECT array_agg(btrim(value) ORDER BY ordinality)
-                        FROM jsonb_array_elements_text(
-                            COALESCE(categories, '[]'::jsonb)
-                        ) WITH ORDINALITY AS category(value, ordinality)
-                        WHERE btrim(value) <> ''
-                    ), ARRAY[]::text[]) AS categories,
-                    GREATEST(COALESCE(version, 1), 1)::smallint AS version,
-                    COALESCE(NULLIF(btrim(license), ''), '') AS license,
-                    COALESCE(NULLIF(btrim(abstract), ''), '') AS abstract,
-                    publish_date
-                FROM raw
-            )
-            INSERT INTO {ARXIV_TABLE_NAME} AS existing (
-                id,
-                submitter,
-                authors,
-                title,
-                comments,
-                journal_ref,
-                doi,
-                report_no,
-                categories,
-                version,
-                license,
-                abstract,
-                publish_date,
-                updated_at
-            )
-            SELECT
-                id,
-                submitter,
-                authors,
-                title,
-                comments,
-                journal_ref,
-                doi,
-                report_no,
-                categories,
-                version,
-                license,
-                abstract,
-                publish_date,
-                CURRENT_TIMESTAMP
-            FROM prepared
-            ON CONFLICT (id) DO UPDATE
-            SET submitter = COALESCE(
-                    NULLIF(EXCLUDED.submitter, ''),
-                    existing.submitter
-                ),
-                authors = CASE
-                    WHEN cardinality(EXCLUDED.authors) > 0
-                    THEN EXCLUDED.authors
-                    ELSE existing.authors
-                END,
-                title = COALESCE(NULLIF(EXCLUDED.title, ''), existing.title),
-                comments = COALESCE(
-                    NULLIF(EXCLUDED.comments, ''),
-                    existing.comments
-                ),
-                journal_ref = COALESCE(
-                    NULLIF(EXCLUDED.journal_ref, ''),
-                    existing.journal_ref
-                ),
-                doi = COALESCE(NULLIF(EXCLUDED.doi, ''), existing.doi),
-                report_no = COALESCE(
-                    NULLIF(EXCLUDED.report_no, ''),
-                    existing.report_no
-                ),
-                categories = CASE
-                    WHEN cardinality(EXCLUDED.categories) > 0
-                    THEN EXCLUDED.categories
-                    ELSE existing.categories
-                END,
-                version = CASE
-                    WHEN EXCLUDED.version > existing.version
-                    THEN EXCLUDED.version
-                    ELSE existing.version
-                END,
-                license = COALESCE(
-                    NULLIF(EXCLUDED.license, ''),
-                    existing.license
-                ),
-                abstract = COALESCE(
-                    NULLIF(EXCLUDED.abstract, ''),
-                    existing.abstract
-                ),
-                publish_date = COALESCE(
-                    EXCLUDED.publish_date,
-                    existing.publish_date
-                ),
-                updated_at = CURRENT_TIMESTAMP
-            """.strip(),
             (json.dumps(rows, ensure_ascii=False),),
         )
 
@@ -861,48 +733,14 @@ def template_filter(
     date_range_start: int = MIN_DATE_RANGE,
     date_range_end: int = MAX_DATE_RANGE
 ) -> tuple:
-    str_sql = []
-    values = []
-    categories = assert_categories(categories)
-    organizations = assert_organizations(organizations)
-    if date_range_start != MIN_DATE_RANGE or date_range_end != MAX_DATE_RANGE:
-        str_sql.append(f"""arxiv.publish_date BETWEEN %s AND %s""")
-        values.extend([date_range_start, date_range_end])
-    if categories:
-        str_sql.append('cardinality(arxiv.categories) > 0')
-        str_sql.append('arxiv.categories && %s::text[]')
-        values.append(categories)
-    if organizations:
-        str_sql.append(f"""({" OR ".join([
-            f"arxiv.organizations ILIKE %s" for _ in organizations
-        ])})""")
-        values.extend([f'%{o}%' for o in organizations if o])
-    return ' AND '.join(str_sql), values
-
-
-def _build_hybrid_query_text(keywords: Sequence[str]) -> str:
-    return ' '.join(normalize_keywords(keywords))
-
-
-def _build_publish_date_sql(publish_date_expr: str) -> str:
-    padded = f"LPAD({publish_date_expr}::text, 8, '0')"
-    parsed = f"TO_DATE({padded}, 'YYYYMMDD')"
-    return f"""CASE
-        WHEN {publish_date_expr} IS NULL OR {publish_date_expr} <= 0
-            THEN NULL::date
-        WHEN TO_CHAR({parsed}, 'YYYYMMDD') = {padded}
-            THEN {parsed}
-        ELSE NULL::date
-    END"""
-
-
-def _build_recency_score_sql(publish_date_expr: str) -> str:
-    published_on_sql = _build_publish_date_sql(publish_date_expr)
-    return hybrid_linear_recency_score_sql(
-        published_on_sql,
-        window_days=ARXIV_RECENCY_WINDOW_DAYS,
+    return build_arxiv_filter_sql(
+        categories=assert_categories(categories),
+        organizations=assert_organizations(organizations),
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+        min_date_range=MIN_DATE_RANGE,
+        max_date_range=MAX_DATE_RANGE,
     )
-
 
 def template_hybrid_search_arxiv(
     table_name: str,
@@ -914,305 +752,40 @@ def template_hybrid_search_arxiv(
     date_range_end: int = MAX_DATE_RANGE,
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        organizations=organizations,
+    return build_hybrid_search_arxiv_sql(
+        table_name=table_name,
+        vector_column=ARXIV_VECTOR_COLUMN,
+        bm25_index_name=ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME,
+        bm25_fields=ARXIV_HYBRID_BM25_FIELDS,
+        bm25_field_weights=ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
+        vector_candidate_k=ARXIV_HYBRID_VECTOR_CANDIDATE_K,
+        bm25_candidate_k=ARXIV_HYBRID_BM25_CANDIDATE_K,
+        hybrid_vector_component_sql=ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
+        hybrid_bm25_component_sql=ARXIV_HYBRID_BM25_COMPONENT_SQL,
+        vector_only_sim_sql=ARXIV_VECTOR_ONLY_SIM_SQL,
+        vector_only_component_sql=ARXIV_VECTOR_ONLY_COMPONENT_SQL,
+        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
+        semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+        recency_weight=ARXIV_RECENCY_WEIGHT,
+        recency_window_days=ARXIV_RECENCY_WINDOW_DAYS,
+        vector=vector,
+        keywords=keywords,
+        categories=assert_categories(categories),
+        organizations=assert_organizations(organizations),
         date_range_start=date_range_start,
-        date_range_end=date_range_end
+        date_range_end=date_range_end,
+        min_date_range=MIN_DATE_RANGE,
+        max_date_range=MAX_DATE_RANGE,
+        final_k=final_k,
     )
-    filter_sql = f'WHERE {filter_sql}' if filter_sql else ''
-    query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
-    limit = max(int(final_k or 0), 1)
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        vector_candidates AS (
-            SELECT
-                arxiv.id,
-                (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
-                    AS vector_distance
-            FROM {table_name} AS arxiv
-            WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
-            ORDER BY arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
-            LIMIT (SELECT vector_candidate_k FROM params)
-        ),
-        bm25_candidates AS (
-            SELECT
-                arxiv.id,
-                h.score AS title_abstract_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
-        ),
-        candidate_pool AS (
-            SELECT id FROM vector_candidates
-            UNION
-            SELECT id FROM bm25_candidates
-        ),
-        filtered_docs AS (
-            SELECT arxiv.id, arxiv.publish_date
-            FROM candidate_pool AS pool
-            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
-            {filter_sql}
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(b.title_abstract_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-        ),
-        scored AS (
-            SELECT
-                docs.id,
-                docs.publish_date,
-                v.vector_distance,
-                COALESCE(b.title_abstract_bm25_score, 0.0::real)
-                    AS title_abstract_bm25_score,
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.title_abstract_bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm
-            FROM filtered_docs AS docs
-            LEFT JOIN vector_candidates AS v ON v.id = docs.id
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-            CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.id,
-            scored.vector_distance,
-            scored.title_abstract_bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
-                        ARXIV_HYBRID_BM25_COMPONENT_SQL,
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_recency_score_sql('scored.publish_date'),
-                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
-                    recency_weight=ARXIV_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            ARXIV_HYBRID_BM25_FIELDS,
-            ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
-            ARXIV_HYBRID_VECTOR_CANDIDATE_K,
-            ARXIV_HYBRID_BM25_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-            *filter_values,
-        )
-        return sql, values
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        bm25_candidates AS (
-            SELECT
-                arxiv.id,
-                h.score AS title_abstract_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
-        ),
-        filtered_docs AS (
-            SELECT
-                arxiv.id,
-                arxiv.publish_date,
-                candidates.title_abstract_bm25_score
-            FROM bm25_candidates AS candidates
-            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
-            {filter_sql}
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(title_abstract_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
-        )
-        SELECT
-            docs.id,
-            NULL::real AS vector_distance,
-            docs.title_abstract_bm25_score,
-            0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.title_abstract_bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        '0.0::double precision',
-                        'CASE\n'
-                        '                    WHEN max_scores.max_bm25_score > 0.0::real\n'
-                        '                        THEN docs.title_abstract_bm25_score\n'
-                        '                            / max_scores.max_bm25_score\n'
-                        '                    ELSE 0.0::real\n'
-                        '                END',
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_recency_score_sql('docs.publish_date'),
-                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
-                    recency_weight=ARXIV_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        CROSS JOIN pool_max AS max_scores
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            ARXIV_HYBRID_BM25_FIELDS,
-            ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
-            ARXIV_HYBRID_BM25_CANDIDATE_K,
-            limit,
-            *filter_values,
-        )
-        return sql, values
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS final_k
-        ),
-        vector_candidates AS (
-            SELECT
-                arxiv.id,
-                (arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
-                    AS vector_distance
-            FROM {table_name} AS arxiv
-            WHERE arxiv.{ARXIV_VECTOR_COLUMN} IS NOT NULL
-            ORDER BY arxiv.{ARXIV_VECTOR_COLUMN} <-> %s::vector::halfvec
-            LIMIT (SELECT vector_candidate_k FROM params)
-        ),
-        filtered_docs AS (
-            SELECT
-                arxiv.id,
-                arxiv.publish_date,
-                candidates.vector_distance
-            FROM vector_candidates AS candidates
-            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
-            {filter_sql}
-        )
-        SELECT
-            docs.id,
-            docs.vector_distance,
-            0.0::real AS title_abstract_bm25_score,
-            {ARXIV_VECTOR_ONLY_SIM_SQL} AS vector_sim,
-            0.0::real AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        ARXIV_VECTOR_ONLY_COMPONENT_SQL,
-                        '0.0::double precision',
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_recency_score_sql('docs.publish_date'),
-                    semantic_weight=ARXIV_SEMANTIC_WEIGHT,
-                    recency_weight=ARXIV_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            ARXIV_HYBRID_VECTOR_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-            *filter_values,
-        )
-        return sql, values
-    sql = f"""SELECT
-        arxiv.id,
-        NULL::real AS vector_distance,
-        0.0::real AS title_abstract_bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
-        0.0::double precision AS fusion_score
-        FROM {table_name} AS arxiv
-        {filter_sql}
-        ORDER BY arxiv.publish_date DESC NULLS LAST,
-            arxiv.citation_count DESC NULLS LAST,
-            arxiv.id DESC
-        LIMIT %s"""
-    values = (*filter_values, limit)
-    return sql, values
 
 
 def template_fetch_arxiv_paper_info(ids: list, id_type) -> tuple:
-    if id_type not in ('id', 'doi'):
-        raise ValueError(f'Unsupported arXiv identifier type: {id_type}')
-    if id_type == 'doi':
-        where_clause = 'arxiv.doi = ANY(%s::text[])'
-        values = ([str(id) for id in ids],)
-    else:
-        where_clause = 'arxiv.id = ANY(%s::citext[])'
-        values = ([str(id) for id in ids],)
-    sql = f"""SELECT arxiv.id, arxiv.submitter,
-        arxiv.authors, arxiv.title, arxiv.comments,
-        arxiv.journal_ref, arxiv.doi, arxiv.report_no,
-        arxiv.version, arxiv.license,
-        arxiv.abstract, arxiv.categories, arxiv.citation_count,
-        COALESCE(arxiv.publish_date, 0) AS publish_date,
-        COALESCE(arxiv.introduction, '') as introduction,
-        arxiv.orgs_ror, arxiv.orgs_nk
-        FROM {ARXIV_TABLE_NAME} AS arxiv
-        WHERE {where_clause}
-        """
-    return sql, values
+    return build_fetch_arxiv_paper_info_sql(
+        table_name=ARXIV_TABLE_NAME,
+        ids=ids,
+        id_type=id_type,
+    )
 
 
 async def get_organization_names_by_keys(

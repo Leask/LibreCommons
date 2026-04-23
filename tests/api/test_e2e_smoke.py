@@ -5,7 +5,6 @@ import pytest
 import requests
 
 from tests.api.conftest import log_httpie_command
-from tests.api.policy_ca_data import get_policy_ca_sample
 from tests.api.utils import (
     a2a_path,
     api_path,
@@ -28,11 +27,6 @@ PUBMED_IDENTIFIER = 'pubmed:PMC10554290'
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'
-
-
-@pytest.fixture(scope='module')
-def policy_sample() -> dict:
-    return get_policy_ca_sample()
 
 
 def _post_a2a_data(api_server, method: str, params: dict) -> dict:
@@ -135,29 +129,19 @@ async def test_mcp_query_and_markdown_smoke(api_server):
     assert isinstance(markdown, str) and markdown.strip()
 
 
-def test_a2a_policy_data_smoke(api_server, policy_sample):
+def test_a2a_rejects_data_smoke(api_server):
     api_server.reset_log_cursor()
-    document_id = f"policy:us-ca:{policy_sample['doc_id']}"
-
-    meta_response = _post_a2a_data(
-        api_server,
-        'get_document_meta',
-        {'id': document_id},
-    )
-    meta_payload = _extract_a2a_json_payload(meta_response)
-    metadata = meta_payload.get('metadata') or {}
-    assert metadata.get('id') == document_id
-
     unsupported_response = _post_a2a_data(
         api_server,
-        'query_policy_ca_documents',
+        'get_document_meta',
         {
-            'topic': 'overtime rules',
-            'max_results': 2,
+            'id': 'policy:us-ca:00000000-0000-0000-0000-000000000000',
         },
     )
     unsupported_payload = _extract_a2a_json_payload(unsupported_response)
     assert (
         unsupported_payload.get('error')
-        == 'Unknown method: query_policy_ca_documents'
+        == 'A2A structured data inputs are no longer supported. '
+        'Use A2A text for agent conversations, or use REST/MCP for '
+        'deterministic document and query operations.'
     )

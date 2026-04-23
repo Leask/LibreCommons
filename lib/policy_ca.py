@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from lib.db import SUB_QUERY_COUNT, execute_query, normalize_keywords
+from lib.db import SUB_QUERY_COUNT, execute_query
 from lib.embedding import text_encode
 from lib.llm import refine_query
 from lib.reranker import (
@@ -28,6 +28,13 @@ from lib.retrieval import (
 )
 from lib.db import index_name, table_name
 from lib.sql import (
+    build_fetch_policy_ca_chunks_sql,
+    build_fetch_policy_ca_document_sql,
+    build_hybrid_search_policy_ca_sql,
+    build_policy_ca_knowledge_cutoff_sql,
+    build_policy_document_prior_penalty_sql,
+    build_policy_publish_date_as_date_sql,
+    build_resolve_policy_ca_doc_id_sql,
     hybrid_bm25_component_sql,
     hybrid_vector_component_sql,
     query_hybrid_chunks_in_document,
@@ -107,16 +114,7 @@ POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY = 0.18
 
 
 def _publish_date_as_date_sql(alias: str = 'd') -> str:
-    column = f'{alias}.publish_date'
-    year = f'(({column}) / 10000)::integer'
-    # Escape modulo operators because psycopg still parses `%` in SQL strings
-    # that also contain `%s` placeholders.
-    month = f'((({column}) / 100) %% 100)::integer'
-    day = f'(({column}) %% 100)::integer'
-    return (
-        f'CASE WHEN {column} IS NULL THEN NULL '
-        f'ELSE make_date({year}, {month}, {day}) END'
-    )
+    return build_policy_publish_date_as_date_sql(alias)
 
 
 def _to_iso(value: Any) -> Optional[str]:
@@ -138,74 +136,29 @@ def _format_snippet(text: Optional[str], snippet_chars: int) -> str:
 
 
 def _policy_ca_document_prior_penalty_sql(alias: str = 'docs') -> str:
-    # Keep the core hybrid score focused on semantic/lexical relevance and use
-    # only small additive priors for known secondary or shell-like document
-    # titles seen in live ranking reviews.
-    #
-    # `Analysis for ...` rows are committee analyses rather than canonical bill
-    # text. `PDF`, `DOCX`, `Print (PDF)`, `Read the Print Version`, and
-    # `Full Report (PDF)` are shell/attachment titles that can outrank more
-    # canonical records despite carrying less user-facing semantics.
-    # Short language-label titles such as `English` or `Chinese` are usually
-    # language selector / voter-guide shell pages rather than the substantive
-    # document a user wants from a document-level search.
-    # `Regulations [/%` in `ca_cppa_ccpa_bundle` is a malformed shell title.
-    # `, pdf` rows in `ca_oag_public_resources` and `(...PDF)` rows in `ca_lao`
-    # remain useful report-style materials, so only apply light penalties
-    # there instead of broadly suppressing report titles.
-    return f"""CASE
-        WHEN {alias}.source_slug = 'ca_leginfo_pubinfo'
-            AND {alias}.doc_title LIKE 'Analysis for %%'
-            THEN {POLICY_CA_ANALYSIS_PRIOR_PENALTY:.2f}::double precision
-        WHEN {alias}.doc_title = 'PDF'
-            THEN {POLICY_CA_PDF_TITLE_PRIOR_PENALTY:.2f}::double precision
-        WHEN {alias}.doc_title = 'Print (PDF)'
-            THEN {POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.doc_title = 'DOCX'
-            THEN {POLICY_CA_DOCX_TITLE_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.doc_title IN (
-            'English',
-            'Spanish',
-            'Chinese',
-            '中文',
-            'Español',
-            '한국어',
-            'Tagalog',
-            'Tiếng Việt',
-            'Audio VIG',
-            '收聽錄音版'
-        )
-            THEN {POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.source_slug = 'ca_lao'
-            AND {alias}.doc_title = 'Read the Print Version'
-            THEN {POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.source_slug = 'ca_lao'
-            AND {alias}.doc_title LIKE '%%(PDF)'
-            THEN {POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.source_slug = 'ca_state_auditor_reports'
-            AND {alias}.doc_title = 'Full Report (PDF)'
-            THEN {POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.source_slug = 'ca_cppa_ccpa_bundle'
-            AND {alias}.doc_title LIKE 'Regulations [/%%'
-            THEN {POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY:.2f}
-                ::double precision
-        WHEN {alias}.source_slug = 'ca_oag_public_resources'
-            AND {alias}.doc_title ~ ', pdf$'
-            THEN {POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY:.2f}
-                ::double precision
-        ELSE 0.0::double precision
-    END"""
-
-
-def _build_hybrid_query_text(keywords: list[str]) -> str:
-    return ' '.join(normalize_keywords(keywords))
-
+    return build_policy_document_prior_penalty_sql(
+        alias=alias,
+        analysis_prior_penalty=POLICY_CA_ANALYSIS_PRIOR_PENALTY,
+        pdf_title_prior_penalty=POLICY_CA_PDF_TITLE_PRIOR_PENALTY,
+        print_pdf_title_prior_penalty=(
+            POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY
+        ),
+        docx_title_prior_penalty=POLICY_CA_DOCX_TITLE_PRIOR_PENALTY,
+        language_shell_prior_penalty=POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY,
+        lao_print_version_prior_penalty=(
+            POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY
+        ),
+        lao_paren_pdf_prior_penalty=POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY,
+        auditor_full_report_prior_penalty=(
+            POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY
+        ),
+        regulation_shell_prior_penalty=(
+            POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY
+        ),
+        oag_comma_pdf_prior_penalty=(
+            POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY
+        ),
+    )
 
 def template_hybrid_search_policy_ca(
     table_name: str,
@@ -213,535 +166,30 @@ def template_hybrid_search_policy_ca(
     keywords: list[str],
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple[str, tuple[Any, ...]]:
-    # Keep the doc-level retrieval shape aligned with arXiv/PubMed:
-    # chunk-level vector recall, doc-level lexical scoring, then one
-    # unified fusion pass.
-    #
-    # Keep semantic scoring aligned with the other datasets and layer any
-    # policy-specific document priors separately. That keeps the hybrid
-    # formula stable while still letting us demote known shell/secondary
-    # titles discovered during live ranking review.
     del table_name
-    query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
-    limit = max(int(final_k or 0), 1)
-
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS vector_chunk_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
+    return build_hybrid_search_policy_ca_sql(
+        doc_table=POLICY_CA_DOC_TABLE,
+        chunk_table=POLICY_CA_CHUNK_TABLE,
+        jurisdiction_table=POLICY_CA_JURISDICTION_TABLE,
+        issuing_body_table=POLICY_CA_ISSUING_BODY_TABLE,
+        source_table=POLICY_CA_SOURCE_TABLE,
+        doc_bm25_index=POLICY_CA_DOC_BM25_INDEX,
+        bm25_fields=POLICY_CA_HYBRID_BM25_FIELDS,
+        bm25_field_weights=POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS,
+        vector_chunk_candidate_k=POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
+        bm25_candidate_k=POLICY_CA_HYBRID_BM25_CANDIDATE_K,
+        hybrid_vector_component_sql=POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL,
+        hybrid_bm25_component_sql=POLICY_CA_HYBRID_BM25_COMPONENT_SQL,
+        vector_only_sim_sql=POLICY_CA_VECTOR_ONLY_SIM_SQL,
+        vector_only_component_sql=POLICY_CA_VECTOR_ONLY_COMPONENT_SQL,
+        published_at_sql=_publish_date_as_date_sql('d'),
+        document_prior_penalty_sql=_policy_ca_document_prior_penalty_sql(
+            'docs'
         ),
-        vector_chunk_candidates AS (
-            SELECT
-                c.id AS chunk_id,
-                c.policy_ca_doc_id AS doc_id,
-                c.source_slug,
-                c.content,
-                COALESCE(c.content_chars, length(c.content)) AS content_chars,
-                c.ordinal,
-                (c.vector <-> %s::vector::halfvec)::real AS vector_distance
-            FROM {POLICY_CA_CHUNK_TABLE} AS c
-            ORDER BY c.vector <-> %s::vector::halfvec ASC
-            LIMIT (SELECT vector_chunk_candidate_k FROM params)
-        ),
-        vector_chunk_ranked AS (
-            SELECT
-                v.*,
-                ROW_NUMBER() OVER (
-                    PARTITION BY v.doc_id
-                    ORDER BY v.vector_distance ASC, v.chunk_id
-                ) AS rn
-            FROM vector_chunk_candidates AS v
-        ),
-        vector_doc_scores AS (
-            SELECT
-                doc_id,
-                MIN(vector_distance) AS vector_distance,
-                COUNT(*)::int AS matched_chunks
-            FROM vector_chunk_candidates
-            GROUP BY doc_id
-        ),
-        vector_doc_best_chunk AS (
-            SELECT
-                doc_id,
-                chunk_id,
-                source_slug,
-                content,
-                content_chars
-            FROM vector_chunk_ranked
-            WHERE rn = 1
-        ),
-        vector_doc_candidates AS (
-            SELECT
-                s.doc_id,
-                s.vector_distance,
-                s.matched_chunks,
-                b.chunk_id AS top_chunk_id,
-                b.source_slug AS source_slug,
-                b.content AS top_chunk_content,
-                b.content_chars AS top_chunk_chars
-            FROM vector_doc_scores AS s
-            JOIN vector_doc_best_chunk AS b
-              ON b.doc_id = s.doc_id
-        ),
-        bm25_candidates AS (
-            SELECT
-                d.id AS doc_id,
-                h.score AS title_description_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{POLICY_CA_DOC_BM25_INDEX}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.ctid = h.ctid
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-                ON src.id = d.origin_source_id
-        ),
-        candidate_pool AS (
-            SELECT doc_id FROM vector_doc_candidates
-            UNION
-            SELECT doc_id FROM bm25_candidates
-        ),
-        filtered_docs AS (
-            SELECT
-                d.id AS doc_id,
-                d.title AS doc_title,
-                d.description,
-                d.instrument::text AS instrument,
-                d.binding::text AS bindingness,
-                d.binding_scope::text AS binding_scope,
-                d.canonical_citation,
-                d.canonical_key,
-                j.code AS jurisdiction_code,
-                j.name AS jurisdiction_name,
-                ib.id AS issuing_body_id,
-                ib.name AS issuing_body,
-                d.status::text AS doc_status,
-                d.kind::text AS version_kind,
-                d.authored_at,
-                d.publish_date,
-                {_publish_date_as_date_sql('d')} AS published_at,
-                d.effective_from,
-                d.effective_to,
-                d.as_of_date,
-                src.slug AS source_slug,
-                src.homepage_url AS source_homepage
-            FROM candidate_pool AS pool
-            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = pool.doc_id
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-                ON src.id = d.origin_source_id
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(b.title_description_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.doc_id = docs.doc_id
-        ),
-        scored AS (
-            SELECT
-                docs.*,
-                v.top_chunk_id,
-                v.top_chunk_content,
-                v.top_chunk_chars,
-                v.matched_chunks,
-                v.vector_distance,
-                COALESCE(b.title_description_bm25_score, 0.0::real)
-                    AS title_description_bm25_score,
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.title_description_bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm,
-                {_policy_ca_document_prior_penalty_sql('docs')}
-                    AS document_prior_penalty
-            FROM filtered_docs AS docs
-            LEFT JOIN vector_doc_candidates AS v
-                ON v.doc_id = docs.doc_id
-            LEFT JOIN bm25_candidates AS b
-                ON b.doc_id = docs.doc_id
-            CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.doc_id::text AS doc_id,
-            scored.doc_title,
-            scored.description,
-            scored.source_slug,
-            scored.instrument,
-            scored.bindingness,
-            scored.binding_scope,
-            scored.canonical_citation,
-            scored.canonical_key,
-            scored.jurisdiction_code,
-            scored.jurisdiction_name,
-            scored.issuing_body_id::text AS issuing_body_id,
-            scored.issuing_body,
-            scored.doc_status,
-            scored.version_kind,
-            scored.authored_at,
-            scored.publish_date,
-            scored.published_at,
-            scored.effective_from,
-            scored.effective_to,
-            scored.as_of_date,
-            scored.source_homepage,
-            scored.top_chunk_id::text AS top_chunk_id,
-            scored.top_chunk_content,
-            scored.top_chunk_chars,
-            scored.matched_chunks,
-            scored.vector_distance,
-            scored.title_description_bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            scored.document_prior_penalty,
-            (
-                {POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL}
-                + {POLICY_CA_HYBRID_BM25_COMPONENT_SQL}
-                - scored.document_prior_penalty
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.doc_id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            POLICY_CA_HYBRID_BM25_FIELDS,
-            POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS,
-            POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
-            POLICY_CA_HYBRID_BM25_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-        )
-        return sql, values
-
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        bm25_candidates AS (
-            SELECT
-                d.id AS doc_id,
-                h.score AS title_description_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{POLICY_CA_DOC_BM25_INDEX}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.ctid = h.ctid
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-                ON src.id = d.origin_source_id
-        ),
-        filtered_docs AS (
-            SELECT
-                d.id AS doc_id,
-                d.title AS doc_title,
-                d.description,
-                src.slug AS source_slug,
-                d.instrument::text AS instrument,
-                d.binding::text AS bindingness,
-                d.binding_scope::text AS binding_scope,
-                d.canonical_citation,
-                d.canonical_key,
-                j.code AS jurisdiction_code,
-                j.name AS jurisdiction_name,
-                ib.id AS issuing_body_id,
-                ib.name AS issuing_body,
-                d.status::text AS doc_status,
-                d.kind::text AS version_kind,
-                d.authored_at,
-                d.publish_date,
-                {_publish_date_as_date_sql('d')} AS published_at,
-                d.effective_from,
-                d.effective_to,
-                d.as_of_date,
-                src.homepage_url AS source_homepage,
-                candidates.title_description_bm25_score
-            FROM bm25_candidates AS candidates
-            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = candidates.doc_id
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-                ON src.id = d.origin_source_id
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(title_description_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
-        )
-        SELECT
-            docs.doc_id::text AS doc_id,
-            docs.doc_title,
-            docs.description,
-            docs.source_slug,
-            docs.instrument,
-            docs.bindingness,
-            docs.binding_scope,
-            docs.canonical_citation,
-            docs.canonical_key,
-            docs.jurisdiction_code,
-            docs.jurisdiction_name,
-            docs.issuing_body_id::text AS issuing_body_id,
-            docs.issuing_body,
-            docs.doc_status,
-            docs.version_kind,
-            docs.authored_at,
-            docs.publish_date,
-            docs.published_at,
-            docs.effective_from,
-            docs.effective_to,
-            docs.as_of_date,
-            docs.source_homepage,
-            NULL::text AS top_chunk_id,
-            NULL::text AS top_chunk_content,
-            NULL::integer AS top_chunk_chars,
-            NULL::int4 AS matched_chunks,
-            NULL::real AS vector_distance,
-            docs.title_description_bm25_score,
-            0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.title_description_bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
-            {POLICY_CA_HYBRID_BM25_COMPONENT_SQL} AS fusion_score
-        FROM filtered_docs AS docs
-        CROSS JOIN pool_max AS max_scores
-        ORDER BY fusion_score DESC, docs.doc_id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            POLICY_CA_HYBRID_BM25_FIELDS,
-            POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS,
-            POLICY_CA_HYBRID_BM25_CANDIDATE_K,
-            limit,
-        )
-        return sql, values
-
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_chunk_candidate_k,
-                %s::int4 AS final_k
-        ),
-        vector_chunk_candidates AS (
-            SELECT
-                c.id AS chunk_id,
-                c.policy_ca_doc_id AS doc_id,
-                c.source_slug,
-                c.content,
-                COALESCE(c.content_chars, length(c.content)) AS content_chars,
-                c.ordinal,
-                (c.vector <-> %s::vector::halfvec)::real AS vector_distance
-            FROM {POLICY_CA_CHUNK_TABLE} AS c
-            ORDER BY c.vector <-> %s::vector::halfvec ASC
-            LIMIT (SELECT vector_chunk_candidate_k FROM params)
-        ),
-        vector_chunk_ranked AS (
-            SELECT
-                v.*,
-                ROW_NUMBER() OVER (
-                    PARTITION BY v.doc_id
-                    ORDER BY v.vector_distance ASC, v.chunk_id
-                ) AS rn
-            FROM vector_chunk_candidates AS v
-        ),
-        vector_doc_scores AS (
-            SELECT
-                doc_id,
-                MIN(vector_distance) AS vector_distance,
-                COUNT(*)::int AS matched_chunks
-            FROM vector_chunk_candidates
-            GROUP BY doc_id
-        ),
-        vector_doc_best_chunk AS (
-            SELECT
-                doc_id,
-                chunk_id,
-                source_slug,
-                content,
-                content_chars
-            FROM vector_chunk_ranked
-            WHERE rn = 1
-        ),
-        filtered_docs AS (
-            SELECT
-                d.id AS doc_id,
-                d.title AS doc_title,
-                d.description,
-                b.source_slug,
-                d.instrument::text AS instrument,
-                d.binding::text AS bindingness,
-                d.binding_scope::text AS binding_scope,
-                d.canonical_citation,
-                d.canonical_key,
-                j.code AS jurisdiction_code,
-                j.name AS jurisdiction_name,
-                ib.id AS issuing_body_id,
-                ib.name AS issuing_body,
-                d.status::text AS doc_status,
-                d.kind::text AS version_kind,
-                d.authored_at,
-                d.publish_date,
-                {_publish_date_as_date_sql('d')} AS published_at,
-                d.effective_from,
-                d.effective_to,
-                d.as_of_date,
-                src.homepage_url AS source_homepage,
-                b.chunk_id AS top_chunk_id,
-                b.content AS top_chunk_content,
-                b.content_chars AS top_chunk_chars,
-                s.matched_chunks,
-                s.vector_distance
-            FROM vector_doc_scores AS s
-            JOIN vector_doc_best_chunk AS b ON b.doc_id = s.doc_id
-            JOIN {POLICY_CA_DOC_TABLE} AS d ON d.id = s.doc_id
-            LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-                ON src.id = d.origin_source_id
-        )
-        SELECT
-            docs.doc_id::text AS doc_id,
-            docs.doc_title,
-            docs.description,
-            docs.source_slug,
-            docs.instrument,
-            docs.bindingness,
-            docs.binding_scope,
-            docs.canonical_citation,
-            docs.canonical_key,
-            docs.jurisdiction_code,
-            docs.jurisdiction_name,
-            docs.issuing_body_id::text AS issuing_body_id,
-            docs.issuing_body,
-            docs.doc_status,
-            docs.version_kind,
-            docs.authored_at,
-            docs.publish_date,
-            docs.published_at,
-            docs.effective_from,
-            docs.effective_to,
-            docs.as_of_date,
-            docs.source_homepage,
-            docs.top_chunk_id::text AS top_chunk_id,
-            docs.top_chunk_content,
-            docs.top_chunk_chars,
-            docs.matched_chunks,
-            docs.vector_distance,
-            0.0::real AS title_description_bm25_score,
-            {POLICY_CA_VECTOR_ONLY_SIM_SQL} AS vector_sim,
-            0.0::real AS bm25_norm,
-            {POLICY_CA_VECTOR_ONLY_COMPONENT_SQL} AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.doc_id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-        )
-        return sql, values
-
-    sql = f"""SELECT
-        d.id::text AS doc_id,
-        d.title AS doc_title,
-        d.description,
-        src.slug AS source_slug,
-        d.instrument::text AS instrument,
-        d.binding::text AS bindingness,
-        d.binding_scope::text AS binding_scope,
-        d.canonical_citation,
-        d.canonical_key,
-        j.code AS jurisdiction_code,
-        j.name AS jurisdiction_name,
-        ib.id::text AS issuing_body_id,
-        ib.name AS issuing_body,
-        d.status::text AS doc_status,
-        d.kind::text AS version_kind,
-        d.authored_at,
-        d.publish_date,
-        {_publish_date_as_date_sql('d')} AS published_at,
-        d.effective_from,
-        d.effective_to,
-        d.as_of_date,
-        src.homepage_url AS source_homepage,
-        NULL::text AS top_chunk_id,
-        NULL::text AS top_chunk_content,
-        NULL::integer AS top_chunk_chars,
-        NULL::int4 AS matched_chunks,
-        NULL::real AS vector_distance,
-        0.0::real AS title_description_bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
-        0.0::double precision AS fusion_score
-    FROM {POLICY_CA_DOC_TABLE} AS d
-    LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j
-        ON j.id = d.jurisdiction_id
-    LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib
-        ON ib.id = d.issuing_body_id
-    LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src
-        ON src.id = d.origin_source_id
-    WHERE {doc_filter_sql}
-    ORDER BY coalesce(
-        d.as_of_date,
-        d.effective_from,
-        {_publish_date_as_date_sql('d')},
-        d.authored_at
-    ) DESC NULLS LAST, d.id DESC
-    LIMIT %s"""
-    values = (*doc_filter_values, limit)
-    return sql, values
+        vector=vector,
+        keywords=keywords,
+        final_k=final_k,
+    )
 
 
 def _build_url_source(meta: dict[str, Any]) -> str:
@@ -852,23 +300,21 @@ async def _resolve_policy_ca_doc_id(identifier: str) -> Optional[str]:
         raise ValueError(f'Unsupported identifier source: {source}')
 
     if id_type == 'doc_id':
-        sql = f"""
-            SELECT id::text AS doc_id
-            FROM {POLICY_CA_DOC_TABLE}
-            WHERE id = %s::uuid
-            LIMIT 1
-        """
+        sql = build_resolve_policy_ca_doc_id_sql(
+            doc_table=POLICY_CA_DOC_TABLE,
+            chunk_table=POLICY_CA_CHUNK_TABLE,
+            by_doc_id=True,
+        )
         rows = await execute_query(sql, (str(id_value),), access_mode='read')
         if not rows:
             return None
         return rows[0].get('doc_id')
 
-    sql = f"""
-        SELECT policy_ca_doc_id::text AS doc_id
-        FROM {POLICY_CA_CHUNK_TABLE}
-        WHERE id = %s::uuid
-        LIMIT 1
-    """
+    sql = build_resolve_policy_ca_doc_id_sql(
+        doc_table=POLICY_CA_DOC_TABLE,
+        chunk_table=POLICY_CA_CHUNK_TABLE,
+        by_doc_id=False,
+    )
     rows = await execute_query(sql, (str(id_value),), access_mode='read')
     if not rows:
         return None
@@ -880,52 +326,15 @@ async def _fetch_policy_ca_document(
     *,
     include_text_content: bool = False,
 ) -> Optional[dict[str, Any]]:
-    text_content_select = (
-        'd.text_content' if include_text_content else 'NULL::text AS text_content'
+    sql = build_fetch_policy_ca_document_sql(
+        doc_table=POLICY_CA_DOC_TABLE,
+        jurisdiction_table=POLICY_CA_JURISDICTION_TABLE,
+        issuing_body_table=POLICY_CA_ISSUING_BODY_TABLE,
+        chunk_table=POLICY_CA_CHUNK_TABLE,
+        source_table=POLICY_CA_SOURCE_TABLE,
+        published_at_sql=_publish_date_as_date_sql('d'),
+        include_text_content=include_text_content,
     )
-    sql = f"""
-        SELECT d.id::text AS doc_id,
-               d.title AS doc_title,
-               d.instrument::text AS instrument,
-               d.binding::text AS bindingness,
-               d.binding_scope::text AS binding_scope,
-               d.canonical_citation,
-               d.canonical_key,
-               j.code AS jurisdiction_code,
-               j.name AS jurisdiction_name,
-               ib.id::text AS issuing_body_id,
-               ib.name AS issuing_body,
-               d.status::text AS doc_status,
-               d.kind::text AS version_kind,
-               d.authored_at,
-               d.publish_date,
-               {_publish_date_as_date_sql('d')} AS published_at,
-               d.effective_from,
-               d.effective_to,
-               d.as_of_date,
-               fc.chunk_id,
-               fc.source_slug,
-               fc.content AS chunk_content,
-               fc.content_chars,
-               src.homepage_url AS source_homepage,
-               {text_content_select}
-        FROM {POLICY_CA_DOC_TABLE} AS d
-        LEFT JOIN {POLICY_CA_JURISDICTION_TABLE} AS j ON j.id = d.jurisdiction_id
-        LEFT JOIN {POLICY_CA_ISSUING_BODY_TABLE} AS ib ON ib.id = d.issuing_body_id
-        LEFT JOIN LATERAL (
-            SELECT c.id::text AS chunk_id,
-                   c.source_slug,
-                   c.content,
-                   COALESCE(c.content_chars, length(c.content)) AS content_chars
-            FROM {POLICY_CA_CHUNK_TABLE} AS c
-            WHERE c.policy_ca_doc_id = d.id
-            ORDER BY c.ordinal
-            LIMIT 1
-        ) AS fc ON TRUE
-        LEFT JOIN {POLICY_CA_SOURCE_TABLE} AS src ON src.slug = fc.source_slug
-        WHERE d.id = %s::uuid
-        LIMIT 1
-    """
     rows = await execute_query(sql, (doc_id,), access_mode='read')
     return rows[0] if rows else None
 
@@ -935,21 +344,12 @@ async def _fetch_policy_ca_chunks(
     *,
     limit: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    sql = f"""
-        SELECT c.id::text AS chunk_id,
-               c.ordinal,
-               c.char_start,
-               c.char_end,
-               c.content,
-               c.source_slug,
-               COALESCE(c.content_chars, length(c.content)) AS content_chars
-        FROM {POLICY_CA_CHUNK_TABLE} AS c
-        WHERE c.policy_ca_doc_id = %s::uuid
-        ORDER BY c.ordinal
-    """
+    sql = build_fetch_policy_ca_chunks_sql(
+        chunk_table=POLICY_CA_CHUNK_TABLE,
+        limit=limit,
+    )
     values: list[Any] = [doc_id]
     if limit and limit > 0:
-        sql += ' LIMIT %s'
         values.append(limit)
     return await execute_query(sql, tuple(values), access_mode='read')
 
@@ -1039,17 +439,10 @@ async def get_policy_ca_markdown_content(
 
 
 async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
-    sql = f"""
-        SELECT MAX(
-            coalesce(
-                as_of_date,
-                effective_from,
-                {_publish_date_as_date_sql(POLICY_CA_DOC_TABLE)},
-                authored_at
-            )
-        ) AS cutoff
-        FROM {POLICY_CA_DOC_TABLE}
-    """
+    sql = build_policy_ca_knowledge_cutoff_sql(
+        doc_table=POLICY_CA_DOC_TABLE,
+        published_at_sql=_publish_date_as_date_sql(POLICY_CA_DOC_TABLE),
+    )
     rows = await execute_query(sql, (), access_mode='read')
     if not rows:
         return None

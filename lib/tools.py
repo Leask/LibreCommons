@@ -17,7 +17,13 @@ from lib.retrieval import (
     parse_identifier,
 )
 from lib.db import index_name, table_name
-from lib.sql import query_hybrid_chunks_in_document
+from lib.sql import (
+    build_delete_stale_document_chunks_sql,
+    build_get_chunk_readiness_stats_sql,
+    build_sys_chunks_storage_statements,
+    build_upsert_document_chunk_sql,
+    query_hybrid_chunks_in_document,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -274,46 +280,9 @@ async def ensure_document_chunk_storage() -> None:
         if _chunk_storage_ready:
             return
 
-        sql_statements = [
-            f"""
-            CREATE TABLE IF NOT EXISTS {DOCUMENT_CHUNKS_TABLE} (
-                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                document_id TEXT NOT NULL,
-                chunk_id INTEGER NOT NULL,
-                content TEXT NOT NULL,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-            """,
-            f"""
-            ALTER TABLE {DOCUMENT_CHUNKS_TABLE}
-            ADD COLUMN IF NOT EXISTS vector halfvec(256)
-            """,
-            f"""
-            DELETE FROM {DOCUMENT_CHUNKS_TABLE}
-            WHERE vector IS NULL
-            """,
-            f"""
-            ALTER TABLE {DOCUMENT_CHUNKS_TABLE}
-            ALTER COLUMN vector SET NOT NULL
-            """,
-            f"""
-            CREATE UNIQUE INDEX IF NOT EXISTS
-                sys_chunks__document_id_chunk_id__uidx
-            ON {DOCUMENT_CHUNKS_TABLE} (document_id, chunk_id)
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS sys_chunks__document_id__idx
-            ON {DOCUMENT_CHUNKS_TABLE} (document_id)
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
-            ON {DOCUMENT_CHUNKS_TABLE} (chunk_id)
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS sys_chunks__updated_at__idx
-            ON {DOCUMENT_CHUNKS_TABLE} (updated_at)
-            """,
-        ]
+        sql_statements = build_sys_chunks_storage_statements(
+            table_name=DOCUMENT_CHUNKS_TABLE,
+        )
 
         for sql in sql_statements:
             await execute_query(sql, access_mode='primary')
@@ -323,11 +292,9 @@ async def ensure_document_chunk_storage() -> None:
 
 async def _get_chunk_readiness_stats(document_id: str) -> dict:
     rows = await execute_query(
-        f"""
-        SELECT COUNT(*)::int AS total_count
-        FROM {DOCUMENT_CHUNKS_TABLE}
-        WHERE document_id = %s
-        """,
+        build_get_chunk_readiness_stats_sql(
+            table_name=DOCUMENT_CHUNKS_TABLE,
+        ),
         (document_id,),
         access_mode='read',
     )
@@ -342,20 +309,9 @@ async def _upsert_document_chunk(
     *,
     dry_run: bool = False,
 ) -> None:
-    sql = f"""
-        INSERT INTO {DOCUMENT_CHUNKS_TABLE} (
-            document_id,
-            chunk_id,
-            content,
-            vector
-        )
-        VALUES (%s, %s, %s, %s)
-        ON CONFLICT (document_id, chunk_id)
-        DO UPDATE SET
-            content = EXCLUDED.content,
-            vector = EXCLUDED.vector,
-            updated_at = NOW()
-    """
+    sql = build_upsert_document_chunk_sql(
+        table_name=DOCUMENT_CHUNKS_TABLE,
+    )
     values = (document_id, chunk_id, content, vector)
 
     if dry_run:
@@ -431,11 +387,9 @@ async def _prepare_document_chunks(
         raise
 
     await execute_query(
-        f"""
-        DELETE FROM {DOCUMENT_CHUNKS_TABLE}
-        WHERE document_id = %s
-          AND chunk_id >= %s
-        """,
+        build_delete_stale_document_chunks_sql(
+            table_name=DOCUMENT_CHUNKS_TABLE,
+        ),
         (document_id, len(chunks)),
         access_mode='primary',
     )

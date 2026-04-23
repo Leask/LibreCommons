@@ -13,6 +13,14 @@ import bcrypt
 
 from lib.db import execute_query
 from lib.db import table_name
+from lib.sql import (
+    build_api_key_storage_statements,
+    build_get_active_api_key_sql,
+    build_insert_api_key_sql,
+    build_list_api_keys_sql,
+    build_revoke_api_key_sql,
+    build_touch_api_key_last_used_sql,
+)
 
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32
@@ -60,11 +68,7 @@ async def _insert_api_key(
     key_hash: str,
 ) -> ApiKeyRecord:
     rows = await execute_query(
-        f"""
-        INSERT INTO {API_KEYS_TABLE} (user_sub, key_prefix, key_hash)
-        VALUES (%s, %s, %s)
-        RETURNING id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        """,
+        build_insert_api_key_sql(table_name=API_KEYS_TABLE),
         (user_sub, key_prefix, key_hash),
     )
     if not rows:
@@ -74,12 +78,7 @@ async def _insert_api_key(
 
 async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
     rows = await execute_query(
-        f"""
-        SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        FROM {API_KEYS_TABLE}
-        WHERE user_sub = %s
-        ORDER BY created_at DESC
-        """,
+        build_list_api_keys_sql(table_name=API_KEYS_TABLE),
         (user_sub,),
     )
     return [ApiKeyRecord(**row) for row in rows]
@@ -87,12 +86,7 @@ async def _list_api_keys(user_sub: str) -> Iterable[ApiKeyRecord]:
 
 async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
     rows = await execute_query(
-        f"""
-        UPDATE {API_KEYS_TABLE}
-        SET revoked_at = now()
-        WHERE id = %s AND user_sub = %s AND revoked_at IS NULL
-        RETURNING id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        """,
+        build_revoke_api_key_sql(table_name=API_KEYS_TABLE),
         (key_id, user_sub),
     )
     if not rows:
@@ -102,12 +96,7 @@ async def _revoke_api_key(user_sub: str, key_id: str) -> Optional[ApiKeyRecord]:
 
 async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
     rows = await execute_query(
-        f"""
-        SELECT id::text, user_sub, key_prefix, key_hash, created_at, last_used_at, revoked_at
-        FROM {API_KEYS_TABLE}
-        WHERE key_prefix = %s AND revoked_at IS NULL
-        LIMIT 1
-        """,
+        build_get_active_api_key_sql(table_name=API_KEYS_TABLE),
         (prefix,),
     )
     if not rows:
@@ -117,11 +106,7 @@ async def _get_active_api_key(prefix: str) -> Optional[ApiKeyRecord]:
 
 async def _touch_last_used(key_id: str) -> None:
     await execute_query(
-        f"""
-        UPDATE {API_KEYS_TABLE}
-        SET last_used_at = now()
-        WHERE id = %s
-        """,
+        build_touch_api_key_last_used_sql(table_name=API_KEYS_TABLE),
         (key_id,),
     )
 
@@ -135,37 +120,9 @@ async def ensure_api_key_storage() -> None:
         if _api_key_storage_ready:
             return
 
-        statements = [
-            'CREATE EXTENSION IF NOT EXISTS pgcrypto',
-            'CREATE SCHEMA IF NOT EXISTS commons',
-            f"""
-            CREATE TABLE IF NOT EXISTS {API_KEYS_TABLE} (
-                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                user_sub text NOT NULL,
-                key_prefix varchar(32) NOT NULL,
-                key_hash text NOT NULL,
-                created_at timestamptz NOT NULL DEFAULT now(),
-                last_used_at timestamptz,
-                revoked_at timestamptz,
-                CONSTRAINT user_keys_key_prefix_key UNIQUE (key_prefix),
-                CONSTRAINT user_keys_revoked_after_created
-                    CHECK (revoked_at IS NULL OR revoked_at >= created_at)
-            )
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS user_keys__user_sub__idx
-            ON {API_KEYS_TABLE} (user_sub)
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS user_keys__active__idx
-            ON {API_KEYS_TABLE} (user_sub)
-            WHERE revoked_at IS NULL
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS user_keys__key_prefix__idx
-            ON {API_KEYS_TABLE} (key_prefix)
-            """,
-        ]
+        statements = build_api_key_storage_statements(
+            table_name=API_KEYS_TABLE,
+        )
         for statement in statements:
             await execute_query(statement, access_mode='primary')
 

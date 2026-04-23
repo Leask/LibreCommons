@@ -6,6 +6,7 @@ FastAPI process with three mounted surfaces:
 - REST under `/api`
 - MCP under `/mcp`
 - A2A under `/a2a`
+  - text/task oriented only
 
 The service queries the live corpus tables in `commons` directly. It does not
 proxy retrieval through a separate search microservice.
@@ -36,8 +37,14 @@ Unified public identifiers:
   - PubMed retrieval and markdown support
 - `lib/policy_ca.py`
   - policy retrieval and metadata/markdown support
-- `lib/ai.py`
-  - OpenAI Responses API agent loop, tool execution, embeddings, rerank hooks
+- `lib/llm.py`
+  - OpenAI Responses API agent loop, tool execution, and provider calls
+- `lib/prompts.py`
+  - shared system/refine prompt builders
+- `lib/embedding.py`
+  - embeddings and OCR helpers
+- `lib/reranker.py`
+  - rerank provider integration
 
 ## Configuration
 
@@ -51,6 +58,7 @@ Minimum practical configuration:
 - PostgreSQL connection
 - TEI endpoint
 - Azure OpenAI / OpenAI-compatible deployment
+- A fast Azure OpenAI deployment for refine calls
 - S3-compatible storage for markdown cache
 - Google Discovery Engine credentials for the reranker
 
@@ -60,6 +68,11 @@ Optional:
 
 The API validates reranker credentials during startup and exits immediately if
 they are missing or invalid.
+
+Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
+`AZURE_OPENAI_DEPLOYMENT_FAST` for lower-cost refine work such as REST and MCP
+query expansion. A practical default for the fast deployment is
+`gpt-5.4-mini`.
 
 ## Running
 
@@ -71,12 +84,12 @@ python3 -m api
 
 Default local endpoints:
 
-- root: `http://localhost:8080/`
-- Swagger UI: `http://localhost:8080/docs`
-- ReDoc: `http://localhost:8080/redoc`
-- REST base: `http://localhost:8080/api`
-- MCP: `http://localhost:8080/mcp`
-- A2A: `http://localhost:8080/a2a/`
+- root: `http://localhost:8081/`
+- Swagger UI: `http://localhost:8081/docs`
+- ReDoc: `http://localhost:8081/redoc`
+- REST base: `http://localhost:8081/api`
+- MCP: `http://localhost:8081/mcp`
+- A2A: `http://localhost:8081/a2a/`
 
 ## Database ownership
 
@@ -110,7 +123,9 @@ For the full schema summary, see
 
 ## Behavior notes
 
-- REST, MCP, and A2A share the same source modules and should stay aligned.
+- REST and MCP share the same deterministic query/document contract.
+- A2A shares the same source modules and tools, but is the conversational
+  agent surface rather than a structured RPC surface.
 - arXiv and PubMed document analysis may trigger on-the-fly markdown and chunk
   preparation.
 - policy documents use precomputed chunks and do not expose chunk IDs as a

@@ -1389,7 +1389,7 @@ def run_uvicorn_server(port: int) -> None:
 
 mcp_http_app = build_mcp_http_app()
 a2a_http_app = build_iic_a2a_app(
-    _default_a2a_card_url(int(os.getenv('API_SERVER_PORT', '8080')))
+    _default_a2a_card_url(int(os.getenv('API_SERVER_PORT', '8081')))
 )
 mount_protocol_apps()
 
@@ -1414,7 +1414,7 @@ def main() -> int:
         category=DeprecationWarning,
     )
 
-    port = int(os.getenv('API_SERVER_PORT', 8080))
+    port = int(os.getenv('API_SERVER_PORT', 8081))
     logger.info(
         'Serving REST, MCP, and A2A on one port with mounts: %s, %s',
         MCP_MOUNT_PATH,

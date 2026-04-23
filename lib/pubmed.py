@@ -8,7 +8,7 @@ import httpx
 import xml.etree.ElementTree as ET
 
 from lib.env import GlobalConfig
-from lib.db import SUB_QUERY_COUNT, execute_query, normalize_keywords, query
+from lib.db import SUB_QUERY_COUNT, execute_query, query
 from lib.jats import jats_to_markdown
 from lib.embedding import text_encode
 from lib.llm import refine_query
@@ -46,11 +46,13 @@ from lib.retrieval import (
 )
 from lib.db import index_name, table_name
 from lib.sql import (
+    build_fetch_pubmed_article_info_sql,
+    build_hybrid_search_pubmed_sql,
+    build_upsert_pubmed_article_sql,
+    build_upsert_pubmed_citations_sql,
+    build_upsert_pubmed_journal_sql,
     hybrid_bm25_component_sql,
-    hybrid_linear_recency_score_sql,
-    hybrid_semantic_score_sql,
     hybrid_vector_component_sql,
-    hybrid_weighted_fusion_sql,
 )
 from lib.upstream import UpstreamGateSpec, run_upstream_operation
 # table names
@@ -173,93 +175,39 @@ def template_filter(
     date_range_end_precision: Optional[str] = None,
     article_alias: str = "base",
 ) -> tuple[str, list]:
-    filters: list[str] = []
-    values: list = []
-    start_date = range_value_to_date(date_range_start)
-    end_date = range_value_to_date(date_range_end)
-    if start_date or end_date:
-        if start_date and end_date and start_date > end_date:
-            raise ValueError(
-                "date_range_start must be less than or equal to date_range_end")
-        publish_date_expr = f"{article_alias}.publish_date"
-        filters.append(
-            f"{publish_date_end_sql(publish_date_expr)} >= %s "
-            f"AND {publish_date_start_sql(publish_date_expr)} <= %s"
-        )
-        values.extend([start_date or date.min, end_date or date.max])
-        requires_day_precision = any(
-            precision == "day" for precision in (date_range_start_precision, date_range_end_precision)
-        )
-        if requires_day_precision:
-            filters.append(f"{publish_date_day_sql(publish_date_expr)} <> 0")
-    normalized_categories = normalize_categories(categories)
-    if normalized_categories:
-        filters.append(
-            f"COALESCE({article_alias}.categories, ARRAY[]::text[]) && %s"
-        )
-        values.append(normalized_categories)
-    journals = assert_journal(journal)
-    if journals:
-        filters.append(
-            "(" + " OR ".join([
-                f"COALESCE({article_alias}.journal_title::text, '') ILIKE %s"
-                for _ in journals
-            ]) + ")")
-        values.extend([f"%{name}%" for name in journals])
-    filter_sql = " AND ".join(filters) if filters else "TRUE"
-    return filter_sql, values
+    return build_pubmed_filter_sql(
+        categories=normalize_categories(categories),
+        journals=assert_journal(journal),
+        date_range_start=date_range_start,
+        date_range_end=date_range_end,
+        date_range_start_precision=date_range_start_precision,
+        date_range_end_precision=date_range_end_precision,
+        publish_date_start_sql=publish_date_start_sql,
+        publish_date_end_sql=publish_date_end_sql,
+        publish_date_day_sql=publish_date_day_sql,
+        article_alias=article_alias,
+    )
 
 
 def template_fetch_pubmed_article_info(
     ids: list,
     id_type: Literal["id", "pmid", "pmcid", "doi"] = "id",
 ) -> tuple:
-    if not ids:
-        raise ValueError("ids must not be empty")
-    column_map = {
-        "id": ("a.pmcid", "bigint"),
-        "pmid": ("a.pmid", "bigint"),
-        "pmcid": ("a.pmcid", "bigint"),
-        "doi": ("a.doi", "text"),
-    }
-    column_name, data_type = column_map[id_type]
-    if data_type == "bigint":
+    if id_type in {'id', 'pmid', 'pmcid'}:
         normalized_ids = _normalize_numeric_ids(ids, id_type)
     else:
         normalized_ids = [normalize_identifier(PUBMED, id_type, i) for i in ids]
-    publish_date = "a.publish_date"
-    sql = f"""WITH input_ids AS (
-        SELECT UNNEST(%s::{data_type}[]) AS match_value
+    return build_fetch_pubmed_article_info_sql(
+        table_name=PUBMED_ARTICLE_TABLE,
+        ids=ids,
+        id_type=id_type,
+        normalized_ids=normalized_ids,
+        publish_date_year_sql=publish_date_year_sql,
+        publish_date_month_sql=publish_date_month_sql,
+        publish_date_day_sql=publish_date_day_sql,
+        publish_date_start_sql=publish_date_start_sql,
+        publish_date_end_sql=publish_date_end_sql,
     )
-    SELECT a.pmcid AS id,
-        a.pmid,
-        a.pmcid,
-        a.doi,
-        a.article_uuid::text AS hash,
-        a.title,
-        COALESCE(a.abstract, '') AS abstract,
-        COALESCE(a.introduction, '') AS introduction,
-        COALESCE(a.categories, ARRAY[]::text[]) AS categories,
-        a.publish_date,
-        {publish_date_year_sql(publish_date)} AS pub_date_year,
-        (a.publish_date / 100)::integer AS pub_date_year_month,
-        a.publish_date AS pub_date_yyyymmdd,
-        {publish_date_start_sql(publish_date)} AS pub_date_first_day,
-        {publish_date_end_sql(publish_date)} AS pub_date_last_day,
-        NULL::text AS pub_date_source,
-        {publish_date_month_sql(publish_date)} AS pub_date_month,
-        {publish_date_day_sql(publish_date)} AS pub_date_day,
-        COALESCE(a.reference_count, 0) AS reference_count,
-        COALESCE(a.journal_title::text, '') AS journal,
-        COALESCE(a.authors, ARRAY[]::text[]) AS authors
-        FROM {PUBMED_ARTICLE_TABLE} AS a
-        JOIN input_ids AS ids ON {column_name} = ids.match_value"""
-    return sql, (normalized_ids,)
-
-
-def _build_hybrid_query_text(keywords: Sequence[str]) -> str:
-    return ' '.join(normalize_keywords(keywords))
-
 
 def _build_pubmed_recency_date_sql(publish_date_expr: str) -> str:
     year = publish_date_year_sql(publish_date_expr)
@@ -278,14 +226,6 @@ def _build_pubmed_recency_date_sql(publish_date_expr: str) -> str:
         ELSE make_date({year}, {month}, {day})
     END"""
 
-
-def _build_pubmed_recency_score_sql(publish_date_expr: str) -> str:
-    return hybrid_linear_recency_score_sql(
-        _build_pubmed_recency_date_sql(publish_date_expr),
-        window_days=PUBMED_RECENCY_WINDOW_DAYS,
-    )
-
-
 def template_hybrid_search_pubmed(
     table_name: str,
     vector: Optional[str],
@@ -298,284 +238,37 @@ def template_hybrid_search_pubmed(
     date_range_end_precision: Optional[str] = None,
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
-    filter_sql, filter_values = template_filter(
-        categories=categories,
-        journal=journal,
+    return build_hybrid_search_pubmed_sql(
+        table_name=table_name,
+        vector_column=PUBMED_VECTOR_COLUMN,
+        bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
+        bm25_fields=PUBMED_HYBRID_BM25_FIELDS,
+        bm25_field_weights=PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
+        vector_candidate_k=PUBMED_HYBRID_VECTOR_CANDIDATE_K,
+        bm25_candidate_k=PUBMED_HYBRID_BM25_CANDIDATE_K,
+        hybrid_vector_component_sql=PUBMED_HYBRID_VECTOR_COMPONENT_SQL,
+        hybrid_bm25_component_sql=PUBMED_HYBRID_BM25_COMPONENT_SQL,
+        vector_only_sim_sql=PUBMED_VECTOR_ONLY_SIM_SQL,
+        vector_only_component_sql=PUBMED_VECTOR_ONLY_COMPONENT_SQL,
+        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
+        semantic_weight=PUBMED_SEMANTIC_WEIGHT,
+        recency_weight=PUBMED_RECENCY_WEIGHT,
+        recency_window_days=PUBMED_RECENCY_WINDOW_DAYS,
+        publish_date_year_sql=publish_date_year_sql,
+        publish_date_month_sql=publish_date_month_sql,
+        publish_date_day_sql=publish_date_day_sql,
+        publish_date_start_sql=publish_date_start_sql,
+        publish_date_end_sql=publish_date_end_sql,
+        vector=vector,
+        keywords=keywords,
+        categories=normalize_categories(categories),
+        journals=assert_journal(journal),
         date_range_start=date_range_start,
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
-        article_alias="art",
+        final_k=final_k,
     )
-    query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
-    limit = max(int(final_k or 0), 1)
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        vector_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
-                    AS vector_distance
-            FROM {table_name} AS art
-            WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
-            ORDER BY art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
-            LIMIT (SELECT vector_candidate_k FROM params)
-        ),
-        bm25_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                h.score AS title_abstract_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{PUBMED_TITLE_ABSTRACT_BM25_INDEX}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS art ON art.ctid = h.ctid
-        ),
-        candidate_pool AS (
-            SELECT id FROM vector_candidates
-            UNION
-            SELECT id FROM bm25_candidates
-        ),
-        filtered_docs AS (
-            SELECT
-                art.pmcid AS id,
-                art.publish_date
-            FROM candidate_pool AS pool
-            JOIN {table_name} AS art ON art.pmcid = pool.id
-            WHERE {filter_sql}
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(b.title_abstract_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-        ),
-        scored AS (
-            SELECT
-                docs.id,
-                docs.publish_date,
-                v.vector_distance,
-                COALESCE(b.title_abstract_bm25_score, 0.0::real)
-                    AS title_abstract_bm25_score,
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.title_abstract_bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm
-            FROM filtered_docs AS docs
-            LEFT JOIN vector_candidates AS v ON v.id = docs.id
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-            CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.id,
-            scored.vector_distance,
-            scored.title_abstract_bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        PUBMED_HYBRID_VECTOR_COMPONENT_SQL,
-                        PUBMED_HYBRID_BM25_COMPONENT_SQL,
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_pubmed_recency_score_sql('scored.publish_date'),
-                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
-                    recency_weight=PUBMED_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            PUBMED_HYBRID_BM25_FIELDS,
-            PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-            PUBMED_HYBRID_VECTOR_CANDIDATE_K,
-            PUBMED_HYBRID_BM25_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-            *filter_values,
-        )
-        return sql, values
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        bm25_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                h.score AS title_abstract_bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{PUBMED_TITLE_ABSTRACT_BM25_INDEX}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS art ON art.ctid = h.ctid
-        ),
-        filtered_docs AS (
-            SELECT
-                art.pmcid AS id,
-                art.publish_date,
-                candidates.title_abstract_bm25_score
-            FROM bm25_candidates AS candidates
-            JOIN {table_name} AS art ON art.pmcid = candidates.id
-            WHERE {filter_sql}
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(title_abstract_bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
-        )
-        SELECT
-            docs.id,
-            NULL::real AS vector_distance,
-            docs.title_abstract_bm25_score,
-            0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.title_abstract_bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        '0.0::double precision',
-                        '0.6::double precision * CASE\n'
-                        '                WHEN max_scores.max_bm25_score > 0.0::real\n'
-                        '                    THEN docs.title_abstract_bm25_score\n'
-                        '                        / max_scores.max_bm25_score\n'
-                        '                ELSE 0.0::real\n'
-                        '            END',
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_pubmed_recency_score_sql('docs.publish_date'),
-                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
-                    recency_weight=PUBMED_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        CROSS JOIN pool_max AS max_scores
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            query_text,
-            PUBMED_HYBRID_BM25_FIELDS,
-            PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-            PUBMED_HYBRID_BM25_CANDIDATE_K,
-            limit,
-            *filter_values,
-        )
-        return sql, values
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS final_k
-        ),
-        vector_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                (art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec)::real
-                    AS vector_distance
-            FROM {table_name} AS art
-            WHERE art.{PUBMED_VECTOR_COLUMN} IS NOT NULL
-            ORDER BY art.{PUBMED_VECTOR_COLUMN} <-> %s::vector::halfvec
-            LIMIT (SELECT vector_candidate_k FROM params)
-        ),
-        filtered_docs AS (
-            SELECT
-                art.pmcid AS id,
-                art.publish_date,
-                candidates.vector_distance
-            FROM vector_candidates AS candidates
-            JOIN {table_name} AS art ON art.pmcid = candidates.id
-            WHERE {filter_sql}
-        )
-        SELECT
-            docs.id,
-            docs.vector_distance,
-            0.0::real AS title_abstract_bm25_score,
-            {PUBMED_VECTOR_ONLY_SIM_SQL} AS vector_sim,
-            0.0::real AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        PUBMED_VECTOR_ONLY_COMPONENT_SQL,
-                        '0.0::double precision',
-                        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-                    ),
-                    _build_pubmed_recency_score_sql('docs.publish_date'),
-                    semantic_weight=PUBMED_SEMANTIC_WEIGHT,
-                    recency_weight=PUBMED_RECENCY_WEIGHT,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT (SELECT final_k FROM params)"""
-        values = (
-            PUBMED_HYBRID_VECTOR_CANDIDATE_K,
-            limit,
-            vector,
-            vector,
-            *filter_values,
-        )
-        return sql, values
-    sql = f"""SELECT
-        art.pmcid AS id,
-        NULL::real AS vector_distance,
-        0.0::real AS title_abstract_bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
-        0.0::double precision AS fusion_score
-        FROM {table_name} AS art
-        WHERE {filter_sql}
-        ORDER BY art.publish_date DESC NULLS LAST, art.pmcid DESC
-        LIMIT %s"""
-    values = (*filter_values, limit)
-    return sql, values
 
 
 def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
@@ -2311,16 +2004,9 @@ async def persist_pubmed_citations(
     pmcid_values = [_to_optional_int(value) for value in pmcids]
     pmid_values = [_to_optional_int(value) for value in pmids]
     await query(
-        f"""
-        INSERT INTO {PUBMED_CITATION_TABLE} (by_pmcid, pmcid, pmid, doi)
-        SELECT %s, item.pmcid, item.pmid, item.doi
-        FROM unnest(%s::bigint[], %s::bigint[], %s::text[])
-            AS item(pmcid, pmid, doi)
-        WHERE item.pmcid IS NOT NULL
-           OR item.pmid IS NOT NULL
-           OR item.doi IS NOT NULL
-        ON CONFLICT DO NOTHING
-        """,
+        build_upsert_pubmed_citations_sql(
+            table_name=PUBMED_CITATION_TABLE,
+        ),
         (
             _to_optional_int(normalized_by_pmcid),
             pmcid_values,
@@ -2709,29 +2395,9 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             if not nlm_ta:
                 continue
 
-            sql_journal = f"""
-                INSERT INTO {PUBMED_JOURNALS_TABLE}
-                    (nlm_ta, title, issn_epub, issn_ppub, publisher_id)
-                VALUES (%s::citext, %s, %s, %s, %s)
-                ON CONFLICT (nlm_ta) DO UPDATE SET
-                    title = COALESCE(
-                        NULLIF(EXCLUDED.title, ''),
-                        {PUBMED_JOURNALS_TABLE}.title
-                    ),
-                    issn_epub = COALESCE(
-                        NULLIF(EXCLUDED.issn_epub, ''),
-                        {PUBMED_JOURNALS_TABLE}.issn_epub
-                    ),
-                    issn_ppub = COALESCE(
-                        NULLIF(EXCLUDED.issn_ppub, ''),
-                        {PUBMED_JOURNALS_TABLE}.issn_ppub
-                    ),
-                    publisher_id = COALESCE(
-                        NULLIF(EXCLUDED.publisher_id, ''),
-                        {PUBMED_JOURNALS_TABLE}.publisher_id
-                    )
-                RETURNING nlm_ta::text AS nlm_ta
-            """
+            sql_journal = build_upsert_pubmed_journal_sql(
+                table_name=PUBMED_JOURNALS_TABLE,
+            )
             try:
                 await query(sql_journal, (
                     nlm_ta,
@@ -2771,149 +2437,10 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
                     continue
 
                 open_access_observed = payload['open_access'] is not None
-                open_access_columns = (
-                    ', open_access' if open_access_observed else ''
+                sql_article = build_upsert_pubmed_article_sql(
+                    table_name=PUBMED_ARTICLE_TABLE,
+                    open_access_observed=open_access_observed,
                 )
-                open_access_values = ', %s' if open_access_observed else ''
-                open_access_update = (
-                    '                        '
-                    'open_access = EXCLUDED.open_access,'
-                    if open_access_observed else ''
-                )
-
-                sql_article = f"""
-                    INSERT INTO {PUBMED_ARTICLE_TABLE} AS existing
-                    (pmcid, pmid, doi, title, nlm_ta, journal_title, isbn,
-                     dates_json, subjects, categories, abstract,
-                     authors, reference_count{open_access_columns},
-                     publish_date,
-                     funding_statements, funders_json,
-                     license_text, license_href, license_type,
-                     copyright_statement, copyright_year, holder,
-                     permissions_extras,
-                     stored_files_json, self_uris_json, supplementary_json)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s, %s, %s{open_access_values},
-                            %s, %s, %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (pmcid) DO UPDATE SET
-                        pmid = COALESCE(EXCLUDED.pmid, existing.pmid),
-                        doi = COALESCE(
-                            NULLIF(EXCLUDED.doi, ''),
-                            existing.doi
-                        ),
-                        title = COALESCE(
-                            NULLIF(EXCLUDED.title, ''),
-                            existing.title
-                        ),
-                        nlm_ta = COALESCE(EXCLUDED.nlm_ta, existing.nlm_ta),
-                        journal_title = COALESCE(
-                            NULLIF(EXCLUDED.journal_title, ''),
-                            existing.journal_title
-                        ),
-                        isbn = COALESCE(
-                            NULLIF(EXCLUDED.isbn, ''),
-                            existing.isbn
-                        ),
-                        dates_json = CASE
-                            WHEN EXCLUDED.dates_json IS NULL
-                            THEN existing.dates_json
-                            WHEN existing.dates_json IS NULL
-                              OR existing.dates_json = 'null'::jsonb
-                            THEN EXCLUDED.dates_json
-                            WHEN jsonb_typeof(existing.dates_json) = 'object'
-                              AND jsonb_typeof(EXCLUDED.dates_json) = 'object'
-                            THEN existing.dates_json || EXCLUDED.dates_json
-                            ELSE EXCLUDED.dates_json
-                        END,
-                        subjects = COALESCE(
-                            EXCLUDED.subjects,
-                            existing.subjects
-                        ),
-                        categories = CASE
-                            WHEN cardinality(EXCLUDED.categories) > 0
-                            THEN EXCLUDED.categories
-                            ELSE existing.categories
-                        END,
-                        abstract = COALESCE(
-                            NULLIF(EXCLUDED.abstract, ''),
-                            existing.abstract
-                        ),
-                        authors = CASE
-                            WHEN cardinality(EXCLUDED.authors) > 0
-                            THEN EXCLUDED.authors
-                            ELSE existing.authors
-                        END,
-                        reference_count = COALESCE(
-                            EXCLUDED.reference_count,
-                            existing.reference_count
-                        ),
-{open_access_update}
-                        publish_date = COALESCE(
-                            EXCLUDED.publish_date,
-                            existing.publish_date
-                        ),
-                        funding_statements = CASE
-                            WHEN cardinality(EXCLUDED.funding_statements) > 0
-                            THEN EXCLUDED.funding_statements
-                            ELSE existing.funding_statements
-                        END,
-                        funders_json = COALESCE(
-                            EXCLUDED.funders_json,
-                            existing.funders_json
-                        ),
-                        license_text = COALESCE(
-                            NULLIF(EXCLUDED.license_text, ''),
-                            existing.license_text
-                        ),
-                        license_href = COALESCE(
-                            NULLIF(EXCLUDED.license_href, ''),
-                            existing.license_href
-                        ),
-                        license_type = COALESCE(
-                            NULLIF(EXCLUDED.license_type, ''),
-                            existing.license_type
-                        ),
-                        copyright_statement = COALESCE(
-                            NULLIF(EXCLUDED.copyright_statement, ''),
-                            existing.copyright_statement
-                        ),
-                        copyright_year = COALESCE(
-                            NULLIF(EXCLUDED.copyright_year, ''),
-                            existing.copyright_year
-                        ),
-                        holder = COALESCE(
-                            NULLIF(EXCLUDED.holder, ''),
-                            existing.holder
-                        ),
-                        permissions_extras = CASE
-                            WHEN EXCLUDED.permissions_extras IS NULL
-                            THEN existing.permissions_extras
-                            WHEN existing.permissions_extras IS NULL
-                              OR existing.permissions_extras = 'null'::jsonb
-                            THEN EXCLUDED.permissions_extras
-                            WHEN jsonb_typeof(existing.permissions_extras)
-                                = 'object'
-                              AND jsonb_typeof(EXCLUDED.permissions_extras)
-                                = 'object'
-                            THEN existing.permissions_extras
-                                || EXCLUDED.permissions_extras
-                            ELSE EXCLUDED.permissions_extras
-                        END,
-                        stored_files_json = COALESCE(
-                            EXCLUDED.stored_files_json,
-                            existing.stored_files_json
-                        ),
-                        self_uris_json = COALESCE(
-                            EXCLUDED.self_uris_json,
-                            existing.self_uris_json
-                        ),
-                        supplementary_json = COALESCE(
-                            EXCLUDED.supplementary_json,
-                            existing.supplementary_json
-                        ),
-                        updated_at = CURRENT_TIMESTAMP
-                """
 
                 article_values = [
                     payload['pmcid'],

@@ -491,7 +491,7 @@ async def download_resource(
 
 
 def get_public_base_url() -> str:
-    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8080'
+    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8081'
     return base.rstrip('/')
 
 

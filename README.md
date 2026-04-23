@@ -26,7 +26,9 @@ The current runtime is intentionally simplified:
 ## Repository layout
 
 - `api/`
-  - unified FastAPI service for REST, MCP, and A2A
+- unified FastAPI service for REST, MCP, and A2A
+  - A2A is text/task oriented; deterministic query and document operations
+    live on REST/MCP
 - `hamster/`
   - long-running ingestion scheduler for arXiv and PubMed
 - `lib/`
@@ -68,6 +70,7 @@ prefer the PMCID-based identifier when it is available.
   corpus tables already loaded in `commons`
 - A reachable TEI endpoint for embeddings
 - Azure OpenAI / OpenAI-compatible deployment for the live agent path
+- A fast Azure OpenAI deployment for lightweight refine calls
 - S3-compatible object storage for markdown cache and preview assets
 
 Required:
@@ -87,6 +90,11 @@ Edit `.env` before starting services.
 
 The API and hamster processes validate reranker credentials during startup and
 exit immediately if they are missing or invalid.
+
+`AZURE_OPENAI_DEPLOYMENT` should point at the main agent model. Set
+`AZURE_OPENAI_DEPLOYMENT_FAST` to a cheaper, lower-latency deployment such as
+`gpt-5.4-mini`; REST and MCP refine calls use that fast deployment while the
+main conversational agent continues to use the stronger main deployment.
 
 `sample.env` is kept as a synchronized mirror of `.env.example`.
 
@@ -205,7 +213,9 @@ Convenience scripts:
   `lib/policy_ca.py`.
 - API dispatch stays inside the local process. No external HTTP bridge is used
   between the API layer and source modules.
-- REST, MCP, and A2A must stay behaviorally aligned.
+- REST and MCP must stay behaviorally aligned.
+- A2A should stay aligned at the corpus/tool level, but remains the
+  conversational agent surface rather than a deterministic RPC layer.
 - arXiv and PubMed support on-the-fly markdown and chunk preparation through
   `commons.sys_chunks`.
 - Policy chunks are precomputed in `commons.data_policy_ca_chunks`.

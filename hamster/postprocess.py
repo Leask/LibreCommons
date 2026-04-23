@@ -1,6 +1,10 @@
 import logging
 
 from lib.db import table_name
+from lib.sql import (
+    build_update_document_intro_sql,
+    build_update_document_vector_sql,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -102,12 +106,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
     ) if vector_parts else ''
 
     if source == 'arxiv':
-        sql_upsert_intro = f"""
-            UPDATE {ARXIV_TABLE}
-            SET introduction = COALESCE(NULLIF(%s, ''), introduction),
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s
-        """
+        sql_upsert_intro = build_update_document_intro_sql(
+            table_name=ARXIV_TABLE,
+            id_column='id',
+        )
         if dry_run:
             print(f"[DRY RUN] Plan for {document_id}:")
             print(f"  SQL Main Intro: {sql_upsert_intro.strip()}")
@@ -123,12 +125,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 )
 
         if paper_vector:
-            sql_upsert_vector = f"""
-                UPDATE {ARXIV_TABLE}
-                SET vector = %s,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = %s
-            """
+            sql_upsert_vector = build_update_document_vector_sql(
+                table_name=ARXIV_TABLE,
+                id_column='id',
+            )
             if dry_run:
                 vector_source = '+'.join(
                     part.split('\n', 1)[0].lower() for part in vector_parts
@@ -149,12 +149,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
 
     elif source == 'pubmed':
         if introduction:
-            sql_intro = f"""
-                UPDATE {PUBMED_TABLE}
-                SET introduction = COALESCE(NULLIF(%s, ''), introduction),
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE pmcid = %s
-            """
+            sql_intro = build_update_document_intro_sql(
+                table_name=PUBMED_TABLE,
+                id_column='pmcid',
+            )
             if dry_run:
                 print(
                     f"  SQL Main Introduction: {sql_intro.strip()} "
@@ -175,12 +173,10 @@ async def get_document_ready(document_id: str, dry_run: bool = False) -> bool:
                 )
 
         if paper_vector:
-            sql_upsert_main_vector = f"""
-                UPDATE {PUBMED_TABLE}
-                SET vector = %s,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE pmcid = %s
-            """
+            sql_upsert_main_vector = build_update_document_vector_sql(
+                table_name=PUBMED_TABLE,
+                id_column='pmcid',
+            )
 
             if dry_run:
                 vector_source = '+'.join(

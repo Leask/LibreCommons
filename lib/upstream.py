@@ -10,6 +10,12 @@ from typing import Any, Awaitable, Callable, Iterator, Optional
 
 from lib.db import execute, query
 from lib.db import table_name
+from lib.sql import (
+    build_get_upstream_next_allowed_at_sql,
+    build_note_upstream_error_sql,
+    build_try_acquire_upstream_start_slot_sql,
+    build_upstream_gate_storage_statements,
+)
 
 
 SYS_LOCKS_TABLE = table_name('sys_locks')
@@ -55,18 +61,9 @@ def upstream_request_priority(priority: str) -> Iterator[None]:
 
 
 def _storage_statements() -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {SYS_LOCKS_TABLE} (
-            lock_key TEXT PRIMARY KEY,
-            next_allowed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            last_acquired_at TIMESTAMPTZ NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            last_error_at TIMESTAMPTZ NULL,
-            last_error_message TEXT NULL
-        )
-        """,
-    ]
+    return build_upstream_gate_storage_statements(
+        table_name=SYS_LOCKS_TABLE,
+    )
 
 
 async def ensure_upstream_gate_storage() -> None:
@@ -90,27 +87,9 @@ async def try_acquire_upstream_start_slot(
         spec.min_interval_seconds,
     )
     rows = await query(
-        f"""
-        INSERT INTO {SYS_LOCKS_TABLE} AS locks (
-            lock_key,
-            next_allowed_at,
-            last_acquired_at,
-            updated_at
-        )
-        VALUES (
-            %s,
-            CURRENT_TIMESTAMP + (%s * interval '1 second'),
-            CURRENT_TIMESTAMP,
-            CURRENT_TIMESTAMP
-        )
-        ON CONFLICT (lock_key) DO UPDATE
-        SET next_allowed_at = CURRENT_TIMESTAMP
-            + (%s * interval '1 second'),
-            last_acquired_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE locks.next_allowed_at <= CURRENT_TIMESTAMP
-        RETURNING next_allowed_at
-        """,
+        build_try_acquire_upstream_start_slot_sql(
+            table_name=SYS_LOCKS_TABLE,
+        ),
         (
             spec.key,
             interval_seconds,
@@ -122,11 +101,9 @@ async def try_acquire_upstream_start_slot(
         return True, rows[0]['next_allowed_at']
 
     rows = await query(
-        f"""
-        SELECT next_allowed_at
-        FROM {SYS_LOCKS_TABLE}
-        WHERE lock_key = %s
-        """,
+        build_get_upstream_next_allowed_at_sql(
+            table_name=SYS_LOCKS_TABLE,
+        ),
         (spec.key,),
         access_mode='primary',
     )
@@ -143,24 +120,9 @@ async def note_upstream_error(
     if len(message) > 2000:
         message = message[:2000]
     await execute(
-        f"""
-        INSERT INTO {SYS_LOCKS_TABLE} (
-            lock_key,
-            updated_at,
-            last_error_at,
-            last_error_message
-        )
-        VALUES (
-            %s,
-            CURRENT_TIMESTAMP,
-            CURRENT_TIMESTAMP,
-            %s
-        )
-        ON CONFLICT (lock_key) DO UPDATE
-        SET updated_at = CURRENT_TIMESTAMP,
-            last_error_at = CURRENT_TIMESTAMP,
-            last_error_message = EXCLUDED.last_error_message
-        """,
+        build_note_upstream_error_sql(
+            table_name=SYS_LOCKS_TABLE,
+        ),
         (lock_key, message),
         access_mode='primary',
     )

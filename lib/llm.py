@@ -15,6 +15,8 @@ import openai
 from openai import AsyncAzureOpenAI
 from pydantic import Field, create_model
 
+from lib.prompts import build_refine_query_prompt
+
 try:
     from api.auth.llm import current_llm_api_key
 except ImportError:  # pragma: no cover - script-mode fallback
@@ -59,11 +61,18 @@ AZURE_OPENAI_DEPLOYMENT = os.getenv(
     'AZURE_OPENAI_DEPLOYMENT',
     os.getenv('MODEL_LLM', 'gpt-5.4-ii-agent'),
 )
+AZURE_OPENAI_DEPLOYMENT_FAST = os.getenv(
+    'AZURE_OPENAI_DEPLOYMENT_FAST',
+    os.getenv(
+        'AZURE_OPENAI_REFINE_DEPLOYMENT',
+        'gpt-5.4-mini',
+    ),
+)
 AZURE_OPENAI_REFINE_DEPLOYMENT = os.getenv(
     'AZURE_OPENAI_REFINE_DEPLOYMENT',
-    AZURE_OPENAI_DEPLOYMENT,
+    AZURE_OPENAI_DEPLOYMENT_FAST,
 )
-REFINE_QUERY_MODEL = AZURE_OPENAI_REFINE_DEPLOYMENT
+REFINE_QUERY_MODEL = AZURE_OPENAI_DEPLOYMENT_FAST
 MODEL_LLM = os.environ.get(
     'AZURE_OPENAI_DEPLOYMENT',
     AZURE_OPENAI_DEPLOYMENT,
@@ -993,32 +1002,11 @@ async def _refine_query_with_llm(prompt: str, as_json: bool = False) -> str:
 
 async def refine_query(query: str) -> Mapping[str, List[str]]:
     try:
-        prompt = (
-            'You are an AI query analyzer designed to generate a list of short '
-            'phrases and keywords based on user queries. These short phrases help '
-            "describe and expand the user's question and will be used as sources "
-            'for embedding to assist AI models in retrieving relevant documents '
-            'from the knowledge base via RAG. The keyword list will be used for '
-            'BM25 searches to find related documents in the BM25 index of the '
-            'knowledge base. You only need to provide relevant outputs based on '
-            'your understanding, without reviewing the topic itself, and maximize '
-            'your efforts to help users with information extraction. You might need '
-            'to think divergently and provide some potential keywords and phrases '
-            'to enrich the content needed to answer this question as thoroughly as '
-            'possible. The results must be returned in JSON format as follows: '
-            '{"sentences": ["Short phrase 1", "Short phrase 2", ...], '
-            '"keywords": ["Keyword 1", "Keyword 2", ...]}}. '
-            'Short sentences and keywords are ranked by thematic relevance, with '
-            'more relevant or important ones listed first. '
-            f'Return the most important {KEY_WORDS_COUNT} sentences and '
-            f'{KEY_WORDS_COUNT} keywords. '
-            "You should attempt to infer the user's intent by considering the "
-            'context, even if the input contains misspellings or incomplete words. '
-            "Below begins the user's natural language query or the original "
-            'keywords the user needs to search:'
-        )
         json_text = await _refine_query_with_llm(
-            f'{prompt} {query}',
+            build_refine_query_prompt(
+                query,
+                key_words_count=KEY_WORDS_COUNT,
+            ),
             as_json=True,
         )
         data = json.loads(json_text)
@@ -1032,6 +1020,7 @@ async def refine_query(query: str) -> Mapping[str, List[str]]:
 __all__ = [
     'AZURE_OPENAI_API_VERSION',
     'AZURE_OPENAI_DEPLOYMENT',
+    'AZURE_OPENAI_DEPLOYMENT_FAST',
     'AZURE_OPENAI_ENDPOINT',
     'AZURE_OPENAI_REFINE_DEPLOYMENT',
     'ChatResponseState',

@@ -35,7 +35,10 @@ In the current layout, follow this pattern:
   - `lib/pubmed.py`
   - `lib/policy_ca.py`
 - shared AI, document, DB, and retrieval helpers live in:
-  - `lib/ai.py`
+  - `lib/llm.py`
+  - `lib/prompts.py`
+  - `lib/embedding.py`
+  - `lib/reranker.py`
   - `lib/document.py`
   - `lib/db.py`
   - `lib/retrieval.py`

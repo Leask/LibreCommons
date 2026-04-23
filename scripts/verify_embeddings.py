@@ -18,16 +18,16 @@ from lib.env import load_root_env
 
 load_root_env()
 
-import lib.ai as ai_shared
+import lib.embedding as embedding_shared
 
 # Force set TEI_API from env
-ai_shared.TEI_API = os.getenv(
+embedding_shared.TEI_API = os.getenv(
     'TEI_API',
     'http://192.168.1.204:8084',
 )
-print(f'DEBUG: TEI_API set to {ai_shared.TEI_API}')
+print(f'DEBUG: TEI_API set to {embedding_shared.TEI_API}')
 
-from lib.ai import text_encode
+from lib.embedding import text_encode
 from lib.db import execute_query, table_name
 
 

@@ -98,7 +98,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api:8082"
+                      "dial": "api:8081"
                     }
                   ]
                 }
@@ -141,7 +141,7 @@
                   },
                   "upstreams": [
                     {
-                      "dial": "api:8083"
+                      "dial": "api:8081"
                     }
                   ]
                 }

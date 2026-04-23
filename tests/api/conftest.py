@@ -19,7 +19,7 @@ SERVER_ENTRYPOINT = API_ROOT / '__main__.py'
 # Load .env file to get the real port for logging
 dotenv_path = REPO_ROOT / '.env'
 load_dotenv(dotenv_path=dotenv_path)
-REAL_API_PORT = os.getenv('API_SERVER_PORT', '8080')
+REAL_API_PORT = os.getenv('API_SERVER_PORT', '8081')
 STARTUP_TIMEOUT_SECONDS = float(
     os.getenv('API_TEST_SERVER_STARTUP_TIMEOUT', '120')
 )

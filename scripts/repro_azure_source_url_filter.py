@@ -32,7 +32,7 @@ if str(ROOT) not in sys.path:
 from api.agent import get_system_instruction, process_text_request
 from api.lifecycle import clean, init
 from api.session import get_chat_history_async
-from lib.ai import (
+from lib.llm import (
     DEFAULT_SAMPLING,
     MODEL_LLM,
     _build_responses_tool_specs,

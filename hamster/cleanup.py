@@ -4,6 +4,10 @@ from typing import Any, Awaitable, Callable, Dict, Optional
 from lib.db import query
 from lib.retrieval import ensure_query_cache_storage
 from lib.db import table_name
+from lib.sql import (
+    build_cleanup_sys_cache_sql,
+    build_cleanup_sys_chunks_sql,
+)
 from lib.tools import ensure_document_chunk_storage
 
 
@@ -38,40 +42,7 @@ class CleanupWorker:
 
     async def cleanup_sys_chunks(self) -> dict[str, int]:
         await self.ensure_chunk_storage_fn()
-        sql = f"""
-            WITH latest_documents AS (
-                SELECT
-                    document_id,
-                    MAX(updated_at) AS last_seen
-                FROM {SYS_CHUNKS_TABLE}
-                GROUP BY document_id
-            ),
-            expired_documents AS (
-                SELECT document_id
-                FROM latest_documents
-                ORDER BY last_seen DESC, document_id DESC
-                OFFSET %s
-            ),
-            deleted_chunks AS (
-                DELETE FROM {SYS_CHUNKS_TABLE} AS chunk
-                USING expired_documents AS expired
-                WHERE chunk.document_id = expired.document_id
-                RETURNING chunk.document_id
-            )
-            SELECT
-                COALESCE(
-                    (SELECT COUNT(*) FROM latest_documents),
-                    0
-                )::int AS total_documents,
-                COALESCE(
-                    (SELECT COUNT(*) FROM expired_documents),
-                    0
-                )::int AS deleted_documents,
-                COALESCE(
-                    (SELECT COUNT(*) FROM deleted_chunks),
-                    0
-                )::int AS deleted_chunks
-        """
+        sql = build_cleanup_sys_chunks_sql(table_name=SYS_CHUNKS_TABLE)
         rows = await self.query_fn(
             sql,
             (self.chunk_document_retention_limit,),
@@ -86,33 +57,7 @@ class CleanupWorker:
 
     async def cleanup_sys_cache(self) -> dict[str, int]:
         await ensure_query_cache_storage()
-        sql = f"""
-            WITH total_entries AS (
-                SELECT COUNT(*)::int AS total_entries
-                FROM {SYS_CACHE_TABLE}
-            ),
-            expired_entries AS (
-                SELECT id
-                FROM {SYS_CACHE_TABLE}
-                ORDER BY touched_at DESC, id DESC
-                OFFSET %s
-            ),
-            deleted_entries AS (
-                DELETE FROM {SYS_CACHE_TABLE} AS cache
-                USING expired_entries AS expired
-                WHERE cache.id = expired.id
-                RETURNING cache.id
-            )
-            SELECT
-                COALESCE(
-                    (SELECT total_entries FROM total_entries),
-                    0
-                )::int AS total_entries,
-                COALESCE(
-                    (SELECT COUNT(*) FROM deleted_entries),
-                    0
-                )::int AS deleted_entries
-        """
+        sql = build_cleanup_sys_cache_sql(table_name=SYS_CACHE_TABLE)
         rows = await self.query_fn(
             sql,
             (self.cache_entry_retention_limit,),

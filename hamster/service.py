@@ -7,6 +7,7 @@ from typing import List, Optional
 from lib.db import execute, init_db, table_name
 from lib.env import GlobalConfig, load_root_env
 from lib.reranker import ensure_reranker_ready
+from lib.sql import build_reset_oai_progress_sql
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
@@ -96,12 +97,12 @@ async def reset_oai_progress() -> None:
         'by stage.'
     )
     logger.info('Resetting OAI progress...')
-    worker_list = ', '.join(f"'{worker}'" for worker in RESET_WORKERS)
     await execute(
-        f"""
-        DELETE FROM {OAI_TABLE}
-        WHERE worker IN ({worker_list})
-        """.strip()
+        build_reset_oai_progress_sql(
+            table_name=OAI_TABLE,
+            worker_count=len(RESET_WORKERS),
+        ),
+        tuple(RESET_WORKERS),
     )
     logger.info("Reset complete. Run 'python3 -m hamster' to re-fetch.")
 

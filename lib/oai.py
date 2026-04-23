@@ -13,6 +13,13 @@ import requests
 from lib.env import GlobalConfig
 from lib.db import execute, query
 from lib.db import table_name
+from lib.sql import (
+    build_load_oai_task_sql,
+    build_mark_oai_completed_sql,
+    build_oai_progress_storage_statements,
+    build_record_oai_attempt_sql,
+    build_save_oai_resumption_token_sql,
+)
 from lib.upstream import (
     BACKGROUND_PRIORITY,
     UpstreamBusyError,
@@ -95,38 +102,9 @@ def get_request_rate_limiter(
 
 
 def _progress_storage_statements() -> List[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {OAI_PROGRESS_TABLE} (
-            worker TEXT PRIMARY KEY,
-            cursor_date DATE NOT NULL,
-            resumption_token TEXT NULL,
-            completed BOOLEAN NOT NULL DEFAULT FALSE,
-            last_attempt_at TIMESTAMPTZ NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CHECK (
-                resumption_token IS NULL
-                OR btrim(resumption_token) <> ''
-            )
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__completed__idx
-        ON {OAI_PROGRESS_TABLE} (completed)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__cursor_date__idx
-        ON {OAI_PROGRESS_TABLE} (cursor_date)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__last_attempt_at__idx
-        ON {OAI_PROGRESS_TABLE} (last_attempt_at)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__updated_at__idx
-        ON {OAI_PROGRESS_TABLE} (updated_at)
-        """.strip(),
-    ]
+    return build_oai_progress_storage_statements(
+        table_name=OAI_PROGRESS_TABLE,
+    )
 
 
 async def ensure_oai_progress_storage(
@@ -319,12 +297,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             return task
 
         rows = await query(
-            f"""
-            SELECT cursor_date, resumption_token, completed
-            FROM {self.progress_table}
-            WHERE worker = %s
-            LIMIT 1
-            """.strip(),
+            build_load_oai_task_sql(
+                table_name=self.progress_table,
+            ),
             (self.dataset_name,),
         )
 
@@ -381,24 +356,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             self.dryrun_state['completed'] = False
             return
         await execute(
-            f"""
-            INSERT INTO {self.progress_table} (
-                worker,
-                cursor_date,
-                resumption_token,
-                completed,
-                last_attempt_at,
-                updated_at
-            )
-            VALUES (%s, %s, NULLIF(%s, ''), FALSE, CURRENT_TIMESTAMP,
-                CURRENT_TIMESTAMP)
-            ON CONFLICT (worker) DO UPDATE
-            SET cursor_date = EXCLUDED.cursor_date,
-                resumption_token = EXCLUDED.resumption_token,
-                completed = FALSE,
-                last_attempt_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP
-            """.strip(),
+            build_record_oai_attempt_sql(
+                table_name=self.progress_table,
+            ),
             (self.dataset_name, harvest_date, resumption_token or ''),
         )
 
@@ -416,23 +376,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             self.dryrun_state['completed'] = False
             return
         await execute(
-            f"""
-            INSERT INTO {self.progress_table} (
-                worker,
-                cursor_date,
-                resumption_token,
-                completed,
-                last_attempt_at,
-                updated_at
-            )
-            VALUES (%s, %s, %s, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON CONFLICT (worker) DO UPDATE
-            SET cursor_date = EXCLUDED.cursor_date,
-                resumption_token = EXCLUDED.resumption_token,
-                completed = FALSE,
-                last_attempt_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP
-            """.strip(),
+            build_save_oai_resumption_token_sql(
+                table_name=self.progress_table,
+            ),
             (self.dataset_name, harvest_date, token),
         )
 
@@ -449,23 +395,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             self.dryrun_state['completed'] = True
             return
         await execute(
-            f"""
-            INSERT INTO {self.progress_table} (
-                worker,
-                cursor_date,
-                resumption_token,
-                completed,
-                last_attempt_at,
-                updated_at
-            )
-            VALUES (%s, %s, NULL, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON CONFLICT (worker) DO UPDATE
-            SET cursor_date = EXCLUDED.cursor_date,
-                resumption_token = NULL,
-                completed = TRUE,
-                last_attempt_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP
-            """.strip(),
+            build_mark_oai_completed_sql(
+                table_name=self.progress_table,
+            ),
             (self.dataset_name, harvest_date),
         )
 

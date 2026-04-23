@@ -98,6 +98,40 @@ def test_generate_retries_retryable_model_errors(monkeypatch):
     assert retry_calls[0][0] == 'generate'
 
 
+def test_refine_query_uses_fast_deployment(monkeypatch):
+    captured_kwargs = {}
+
+    class _FakeResponses:
+        async def create(self, **kwargs):
+            captured_kwargs.update(kwargs)
+            return SimpleNamespace(
+                output_text=json.dumps(
+                    {
+                        'sentences': ['test sentence'],
+                        'keywords': ['test keyword'],
+                    }
+                ),
+                usage=_usage(),
+            )
+
+    fake_client = SimpleNamespace(responses=_FakeResponses())
+
+    monkeypatch.setattr(
+        shared_llm,
+        'get_client',
+        lambda llm_api_key=None: fake_client,
+    )
+
+    result = asyncio.run(shared_llm.refine_query('test topic'))
+
+    assert result['sentences'] == ['test sentence']
+    assert captured_kwargs['model'] == shared_llm.REFINE_QUERY_MODEL
+    assert (
+        shared_llm.REFINE_QUERY_MODEL
+        == shared_llm.AZURE_OPENAI_DEPLOYMENT_FAST
+    )
+
+
 def test_send_retries_stream_errors_before_output(monkeypatch):
     fake_responses = _FakeResponsesStream()
     fake_client = SimpleNamespace(responses=fake_responses)
