@@ -1,5 +1,7 @@
 import asyncio
 import json
+import subprocess
+import sys
 import time
 from types import SimpleNamespace
 
@@ -125,11 +127,41 @@ def test_refine_query_uses_fast_deployment(monkeypatch):
     result = asyncio.run(shared_llm.refine_query('test topic'))
 
     assert result['sentences'] == ['test sentence']
-    assert captured_kwargs['model'] == shared_llm.REFINE_QUERY_MODEL
     assert (
-        shared_llm.REFINE_QUERY_MODEL
+        captured_kwargs['model']
         == shared_llm.AZURE_OPENAI_DEPLOYMENT_FAST
     )
+
+
+def test_openai_deployment_defaults_ignore_empty_env():
+    script = (
+        'import json, lib.llm as llm; '
+        'print(json.dumps({'
+        '"api_version": llm.AZURE_OPENAI_API_VERSION, '
+        '"deployment": llm.AZURE_OPENAI_DEPLOYMENT, '
+        '"fast": llm.AZURE_OPENAI_DEPLOYMENT_FAST'
+        '}))'
+    )
+    env = {
+        'AZURE_OPENAI_API_VERSION': '',
+        'AZURE_OPENAI_DEPLOYMENT': '',
+        'AZURE_OPENAI_DEPLOYMENT_FAST': '',
+        'MODEL_LLM': '',
+    }
+    completed = subprocess.run(
+        [sys.executable, '-c', script],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    defaults = json.loads(completed.stdout)
+
+    assert defaults == {
+        'api_version': '2025-04-01-preview',
+        'deployment': 'gpt-5.4',
+        'fast': 'gpt-5.4-mini',
+    }
 
 
 def test_send_retries_stream_errors_before_output(monkeypatch):

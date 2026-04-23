@@ -199,7 +199,7 @@ def get_document_cache_bucket() -> str:
 def normalize_standard_document_id(source: str, article_id: str) -> str:
     normalized_source = source.strip().lower()
     normalized_article_id = str(article_id).strip()
-    if normalized_source not in {'arxiv', 'pubmed'}:
+    if normalized_source not in {'arxiv', 'pubmed', 'policy_ca'}:
         raise ValueError(f'Unsupported document cache source: {source}')
     if not normalized_article_id:
         raise ValueError('Document cache article id must be non-empty.')
@@ -234,6 +234,10 @@ def document_cache_prefix(standard_id: str) -> str:
 
 def document_markdown_key(standard_id: str) -> str:
     return f'{document_cache_prefix(standard_id)}/index.md'
+
+
+def document_preview_key(standard_id: str) -> str:
+    return f'{document_cache_prefix(standard_id)}/index.png'
 
 
 def document_asset_key(standard_id: str, filename: str) -> str:
@@ -417,6 +421,7 @@ __all__ = [
     'document_asset_key',
     'document_cache_prefix',
     'document_markdown_key',
+    'document_preview_key',
     'download_cached_markdown',
     'get_document_cache_bucket',
     'extract_key_sections',

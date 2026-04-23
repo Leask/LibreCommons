@@ -32,6 +32,13 @@ _RAW_AZURE_OPENAI_ENDPOINT = (
 ).strip()
 
 
+def _env_or_default(name: str, default: str) -> str:
+    value = os.getenv(name)
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return default
+
+
 def _extract_api_version(raw_endpoint: str) -> Optional[str]:
     if not raw_endpoint:
         return None
@@ -51,29 +58,21 @@ def _normalize_azure_endpoint(raw_endpoint: str) -> str:
     return raw_endpoint
 
 
-AZURE_OPENAI_API_VERSION = os.getenv(
+AZURE_OPENAI_API_VERSION = _env_or_default(
     'AZURE_OPENAI_API_VERSION',
     _extract_api_version(_RAW_AZURE_OPENAI_ENDPOINT)
     or '2025-04-01-preview',
 )
 AZURE_OPENAI_ENDPOINT = _normalize_azure_endpoint(_RAW_AZURE_OPENAI_ENDPOINT)
-AZURE_OPENAI_DEPLOYMENT = os.getenv(
+AZURE_OPENAI_DEPLOYMENT = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT',
-    os.getenv('MODEL_LLM', 'gpt-5.4-ii-agent'),
+    _env_or_default('MODEL_LLM', 'gpt-5.4'),
 )
-AZURE_OPENAI_DEPLOYMENT_FAST = os.getenv(
+AZURE_OPENAI_DEPLOYMENT_FAST = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT_FAST',
-    os.getenv(
-        'AZURE_OPENAI_REFINE_DEPLOYMENT',
-        'gpt-5.4-mini',
-    ),
+    'gpt-5.4-mini',
 )
-AZURE_OPENAI_REFINE_DEPLOYMENT = os.getenv(
-    'AZURE_OPENAI_REFINE_DEPLOYMENT',
-    AZURE_OPENAI_DEPLOYMENT_FAST,
-)
-REFINE_QUERY_MODEL = AZURE_OPENAI_DEPLOYMENT_FAST
-MODEL_LLM = os.environ.get(
+MODEL_LLM = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT',
     AZURE_OPENAI_DEPLOYMENT,
 )
@@ -357,7 +356,8 @@ def build_contents(history: list[Any], message: str) -> list[ChatMessage]:
         turn_tokens = user_tokens + assistant_tokens
         if used_tokens + turn_tokens > max_context_tokens:
             break
-        contents.insert(0, {'role': 'assistant', 'content': record.agent_message})
+        contents.insert(
+            0, {'role': 'assistant', 'content': record.agent_message})
         contents.insert(0, {'role': 'user', 'content': record.user_message})
         used_tokens += turn_tokens
 
@@ -981,7 +981,7 @@ async def _refine_query_with_llm(prompt: str, as_json: bool = False) -> str:
         os.environ['ALL_PROXY'] = proxy
     client = get_client()
     request_kwargs: dict[str, Any] = {
-        'model': REFINE_QUERY_MODEL,
+        'model': AZURE_OPENAI_DEPLOYMENT_FAST,
         'input': prompt,
         'temperature': 0.7,
         'top_p': 0.95,
@@ -1022,7 +1022,6 @@ __all__ = [
     'AZURE_OPENAI_DEPLOYMENT',
     'AZURE_OPENAI_DEPLOYMENT_FAST',
     'AZURE_OPENAI_ENDPOINT',
-    'AZURE_OPENAI_REFINE_DEPLOYMENT',
     'ChatResponseState',
     'DEBUG',
     'MODEL_LLM',

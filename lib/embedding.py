@@ -202,10 +202,10 @@ async def ocr(
     text_only: bool = False,
 ) -> Union[dict, str]:
     api_url = os.getenv('AZURE_OCR_ENDPOINT')
-    api_key = os.getenv('AZURE_API_KEY')
+    api_key = os.getenv('AZURE_OCR_API_KEY')
     if not api_url or not api_key:
         raise EnvironmentError(
-            'AZURE_OCR_ENDPOINT or AZURE_API_KEY environment variable is '
+            'AZURE_OCR_ENDPOINT or AZURE_OCR_API_KEY environment variable is '
             'not set.'
         )
     headers = {

@@ -334,6 +334,7 @@ def test_api_preview_document(api_server):
     assert location.startswith("http"), f"Invalid location: {location}"
     # Verify it points to S3-compatible storage or fallback
     allowed_hosts = (
+        "commons-document-cache.iiapp.dev",
         "commons-storage.ii.inc",
         ".s3.amazonaws.com",
         "webstatics.ii.inc",
@@ -341,6 +342,9 @@ def test_api_preview_document(api_server):
     assert any(host in location for host in allowed_hosts), (
         f"Unexpected redirect location: {location}"
     )
+    if "webstatics.ii.inc" not in location:
+        assert "/index.png" in location, location
+        assert "public/image_cache" not in location, location
 
 
 def test_pubmed_a2a_agent_card(api_server):

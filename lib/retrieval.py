@@ -1,6 +1,5 @@
 import asyncio
 import functools
-import hashlib
 import inspect
 import io
 import json
@@ -21,13 +20,16 @@ from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
 from lib.db import execute_query, table_name
-from lib.document import get_document_cache_bucket
+from lib.document import (
+    document_preview_key,
+    get_document_cache_bucket,
+    public_url_for_key,
+)
 from lib.sql import (
     template_get_query_cache,
     template_upsert_query_cache,
 )
 from lib.s3 import (
-    build_public_s3_url,
     put_s3_bytes,
     s3_key_exists,
 )
@@ -49,10 +51,6 @@ logger = logging.getLogger(__name__)
 QUERY_CACHE_TABLE = table_name('sys_cache')
 _query_cache_storage_ready = False
 _query_cache_storage_lock = asyncio.Lock()
-PREVIEW_BUCKET_ENV = 'COMMONS_PREVIEW_BUCKET'
-PREVIEW_ENDPOINT_ENV = 'COMMONS_PREVIEW_ENDPOINT'
-PREVIEW_PUBLIC_BASE_URL_ENV = 'COMMONS_PREVIEW_PUBLIC_BASE_URL'
-PREVIEW_PREFIX_ENV = 'COMMONS_PREVIEW_PREFIX'
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -507,6 +505,7 @@ def pack_resp_for_agent(res, pack_func):
     return res
 
 def _generate_markdown_preview_sync(
+    standard_id: str,
     markdown_text: str,
     refresh: bool = False,
 ) -> str:
@@ -516,45 +515,14 @@ def _generate_markdown_preview_sync(
     The background is dark, and the content area is white (document style).
     Returns the public URL of the generated preview image.
     """
-    bucket_name = (
-        os.getenv(PREVIEW_BUCKET_ENV, '').strip()
-        or get_document_cache_bucket()
-    )
-
-    # Calculate Hash for Caching
-    # format: preview + markdown_text
-    hash_input = f"preview: {markdown_text}"
-    sha256_hash = hashlib.sha256(hash_input.encode('utf-8')).hexdigest()
-
-    preview_prefix = (
-        os.getenv(PREVIEW_PREFIX_ENV, '').strip().strip('/')
-        or 'public/image_cache'
-    )
-    blob_path = f'{preview_prefix}/{sha256_hash}.png'
+    bucket_name = get_document_cache_bucket()
+    blob_path = document_preview_key(standard_id)
     preview_endpoint = (
-        os.getenv(PREVIEW_ENDPOINT_ENV, '').strip()
-        or os.getenv('COMMONS_DOCUMENT_CACHE_ENDPOINT', '').strip()
+        os.getenv('COMMONS_DOCUMENT_CACHE_ENDPOINT', '').strip()
         or os.getenv('AWS_ENDPOINT_URL_S3', '').strip()
         or None
     )
-    preview_public_base_url = (
-        os.getenv(PREVIEW_PUBLIC_BASE_URL_ENV, '').strip()
-        or os.getenv('COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL', '').strip()
-        or None
-    )
-    preview_public_endpoint = (
-        os.getenv('S3_PUBLIC_ENDPOINT', '').strip()
-        or os.getenv(PREVIEW_ENDPOINT_ENV, '').strip()
-        or os.getenv('COMMONS_DOCUMENT_CACHE_ENDPOINT', '').strip()
-        or os.getenv('AWS_ENDPOINT_URL_S3', '').strip()
-        or None
-    )
-    public_url = build_public_s3_url(
-        bucket_name,
-        blob_path,
-        public_base_url=preview_public_base_url,
-        endpoint_url=preview_public_endpoint,
-    )
+    public_url = public_url_for_key(blob_path, bucket=bucket_name)
 
     if not refresh and s3_key_exists(
         bucket_name,
@@ -749,11 +717,13 @@ def _generate_markdown_preview_sync(
 
 
 async def generate_markdown_preview(
+    standard_id: str,
     markdown_text: str,
     refresh: bool = False,
 ) -> str:
     return await asyncio.to_thread(
         _generate_markdown_preview_sync,
+        standard_id,
         markdown_text,
         refresh,
     )

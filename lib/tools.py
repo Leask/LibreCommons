@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from lib.embedding import text_encode
 from lib.db import execute_query
-from lib.document import chunk
+from lib.document import chunk, normalize_standard_document_id
 from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
     generate_markdown_preview,
@@ -249,10 +249,16 @@ async def get_preview_by_id(
     refresh: bool = False,
 ) -> Optional[str]:
     try:
+        record = await get_meta_by_id(identifier)
+        standard_id = _standard_document_id_from_meta(record)
         _, markdown = await get_markdown_by_id(identifier, fast=True)
         if not markdown:
             raise ValueError(f'Markdown not found for {identifier}')
-        return await generate_markdown_preview(markdown, refresh=refresh)
+        return await generate_markdown_preview(
+            standard_id,
+            markdown,
+            refresh=refresh,
+        )
     except Exception as exc:
         logger.exception(
             'Error generating preview for %s: %s',
@@ -269,6 +275,26 @@ async def _get_document_prepare_lock(document_id: str) -> asyncio.Lock:
             lock = asyncio.Lock()
             _chunk_ready_locks[document_id] = lock
         return lock
+
+
+def _standard_document_id_from_meta(record: dict) -> str:
+    identifier = str(record.get('id') or '').strip()
+    source, id_type, id_value = parse_identifier(identifier)
+
+    if source == 'arxiv':
+        paper_id = str(record.get('extended', {}).get('id') or id_value).strip()
+        if not paper_id:
+            raise ValueError(f'Unable to resolve arXiv paper id: {identifier}')
+        return normalize_standard_document_id('arxiv', paper_id)
+
+    if source == 'pubmed':
+        prefix = 'PMC' if id_type == 'pmcid' else 'PM'
+        return normalize_standard_document_id('pubmed', f'{prefix}{id_value}')
+
+    if source == 'policy_ca':
+        return normalize_standard_document_id('policy_ca', str(id_value))
+
+    raise ValueError(f'Unsupported preview source: {source}')
 
 
 async def ensure_document_chunk_storage() -> None:

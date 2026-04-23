@@ -71,7 +71,8 @@ prefer the PMCID-based identifier when it is available.
 - A reachable TEI endpoint for embeddings
 - Azure OpenAI / OpenAI-compatible deployment for the live agent path
 - A fast Azure OpenAI deployment for lightweight refine calls
-- S3-compatible object storage for markdown cache and preview assets
+- S3-compatible object storage for document cache objects
+  (`index.md`, `index.png`, and `assets/`)
 
 Required:
 
