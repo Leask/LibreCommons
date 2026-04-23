@@ -12,6 +12,7 @@ from lib.sql import build_reset_oai_progress_sql
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
 from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
+from .pubmed_citations import PubMedImpactMaintenanceWorker
 from .reporting import select_datasets
 from .scheduler import HamsterScheduler
 
@@ -61,6 +62,7 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             tasks.extend(build_pubmed_oai_harvesters())
             tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
+            tasks.append(PubMedImpactMaintenanceWorker())
 
     tasks.append(CleanupWorker())
 
@@ -174,6 +176,7 @@ __all__ = [
     'DATASETS',
     'MarkdownCacheWorker',
     'PreprocessWorker',
+    'PubMedImpactMaintenanceWorker',
     'build_pipeline',
     'main',
     'parse_args',

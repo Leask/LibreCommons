@@ -438,11 +438,11 @@ class SearchPaperResultItem(BaseModel):
     pub_date: Optional[str]
     journal: str
     license: str
-    reference_count: int
     url_ii: str
     url_source: str
     url_markdown: str
     extended: Dict[str, Any]
+    model_config = ConfigDict(extra='allow')
 
 
 class SearchDocumentsResp(BaseModel):
@@ -466,7 +466,7 @@ class SearchDocumentsResp(BaseModel):
                         "pub_date": "2024-05-00",
                         "journal": "Example Journal",
                         "license": "http://creativecommons.org/licenses/by/4.0/",
-                        "reference_count": 12,
+                        "citation_count": 12,
                         "url_ii": "https://commons.ii.inc/documents/arxiv:2209.00001",
                         "url_source": "https://arxiv.org/abs/2209.00001",
                         "url_markdown": (

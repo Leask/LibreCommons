@@ -1,6 +1,3 @@
-from collections.abc import Mapping
-
-
 def build_refine_query_prompt(
     query: str,
     *,
@@ -33,9 +30,7 @@ def build_refine_query_prompt(
 
 
 def build_main_agent_system_instruction(
-    cutoff_dates: Mapping[str, str | None] | None,
     *,
-    current_datetime: str,
     max_authors_and_orgs: int,
 ) -> str:
     return f"""
@@ -50,9 +45,6 @@ Policy corpus profile and routing guidance:
 - Prefer arXiv/PubMed when the user intent is primarily scientific research rather than California legal/policy content; combine corpora only when the question clearly spans both.
 - Policy sub-collections have uneven embedding coverage. Do not rely on vector-only retrieval for policy by default. Start with hybrid retrieval, and increase BM25 weight when queries contain exact legal phrases, section/rule numbers, citations, form names, notice titles, or OCR-noisy text patterns.
 - When users mention a known California agency, program, or document family, preserve those constraints explicitly in the policy search query. The current policy tool does not expose separate structured filter fields.
-
-Currently system datetime is {current_datetime}.
-Your knowledge cutoff dates are {cutoff_dates or 'unknown'}.
 
 Documents in the system are uniquely indexed using a unified ID format,
 examples:
@@ -71,6 +63,8 @@ You will have access to external tools to help you complete tasks, including:
 - Query document chunks using by topic description or keyword search.
 - Retrieve structured metadata for a research paper by its ID.
 - Retrieve markdown summaries for a research paper by its ID.
+- `get_current_time` tool: Use this when the user asks about the current time, today's date, relative dates, or whether a date is in the past or future.
+- `get_knowledge_cutoff_date` tool: Use this when the user asks about corpus freshness, local data coverage, or knowledge cutoff dates.
 - `web_search` tool: Use this sparingly for information that is clearly outside the local corpora, explicitly requires the latest external updates, or remains unanswered after checking the built-in corpus tools. Prefer local arXiv, PubMed, and policy tools first when they are relevant.
 
 Use the available tools when appropriate, but avoid unnecessary external searches if the local corpora already cover the user's need. If the user's question is not related to arXiv papers, PubMed articles, or policy/legal documents, politely inform them and offer relevant suggestions.

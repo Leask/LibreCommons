@@ -5,6 +5,8 @@ from lib.llm import (
     tools,
 )
 from lib.arxiv import query_arxiv_tool
+from lib.prompts import build_main_agent_system_instruction
+from lib.tools import get_current_time, get_knowledge_cutoff_date
 
 
 def test_register_tool_deduplicates_by_function_name():
@@ -120,3 +122,47 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
         assert parameters['properties']['date_range_end']['default'] is None
     finally:
         tools[:] = original_tools
+
+
+def test_time_and_cutoff_tools_expose_self_describing_schemas():
+    original_tools = list(tools)
+
+    try:
+        tools[:] = []
+        register_tool(get_current_time)
+        register_tool(get_knowledge_cutoff_date)
+
+        configured_tools, tool_map = _build_responses_tool_specs()
+        function_tools = {
+            tool['name']: tool
+            for tool in configured_tools
+            if tool.get('type') == 'function'
+        }
+
+        assert tool_map['get_current_time'] is get_current_time
+        assert tool_map['get_knowledge_cutoff_date'] is (
+            get_knowledge_cutoff_date
+        )
+        assert 'current time' in function_tools[
+            'get_current_time'
+        ]['description']
+        assert 'knowledge cutoff' in function_tools[
+            'get_knowledge_cutoff_date'
+        ]['description']
+        assert function_tools['get_current_time']['parameters'].get(
+            'required'
+        ) in (None, [])
+        assert function_tools['get_knowledge_cutoff_date'][
+            'parameters'
+        ].get('required') in (None, [])
+    finally:
+        tools[:] = original_tools
+
+
+def test_main_agent_prompt_does_not_embed_dynamic_time_values():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'Currently system datetime is' not in prompt
+    assert 'Your knowledge cutoff dates are' not in prompt
+    assert '`get_current_time` tool' in prompt
+    assert '`get_knowledge_cutoff_date` tool' in prompt

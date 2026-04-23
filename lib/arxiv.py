@@ -23,7 +23,8 @@ from lib.db import (
     query,
 )
 from lib.env import GlobalConfig
-from lib.embedding import ocr, text_encode
+from lib.embedding import text_encode
+from lib.ocr import ocr
 from lib.llm import refine_query
 from lib.reranker import (
     MAX_RERANK_INPUT_LEN,
@@ -939,7 +940,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'pub_date': format_arxiv_pub_date(meta.get('publish_date')),
         'journal': meta.get('journal_ref') or '',
         'license': meta.get('license') or '',
-        'reference_count': meta.get('citation_count') or 0,
+        'citation_count': meta.get('citation_count') or 0,
         'url_ii': url_ii,
         'url_source': url_source,
         'url_markdown': url_markdown,

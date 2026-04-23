@@ -3,6 +3,7 @@ import logging
 import os
 import random
 import re
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from lib.embedding import text_encode
@@ -203,8 +204,36 @@ async def get_meta_by_id(identifier: str) -> dict:
     return record
 
 
+async def get_current_time() -> dict[str, str]:
+    """Return the current time and date from the server clock.
+
+    Use this tool when the user asks about the current time, today's date,
+    relative dates, or whether a date is in the past or future.
+
+    Returns:
+        Current local and UTC timestamps, dates, and timezone information.
+    """
+    local_now = datetime.now().astimezone()
+    utc_now = datetime.now(timezone.utc)
+    return {
+        'current_datetime': local_now.isoformat(),
+        'current_date': local_now.date().isoformat(),
+        'timezone': str(local_now.tzinfo),
+        'utc_datetime': utc_now.isoformat(),
+        'utc_date': utc_now.date().isoformat(),
+    }
+
+
 async def get_knowledge_cutoff_date() -> dict[str, str | None]:
-    """Return the latest cutoff dates for all supported sources."""
+    """Return the latest knowledge cutoff dates for local corpora.
+
+    Use this tool when the user asks about data freshness, corpus coverage,
+    whether the local arXiv/PubMed/policy indexes include recent documents, or
+    what the local knowledge cutoff is.
+
+    Returns:
+        Cutoff dates for the arXiv, PubMed, and California policy corpora.
+    """
     arxiv_cutoff, pubmed_cutoff, policy_cutoff = await asyncio.gather(
         get_arxiv_knowledge_cutoff_date(),
         get_pubmed_knowledge_cutoff_date(),
@@ -564,6 +593,7 @@ __all__ = [
     'fetch_markdown_by_id_for_analysis',
     'fetch_markdown_by_id_for_view',
     'get_chunks_ready',
+    'get_current_time',
     'get_knowledge_cutoff_date',
     'get_markdown_by_id',
     'get_meta_by_id',

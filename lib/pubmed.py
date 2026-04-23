@@ -104,7 +104,7 @@ PUBMED_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
 # data features
 PUBMED = 'pubmed'
 MAX_REFERENCE_COUNT = 200
-MAX_SMALLINT = 32767
+MAX_INTEGER = 2147483647
 MIN_PUBLISH_DATE = 17000100
 MAX_PUBLISH_DATE = 21001231
 DEFAULT_DATE_RANGE_START = 0
@@ -365,6 +365,9 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'journal': meta.get('journal') or '',
         'license': '',
         'reference_count': meta.get('reference_count') or 0,
+        'citation_count': meta.get('citation_count') or 0,
+        'citation_score': meta.get('citation_score') or 0,
+        'impact_score': meta.get('impact_score') or 0,
         'url_ii': url_ii,
         'url_source': url_source,
         'url_markdown': url_markdown,
@@ -373,6 +376,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
             'hash': hash_value,
             'pmid': pmid,
             'pmcid': pmcid,
+            'impact_meta': meta.get('impact_meta') or {},
         },
     }
 
@@ -495,6 +499,10 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
             'pub_date_year_month': pub_date_year_month,
             'journal': journal,
             'reference_count': 0,
+            'citation_count': 0,
+            'citation_score': 0,
+            'impact_score': 0,
+            'impact_meta': {},
             'url': f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
             'license': '',
         }
@@ -1362,7 +1370,7 @@ def _collect_reference_count(
     value = node.get('count')
     if value and value.isdigit():
         count = int(value)
-        if count <= MAX_SMALLINT:
+        if count <= MAX_INTEGER:
             return count
     return None
 
@@ -1954,7 +1962,7 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'nlm_ta': record.journal_meta.get('nlm_ta'),
         'journal_title': journal_title,
         'abstract': record.abstract,
-        'reference_count': record.reference_count,
+        'reference_count': record.reference_count or 0,
         'open_access': record.open_access,
         'publish_date': publish_date,
         'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',

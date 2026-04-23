@@ -85,6 +85,9 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakePubMedMarkdownWorker:
         pass
 
+    class FakePubMedImpactMaintenanceWorker:
+        pass
+
     class FakePubMedPMCHarvester:
         pass
 
@@ -130,6 +133,11 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'CleanupWorker',
         FakeCleanupWorker,
     )
+    monkeypatch.setattr(
+        hamster_service,
+        'PubMedImpactMaintenanceWorker',
+        FakePubMedImpactMaintenanceWorker,
+    )
 
     workers = hamster_service.build_pipeline('all')
 
@@ -141,6 +149,7 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakePubMedPMCFMHarvester',
         'FakePubMedVectorWorker',
         'FakePubMedMarkdownWorker',
+        'FakePubMedImpactMaintenanceWorker',
         'FakeCleanupWorker',
     ]
 

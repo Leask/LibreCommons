@@ -189,6 +189,7 @@ def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:
     payload = build_article_payload(record)
 
     assert payload['open_access'] is None
+    assert payload['reference_count'] == 0
 
 
 def test_pubmed_oai_persist_uses_merge_upsert(monkeypatch) -> None:
@@ -268,6 +269,7 @@ def test_pubmed_oai_persist_uses_merge_upsert(monkeypatch) -> None:
     assert 'existing.subjects || EXCLUDED.subjects' not in article_sql
     assert 'WHEN cardinality(EXCLUDED.categories) > 0' in article_sql
     assert 'updated_at = CURRENT_TIMESTAMP' in article_sql
+    assert 'reference_count = GREATEST(' in article_sql
     assert 'ingest_ts = CURRENT_TIMESTAMP' not in article_sql
     assert 'DO NOTHING' not in article_sql
     assert citation_calls == [('1', [])]

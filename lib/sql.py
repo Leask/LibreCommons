@@ -342,9 +342,9 @@ def build_upsert_pubmed_article_sql(
                 THEN EXCLUDED.authors
                 ELSE existing.authors
             END,
-            reference_count = COALESCE(
-                EXCLUDED.reference_count,
-                existing.reference_count
+            reference_count = GREATEST(
+                existing.reference_count::integer,
+                COALESCE(EXCLUDED.reference_count, 0)::integer
             ),
 {open_access_update}            publish_date = COALESCE(
                 EXCLUDED.publish_date,
@@ -426,6 +426,241 @@ def build_upsert_pubmed_citations_sql(
            OR item.pmid IS NOT NULL
            OR item.doi IS NOT NULL
         ON CONFLICT DO NOTHING
+    """.strip()
+
+
+def build_update_pubmed_impact_metrics_sql(
+    *,
+    article_table_name: str,
+    citation_table_name: str,
+    damping_factor: float = 0.85,
+    base_citation_score: float = 0.15,
+) -> str:
+    damping_factor_sql = f'{float(damping_factor):.6f}'
+    base_citation_score_sql = f'{float(base_citation_score):.6f}'
+    return f"""
+        WITH target AS MATERIALIZED (
+            SELECT
+                pmcid,
+                pmid,
+                doi,
+                publish_date,
+                reference_count,
+                citation_count,
+                citation_score,
+                impact_score,
+                impact_meta
+            FROM {article_table_name}
+            ORDER BY updated_at ASC, pmcid ASC
+            LIMIT 1
+        ),
+        outgoing_edges AS (
+            SELECT cited_refs.ctid
+            FROM target
+            CROSS JOIN LATERAL (
+                SELECT citation.ctid
+                FROM {citation_table_name} AS citation
+                WHERE citation.by_pmcid = target.pmcid
+                  AND citation.pmcid IS NOT NULL
+                UNION
+                SELECT citation.ctid
+                FROM {citation_table_name} AS citation
+                WHERE citation.by_pmcid = target.pmcid
+                  AND citation.pmid IS NOT NULL
+                UNION
+                SELECT citation.ctid
+                FROM {citation_table_name} AS citation
+                WHERE citation.by_pmcid = target.pmcid
+                  AND citation.doi IS NOT NULL
+            ) AS cited_refs
+        ),
+        outgoing AS (
+            SELECT COUNT(*)::integer AS reference_count
+            FROM outgoing_edges
+        ),
+        incoming_edges AS (
+            SELECT citation.by_pmcid
+            FROM target
+            CROSS JOIN LATERAL (
+                SELECT by_pmcid
+                FROM {citation_table_name} AS citation
+                WHERE citation.pmcid = target.pmcid
+                UNION
+                SELECT by_pmcid
+                FROM {citation_table_name} AS citation
+                WHERE target.pmid IS NOT NULL
+                  AND citation.pmid = target.pmid
+                UNION
+                SELECT by_pmcid
+                FROM {citation_table_name} AS citation
+                WHERE target.doi IS NOT NULL
+                  AND target.doi <> ''
+                  AND citation.doi = target.doi
+            ) AS citation
+        ),
+        incoming_sources AS (
+            SELECT DISTINCT
+                source.pmcid,
+                source.reference_count,
+                source.citation_score,
+                source.publish_date
+            FROM incoming_edges AS citation
+            JOIN {article_table_name} AS source
+              ON source.pmcid = citation.by_pmcid
+        ),
+        incoming AS (
+            SELECT COUNT(DISTINCT citation.by_pmcid)::integer
+                AS citation_count
+            FROM incoming_edges AS citation
+        ),
+        counts AS (
+            SELECT
+                GREATEST(
+                    target.reference_count,
+                    outgoing.reference_count
+                )::integer AS reference_count,
+                GREATEST(
+                    target.citation_count,
+                    incoming.citation_count
+                )::integer AS citation_count
+            FROM target
+            CROSS JOIN outgoing
+            CROSS JOIN incoming
+        ),
+        article_age AS (
+            SELECT GREATEST(
+                (
+                    CURRENT_DATE - (
+                        make_date(
+                            GREATEST(target.publish_date / 10000, 1),
+                            LEAST(
+                                GREATEST(
+                                    (target.publish_date / 100) % 100,
+                                    1
+                                ),
+                                12
+                            ),
+                            1
+                        ) + (
+                            LEAST(
+                                GREATEST(target.publish_date % 100, 1),
+                                28
+                            ) - 1
+                        )
+                    )
+                )::double precision / 365.25,
+                1.0::double precision
+            ) AS years
+            FROM target
+        ),
+        graph_score AS (
+            SELECT (
+                {base_citation_score_sql}::double precision
+                + {damping_factor_sql}::double precision * COALESCE(
+                    SUM(
+                        incoming_sources.citation_score::double precision
+                        / GREATEST(
+                            incoming_sources.reference_count,
+                            1
+                        )::double precision
+                    ),
+                    0.0::double precision
+                )
+            ) AS citation_score
+            FROM incoming_sources
+        ),
+        metrics AS (
+            SELECT
+                counts.reference_count,
+                counts.citation_count,
+                (counts.citation_count::double precision / article_age.years)
+                    AS citation_rate,
+                graph_score.citation_score,
+                (
+                    LN(1.0::double precision + counts.citation_count)
+                    + 0.25::double precision * LN(
+                        1.0::double precision
+                        + GREATEST(
+                            graph_score.citation_score,
+                            0.0::double precision
+                        )
+                    )
+                    + 0.10::double precision * (
+                        counts.citation_count::double precision
+                        / article_age.years
+                    )
+                ) AS impact_score,
+                article_age.years AS publication_age_years
+            FROM counts
+            CROSS JOIN article_age
+            CROSS JOIN graph_score
+        ),
+        updated AS (
+            UPDATE {article_table_name} AS article
+            SET
+                reference_count = metrics.reference_count,
+                citation_count = metrics.citation_count,
+                citation_score = metrics.citation_score::real,
+                impact_score = metrics.impact_score::real,
+                impact_meta = jsonb_build_object(
+                    'formula_version', 1,
+                    'citation_rate', metrics.citation_rate,
+                    'publication_age_years',
+                    metrics.publication_age_years,
+                    'citation_score', metrics.citation_score,
+                    'impact_score', metrics.impact_score,
+                    'reference_count_source',
+                    'pubmed_citation_graph',
+                    'citation_count_source',
+                    'pubmed_citation_graph'
+                ),
+                updated_at = CURRENT_TIMESTAMP
+            FROM metrics
+            WHERE article.pmcid = (SELECT pmcid FROM target)
+            RETURNING
+                article.pmcid,
+                article.reference_count AS stored_reference_count,
+                article.citation_count AS stored_citation_count,
+                article.citation_score AS stored_citation_score,
+                article.impact_score AS stored_impact_score,
+                article.impact_meta AS stored_impact_meta
+        )
+        SELECT
+            target.pmcid,
+            target.reference_count AS previous_reference_count,
+            target.citation_count AS previous_citation_count,
+            target.citation_score AS previous_citation_score,
+            target.impact_score AS previous_impact_score,
+            outgoing.reference_count AS computed_reference_count,
+            incoming.citation_count AS computed_citation_count,
+            metrics.citation_score AS computed_citation_score,
+            metrics.impact_score AS computed_impact_score,
+            updated.stored_reference_count,
+            updated.stored_citation_count,
+            updated.stored_citation_score,
+            updated.stored_impact_score,
+            updated.stored_impact_meta,
+            (
+                updated.stored_reference_count
+                    > target.reference_count
+            ) AS reference_count_changed,
+            (
+                updated.stored_citation_count
+                    > target.citation_count
+            ) AS citation_count_changed,
+            (
+                updated.stored_citation_score
+                    IS DISTINCT FROM target.citation_score
+            ) AS citation_score_changed,
+            (
+                updated.stored_impact_score
+                    IS DISTINCT FROM target.impact_score
+            ) AS impact_score_changed
+        FROM target
+        CROSS JOIN outgoing
+        CROSS JOIN incoming
+        CROSS JOIN metrics
+        JOIN updated ON updated.pmcid = target.pmcid
     """.strip()
 
 
@@ -1947,6 +2182,10 @@ def build_fetch_pubmed_article_info_sql(
         {publish_date_month_sql(publish_date)} AS pub_date_month,
         {publish_date_day_sql(publish_date)} AS pub_date_day,
         COALESCE(a.reference_count, 0) AS reference_count,
+        COALESCE(a.citation_count, 0) AS citation_count,
+        COALESCE(a.citation_score, 0) AS citation_score,
+        COALESCE(a.impact_score, 0) AS impact_score,
+        COALESCE(a.impact_meta, '{{}}'::jsonb) AS impact_meta,
         COALESCE(a.journal_title::text, '') AS journal,
         COALESCE(a.authors, ARRAY[]::text[]) AS authors
         FROM {table_name} AS a
@@ -3212,6 +3451,7 @@ __all__ = [
     'build_upsert_arxiv_metadata_sql',
     'build_upsert_pubmed_article_sql',
     'build_upsert_pubmed_citations_sql',
+    'build_update_pubmed_impact_metrics_sql',
     'build_save_oai_resumption_token_sql',
     'build_session_schema_statements',
     'build_sys_chunks_storage_statements',

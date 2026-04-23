@@ -40,6 +40,7 @@ from lib.tools import (
     expand_markdown_placeholders,
     fetch_markdown_by_id_for_analysis,
     fetch_markdown_by_id_for_view,
+    get_current_time,
     get_knowledge_cutoff_date,
     get_meta_by_id,
     query_chunks_in_document,
@@ -310,8 +311,6 @@ async def send(
 
 async def get_system_instruction() -> str:
     return build_main_agent_system_instruction(
-        await get_knowledge_cutoff_date(),
-        current_datetime=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         max_authors_and_orgs=MAX_AUTHORS_AND_ORGS,
     )
 
@@ -556,6 +555,8 @@ shared_llm.register_tool(query_chunks_in_document)
 shared_llm.register_tool(get_meta_by_id)
 shared_llm.register_tool(fetch_markdown_by_id_for_view)
 shared_llm.register_tool(fetch_markdown_by_id_for_analysis)
+shared_llm.register_tool(get_current_time)
+shared_llm.register_tool(get_knowledge_cutoff_date)
 
 __all__ = [
     'A2AHttpApplication',

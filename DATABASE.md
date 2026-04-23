@@ -38,11 +38,17 @@ There are three kinds of tables:
   - `pmid BIGINT NULL`
   - text fields include `title`, `abstract`, `introduction`
   - includes `publish_date INTEGER NOT NULL`
+  - includes `reference_count INTEGER NOT NULL DEFAULT 0`
+  - includes `citation_count INTEGER NOT NULL DEFAULT 0`
+  - includes `citation_score REAL NOT NULL DEFAULT 0`
+  - includes `impact_score REAL NOT NULL DEFAULT 0`
+  - includes `impact_meta JSONB NOT NULL DEFAULT '{}'::jsonb`
   - includes `vector halfvec(256)` for main-document retrieval
 - `commons.data_pubmed_journals`
   - journal lookup table
 - `commons.data_pubmed_citation`
-  - citation edges and citation metadata
+  - citation edges from `by_pmcid` to cited `pmcid`, `pmid`, or `doi`
+  - supports rebuilding PubMed reference, citation, and impact metrics
 
 ### policy_ca
 

@@ -15,6 +15,7 @@ from lib.arxiv import (
     fix_date_range,
     normalize_date_range,
     pack_arxiv_html_markdown,
+    pack_arxiv_meta,
 )
 from lib.oai import get_request_rate_limiter
 from lib.arxiv_html2md import (
@@ -87,6 +88,31 @@ def test_normalize_tool_categories_discards_broad_roots():
         'cs.LG',
     ]
     assert _normalize_tool_categories(['cs', 'stat']) is None
+
+
+def test_pack_arxiv_meta_exposes_citation_count_not_reference_count():
+    packed = pack_arxiv_meta(
+        {
+            'id': '2501.01234',
+            'title': 'Example',
+            'citation_count': 42,
+        }
+    )
+
+    assert packed['citation_count'] == 42
+    assert 'reference_count' not in packed
+
+
+def test_pack_arxiv_meta_defaults_missing_citation_count_to_zero():
+    packed = pack_arxiv_meta(
+        {
+            'id': '2501.01234',
+            'title': 'Example',
+        }
+    )
+
+    assert packed['citation_count'] == 0
+    assert 'reference_count' not in packed
 
 
 def test_format_arxiv_inline_math_simplifies_symbolic_algorithm_terms():

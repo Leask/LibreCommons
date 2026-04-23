@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import mimetypes
 import os
@@ -18,6 +17,7 @@ from lib.s3 import (
     build_public_s3_url,
     build_s3_uri,
 )
+from lib.ocr import decode_ocr_image
 
 
 nltkReady = False
@@ -375,18 +375,6 @@ async def upload_asset(
     return await upload_bytes(key, data, content_type)
 
 
-def _decode_ocr_image(image_base64: str) -> tuple[bytes, str]:
-    if ',' in image_base64:
-        header, encoded = image_base64.split(',', 1)
-    else:
-        header, encoded = '', image_base64
-
-    content_type = 'image/png'
-    if header.startswith('data:'):
-        content_type = header[5:].split(';', 1)[0] or content_type
-    return base64.b64decode(encoded), content_type
-
-
 async def pack_ocr_markdown(
     standard_id: str,
     ocr_data: dict,
@@ -399,7 +387,7 @@ async def pack_ocr_markdown(
             image_base64 = image.get('image_base64')
             if not image_id or not image_base64:
                 continue
-            image_data, content_type = _decode_ocr_image(image_base64)
+            image_data, content_type = decode_ocr_image(image_base64)
             image_url = await upload_asset(
                 standard_id,
                 str(image_id),

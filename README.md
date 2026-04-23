@@ -167,6 +167,48 @@ Primary corpus tables:
 See [DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md) for the
 current table layout and ownership model.
 
+PubMed citation-derived maintenance is documented in
+[docs/pubmed-impact-maintenance.md](/Users/leask/Documents/II/commons-dev/docs/pubmed-impact-maintenance.md).
+
+## PostgreSQL planner statistics
+
+PostgreSQL query plans depend on table and column statistics. Those statistics
+are not the same thing as indexes:
+
+- indexes provide access paths
+- `ANALYZE` provides cardinality and distribution estimates so the planner can
+  choose the right access path
+
+After creating indexes on large tables, restoring a database, or running a
+large backfill, run `ANALYZE` before judging query latency. Without fresh
+statistics, PostgreSQL may still see the new index but misestimate selectivity,
+choose an expensive plan, or trigger JIT for a query that should be
+millisecond-scale.
+
+For full database restores or large deployments, prefer:
+
+```bash
+vacuumdb --analyze-in-stages --dbname="$POSTGRES_DB"
+```
+
+For targeted migrations, analyze the affected table or columns directly. For
+example, the PubMed citation reverse-lookup indexes need statistics on the
+lookup and grouping columns:
+
+```sql
+ANALYZE commons.data_pubmed_citation (
+    by_pmcid,
+    pmcid,
+    pmid,
+    doi
+);
+```
+
+This is a deployment or migration follow-up, not a periodic application task.
+During normal operation PostgreSQL autoanalyze should maintain statistics as
+tables change. Run manual `ANALYZE` again after bulk imports, restores, major
+backfills, or when `EXPLAIN` shows severe row-count misestimates.
+
 ## Testing
 
 Library and retrieval tests:
