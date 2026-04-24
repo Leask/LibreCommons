@@ -167,6 +167,17 @@ Primary corpus tables:
 See [DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md) for the
 current table layout and ownership model.
 
+Bootstrap SQL for a fresh database lives in:
+
+- [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
+- [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
+
+Run the schema file first, load corpus data, then run the indexes file to
+build constraints, foreign keys, BM25 indexes, and VectorChord indexes. For an
+empty test database without corpus data, run only the schema file; the
+`psql_bm25s` indexes in the indexes file are intended to be built after data
+loading.
+
 PubMed citation-derived maintenance is documented in
 [docs/pubmed-impact-maintenance.md](/Users/leask/Documents/II/commons-dev/docs/pubmed-impact-maintenance.md).
 
@@ -271,4 +282,4 @@ Those are intentionally being removed from the active path.
 
 If you are working from an older database snapshot, do not expect in-place
 upgrade scripts inside this repository. The supported path is to provision the
-current schema shape directly.
+current schema shape directly from the bootstrap SQL above.

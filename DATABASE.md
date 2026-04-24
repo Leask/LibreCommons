@@ -139,7 +139,24 @@ The runtime also ensures smaller operational dependencies when possible:
 
 ## Initialization policy
 
-Current initialization is runtime-first:
+For a fresh database, provision the current schema shape directly:
+
+1. Run
+   [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
+   to create extensions, `commons`, types, tables, defaults, and sequences.
+2. Load corpus data.
+3. Run
+   [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
+   to create constraints, foreign keys, BM25 indexes, trigram indexes, and
+   VectorChord indexes.
+4. Run `ANALYZE`, or for full restores use
+   `vacuumdb --analyze-in-stages --dbname="$POSTGRES_DB"`.
+
+For an empty test database without corpus data, run only the schema file. The
+`psql_bm25s` indexes in the indexes file are intended to be built after data
+loading; building them on completely empty tables can fail.
+
+Runtime initialization remains narrow:
 
 - `python3 -m api`
   - connects to PostgreSQL
