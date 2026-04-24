@@ -128,8 +128,8 @@ There are three kinds of tables:
 The runtime assumes the database environment already supports:
 
 - VectorChord `rabitq8` vector storage/indexing used by the corpus tables.
-  `vchordrq` indexes should carry `probes = '100'` as a relation option so
-  query behavior does not depend on per-connection GUC state.
+  `vchordrq` indexes should carry source-specific `probes` relation options
+  so query behavior does not depend on per-connection GUC state.
 - BM25 indexes used by `psql_bm25s`
 
 The runtime also ensures smaller operational dependencies when possible:

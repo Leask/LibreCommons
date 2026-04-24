@@ -21,7 +21,7 @@ WITH (options = $$
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-$$, probes = '100')
+$$, probes = '1024')
 WHERE vector IS NOT NULL;
 
 SELECT
