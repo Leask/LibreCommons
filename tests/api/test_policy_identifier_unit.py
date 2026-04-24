@@ -1,6 +1,6 @@
 import pytest
 
-from lib.retrieval import parse_identifier
+from lib.retrieval import normalize_doi, parse_identifier
 
 
 pytestmark = pytest.mark.unit
@@ -46,3 +46,19 @@ def test_parse_identifier_accepts_arxiv_doi():
     assert source == 'arxiv'
     assert id_type == 'doi'
     assert value == '10.48550/arXiv.2411.01830'
+
+
+def test_normalize_doi_returns_first_clean_doi():
+    assert normalize_doi(
+        'https://doi.org/10.1007/JHEP02(2024)023, 10.9999/second'
+    ) == '10.1007/JHEP02(2024)023'
+    assert normalize_doi(
+        'DOI:10.1016/j.physleta.2024.129306'
+    ) == '10.1016/j.physleta.2024.129306'
+    assert normalize_doi(
+        '10.1002/andp.201000099; 10.1002/andp.201200739'
+    ) == '10.1002/andp.201000099'
+    assert normalize_doi(
+        '10.1002/1521-3889(200211)11:10/11<717::AID-ANDP717>3.0.CO;2-6'
+    ) == '10.1002/1521-3889(200211)11:10/11<717::AID-ANDP717>3.0.CO;2-6'
+    assert normalize_doi('not a doi') == ''

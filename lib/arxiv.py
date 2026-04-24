@@ -58,6 +58,7 @@ from lib.retrieval import (
     SCORING_YEAR_RANGE,
     download_resource,
     get_public_base_url,
+    normalize_doi,
     pack_resp_for_agent,
     pack_max_score,
     parse_identifier,
@@ -343,7 +344,7 @@ def build_record_payload(record: ArxivRecord) -> dict:
         'title': record.title,
         'comments': record.comments,
         'journal_ref': record.journal_ref,
-        'doi': record.doi,
+        'doi': normalize_doi(record.doi),
         'report_no': record.report_no,
         'categories': normalize_categories(record.categories),
         'version': normalize_version(record.version),
@@ -930,7 +931,7 @@ def pack_arxiv_meta(meta: dict) -> dict:
     url_markdown = f"{base_url}/api/markdown/plain/{url_identifier}" if id else ''
     return {
         'id': id,
-        'doi': meta.get('doi') or '',
+        'doi': normalize_doi(meta.get('doi')),
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
         'introduction': meta.get('introduction') or '',
@@ -1023,7 +1024,7 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
                 authors.append(name.text.strip())
 
         journal_ref = get_text('arxiv:journal_ref')
-        doi = get_text('arxiv:doi')
+        doi = normalize_doi(get_text('arxiv:doi'))
         comments = get_text('arxiv:comment')
 
         categories = []

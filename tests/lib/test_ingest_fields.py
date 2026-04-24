@@ -56,6 +56,29 @@ def test_arxiv_build_record_payload_normalizes_categories() -> None:
     assert payload['version'] == 2
 
 
+def test_arxiv_build_record_payload_normalizes_first_doi() -> None:
+    record = ArxivRecord(
+        paper_id='2501.01234',
+        submitter='Alice Submitter',
+        title='Example',
+        abstract='Abstract',
+        authors=['Alice'],
+        comments='',
+        journal_ref='',
+        doi='https://doi.org/10.1007/JHEP02(2024)023, 10.9999/second',
+        report_no='',
+        categories=['cs.LG'],
+        license='',
+        created=datetime(2025, 1, 1),
+        updated=datetime(2025, 1, 2),
+        version=2,
+    )
+
+    payload = build_record_payload(record)
+
+    assert payload['doi'] == '10.1007/JHEP02(2024)023'
+
+
 def test_arxiv_normalize_version_matches_storage_shape() -> None:
     assert normalize_version(['v2', '1', 'v10', 'bad', 'v2']) == 10
 
@@ -166,6 +189,32 @@ def test_pubmed_build_article_payload_keeps_doi_and_supplementary() -> None:
         'pmid': '123',
         'doi': '10.1000/cited',
     }]
+
+
+def test_pubmed_build_article_payload_normalizes_first_doi() -> None:
+    record = PubMedRecord(
+        id=1,
+        title='Title',
+        abstract='Abstract',
+        journal='Journal',
+        authors=['Alice'],
+        isbn='',
+        pub_date_year=2025,
+        language='en',
+        country='US',
+        publication_types=[],
+        mesh_headings=[],
+        chemicals=[],
+        article_ids=[{'pub-id-type': 'pmc', 'value': 'PMC1'}],
+        article_ids_flat={
+            'pmc': 'PMC1',
+            'doi': 'doi:10.1000/example; 10.1000/second',
+        },
+    )
+
+    payload = build_article_payload(record)
+
+    assert payload['doi'] == '10.1000/example'
 
 
 def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:

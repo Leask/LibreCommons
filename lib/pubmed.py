@@ -38,6 +38,7 @@ from lib.retrieval import (
     HYBRID_SEMANTIC_SCORE_MAX,
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+    normalize_doi,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
@@ -354,7 +355,7 @@ def pack_pubmed_meta(meta: dict) -> dict:
     url_markdown = f"{base_url}/api/markdown/plain/{id}" if id else ''
     return {
         'id': id,
-        'doi': meta.get('doi') or '',
+        'doi': normalize_doi(meta.get('doi')),
         'title': meta.get('title') or '',
         'abstract': meta.get('abstract') or '',
         'introduction': meta.get('introduction') or '',
@@ -455,7 +456,7 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
                 for aid in id_list.findall('ArticleId'):
                     aid_type = aid.attrib.get('IdType')
                     if aid_type == 'doi':
-                        doi = aid.text
+                        doi = normalize_doi(aid.text)
                     elif aid_type == 'pmc':
                         pmcid = aid.text
 
@@ -1919,7 +1920,7 @@ def build_permissions(
 def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
     article_ids = record.article_ids_flat or {}
     pmcid, pmid = extract_identifiers(record)
-    doi = article_ids.get('doi')
+    doi = normalize_doi(article_ids.get('doi'))
     publisher_id_raw = article_ids.get(
         'publisher-id') or article_ids.get('publisher')
     article_type_raw = record.processing_meta.get(

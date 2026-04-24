@@ -130,6 +130,48 @@ def test_oai_params_use_date_window_or_resumption_token():
     }
 
 
+def test_arxiv_oai_payload_keeps_first_clean_doi():
+    from lib.arxiv import ArxivOAIHarvester, build_record_payload
+
+    xml = """
+    <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+      <ListRecords>
+        <record>
+          <header>
+            <identifier>oai:arXiv.org:2501.01234</identifier>
+          </header>
+          <metadata>
+            <arXiv xmlns="http://arxiv.org/OAI/arXiv/">
+              <id>2501.01234</id>
+              <created>2025-01-01</created>
+              <updated>2025-01-02</updated>
+              <authors>
+                <author>
+                  <forenames>Alice</forenames>
+                  <keyname>Example</keyname>
+                </author>
+              </authors>
+              <title>Example paper</title>
+              <categories>cs.AI</categories>
+              <abstract>Example abstract.</abstract>
+              <doi>
+                https://doi.org/10.1007/JHEP02(2024)023,
+                10.9999/second
+              </doi>
+            </arXiv>
+          </metadata>
+        </record>
+      </ListRecords>
+    </OAI-PMH>
+    """
+
+    records, token = ArxivOAIHarvester().parse_oai_response(xml)
+    payload = build_record_payload(records[0])
+
+    assert token is None
+    assert payload['doi'] == '10.1007/JHEP02(2024)023'
+
+
 def test_pubmed_oai_open_access_is_observed_explicitly():
     from lib.pubmed import PubMedPMCFMOAIHarvester
 

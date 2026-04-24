@@ -68,6 +68,7 @@ IdentifierType = Literal[
     'doi',
     'doc_id',
 ]
+DOI_PATTERN = re.compile(r'10\.\d{4,9}/[^\s,]+', re.IGNORECASE)
 
 # # Initialize vector search:
 # MIN_COSINE_SIMILARITY = 0.65
@@ -242,12 +243,21 @@ def _normalize_arxiv_id(id_value: str) -> str:
 
 
 def _normalize_arxiv_doi(id_value: str) -> str:
-    doi = str(id_value).strip()
-    doi = re.sub(r'^https?://(?:dx\.)?doi\.org/', '', doi, flags=re.I)
-    doi = re.sub(r'^doi:\s*', '', doi, flags=re.I)
-    if not re.match(r'^10\.\S+/\S+$', doi):
+    doi = normalize_doi(id_value)
+    if not doi:
         raise ValueError(f'Invalid arXiv DOI: {id_value}')
     return doi
+
+
+def normalize_doi(value: object) -> str:
+    """Return the first clean DOI in a source value, or an empty string."""
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    match = DOI_PATTERN.search(text)
+    if not match:
+        return ''
+    return match.group(0).rstrip('.,;')
 
 
 def _normalize_pubmed_pmcid(id_value: str) -> str:
@@ -288,7 +298,7 @@ def normalize_identifier(
     if source == 'pubmed' and id_type == 'pmid':
         return _normalize_pubmed_pmid(id_value)
     if source == 'pubmed' and id_type == 'doi':
-        return str(id_value).strip()
+        return normalize_doi(id_value)
     if source == 'policy_ca' and id_type == 'doc_id':
         return str(UUID(str(id_value)))
     raise ValueError(f"Unsupported id_type: {id_type}")
@@ -743,6 +753,7 @@ __all__ = [
     "get_public_base_url",
     "hybrid_vector_component",
     "is_valid_uuid",
+    "normalize_doi",
     "normalize_identifier",
     "pack_max_score",
     "pack_resp_for_agent",
