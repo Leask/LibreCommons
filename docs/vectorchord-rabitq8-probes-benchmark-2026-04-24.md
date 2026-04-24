@@ -34,10 +34,10 @@ probe or exact reference result.
 
 | Index | Lists | Selected probes | Reason |
 | --- | ---: | ---: | --- |
-| `data_arxiv__vector__vchord_idx` | 8000 | 1024 | `LIMIT 300` recall reached 0.9935 average and 0.9500 minimum on the harder sample; `LIMIT 30` was perfect in the sample. |
-| `data_pubmed__vector__vchord_idx` | 15000 | 1024 | `LIMIT 300` recall reached 0.9928 average and 0.9567 minimum; lower values had weaker tail recall on hard PubMed samples. |
-| `data_policy_ca_chunks__vector__vchord_idx` | 9000 | 256 | `LIMIT 300` recall reached 0.9910 average, and `LIMIT 30` was perfect in the sample with lower latency than higher probes. |
-| `sys_chunks__vector__vchord_idx` | 512 | 256 | Current table is small in the benchmark, but this table can grow with hot document chunks. 256 keeps behavior aligned with a larger transient workload while still leaving negligible measured latency at current size. |
+| `data_arxiv__vector__vchord_idx` | 8000 | 512 | Engineering tradeoff for hybrid retrieval: the vector leg feeds a 300-candidate pool that is merged and reduced by hybrid ranking, so the tail recall loss versus 1024 is acceptable for roughly half the vector-only latency. |
+| `data_pubmed__vector__vchord_idx` | 15000 | 512 | Engineering tradeoff for hybrid retrieval: 512 keeps strong average recall while reducing production vector-only `LIMIT 300` latency from about 20 ms to about 9 ms. |
+| `data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 | Policy chunks already had strong `LIMIT 30` recall at 128 and lower latency than higher probe counts; hybrid retrieval should not pay the larger 256 cost by default. |
+| `sys_chunks__vector__vchord_idx` | 512 | 128 | This table can grow with hot document chunks, but it is operational hot data rather than source-of-truth corpus data; 128 is a practical balance. |
 
 `data_policy_ca_chunks_reordered_exp.vector` is also `rabitq8(256)`, but it has
 no active vchordrq index, so no probes value applies.
@@ -113,7 +113,7 @@ no active vchordrq index, so no probes value applies.
 
 `commons.sys_chunks` had 6 rows at test time. All tested values had perfect
 recall. Because this table can grow with hot document chunks, the final applied
-value is `256` rather than the smallest passing value.
+value is `128` rather than the smallest passing value.
 
 | Probes | Recall avg | Recall min | Latency avg ms | Latency p95 ms |
 | ---: | ---: | ---: | ---: | ---: |
@@ -129,9 +129,22 @@ value is `256` rather than the smallest passing value.
 The following metadata-only changes were applied to both elm and production:
 
 ```sql
-ALTER INDEX commons.data_arxiv__vector__vchord_idx SET (probes = '1024');
-ALTER INDEX commons.data_pubmed__vector__vchord_idx SET (probes = '1024');
+ALTER INDEX commons.data_arxiv__vector__vchord_idx SET (probes = '512');
+ALTER INDEX commons.data_pubmed__vector__vchord_idx SET (probes = '512');
 ALTER INDEX commons.data_policy_ca_chunks__vector__vchord_idx
-    SET (probes = '256');
-ALTER INDEX commons.sys_chunks__vector__vchord_idx SET (probes = '256');
+    SET (probes = '128');
+ALTER INDEX commons.sys_chunks__vector__vchord_idx SET (probes = '128');
 ```
+
+## Engineering Speed Check
+
+After the final engineering probes were selected, vector-only `LIMIT 300`
+latency was checked again without explicitly setting `vchordrq.probes`.
+
+| Server | arXiv avg ms | arXiv p95 ms | PubMed avg ms | PubMed p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| elm | 46.80 | 52.13 | 38.82 | 42.08 |
+| prod | 13.75 | 17.92 | 8.92 | 12.89 |
+
+Compared with the earlier 1024-probe setting on production, 512 probes reduced
+vector-only `LIMIT 300` latency by about 46% for arXiv and 56% for PubMed.

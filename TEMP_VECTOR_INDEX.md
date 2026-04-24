@@ -66,7 +66,7 @@ WITH (options='
     lists = [15000]
     build_threads = 4
     spherical_centroids = false
-', probes = '1024')
+', probes = '512')
 WHERE vector IS NOT NULL;
 ```
 
@@ -139,6 +139,6 @@ WITH (options='
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-', probes = '1024')
+', probes = '512')
 WHERE vector IS NOT NULL;
 ```

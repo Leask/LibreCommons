@@ -123,7 +123,7 @@ WITH (options = $$
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-$$, probes = '1024')
+$$, probes = '512')
 WHERE vector IS NOT NULL;
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS data_pubmed__vector__vchord_idx
@@ -134,7 +134,7 @@ WITH (options = $$
     lists = [15000]
     build_threads = 4
     spherical_centroids = false
-$$, probes = '1024')
+$$, probes = '512')
 WHERE vector IS NOT NULL;
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS
@@ -146,7 +146,7 @@ WITH (options = $$
     lists = [9000]
     build_threads = 4
     spherical_centroids = false
-$$, probes = '256');
+$$, probes = '128');
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS sys_chunks__vector__vchord_idx
 ON commons.sys_chunks
@@ -156,7 +156,7 @@ WITH (options = $$
     lists = [512]
     build_threads = 4
     spherical_centroids = false
-$$, probes = '256');
+$$, probes = '128');
 
 ANALYZE commons.data_arxiv (vector);
 ANALYZE commons.data_pubmed (vector);
