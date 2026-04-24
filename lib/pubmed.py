@@ -1301,8 +1301,8 @@ def _normalize_pmcid(value: Optional[str]) -> Optional[str]:
 def _normalize_pmid(value: Optional[str]) -> Optional[str]:
     if not value:
         return None
-    normalized = value.strip()
-    return normalized if normalized.isdigit() else None
+    normalized = ''.join(re.findall(r'\d+', value.strip()))
+    return normalized or None
 
 
 def _normalize_doi(value: Optional[str]) -> Optional[str]:
@@ -1734,15 +1734,10 @@ def extract_identifiers(record: PubMedRecord) -> Tuple[str, Optional[str]]:
     article_ids = record.article_ids_flat or {}
     pmcid = article_ids.get('pmc') or article_ids.get(
         'pmcid') or article_ids.get('pmcid-ver')
-    if pmcid:
-        pmcid = pmcid.split('.')[0].strip()
-        if pmcid.upper().startswith('PMC'):
-            pmcid = pmcid[3:]
+    pmcid = _normalize_pmcid(pmcid.split('.')[0]) if pmcid else None
     if not pmcid:
         pmcid = str(record.id)
-    pmid = article_ids.get('pmid')
-    if pmid:
-        pmid = pmid.strip()
+    pmid = _normalize_pmid(article_ids.get('pmid'))
     return pmcid, pmid
 
 

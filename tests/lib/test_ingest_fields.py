@@ -192,6 +192,32 @@ def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:
     assert payload['reference_count'] == 0
 
 
+def test_pubmed_build_article_payload_extracts_pmid_digits() -> None:
+    record = PubMedRecord(
+        id=1,
+        title='Title',
+        abstract='Abstract',
+        journal='Journal',
+        authors=['Alice'],
+        isbn='',
+        pub_date_year=2025,
+        language='en',
+        country='US',
+        publication_types=[],
+        mesh_headings=[],
+        chemicals=[],
+        article_ids=[
+            {'pub-id-type': 'pmc', 'value': 'PMC1'},
+            {'pub-id-type': 'pmid', 'value': 'PMID: 12A34'},
+        ],
+        article_ids_flat={'pmc': 'PMC1', 'pmid': 'PMID: 12A34'},
+    )
+
+    payload = build_article_payload(record)
+
+    assert payload['pmid'] == '1234'
+
+
 def test_pubmed_oai_persist_uses_merge_upsert(monkeypatch) -> None:
     from lib import pubmed as pubmed_module
 
