@@ -87,7 +87,8 @@ class PreprocessWorker:
     async def mark_success(self, pk_val: Any, vector: list) -> None:
         await self.execute_fn(
             f'UPDATE {self.config.table_name} '
-            f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+            f'SET vector = quantize_to_rabitq8(%s::vector), '
+            f'updated_at = CURRENT_TIMESTAMP '
             f'WHERE {self.config.pk_field} = %s',
             (vector, pk_val),
         )

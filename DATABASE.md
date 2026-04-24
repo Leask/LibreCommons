@@ -26,7 +26,7 @@ There are three kinds of tables:
   - main arXiv document table
   - includes text fields such as `title`, `abstract`, `introduction`
   - includes `publish_date INTEGER NOT NULL`
-  - includes `vector halfvec(256)` for main-document retrieval
+  - includes `vector rabitq8(256)` for main-document retrieval
 - `commons.data_arxiv_organizations`
   - normalized organization metadata referenced by the arXiv ingestion path
 
@@ -43,7 +43,7 @@ There are three kinds of tables:
   - includes `citation_score REAL NOT NULL DEFAULT 0`
   - includes `impact_score REAL NOT NULL DEFAULT 0`
   - includes `impact_meta JSONB NOT NULL DEFAULT '{}'::jsonb`
-  - includes `vector halfvec(256)` for main-document retrieval
+  - includes `vector rabitq8(256)` for main-document retrieval
 - `commons.data_pubmed_journals`
   - journal lookup table
 - `commons.data_pubmed_citation`
@@ -59,7 +59,7 @@ There are three kinds of tables:
   - `publish_date INTEGER NULL`
 - `commons.data_policy_ca_chunks`
   - precomputed policy chunks
-  - includes `vector halfvec(256) NOT NULL`
+  - includes `vector rabitq8(256) NOT NULL`
 - `commons.data_policy_issuing_body`
   - issuing-body dimension
 - `commons.data_policy_jurisdiction`
@@ -72,6 +72,7 @@ There are three kinds of tables:
 - `commons.data_policy_ca_chunks_reordered_exp`
   - currently present in the database but not part of the supported runtime
     contract
+  - includes `vector rabitq8(256) NOT NULL`
 
 ## Runtime operational tables
 
@@ -103,7 +104,7 @@ There are three kinds of tables:
 - `commons.sys_chunks`
   - used for arXiv and PubMed on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
-  - invariant: `vector halfvec(256) NOT NULL`
+  - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state
 
@@ -126,7 +127,9 @@ There are three kinds of tables:
 
 The runtime assumes the database environment already supports:
 
-- vector storage/indexing used by the corpus tables
+- VectorChord `rabitq8` vector storage/indexing used by the corpus tables.
+  `vchordrq` indexes should carry `probes = '100'` as a relation option so
+  query behavior does not depend on per-connection GUC state.
 - BM25 indexes used by `psql_bm25s`
 
 The runtime also ensures smaller operational dependencies when possible:

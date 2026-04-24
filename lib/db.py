@@ -496,7 +496,6 @@ async def ensure_extensions() -> None:
         sqls = [
             'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
             'CREATE EXTENSION IF NOT EXISTS psql_bm25s',
-            'SET vchordrq.probes = 100',
         ]
         for sql in sqls:
             await execute_query(sql, access_mode='primary')

@@ -37,7 +37,11 @@ ARXIV_TABLE = table_name('data_arxiv')
 async def main():
     print("Fetching top 10 arXiv papers...")
     sql = f"""
-        SELECT id, abstract, COALESCE(introduction, '') AS introduction, vector
+        SELECT
+            id,
+            abstract,
+            COALESCE(introduction, '') AS introduction,
+            dequantize_to_vector(vector)::text AS vector
         FROM {ARXIV_TABLE}
         ORDER BY id ASC
         LIMIT 10

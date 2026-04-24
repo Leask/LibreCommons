@@ -60,14 +60,13 @@ WHERE (btrim(COALESCE(title, ''::text)) <> ''::text);
 ```sql
 CREATE INDEX data_pubmed__vector__vchord_idx
 ON commons.data_pubmed
-USING vchordrq (vector halfvec_l2_ops)
+USING vchordrq (vector rabitq8_l2_ops)
 WITH (options='
-    residual_quantization = true
     [build.internal]
     lists = [15000]
     build_threads = 4
     spherical_centroids = false
-')
+', probes = '100')
 WHERE vector IS NOT NULL;
 ```
 
@@ -128,20 +127,18 @@ WHERE (btrim(COALESCE(title, ''::text)) <> ''::text)
 
 ## arXiv Vector Index Rebuild
 
-`commons.data_arxiv.vector` uses `halfvec_l2_ops`. The rebuilt index uses
-`lists = [8000]` instead of the old `6500` value to cover arXiv growth beyond
-the current corpus size.
+`commons.data_arxiv.vector` uses `rabitq8_l2_ops`. The rebuilt index uses
+`lists = [8000]` to cover arXiv growth beyond the current corpus size.
 
 ```sql
 CREATE INDEX data_arxiv__vector__vchord_idx
 ON commons.data_arxiv
-USING vchordrq (vector halfvec_l2_ops)
+USING vchordrq (vector rabitq8_l2_ops)
 WITH (options='
-    residual_quantization = true
     [build.internal]
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-')
+', probes = '100')
 WHERE vector IS NOT NULL;
 ```

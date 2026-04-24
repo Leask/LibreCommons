@@ -65,7 +65,8 @@ def test_preprocess_worker_updates_vector_and_updated_at():
     ]
     assert execute_calls == [(
         f'UPDATE {ARXIV_TABLE} '
-        f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+        f'SET vector = quantize_to_rabitq8(%s::vector), '
+        f'updated_at = CURRENT_TIMESTAMP '
         f'WHERE id = %s',
         ([0.1, 0.2], '1'),
     )]
@@ -123,7 +124,8 @@ def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
     assert encode_calls == ['Title\nTitle\nAbstract\nAbstract']
     assert execute_calls == [(
         f'UPDATE {PUBMED_TABLE} '
-        f'SET vector = %s, updated_at = CURRENT_TIMESTAMP '
+        f'SET vector = quantize_to_rabitq8(%s::vector), '
+        f'updated_at = CURRENT_TIMESTAMP '
         f'WHERE pmcid = %s',
         ([0.3, 0.4], '11839593'),
     )]

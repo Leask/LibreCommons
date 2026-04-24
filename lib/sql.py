@@ -983,6 +983,7 @@ def build_sys_chunks_storage_statements(
     table_name: str,
 ) -> list[str]:
     return [
+        'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
         f"""
         CREATE TABLE IF NOT EXISTS {table_name} (
             id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -994,7 +995,7 @@ def build_sys_chunks_storage_statements(
         """.strip(),
         f"""
         ALTER TABLE {table_name}
-        ADD COLUMN IF NOT EXISTS vector halfvec(256)
+        ADD COLUMN IF NOT EXISTS vector rabitq8(256)
         """.strip(),
         f"""
         DELETE FROM {table_name}
@@ -1046,7 +1047,7 @@ def build_upsert_document_chunk_sql(
             content,
             vector
         )
-        VALUES (%s, %s, %s, %s)
+        VALUES (%s, %s, %s, quantize_to_rabitq8(%s::vector))
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
             content = EXCLUDED.content,
@@ -1631,7 +1632,7 @@ def build_update_document_vector_sql(
 ) -> str:
     return f"""
         UPDATE {table_name}
-        SET vector = %s,
+        SET vector = quantize_to_rabitq8(%s::vector),
             updated_at = CURRENT_TIMESTAMP
         WHERE {id_column} = %s
     """.strip()
@@ -1751,11 +1752,11 @@ def build_hybrid_search_arxiv_sql(
         vector_candidates AS (
             SELECT
                 arxiv.id,
-                (arxiv.{vector_column} <-> %s::vector::halfvec)::real
+                (arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
                     AS vector_distance
             FROM {table_name} AS arxiv
             WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> %s::vector::halfvec
+            ORDER BY arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector)
             LIMIT (SELECT vector_candidate_k FROM params)
         ),
         bm25_candidates AS (
@@ -1951,11 +1952,11 @@ def build_hybrid_search_arxiv_sql(
         vector_candidates AS (
             SELECT
                 arxiv.id,
-                (arxiv.{vector_column} <-> %s::vector::halfvec)::real
+                (arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
                     AS vector_distance
             FROM {table_name} AS arxiv
             WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> %s::vector::halfvec
+            ORDER BY arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector)
             LIMIT (SELECT vector_candidate_k FROM params)
         ),
         filtered_docs AS (
@@ -2255,11 +2256,11 @@ def build_hybrid_search_pubmed_sql(
         vector_candidates AS (
             SELECT
                 art.pmcid AS id,
-                (art.{vector_column} <-> %s::vector::halfvec)::real
+                (art.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
                     AS vector_distance
             FROM {table_name} AS art
             WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> %s::vector::halfvec
+            ORDER BY art.{vector_column} <-> quantize_to_rabitq8(%s::vector)
             LIMIT (SELECT vector_candidate_k FROM params)
         ),
         bm25_candidates AS (
@@ -2463,11 +2464,11 @@ def build_hybrid_search_pubmed_sql(
         vector_candidates AS (
             SELECT
                 art.pmcid AS id,
-                (art.{vector_column} <-> %s::vector::halfvec)::real
+                (art.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
                     AS vector_distance
             FROM {table_name} AS art
             WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> %s::vector::halfvec
+            ORDER BY art.{vector_column} <-> quantize_to_rabitq8(%s::vector)
             LIMIT (SELECT vector_candidate_k FROM params)
         ),
         filtered_docs AS (
@@ -2642,9 +2643,9 @@ def build_hybrid_search_policy_ca_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                (c.vector <-> %s::vector::halfvec)::real AS vector_distance
+                (c.vector <-> quantize_to_rabitq8(%s::vector))::real AS vector_distance
             FROM {chunk_table} AS c
-            ORDER BY c.vector <-> %s::vector::halfvec ASC
+            ORDER BY c.vector <-> quantize_to_rabitq8(%s::vector) ASC
             LIMIT (SELECT vector_chunk_candidate_k FROM params)
         ),
         vector_chunk_ranked AS (
@@ -2976,9 +2977,9 @@ def build_hybrid_search_policy_ca_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                (c.vector <-> %s::vector::halfvec)::real AS vector_distance
+                (c.vector <-> quantize_to_rabitq8(%s::vector))::real AS vector_distance
             FROM {chunk_table} AS c
-            ORDER BY c.vector <-> %s::vector::halfvec ASC
+            ORDER BY c.vector <-> quantize_to_rabitq8(%s::vector) ASC
             LIMIT (SELECT vector_chunk_candidate_k FROM params)
         ),
         vector_chunk_ranked AS (
@@ -3196,12 +3197,12 @@ def template_hybrid_chunks_in_document(
             '    SELECT',
             f'        c.{candidate_id_column} AS candidate_id,',
             f'        c.{order_column} AS order_key,',
-            '        (c.vector <-> %s::vector::halfvec)::real',
+            '        (c.vector <-> quantize_to_rabitq8(%s::vector))::real',
             '            AS vector_distance',
             f'    FROM {table_name} AS c',
             f'    WHERE {document_filter_sql.format(alias="c")}',
             '    ORDER BY',
-            '        c.vector <-> %s::vector::halfvec ASC,',
+            '        c.vector <-> quantize_to_rabitq8(%s::vector) ASC,',
             f'        c.{order_column} ASC',
             '    LIMIT (SELECT vector_candidate_k FROM params)',
             ')',

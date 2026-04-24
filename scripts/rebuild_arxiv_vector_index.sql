@@ -15,14 +15,13 @@ DROP INDEX CONCURRENTLY IF EXISTS commons.data_arxiv__vector__vchord_idx;
 
 CREATE INDEX CONCURRENTLY data_arxiv__vector__vchord_idx
 ON commons.data_arxiv
-USING vchordrq (vector halfvec_l2_ops)
+USING vchordrq (vector rabitq8_l2_ops)
 WITH (options = $$
-    residual_quantization = true
     [build.internal]
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-$$)
+$$, probes = '100')
 WHERE vector IS NOT NULL;
 
 SELECT
