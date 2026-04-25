@@ -34,15 +34,25 @@ class HamsterScheduler:
 
     async def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:
         await self.prepare()
-        task_results = await asyncio.gather(*[
-            task.run_cycle()
-            for task in self.tasks
-        ])
+        task_results = await asyncio.gather(
+            *[
+                task.run_cycle()
+                for task in self.tasks
+            ],
+            return_exceptions=True,
+        )
         cycle_results = [
             (task, result)
             for task, result in zip(self.tasks, task_results)
-            if result
+            if result and not isinstance(result, Exception)
         ]
+        for task, result in zip(self.tasks, task_results):
+            if isinstance(result, Exception):
+                logger.exception(
+                    'Task %s failed during cycle; scheduler will continue.',
+                    task.__class__.__name__,
+                    exc_info=result,
+                )
 
         if GlobalConfig.DRYRUN:
             if not cycle_results:

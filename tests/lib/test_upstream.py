@@ -9,6 +9,7 @@ from lib.upstream import (
     UpstreamBusyError,
     UpstreamGateSpec,
     acquire_upstream_start_slot,
+    delay_upstream_start_slot,
     run_upstream_operation,
 )
 
@@ -119,3 +120,28 @@ def test_run_upstream_operation_raises_busy_for_background(monkeypatch):
                 priority=BACKGROUND_PRIORITY,
             )
         )
+
+
+def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
+    calls = []
+
+    async def fake_ensure():
+        calls.append(('ensure',))
+
+    async def fake_execute(sql, values, access_mode='primary'):
+        calls.append((sql, values, access_mode))
+
+    monkeypatch.setattr('lib.upstream.ensure_upstream_gate_storage', fake_ensure)
+    monkeypatch.setattr('lib.upstream.execute', fake_execute)
+
+    asyncio.run(
+        delay_upstream_start_slot(
+            'pmc_oai',
+            120,
+            message='too many requests',
+        )
+    )
+
+    assert calls[0] == ('ensure',)
+    assert calls[1][1] == ('pmc_oai', 120.0, 'too many requests')
+    assert calls[1][2] == 'primary'

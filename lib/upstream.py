@@ -11,6 +11,7 @@ from typing import Any, Awaitable, Callable, Iterator, Optional
 from lib.db import execute, query
 from lib.db import table_name
 from lib.sql import (
+    build_delay_upstream_start_slot_sql,
     build_get_upstream_next_allowed_at_sql,
     build_note_upstream_error_sql,
     build_try_acquire_upstream_start_slot_sql,
@@ -128,6 +129,29 @@ async def note_upstream_error(
     )
 
 
+async def delay_upstream_start_slot(
+    lock_key: str,
+    delay_seconds: float,
+    *,
+    message: str = '',
+) -> None:
+    await ensure_upstream_gate_storage()
+    message = str(message or '').strip()
+    if len(message) > 2000:
+        message = message[:2000]
+    await execute(
+        build_delay_upstream_start_slot_sql(
+            table_name=SYS_LOCKS_TABLE,
+        ),
+        (
+            lock_key,
+            _normalize_interval_seconds(delay_seconds),
+            message,
+        ),
+        access_mode='primary',
+    )
+
+
 async def acquire_upstream_start_slot(
     spec: UpstreamGateSpec,
     *,
@@ -184,6 +208,7 @@ __all__ = [
     'UpstreamGateSpec',
     'acquire_upstream_start_slot',
     'current_upstream_priority',
+    'delay_upstream_start_slot',
     'ensure_upstream_gate_storage',
     'note_upstream_error',
     'run_upstream_operation',

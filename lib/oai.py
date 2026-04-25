@@ -24,6 +24,7 @@ from lib.upstream import (
     BACKGROUND_PRIORITY,
     UpstreamBusyError,
     UpstreamGateSpec,
+    delay_upstream_start_slot,
     run_upstream_operation,
 )
 from lib.utilitas import HEADERS
@@ -150,6 +151,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         debug_prefix: str,
         request_rate_limit_key: str = DEFAULT_REQUEST_RATE_LIMIT_KEY,
         request_min_interval_seconds: float = 0.0,
+        too_many_requests_backoff_seconds: float = 60.0,
     ) -> None:
         self.dataset_name = dataset_name
         self.progress_table = OAI_PROGRESS_TABLE
@@ -163,6 +165,9 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         self.request_rate_limiter = get_request_rate_limiter(
             request_rate_limit_key,
             request_min_interval_seconds,
+        )
+        self.too_many_requests_backoff_seconds = (
+            too_many_requests_backoff_seconds
         )
 
         self._prepared = False
@@ -448,6 +453,15 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         )
         if response.status_code == 404 and 'noRecordsMatch' in response.text:
             return response.text
+        if response.status_code == 429:
+            await delay_upstream_start_slot(
+                self.request_rate_limiter.key,
+                self.too_many_requests_backoff_seconds,
+                message=(
+                    f'{self.dataset_name} OAI returned 429 for '
+                    f'{prepared.url}'
+                ),
+            )
         response.raise_for_status()
         return response.text
 

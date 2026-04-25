@@ -1250,7 +1250,8 @@ HARVEST_START_DATE = date(2025, 1, 1)
 REQUEST_TIMEOUT = (10, 60)
 SLEEP_SECONDS = 20
 PUBMED_OAI_RATE_LIMIT_KEY = 'pmc_oai'
-PUBMED_OAI_MIN_INTERVAL_SECONDS = 0.70
+PUBMED_OAI_MIN_INTERVAL_SECONDS = 3.1
+PUBMED_OAI_TOO_MANY_REQUESTS_BACKOFF_SECONDS = 120.0
 PUBMED_ARTICLES_TABLE = PUBMED_ARTICLE_TABLE
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
@@ -2174,6 +2175,9 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             debug_prefix=debug_prefix,
             request_rate_limit_key=PUBMED_OAI_RATE_LIMIT_KEY,
             request_min_interval_seconds=PUBMED_OAI_MIN_INTERVAL_SECONDS,
+            too_many_requests_backoff_seconds=(
+                PUBMED_OAI_TOO_MANY_REQUESTS_BACKOFF_SECONDS
+            ),
         )
 
     def parse_oai_response(

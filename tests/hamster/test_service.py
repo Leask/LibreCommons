@@ -16,6 +16,11 @@ class _FakeCycleWorker:
         return None
 
 
+class _FailingCycleWorker:
+    async def run_cycle(self):
+        raise RuntimeError('boom')
+
+
 def test_select_datasets_matches_supported_runtime_datasets():
     assert select_datasets(None) == ['arxiv', 'pubmed']
     assert select_datasets('feed') == ['arxiv', 'pubmed']
@@ -40,6 +45,24 @@ def test_service_collects_non_empty_cycle_results(monkeypatch):
     results = asyncio.run(service.run_cycle())
 
     assert [result['dataset'] for _, result in results] == ['arxiv', 'pubmed']
+
+
+def test_service_continues_when_single_worker_fails(monkeypatch):
+    monkeypatch.setattr(
+        'hamster.scheduler.GlobalConfig.DRYRUN',
+        False,
+    )
+    service = HamsterScheduler(
+        [
+            _FailingCycleWorker(),
+            _FakeCycleWorker({'dataset': 'pubmed', 'stats': {}, 'operations': []}),
+        ],
+        idle_sleep_seconds=0,
+    )
+
+    results = asyncio.run(service.run_cycle())
+
+    assert [result['dataset'] for _, result in results] == ['pubmed']
 
 
 def test_service_prepares_oai_progress_storage_once(monkeypatch):
@@ -152,6 +175,20 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakePubMedImpactMaintenanceWorker',
         'FakeCleanupWorker',
     ]
+
+
+def test_hamster_db_pool_size_scales_with_workers(monkeypatch):
+    monkeypatch.delenv('HAMSTER_DB_POOL_MAX_SIZE', raising=False)
+    monkeypatch.delenv('POSTGRES_POOL_MAX_SIZE', raising=False)
+
+    assert hamster_service._hamster_db_pool_max_size(9) == 12
+    assert hamster_service._hamster_db_pool_max_size(20) == 22
+
+
+def test_hamster_db_pool_size_allows_env_override(monkeypatch):
+    monkeypatch.setenv('HAMSTER_DB_POOL_MAX_SIZE', '6')
+
+    assert hamster_service._hamster_db_pool_max_size(20) == 6
 
 
 def test_main_routes_reset_without_scheduler(monkeypatch):

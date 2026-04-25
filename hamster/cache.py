@@ -24,6 +24,7 @@ class MarkdownCacheConfig:
     pk_field: str
     id_template: str
     ensure_cache: Callable[[str], Awaitable[tuple[Optional[str], Optional[str]]]]
+    missing_cache_is_error: bool = True
 
 
 DATASETS = [
@@ -46,6 +47,7 @@ DATASETS = [
             document_id,
             force_fetch=False,
         ),
+        missing_cache_is_error=False,
     ),
 ]
 
@@ -100,6 +102,13 @@ class MarkdownCacheWorker:
 
         cached = await self.cached_markdown_fn(document_id)
         if not cached:
+            if not self.config.missing_cache_is_error:
+                logger.info(
+                    'No markdown cache available for %s:%s',
+                    self.config.name,
+                    pk_val,
+                )
+                return False
             raise RuntimeError(
                 f'{self.config.name}:{pk_val} did not populate markdown cache'
             )

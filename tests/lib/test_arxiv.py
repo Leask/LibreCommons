@@ -10,6 +10,7 @@ from lib.arxiv import (
     ArxivRecord,
     ArxivOAIHarvester,
     _normalize_tool_categories,
+    arxiv_pdf_id_candidates,
     build_gcs_url,
     download_arxiv_pdf,
     fix_date_range,
@@ -2968,6 +2969,21 @@ def test_arxiv_oai_harvester_uses_shared_rate_limiter():
         harvester.request_rate_limiter.min_interval_seconds
         >= ARXIV_OAI_MIN_INTERVAL_SECONDS
     )
+
+
+def test_arxiv_pdf_id_candidates_restore_legacy_archive_prefix():
+    assert arxiv_pdf_id_candidates('9108001', ['hep-th']) == [
+        '9108001',
+        'hep-th/9108001',
+    ]
+    assert arxiv_pdf_id_candidates('9201275', ['math.DS', 'math-ph']) == [
+        '9201275',
+        'math/9201275',
+        'math-ph/9201275',
+    ]
+    assert arxiv_pdf_id_candidates('2411.01830', ['cs.AI']) == [
+        '2411.01830',
+    ]
 
 
 @pytest.mark.anyio

@@ -858,6 +858,36 @@ def build_note_upstream_error_sql(
     """.strip()
 
 
+def build_delay_upstream_start_slot_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        INSERT INTO {table_name} (
+            lock_key,
+            next_allowed_at,
+            updated_at,
+            last_error_at,
+            last_error_message
+        )
+        VALUES (
+            %s,
+            CURRENT_TIMESTAMP + (%s * interval '1 second'),
+            CURRENT_TIMESTAMP,
+            CURRENT_TIMESTAMP,
+            %s
+        )
+        ON CONFLICT (lock_key) DO UPDATE
+        SET next_allowed_at = GREATEST(
+                {table_name}.next_allowed_at,
+                EXCLUDED.next_allowed_at
+            ),
+            updated_at = CURRENT_TIMESTAMP,
+            last_error_at = CURRENT_TIMESTAMP,
+            last_error_message = EXCLUDED.last_error_message
+    """.strip()
+
+
 def build_oai_progress_storage_statements(
     *,
     table_name: str,
@@ -3420,6 +3450,7 @@ __all__ = [
     'build_cleanup_sys_chunks_sql',
     'build_create_session_sql',
     'build_delete_stale_document_chunks_sql',
+    'build_delay_upstream_start_slot_sql',
     'build_fetch_policy_ca_chunks_sql',
     'build_fetch_arxiv_paper_info_sql',
     'build_fetch_policy_ca_document_sql',

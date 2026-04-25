@@ -30,6 +30,24 @@ RESET_WORKERS = (
     'pubmed_pmc',
     'pubmed_pmc_fm',
 )
+DEFAULT_HAMSTER_DB_POOL_MAX_SIZE = 12
+
+
+def _read_int_env(name: str) -> Optional[int]:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return None
+    return int(value)
+
+
+def _hamster_db_pool_max_size(task_count: int) -> int:
+    configured = (
+        _read_int_env('HAMSTER_DB_POOL_MAX_SIZE')
+        or _read_int_env('POSTGRES_POOL_MAX_SIZE')
+    )
+    if configured is not None:
+        return max(1, configured)
+    return max(DEFAULT_HAMSTER_DB_POOL_MAX_SIZE, task_count + 2)
 
 
 def build_pipeline(name: Optional[str]) -> List[object]:
@@ -74,13 +92,13 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 def run(name: Optional[str]) -> None:
     async def _run() -> None:
         ensure_reranker_ready()
+        tasks = build_pipeline(name)
         await init_db(
             min_size=1,
-            max_size=1,
+            max_size=_hamster_db_pool_max_size(len(tasks)),
             primary_only=True,
             application_name=f'hamster@{os.getpid()}',
         )
-        tasks = build_pipeline(name)
         dataset_names = select_datasets(name)
         logger.info(
             'Starting hamster scheduler for datasets: %s',

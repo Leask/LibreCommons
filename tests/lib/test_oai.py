@@ -2,6 +2,9 @@ import asyncio
 import logging
 from datetime import date
 
+import pytest
+import requests
+
 from lib.oai import BaseOAIHarvester, HarvestTask, RequestRateLimiter
 from lib.upstream import BACKGROUND_PRIORITY
 
@@ -9,6 +12,17 @@ from lib.upstream import BACKGROUND_PRIORITY
 class FakeResponse:
     status_code = 200
     text = '<ok />'
+
+    def raise_for_status(self):
+        return None
+
+
+class TooManyRequestsResponse:
+    status_code = 429
+    text = 'Too Many Requests'
+
+    def raise_for_status(self):
+        raise requests.HTTPError('429 Too Many Requests')
 
 
 class DummyHarvester(BaseOAIHarvester[dict]):
@@ -128,6 +142,34 @@ def test_oai_params_use_date_window_or_resumption_token():
         'verb': 'ListRecords',
         'resumptionToken': 'next-page',
     }
+
+
+def test_oai_429_extends_upstream_gate(monkeypatch):
+    calls = []
+    harvester = DummyHarvester()
+
+    async def fake_get(*args, **kwargs):
+        del args, kwargs
+        return TooManyRequestsResponse()
+
+    async def fake_delay(lock_key, delay_seconds, *, message=''):
+        calls.append((lock_key, delay_seconds, message))
+
+    monkeypatch.setattr(harvester.request_rate_limiter, 'get', fake_get)
+    monkeypatch.setattr('lib.oai.delay_upstream_start_slot', fake_delay)
+
+    async def run_fetch():
+        await harvester.fetch_oai_response(
+            HarvestTask(date(2025, 1, 1), None, False)
+        )
+
+    with pytest.raises(requests.HTTPError):
+        asyncio.run(run_fetch())
+
+    assert len(calls) == 1
+    assert calls[0][0] == harvester.request_rate_limiter.key
+    assert calls[0][1] == harvester.too_many_requests_backoff_seconds
+    assert '429' in calls[0][2]
 
 
 def test_arxiv_oai_payload_keeps_first_clean_doi():

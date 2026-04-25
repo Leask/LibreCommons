@@ -66,6 +66,7 @@ from lib.retrieval import (
     unaccent,
     upsert_cache_async,
 )
+from lib.upstream import UpstreamBusyError
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
     build_arxiv_filter_sql,
@@ -134,6 +135,57 @@ def build_arxiv_pdf_url(paper_id: str, *, with_suffix: bool = False) -> str:
         return ''
     suffix = '.pdf' if with_suffix else ''
     return f'https://arxiv.org/pdf/{paper_id}{suffix}'
+
+
+def _looks_like_legacy_arxiv_id(paper_id: str) -> bool:
+    return bool(re.fullmatch(r'\d{7}', str(paper_id or '').strip()))
+
+
+def _arxiv_archive_from_category(category: str) -> str:
+    category = str(category or '').strip()
+    if not category:
+        return ''
+    if '.' in category:
+        return category.split('.', 1)[0]
+    return category
+
+
+def _legacy_arxiv_archive_candidates(
+    categories: Optional[Sequence[str]],
+) -> list[str]:
+    archives: list[str] = []
+    seen: set[str] = set()
+    for category in categories or []:
+        archive = _arxiv_archive_from_category(category)
+        if not archive:
+            continue
+        key = archive.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        archives.append(archive)
+    return archives
+
+
+def arxiv_pdf_id_candidates(
+    paper_id: str,
+    categories: Optional[Sequence[str]] = None,
+) -> list[str]:
+    base_id, _ = _split_arxiv_version_suffix(str(paper_id or '').strip())
+    base_id = normalize_arxiv_paper_id(base_id)
+    candidates = [base_id]
+    if '/' not in base_id and _looks_like_legacy_arxiv_id(base_id):
+        for archive in _legacy_arxiv_archive_candidates(categories):
+            candidates.append(f'{archive}/{base_id}')
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        key = candidate.casefold()
+        if key not in seen:
+            seen.add(key)
+            normalized.append(candidate)
+    return normalized
 # ---------------------------------------------------------------------------
 # ArXiv OAI harvesting
 
@@ -1647,33 +1699,49 @@ async def html_and_pack_arxiv_markdown(
     )
 
 
-async def download_arxiv_pdf(paper_id: str, versions: list[str]) -> Optional[bytes]:
-    base_id, _ = _split_arxiv_version_suffix(paper_id)
-    base_id = normalize_arxiv_paper_id(base_id)
+async def download_arxiv_pdf(
+    paper_id: str,
+    versions: list[str],
+    *,
+    categories: Optional[Sequence[str]] = None,
+) -> Optional[bytes]:
     version_candidates = list(reversed(normalize_versions(versions or ['v1'])))
+    id_candidates = arxiv_pdf_id_candidates(paper_id, categories)
     tried = set()
 
-    for version in version_candidates:
-        gcs_url = build_gcs_url(base_id, version)
-        if gcs_url in tried:
+    for candidate_id in id_candidates:
+        for version in version_candidates:
+            gcs_url = build_gcs_url(candidate_id, version)
+            if gcs_url in tried:
+                continue
+            tried.add(gcs_url)
+            try:
+                print(f'arXiv MD => Downloading mirrored PDF: {gcs_url}')
+                content = await download_resource(gcs_url)
+                if isinstance(content, bytes):
+                    return content
+            except Exception as exc:
+                print(f'⚠️ arXiv mirrored PDF download failed: {exc}')
+
+    for candidate_id in id_candidates:
+        arxiv_url = f'https://arxiv.org/pdf/{candidate_id}.pdf'
+        if arxiv_url in tried:
             continue
-        tried.add(gcs_url)
+        tried.add(arxiv_url)
         try:
-            print(f'arXiv MD => Downloading mirrored PDF: {gcs_url}')
-            content = await download_resource(gcs_url)
+            print(f'arXiv MD => Downloading official arXiv PDF: {arxiv_url}')
+            content = await download_resource(
+                arxiv_url,
+                rate_limit_key=ARXIV_PDF_RATE_LIMIT_KEY,
+                rate_limit_seconds=ARXIV_FETCH_MIN_INTERVAL_SECONDS,
+            )
             if isinstance(content, bytes):
                 return content
+        except UpstreamBusyError:
+            raise
         except Exception as exc:
-            print(f'⚠️ arXiv mirrored PDF download failed: {exc}')
-
-    arxiv_url = f'https://arxiv.org/pdf/{base_id}.pdf'
-    print(f'arXiv MD => Downloading official arXiv PDF: {arxiv_url}')
-    content = await download_resource(
-        arxiv_url,
-        rate_limit_key=ARXIV_PDF_RATE_LIMIT_KEY,
-        rate_limit_seconds=ARXIV_FETCH_MIN_INTERVAL_SECONDS,
-    )
-    return content if isinstance(content, bytes) else None
+            print(f'⚠️ arXiv official PDF download failed: {exc}')
+    return None
 
 
 async def get_arxiv_markdown_content(
@@ -1736,7 +1804,11 @@ async def get_arxiv_markdown_content(
 
     try:
         print(f'arXiv MD => Downloading PDF for {paper_id}...')
-        pdf_bytes = await download_arxiv_pdf(paper_id, versions)
+        pdf_bytes = await download_arxiv_pdf(
+            paper_id,
+            versions,
+            categories=meta.get('categories') or [],
+        )
         if pdf_bytes:
             print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
             ocr_data = await ocr(pdf_bytes, text_only=False)
@@ -1756,8 +1828,14 @@ async def get_arxiv_markdown_content(
                 if force_fetch or cached is None:
                     return None, markdown
                 return cached.url, None
+    except UpstreamBusyError:
+        raise
     except Exception as e:
-        print(f'⚠️ arXiv PDF OCR markdown failed: {e}')
+        detail = f'{type(e).__name__}: {e}'
+        print(f'⚠️ arXiv PDF OCR markdown failed: {detail}')
+        raise UpstreamBusyError(
+            f'arXiv PDF OCR deferred for {paper_id}: {detail}'
+        ) from e
 
     return None, None
 
@@ -1825,6 +1903,7 @@ __all__ = [
     'MIN_DATE_RANGE',
     'QueryConfigurationArxiv',
     'SCORING_YEAR_RANGE',
+    'arxiv_pdf_id_candidates',
     'build_gcs_url',
     'download_arxiv_pdf',
     'expand_markdown_placeholders',

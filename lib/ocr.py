@@ -98,7 +98,7 @@ async def ocr(
             for url in data_urls:
                 results.append(await process_chunk(client, url))
     except Exception as exc:
-        print(f'OCR failed: {exc}')
+        print(f'OCR failed: {type(exc).__name__}: {exc}')
         raise
 
     if text_only:
