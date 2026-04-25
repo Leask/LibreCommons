@@ -3019,10 +3019,13 @@ async def test_arxiv_oai_persist_upserts_metadata(monkeypatch):
         version=2,
     )
 
-    inserted, updated = await ArxivOAIHarvester().persist_records([record])
+    inserted, updated, skipped = await ArxivOAIHarvester().persist_records([
+        record,
+    ])
 
     assert inserted == 0
     assert updated == 1
+    assert skipped == 0
     rows = json.loads(calls['values'][0])
     assert rows == [{
         'id': '2411.01830',

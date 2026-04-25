@@ -2356,9 +2356,9 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
         self,
         records: List[PubMedRecord],
         operations: Optional[List[dict]] = None,
-    ) -> Tuple[int, int]:
+    ) -> Tuple[int, int, int]:
         if not records:
-            return 0, 0
+            return 0, 0, 0
 
         pmcid_list: List[str] = []
         pmid_list: List[str] = []
@@ -2515,7 +2515,7 @@ class PubMedOAIHarvester(BaseOAIHarvester[PubMedRecord]):
             except Exception as exc:
                 skipped += 1
                 logger.warning('Skipping PubMed %s due to %s', record.id, exc)
-        return inserted, updated + skipped
+        return inserted, updated, skipped
 
     async def cache_record_markdown(self, record: PubMedRecord) -> None:
         del record

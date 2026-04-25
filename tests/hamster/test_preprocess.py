@@ -48,7 +48,12 @@ def test_preprocess_worker_updates_vector_and_updated_at():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 1, 'errors': 0},
+        'stats': {
+            'processed': 1,
+            'success': 1,
+            'skipped': 0,
+            'errors': 0,
+        },
         'operations': [],
         'active': True,
     }
@@ -117,7 +122,12 @@ def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
 
     assert result == {
         'dataset': 'pubmed',
-        'stats': {'processed': 1, 'success': 1, 'errors': 0},
+        'stats': {
+            'processed': 1,
+            'success': 1,
+            'skipped': 0,
+            'errors': 0,
+        },
         'operations': [],
         'active': True,
     }
@@ -167,7 +177,12 @@ def test_preprocess_worker_touches_updated_at_on_failure():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 0, 'errors': 1},
+        'stats': {
+            'processed': 1,
+            'success': 0,
+            'skipped': 0,
+            'errors': 1,
+        },
         'operations': [],
         'active': True,
     }
@@ -197,6 +212,58 @@ def test_preprocess_worker_returns_none_when_no_work():
     worker.query_fn = _empty_query
 
     assert asyncio.run(worker.run_cycle()) is None
+
+
+def test_preprocess_worker_skips_empty_vector_text_without_error():
+    execute_calls = []
+
+    async def fake_query(sql, params=None):
+        del sql, params
+        return [{
+            'id': '3',
+            'title': '',
+            'abstract': '',
+            'introduction': '',
+        }]
+
+    async def fake_execute(sql, params):
+        execute_calls.append((sql, params))
+        return []
+
+    async def fake_encode(text):
+        raise AssertionError(f'encode should not be called: {text!r}')
+
+    worker = PreprocessWorker(
+        DatasetConfig(
+            name='pubmed',
+            table_name=PUBMED_TABLE,
+            pk_field='pmcid',
+            id_template='pubmed:PMC{id}',
+        ),
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        encode_fn=fake_encode,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'pubmed',
+        'stats': {
+            'processed': 1,
+            'success': 0,
+            'skipped': 1,
+            'errors': 0,
+        },
+        'operations': [],
+        'active': True,
+    }
+    assert execute_calls == [(
+        f'UPDATE {PUBMED_TABLE} '
+        f'SET updated_at = CURRENT_TIMESTAMP '
+        f'WHERE pmcid = %s',
+        ('3',),
+    )]
 
 
 def test_preprocess_worker_uses_one_second_cadence():

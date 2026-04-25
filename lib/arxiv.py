@@ -723,7 +723,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
             if str(payload['id']).lower() not in existing
         )
         updated = len(payloads) - inserted
-        return inserted, updated
+        return inserted, updated, 0
 
     async def upsert_metadata_payloads(
         self,
@@ -745,10 +745,12 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
     def log_task_complete(self, stats: dict) -> None:
         log_fn = logger.debug if GlobalConfig.DRYRUN else logger.info
         log_fn(
-            'Harvest complete date=%s fetched=%s inserted=%s skipped=%s iterations=%s',
+            'Harvest complete date=%s fetched=%s inserted=%s updated=%s '
+            'skipped=%s iterations=%s',
             stats.get('harvest_date'),
             stats.get('fetched'),
             stats.get('inserted'),
+            stats.get('updated'),
             stats.get('skipped'),
             stats.get('iterations'),
         )

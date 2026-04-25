@@ -189,8 +189,8 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         self,
         records: List[RecordType],
         operations: Optional[List[dict]] = None,
-    ) -> Tuple[int, int]:
-        """Persist harvested records and return (inserted, skipped)."""
+    ) -> Tuple[int, int, int]:
+        """Persist harvested records and return inserted, updated, skipped."""
 
     def serialize_record(self, record: RecordType) -> Any:
         """Return a JSON-serialisable representation for dry-run debug output."""
@@ -208,11 +208,13 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
     def log_task_complete(self, stats: dict) -> None:
         log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
         log_fn(
-            'Harvest complete dataset=%s date=%s fetched=%s inserted=%s skipped=%s iterations=%s',
+            'Harvest complete dataset=%s date=%s fetched=%s inserted=%s '
+            'updated=%s skipped=%s iterations=%s',
             self.dataset_name,
             stats.get('harvest_date'),
             stats.get('fetched'),
             stats.get('inserted'),
+            stats.get('updated'),
             stats.get('skipped'),
             stats.get('iterations'),
         )
@@ -471,6 +473,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             'harvest_date': task.harvest_date.isoformat(),
             'fetched': 0,
             'inserted': 0,
+            'updated': 0,
             'skipped': 0,
             'iterations': 0,
         }
@@ -530,18 +533,21 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 self._debug_records(records)
             # A page is the durable progress unit: write records first, then
             # advance the resumption token/completed marker.
-            inserted, skipped = await self.persist_records(
+            inserted, updated, skipped = await self.persist_records(
                 records, self.operations
             )
             if GlobalConfig.DRYRUN:
                 self.logger.info(
-                    '[Feed] %s parsed %s records; inserted=%s, skipped=%s',
+                    '[Feed] %s parsed %s records; inserted=%s, '
+                    'updated=%s, skipped=%s',
                     self.debug_prefix,
                     len(records),
                     inserted,
+                    updated,
                     skipped,
                 )
             stats['inserted'] += inserted
+            stats['updated'] += updated
             stats['skipped'] += skipped
 
             if next_token:

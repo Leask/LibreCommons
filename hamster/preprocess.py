@@ -93,13 +93,17 @@ class PreprocessWorker:
             (vector, pk_val),
         )
 
-    async def process_item(self, item: dict) -> None:
+    async def process_item(self, item: dict) -> bool:
         pk_val = item['id']
         vector_text = self.build_vector_text(item)
         if not vector_text:
-            raise RuntimeError(
-                f'{self.config.name}:{pk_val} has no text for vectorization'
+            logger.info(
+                'Skipping vector generation for %s:%s; no vector text',
+                self.config.name,
+                pk_val,
             )
+            await self.mark_attempted(pk_val)
+            return False
 
         vector = await self.encode_fn(vector_text)
         if not vector:
@@ -108,23 +112,27 @@ class PreprocessWorker:
             )
 
         await self.mark_success(pk_val, vector)
+        return True
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
         item = await self.get_next_item()
         if not item:
             return None
 
-        stats = {'processed': 1, 'success': 0, 'errors': 0}
+        stats = {'processed': 1, 'success': 0, 'skipped': 0, 'errors': 0}
         pk_val = item['id']
 
         try:
-            await self.process_item(item)
-            stats['success'] = 1
-            logger.info(
-                'Successfully generated vector for %s:%s',
-                self.config.name,
-                pk_val,
-            )
+            processed = await self.process_item(item)
+            if processed:
+                stats['success'] = 1
+                logger.info(
+                    'Successfully generated vector for %s:%s',
+                    self.config.name,
+                    pk_val,
+                )
+            else:
+                stats['skipped'] = 1
         except Exception as exc:
             logger.error(
                 'Error generating vector for %s:%s: %s',

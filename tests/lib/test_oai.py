@@ -44,7 +44,7 @@ class DummyHarvester(BaseOAIHarvester[dict]):
 
     async def persist_records(self, records, operations=None):
         del records, operations
-        return 0, 0
+        return 0, 0, 0
 
 
 def test_request_rate_limiter_uses_shared_upstream_gate(monkeypatch):
@@ -142,6 +142,40 @@ def test_oai_params_use_date_window_or_resumption_token():
         'verb': 'ListRecords',
         'resumptionToken': 'next-page',
     }
+
+
+def test_oai_process_task_tracks_updated_separately():
+    class CountingHarvester(DummyHarvester):
+        def parse_oai_response(self, xml_text):
+            del xml_text
+            return [{'id': 1}, {'id': 2}, {'id': 3}], None
+
+        async def persist_records(self, records, operations=None):
+            del records, operations
+            return 1, 2, 0
+
+    harvester = CountingHarvester()
+
+    async def no_op(*args, **kwargs):
+        del args, kwargs
+
+    async def fake_fetch(task):
+        del task
+        return '<ok />'
+
+    harvester.record_attempt = no_op
+    harvester.mark_completed = no_op
+    harvester.save_resumption_token = no_op
+    harvester.fetch_oai_response = fake_fetch
+
+    stats = asyncio.run(
+        harvester.process_task(HarvestTask(date(2025, 1, 1), None, False))
+    )
+
+    assert stats['fetched'] == 3
+    assert stats['inserted'] == 1
+    assert stats['updated'] == 2
+    assert stats['skipped'] == 0
 
 
 def test_oai_429_extends_upstream_gate(monkeypatch):

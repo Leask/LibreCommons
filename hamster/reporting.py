@@ -121,12 +121,14 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
 
     fetched = stats.get('fetched', stats.get('processed', 0))
     inserted = stats.get('inserted', stats.get('downloaded', 0))
+    updated = stats.get('updated', 0)
     skipped = stats.get('skipped', stats.get('errors', 0))
 
     if stats:
         logger.info(
             f'[Hamster] {worker_name} finished cycle on {dataset!r}. '
-            f'Fetched={fetched}, Inserted={inserted}, Skipped={skipped}.'
+            f'Fetched={fetched}, Inserted={inserted}, Updated={updated}, '
+            f'Skipped={skipped}.'
         )
 
     if not summary:

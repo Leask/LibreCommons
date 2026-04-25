@@ -320,12 +320,13 @@ def test_pubmed_oai_persist_uses_merge_upsert(monkeypatch) -> None:
         open_access=False,
     )
 
-    inserted, updated_or_skipped = asyncio.run(
+    inserted, updated, skipped = asyncio.run(
         PubMedPMCOAIHarvester().persist_records([record])
     )
 
     assert inserted == 0
-    assert updated_or_skipped == 1
+    assert updated == 1
+    assert skipped == 0
     article_sql = next(
         sql for sql, _values in query_calls
         if 'INSERT INTO' in sql and 'data_pubmed' in sql
@@ -398,12 +399,13 @@ def test_pubmed_oai_persist_skips_unknown_open_access(monkeypatch) -> None:
         pub_dates={'epub': '2025-01-02'},
     )
 
-    inserted, updated_or_skipped = asyncio.run(
+    inserted, updated, skipped = asyncio.run(
         PubMedPMCOAIHarvester().persist_records([record])
     )
 
     assert inserted == 0
-    assert updated_or_skipped == 1
+    assert updated == 1
+    assert skipped == 0
     article_sql = next(
         sql for sql, _values in query_calls
         if 'INSERT INTO' in sql and 'data_pubmed' in sql
@@ -470,12 +472,13 @@ def test_pubmed_pmc_oai_persist_caches_markdown_best_effort(monkeypatch) -> None
         raw_article_xml='<article><body><sec><title>Introduction</title></sec></body></article>',
     )
 
-    inserted, updated_or_skipped = asyncio.run(
+    inserted, updated, skipped = asyncio.run(
         PubMedPMCOAIHarvester().persist_records([record])
     )
 
     assert inserted == 1
-    assert updated_or_skipped == 0
+    assert updated == 0
+    assert skipped == 0
     assert cached_calls == [(
         'pubmed:PMC3',
         '<article><body><sec><title>Introduction</title></sec></body></article>',
@@ -541,10 +544,11 @@ def test_pubmed_pmc_oai_persist_keeps_metadata_when_cache_fails(monkeypatch) -> 
         raw_article_xml='<article><body /></article>',
     )
 
-    inserted, updated_or_skipped = asyncio.run(
+    inserted, updated, skipped = asyncio.run(
         PubMedPMCOAIHarvester().persist_records([record])
     )
 
     assert inserted == 1
-    assert updated_or_skipped == 0
+    assert updated == 0
+    assert skipped == 0
     assert any('data_pubmed' in sql for sql, _values in query_calls)
