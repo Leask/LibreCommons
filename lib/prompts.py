@@ -48,6 +48,7 @@ Policy corpus profile and routing guidance:
 
 Documents in the system are uniquely indexed using a unified ID format,
 examples:
+- Source-agnostic DOI: `doi:xx.xxxx/xxxxx`
 - arXiv paper ID: `arxiv:xxxx.xxxxx`
 - arXiv DOI: `arxiv:doi:xx.xxxx/xxxxx`
 - PubMed PMCID: `pubmed:PMCxxxxxxxxxx` (preferred standard output)

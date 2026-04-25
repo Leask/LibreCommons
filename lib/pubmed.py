@@ -541,7 +541,9 @@ async def get_pubmed_article_info_by_id(
         id_type = "id"
         ids = [str(id) for id in ids]
     else:
-        _, id_type, _ = parse_identifier(ids[0])
+        source, id_type, _ = parse_identifier(ids[0])
+        if source == 'doi':
+            id_type = 'doi'
         ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
     res = await execute_query(sql, values)

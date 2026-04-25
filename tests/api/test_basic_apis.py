@@ -23,9 +23,11 @@ pytestmark = pytest.mark.e2e
 ARXIV_ID = "2411.01830"
 ARXIV_DOI_ID = "2311.03749"
 ARXIV_DOI = "10.1109/ACCESS.2023.3329364"
+SHARED_DOI = "10.1126/sciadv.adr0716"
 PUBMED_PMCID = "10554290"
 ARXIV_IDENTIFIER = f"arxiv:{ARXIV_ID}"
 ARXIV_DOI_IDENTIFIER = f"arxiv:doi:{ARXIV_DOI}"
+SHARED_DOI_IDENTIFIER = f"doi:{SHARED_DOI}"
 PUBMED_PMC_IDENTIFIER = f"pubmed:PMC{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
@@ -270,6 +272,17 @@ def test_pubmed_article_meta(api_server):
         pytest.skip(f"PubMed article PMCID {PUBMED_PMCID} not found.")
     # A non-empty title is a good enough signal that the article was found.
     assert isinstance(article.get("title"), str) and article.get("title")
+
+
+def test_source_agnostic_doi_article_meta(api_server):
+    response = request(api_server, "get", meta_path(SHARED_DOI_IDENTIFIER))
+    assert response.status_code == 200, response.text
+
+    article = response.json().get("paper")
+    assert article["id"] == "arxiv:2405.20938"
+    assert article["doi"] == SHARED_DOI
+    assert article["extended"]["pubmed_id"] == "pubmed:PMC11606433"
+    assert article["reference_count"] >= 79
 
 
 def test_pubmed_markdown_plain(api_server):

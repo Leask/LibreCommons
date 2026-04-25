@@ -48,6 +48,16 @@ def test_parse_identifier_accepts_arxiv_doi():
     assert value == '10.48550/arXiv.2411.01830'
 
 
+def test_parse_identifier_accepts_source_agnostic_doi():
+    source, id_type, value = parse_identifier(
+        'doi:https://doi.org/10.48550/arXiv.2411.01830'
+    )
+
+    assert source == 'doi'
+    assert id_type == 'doi'
+    assert value == '10.48550/arXiv.2411.01830'
+
+
 def test_normalize_doi_returns_first_clean_doi():
     assert normalize_doi(
         'https://doi.org/10.1007/JHEP02(2024)023, 10.9999/second'

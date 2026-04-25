@@ -1167,8 +1167,10 @@ async def get_arxiv_paper_info_by_id(
     normalized_ids = []
     for item in ids:
         item_text = str(item)
-        if item_text.startswith('arxiv:'):
-            _, parsed_id_type, parsed_id = parse_identifier(item_text)
+        if item_text.startswith(('arxiv:', 'doi:')):
+            source, parsed_id_type, parsed_id = parse_identifier(item_text)
+            if source == 'doi':
+                parsed_id_type = 'doi'
             normalized_ids.append(parsed_id)
             id_type = parsed_id_type
         else:

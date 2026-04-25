@@ -1154,7 +1154,8 @@ async def get_knowledge_cutoff():
 async def get_md_plain(identifier: str):
     """
     Get an article's markdown as plain text by its unified identifier.
-    Format examples: 'arxiv:2501.01234', 'arxiv:doi:10.xxxx/yyyy',
+    Format examples: 'doi:10.xxxx/yyyy', 'arxiv:2501.01234',
+    'arxiv:doi:10.xxxx/yyyy',
     'pubmed:PMC10554290', 'pubmed:PM12345678',
     'policy:us-ca:<document_id>'.
     Returns the markdown content, a redirect, or an error.
@@ -1187,7 +1188,8 @@ async def get_md_plain(identifier: str):
 async def get_md_json(identifier: str):
     """
     Get an article's markdown as JSON by its unified identifier.
-    Format examples: 'arxiv:2501.01234', 'arxiv:doi:10.xxxx/yyyy',
+    Format examples: 'doi:10.xxxx/yyyy', 'arxiv:2501.01234',
+    'arxiv:doi:10.xxxx/yyyy',
     'pubmed:PMC10554290', 'pubmed:PM12345678',
     'policy:us-ca:<document_id>'.
     Returns a JSON object with the markdown content.

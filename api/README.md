@@ -21,6 +21,7 @@ Unified public identifiers:
 
 - `arxiv:<paper_id>`
 - `arxiv:doi:<doi>`
+- `doi:<doi>`
 - `pubmed:PMC<pmcid>`
 - `pubmed:PM<pmid>`
 - `policy:us-ca:<uuid>`

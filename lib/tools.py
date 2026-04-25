@@ -46,6 +46,152 @@ _chunk_storage_ready = False
 _chunk_storage_lock = asyncio.Lock()
 
 
+def _has_value(value) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, tuple, set, dict)):
+        return bool(value)
+    return True
+
+
+def _merge_unique_values(*values) -> list:
+    merged: list = []
+    seen: set[str] = set()
+    for value in values:
+        candidates = value if isinstance(value, (list, tuple, set)) else [value]
+        for candidate in candidates:
+            if not _has_value(candidate):
+                continue
+            key = str(candidate).casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(candidate)
+    return merged
+
+
+def _merge_numeric_value(current, incoming):
+    if isinstance(current, bool) or isinstance(incoming, bool):
+        return incoming if _has_value(incoming) else current
+    if isinstance(current, (int, float)) and isinstance(incoming, (int, float)):
+        return max(current, incoming)
+    return incoming if _has_value(incoming) else current
+
+
+def _merge_document_meta_by_priority(
+    preferred: dict | None,
+    fallback: dict | None,
+    *,
+    doi: str,
+) -> dict | None:
+    if not preferred and not fallback:
+        return None
+    if not preferred:
+        merged = dict(fallback or {})
+        merged['doi'] = doi
+        return merged
+
+    merged = dict(fallback or {})
+    list_fields = {'authors', 'organizations', 'categories'}
+    preferred_extended = preferred.get('extended') or {}
+    fallback_extended = (fallback or {}).get('extended') or {}
+
+    for key, value in preferred.items():
+        if key == 'extended':
+            continue
+        if key in list_fields:
+            merged[key] = _merge_unique_values(value, merged.get(key))
+            continue
+        if (
+            key in merged
+            and isinstance(value, (int, float))
+            and isinstance(merged[key], (int, float))
+        ):
+            merged[key] = _merge_numeric_value(merged[key], value)
+            continue
+        if _has_value(value) or key not in merged:
+            merged[key] = value
+
+    for key in list_fields:
+        if key not in merged:
+            merged[key] = _merge_unique_values(
+                preferred.get(key),
+                (fallback or {}).get(key),
+            )
+
+    extended = dict(fallback_extended)
+    extended.update(preferred_extended)
+    if fallback:
+        extended.setdefault('pubmed_id', fallback.get('id'))
+    extended.setdefault('arxiv_id', preferred.get('id'))
+    merged['extended'] = extended
+    merged['doi'] = doi
+    return merged
+
+
+async def _get_source_meta_by_doi(
+    doi: str,
+) -> tuple[dict | None, dict | None]:
+    results = await asyncio.gather(
+        get_arxiv_paper_info_by_id(f'arxiv:doi:{doi}'),
+        get_pubmed_article_info_by_id(f'doi:{doi}'),
+        return_exceptions=True,
+    )
+    errors = [result for result in results if isinstance(result, Exception)]
+    arxiv_record = None if isinstance(results[0], Exception) else results[0]
+    pubmed_record = None if isinstance(results[1], Exception) else results[1]
+
+    for error in errors:
+        logger.warning('DOI source lookup failed for %s: %s', doi, error)
+    if not arxiv_record and not pubmed_record and errors:
+        raise errors[0]
+    return arxiv_record, pubmed_record
+
+
+async def _get_meta_by_doi(doi: str) -> dict | None:
+    arxiv_record, pubmed_record = await _get_source_meta_by_doi(doi)
+    preferred = arxiv_record or pubmed_record
+    fallback = pubmed_record if arxiv_record else None
+    return _merge_document_meta_by_priority(
+        preferred,
+        fallback,
+        doi=doi,
+    )
+
+
+async def _get_markdown_by_doi(
+    doi: str,
+    *,
+    force_fetch: bool = False,
+    fast: bool = False,
+) -> tuple[Optional[str], Optional[str]]:
+    arxiv_record, pubmed_record = await _get_source_meta_by_doi(doi)
+    candidates = []
+    if arxiv_record:
+        candidates.append(('arxiv', arxiv_record['id']))
+    if pubmed_record:
+        candidates.append(('pubmed', pubmed_record['id']))
+
+    for source, identifier in candidates:
+        if source == 'arxiv':
+            url, markdown = await get_arxiv_markdown_content(
+                identifier,
+                force_fetch=force_fetch,
+                fast=fast,
+            )
+        else:
+            url, markdown = await get_pubmed_markdown_content(
+                identifier,
+                force_fetch=force_fetch,
+                fast=fast,
+            )
+        if url or markdown:
+            return url, markdown
+    return None, None
+
+
 from lib.arxiv import (  # noqa: E402
     get_arxiv_knowledge_cutoff_date,
     get_arxiv_markdown_content,
@@ -79,6 +225,7 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         identifier: The unified document identifier.
 
     Example:
+        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
@@ -115,6 +262,7 @@ async def fetch_markdown_by_id_for_view(identifier: str):
         identifier: The unified document identifier.
 
     Example:
+        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
@@ -180,6 +328,7 @@ async def get_meta_by_id(identifier: str) -> dict:
         identifier: The unified document identifier.
 
     Example:
+        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
         - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
@@ -190,7 +339,12 @@ async def get_meta_by_id(identifier: str) -> dict:
     Returns:
         The structured metadata for the target document.
     """
-    source, _, _ = parse_identifier(identifier)
+    source, _, id_value = parse_identifier(identifier)
+    if source == 'doi':
+        record = await _get_meta_by_doi(id_value)
+        if record is None:
+            raise LookupError('Record not found')
+        return record
     if source == 'arxiv':
         record = await get_arxiv_paper_info_by_id(identifier)
     elif source == 'pubmed':
@@ -251,7 +405,13 @@ async def get_markdown_by_id(
     force_fetch: bool = False,
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
-    source, _, _ = parse_identifier(identifier)
+    source, _, id_value = parse_identifier(identifier)
+    if source == 'doi':
+        return await _get_markdown_by_doi(
+            id_value,
+            force_fetch=force_fetch,
+            fast=fast,
+        )
     if source == 'arxiv':
         return await get_arxiv_markdown_content(
             identifier,

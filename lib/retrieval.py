@@ -60,7 +60,7 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
         message = f'{message}{end}'
     logger.info(message)
 
-IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca']
+IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca', 'doi']
 IdentifierType = Literal[
     'id',
     'pmid',
@@ -299,6 +299,11 @@ def normalize_identifier(
         return _normalize_pubmed_pmid(id_value)
     if source == 'pubmed' and id_type == 'doi':
         return normalize_doi(id_value)
+    if source == 'doi' and id_type == 'doi':
+        doi = normalize_doi(id_value)
+        if not doi:
+            raise ValueError(f'Invalid DOI: {id_value}')
+        return doi
     if source == 'policy_ca' and id_type == 'doc_id':
         return str(UUID(str(id_value)))
     raise ValueError(f"Unsupported id_type: {id_type}")
@@ -338,6 +343,9 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
             raise ValueError(
                 'PubMed identifiers must use a PMC or PM prefix'
             )
+    elif source == 'doi':
+        id_type = 'doi'
+        value = identifier[4:].strip()
     elif source == 'policy':
         if len(parts) != 3 or parts[1].lower() != 'us-ca':
             raise ValueError(
