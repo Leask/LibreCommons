@@ -25,6 +25,7 @@ from lib.document import (
     get_document_cache_bucket,
     public_url_for_key,
 )
+from lib.env import get_api_public_root
 from lib.sql import (
     template_get_query_cache,
     template_upsert_query_cache,
@@ -531,8 +532,7 @@ async def download_resource(
 
 
 def get_public_base_url() -> str:
-    base = os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://127.0.0.1:8081'
-    return base.rstrip('/')
+    return get_api_public_root('http://127.0.0.1:8081')
 
 
 def pack_resp_for_agent(res, pack_func):

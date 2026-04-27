@@ -74,6 +74,15 @@ Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
 query expansion. A practical default for the fast deployment is
 `gpt-5.4-mini`.
 
+Optionally set `API_PUBLIC_ROOT` to the public API service origin only, for
+example `https://commons.kalos.art`. A2A card URLs, MCP URLs, sitemap
+locations, and document links append their own paths from that root. If unset,
+the service falls back to `http://localhost:${API_SERVER_PORT}` where no
+request origin is available.
+
+Set `AUTH_ROOT` to the OAuth/OIDC root. The service derives `/oauth2/auth`,
+`/oauth2/token`, issuer, and `/userinfo` from it.
+
 ## Running
 
 From the repository root:

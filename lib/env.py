@@ -2,6 +2,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urljoin
 
 from dotenv import load_dotenv
 
@@ -54,12 +55,40 @@ def load_root_env(*, override: bool = False) -> Path:
     return ROOT_ENV_PATH
 
 
+def get_api_server_port(default: str = '8081') -> str:
+    """Return the configured API server port."""
+    return (os.getenv('API_SERVER_PORT') or default).strip() or default
+
+
+def get_api_public_root(default: str | None = None) -> str:
+    """Return the public API service root without a trailing slash."""
+    configured = (os.getenv('API_PUBLIC_ROOT') or '').strip()
+    if configured:
+        return configured.rstrip('/')
+    if default is not None:
+        return default.strip().rstrip('/')
+    return f'http://localhost:{get_api_server_port()}'
+
+
+def build_api_public_url(
+    path: str,
+    *,
+    default_root: str | None = None,
+) -> str:
+    """Join a public path to the API service root."""
+    root = get_api_public_root(default_root)
+    return urljoin(f'{root}/', path.lstrip('/'))
+
+
 __all__ = [
     'DIMENSION',
     'GlobalConfig',
     'PROJECT_ROOT',
     'ROOT_ENV_EXAMPLE_PATH',
     'ROOT_ENV_PATH',
+    'build_api_public_url',
+    'get_api_public_root',
+    'get_api_server_port',
     'handle_exception',
     'load_root_env',
 ]

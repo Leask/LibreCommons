@@ -32,9 +32,9 @@ Configure environment variables:
 cp .env.example .env.local
 ```
 
-Required environment variables:
+Environment variables:
 
-- `SEARCH_API_URL`: Search service API endpoint
+- `API_PUBLIC_ROOT`: Optional API service root for server-side proxy requests
 - `NEXT_PUBLIC_BASE_URL`: Public base URL of the frontend (used for OAuth callback redirects and client-side requests). Must match your site origin (e.g., `http://localhost:3000` or `https://yourdomain.com`).
 
 Optional:
@@ -83,7 +83,7 @@ npm run start
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| SEARCH_API_URL | Search service API endpoint | Yes |
+| API_PUBLIC_ROOT | Optional API service root for server-side proxy requests | No |
 | NEXT_PUBLIC_BASE_URL | Public base URL of the frontend (used for redirects and client-side requests) | Yes |
 | NEXT_PUBLIC_DEMOSITE_THEME | Theme identifier (`default` or `sage`) | No |
 

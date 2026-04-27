@@ -31,6 +31,9 @@ _RAW_AZURE_OPENAI_ENDPOINT = (
     or os.getenv('AZURE_OPENAI_AZURE_ENDPOINT')
     or ''
 ).strip()
+DEFAULT_AZURE_OPENAI_API_VERSION = '2025-04-01-preview'
+DEFAULT_AZURE_OPENAI_DEPLOYMENT = 'gpt-5.4'
+DEFAULT_AZURE_OPENAI_DEPLOYMENT_FAST = 'gpt-5.4-mini'
 
 
 def _env_or_default(name: str, default: str) -> str:
@@ -62,16 +65,16 @@ def _normalize_azure_endpoint(raw_endpoint: str) -> str:
 AZURE_OPENAI_API_VERSION = _env_or_default(
     'AZURE_OPENAI_API_VERSION',
     _extract_api_version(_RAW_AZURE_OPENAI_ENDPOINT)
-    or '2025-04-01-preview',
+    or DEFAULT_AZURE_OPENAI_API_VERSION,
 )
 AZURE_OPENAI_ENDPOINT = _normalize_azure_endpoint(_RAW_AZURE_OPENAI_ENDPOINT)
 AZURE_OPENAI_DEPLOYMENT = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT',
-    _env_or_default('MODEL_LLM', 'gpt-5.4'),
+    _env_or_default('MODEL_LLM', DEFAULT_AZURE_OPENAI_DEPLOYMENT),
 )
 AZURE_OPENAI_DEPLOYMENT_FAST = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT_FAST',
-    'gpt-5.4-mini',
+    DEFAULT_AZURE_OPENAI_DEPLOYMENT_FAST,
 )
 MODEL_LLM = _env_or_default(
     'AZURE_OPENAI_DEPLOYMENT',
@@ -1032,6 +1035,9 @@ __all__ = [
     'AZURE_OPENAI_ENDPOINT',
     'ChatResponseState',
     'DEBUG',
+    'DEFAULT_AZURE_OPENAI_API_VERSION',
+    'DEFAULT_AZURE_OPENAI_DEPLOYMENT',
+    'DEFAULT_AZURE_OPENAI_DEPLOYMENT_FAST',
     'MODEL_LLM',
     'MODEL_MAX_RETRY_ATTEMPTS',
     '_build_responses_tool_specs',

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { api } from '@/lib/api'
 
-const API_BASE_URL = (process.env.SEARCH_API_URL ?? 'http://localhost:8081').trim()
+const API_SERVER_PORT = (process.env.API_SERVER_PORT ?? '8081').trim() || '8081'
+const API_BASE_URL = (
+  process.env.API_PUBLIC_ROOT ?? `http://localhost:${API_SERVER_PORT}`
+).trim().replace(/\/+$/, '')
 const NEXT_PUBLIC_BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL ?? '').trim()
 
 

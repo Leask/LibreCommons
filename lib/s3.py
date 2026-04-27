@@ -9,6 +9,8 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
+DEFAULT_S3_REGION_NAME = 'us-west-2'
+
 
 def _normalize_optional(value: Optional[str]) -> Optional[str]:
     if value is None:
@@ -26,6 +28,7 @@ def default_s3_endpoint_url() -> Optional[str]:
 def default_s3_region_name() -> Optional[str]:
     return _normalize_optional(
         os.getenv('AWS_REGION') or os.getenv('AWS_DEFAULT_REGION')
+        or DEFAULT_S3_REGION_NAME
     )
 
 
@@ -334,6 +337,7 @@ __all__ = [
     'build_public_s3_url',
     'build_s3_uri',
     'create_s3_bucket',
+    'DEFAULT_S3_REGION_NAME',
     'default_s3_access_key_id',
     'default_s3_endpoint_url',
     'default_s3_region_name',

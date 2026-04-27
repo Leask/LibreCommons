@@ -1,4 +1,7 @@
+from types import SimpleNamespace
+
 import pytest
+from starlette.datastructures import URL
 
 import api.sitemaps as sitemaps
 
@@ -9,6 +12,19 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'
+
+
+def test_base_url_prefers_api_public_root(monkeypatch):
+    monkeypatch.setenv('API_PUBLIC_ROOT', 'https://commons.kalos.art/')
+    request = SimpleNamespace(
+        url=URL('http://127.0.0.1:3000/sitemap-index.xml'),
+    )
+
+    assert sitemaps.get_base_url(request) == 'https://commons.kalos.art'
+    assert sitemaps.apply_base_url(
+        request,
+        'http://127.0.0.1:3000/sitemaps/static.xml',
+    ) == 'https://commons.kalos.art/sitemaps/static.xml'
 
 
 @pytest.mark.anyio

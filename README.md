@@ -99,6 +99,19 @@ main conversational agent continues to use the stronger main deployment.
 
 `sample.env` is kept as a synchronized mirror of `.env.example`.
 
+Optionally set `API_PUBLIC_ROOT` to the public API service origin, without a
+trailing path. The application appends protocol paths such as `/mcp`, `/a2a`,
+`/api`, and `/sitemaps` itself. If this is not set, the service falls back to
+`http://localhost:${API_SERVER_PORT}` where no request origin is available.
+For production this is currently:
+
+```bash
+API_PUBLIC_ROOT='https://commons.kalos.art'
+```
+
+Set `AUTH_ROOT` to the OAuth/OIDC root. The service derives authorization,
+token, issuer, and userinfo URLs from that root.
+
 ## Running the services
 
 Start the unified API service:

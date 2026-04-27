@@ -3,7 +3,7 @@
 # flake8: noqa
 # pylint: skip-file
 # fmt: off
-from lib.env import GlobalConfig, load_root_env
+from lib.env import GlobalConfig, build_api_public_url, load_root_env
 load_root_env()
 
 from api.sitemaps import (
@@ -712,7 +712,8 @@ async def sitemap_index(request: Request):
     locations: list[SitemapLocation] = []
     try:
         locations.append(SitemapLocation(
-            loc=str(request.url_for("static_sitemap"))))
+            loc=apply_base_url(request, str(request.url_for("static_sitemap"))),
+        ))
     except Exception:
         pass
     for dataset in DATASETS.values():
@@ -1348,7 +1349,10 @@ def build_iic_a2a_app(a2a_base_url: str):
 
 
 def _default_a2a_card_url(port: int) -> str:
-    return os.getenv('API_A2A_CARD_URL') or f'http://localhost:{port}{A2A_MOUNT_PATH}/'
+    return build_api_public_url(
+        f'{A2A_MOUNT_PATH}/',
+        default_root=f'http://localhost:{port}',
+    )
 
 
 def mount_protocol_apps() -> None:

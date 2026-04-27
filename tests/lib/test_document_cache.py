@@ -2,6 +2,7 @@ import hashlib
 
 import pytest
 
+from lib.s3 import DEFAULT_S3_REGION_NAME, default_s3_region_name
 from lib.document import (
     document_asset_key,
     document_cache_prefix,
@@ -65,3 +66,11 @@ def test_document_cache_bucket_requires_explicit_env(monkeypatch):
         get_document_cache_bucket()
 
     assert 'COMMONS_DOCUMENT_CACHE_BUCKET' in str(exc.value)
+
+
+def test_s3_region_defaults_to_us_west_2(monkeypatch):
+    monkeypatch.delenv('AWS_REGION', raising=False)
+    monkeypatch.delenv('AWS_DEFAULT_REGION', raising=False)
+
+    assert DEFAULT_S3_REGION_NAME == 'us-west-2'
+    assert default_s3_region_name() == 'us-west-2'

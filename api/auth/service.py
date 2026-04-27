@@ -24,6 +24,7 @@ from .api_keys import (
     verify_api_key_token,
 )
 from .llm import current_llm_api_key, extract_llm_bypass_token
+from lib.env import build_api_public_url
 
 SESSION_DATA_KEY = 'auth'
 SESSION_STATE_KEY = 'oauth_state'
@@ -71,28 +72,16 @@ class AuthSettings:
                 )
             client_id = 'auth-disabled'
 
-        redirect_uri = os.getenv(
-            'REDIRECT_URI',
-            'http://localhost:8081/api/auth/callback',
-        ).strip()
+        redirect_uri = build_api_public_url('/api/auth/callback')
 
-        auth_base = os.getenv(
-            'AUTH_BASE',
+        auth_root = os.getenv(
+            'AUTH_ROOT',
             'https://auth-alpha.ii.inc/hydra',
         ).rstrip('/')
-        auth_url = os.getenv(
-            'AUTH_URL',
-            f'{auth_base}/oauth2/auth',
-        ).strip() or f'{auth_base}/oauth2/auth'
-        token_url = os.getenv(
-            'TOKEN_URL',
-            f'{auth_base}/oauth2/token',
-        ).strip() or f'{auth_base}/oauth2/token'
-
-        issuer = os.getenv('ISSUER', auth_base).rstrip('/')
-        userinfo_url = os.getenv('USERINFO_URL')
-        if userinfo_url:
-            userinfo_url = userinfo_url.strip()
+        auth_url = f'{auth_root}/oauth2/auth'
+        token_url = f'{auth_root}/oauth2/token'
+        issuer = auth_root
+        userinfo_url = f'{auth_root}/userinfo'
 
         scope = os.getenv(
             'AUTH_SCOPE',

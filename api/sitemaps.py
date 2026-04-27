@@ -9,6 +9,7 @@ from fastapi import HTTPException, Request
 
 from lib.db import execute_query
 from lib.db import table_name
+from lib.env import get_api_public_root
 
 SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 MAX_URLS_PER_SITEMAP = 1000
@@ -332,9 +333,9 @@ def build_urlset(urls: Iterable[SitemapUrlEntry | str]) -> bytes:
 
 
 def get_base_url(request: Request) -> str:
-    base = os.getenv('NEXT_PUBLIC_BASE_URL', '').strip()
+    base = os.getenv('API_PUBLIC_ROOT', '').strip()
     if base:
-        return base.rstrip('/')
+        return get_api_public_root()
     return f'{request.url.scheme}://{request.url.netloc}'
 
 
