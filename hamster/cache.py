@@ -35,7 +35,7 @@ DATASETS = [
         id_template='arxiv:{id}',
         ensure_cache=lambda document_id: get_arxiv_markdown_content(
             document_id,
-            force_fetch=False,
+            return_content=False,
         ),
     ),
     MarkdownCacheConfig(
@@ -45,7 +45,7 @@ DATASETS = [
         id_template='PMCID:PMC{id}',
         ensure_cache=lambda document_id: get_pubmed_markdown_content(
             document_id,
-            force_fetch=False,
+            return_content=False,
         ),
         missing_cache_is_error=False,
     ),

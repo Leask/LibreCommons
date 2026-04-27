@@ -713,7 +713,7 @@ async def _cache_pubmed_markdown_xml(
 
 
 async def get_pubmed_markdown_content(
-    identifier: str, force_fetch: bool = False, fast: bool = False
+    identifier: str, return_content: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
     meta = await get_pubmed_article_info_by_id(identifier)
     if fast:
@@ -732,7 +732,7 @@ async def get_pubmed_markdown_content(
         cached = await cached_markdown(standard_id)
         if cached:
             print(f'PubMed MD => Found in document cache: {cached.url}')
-            if force_fetch:
+            if return_content:
                 markdown = await download_cached_markdown(standard_id)
                 if markdown:
                     return None, markdown
@@ -752,7 +752,7 @@ async def get_pubmed_markdown_content(
                 )
                 if markdown:
                     print(f"PubMed MD => Successfully converted XML to Markdown")
-                    if force_fetch:
+                    if return_content:
                         return None, markdown
                     return cached_url, None
             except Exception as e:

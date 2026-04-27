@@ -55,7 +55,7 @@ async def test_fetch_pmc_pdf_url_real():
 async def test_get_pubmed_markdown_content_real():
     _, markdown = await get_pubmed_markdown_content(
         f'PMID:{REAL_PMID}',
-        force_fetch=True,
+        return_content=True,
     )
     assert isinstance(markdown, str)
     assert len(markdown) > 100

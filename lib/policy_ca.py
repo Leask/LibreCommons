@@ -416,10 +416,10 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
 
 async def get_policy_ca_markdown_content(
     identifier: str,
-    force_fetch: bool = False,
+    return_content: bool = False,
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
-    del force_fetch
+    del return_content
     doc_id = await _resolve_policy_ca_doc_id(identifier)
     if not doc_id:
         return None, None

@@ -1720,7 +1720,7 @@ async def download_arxiv_pdf(
 
 
 async def get_arxiv_markdown_content(
-    identifier: str, force_fetch: bool = False,
+    identifier: str, return_content: bool = False,
     refresh: bool = False, fast: bool = False
 ) -> tuple[Optional[str], Optional[str]]:
     meta = await get_arxiv_paper_info_by_id(identifier)
@@ -1755,7 +1755,7 @@ async def get_arxiv_markdown_content(
             cached = await cached_markdown(standard_id)
             if cached:
                 print(f'arXiv MD => Found in document cache: {cached.url}')
-                if force_fetch:
+                if return_content:
                     markdown = await download_cached_markdown(standard_id)
                     if markdown:
                         return None, markdown
@@ -1774,7 +1774,7 @@ async def get_arxiv_markdown_content(
         )
         if markdown:
             print('arXiv MD => HTML parser succeeded')
-            if force_fetch or not url:
+            if return_content or not url:
                 return None, markdown
             return url, None
     except Exception as e:
@@ -1803,7 +1803,7 @@ async def get_arxiv_markdown_content(
                 )
                 cached = None
             if markdown:
-                if force_fetch or cached is None:
+                if return_content or cached is None:
                     return None, markdown
                 return cached.url, None
     except UpstreamBusyError:

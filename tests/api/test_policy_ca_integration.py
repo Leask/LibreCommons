@@ -13,7 +13,13 @@ from lib.policy_ca import (
     query_policy_ca,
     query_policy_ca_chunks_in_document,
 )
-from lib.tools import get_markdown_by_id, get_meta_by_id, query_chunks_in_document
+from lib.tools import (
+    expand_markdown_placeholders,
+    fetch_markdown_by_id_for_view,
+    get_markdown_by_id,
+    get_meta_by_id,
+    query_chunks_in_document,
+)
 from tests.api.policy_ca_data import (
     build_topic_from_content,
     get_policy_ca_sample,
@@ -138,8 +144,48 @@ async def test_iic_agent_get_markdown_dispatches_policy_real(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     _, markdown = await get_markdown_by_id(
         doc_identifier,
-        force_fetch=True,
+        return_content=True,
     )
     assert isinstance(markdown, str)
     assert markdown.strip()
     assert '## Content' in markdown
+
+
+@pytest.mark.anyio
+async def test_policy_markdown_return_content_flag_is_response_shape_only(
+    policy_sample,
+):
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
+
+    url, markdown = await get_markdown_by_id(
+        doc_identifier,
+        return_content=False,
+    )
+    content_url, content_markdown = await get_markdown_by_id(
+        doc_identifier,
+        return_content=True,
+    )
+
+    assert url is None
+    assert content_url is None
+    assert isinstance(markdown, str) and markdown.strip()
+    assert isinstance(content_markdown, str) and content_markdown.strip()
+    assert markdown == content_markdown
+    assert '## Content' in markdown
+
+
+@pytest.mark.anyio
+async def test_policy_markdown_view_tool_uses_expandable_placeholder(
+    policy_sample,
+):
+    doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
+    display_identifier = f"Policy:US-CA:{policy_sample['doc_id']}"
+
+    placeholder = await fetch_markdown_by_id_for_view(doc_identifier)
+    assert placeholder == f'MARKDOWN: {display_identifier}'
+
+    expanded = await expand_markdown_placeholders(placeholder)
+    assert isinstance(expanded, str)
+    assert expanded.strip()
+    assert expanded != placeholder
+    assert '## Content' in expanded

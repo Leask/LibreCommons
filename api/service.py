@@ -1146,13 +1146,22 @@ async def get_md_plain(identifier: str):
     Returns the markdown content, a redirect, or an error.
     """
     try:
-        url, markdown = await get_markdown_by_id(identifier, force_fetch=False)
+        url, markdown = await get_markdown_by_id(
+            identifier,
+            return_content=False,
+        )
         if url:
-            return PlainTextResponse(content=f"Content URL: {url}", status_code=302, headers={"Location": url})
+            return PlainTextResponse(
+                content=f"Content URL: {url}",
+                status_code=302,
+                headers={"Location": url},
+            )
         if markdown:
             return render_markdown(markdown)
         raise HTTPException(
-            status_code=404, detail=f"Content not found for identifier: {identifier}")
+            status_code=404,
+            detail=f"Content not found for identifier: {identifier}",
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
@@ -1179,10 +1188,12 @@ async def get_md_json(identifier: str):
     Returns a JSON object with the markdown content.
     """
     try:
-        _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+        _, markdown = await get_markdown_by_id(identifier, return_content=True)
         if markdown is None:
             raise HTTPException(
-                status_code=404, detail=f"Content not found for identifier: {identifier}")
+                status_code=404,
+                detail=f"Content not found for identifier: {identifier}",
+            )
         return {"markdown": markdown}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

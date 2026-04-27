@@ -84,12 +84,12 @@ async def test_fetch_markdown_for_analysis_falls_back_to_fast_markdown(
 
     async def fake_get_markdown_by_id(
         identifier: str,
-        force_fetch: bool = False,
+        return_content: bool = False,
         fast: bool = False,
     ):
         del identifier
-        calls.append((force_fetch, fast))
-        if force_fetch:
+        calls.append((return_content, fast))
+        if return_content:
             return None, None
         if fast:
             return None, 'fallback markdown'
@@ -101,3 +101,33 @@ async def test_fetch_markdown_for_analysis_falls_back_to_fast_markdown(
 
     assert result == 'fallback markdown'
     assert calls == [(True, False), (False, True)]
+
+
+@pytest.mark.anyio
+async def test_fetch_markdown_for_view_uses_expandable_placeholder(
+    monkeypatch,
+):
+    async def fake_get_meta_by_id(identifier: str):
+        assert identifier == 'doi:10.1000/example'
+        return {'id': 'arXiv:2503.19779'}
+
+    async def fake_fetch_markdown_by_id_for_analysis(identifier: str):
+        assert identifier == 'arXiv:2503.19779'
+        return '# Expanded Markdown\n\nDocument body.'
+
+    monkeypatch.setattr(tools, 'get_meta_by_id', fake_get_meta_by_id)
+    monkeypatch.setattr(
+        tools,
+        'fetch_markdown_by_id_for_analysis',
+        fake_fetch_markdown_by_id_for_analysis,
+    )
+
+    placeholder = await tools.fetch_markdown_by_id_for_view(
+        'doi:10.1000/example',
+    )
+    assert placeholder == 'MARKDOWN: arXiv:2503.19779'
+
+    expanded = await tools.expand_markdown_placeholders(
+        f'Please show this document:\n{placeholder}',
+    )
+    assert expanded == 'Please show this document:\n# Expanded Markdown\n\nDocument body.'

@@ -189,7 +189,7 @@ async def _get_meta_by_doi(doi: str) -> dict | None:
 async def _get_markdown_by_doi(
     doi: str,
     *,
-    force_fetch: bool = False,
+    return_content: bool = False,
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
     arxiv_record, pubmed_record = await _get_source_meta_by_doi(doi)
@@ -203,13 +203,13 @@ async def _get_markdown_by_doi(
         if source == 'arxiv':
             url, markdown = await get_arxiv_markdown_content(
                 identifier,
-                force_fetch=force_fetch,
+                return_content=return_content,
                 fast=fast,
             )
         else:
             url, markdown = await get_pubmed_markdown_content(
                 identifier,
-                force_fetch=force_fetch,
+                return_content=return_content,
                 fast=fast,
             )
         if url or markdown:
@@ -609,12 +609,12 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
     Returns:
         The markdown content for the target document.
     """
-    _, markdown = await get_markdown_by_id(identifier, force_fetch=True)
+    _, markdown = await get_markdown_by_id(identifier, return_content=True)
     if markdown:
         return markdown
     _, fallback_markdown = await get_markdown_by_id(
         identifier,
-        force_fetch=False,
+        return_content=False,
         fast=True,
     )
     return fallback_markdown
@@ -773,32 +773,37 @@ async def get_knowledge_cutoff_date() -> dict[str, str | None]:
 
 async def get_markdown_by_id(
     identifier: str,
-    force_fetch: bool = False,
+    return_content: bool = False,
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
+    """Return a Markdown URL or Markdown content for a supported document.
+
+    return_content controls response shape only. It does not bypass the
+    document cache or force an upstream fetch.
+    """
     source, _, id_value = parse_identifier(identifier)
     if source == 'doi':
         return await _get_markdown_by_doi(
             id_value,
-            force_fetch=force_fetch,
+            return_content=return_content,
             fast=fast,
         )
     if source == 'arxiv':
         return await get_arxiv_markdown_content(
             identifier,
-            force_fetch=force_fetch,
+            return_content=return_content,
             fast=fast,
         )
     if source == 'pubmed':
         return await get_pubmed_markdown_content(
             identifier,
-            force_fetch=force_fetch,
+            return_content=return_content,
             fast=fast,
         )
     if source == 'policy_ca':
         return await get_policy_ca_markdown_content(
             identifier,
-            force_fetch=force_fetch,
+            return_content=return_content,
             fast=fast,
         )
     return None, None

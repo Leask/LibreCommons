@@ -102,12 +102,12 @@ async def test_get_markdown_by_doi_prefers_arxiv(monkeypatch):
             {'id': 'PMCID:PMC123'},
         )
 
-    async def fake_arxiv_markdown(identifier, force_fetch=False, fast=False):
-        calls.append(f'arxiv:{identifier}:{force_fetch}:{fast}')
+    async def fake_arxiv_markdown(identifier, return_content=False, fast=False):
+        calls.append(f'arxiv:{identifier}:{return_content}:{fast}')
         return None, 'arxiv markdown'
 
-    async def fake_pubmed_markdown(identifier, force_fetch=False, fast=False):
-        calls.append(f'pubmed_markdown:{identifier}:{force_fetch}:{fast}')
+    async def fake_pubmed_markdown(identifier, return_content=False, fast=False):
+        calls.append(f'pubmed_markdown:{identifier}:{return_content}:{fast}')
         return None, 'pubmed markdown'
 
     monkeypatch.setattr(tools, '_get_source_meta_by_doi', fake_source_meta)
@@ -120,7 +120,7 @@ async def test_get_markdown_by_doi_prefers_arxiv(monkeypatch):
 
     url, markdown = await tools.get_markdown_by_id(
         'doi:10.48550/arXiv.2411.01830',
-        force_fetch=True,
+        return_content=True,
     )
 
     assert url is None
@@ -138,12 +138,12 @@ async def test_get_markdown_by_doi_falls_back_to_pubmed(monkeypatch):
             {'id': 'PMCID:PMC123'},
         )
 
-    async def fake_arxiv_markdown(identifier, force_fetch=False, fast=False):
-        calls.append(f'arxiv:{identifier}:{force_fetch}:{fast}')
+    async def fake_arxiv_markdown(identifier, return_content=False, fast=False):
+        calls.append(f'arxiv:{identifier}:{return_content}:{fast}')
         return None, None
 
-    async def fake_pubmed_markdown(identifier, force_fetch=False, fast=False):
-        calls.append(f'pubmed_markdown:{identifier}:{force_fetch}:{fast}')
+    async def fake_pubmed_markdown(identifier, return_content=False, fast=False):
+        calls.append(f'pubmed_markdown:{identifier}:{return_content}:{fast}')
         return None, 'pubmed markdown'
 
     monkeypatch.setattr(tools, '_get_source_meta_by_doi', fake_source_meta)
