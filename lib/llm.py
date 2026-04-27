@@ -831,7 +831,7 @@ async def stream_chat_response(
                     ),
                     **DEFAULT_SAMPLING,
                 }
-                if previous_response_id is None and system_instruction:
+                if system_instruction:
                     request_kwargs['instructions'] = system_instruction
 
                 stream = await client.responses.create(**request_kwargs)

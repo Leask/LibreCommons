@@ -91,7 +91,16 @@ Document information are in JSON format, please preserve ALL the information as 
 
 Prioritize the returned documents based on their relevance to the user's search intent. Place the most valuable documents at the top. You can discard some document entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `pub_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
+When returning document search results from arXiv, PubMed, or policy tools,
+first render the selected results using the matching template below. Do not
+replace the template with a prose-only list. If the user also asks for a
+synthesis, explanation, or top-result summary, render the relevant templated
+result entries first, then add the extra analysis in a separate section.
+
+Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `pub_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
+
+For arXiv and PubMed, render `citation_count` as Citation count only when it is
+greater than 0. Do not render PubMed `reference_count` in search results.
 
 Template for arXiv papers:
 

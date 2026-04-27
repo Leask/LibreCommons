@@ -223,9 +223,10 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
     class _FakeResponses:
         def __init__(self):
             self.calls = 0
+            self.request_kwargs = []
 
         async def create(self, **kwargs):
-            del kwargs
+            self.request_kwargs.append(kwargs)
             self.calls += 1
 
             if self.calls == 1:
@@ -279,7 +280,10 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
     async def collect_output():
         chunks = []
         contents = [{'role': 'user', 'content': 'hello world'}]
-        async for chunk in shared_llm.stream_chat_response(contents):
+        async for chunk in shared_llm.stream_chat_response(
+            contents,
+            system_instruction='system rules',
+        ):
             chunks.append(chunk)
         return ''.join(chunks)
 
@@ -301,6 +305,10 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
 
     assert result == 'done\n'
     assert elapsed < 0.35
+    assert [
+        call.get('instructions')
+        for call in fake_client.responses.request_kwargs
+    ] == ['system rules', 'system rules']
 
 
 def test_serialize_tool_result_compacts_search_documents():
