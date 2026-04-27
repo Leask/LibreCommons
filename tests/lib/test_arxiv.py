@@ -9,7 +9,6 @@ from lib.arxiv import (
     ARXIV_OAI_RATE_LIMIT_KEY,
     ArxivRecord,
     ArxivOAIHarvester,
-    _normalize_tool_categories,
     arxiv_pdf_id_candidates,
     build_gcs_url,
     download_arxiv_pdf,
@@ -18,6 +17,7 @@ from lib.arxiv import (
     pack_arxiv_html_markdown,
     pack_arxiv_meta,
 )
+from lib.tools import _normalize_tool_categories
 from lib.oai import get_request_rate_limiter
 from lib.arxiv_html2md import (
     _clean_markdown_text,
