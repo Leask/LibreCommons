@@ -30,7 +30,7 @@ def policy_sample() -> dict:
 
 def _build_policy_ca_payload(policy_sample: dict) -> dict:
     return {
-        'query': build_topic_from_content(policy_sample['content']),
+        'topic': build_topic_from_content(policy_sample['content']),
         'max_results': 3,
         'options': {
             'refine_query': False,
@@ -141,7 +141,7 @@ def test_policy_ca_query_vector_only(api_server, policy_sample):
 async def test_mcp_policy_ca_query(api_server, policy_sample):
     api_server.reset_log_cursor()
     arguments = {
-        'query': build_topic_from_content(policy_sample['content']),
+        'topic': build_topic_from_content(policy_sample['content']),
         'max_results': 2,
         'options': {
             'refine_query': False,
@@ -172,7 +172,7 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
 async def test_mcp_policy_ca_markdown(api_server, policy_sample):
     api_server.reset_log_cursor()
     query_arguments = {
-        'query': build_topic_from_content(policy_sample['content']),
+        'topic': build_topic_from_content(policy_sample['content']),
         'max_results': 1,
         'options': {
             'refine_query': False,

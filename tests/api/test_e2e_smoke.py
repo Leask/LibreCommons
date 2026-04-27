@@ -101,7 +101,7 @@ async def test_mcp_query_and_markdown_smoke(api_server):
         api_server,
         'query_arxiv',
         {
-            'query': 'cuda',
+            'topic': 'cuda',
             'max_results': 2,
             'options': {
                 'refine_query': False,

@@ -39,10 +39,12 @@ from lib.retrieval import (
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     normalize_doi,
+    normalize_topic_items,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
     SCORING_YEAR_RANGE,
+    topic_query_text,
     unaccent, upsert_cache_async,
 )
 from lib.db import index_name, table_name
@@ -841,7 +843,7 @@ def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optio
 
 
 async def query_pubmed(
-    topic,
+    topic: str | list[str],
     max_results=DEFAULT_RESULTS,
     config=None,
     agent_request=False,
@@ -872,7 +874,7 @@ async def query_pubmed(
         raw_date_range_end, is_start=False) if raw_date_range_end else None
     query_cache_key = {
         "dataset": "pubmed",
-        "query": topic,
+        "topic": topic,
         "config": config.model_dump(),
     }
     del query_cache_key["config"]["refresh"]
@@ -882,40 +884,29 @@ async def query_pubmed(
         cached_result = await query_cache_async(query_cache_key, pack_pubmed_meta)
         if cached_result:
             return cached_result
-    tp_resp = None
-    if isinstance(topic, dict) and ("sentences" in topic or "keywords" in topic):
-        tp_resp = {
-            "sentences": topic.get("sentences", []),
-            "keywords": topic.get("keywords", []),
-        }
-    if not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', ' ').replace(
-            '{', ' ').replace('}', ' ').strip()
-    if not tp_resp:
-        tp_resp = {"sentences": [topic], "keywords": [topic]}
-        if config.refine_query:
-            print("> Refining query...")
-            try:
-                refined_resp = await refine_query(topic)
-                assert isinstance(
-                    refined_resp, dict) and "sentences" in refined_resp and "keywords" in refined_resp
-                tp_resp = refined_resp
-            except Exception as exc:
-                print(f"Error refining query: {exc}")
-                print("Failed to refine query, using original topic.")
-    tp_resp["sentences"] = tp_resp["sentences"][:MAX_SUBQUERY_COUNT]
-    tp_resp["keywords"] = tp_resp["keywords"][:MAX_SUBQUERY_COUNT]
-    print("Parsed query: ", tp_resp)
-    tp_resp["vector"] = (await text_encode(', '.join(tp_resp["sentences"]), query=True)) \
-        if tp_resp["sentences"] else None
+    if isinstance(topic, str) and config.refine_query:
+        print("> Refining query...")
+        topic_items = await refine_query(topic)
+    else:
+        topic_items = normalize_topic_items(topic)
+    query_text = topic_query_text(topic_items)
+    bm25_keywords = topic_items
+    print("Parsed query: ", {
+        "items": topic_items,
+        "query_text": query_text,
+    })
+    query_vector = await text_encode(query_text, query=True)
     if debug:
         print("[DEBUG] Parsed query payload:")
-        print(json.dumps(tp_resp, indent=2))
+        print(json.dumps({
+            "items": topic_items,
+            "query_text": query_text,
+        }, indent=2))
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_pubmed(
         PUBMED_ARTICLE_TABLE,
-        tp_resp["vector"],
-        tp_resp["keywords"] or [],
+        query_vector,
+        bm25_keywords,
         categories=config.categories,
         journal=config.journal,
         date_range_start=config.date_range_start,
@@ -957,7 +948,7 @@ async def query_pubmed(
                 ])
                 for row in enriched_results
             ]
-            scores = await rerank(topic, documents)
+            scores = await rerank(query_text, documents)
             for idx, score in enumerate(scores):
                 enriched_results[idx]["rank_score"] = score
             rerank_success = True
@@ -991,7 +982,7 @@ async def query_pubmed(
 
 
 async def query_pubmed_tool(
-    query: str,
+    topic: list[str],
     max_results: int,
     categories: list[str] | None = None,
     journal: list[str] | None = None,
@@ -999,10 +990,10 @@ async def query_pubmed_tool(
     date_range_end: int | None = None,
 ):
     """
-Search PubMed articles using a natural-language query.
+Search PubMed articles using query topics prepared by the agent.
 
 Args:
-    query: The user intent or search request as plain text.
+    topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
     categories: Optional subject filters.
     journal: Optional journal-title filters.
@@ -1024,7 +1015,7 @@ Args:
     config = QueryConfigurationPubMed(**config_kwargs)
     try:
         return await query_pubmed(
-            query,
+            topic,
             max_results=max_results,
             config=config,
             agent_request=True,

@@ -59,10 +59,12 @@ from lib.retrieval import (
     download_resource,
     get_public_base_url,
     normalize_doi,
+    normalize_topic_items,
     pack_resp_for_agent,
     pack_max_score,
     parse_identifier,
     query_cache_async,
+    topic_query_text,
     unaccent,
     upsert_cache_async,
 )
@@ -1269,7 +1271,7 @@ def _normalize_tool_categories(
 
 
 async def query_arxiv(
-    topic,
+    topic: str | list[str],
     max_results=DEFAULT_RESULTS,
     config=None,
     agent_request=False,
@@ -1299,7 +1301,7 @@ async def query_arxiv(
         )
     query_cache_key = {
         'dataset': 'arxiv',
-        'query': topic,
+        'topic': topic,
         'config': config.model_dump(),
     }
     del query_cache_key['config']['refresh']
@@ -1310,40 +1312,23 @@ async def query_arxiv(
         if cached_result:
             return cached_result
 
-    tp_resp = None
-    if isinstance(topic, dict) and ('sentences' in topic or 'keywords' in topic):
-        tp_resp = {
-            'sentences': topic['sentences'] if 'sentences' in topic else [],
-            'keywords': topic['keywords'] if 'keywords' in topic else [],
-        }
-    if not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', ' ').replace(
-            '{', ' ').replace('}', ' ').strip()
-    if not tp_resp:
-        tp_resp = {'sentences': [topic], 'keywords': [topic]}
-        if config.refine_query:
-            print('> Refining query...')
-            try:
-                refined_resp = await refine_query(topic)
-                assert isinstance(refined_resp, dict)
-                assert 'sentences' in refined_resp and 'keywords' in refined_resp
-                tp_resp = refined_resp
-            except Exception as exc:
-                print(f'Error refining query: {exc}')
-                print('Failed to refine query, using original topic.')
-
-    tp_resp['sentences'] = tp_resp['sentences'][:MAX_SUBQUERY_COUNT]
-    tp_resp['keywords'] = tp_resp['keywords'][:MAX_SUBQUERY_COUNT]
-    print('Parsed query: ', tp_resp)
-    tp_resp['vector'] = (
-        await text_encode(', '.join(tp_resp['sentences']), query=True)
-        if tp_resp['sentences'] else None
-    )
+    if isinstance(topic, str) and config.refine_query:
+        print('> Refining query...')
+        topic_items = await refine_query(topic)
+    else:
+        topic_items = normalize_topic_items(topic)
+    query_text = topic_query_text(topic_items)
+    bm25_keywords = topic_items
+    print('Parsed query: ', {
+        'items': topic_items,
+        'query_text': query_text,
+    })
+    query_vector = await text_encode(query_text, query=True)
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_arxiv(
         ARXIV_TABLE_NAME,
-        tp_resp['vector'],
-        tp_resp['keywords'] or [],
+        query_vector,
+        bm25_keywords,
         categories=config.categories,
         organizations=config.organizations,
         date_range_start=config.date_range_start,
@@ -1376,7 +1361,7 @@ async def query_arxiv(
         print('> Reranking...')
         print('> Input size: ', len(m_res_intermediate))
         try:
-            scores = await rerank(topic, ['\n'.join([
+            scores = await rerank(query_text, ['\n'.join([
                 f"Title: {row['title']}",
                 f"Abstract: {row['abstract'][:1024]}",
                 f"Introduction: {row['introduction'][:1024]}",
@@ -1845,7 +1830,7 @@ async def get_arxiv_markdown_content(
 
 
 async def query_arxiv_tool(
-    query: str,
+    topic: list[str],
     max_results: int,
     categories: list[str] | None = None,
     organizations: list[str] | None = None,
@@ -1853,10 +1838,10 @@ async def query_arxiv_tool(
     date_range_end: int | None = None,
 ):
     """
-Search arXiv papers using a natural-language query.
+Search arXiv papers using query topics prepared by the agent.
 
 Args:
-    query: The user intent or search request as plain text.
+    topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
     categories: Optional arXiv category filters such as `cs.AI`.
     organizations: Optional organization filters such as `NVIDIA`.
@@ -1878,7 +1863,7 @@ Args:
     config = QueryConfigurationArxiv(**config_kwargs)
     try:
         return await query_arxiv(
-            query,
+            topic,
             max_results=max_results,
             config=config,
             agent_request=True,

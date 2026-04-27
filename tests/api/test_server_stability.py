@@ -20,7 +20,7 @@ ARXIV_QUERY_PAYLOAD = {
         'rerank': False,
         'refresh': False,
     },
-    'query': 'cuda',
+    'topic': 'cuda',
 }
 PUBMED_QUERY_PAYLOAD = {
     'max_results': 3,
@@ -32,7 +32,7 @@ PUBMED_QUERY_PAYLOAD = {
         'date_range_start': 201901,
         'date_range_end': 202412,
     },
-    'query': 'latest GLP-1 receptor agonist studies',
+    'topic': 'latest GLP-1 receptor agonist studies',
 }
 
 

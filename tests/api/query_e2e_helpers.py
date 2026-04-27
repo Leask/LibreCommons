@@ -18,7 +18,7 @@ BASE_ARXIV_QUERY_PAYLOAD = {
         'date_range_start': 202405,
         'date_range_end': 202505,
     },
-    'query': 'cuda',
+    'topic': 'cuda',
 }
 
 BASE_PUBMED_QUERY_PAYLOAD = {
@@ -31,7 +31,7 @@ BASE_PUBMED_QUERY_PAYLOAD = {
         'date_range_start': 201901,
         'date_range_end': 202412,
     },
-    'query': 'latest GLP-1 receptor agonist studies',
+    'topic': 'latest GLP-1 receptor agonist studies',
 }
 
 
@@ -49,7 +49,7 @@ def build_arxiv_no_filter_payload() -> dict:
             'rerank': False,
             'refresh': full_refresh_enabled(),
         },
-        'query': 'cuda',
+        'topic': 'cuda',
     }
 
 

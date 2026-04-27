@@ -1,4 +1,3 @@
-import json
 import logging
 from datetime import date
 from typing import Any, Optional
@@ -19,11 +18,12 @@ from lib.retrieval import (
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     hybrid_vector_component,
     MAX_RESULTS,
-    MAX_SUBQUERY_COUNT,
     get_public_base_url,
+    normalize_topic_items,
     pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
+    topic_query_text,
     upsert_cache_async,
 )
 from lib.db import index_name, table_name
@@ -467,7 +467,7 @@ class QueryConfigurationPolicyCA(BaseModel):
 
 
 async def query_policy_ca(
-    topic,
+    topic: str | list[str],
     max_results: int = DEFAULT_RESULTS,
     config: QueryConfigurationPolicyCA | dict | None = None,
     agent_request: bool = False,
@@ -488,7 +488,7 @@ async def query_policy_ca(
 
     query_cache_key = {
         'dataset': POLICY_CA,
-        'query': topic,
+        'topic': topic,
         'config': config.model_dump(),
     }
     del query_cache_key['config']['refresh']
@@ -499,52 +499,27 @@ async def query_policy_ca(
         if cached_result:
             return cached_result
 
-    parsed_query = None
-    if isinstance(topic, dict) and ('sentences' in topic or 'keywords' in topic):
-        parsed_query = {
-            'sentences': topic.get('sentences', []),
-            'keywords': topic.get('keywords', []),
-        }
-
-    if not isinstance(topic, str):
-        topic = json.dumps(topic).replace('"', ' ').replace('{', ' ').replace(
-            '}', ' '
-        ).strip()
-
-    if not parsed_query:
-        parsed_query = {'sentences': [topic], 'keywords': [topic]}
-        if config.refine_query:
-            print('> Refining query...')
-            try:
-                refined_resp = await refine_query(topic)
-                assert isinstance(refined_resp, dict)
-                assert 'sentences' in refined_resp and 'keywords' in refined_resp
-                parsed_query = refined_resp
-            except Exception as exc:
-                print(f'Error refining query: {exc}')
-                print('Failed to refine query, using original topic.')
-
-    parsed_query['sentences'] = parsed_query['sentences'][:MAX_SUBQUERY_COUNT]
-    parsed_query['keywords'] = parsed_query['keywords'][:MAX_SUBQUERY_COUNT]
-    print('Parsed query: ', parsed_query)
+    if isinstance(topic, str) and config.refine_query:
+        print('> Refining query...')
+        topic_items = await refine_query(topic)
+    else:
+        topic_items = normalize_topic_items(topic)
+    query_text = topic_query_text(topic_items)
+    bm25_keywords = topic_items
+    print('Parsed query: ', {
+        'items': topic_items,
+        'query_text': query_text,
+    })
 
     query_vector = None
-    if parsed_query['sentences']:
-        try:
-            query_vector = await text_encode(
-                ', '.join(parsed_query['sentences']),
-                query=True,
-            )
-        except Exception as exc:
-            print(
-                '⚠️ policy_ca vector embedding unavailable, '
-                f'continuing with lexical retrieval only: {exc}'
-            )
-            query_vector = None
-
-    bm25_keywords = list(parsed_query['keywords'] or [])
-    if not query_vector and not bm25_keywords:
-        bm25_keywords = list(parsed_query['sentences'] or [])
+    try:
+        query_vector = await text_encode(query_text, query=True)
+    except Exception as exc:
+        print(
+            '⚠️ policy_ca vector embedding unavailable, '
+            f'continuing with lexical retrieval only: {exc}'
+        )
+        query_vector = None
 
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_policy_ca(
@@ -597,7 +572,7 @@ async def query_policy_ca(
                 ])
                 for row in candidate_documents
             ]
-            scores = await rerank(topic, rerank_documents)
+            scores = await rerank(query_text, rerank_documents)
             for idx, score in enumerate(scores):
                 candidate_documents[idx]['rank_score'] = score
             rerank_success = True
@@ -626,14 +601,14 @@ async def query_policy_ca(
 
 
 async def query_policy_ca_tool(
-    query: str,
+    topic: list[str],
     max_results: int,
 ):
     """
-Search California policy documents using a natural-language query.
+Search California policy documents using query topics prepared by the agent.
 
 Args:
-    query: The user intent or search request as plain text.
+    topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
 
 Returns:
@@ -647,7 +622,7 @@ Returns:
 
     try:
         return await query_policy_ca(
-            query,
+            topic,
             max_results=max_results,
             config=config,
             agent_request=True,
@@ -662,7 +637,7 @@ Returns:
 
 async def query_policy_ca_chunks_in_document(
     document_id: str,
-    topic_or_keyword: str,
+    topic: list[str],
     limit: int = 3,
 ) -> list[str]:
     # For in-document RAG, each chunk is the retrieval candidate.
@@ -677,9 +652,11 @@ async def query_policy_ca_chunks_in_document(
     if limit <= 0:
         return []
 
+    topic_items = normalize_topic_items(topic)
+    query_text = topic_query_text(topic_items)
     query_embeddings = None
     try:
-        query_embeddings = await text_encode([topic_or_keyword], query=True)
+        query_embeddings = await text_encode([query_text], query=True)
     except Exception as exc:
         print(
             '⚠️ policy_ca in-document vector lookup unavailable, '
@@ -693,7 +670,7 @@ async def query_policy_ca_chunks_in_document(
         candidate_id_column='id',
         order_column='ordinal',
         query_vector=query_embeddings[0] if query_embeddings else None,
-        topic_or_keyword=topic_or_keyword,
+        topic_or_keyword=query_text,
         document_id_value=doc_id,
         limit=rerank_input_limit,
         vector_candidate_k=rerank_input_limit,
@@ -707,7 +684,7 @@ async def query_policy_ca_chunks_in_document(
         return rows[:limit]
     try:
         scores = await rerank(
-            topic_or_keyword,
+            query_text,
             [row[:1536] for row in rows],
         )
         ranked = sorted(

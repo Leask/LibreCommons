@@ -15,7 +15,7 @@ from google.protobuf.json_format import MessageToDict
 from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal, Union
 from a2a.server.agent_execution import RequestContext
 
@@ -69,6 +69,7 @@ IdentifierType = Literal[
     'doc_id',
 ]
 DOI_PATTERN = re.compile(r'10\.\d{4,9}/[^\s,]+', re.IGNORECASE)
+TopicInput = Union[str, Sequence[str]]
 
 # # Initialize vector search:
 # MIN_COSINE_SIMILARITY = 0.65
@@ -353,6 +354,40 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
 
 def pack_query_key(query: any) -> str:
     return json.dumps(query, sort_keys=True).strip().lower()
+
+
+def normalize_topic_items(topic: TopicInput) -> list[str]:
+    """Normalize a user or agent topic into query phrases."""
+    if isinstance(topic, str):
+        items = [topic]
+    elif isinstance(topic, Sequence) and not isinstance(
+        topic,
+        (bytes, bytearray),
+    ):
+        items = [str(item) for item in topic]
+    else:
+        raise ValueError('topic must be a string or list of strings')
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        value = str(item or '').strip()
+        if not value:
+            continue
+        key = value.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        normalized.append(value)
+        if len(normalized) >= MAX_SUBQUERY_COUNT:
+            break
+    if not normalized:
+        raise ValueError('topic must include at least one non-empty item')
+    return normalized
+
+
+def topic_query_text(items: Sequence[str]) -> str:
+    return ', '.join(normalize_topic_items(items))
 
 
 def unaccent(text: str) -> str:
@@ -752,6 +787,7 @@ __all__ = [
     "is_valid_uuid",
     "normalize_doi",
     "normalize_identifier",
+    "normalize_topic_items",
     "pack_max_score",
     "pack_resp_for_agent",
     "parse_identifier",
@@ -759,6 +795,7 @@ __all__ = [
     "perform_bm25_search",
     "perform_embedding_search",
     "query_cache_async",
+    "topic_query_text",
     "unaccent",
     "upsert_cache_async",
     "url_exists",

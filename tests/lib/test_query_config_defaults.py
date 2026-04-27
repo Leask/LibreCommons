@@ -1,5 +1,8 @@
 import inspect
 
+import pytest
+from pydantic import ValidationError
+
 from api.service import (
     TextRequestArxiv,
     TextRequestPolicyCA,
@@ -11,23 +14,28 @@ from lib.pubmed import QueryConfigurationPubMed, query_pubmed
 
 
 def test_request_models_do_not_share_default_option_instances():
-    first_arxiv = TextRequestArxiv(query='cuda')
-    second_arxiv = TextRequestArxiv(query='cuda')
+    first_arxiv = TextRequestArxiv(topic='cuda')
+    second_arxiv = TextRequestArxiv(topic='cuda')
     first_arxiv.options.rerank = False
     assert second_arxiv.options.rerank is True
 
-    first_pubmed = TextRequestPubMed(query='glp-1')
-    second_pubmed = TextRequestPubMed(query='glp-1')
+    first_pubmed = TextRequestPubMed(topic='glp-1')
+    second_pubmed = TextRequestPubMed(topic='glp-1')
     first_pubmed.options.refresh = True
     assert second_pubmed.options.refresh is False
 
-    first_policy = TextRequestPolicyCA(query='overtime')
-    second_policy = TextRequestPolicyCA(query='overtime')
+    first_policy = TextRequestPolicyCA(topic='overtime')
+    second_policy = TextRequestPolicyCA(topic='overtime')
     first_policy.options.snippet_chars = 120
     assert second_policy.options.snippet_chars != 120
     assert second_arxiv.options.refine_query is True
     assert second_pubmed.options.rerank is True
     assert second_policy.options.refine_query is True
+
+
+def test_request_models_reject_legacy_query_key():
+    with pytest.raises(ValidationError):
+        TextRequestArxiv(query='cuda')
 
 
 def test_query_configuration_defaults_are_database_first():

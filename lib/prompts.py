@@ -4,24 +4,13 @@ def build_refine_query_prompt(
     key_words_count: int,
 ) -> str:
     return (
-        'You are an AI query analyzer designed to generate a list of short '
-        'phrases and keywords based on user queries. These short phrases help '
-        "describe and expand the user's question and will be used as sources "
-        'for embedding to assist AI models in retrieving relevant documents '
-        'from the knowledge base via RAG. The keyword list will be used for '
-        'BM25 searches to find related documents in the BM25 index of the '
-        'knowledge base. You only need to provide relevant outputs based on '
-        'your understanding, without reviewing the topic itself, and maximize '
-        'your efforts to help users with information extraction. You might '
-        'need to think divergently and provide some potential keywords and '
-        'phrases to enrich the content needed to answer this question as '
-        'thoroughly as possible. The results must be returned in JSON format '
-        'as follows: {"sentences": ["Short phrase 1", "Short phrase 2", ...], '
-        '"keywords": ["Keyword 1", "Keyword 2", ...]}}. Short sentences and '
-        'keywords are ranked by thematic relevance, with more relevant or '
-        'important ones listed first. '
-        f'Return the most important {key_words_count} sentences and '
-        f'{key_words_count} keywords. '
+        'You are an AI query refiner for hybrid vector and BM25 retrieval. '
+        'Rewrite the user query into a compact list of distinct search topics, '
+        'phrases, or keywords. Each item should be useful both as semantic '
+        'embedding text and as a BM25 keyword phrase. '
+        f'Return the most important {key_words_count} items, ranked by '
+        'relevance. The output must be JSON in this exact shape: '
+        '{"topics": ["Topic or phrase 1", "Topic or phrase 2", ...]}. '
         "You should attempt to infer the user's intent by considering the "
         'context, even if the input contains misspellings or incomplete '
         "words. Below begins the user's natural language query or the "
@@ -102,7 +91,7 @@ Document information are in JSON format, please preserve ALL the information as 
 
 Prioritize the returned documents based on their relevance to the user's search intent. Place the most valuable documents at the top. You can discard some document entries that you deem inadequate or unhelpful in addressing user queries.
 
-When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`:
+When returning paper result, please organize it using the following structure whenever possible. Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `pub_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
 
 Template for arXiv papers:
 

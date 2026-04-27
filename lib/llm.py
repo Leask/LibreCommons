@@ -16,6 +16,7 @@ from openai import AsyncAzureOpenAI
 from pydantic import Field, create_model
 
 from lib.prompts import build_refine_query_prompt
+from lib.retrieval import normalize_topic_items
 
 try:
     from api.auth.llm import current_llm_api_key
@@ -990,17 +991,14 @@ async def _refine_query_with_llm(prompt: str, as_json: bool = False) -> str:
     if as_json:
         request_kwargs['text'] = {'format': {'type': 'json_object'}}
     try:
-        response = await _call_with_model_retries(
-            'refine_query',
-            lambda: client.responses.create(**request_kwargs),
-        )
+        response = await client.responses.create(**request_kwargs)
     finally:
         if proxy:
             os.environ.pop('ALL_PROXY', None)
     return getattr(response, 'output_text', None) or ''
 
 
-async def refine_query(query: str) -> Mapping[str, List[str]]:
+async def refine_query(query: str) -> List[str]:
     try:
         json_text = await _refine_query_with_llm(
             build_refine_query_prompt(
@@ -1010,11 +1008,21 @@ async def refine_query(query: str) -> Mapping[str, List[str]]:
             as_json=True,
         )
         data = json.loads(json_text)
-        return data
-    except Exception as e:
-        print('Failed to refine query, using original topic.')
-        print(e)
-        return {'sentences': [query], 'keywords': [query]}
+        if isinstance(data, list):
+            return normalize_topic_items(data)
+        if isinstance(data, dict):
+            topics = data.get('topics')
+            if topics is None:
+                topics = data.get('items')
+            if topics is None:
+                topics = data.get('keywords')
+            if topics is None:
+                topics = data.get('sentences')
+            return normalize_topic_items(topics or [])
+        return normalize_topic_items([query])
+    except Exception as exc:
+        logger.warning('Failed to refine query; using original topic: %s', exc)
+        return normalize_topic_items([query])
 
 
 __all__ = [

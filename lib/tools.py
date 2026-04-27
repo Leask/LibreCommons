@@ -15,7 +15,9 @@ from lib.retrieval import (
     HYBRID_BM25_WEIGHT,
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+    normalize_topic_items,
     parse_identifier,
+    topic_query_text,
 )
 from lib.db import index_name, table_name
 from lib.sql import (
@@ -664,19 +666,19 @@ async def get_chunks_ready(
 
 async def query_chunks_in_document(
     document_id: str,
-    topic_or_keyword: str,
+    topic: list[str],
     limit: int,
 ) -> List[str]:
-    """Query document chunks by topic description or keyword.
+    """Query document chunks using topics prepared by the agent.
 
     Note:
         Use this tool to search within a specific document. It takes a
-        document ID and a topic/keyword, then returns the most relevant
-        chunks from that document.
+        document ID and topic phrases, then returns the most relevant chunks
+        from that document using hybrid semantic and keyword matching.
 
     Args:
         document_id: The unified document identifier.
-        topic_or_keyword: The topic description or keyword to search for.
+        topic: One or more concise search descriptions, phrases, or keywords.
         limit: Max number of chunks to return.
 
     Example:
@@ -689,11 +691,13 @@ async def query_chunks_in_document(
     Returns:
         List of chunk contents.
     """
+    topic_items = normalize_topic_items(topic)
+    query_text = topic_query_text(topic_items)
     source, _, _ = parse_identifier(document_id)
     if source == 'policy_ca':
         return await query_policy_ca_chunks_in_document(
             document_id,
-            topic_or_keyword,
+            topic_items,
             limit=limit,
         )
 
@@ -701,7 +705,7 @@ async def query_chunks_in_document(
     if not ready:
         raise Exception('Error analyzing document.')
 
-    query_vectors = await text_encode([topic_or_keyword], query=True)
+    query_vectors = await text_encode([query_text], query=True)
     if not query_vectors:
         raise Exception('Error querying document.')
     query_vector = query_vectors[0]
@@ -713,7 +717,7 @@ async def query_chunks_in_document(
         candidate_id_column='id',
         order_column='chunk_id',
         query_vector=query_vector,
-        topic_or_keyword=topic_or_keyword,
+        topic_or_keyword=query_text,
         document_id_value=document_id,
         limit=rerank_input_limit,
         vector_candidate_k=rerank_input_limit,
@@ -726,7 +730,7 @@ async def query_chunks_in_document(
         return candidates[:limit]
     try:
         scores = await rerank(
-            topic_or_keyword,
+            query_text,
             [candidate[:1536] for candidate in candidates],
         )
         ranked = sorted(

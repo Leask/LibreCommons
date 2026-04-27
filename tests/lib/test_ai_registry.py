@@ -108,14 +108,15 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
 
         assert 'strict' not in function_tool
         assert list(parameters['properties'].keys()) == [
-            'query',
+            'topic',
             'max_results',
             'categories',
             'organizations',
             'date_range_start',
             'date_range_end',
         ]
-        assert parameters['required'] == ['query', 'max_results']
+        assert parameters['required'] == ['topic', 'max_results']
+        assert parameters['properties']['topic']['type'] == 'array'
         assert parameters['properties']['categories']['default'] is None
         assert parameters['properties']['organizations']['default'] is None
         assert parameters['properties']['date_range_start']['default'] is None
@@ -181,6 +182,16 @@ def test_main_agent_prompt_uses_source_specific_count_labels():
     assert 'Do not render PubMed `reference_count`' in prompt
     assert 'Only render when citation_count > 0.' in prompt
     assert 'Reference count: {{reference_count}}' not in prompt
+
+
+def test_main_agent_prompt_explains_pub_date_precision():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'Format `pub_date` into a human-readable date' in prompt
+    assert '`YYYY-MM-DD` means an exact date' in prompt
+    assert '`YYYY-MM-00` means year and month only' in prompt
+    assert '`YYYY-00-00` means year only' in prompt
+    assert 'Do not invent missing month or day values' in prompt
 
 
 def test_main_agent_prompt_keeps_corpus_routing_concise():

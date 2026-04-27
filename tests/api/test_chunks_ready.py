@@ -41,7 +41,7 @@ async def test_get_chunks_ready_arxiv_real():
 async def test_query_chunks_in_document_arxiv_real():
     results = await query_chunks_in_document(
         ARXIV_IDENTIFIER,
-        'CUDA programming model',
+        ['CUDA programming model'],
         limit=3,
     )
     assert isinstance(results, list)
@@ -60,7 +60,7 @@ async def test_get_chunks_ready_pubmed_real():
 async def test_query_chunks_in_document_pubmed_real():
     results = await query_chunks_in_document(
         PUBMED_IDENTIFIER,
-        'clinical study outcomes',
+        ['clinical study outcomes'],
         limit=3,
     )
     assert isinstance(results, list)
@@ -73,7 +73,7 @@ async def test_query_chunks_in_document_pubmed_real():
 async def test_query_chunks_in_document_policy_real(policy_doc_identifier: str):
     results = await query_chunks_in_document(
         policy_doc_identifier,
-        'stormwater management',
+        ['stormwater management'],
         limit=2,
     )
     assert isinstance(results, list)
@@ -86,6 +86,6 @@ async def test_query_chunks_in_document_invalid_identifier():
     with pytest.raises(ValueError):
         await query_chunks_in_document(
             'invalid-id',
-            'keyword',
+            ['keyword'],
             limit=1,
         )

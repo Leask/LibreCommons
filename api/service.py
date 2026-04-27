@@ -355,15 +355,16 @@ def _default_policy_ca_options() -> QueryConfigurationPolicyCA:
 
 
 class TextRequestArxiv(BaseModel):
-    query: str
+    topic: str
     max_results: int = 20
     options: QueryConfigurationArxiv = Field(
         default_factory=_default_arxiv_options
     )
     model_config = ConfigDict(
+        extra='forbid',
         json_schema_extra={
             "example": {
-                "query": "I want to know information about CUDA.",
+                "topic": "I want to know information about CUDA.",
                 "max_results": 20,
                 "options": {
                     "refine_query": True,
@@ -380,15 +381,16 @@ class TextRequestArxiv(BaseModel):
 
 
 class TextRequestPubMed(BaseModel):
-    query: str
+    topic: str
     max_results: int = 20
     options: QueryConfigurationPubMed = Field(
         default_factory=_default_pubmed_options
     )
     model_config = ConfigDict(
+        extra='forbid',
         json_schema_extra={
             "example": {
-                "query": "Latest treatments for type 2 diabetes",
+                "topic": "Latest treatments for type 2 diabetes",
                 "max_results": 20,
                 "options": {
                     "refine_query": True,
@@ -405,15 +407,16 @@ class TextRequestPubMed(BaseModel):
 
 
 class TextRequestPolicyCA(BaseModel):
-    query: str
+    topic: str
     max_results: int = 20
     options: QueryConfigurationPolicyCA = Field(
         default_factory=_default_policy_ca_options
     )
     model_config = ConfigDict(
+        extra='forbid',
         json_schema_extra={
             'example': {
-                'query': 'California overtime rule for agricultural workers',
+                'topic': 'California overtime rule for agricultural workers',
                 'max_results': 20,
                 'options': {
                     'refine_query': True,
@@ -946,7 +949,7 @@ async def query_arxiv(
         else:
             user_sub = None
         papers = await _query_arxiv(
-            request.query,
+            request.topic,
             request.max_results,
             request.options,
         )
@@ -955,7 +958,7 @@ async def query_arxiv(
                 await record_search_usage(
                     user_sub,
                     request_count=1,
-                    token_count=_estimate_text_tokens(request.query),
+                    token_count=_estimate_text_tokens(request.topic),
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
@@ -1004,14 +1007,18 @@ async def query_pubmed(
         else:
             user_sub = None
 
-        articles = await _query_pubmed(request.query, request.max_results, request.options)
+        articles = await _query_pubmed(
+            request.topic,
+            request.max_results,
+            request.options,
+        )
 
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
             try:
                 await record_search_usage(
                     user_sub,
                     request_count=1,
-                    token_count=_estimate_text_tokens(request.query),
+                    token_count=_estimate_text_tokens(request.topic),
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
@@ -1063,7 +1070,7 @@ async def query_policy_ca(
             user_sub = None
 
         documents = await _query_policy_ca(
-            request.query,
+            request.topic,
             request.max_results,
             request.options,
         )
@@ -1073,7 +1080,7 @@ async def query_policy_ca(
                 await record_search_usage(
                     user_sub,
                     request_count=1,
-                    token_count=_estimate_text_tokens(request.query),
+                    token_count=_estimate_text_tokens(request.topic),
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)

@@ -81,7 +81,7 @@ async def test_query_policy_ca_vector_only_real(policy_sample):
         refresh=True,
     )
     result = await query_policy_ca(
-        {'sentences': [topic], 'keywords': []},
+        [topic],
         max_results=1,
         config=config,
     )
@@ -101,7 +101,7 @@ async def test_query_policy_ca_cache_write_handles_date_fields(policy_sample):
         refresh=False,
     )
     result = await query_policy_ca(
-        {'sentences': [unique_topic], 'keywords': []},
+        [unique_topic],
         max_results=1,
         config=config,
     )
@@ -115,7 +115,7 @@ async def test_iic_agent_query_chunks_dispatches_policy_real(policy_sample):
     topic = build_topic_from_content(policy_sample['content'])
     result = await query_chunks_in_document(
         doc_identifier,
-        topic,
+        [topic],
         limit=2,
     )
     assert isinstance(result, list)

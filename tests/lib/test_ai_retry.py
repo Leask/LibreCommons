@@ -109,8 +109,7 @@ def test_refine_query_uses_fast_deployment(monkeypatch):
             return SimpleNamespace(
                 output_text=json.dumps(
                     {
-                        'sentences': ['test sentence'],
-                        'keywords': ['test keyword'],
+                        'topics': ['test sentence', 'test keyword'],
                     }
                 ),
                 usage=_usage(),
@@ -126,11 +125,36 @@ def test_refine_query_uses_fast_deployment(monkeypatch):
 
     result = asyncio.run(shared_llm.refine_query('test topic'))
 
-    assert result['sentences'] == ['test sentence']
+    assert result == ['test sentence', 'test keyword']
     assert (
         captured_kwargs['model']
         == shared_llm.AZURE_OPENAI_DEPLOYMENT_FAST
     )
+
+
+def test_refine_query_falls_back_without_retry(monkeypatch):
+    class _FailingResponses:
+        def __init__(self):
+            self.calls = 0
+
+        async def create(self, **kwargs):
+            del kwargs
+            self.calls += 1
+            raise httpx.ReadTimeout('refine timeout')
+
+    fake_responses = _FailingResponses()
+    fake_client = SimpleNamespace(responses=fake_responses)
+
+    monkeypatch.setattr(
+        shared_llm,
+        'get_client',
+        lambda llm_api_key=None: fake_client,
+    )
+
+    result = asyncio.run(shared_llm.refine_query('test topic'))
+
+    assert result == ['test topic']
+    assert fake_responses.calls == 1
 
 
 def test_openai_deployment_defaults_ignore_empty_env():

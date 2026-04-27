@@ -16,7 +16,7 @@ def anyio_backend():
 async def test_mcp_arxiv_query(api_server):
     api_server.reset_log_cursor()
     arguments = {
-        'query': 'cuda',
+        'topic': 'cuda',
         'max_results': 2,
         'options': {
             'refine_query': False,
@@ -42,7 +42,7 @@ async def test_mcp_arxiv_query(api_server):
 async def test_mcp_pubmed_query(api_server):
     api_server.reset_log_cursor()
     arguments = {
-        'query': 'GLP-1 receptor agonist',
+        'topic': 'GLP-1 receptor agonist',
         'max_results': 2,
         'options': {
             'refine_query': False,
