@@ -17,6 +17,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.full_flow]
 def test_a2a_streaming_text_query(api_server):
     sample = get_policy_ca_sample()
     document_id = f"policy:us-ca:{sample['doc_id']}"
+    display_id = f"Policy:US-CA:{sample['doc_id']}"
     title_hint = (sample.get('doc_title') or '').strip()
     title_probe = title_hint[:24] if title_hint else None
 
@@ -71,6 +72,6 @@ def test_a2a_streaming_text_query(api_server):
     warnings = api_server.drain_warnings()
     assert not warnings, f"A2A server warnings/errors: {'; '.join(warnings)}"
     assert text
-    assert document_id in text
+    assert display_id in text
     if title_probe:
         assert title_probe.lower() in text.lower()

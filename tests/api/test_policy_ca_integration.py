@@ -126,8 +126,9 @@ async def test_iic_agent_query_chunks_dispatches_policy_real(policy_sample):
 @pytest.mark.anyio
 async def test_iic_agent_get_meta_dispatches_policy_real(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
+    display_identifier = f"Policy:US-CA:{policy_sample['doc_id']}"
     result = await get_meta_by_id(doc_identifier)
-    assert result['id'] == doc_identifier
+    assert result['id'] == display_identifier
     extended = result.get('extended') or {}
     assert extended.get('doc_id') == policy_sample['doc_id']
 

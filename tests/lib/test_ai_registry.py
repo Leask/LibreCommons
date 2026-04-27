@@ -188,10 +188,11 @@ def test_main_agent_prompt_does_not_embed_dynamic_time_values():
 def test_main_agent_prompt_uses_source_specific_count_labels():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 
-    assert 'For arXiv and PubMed, render `citation_count`' in prompt
-    assert 'Do not render PubMed `extended.reference_count`' in prompt
+    assert '- Citation count: {citation_count}' in prompt
     assert 'Only render when citation_count > 0.' in prompt
     assert 'Reference count: {{reference_count}}' not in prompt
+    assert 'PMCID:{{id}}' not in prompt
+    assert 'PMID:{extended.pmid}' in prompt
 
 
 def test_main_agent_prompt_explains_publish_date_precision():

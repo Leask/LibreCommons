@@ -80,6 +80,7 @@ def _extract_a2a_text(a2a_response: dict) -> str:
 def test_policy_ca_a2a_text_query_returns_policy_identifier(api_server, policy_sample):
     api_server.reset_log_cursor()
     document_id = f"policy:us-ca:{policy_sample['doc_id']}"
+    display_id = f"Policy:US-CA:{policy_sample['doc_id']}"
     title_hint = (policy_sample.get('doc_title') or '').strip()
     title_probe = title_hint[:24] if title_hint else None
     response = _post_a2a_text(
@@ -91,6 +92,6 @@ def test_policy_ca_a2a_text_query_returns_policy_identifier(api_server, policy_s
     )
     text = _extract_a2a_text(response).strip()
     assert text, response
-    assert document_id in text, text
+    assert display_id in text, text
     if title_probe:
         assert title_probe.lower() in text.lower(), text
