@@ -1003,7 +1003,6 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            'id': paper_id,
             'submitter': normalize_submitter(meta.get('submitter')),
             'report_no': meta.get('report_no') or '',
             'versions': normalize_versions(
@@ -1747,14 +1746,17 @@ async def get_arxiv_markdown_content(
     if not meta:
         return None, None
 
-    paper_id = meta.get('extended', {}).get('id', '')
-    if not paper_id:
+    paper_id = ''
+    for candidate in (meta.get('id'), identifier):
+        if not candidate:
+            continue
         try:
-            _, id_type, id_value = parse_identifier(identifier)
-            if id_type == 'id':
+            source, id_type, id_value = parse_identifier(str(candidate))
+            if source == 'arxiv' and id_type == 'id':
                 paper_id = str(id_value)
+                break
         except ValueError:
-            paper_id = ''
+            continue
     if not paper_id:
         return None, None
 

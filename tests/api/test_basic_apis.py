@@ -155,7 +155,7 @@ def test_sitemap_arxiv_urls(api_server):
     meta_response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
     assert meta_response.status_code == 200, meta_response.text
     paper_meta = meta_response.json().get("paper") or {}
-    arxiv_id = str(paper_meta.get("extended", {}).get("id") or "")
+    arxiv_id = str(paper_meta.get("id") or "").removeprefix("arxiv:")
     pub_date = paper_meta.get("pub_date") or ""
     assert arxiv_id == ARXIV_ID
     year, month, day = _parse_pub_date_parts(pub_date)

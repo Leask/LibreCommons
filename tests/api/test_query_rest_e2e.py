@@ -61,7 +61,8 @@ def test_arxiv_query(arxiv_data):
     assert isinstance(first_paper.get('url_source'), str)
     assert isinstance(first_paper.get('url_markdown'), str)
     extended = first_paper.get('extended') or {}
-    assert isinstance(extended, dict) and extended.get('id')
+    assert isinstance(extended, dict)
+    assert 'id' not in extended
 
 
 def test_arxiv_query_without_filters(api_server):

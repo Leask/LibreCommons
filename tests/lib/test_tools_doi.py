@@ -24,7 +24,7 @@ async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
             'url_markdown': (
                 'https://example.test/api/markdown/plain/arxiv:2411.01830'
             ),
-            'extended': {'id': '2411.01830'},
+            'extended': {},
         }
 
     async def fake_pubmed(identifier):
@@ -56,9 +56,10 @@ async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
     assert record['categories'] == ['cs.AI', 'Review']
     assert record['citation_count'] == 9
     assert record['reference_count'] == 12
-    assert record['extended']['id'] == '2411.01830'
+    assert 'id' not in record['extended']
     assert record['extended']['pmid'] == '1'
     assert record['extended']['pubmed_id'] == 'pubmed:PMC123'
+    assert record['extended']['arxiv_id'] == 'arxiv:2411.01830'
 
 
 @pytest.mark.anyio

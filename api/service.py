@@ -460,7 +460,6 @@ class SearchDocumentsResp(BaseModel):
                             "arxiv:2209.00001"
                         ),
                         "extended": {
-                            "id": "2209.00001",
                             "submitter": "Example Submitter",
                             "report_no": "",
                             "versions": ["v1", "v2"],

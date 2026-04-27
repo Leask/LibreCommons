@@ -23,7 +23,7 @@ def test_arxiv_api_fetch():
 
         # Verify that extended fields are correctly packed
         assert 'extended' in arxiv_meta
-        assert arxiv_meta['extended']['id'] == arxiv_id
+        assert 'id' not in arxiv_meta['extended']
 
         # Verify ID format and URLs for API-sourced items
         expected_arxiv_id = f"arxiv:{arxiv_id}"

@@ -82,6 +82,16 @@ def _merge_numeric_value(current, incoming):
     return incoming if _has_value(incoming) else current
 
 
+def _clean_extended_meta(extended: dict | None) -> dict:
+    if not isinstance(extended, dict):
+        return {}
+    return {
+        key: value
+        for key, value in extended.items()
+        if key not in {'id', '_id'}
+    }
+
+
 def _merge_document_meta_by_priority(
     preferred: dict | None,
     fallback: dict | None,
@@ -97,8 +107,10 @@ def _merge_document_meta_by_priority(
 
     merged = dict(fallback or {})
     list_fields = {'authors', 'organizations', 'categories'}
-    preferred_extended = preferred.get('extended') or {}
-    fallback_extended = (fallback or {}).get('extended') or {}
+    preferred_extended = _clean_extended_meta(preferred.get('extended'))
+    fallback_extended = _clean_extended_meta(
+        (fallback or {}).get('extended')
+    )
 
     for key, value in preferred.items():
         if key == 'extended':
@@ -470,7 +482,7 @@ def _standard_document_id_from_meta(record: dict) -> str:
     source, id_type, id_value = parse_identifier(identifier)
 
     if source == 'arxiv':
-        paper_id = str(record.get('extended', {}).get('id') or id_value).strip()
+        paper_id = str(id_value).strip()
         if not paper_id:
             raise ValueError(f'Unable to resolve arXiv paper id: {identifier}')
         return normalize_standard_document_id('arxiv', paper_id)

@@ -342,7 +342,6 @@ def _format_pubmed_pub_date(meta: dict) -> str:
 
 
 def pack_pubmed_meta(meta: dict) -> dict:
-    hash_value = meta.get('hash') or ''
     pmcid = str(meta.get('pmcid') or meta.get('id') or '').strip()
     if pmcid.upper().startswith('PMC'):
         pmcid = pmcid[3:]
@@ -376,8 +375,6 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'url_source': url_source,
         'url_markdown': url_markdown,
         'extended': {
-            '_id': pmcid,
-            'hash': hash_value,
             'pmid': pmid,
             'pmcid': pmcid,
             'impact_meta': meta.get('impact_meta') or {},
@@ -485,7 +482,6 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
                     pub_date_year_month = pub_date_year * 100 + month_num
 
         meta = {
-            'hash': '',
             'pmid': pmid,
             'pmcid': pmcid,
             'doi': doi,

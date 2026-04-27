@@ -279,7 +279,11 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
 
     async def collect_output():
         chunks = []
-        contents = [{'role': 'user', 'content': 'hello world'}]
+        contents = [
+            {'role': 'user', 'content': 'previous question'},
+            {'role': 'assistant', 'content': 'previous answer'},
+            {'role': 'user', 'content': 'hello world'},
+        ]
         async for chunk in shared_llm.stream_chat_response(
             contents,
             system_instruction='system rules',
@@ -309,6 +313,30 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
         call.get('instructions')
         for call in fake_client.responses.request_kwargs
     ] == ['system rules', 'system rules']
+
+    first_request, tool_result_request = fake_client.responses.request_kwargs
+    assert first_request['previous_response_id'] is shared_llm.openai.NOT_GIVEN
+    assert [
+        item['role']
+        for item in first_request['input']
+    ] == ['user', 'assistant', 'user']
+    assert [
+        item['content']
+        for item in first_request['input']
+    ] == ['previous question', 'previous answer', 'hello world']
+    assert tool_result_request['previous_response_id'] == 'resp_tools'
+    assert tool_result_request['input'] == [
+        {
+            'type': 'function_call_output',
+            'call_id': 'call_0',
+            'output': 'slept 0.2',
+        },
+        {
+            'type': 'function_call_output',
+            'call_id': 'call_1',
+            'output': 'slept 0.2',
+        },
+    ]
 
 
 def test_serialize_tool_result_compacts_search_documents():

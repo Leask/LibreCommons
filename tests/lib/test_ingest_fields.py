@@ -232,6 +232,8 @@ def test_pack_pubmed_meta_exposes_citation_and_reference_counts() -> None:
     assert packed['reference_count'] == 42
     assert packed['citation_count'] == 7
     assert packed['id'] == 'pubmed:PMC123'
+    assert '_id' not in packed['extended']
+    assert 'hash' not in packed['extended']
 
 
 def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:
