@@ -14,6 +14,7 @@ from lib.pubmed import (
     PubMedPMCOAIHarvester,
     PubMedRecord,
     build_article_payload,
+    pack_pubmed_meta,
 )
 
 
@@ -215,6 +216,22 @@ def test_pubmed_build_article_payload_normalizes_first_doi() -> None:
     payload = build_article_payload(record)
 
     assert payload['doi'] == '10.1000/example'
+
+
+def test_pack_pubmed_meta_exposes_citation_and_reference_counts() -> None:
+    packed = pack_pubmed_meta(
+        {
+            'pmcid': 123,
+            'pmid': 456,
+            'title': 'Example',
+            'reference_count': 42,
+            'citation_count': 7,
+        }
+    )
+
+    assert packed['reference_count'] == 42
+    assert packed['citation_count'] == 7
+    assert packed['id'] == 'pubmed:PMC123'
 
 
 def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:

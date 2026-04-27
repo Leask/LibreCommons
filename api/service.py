@@ -438,6 +438,8 @@ class SearchPaperResultItem(BaseModel):
     pub_date: Optional[str]
     journal: str
     license: str
+    citation_count: Optional[int] = None
+    reference_count: Optional[int] = None
     url_ii: str
     url_source: str
     url_markdown: str

@@ -166,3 +166,50 @@ def test_main_agent_prompt_does_not_embed_dynamic_time_values():
     assert 'Your knowledge cutoff dates are' not in prompt
     assert '`get_current_time` tool' in prompt
     assert '`get_knowledge_cutoff_date` tool' in prompt
+    assert 'resolve relative date ranges for searches' in prompt
+    assert 'recent three' in prompt
+    assert 'last six months' in prompt
+    assert 'local database is not sufficient' in prompt
+    assert 'latest external' in prompt
+    assert 'current developments in' in prompt
+
+
+def test_main_agent_prompt_uses_source_specific_count_labels():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'For arXiv and PubMed, render `citation_count`' in prompt
+    assert 'Do not render PubMed `reference_count`' in prompt
+    assert 'Only render when citation_count > 0.' in prompt
+    assert 'Reference count: {{reference_count}}' not in prompt
+
+
+def test_main_agent_prompt_keeps_corpus_routing_concise():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'Corpus routing guidance:' in prompt
+    assert 'arXiv contains research papers' in prompt
+    assert 'PubMed contains biomedical and life-science literature' in prompt
+    assert 'The policy corpus contains California public-sector' in prompt
+    assert 'increase BM25 weight' not in prompt
+    assert 'uneven embedding coverage' not in prompt
+
+
+def test_main_agent_prompt_describes_hybrid_search_queries():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'hybrid vector and BM25' in prompt
+    assert 'concise keywords, exact phrases, or' in prompt
+    assert 'natural-language descriptions' in prompt
+
+
+def test_main_agent_prompt_summarizes_document_retrieval_tools():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'metadata and markdown for a known unified document ID' in prompt
+    assert 'Given a known document ID, search its text chunks' in prompt
+    assert 'hybrid semantic and' in prompt
+    assert 'keyword matching' in prompt
+    assert 'close reading and follow-up' in prompt
+    assert 'questions' in prompt
+    assert 'Retrieve structured metadata for a research paper' not in prompt
+    assert 'Retrieve markdown summaries for a research paper' not in prompt
