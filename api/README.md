@@ -20,7 +20,6 @@ proxy retrieval through a separate search microservice.
 Unified public identifiers:
 
 - `arxiv:<paper_id>`
-- `arxiv:doi:<doi>`
 - `doi:<doi>`
 - `pubmed:PMC<pmcid>`
 - `pubmed:PM<pmid>`

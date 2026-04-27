@@ -103,7 +103,7 @@ def test_arxiv_api_fetch_by_doi():
     async def async_test():
         doi = '10.1109/ACCESS.2023.3329364'
 
-        arxiv_meta = await get_arxiv_paper_info_by_id(f'arxiv:doi:{doi}')
+        arxiv_meta = await get_arxiv_paper_info_by_id(f'doi:{doi}')
 
         assert arxiv_meta is not None
         assert arxiv_meta['id'] == 'arxiv:2311.03749'

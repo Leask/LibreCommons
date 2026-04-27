@@ -242,13 +242,6 @@ def _normalize_arxiv_id(id_value: str) -> str:
     return arxiv_id
 
 
-def _normalize_arxiv_doi(id_value: str) -> str:
-    doi = normalize_doi(id_value)
-    if not doi:
-        raise ValueError(f'Invalid arXiv DOI: {id_value}')
-    return doi
-
-
 def normalize_doi(value: object) -> str:
     """Return the first clean DOI in a source value, or an empty string."""
     text = str(value or '').strip()
@@ -289,8 +282,6 @@ def normalize_identifier(
 ) -> Union[str, int]:
     if source == 'arxiv' and id_type == 'id':
         return _normalize_arxiv_id(id_value)
-    if source == 'arxiv' and id_type == 'doi':
-        return _normalize_arxiv_doi(id_value)
     if source == 'pubmed' and id_type == 'id':
         return _normalize_pubmed_pmcid(id_value)
     if source == 'pubmed' and id_type == 'pmcid':
@@ -320,12 +311,10 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         if len(parts) == 2:
             id_type = 'id'
             value = parts[1].strip()
-        elif len(parts) == 3 and parts[1].lower() == 'doi':
-            id_type = 'doi'
-            value = parts[2].strip()
         else:
             raise ValueError(
-                'arXiv identifiers must be arxiv:<id> or arxiv:doi:<doi>'
+                'arXiv identifiers must be arxiv:<id>. '
+                'Use doi:<doi> for DOI lookup.'
             )
     elif source == 'pubmed':
         if len(parts) != 2:

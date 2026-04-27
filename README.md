@@ -52,7 +52,6 @@ Additional component docs:
 Unified document IDs are part of the public contract:
 
 - `arxiv:<paper_id>`
-- `arxiv:doi:<doi>`
 - `doi:<doi>`
 - `pubmed:PMC<pmcid>`
 - `pubmed:PM<pmid>`

@@ -135,7 +135,7 @@ async def _get_source_meta_by_doi(
     doi: str,
 ) -> tuple[dict | None, dict | None]:
     results = await asyncio.gather(
-        get_arxiv_paper_info_by_id(f'arxiv:doi:{doi}'),
+        get_arxiv_paper_info_by_id(f'doi:{doi}'),
         get_pubmed_article_info_by_id(f'doi:{doi}'),
         return_exceptions=True,
     )
@@ -227,7 +227,6 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
     Example:
         - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
-        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
         - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
@@ -264,7 +263,6 @@ async def fetch_markdown_by_id_for_view(identifier: str):
     Example:
         - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
-        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
         - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
@@ -330,7 +328,6 @@ async def get_meta_by_id(identifier: str) -> dict:
     Example:
         - Source-agnostic DOI: `doi:10.xxxx/yyyy`
         - arXiv paper: `arxiv:2501.01234`
-        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
         - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:
@@ -684,7 +681,6 @@ async def query_chunks_in_document(
 
     Example:
         - arXiv paper: `arxiv:2501.01234`
-        - arXiv DOI: `arxiv:doi:10.xxxx/yyyy`
         - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
         - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
         - California policy document:

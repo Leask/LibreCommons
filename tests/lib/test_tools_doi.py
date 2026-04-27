@@ -11,7 +11,7 @@ def anyio_backend():
 @pytest.mark.anyio
 async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
     async def fake_arxiv(identifier):
-        assert identifier == 'arxiv:doi:10.48550/arXiv.2411.01830'
+        assert identifier == 'doi:10.48550/arXiv.2411.01830'
         return {
             'id': 'arxiv:2411.01830',
             'doi': '10.48550/arXiv.2411.01830',

@@ -38,14 +38,11 @@ def test_parse_identifier_accepts_pubmed_pm_alias():
     assert value == '25533501'
 
 
-def test_parse_identifier_accepts_arxiv_doi():
-    source, id_type, value = parse_identifier(
-        'arxiv:doi:10.48550/arXiv.2411.01830'
-    )
-
-    assert source == 'arxiv'
-    assert id_type == 'doi'
-    assert value == '10.48550/arXiv.2411.01830'
+def test_parse_identifier_rejects_source_specific_doi():
+    with pytest.raises(ValueError):
+        parse_identifier('arxiv:doi:10.48550/arXiv.2411.01830')
+    with pytest.raises(ValueError):
+        parse_identifier('pubmed:doi:10.48550/arXiv.2411.01830')
 
 
 def test_parse_identifier_accepts_source_agnostic_doi():
