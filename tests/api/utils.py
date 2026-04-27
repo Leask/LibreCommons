@@ -84,8 +84,7 @@ def request(api_server, method: str, path: str, **kwargs) -> requests.Response:
 # --- MCP Helpers ---
 
 async def invoke_mcp_tool(api_server, tool_keyword: str, arguments: dict):
-    token = llm_api_key(api_server)
-    url = f"http://127.0.0.1:{api_server.port}{MCP_PATH}?llm_api_key={token}"
+    url = f"http://127.0.0.1:{api_server.port}{MCP_PATH}"
 
     # Log the command before connection to ensure it's printed even on failure
     preview_payload = {

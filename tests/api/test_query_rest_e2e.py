@@ -66,12 +66,10 @@ def test_arxiv_query(arxiv_data):
 
 def test_arxiv_query_without_filters(api_server):
     api_server.reset_log_cursor()
-    token = llm_api_key(api_server)
     response = request(
         api_server,
         'post',
         api_path('/query/arxiv'),
-        params={'llm_api_key': token},
         json=build_arxiv_no_filter_payload(),
     )
     warnings = api_server.drain_warnings()

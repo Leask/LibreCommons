@@ -223,6 +223,14 @@ class AuthManager:
             'via': 'anonymous_session',
         }
 
+    def _issue_transient_anonymous_identity(self) -> Dict[str, Any]:
+        """Return an anonymous identity without requiring session middleware."""
+        return {
+            'auth_level': AuthLevel.ANONYMOUS.value,
+            'session_id': None,
+            'via': 'anonymous',
+        }
+
     def _touch_anonymous_session(
         self,
         request: Request,
@@ -718,6 +726,11 @@ class AuthManager:
 
             if allowed_normalized is None:
                 return _ensure_allowed(self._issue_anonymous_session(request))
+
+            if 'anonymous' in allowed_normalized:
+                return _ensure_allowed(
+                    self._issue_transient_anonymous_identity()
+                )
 
             if 'anonymous_session' in allowed_normalized:
                 return _ensure_allowed(self._issue_anonymous_session(request))

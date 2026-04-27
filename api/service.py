@@ -27,7 +27,6 @@ from api.sitemaps import (
 from api.agent import (
     A2AHttpApplication,
     IICAgentExecutor,
-    build_security_requirement,
 )
 from lib.tools import (
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
@@ -63,7 +62,6 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from contextlib import AsyncExitStack, asynccontextmanager
 from api.auth.usage import UsageLimitExceeded, record_search_usage
-from api.auth.mcp_api_key_provider import MCPAPIKeyAuthProvider
 from api.auth.llm import LLMTokenBypassMiddleware
 from api.auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from api.auth.service import AuthLevel, AuthManager, setup_auth
@@ -116,13 +114,10 @@ with warnings.catch_warnings():
         AgentCard,
         AgentInterface,
         AgentSkill,
-        HTTPAuthSecurityScheme,
-        SecurityScheme,
     )
     from a2a.utils.constants import DEFAULT_RPC_URL
 
 
-A2A_SECURITY_SCHEME_NAME = "ApiKeyAuth"
 REPLAY_AUTH_MODE = os.getenv("REPLAY_AUTH_MODE", "placeholder").lower()
 REPLAY_AUTH_PLACEHOLDER = os.getenv("REPLAY_AUTH_PLACEHOLDER", "<REDACTED>")
 MAX_REPLAY_BODY_BYTES = int(os.getenv("REPLAY_MAX_BODY_BYTES", "1048576"))
@@ -329,17 +324,6 @@ def _build_robots_lines() -> list[str]:
         "Allow: /sitemaps",
         "Allow: /sitemap-index.xml",
     ]
-
-
-def build_a2a_security() -> tuple[dict[str, SecurityScheme], list[dict[str, list[str]]]]:
-    scheme = SecurityScheme(
-        http_auth_security_scheme=HTTPAuthSecurityScheme(
-            scheme="Bearer",
-            bearer_format="II Commons API key",
-            description="Present the issued API key via `Authorization: Bearer <api_key>`.",
-        )
-    )
-    return {A2A_SECURITY_SCHEME_NAME: scheme}, [{A2A_SECURITY_SCHEME_NAME: []}]
 
 
 def _default_arxiv_options() -> QueryConfigurationArxiv:
@@ -596,6 +580,7 @@ app = FastAPI(
 )
 
 auth_manager: AuthManager = setup_auth(app)
+QUERY_AUTH_METHODS = {'api_key', 'llm_api_key', 'anonymous', 'disabled'}
 session_middleware_kwargs = {
     "secret_key": auth_manager.settings.session_secret,
     "same_site": auth_manager.settings.session_cookie_same_site,
@@ -923,8 +908,7 @@ async def preview_document(document_id: str, refresh: bool = False):
 )
 async def query_arxiv(
     request: TextRequestArxiv,
-    auth_user: dict = Depends(
-        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
     Query arXiv papers by topic.
@@ -981,8 +965,7 @@ async def query_arxiv(
 )
 async def query_pubmed(
     request: TextRequestPubMed,
-    auth_user: dict = Depends(
-        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
     Query PubMed articles by topic.
@@ -1043,8 +1026,7 @@ async def query_pubmed(
 )
 async def query_policy_ca(
     request: TextRequestPolicyCA,
-    auth_user: dict = Depends(
-        auth_manager.auth_dependency({'api_key', 'llm_api_key'})),
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
     Query policy_ca documents by topic.
@@ -1238,11 +1220,6 @@ async def get_session_with_history(session_id: str, limit: int = 300):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-mcp_auth_provider = MCPAPIKeyAuthProvider(
-    base_url=os.getenv('API_MCP_BASE_URL'),
-    guard_disabled=auth_manager.settings.guard_disabled,
-)
-
 # A separate FastAPI app for MCP so we can control which endpoints
 # are exposed as MCP tools (exclude markdown endpoints).
 mcp_app = FastAPI(
@@ -1290,7 +1267,7 @@ mcp_app.add_api_route(
     name="get_document_markdown",
 )
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
-mcp_server = FastMCP.from_fastapi(mcp_app, auth=mcp_auth_provider)
+mcp_server = FastMCP.from_fastapi(mcp_app)
 
 
 def build_mcp_http_app():
@@ -1309,7 +1286,6 @@ def build_mcp_http_app():
 
 def build_iic_a2a_app(a2a_base_url: str):
     _configure_warning_filters()
-    security_schemes, security = build_a2a_security()
     document_query_skill = AgentSkill(
         id="document_query_skill",
         name="arXiv / PubMed / policy query skill",
@@ -1340,13 +1316,6 @@ def build_iic_a2a_app(a2a_base_url: str):
             protocol_version='1.0',
             url=a2a_base_url,
         )
-    ])
-    for name, scheme in security_schemes.items():
-        public_agent_card.security_schemes[name].CopyFrom(scheme)
-    public_agent_card.security_requirements.extend([
-        build_security_requirement(name, scopes)
-        for requirement in security
-        for name, scopes in requirement.items()
     ])
     request_handler = DefaultRequestHandler(
         agent_executor=IICAgentExecutor(),
