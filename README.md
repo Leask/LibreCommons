@@ -51,11 +51,11 @@ Additional component docs:
 
 Unified document IDs are part of the public contract:
 
-- `arxiv:<paper_id>`
-- `doi:<doi>`
-- `pubmed:PMC<pmcid>`
-- `pubmed:PM<pmid>`
-- `policy:us-ca:<uuid>`
+- `arXiv:<paper_id>`
+- `DOI:<doi>`
+- `PMCID:PMC<pmcid>`
+- `PMID:<pmid>`
+- `Policy:US-CA:<uuid>`
 
 Policy documents are exposed only at the document level. Chunk IDs are
 internal and are not public entrypoints.

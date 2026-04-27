@@ -6,8 +6,8 @@ import pytest
 
 import api.agent as agent
 import lib.llm as shared_llm
-from lib.arxiv import query_arxiv_tool
 from lib.llm import register_tool
+from lib.tools import query_arxiv_tool
 from api.agent import send
 
 

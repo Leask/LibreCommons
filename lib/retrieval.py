@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
 from collections.abc import Mapping, Sequence
-from typing import Literal, Union
+from typing import Any, Literal, Union
 from a2a.server.agent_execution import RequestContext
 
 from lib.db import execute_query, table_name
@@ -43,6 +43,47 @@ MAX_RESULTS = 20
 MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
 SCORING_YEAR_RANGE = 5
+
+STANDARD_DOCUMENT_META_FIELDS = (
+    'id',
+    'doi',
+    'title',
+    'abstract',
+    'introduction',
+    'authors',
+    'organizations',
+    'categories',
+    'publish_date',
+    'journal',
+    'license',
+    'url',
+    'url_source',
+    'url_markdown',
+    'citation_count',
+)
+EXTENDED_DROP_FIELDS = {'id', '_id', 'hash'}
+STANDARD_LIST_META_FIELDS = {'authors', 'organizations', 'categories'}
+
+
+def pack_document_meta(
+    fields: Mapping[str, Any],
+    extended: Mapping[str, Any],
+) -> dict[str, Any]:
+    packed: dict[str, Any] = {}
+    for key in STANDARD_DOCUMENT_META_FIELDS:
+        if key == 'citation_count':
+            packed[key] = fields.get(key) or 0
+        elif key in STANDARD_LIST_META_FIELDS:
+            packed[key] = fields.get(key) or []
+        else:
+            packed[key] = fields.get(key) or ''
+    standard_keys = set(STANDARD_DOCUMENT_META_FIELDS)
+    packed['extended'] = {
+        key: value
+        for key, value in extended.items()
+        if key not in standard_keys and key not in EXTENDED_DROP_FIELDS
+    }
+    return packed
 HYBRID_VECTOR_CONF_FULL_DISTANCE = 0.95
 HYBRID_VECTOR_CONF_ZERO_DISTANCE = 1.18
 HYBRID_BM25_WEIGHT = 0.6
@@ -255,6 +296,33 @@ def normalize_doi(value: object) -> str:
     return match.group(0).rstrip('.,;')
 
 
+def normalize_tool_start_date(value: int | str | None) -> int | None:
+    if value in (None, ''):
+        return None
+    digits = ''.join(ch for ch in str(value).strip() if ch.isdigit())
+    if not digits:
+        return None
+    digits = digits[:8].ljust(8, '0')
+    year = digits[:4]
+    month = digits[4:6]
+    day = digits[6:8]
+    if month == '01':
+        month = '00'
+        day = '00'
+    elif day == '01':
+        day = '00'
+    return int(f'{year}{month}{day}')
+
+
+def normalize_tool_end_date(value: int | str | None) -> int | None:
+    if value in (None, ''):
+        return None
+    digits = ''.join(ch for ch in str(value).strip() if ch.isdigit())
+    if not digits:
+        return None
+    return int(digits[:8].ljust(8, '0'))
+
+
 def _normalize_pubmed_pmcid(id_value: str) -> str:
     pmcid = str(id_value).strip()
     if pmcid.upper().startswith('PMC'):
@@ -318,22 +386,22 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
                 'arXiv identifiers must be arxiv:<id>. '
                 'Use doi:<doi> for DOI lookup.'
             )
-    elif source == 'pubmed':
+    elif source in {'pmcid', 'pmid'}:
         if len(parts) != 2:
             raise ValueError(
-                'PubMed identifiers must be pubmed:PMC<pmcid> '
-                'or pubmed:PM<pmid>'
+                'PubMed identifiers must be PMCID:PMC<pmcid> '
+                'or PMID:<pmid>'
             )
         value = parts[1].strip()
-        upper_value = value.upper()
-        if upper_value.startswith('PMC'):
+        if source == 'pmcid':
             id_type = 'pmcid'
-        elif upper_value.startswith('PM'):
-            id_type = 'pmid'
         else:
-            raise ValueError(
-                'PubMed identifiers must use a PMC or PM prefix'
-            )
+            id_type = 'pmid'
+        source = 'pubmed'
+    elif source == 'pubmed':
+        raise ValueError(
+            'PubMed identifiers must be PMCID:PMC<pmcid> or PMID:<pmid>'
+        )
     elif source == 'doi':
         id_type = 'doi'
         value = identifier[4:].strip()
@@ -787,7 +855,10 @@ __all__ = [
     "is_valid_uuid",
     "normalize_doi",
     "normalize_identifier",
+    "normalize_tool_end_date",
+    "normalize_tool_start_date",
     "normalize_topic_items",
+    "pack_document_meta",
     "pack_max_score",
     "pack_resp_for_agent",
     "parse_identifier",

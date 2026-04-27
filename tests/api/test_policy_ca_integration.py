@@ -87,7 +87,7 @@ async def test_query_policy_ca_vector_only_real(policy_sample):
     )
     assert result, 'Vector-only policy_ca query returned no rows.'
     first = result[0]
-    assert first['id'].startswith('policy:us-ca:')
+    assert first['id'].startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio
@@ -106,7 +106,7 @@ async def test_query_policy_ca_cache_write_handles_date_fields(policy_sample):
         config=config,
     )
     assert result, 'Expected query_policy_ca to succeed and write cache.'
-    assert result[0]['id'].startswith('policy:us-ca:')
+    assert result[0]['id'].startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio

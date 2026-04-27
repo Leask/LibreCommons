@@ -24,10 +24,7 @@ from a2a.types import (
     TaskState,
 )
 from api.auth.llm import current_llm_api_key
-from lib.llm import ChatResponseState, build_contents
-from lib.arxiv import query_arxiv_tool
-from lib.policy_ca import query_policy_ca_tool
-from lib.pubmed import query_pubmed_tool
+from lib.llm import ChatProgressEvent, ChatResponseState, build_contents
 from lib.prompts import build_main_agent_system_instruction
 from lib.retrieval import MAX_AUTHORS_AND_ORGS, parse_request
 from sse_starlette.event import ServerSentEvent
@@ -43,7 +40,10 @@ from lib.tools import (
     get_current_time,
     get_knowledge_cutoff_date,
     get_meta_by_id,
+    query_arxiv_tool,
     query_chunks_in_document,
+    query_policy_ca_tool,
+    query_pubmed_tool,
 )
 from .session import (
     add_chat_history_async,
@@ -260,6 +260,8 @@ async def send_text(
             yield_tools=yield_tools,
             llm_api_key=llm_api_key,
         ):
+            if isinstance(chunk, ChatProgressEvent):
+                continue
             chunks.append(chunk)
     except Exception as exc:
         logger.exception('Error in send_text: %s', exc)
@@ -276,6 +278,7 @@ async def send(
     *,
     llm_api_key: Optional[str] = None,
     template_expender=None,
+    yield_progress_events: bool = False,
 ):
     normalized_session_id, contents = await _prepare_request(
         session_id,
@@ -291,9 +294,15 @@ async def send(
             llm_api_key=resolved_llm_api_key,
             yield_thinking=yield_thinking,
             yield_tools=yield_tools,
+            yield_progress_events=yield_progress_events,
             template_expender=template_expender,
             state=state,
         ):
+            if (
+                isinstance(chunk, ChatProgressEvent)
+                and not yield_progress_events
+            ):
+                continue
             yield chunk
     except Exception as exc:
         logger.exception('Error in send: %s', exc)
@@ -380,6 +389,32 @@ class IICAgentExecutor(AgentExecutor):
                 buffered_payload = chunk
                 continue
             if chunk is None:
+                continue
+            if isinstance(chunk, ChatProgressEvent):
+                if task_id is None:
+                    raise ValueError('Streaming execution requires a task_id')
+                if context_id is None:
+                    raise ValueError(
+                        'Streaming execution requires a context_id'
+                    )
+                if not streamed:
+                    await event_queue.enqueue_event(
+                        new_task(
+                            task_id=task_id,
+                            context_id=context_id,
+                            state=TaskState.TASK_STATE_WORKING,
+                        )
+                    )
+                    streamed = True
+                progress_event = new_text_status_update_event(
+                    task_id=task_id,
+                    context_id=context_id,
+                    state=TaskState.TASK_STATE_WORKING,
+                    text=chunk.text,
+                )
+                progress_event.status.message.message_id = str(uuid.uuid4())
+                await event_queue.enqueue_event(progress_event)
+                await asyncio.sleep(0)
                 continue
             chunk_text = chunk if isinstance(chunk, str) else str(chunk)
             if not chunk_text:
@@ -497,6 +532,7 @@ async def iter_llm_chunks(
         input_data,
         system_instruction,
         llm_api_key=llm_api_key,
+        yield_progress_events=True,
         template_expender=expand_markdown_placeholders,
     ):
         if chunk:

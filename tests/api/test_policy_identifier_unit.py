@@ -16,6 +16,28 @@ def test_parse_identifier_accepts_policy_us_ca_document_id():
     assert value == doc_id
 
 
+def test_parse_identifier_accepts_display_case_identifiers():
+    doc_id = '00000000-0000-0000-0000-000000000000'
+
+    assert parse_identifier('arXiv:2501.01234') == (
+        'arxiv',
+        'id',
+        '2501.01234',
+    )
+    assert parse_identifier(
+        'DOI:https://doi.org/10.48550/arXiv.2411.01830'
+    ) == (
+        'doi',
+        'doi',
+        '10.48550/arXiv.2411.01830',
+    )
+    assert parse_identifier(f'Policy:US-CA:{doc_id}') == (
+        'policy_ca',
+        'doc_id',
+        doc_id,
+    )
+
+
 def test_parse_identifier_rejects_invalid_policy_uuid():
     with pytest.raises(ValueError):
         parse_identifier('policy:us-ca:not-a-uuid')
@@ -30,12 +52,25 @@ def test_parse_identifier_rejects_non_document_policy_entrypoints():
         parse_identifier(f'policy_ca:chunk_id:{doc_id}')
 
 
-def test_parse_identifier_accepts_pubmed_pm_alias():
-    source, id_type, value = parse_identifier('pubmed:PM25533501')
+def test_parse_identifier_accepts_pubmed_pmid():
+    source, id_type, value = parse_identifier('PMID:25533501')
 
     assert source == 'pubmed'
     assert id_type == 'pmid'
     assert value == '25533501'
+
+
+def test_parse_identifier_accepts_pubmed_pmcid():
+    source, id_type, value = parse_identifier('PMCID:PMC10554290')
+
+    assert source == 'pubmed'
+    assert id_type == 'pmcid'
+    assert value == '10554290'
+
+
+def test_parse_identifier_rejects_legacy_pubmed_prefix():
+    with pytest.raises(ValueError):
+        parse_identifier('pubmed:PM25533501')
 
 
 def test_parse_identifier_rejects_source_specific_doi():

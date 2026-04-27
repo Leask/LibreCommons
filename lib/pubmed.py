@@ -42,6 +42,7 @@ from lib.retrieval import (
     normalize_doi,
     normalize_topic_items,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
+    pack_document_meta,
     parse_identifier,
     query_cache_async,
     SCORING_YEAR_RANGE,
@@ -104,6 +105,15 @@ PUBMED_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
     full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
     zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
+IGNORED_CATEGORY_FILTERS = {
+    'biomedical literature',
+    'life science literature',
+    'life-science literature',
+    'medline',
+    'pmc',
+    'pubmed',
+    'pubmed central',
+}
 
 # data features
 PUBMED = 'pubmed'
@@ -297,6 +307,8 @@ def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
         if not isinstance(value, str):
             raise ValueError(f"Category entries must be strings: {value}")
         trimmed = value.strip()
+        if trimmed.lower() in IGNORED_CATEGORY_FILTERS:
+            continue
         if trimmed and trimmed not in seen:
             seen.add(trimmed)
             normalized.append(trimmed)
@@ -323,7 +335,7 @@ async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
         if candidate:
             return candidate.isoformat()
     return None
-def _format_pubmed_pub_date(meta: dict) -> str:
+def _format_pubmed_publish_date(meta: dict) -> str:
     publish_date = meta.get('publish_date')
     if publish_date:
         digits = f"{int(publish_date):08d}"
@@ -341,21 +353,34 @@ def _format_pubmed_pub_date(meta: dict) -> str:
     return None
 
 
+def _format_external_pmid(value: object) -> str:
+    if value is None:
+        return ''
+    return ''.join(re.findall(r'\d+', str(value).strip()))
+
+
+def _format_external_pmcid(value: object) -> str:
+    if value is None:
+        return ''
+    raw = str(value).strip()
+    if raw.upper().startswith('PMC'):
+        raw = raw[3:]
+    raw = raw.split('.', 1)[0]
+    digits = ''.join(re.findall(r'\d+', raw))
+    return f'PMC{digits}' if digits else ''
+
+
 def pack_pubmed_meta(meta: dict) -> dict:
-    pmcid = str(meta.get('pmcid') or meta.get('id') or '').strip()
-    if pmcid.upper().startswith('PMC'):
-        pmcid = pmcid[3:]
-    pmid = str(meta.get('pmid') or '').strip()
-    if pmid.upper().startswith('PMID'):
-        pmid = pmid[4:].lstrip(':').strip()
-    id = f'pubmed:PMC{pmcid}' if pmcid else ''
+    pmcid = _format_external_pmcid(meta.get('pmcid') or meta.get('id'))
+    pmid = _format_external_pmid(meta.get('pmid'))
+    id = f'PMCID:{pmcid}' if pmcid else ''
     if not id and pmid:
-        id = f'pubmed:PM{pmid}'
+        id = f'PMID:{pmid}'
     url_source = meta.get('url') or ''
     base_url = get_public_base_url()
-    url_ii = f"{base_url}/documents/{id}" if id else ''
+    url = f"{base_url}/documents/{id}" if id else ''
     url_markdown = f"{base_url}/api/markdown/plain/{id}" if id else ''
-    return {
+    return pack_document_meta({
         'id': id,
         'doi': normalize_doi(meta.get('doi')),
         'title': meta.get('title') or '',
@@ -364,28 +389,26 @@ def pack_pubmed_meta(meta: dict) -> dict:
         'authors': meta.get('authors') or [],
         'organizations': [],
         'categories': meta.get('categories') or [],
-        'pub_date': _format_pubmed_pub_date(meta),
+        'publish_date': _format_pubmed_publish_date(meta),
         'journal': meta.get('journal') or '',
         'license': '',
-        'reference_count': meta.get('reference_count') or 0,
-        'citation_count': meta.get('citation_count') or 0,
-        'citation_score': meta.get('citation_score') or 0,
-        'impact_score': meta.get('impact_score') or 0,
-        'url_ii': url_ii,
+        'url': url,
         'url_source': url_source,
         'url_markdown': url_markdown,
-        'extended': {
-            'pmid': pmid,
-            'pmcid': pmcid,
-            'impact_meta': meta.get('impact_meta') or {},
-        },
-    }
+        'citation_count': meta.get('citation_count') or 0,
+    }, {
+        'pmid': pmid,
+        'reference_count': meta.get('reference_count') or 0,
+        'citation_score': meta.get('citation_score') or 0,
+        'impact_score': meta.get('impact_score') or 0,
+        'impact_meta': meta.get('impact_meta') or {},
+    })
 
 
 async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
     """
     Fetch PubMed article metadata using NCBI E-utilities (efetch).
-    Supports unified identifiers like pubmed:PMC123 and pubmed:PM123.
+    Supports identifiers like PMCID:PMC123 and PMID:123.
     """
     try:
         source, id_type, id_value = parse_identifier(identifier)
@@ -513,7 +536,7 @@ async def get_pubmed_source_meta_by_id(identifier: str) -> Optional[dict]:
         unified_id = packed_meta.get('id') or ''
         if unified_id:
             base_url = get_public_base_url()
-            packed_meta['url_ii'] = f"{base_url}/documents/{unified_id}"
+            packed_meta['url'] = f"{base_url}/documents/{unified_id}"
             packed_meta['url_markdown'] = (
                 f"{base_url}/api/markdown/plain/{unified_id}"
             )
@@ -572,8 +595,8 @@ async def get_pubmed_article_info_by_id(
         res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
     if res == None and not multiple and id_type in ("pmcid", "pmid"):
-        prefix = 'PMC' if id_type == 'pmcid' else 'PM'
-        res = await get_pubmed_source_meta_by_id(f"pubmed:{prefix}{ids[0]}")
+        prefix = 'PMCID:PMC' if id_type == 'pmcid' else 'PMID:'
+        res = await get_pubmed_source_meta_by_id(f"{prefix}{ids[0]}")
     if (
         res is not None
         and not multiple
@@ -631,25 +654,21 @@ async def _ensure_standard_pubmed_meta_id(
     requested_id_value: str,
 ) -> dict:
     current_id = str(meta.get('id') or '').strip()
-    if current_id.startswith('pubmed:PMC'):
+    if current_id.startswith('PMCID:PMC'):
         return meta
     if requested_id_type == 'pmcid':
         normalized_pmcid = str(requested_id_value).strip()
         if not normalized_pmcid.upper().startswith('PMC'):
             normalized_pmcid = f'PMC{normalized_pmcid}'
-        standard_id = normalize_standard_document_id(
-            'pubmed',
-            normalized_pmcid,
-        )
+        public_id = f'PMCID:{normalized_pmcid}'
         updated = dict(meta)
         extended = dict(updated.get('extended') or {})
-        extended['pmcid'] = normalized_pmcid[3:]
         updated['extended'] = extended
-        updated['id'] = standard_id
+        updated['id'] = public_id
         base_url = get_public_base_url()
-        updated['url_ii'] = f'{base_url}/documents/{standard_id}'
+        updated['url'] = f'{base_url}/documents/{public_id}'
         updated['url_markdown'] = (
-            f'{base_url}/api/markdown/plain/{standard_id}'
+            f'{base_url}/api/markdown/plain/{public_id}'
         )
         return updated
     if requested_id_type != 'pmid':
@@ -661,16 +680,15 @@ async def _ensure_standard_pubmed_meta_id(
 
     if not pmcid.upper().startswith('PMC'):
         pmcid = f'PMC{pmcid}'
-    standard_id = normalize_standard_document_id('pubmed', pmcid)
+    public_id = f'PMCID:{pmcid}'
     updated = dict(meta)
     extended = dict(updated.get('extended') or {})
-    extended['pmcid'] = pmcid[3:]
     updated['extended'] = extended
-    updated['id'] = standard_id
+    updated['id'] = public_id
     base_url = get_public_base_url()
-    updated['url_ii'] = f'{base_url}/documents/{standard_id}'
+    updated['url'] = f'{base_url}/documents/{public_id}'
     updated['url_markdown'] = (
-        f'{base_url}/api/markdown/plain/{standard_id}'
+        f'{base_url}/api/markdown/plain/{public_id}'
     )
     return updated
 
@@ -854,6 +872,7 @@ async def query_pubmed(
         config = config.model_copy(deep=True)
     print(topic, max_results, config)
     max_results = min(max_results, MAX_RESULTS)
+    config.categories = normalize_categories(config.categories)
     if agent_request:
         print("🤖  Call from agent request.")
     raw_date_range_start = config.date_range_start
@@ -975,53 +994,6 @@ async def query_pubmed(
     else:
         final_results = []
     return pack_resp_for_agent(final_results, pack_pubmed_meta)
-
-
-async def query_pubmed_tool(
-    topic: list[str],
-    max_results: int,
-    categories: list[str] | None = None,
-    journal: list[str] | None = None,
-    date_range_start: int | None = None,
-    date_range_end: int | None = None,
-):
-    """
-Search PubMed articles using query topics prepared by the agent.
-
-Args:
-    topic: One or more concise search descriptions, phrases, or keywords.
-    max_results: Maximum number of documents to return.
-    categories: Optional subject filters.
-    journal: Optional journal-title filters.
-    date_range_start: Optional start date filter in YYYY, YYYYMM, or
-        YYYYMMDD form.
-    date_range_end: Optional end date filter in YYYY, YYYYMM, or
-        YYYYMMDD form.
-    """
-    config_kwargs = {
-        'refine_query': False,
-        'rerank': True,
-        'categories': categories,
-        'journal': journal,
-    }
-    if date_range_start is not None:
-        config_kwargs['date_range_start'] = date_range_start
-    if date_range_end is not None:
-        config_kwargs['date_range_end'] = date_range_end
-    config = QueryConfigurationPubMed(**config_kwargs)
-    try:
-        return await query_pubmed(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as exc:
-        import traceback
-        print(f"⚠️  Error querying PubMed: {exc}")
-        print(f"Error type: {type(exc).__name__}")
-        print(f"Traceback: {traceback.format_exc()}")
-        return []
 
 
 # -----------------------------------------------------------------------------
@@ -1951,7 +1923,6 @@ def build_article_payload(record: PubMedRecord) -> Dict[str, Any]:
         'reference_count': record.reference_count or 0,
         'open_access': record.open_access,
         'publish_date': publish_date,
-        'pub_date': record.pub_dates.get('epub') or record.pub_dates.get('ppub') or '',
         'pub_year': record.pub_date_year,
         'dates_json': dates_json,
         'language': record.language,
@@ -2578,5 +2549,4 @@ __all__ = [
     "get_pubmed_knowledge_cutoff_date",
     "get_pubmed_source_meta_by_id",
     "query_pubmed",
-    "query_pubmed_tool",
 ]

@@ -354,7 +354,7 @@ def arxiv_document_url_builder(
 ) -> list[str]:
     del source
     base = get_base_url(request)
-    return [f'{base}/documents/arxiv:{quote(value, safe="")}']
+    return [f'{base}/documents/arXiv:{quote(value, safe="")}']
 
 
 def pubmed_document_url_builder(
@@ -364,7 +364,7 @@ def pubmed_document_url_builder(
 ) -> list[str]:
     del source
     base = get_base_url(request)
-    return [f'{base}/documents/pubmed:PMC{quote(value, safe="")}']
+    return [f'{base}/documents/PMCID:PMC{quote(value, safe="")}']
 
 
 def policy_document_url_builder(
@@ -374,7 +374,7 @@ def policy_document_url_builder(
 ) -> list[str]:
     del source
     base = get_base_url(request)
-    return [f'{base}/documents/policy:us-ca:{value}']
+    return [f'{base}/documents/Policy:US-CA:{value}']
 
 
 DATASETS: dict[str, SitemapDataset] = {

@@ -61,6 +61,7 @@ from lib.retrieval import (
     get_public_base_url,
     normalize_doi,
     normalize_topic_items,
+    pack_document_meta,
     pack_resp_for_agent,
     pack_max_score,
     parse_identifier,
@@ -922,7 +923,7 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     return list(res.keys())
 
 
-def format_arxiv_pub_date(publish_date: Optional[int]) -> str:
+def format_arxiv_publish_date(publish_date: Optional[int]) -> str:
     if not publish_date:
         return '0000-00-00'
     try:
@@ -977,16 +978,14 @@ def normalize_versions(
 
 def pack_arxiv_meta(meta: dict) -> dict:
     paper_id = str(meta.get('id') or '').strip()
-    id = f'arxiv:{paper_id}' if paper_id else ''
+    id = f'arXiv:{paper_id}' if paper_id else ''
     url_source = f"https://arxiv.org/abs/{paper_id}" if paper_id else ''
-    url_pdf = meta.get('url_pdf') or meta.get('pdf_url') or (
-        build_arxiv_pdf_url(paper_id) if paper_id else ''
-    )
+    url_pdf = build_arxiv_pdf_url(paper_id) if paper_id else ''
     base_url = get_public_base_url()
-    url_identifier = f'arxiv:{quote(paper_id, safe="")}' if paper_id else ''
-    url_ii = f"{base_url}/documents/{url_identifier}" if id else ''
+    url_identifier = f'arXiv:{quote(paper_id, safe="")}' if paper_id else ''
+    url = f"{base_url}/documents/{url_identifier}" if id else ''
     url_markdown = f"{base_url}/api/markdown/plain/{url_identifier}" if id else ''
-    return {
+    return pack_document_meta({
         'id': id,
         'doi': normalize_doi(meta.get('doi')),
         'title': meta.get('title') or '',
@@ -995,23 +994,20 @@ def pack_arxiv_meta(meta: dict) -> dict:
         'authors': meta.get('authors') or [],
         'organizations': meta.get('organizations') or [],
         'categories': meta.get('categories') or [],
-        'pub_date': format_arxiv_pub_date(meta.get('publish_date')),
+        'publish_date': format_arxiv_publish_date(meta.get('publish_date')),
         'journal': meta.get('journal_ref') or '',
         'license': meta.get('license') or '',
-        'citation_count': meta.get('citation_count') or 0,
-        'url_ii': url_ii,
+        'url': url,
         'url_source': url_source,
         'url_markdown': url_markdown,
-        'extended': {
-            'submitter': normalize_submitter(meta.get('submitter')),
-            'report_no': meta.get('report_no') or '',
-            'versions': normalize_versions(
-                meta.get('version') or meta.get('versions') or 1
-            ),
-            'url_pdf': url_pdf,
-            'comments': meta.get('comments') or '',
-        },
-    }
+        'citation_count': meta.get('citation_count') or 0,
+    }, {
+        'submitter': normalize_submitter(meta.get('submitter')),
+        'report_no': meta.get('report_no') or '',
+        'versions': normalize_versions(meta.get('version') or 1),
+        'url_pdf': url_pdf,
+        'comments': meta.get('comments') or '',
+    })
 
 
 async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
@@ -1138,11 +1134,11 @@ async def get_arxiv_source_meta_by_id(identifier: str) -> Optional[dict]:
 
         # Override fields to match system conventions for API-sourced items
         base_url = get_public_base_url()
-        unified_id = f"arxiv:{paper_id}"
-        url_identifier = f'arxiv:{quote(paper_id, safe="")}'
+        unified_id = f"arXiv:{paper_id}"
+        url_identifier = f'arXiv:{quote(paper_id, safe="")}'
 
         packed_meta['id'] = unified_id
-        packed_meta['url_ii'] = f"{base_url}/documents/{url_identifier}"
+        packed_meta['url'] = f"{base_url}/documents/{url_identifier}"
         packed_meta['url_markdown'] = (
             f"{base_url}/api/markdown/plain/{url_identifier}"
         )
@@ -1171,7 +1167,8 @@ async def get_arxiv_paper_info_by_id(
     normalized_ids = []
     for item in ids:
         item_text = str(item)
-        if item_text.startswith(('arxiv:', 'doi:')):
+        source_prefix = item_text.split(':', 1)[0].lower()
+        if source_prefix in {'arxiv', 'doi'}:
             source, parsed_id_type, parsed_id = parse_identifier(item_text)
             if source == 'doi':
                 parsed_id_type = 'doi'
@@ -1264,7 +1261,6 @@ def _normalize_tool_categories(
     normalized = [
         category
         for category in assert_categories(categories)
-        if '.' in category
     ]
     return normalized or None
 
@@ -1616,7 +1612,7 @@ async def pack_arxiv_html_markdown(
     """Clean arXiv HTML, upload embedded images, and cache Markdown."""
     standard_id = (
         document_id
-        if document_id and document_id.startswith('arxiv:')
+        if document_id and document_id.split(':', 1)[0].lower() == 'arxiv'
         else None
     )
     if cache and not standard_id:
@@ -1831,53 +1827,188 @@ async def get_arxiv_markdown_content(
     return None, None
 
 
-async def query_arxiv_tool(
-    topic: list[str],
-    max_results: int,
-    categories: list[str] | None = None,
-    organizations: list[str] | None = None,
-    date_range_start: int | None = None,
-    date_range_end: int | None = None,
-):
-    """
-Search arXiv papers using query topics prepared by the agent.
+_ARXIV_CATEGORY_GUIDE = """
 
-Args:
-    topic: One or more concise search descriptions, phrases, or keywords.
-    max_results: Maximum number of documents to return.
-    categories: Optional arXiv category filters such as `cs.AI`.
-    organizations: Optional organization filters such as `NVIDIA`.
-    date_range_start: Optional start date filter in YYYY, YYYYMM, or
-        YYYYMMDD form.
-    date_range_end: Optional end date filter in YYYY, YYYYMM, or
-        YYYYMMDD form.
-    """
-    config_kwargs = {
-        'refine_query': False,
-        'rerank': True,
-        'categories': _normalize_tool_categories(categories),
-        'organizations': organizations,
+Available arXiv category IDs for the `categories` hard filter:
+
+{
+    "Computer Science": {
+        "cs.AI": "Artificial Intelligence",
+        "cs.AR": "Hardware Architecture",
+        "cs.CC": "Computational Complexity",
+        "cs.CE": "Computational Engineering, Finance, and Science",
+        "cs.CG": "Computational Geometry",
+        "cs.CL": "Computation and Language",
+        "cs.CR": "Cryptography and Security",
+        "cs.CV": "Computer Vision and Pattern Recognition",
+        "cs.CY": "Computers and Society",
+        "cs.DB": "Databases",
+        "cs.DC": "Distributed, Parallel, and Cluster Computing",
+        "cs.DL": "Digital Libraries",
+        "cs.DM": "Discrete Mathematics",
+        "cs.DS": "Data Structures and Algorithms",
+        "cs.ET": "Emerging Technologies",
+        "cs.FL": "Formal Languages and Automata Theory",
+        "cs.GL": "General Literature",
+        "cs.GR": "Graphics",
+        "cs.GT": "Computer Science and Game Theory",
+        "cs.HC": "Human-Computer Interaction",
+        "cs.IR": "Information Retrieval",
+        "cs.IT": "Information Theory",
+        "cs.LG": "Machine Learning",
+        "cs.LO": "Logic in Computer Science",
+        "cs.MA": "Multiagent Systems",
+        "cs.MM": "Multimedia",
+        "cs.MS": "Mathematical Software",
+        "cs.NA": "Numerical Analysis",
+        "cs.NE": "Neural and Evolutionary Computing",
+        "cs.NI": "Networking and Internet Architecture",
+        "cs.OH": "Other Computer Science",
+        "cs.OS": "Operating Systems",
+        "cs.PF": "Performance",
+        "cs.PL": "Programming Languages",
+        "cs.RO": "Robotics",
+        "cs.SC": "Symbolic Computation",
+        "cs.SD": "Sound",
+        "cs.SE": "Software Engineering",
+        "cs.SI": "Social and Information Networks",
+        "cs.SY": "Systems and Control"
+    },
+    "Economics": {
+        "econ.EM": "Econometrics",
+        "econ.GN": "General Economics",
+        "econ.TH": "Theoretical Economics"
+    },
+    "Electrical Engineering and Systems Science": {
+        "eess.AS": "Audio and Speech Processing",
+        "eess.IV": "Image and Video Processing",
+        "eess.SP": "Signal Processing",
+        "eess.SY": "Systems and Control"
+    },
+    "Mathematics": {
+        "math.AC": "Commutative Algebra",
+        "math.AG": "Algebraic Geometry",
+        "math.AP": "Analysis of PDEs",
+        "math.AT": "Algebraic Topology",
+        "math.CA": "Classical Analysis and ODEs",
+        "math.CO": "Combinatorics",
+        "math.CT": "Category Theory",
+        "math.CV": "Complex Variables",
+        "math.DG": "Differential Geometry",
+        "math.DS": "Dynamical Systems",
+        "math.FA": "Functional Analysis",
+        "math.GM": "General Mathematics",
+        "math.GN": "General Topology",
+        "math.GR": "Group Theory",
+        "math.GT": "Geometric Topology",
+        "math.HO": "History and Overview",
+        "math.IT": "Information Theory",
+        "math.KT": "K-Theory and Homology",
+        "math.LO": "Logic",
+        "math.MG": "Metric Geometry",
+        "math.MP": "Mathematical Physics",
+        "math.NA": "Numerical Analysis",
+        "math.NT": "Number Theory",
+        "math.OA": "Operator Algebras",
+        "math.OC": "Optimization and Control",
+        "math.PR": "Probability",
+        "math.QA": "Quantum Algebra",
+        "math.RA": "Rings and Algebras",
+        "math.RT": "Representation Theory",
+        "math.SG": "Symplectic Geometry",
+        "math.SP": "Spectral Theory",
+        "math.ST": "Statistics Theory"
+    },
+    "Physics - Astrophysics": {
+        "astro-ph.CO": "Cosmology and Nongalactic Astrophysics",
+        "astro-ph.EP": "Earth and Planetary Astrophysics",
+        "astro-ph.GA": "Astrophysics of Galaxies",
+        "astro-ph.HE": "High Energy Astrophysical Phenomena",
+        "astro-ph.IM": "Instrumentation and Methods for Astrophysics",
+        "astro-ph.SR": "Solar and Stellar Astrophysics"
+    },
+    "Physics - Condensed Matter": {
+        "cond-mat.dis-nn": "Disordered Systems and Neural Networks",
+        "cond-mat.mes-hall": "Mesoscale and Nanoscale Physics",
+        "cond-mat.mtrl-sci": "Materials Science",
+        "cond-mat.other": "Other Condensed Matter",
+        "cond-mat.quant-gas": "Quantum Gases",
+        "cond-mat.soft": "Soft Condensed Matter",
+        "cond-mat.stat-mech": "Statistical Mechanics",
+        "cond-mat.str-el": "Strongly Correlated Electrons",
+        "cond-mat.supr-con": "Superconductivity"
+    },
+    "Physics - Other": {
+        "gr-qc": "General Relativity and Quantum Cosmology",
+        "hep-ex": "High Energy Physics - Experiment",
+        "hep-lat": "High Energy Physics - Lattice",
+        "hep-ph": "High Energy Physics - Phenomenology",
+        "hep-th": "High Energy Physics - Theory",
+        "math-ph": "Mathematical Physics",
+        "nlin.AO": "Adaptation and Self-Organizing Systems",
+        "nlin.CD": "Chaotic Dynamics",
+        "nlin.CG": "Cellular Automata and Lattice Gases",
+        "nlin.PS": "Pattern Formation and Solitons",
+        "nlin.SI": "Exactly Solvable and Integrable Systems",
+        "nucl-ex": "Nuclear Experiment",
+        "nucl-th": "Nuclear Theory",
+        "physics.acc-ph": "Accelerator Physics",
+        "physics.ao-ph": "Atmospheric and Oceanic Physics",
+        "physics.app-ph": "Applied Physics",
+        "physics.atm-clus": "Atomic and Molecular Clusters",
+        "physics.atom-ph": "Atomic Physics",
+        "physics.bio-ph": "Biological Physics",
+        "physics.chem-ph": "Chemical Physics",
+        "physics.class-ph": "Classical Physics",
+        "physics.comp-ph": "Computational Physics",
+        "physics.data-an": "Data Analysis, Statistics and Probability",
+        "physics.ed-ph": "Physics Education",
+        "physics.flu-dyn": "Fluid Dynamics",
+        "physics.gen-ph": "General Physics",
+        "physics.geo-ph": "Geophysics",
+        "physics.hist-ph": "History and Philosophy of Physics",
+        "physics.ins-det": "Instrumentation and Detectors",
+        "physics.med-ph": "Medical Physics",
+        "physics.optics": "Optics",
+        "physics.plasm-ph": "Plasma Physics",
+        "physics.pop-ph": "Popular Physics",
+        "physics.soc-ph": "Physics and Society",
+        "physics.space-ph": "Space Physics",
+        "quant-ph": "Quantum Physics"
+    },
+    "Quantitative Biology": {
+        "q-bio.BM": "Biomolecules",
+        "q-bio.CB": "Cell Behavior",
+        "q-bio.GN": "Genomics",
+        "q-bio.MN": "Molecular Networks",
+        "q-bio.NC": "Neurons and Cognition",
+        "q-bio.OT": "Other Quantitative Biology",
+        "q-bio.PE": "Populations and Evolution",
+        "q-bio.QM": "Quantitative Methods",
+        "q-bio.SC": "Subcellular Processes",
+        "q-bio.TO": "Tissues and Organs"
+    },
+    "Quantitative Finance": {
+        "q-fin.CP": "Computational Finance",
+        "q-fin.EC": "Economics",
+        "q-fin.GN": "General Finance",
+        "q-fin.MF": "Mathematical Finance",
+        "q-fin.PM": "Portfolio Management",
+        "q-fin.PR": "Pricing of Securities",
+        "q-fin.RM": "Risk Management",
+        "q-fin.ST": "Statistical Finance",
+        "q-fin.TR": "Trading and Market Microstructure"
+    },
+    "Statistics": {
+        "stat.AP": "Applications",
+        "stat.CO": "Computation",
+        "stat.ME": "Methodology",
+        "stat.ML": "Machine Learning",
+        "stat.OT": "Other Statistics",
+        "stat.TH": "Statistics Theory"
     }
-    if date_range_start is not None:
-        config_kwargs['date_range_start'] = date_range_start
-    if date_range_end is not None:
-        config_kwargs['date_range_end'] = date_range_end
-    config = QueryConfigurationArxiv(**config_kwargs)
-    try:
-        return await query_arxiv(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as e:
-        import traceback
-        print(f"⚠️  Error querying arXiv: {e}")
-        print(f"Error type: {type(e).__name__}")
-        print(f"Traceback: {traceback.format_exc()}")
-        return []
-
-
+}
+"""
 
 __all__ = [
     'ARXIV_TABLE_NAME',
@@ -1905,5 +2036,4 @@ __all__ = [
     'html_and_pack_arxiv_markdown',
     'pack_arxiv_html_markdown',
     'query_arxiv',
-    'query_arxiv_tool',
 ]

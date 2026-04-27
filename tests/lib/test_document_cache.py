@@ -28,12 +28,13 @@ def test_document_cache_key_uses_standard_id_hash_layout():
     )
 
 
-def test_document_cache_key_keeps_pubmed_pmc_folder():
+def test_document_cache_key_uses_public_pubmed_id():
     standard_id = normalize_standard_document_id('pubmed', 'PMC260411720')
     digest = hashlib.sha256(standard_id.encode('utf-8')).hexdigest()
 
+    assert standard_id == 'PMCID:PMC260411720'
     assert document_markdown_key(standard_id) == (
-        f'pubmed/{digest[:2]}/{digest[2:4]}/{digest[4:6]}/'
+        f'pmcid/{digest[:2]}/{digest[2:4]}/{digest[4:6]}/'
         'PMC260411720/index.md'
     )
 

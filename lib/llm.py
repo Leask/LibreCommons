@@ -137,9 +137,10 @@ ARXIV_TOOL_RESULT_KEYS = (
     'authors',
     'organizations',
     'categories',
-    'pub_date',
+    'publish_date',
     'citation_count',
-    'url_ii',
+    'extended',
+    'url',
     'url_source',
 )
 PUBMED_TOOL_RESULT_KEYS = (
@@ -149,28 +150,21 @@ PUBMED_TOOL_RESULT_KEYS = (
     'authors',
     'journal',
     'doi',
-    'pmid',
-    'pmcid',
     'categories',
-    'pub_date',
+    'publish_date',
     'citation_count',
-    'url_ii',
+    'extended',
+    'url',
     'url_source',
 )
 POLICY_TOOL_RESULT_KEYS = (
     'id',
     'title',
     'abstract',
-    'issuing_body',
-    'jurisdiction_code',
-    'jurisdiction_name',
-    'instrument',
-    'bindingness',
-    'binding_scope',
-    'doc_status',
-    'pub_date',
+    'publish_date',
     'journal',
-    'url_ii',
+    'extended',
+    'url',
 )
 
 tools: list[Callable[..., Any]] = []
@@ -182,6 +176,11 @@ class ChatResponseState:
     response_text: str = ''
     usage_metadata: Any = None
     total_token_count: int = 0
+
+
+@dataclass(frozen=True)
+class ChatProgressEvent:
+    text: str
 
 
 ChatMessage = dict[str, Any]
@@ -489,8 +488,6 @@ def _docstring_sections(func: Callable[..., Any]) -> tuple[str, dict[str, str]]:
     for raw_line in lines:
         line = raw_line.strip()
         if not line:
-            if not in_args and description_lines:
-                break
             continue
         if line == 'Args:':
             in_args = True
@@ -601,6 +598,35 @@ def _compact_field_value(key: str, value: Any) -> Any:
     return value
 
 
+def _compact_extended_field(value: Any, tool_name: str) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        return {}
+    if tool_name == 'query_policy_ca_tool':
+        keep_keys = {
+            'issuing_body',
+            'jurisdiction_code',
+            'jurisdiction_name',
+            'instrument',
+            'bindingness',
+            'binding_scope',
+            'doc_status',
+        }
+    elif tool_name == 'query_pubmed_tool':
+        keep_keys = {
+            'citation_score',
+            'impact_score',
+            'pmid',
+        }
+    else:
+        keep_keys = set()
+    compact = {
+        key: value.get(key)
+        for key in keep_keys
+        if _has_template_value(value.get(key))
+    }
+    return compact
+
+
 def _has_template_value(value: Any) -> bool:
     if value is None:
         return False
@@ -629,7 +655,10 @@ def _compact_search_result_entry(
         if key not in result:
             continue
         value = result[key]
-        value = _compact_field_value(key, value)
+        if key == 'extended':
+            value = _compact_extended_field(value, tool_name)
+        else:
+            value = _compact_field_value(key, value)
         if not _has_template_value(value):
             continue
         compact[key] = value
@@ -710,6 +739,52 @@ async def _execute_tool_call(
         return f'Error executing tool {function_name}: {exc}'
 
 
+def _describe_tool_progress(
+    function_name: str,
+    function_args: Mapping[str, Any],
+    *,
+    completed: bool = False,
+) -> str:
+    verb = 'Finished' if completed else 'Running'
+    if function_name == 'query_arxiv_tool':
+        return f'{verb} arXiv search.'
+    if function_name == 'query_pubmed_tool':
+        return f'{verb} PubMed search.'
+    if function_name == 'query_policy_ca_tool':
+        return f'{verb} California policy search.'
+    if function_name == 'query_chunks_in_document':
+        document_id = function_args.get('document_id') or function_args.get('id')
+        if isinstance(document_id, str) and document_id.strip():
+            return f'{verb} in-document search for {document_id.strip()}.'
+        return f'{verb} in-document search.'
+    if function_name == 'get_meta_by_id':
+        return f'{verb} document metadata lookup.'
+    if function_name in {
+        'fetch_markdown_by_id_for_view',
+        'fetch_markdown_by_id_for_analysis',
+    }:
+        return f'{verb} document markdown retrieval.'
+    if function_name == 'get_current_time':
+        return f'{verb} current-time lookup.'
+    if function_name == 'get_knowledge_cutoff_date':
+        return f'{verb} knowledge-cutoff lookup.'
+    return f'{verb} {function_name}.'
+
+
+async def _execute_tool_call_with_index(
+    index: int,
+    function_name: str,
+    function: Optional[Callable[..., Any]],
+    function_args: dict[str, Any],
+) -> tuple[int, Any]:
+    result = await _execute_tool_call(
+        function_name,
+        function,
+        function_args,
+    )
+    return index, result
+
+
 def _extract_response_function_calls(response: Any) -> list[Any]:
     output_items = getattr(response, 'output', None) or []
     return [
@@ -784,9 +859,10 @@ async def stream_chat_response(
     llm_api_key: Optional[str] = None,
     yield_thinking: bool = False,
     yield_tools: bool = False,
+    yield_progress_events: bool = False,
     template_expender: Optional[Callable[[str], Any]] = None,
     state: Optional[ChatResponseState] = None,
-) -> AsyncIterator[str]:
+) -> AsyncIterator[str | ChatProgressEvent]:
     del yield_thinking
     pending_input: Any = _convert_contents_to_input_items(contents)
     client = get_client(llm_api_key)
@@ -978,16 +1054,49 @@ async def stream_chat_response(
                     (function_id, function_name, function_args)
                 )
 
-            tool_results = await asyncio.gather(
-                *[
-                    _execute_tool_call(
+            tool_tasks = [
+                asyncio.create_task(
+                    _execute_tool_call_with_index(
+                        index,
                         function_name,
                         tool_map.get(function_name),
                         function_args,
                     )
-                    for _, function_name, function_args in tool_invocations
-                ]
-            )
+                )
+                for index, (
+                    _function_id,
+                    function_name,
+                    function_args,
+                ) in enumerate(tool_invocations)
+            ]
+            tool_results: list[Any] = [None] * len(tool_invocations)
+            for (
+                _function_id,
+                function_name,
+                function_args,
+            ) in tool_invocations:
+                if yield_progress_events:
+                    yield ChatProgressEvent(
+                        _describe_tool_progress(
+                            function_name,
+                            function_args,
+                        )
+                    )
+
+            for completed_task in asyncio.as_completed(tool_tasks):
+                result_index, result = await completed_task
+                tool_results[result_index] = result
+                if yield_progress_events:
+                    _function_id, function_name, function_args = (
+                        tool_invocations[result_index]
+                    )
+                    yield ChatProgressEvent(
+                        _describe_tool_progress(
+                            function_name,
+                            function_args,
+                            completed=True,
+                        )
+                    )
 
             pending_outputs: list[dict[str, Any]] = []
             for (
@@ -1077,6 +1186,7 @@ __all__ = [
     'AZURE_OPENAI_DEPLOYMENT',
     'AZURE_OPENAI_DEPLOYMENT_FAST',
     'AZURE_OPENAI_ENDPOINT',
+    'ChatProgressEvent',
     'ChatResponseState',
     'DEBUG',
     'DEFAULT_AZURE_OPENAI_API_VERSION',

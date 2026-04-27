@@ -42,7 +42,7 @@ DATASETS = [
         name='pubmed',
         table_name=table_name('data_pubmed'),
         pk_field='pmcid',
-        id_template='pubmed:PMC{id}',
+        id_template='PMCID:PMC{id}',
         ensure_cache=lambda document_id: get_pubmed_markdown_content(
             document_id,
             force_fetch=False,

@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.smoke]
 
 
 ARXIV_IDENTIFIER = 'arxiv:2411.01830'
-PUBMED_IDENTIFIER = 'pubmed:PMC10554290'
+PUBMED_IDENTIFIER = 'PMCID:PMC10554290'
 
 
 @pytest.fixture

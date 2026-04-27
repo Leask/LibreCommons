@@ -19,11 +19,11 @@ proxy retrieval through a separate search microservice.
 
 Unified public identifiers:
 
-- `arxiv:<paper_id>`
-- `doi:<doi>`
-- `pubmed:PMC<pmcid>`
-- `pubmed:PM<pmid>`
-- `policy:us-ca:<uuid>`
+- `arXiv:<paper_id>`
+- `DOI:<doi>`
+- `PMCID:PMC<pmcid>`
+- `PMID:<pmid>`
+- `Policy:US-CA:<uuid>`
 
 ## Architecture
 

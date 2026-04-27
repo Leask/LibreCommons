@@ -1702,8 +1702,11 @@ def build_arxiv_filter_sql(
         values.extend([date_range_start, date_range_end])
     if categories:
         filters.append(f'cardinality({article_alias}.categories) > 0')
-        filters.append(f'{article_alias}.categories && %s::text[]')
-        values.append(categories)
+        filters.append(
+            'commons.text_array_to_search_text('
+            f'{article_alias}.categories) ILIKE ANY(%s::text[])'
+        )
+        values.append([f'%{category}%' for category in categories])
     if organizations:
         filters.append(
             '(' + ' OR '.join(
@@ -2125,10 +2128,12 @@ def build_pubmed_filter_sql(
         if requires_day_precision:
             filters.append(f'{publish_date_day_sql(publish_date_expr)} <> 0')
     if categories:
+        filters.append(f'cardinality({article_alias}.categories) > 0')
         filters.append(
-            f'COALESCE({article_alias}.categories, ARRAY[]::text[]) && %s'
+            'commons.text_array_to_search_text('
+            f'{article_alias}.categories) ILIKE ANY(%s::text[])'
         )
-        values.append(categories)
+        values.append([f'%{category}%' for category in categories])
     if journals:
         filters.append(
             '(' + ' OR '.join(

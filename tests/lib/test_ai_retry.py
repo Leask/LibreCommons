@@ -339,10 +339,100 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
     ]
 
 
+def test_stream_chat_response_yields_tool_progress_events(monkeypatch):
+    class _FakeResponses:
+        def __init__(self):
+            self.calls = 0
+
+        async def create(self, **kwargs):
+            del kwargs
+            self.calls += 1
+
+            if self.calls == 1:
+                async def tool_stream():
+                    yield SimpleNamespace(
+                        type='response.completed',
+                        response=_completed_response(
+                            [
+                                SimpleNamespace(
+                                    type='function_call',
+                                    call_id='call_0',
+                                    name='query_pubmed_tool',
+                                    arguments=json.dumps(
+                                        {'topic': ['microglia']}
+                                    ),
+                                ),
+                            ],
+                            response_id='resp_tools',
+                        ),
+                    )
+
+                return tool_stream()
+
+            async def final_stream():
+                yield SimpleNamespace(
+                    type='response.output_text.delta',
+                    delta='done\n',
+                )
+                yield SimpleNamespace(
+                    type='response.completed',
+                    response=_completed_response(
+                        [SimpleNamespace(type='message')],
+                        response_id='resp_done',
+                        output_text='done\n',
+                    ),
+                )
+
+            return final_stream()
+
+    async def query_pubmed_tool(topic):
+        del topic
+        return [{'id': 'PMID:123', 'title': 'Example'}]
+
+    fake_client = SimpleNamespace(responses=_FakeResponses())
+    original_tools = list(shared_llm.tools)
+
+    async def collect_output():
+        chunks = []
+        contents = [{'role': 'user', 'content': 'find pubmed papers'}]
+        async for chunk in shared_llm.stream_chat_response(
+            contents,
+            yield_progress_events=True,
+        ):
+            chunks.append(chunk)
+        return chunks
+
+    monkeypatch.setattr(
+        shared_llm,
+        'get_client',
+        lambda llm_api_key=None: fake_client,
+    )
+
+    try:
+        shared_llm.tools[:] = []
+        shared_llm.register_tool(query_pubmed_tool)
+        chunks = asyncio.run(collect_output())
+    finally:
+        shared_llm.tools[:] = original_tools
+
+    progress = [
+        chunk.text
+        for chunk in chunks
+        if isinstance(chunk, shared_llm.ChatProgressEvent)
+    ]
+    text = ''.join(chunk for chunk in chunks if isinstance(chunk, str))
+
+    assert progress == [
+        'Running PubMed search.',
+        'Finished PubMed search.',
+    ]
+    assert text == 'done\n'
+
+
 def test_serialize_tool_result_compacts_search_documents():
     documents = [
         {
-            'id': 'arxiv:1234.56789',
+            'id': 'arXiv:1234.56789',
             'title': 'Test title',
             'abstract': 'a' * 3000,
             'introduction': 'b' * 3000,
@@ -350,7 +440,7 @@ def test_serialize_tool_result_compacts_search_documents():
             'organizations': [f'Org {i}' for i in range(12)],
             'categories': [f'cat-{i}' for i in range(12)],
             'url_source': 'https://example.com',
-            'url_ii': 'https://example.com/doc',
+            'url': 'https://example.com/doc',
             'extended': {'rank_score': 0.9, 'debug': 'drop me'},
         }
         for _ in range(shared_llm.MAX_TOOL_RESULT_ITEMS + 2)  # type: ignore[attr-defined]
@@ -378,21 +468,21 @@ def test_serialize_tool_result_compacts_search_documents():
 def test_serialize_pubmed_tool_result_uses_template_fields():
     payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
         [{
-            'id': 'pubmed:PMC123',
+            'id': 'PMCID:PMC123',
             'title': 'PubMed title',
             'abstract': 'summary',
             'authors': ['Alice'],
             'journal': 'Example Journal',
             'doi': '10.1000/example',
             'categories': ['Medicine'],
-            'pub_date': '2026-04-27',
+            'publish_date': '2026-04-27',
             'citation_count': 3,
-            'reference_count': 99,
-            'url_ii': 'https://example.com/doc',
+            'url': 'https://example.com/doc',
             'url_source': 'https://pubmed.ncbi.nlm.nih.gov/123/',
             'extended': {
                 'pmid': '456',
-                'pmcid': '123',
+                'reference_count': 99,
+                'pmcid': 'PMC123',
                 'impact_meta': {'drop': True},
             },
         }],
@@ -401,16 +491,19 @@ def test_serialize_pubmed_tool_result_uses_template_fields():
     parsed = json.loads(payload)
 
     assert parsed == [{
-        'id': 'pubmed:PMC123',
+        'id': 'PMCID:PMC123',
         'title': 'PubMed title',
         'abstract': 'summary',
         'authors': ['Alice'],
         'journal': 'Example Journal',
         'doi': '10.1000/example',
         'categories': ['Medicine'],
-        'pub_date': '2026-04-27',
+        'publish_date': '2026-04-27',
         'citation_count': 3,
-        'url_ii': 'https://example.com/doc',
+        'extended': {
+            'pmid': '456',
+        },
+        'url': 'https://example.com/doc',
         'url_source': 'https://pubmed.ncbi.nlm.nih.gov/123/',
     }]
 
@@ -418,14 +511,14 @@ def test_serialize_pubmed_tool_result_uses_template_fields():
 def test_serialize_policy_tool_result_uses_template_fields():
     payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
         [{
-            'id': 'policy:us-ca:abc',
+            'id': 'Policy:US-CA:abc',
             'title': 'Policy title',
             'abstract': 'summary',
             'organizations': ['Example Agency'],
             'categories': ['Guidance'],
             'journal': 'agency-source',
-            'pub_date': '2026-04-27',
-            'url_ii': 'https://example.com/doc',
+            'publish_date': '2026-04-27',
+            'url': 'https://example.com/doc',
             'url_source': 'https://example.com/source',
             'extended': {
                 'issuing_body': 'Example Agency',
@@ -443,10 +536,19 @@ def test_serialize_policy_tool_result_uses_template_fields():
     parsed = json.loads(payload)
 
     assert parsed == [{
-        'id': 'policy:us-ca:abc',
+        'id': 'Policy:US-CA:abc',
         'title': 'Policy title',
         'abstract': 'summary',
-        'pub_date': '2026-04-27',
+        'publish_date': '2026-04-27',
         'journal': 'agency-source',
-        'url_ii': 'https://example.com/doc',
+        'url': 'https://example.com/doc',
+        'extended': {
+            'issuing_body': 'Example Agency',
+            'jurisdiction_code': 'US:CA',
+            'jurisdiction_name': 'California',
+            'instrument': 'Guidance',
+            'bindingness': 'nonbinding',
+            'binding_scope': 'statewide',
+            'doc_status': 'current',
+        },
     }]

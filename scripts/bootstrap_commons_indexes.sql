@@ -311,6 +311,13 @@ CREATE INDEX data_arxiv__categories__gin_idx ON commons.data_arxiv USING gin (ca
 
 
 --
+-- Name: data_arxiv__categories_text__trgm_idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_arxiv__categories_text__trgm_idx ON commons.data_arxiv USING gin ((commons.text_array_to_search_text(categories)) public.gin_trgm_ops) WHERE (cardinality(categories) > 0);
+
+
+--
 -- Name: data_arxiv__citation_count_not_null__idx; Type: INDEX; Schema: commons; Owner: -
 --
 
@@ -532,6 +539,13 @@ CREATE INDEX data_policy_source__jurisdiction_id__idx ON commons.data_policy_sou
 --
 
 CREATE INDEX data_pubmed__article_uuid__idx ON commons.data_pubmed USING btree (article_uuid);
+
+
+--
+-- Name: data_pubmed__categories_text__trgm_idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_pubmed__categories_text__trgm_idx ON commons.data_pubmed USING gin ((commons.text_array_to_search_text(categories)) public.gin_trgm_ops) WHERE (cardinality(categories) > 0);
 
 
 --

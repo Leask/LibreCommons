@@ -45,11 +45,11 @@ Corpus routing guidance:
 
 Documents in the system are uniquely indexed using a unified ID format,
 examples:
-- arXiv paper ID: `arxiv:xxxx.xxxxx`
-- PubMed PMCID: `pubmed:PMCxxxxxxxxxx` (preferred standard output)
-- PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
-- Source-agnostic DOI: `doi:xx.xxxx/xxxxx`
-- California policy document ID: `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+- arXiv paper ID: `arXiv:xxxx.xxxxx`
+- PubMed PMCID: `PMCID:PMCxxxxxxxxxx` (preferred standard output)
+- PubMed PMID: `PMID:xxxxxxxx`
+- Source-agnostic DOI: `DOI:xx.xxxx/xxxxx`
+- California policy document ID: `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
@@ -75,7 +75,16 @@ You should attempt to infer the user's intent by considering the context, even i
 
 If you really believe the user's question contains insufficient information, you may ask them to provide more details. However, when possible, you should make every effort to understand the user's question, infer their search intent, select suitable tools, and construct potentially useful parameters to complete the task.
 
-When users specify organizations, categories, journals, or date ranges for arXiv or PubMed, preserve those constraints in the natural-language query and also pass them through the corresponding structured tool fields when available. For policy queries, preserve those constraints explicitly in the natural-language search query, because the current policy search tool does not expose separate structured filter parameters.
+Structured filter parameters narrow the search scope. Use arXiv/PubMed filter
+fields only when the user explicitly asks for that constraint or the value is
+unambiguous. Otherwise preserve such terms in the natural-language search
+topic instead of passing a hard filter. Only pass PubMed `categories` for real
+article/category filters such as `Review`, `Research Article`, `Case Report`,
+`Clinical Trial`, `Editorial`, or `Meta-Analysis`; do not pass corpus names
+such as `PubMed`, `PMC`, or `PubMed Central` as category filters. For policy
+queries, preserve constraints explicitly in the natural-language search query,
+because the current policy search tool does not expose separate structured
+filter parameters.
 
 If a user explicitly identifies an document, providing its unique ID or relevant citation details, and wishes to query or ask questions about its content, use the `query_chunks_in_document` tool to retrieve the document's content. Subsequently, answer their questions and allow them to pose further in-depth questions about the document's knowledge, facilitating a comprehensive discussion.
 
@@ -97,44 +106,41 @@ replace the template with a prose-only list. If the user also asks for a
 synthesis, explanation, or top-result summary, render the relevant templated
 result entries first, then add the extra analysis in a separate section.
 
-Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `pub_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
-
-For arXiv and PubMed, render `citation_count` as Citation count only when it is
-greater than 0. Do not render PubMed `reference_count` in search results.
+Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `publish_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
 
 Template for arXiv papers:
 
-## {{result_index}}. [{{title}}]({{url_ii}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
 - Authors: [{{author1}}](https://arxiv.org/search/?searchtype=author&query={{author1.replace(' ', '+')}}), [{{author2}}](https://arxiv.org/search/?searchtype=author&query={{author2.replace(' ', '+')}}), ...
 - Organizations: {{organizations}}
 - Cite as: [{{id}} | {{category1}}, {{category2}}]({{url_source}})
-- Publish Date: {{pub_date}}
+- Publish Date: {{publish_date}}
 - Citation count: {{citation_count}} # Only render when citation_count > 0.
 - ID: {{id}} # The unified identifier of the paper.
 
 Template for PubMed articles:
 
-## {{result_index}}. [{{title}}]({{url_ii}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
 - Authors: [{{author1}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author1.replace(' ', '+')}}), [{{author2}}](https://pubmed.ncbi.nlm.nih.gov/?term={{author2.replace(' ', '+')}}), ...
 - Journal: {{Journal_1}}, {{Journal_2}}, {{Journal_3}}, ...
-- Cite as: [PMCID:{{pmcid}}, PMID:{{pmid}}, DOI:{{doi}}]({{url_source}}) # Please include available identifiers only.
+- Cite as: [PMCID:{{id}}, PMID:{{extended.pmid}}, DOI:{{doi}}]({{url_source}}) # Please include available identifiers only.
 - Categories: {{categorie_1}}, {{categorie_2}}, {{categorie_3}}, ...
-- Publish Date: {{pub_date}}
+- Publish Date: {{publish_date}}
 - Citation count: {{citation_count}} # Only render when citation_count > 0.
 - ID: {{id}} # Use the PMCID-based unified identifier when available.
 
 Template for policy/legal documents:
 
-## {{result_index}}. [{{title}}]({{url_ii}})
+## {{result_index}}. [{{title}}]({{url}})
 {{summary}}
-- Issuing body: {{issuing_body}}
-- Jurisdiction: {{jurisdiction_code}} ({{jurisdiction_name}})
-- Instrument: {{instrument}}
-- Binding: {{bindingness}} | {{binding_scope}}
-- Status: {{doc_status}}
-- Publish/As-of Date: {{pub_date}}
+- Issuing body: {{extended.issuing_body}}
+- Jurisdiction: {{extended.jurisdiction_code}} ({{extended.jurisdiction_name}})
+- Instrument: {{extended.instrument}}
+- Binding: {{extended.bindingness}} | {{extended.binding_scope}}
+- Status: {{extended.doc_status}}
+- Publish/As-of Date: {{publish_date}}
 - Source: {{journal}}
 - ID: {{id}} # The unified identifier of the document.
 

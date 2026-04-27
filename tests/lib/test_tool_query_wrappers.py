@@ -3,6 +3,7 @@ import pytest
 import lib.arxiv as arxiv
 import lib.policy_ca as policy_ca
 import lib.pubmed as pubmed
+import lib.sql as sql
 import lib.tools as tools
 
 
@@ -29,9 +30,9 @@ async def test_query_arxiv_tool_disables_refine_and_enables_rerank(monkeypatch):
         captured['agent_request'] = agent_request
         return []
 
-    monkeypatch.setattr(arxiv, 'query_arxiv', fake_query_arxiv)
+    monkeypatch.setattr(tools, 'query_arxiv', fake_query_arxiv)
 
-    await arxiv.query_arxiv_tool(
+    await tools.query_arxiv_tool(
         ['cuda kernels', 'gpu programming'],
         5,
         categories=['cs', 'cs.LG'],
@@ -42,7 +43,35 @@ async def test_query_arxiv_tool_disables_refine_and_enables_rerank(monkeypatch):
     assert captured['agent_request'] is True
     assert captured['config'].refine_query is False
     assert captured['config'].rerank is True
-    assert captured['config'].categories == ['cs.LG']
+    assert captured['config'].categories == ['cs', 'cs.LG']
+
+
+@pytest.mark.anyio
+async def test_query_arxiv_tool_normalizes_filter_start_date(monkeypatch):
+    captured: dict = {}
+
+    async def fake_query_arxiv(
+        topic,
+        max_results=0,
+        config=None,
+        agent_request=False,
+        debug=False,
+    ):
+        del topic, max_results, agent_request, debug
+        captured['config'] = config
+        return []
+
+    monkeypatch.setattr(tools, 'query_arxiv', fake_query_arxiv)
+
+    await tools.query_arxiv_tool(
+        ['cuda kernels'],
+        5,
+        date_range_start=20260401,
+        date_range_end=20260428,
+    )
+
+    assert captured['config'].date_range_start == 20260400
+    assert captured['config'].date_range_end == 20260428
 
 
 @pytest.mark.anyio
@@ -168,9 +197,9 @@ async def test_query_pubmed_tool_disables_refine_and_enables_rerank(
         captured['agent_request'] = agent_request
         return []
 
-    monkeypatch.setattr(pubmed, 'query_pubmed', fake_query_pubmed)
+    monkeypatch.setattr(tools, 'query_pubmed', fake_query_pubmed)
 
-    await pubmed.query_pubmed_tool(
+    await tools.query_pubmed_tool(
         ['glp-1 agonists', 'diabetes treatment'],
         3,
         journal=['The Lancet'],
@@ -182,6 +211,104 @@ async def test_query_pubmed_tool_disables_refine_and_enables_rerank(
     assert captured['config'].refine_query is False
     assert captured['config'].rerank is True
     assert captured['config'].journal == ['The Lancet']
+
+
+def test_pubmed_normalize_categories_drops_corpus_names():
+    assert pubmed.normalize_categories([
+        'PubMed',
+        'PMC',
+        'PubMed Central',
+        'Review',
+        'Research Article',
+        'Review',
+    ]) == ['Review', 'Research Article']
+
+
+def test_pubmed_category_filter_uses_fuzzy_matching():
+    filter_sql, values = sql.build_pubmed_filter_sql(
+        categories=['Review'],
+        journals=[],
+        date_range_start=0,
+        date_range_end=0,
+        date_range_start_precision=None,
+        date_range_end_precision=None,
+        publish_date_start_sql=lambda expr: expr,
+        publish_date_end_sql=lambda expr: expr,
+        publish_date_day_sql=lambda expr: expr,
+        article_alias='art',
+    )
+
+    assert 'ILIKE ANY' in filter_sql
+    assert values == [['%Review%']]
+
+
+def test_arxiv_category_filter_uses_fuzzy_matching():
+    filter_sql, values = sql.build_arxiv_filter_sql(
+        categories=['cs', 'cs.LG'],
+        organizations=[],
+        date_range_start=0,
+        date_range_end=99999999,
+        min_date_range=0,
+        max_date_range=99999999,
+        article_alias='art',
+    )
+
+    assert 'ILIKE ANY' in filter_sql
+    assert values == [['%cs%', '%cs.LG%']]
+
+
+@pytest.mark.anyio
+async def test_query_pubmed_tool_drops_corpus_name_category(monkeypatch):
+    captured: dict = {}
+
+    async def fake_query_pubmed(
+        topic,
+        max_results=0,
+        config=None,
+        agent_request=False,
+        debug=False,
+    ):
+        del topic, max_results, agent_request, debug
+        captured['config'] = config
+        return []
+
+    monkeypatch.setattr(tools, 'query_pubmed', fake_query_pubmed)
+
+    await tools.query_pubmed_tool(
+        ['microglial inflammation'],
+        3,
+        categories=['PubMed', 'Review'],
+    )
+
+    assert captured['config'].categories == ['Review']
+
+
+@pytest.mark.anyio
+async def test_query_pubmed_tool_normalizes_filter_start_date(monkeypatch):
+    captured: dict = {}
+
+    async def fake_query_pubmed(
+        topic,
+        max_results=0,
+        config=None,
+        agent_request=False,
+        debug=False,
+    ):
+        del topic, max_results, agent_request, debug
+        captured['config'] = config
+        return []
+
+    monkeypatch.setattr(tools, 'query_pubmed', fake_query_pubmed)
+
+    await tools.query_pubmed_tool(
+        ['microglial inflammation'],
+        3,
+        date_range_start=20260101,
+        date_range_end=20260428,
+    )
+
+    assert captured['config'].date_range_start == 20260000
+    assert captured['config'].date_range_end == 20260428
 
 
 @pytest.mark.anyio
@@ -258,9 +385,9 @@ async def test_query_policy_ca_tool_disables_refine_and_enables_rerank(
         captured['agent_request'] = agent_request
         return []
 
-    monkeypatch.setattr(policy_ca, 'query_policy_ca', fake_query_policy_ca)
+    monkeypatch.setattr(tools, 'query_policy_ca', fake_query_policy_ca)
 
-    await policy_ca.query_policy_ca_tool(
+    await tools.query_policy_ca_tool(
         ['overtime rules', 'agricultural workers'],
         4,
     )

@@ -54,10 +54,11 @@ All sources should conform to a common retrieval contract:
 
 ### 2.3 Identifier protocol
 
-IDs are first-class integration boundaries. Use source-prefixed unified IDs,
+IDs are first-class integration boundaries. Use the public identifier forms,
 for example:
 - `arxiv:...`
-- `pubmed:...`
+- `PMCID:PMC...`
+- `PMID:...`
 - `policy:us-ca:<uuid>`
 
 Update shared identifier parsing and downstream dispatch whenever adding a new

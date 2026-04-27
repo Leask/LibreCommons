@@ -203,6 +203,24 @@ def normalize_standard_document_id(source: str, article_id: str) -> str:
         raise ValueError(f'Unsupported document cache source: {source}')
     if not normalized_article_id:
         raise ValueError('Document cache article id must be non-empty.')
+    if normalized_source == 'pubmed':
+        upper_article_id = normalized_article_id.upper()
+        if upper_article_id.startswith('PMCID:'):
+            normalized_article_id = normalized_article_id.split(':', 1)[1]
+            upper_article_id = normalized_article_id.upper()
+        elif upper_article_id.startswith('PMID:'):
+            pmid = normalized_article_id.split(':', 1)[1]
+            return f'PMID:{pmid}'
+        if upper_article_id.startswith('PMC'):
+            pmcid = normalized_article_id
+            if not pmcid.startswith('PMC'):
+                pmcid = f'PMC{pmcid[3:]}'
+            return f'PMCID:{pmcid}'
+        if upper_article_id.startswith('PM'):
+            pmid = normalized_article_id[2:]
+            return f'PMID:{pmid}'
+        if normalized_article_id.isdigit():
+            return f'PMCID:PMC{normalized_article_id}'
     return f'{normalized_source}:{normalized_article_id}'
 
 
@@ -222,7 +240,7 @@ def document_cache_prefix(standard_id: str) -> str:
     digest = hashlib.sha256(standard_id.encode('utf-8')).hexdigest()
     base_prefix = os.getenv(DOCUMENT_CACHE_PREFIX_ENV, '').strip('/')
     parts = [
-        source,
+        source.lower(),
         digest[:2],
         digest[2:4],
         digest[4:6],

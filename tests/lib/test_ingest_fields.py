@@ -226,14 +226,42 @@ def test_pack_pubmed_meta_exposes_citation_and_reference_counts() -> None:
             'title': 'Example',
             'reference_count': 42,
             'citation_count': 7,
+            'citation_score': 0.64,
+            'impact_score': 1.25,
         }
     )
 
-    assert packed['reference_count'] == 42
+    assert 'reference_count' not in packed
+    assert packed['extended']['reference_count'] == 42
     assert packed['citation_count'] == 7
-    assert packed['id'] == 'pubmed:PMC123'
+    assert 'citation_count' not in packed['extended']
+    assert 'citation_score' not in packed
+    assert 'impact_score' not in packed
+    assert packed['extended']['citation_score'] == 0.64
+    assert packed['extended']['impact_score'] == 1.25
+    assert 'publish_date' in packed
+    assert 'pub_date' not in packed
+    assert 'url' in packed
+    assert 'url_ii' not in packed
+    assert packed['id'] == 'PMCID:PMC123'
+    assert packed['extended']['pmid'] == '456'
+    assert 'pmcid' not in packed['extended']
     assert '_id' not in packed['extended']
     assert 'hash' not in packed['extended']
+
+
+def test_pack_pubmed_meta_normalizes_external_identifiers() -> None:
+    packed = pack_pubmed_meta(
+        {
+            'pmcid': 'PMC5960494.1',
+            'pmid': 'PMID:29541978',
+            'title': 'Example',
+        }
+    )
+
+    assert packed['id'] == 'PMCID:PMC5960494'
+    assert packed['extended']['pmid'] == '29541978'
+    assert 'pmcid' not in packed['extended']
 
 
 def test_pubmed_build_article_payload_keeps_unknown_open_access() -> None:
@@ -499,7 +527,7 @@ def test_pubmed_pmc_oai_persist_caches_markdown_best_effort(monkeypatch) -> None
     assert updated == 0
     assert skipped == 0
     assert cached_calls == [(
-        'pubmed:PMC3',
+        'PMCID:PMC3',
         '<article><body><sec><title>Introduction</title></sec></body></article>',
     )]
     assert any('data_pubmed' in sql for sql, _values in query_calls)

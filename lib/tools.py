@@ -15,6 +15,8 @@ from lib.retrieval import (
     HYBRID_BM25_WEIGHT,
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+    normalize_tool_end_date,
+    normalize_tool_start_date,
     normalize_topic_items,
     parse_identifier,
     topic_query_text,
@@ -136,7 +138,16 @@ def _merge_document_meta_by_priority(
             )
 
     extended = dict(fallback_extended)
-    extended.update(preferred_extended)
+    for key, value in preferred_extended.items():
+        if (
+            key in extended
+            and isinstance(value, (int, float))
+            and isinstance(extended[key], (int, float))
+        ):
+            extended[key] = _merge_numeric_value(extended[key], value)
+            continue
+        if _has_value(value) or key not in extended:
+            extended[key] = value
     if fallback:
         extended.setdefault('pubmed_id', fallback.get('id'))
     extended.setdefault('arxiv_id', preferred.get('id'))
@@ -207,21 +218,178 @@ async def _get_markdown_by_doi(
 
 
 from lib.arxiv import (  # noqa: E402
+    _ARXIV_CATEGORY_GUIDE,
+    _normalize_tool_categories,
+    QueryConfigurationArxiv,
     get_arxiv_knowledge_cutoff_date,
     get_arxiv_markdown_content,
     get_arxiv_paper_info_by_id,
+    query_arxiv,
 )
 from lib.policy_ca import (  # noqa: E402
+    QueryConfigurationPolicyCA,
     get_policy_ca_knowledge_cutoff_date,
     get_policy_ca_markdown_content,
     get_policy_ca_meta_by_id,
+    query_policy_ca,
     query_policy_ca_chunks_in_document,
 )
 from lib.pubmed import (  # noqa: E402
+    QueryConfigurationPubMed,
     get_pubmed_article_info_by_id,
     get_pubmed_knowledge_cutoff_date,
     get_pubmed_markdown_content,
+    normalize_categories as normalize_pubmed_categories,
+    query_pubmed,
 )
+
+
+async def query_arxiv_tool(
+    topic: list[str],
+    max_results: int,
+    categories: list[str] | None = None,
+    organizations: list[str] | None = None,
+    date_range_start: int | None = None,
+    date_range_end: int | None = None,
+):
+    config_kwargs = {
+        'refine_query': False,
+        'rerank': True,
+        'categories': _normalize_tool_categories(categories),
+        'organizations': organizations,
+    }
+    if date_range_start is not None:
+        config_kwargs['date_range_start'] = normalize_tool_start_date(
+            date_range_start
+        )
+    if date_range_end is not None:
+        config_kwargs['date_range_end'] = normalize_tool_end_date(
+            date_range_end
+        )
+    config = QueryConfigurationArxiv(**config_kwargs)
+    try:
+        return await query_arxiv(
+            topic,
+            max_results=max_results,
+            config=config,
+            agent_request=True,
+        )
+    except Exception as exc:
+        import traceback
+        print(f'⚠️  Error querying arXiv: {exc}')
+        print(f'Error type: {type(exc).__name__}')
+        print(f'Traceback: {traceback.format_exc()}')
+        return []
+
+
+query_arxiv_tool.__doc__ = (
+    'Search arXiv papers using query topics prepared by the agent.\n'
+    'The optional `categories`, `organizations`, and date range fields are '
+    'hard filters that narrow the search scope; use them only when the user '
+    'asks for the constraint or the value is unambiguous.\n'
+    f'{_ARXIV_CATEGORY_GUIDE.lstrip().replace(":\n\n{", ":\n{", 1)}\n'
+    'Args:\n'
+    '    topic: One or more concise search descriptions, phrases, or '
+    'keywords.\n'
+    '    max_results: Maximum number of documents to return.\n'
+    '    categories: Optional hard arXiv category filters such as `cs.AI`. '
+    'Use carefully. Use category IDs, not names.\n'
+    '    organizations: Optional hard organization filters such as `NVIDIA`. '
+    'Use carefully because missing organization metadata can narrow recall.\n'
+    '    date_range_start: Optional hard start date filter as an integer in '
+    'YYYYMMDD form, such as 20260428.\n'
+    '    date_range_end: Optional hard end date filter as an integer in '
+    'YYYYMMDD form, such as 20260428.\n'
+)
+
+
+async def query_pubmed_tool(
+    topic: list[str],
+    max_results: int,
+    categories: list[str] | None = None,
+    journal: list[str] | None = None,
+    date_range_start: int | None = None,
+    date_range_end: int | None = None,
+):
+    """
+Search PubMed articles using query topics prepared by the agent.
+
+Args:
+    topic: One or more concise search descriptions, phrases, or keywords.
+    max_results: Maximum number of documents to return.
+    categories: Optional hard PubMed article category filters using fuzzy
+        matching, such as `Review`, `Research Article`, `Case Report`,
+        `Clinical Trial`, `Editorial`, or `Meta-Analysis`. Do not pass corpus
+        names like `PubMed`, `PMC`, or `PubMed Central` here. Use carefully
+        because this narrows the search scope.
+    journal: Optional hard journal-title filters using fuzzy matching.
+    date_range_start: Optional hard start date filter as an integer in
+        YYYYMMDD form, such as 20260428.
+    date_range_end: Optional hard end date filter as an integer in YYYYMMDD
+        form, such as 20260428.
+    """
+    config_kwargs = {
+        'refine_query': False,
+        'rerank': True,
+        'categories': normalize_pubmed_categories(categories),
+        'journal': journal,
+    }
+    if date_range_start is not None:
+        config_kwargs['date_range_start'] = normalize_tool_start_date(
+            date_range_start
+        )
+    if date_range_end is not None:
+        config_kwargs['date_range_end'] = normalize_tool_end_date(
+            date_range_end
+        )
+    config = QueryConfigurationPubMed(**config_kwargs)
+    try:
+        return await query_pubmed(
+            topic,
+            max_results=max_results,
+            config=config,
+            agent_request=True,
+        )
+    except Exception as exc:
+        import traceback
+        print(f'⚠️  Error querying PubMed: {exc}')
+        print(f'Error type: {type(exc).__name__}')
+        print(f'Traceback: {traceback.format_exc()}')
+        return []
+
+
+async def query_policy_ca_tool(
+    topic: list[str],
+    max_results: int,
+):
+    """
+Search California policy documents using query topics prepared by the agent.
+
+Args:
+    topic: One or more concise search descriptions, phrases, or keywords.
+    max_results: Maximum number of documents to return.
+
+Returns:
+    List of unified policy document metadata.
+    """
+    config = QueryConfigurationPolicyCA(
+        refine_query=False,
+        rerank=True,
+    )
+
+    try:
+        return await query_policy_ca(
+            topic,
+            max_results=max_results,
+            config=config,
+            agent_request=True,
+        )
+    except Exception as exc:
+        import traceback
+        print(f'⚠️  Error querying policy_ca: {exc}')
+        print(f'Error type: {type(exc).__name__}')
+        print(f'Traceback: {traceback.format_exc()}')
+        return []
 
 
 async def fetch_markdown_by_id_for_analysis(identifier: str):
@@ -239,12 +407,12 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         identifier: The unified document identifier.
 
     Example:
-        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
-        - arXiv paper: `arxiv:2501.01234`
-        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
+        - Source-agnostic DOI: `DOI:10.xxxx/yyyy`
+        - arXiv paper: `arXiv:2501.01234`
+        - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
+        - PubMed PMID: `PMID:xxxxxxxx`
         - California policy document:
-          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content for the target document.
@@ -275,12 +443,12 @@ async def fetch_markdown_by_id_for_view(identifier: str):
         identifier: The unified document identifier.
 
     Example:
-        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
-        - arXiv paper: `arxiv:2501.01234`
-        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
+        - Source-agnostic DOI: `DOI:10.xxxx/yyyy`
+        - arXiv paper: `arXiv:2501.01234`
+        - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
+        - PubMed PMID: `PMID:xxxxxxxx`
         - California policy document:
-          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content placeholder for the target document.
@@ -340,12 +508,12 @@ async def get_meta_by_id(identifier: str) -> dict:
         identifier: The unified document identifier.
 
     Example:
-        - Source-agnostic DOI: `doi:10.xxxx/yyyy`
-        - arXiv paper: `arxiv:2501.01234`
-        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
+        - Source-agnostic DOI: `DOI:10.xxxx/yyyy`
+        - arXiv paper: `arXiv:2501.01234`
+        - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
+        - PubMed PMID: `PMID:xxxxxxxx`
         - California policy document:
-          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The structured metadata for the target document.
@@ -694,11 +862,11 @@ async def query_chunks_in_document(
         limit: Max number of chunks to return.
 
     Example:
-        - arXiv paper: `arxiv:2501.01234`
-        - PubMed PMCID: `pubmed:PMCxxxxxxxxxx`
-        - PubMed PM-backed ID: `pubmed:PMxxxxxxxx`
+        - arXiv paper: `arXiv:2501.01234`
+        - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
+        - PubMed PMID: `PMID:xxxxxxxx`
         - California policy document:
-          `policy:us-ca:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         List of chunk contents.
@@ -772,5 +940,8 @@ __all__ = [
     'get_preview_by_id',
     'MARKDOWN_EXPAND_ERROR',
     'MARKDOWN_PATTERN',
+    'query_arxiv_tool',
     'query_chunks_in_document',
+    'query_policy_ca_tool',
+    'query_pubmed_tool',
 ]

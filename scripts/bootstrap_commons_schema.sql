@@ -331,6 +331,13 @@ END;
 $$;
 
 
+CREATE FUNCTION commons.text_array_to_search_text(input_values text[]) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+        SELECT array_to_string(COALESCE(input_values, ARRAY[]::text[]), ' ')
+    $$;
+
+
 --
 -- Name: set_chunk_content_chars(); Type: FUNCTION; Schema: commons; Owner: -
 --
@@ -1026,4 +1033,3 @@ ALTER TABLE ONLY commons.sys_cache ALTER COLUMN id SET DEFAULT nextval('commons.
 --
 
 \unrestrict LCDCUUiEUY83HRfZ7BGKQvXMMh1V9j0sakIJTiSazOzaH7DEyaZCQ9tjfIffOjt
-

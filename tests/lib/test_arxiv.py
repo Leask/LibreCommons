@@ -83,12 +83,14 @@ def test_normalize_date_range_expands_month_end_precision():
     assert normalize_date_range(202501, is_start=False) == 20250131
 
 
-def test_normalize_tool_categories_discards_broad_roots():
+def test_normalize_tool_categories_keeps_broad_roots_for_fuzzy_filtering():
     assert _normalize_tool_categories(['cs', 'stat', 'cs.AI', 'cs.LG']) == [
+        'cs',
+        'stat',
         'cs.AI',
         'cs.LG',
     ]
-    assert _normalize_tool_categories(['cs', 'stat']) is None
+    assert _normalize_tool_categories(['cs', 'stat']) == ['cs', 'stat']
 
 
 def test_pack_arxiv_meta_exposes_citation_count_not_reference_count():
@@ -100,7 +102,14 @@ def test_pack_arxiv_meta_exposes_citation_count_not_reference_count():
         }
     )
 
+    assert packed['id'] == 'arXiv:2501.01234'
+    assert packed['url'].endswith('/documents/arXiv:2501.01234')
     assert packed['citation_count'] == 42
+    assert 'citation_count' not in packed['extended']
+    assert 'publish_date' in packed
+    assert 'pub_date' not in packed
+    assert 'url' in packed
+    assert 'url_ii' not in packed
     assert 'reference_count' not in packed
 
 
@@ -113,6 +122,7 @@ def test_pack_arxiv_meta_defaults_missing_citation_count_to_zero():
     )
 
     assert packed['citation_count'] == 0
+    assert 'citation_count' not in packed['extended']
     assert 'reference_count' not in packed
 
 

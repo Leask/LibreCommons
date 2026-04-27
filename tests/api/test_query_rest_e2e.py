@@ -57,7 +57,9 @@ def test_arxiv_query(arxiv_data):
     documents = arxiv_data.get('documents') or []
     assert documents, 'arXiv response contained no documents.'
     first_paper = documents[0]
-    assert first_paper['id'].startswith('arxiv:')
+    assert first_paper['id'].startswith('arXiv:')
+    assert isinstance(first_paper.get('url'), str)
+    assert 'url_ii' not in first_paper
     assert isinstance(first_paper.get('url_source'), str)
     assert isinstance(first_paper.get('url_markdown'), str)
     extended = first_paper.get('extended') or {}
@@ -84,9 +86,14 @@ def test_pubmed_query(pubmed_data):
     documents = pubmed_data.get('documents') or []
     assert documents, 'PubMed response contained no documents.'
     first_article = documents[0]
-    assert first_article['id'].startswith('pubmed:')
+    assert (
+        first_article['id'].startswith('PMCID:PMC')
+        or first_article['id'].startswith('PMID:')
+    )
+    assert isinstance(first_article.get('url'), str)
+    assert 'url_ii' not in first_article
     assert isinstance(first_article.get('url_source'), str)
     assert isinstance(first_article.get('url_markdown'), str)
     extended = first_article.get('extended') or {}
     assert isinstance(extended, dict)
-    assert extended.get('pmid') or extended.get('pmcid')
+    assert 'pmcid' not in extended

@@ -55,7 +55,9 @@ def test_policy_ca_query(api_server, policy_sample):
     assert documents, 'policy_ca query returned no documents.'
 
     first_doc = documents[0]
-    assert first_doc['id'].startswith('policy:us-ca:')
+    assert first_doc['id'].startswith('Policy:US-CA:')
+    assert isinstance(first_doc.get('url'), str)
+    assert 'url_ii' not in first_doc
     assert isinstance(first_doc.get('url_markdown'), str)
     extended = first_doc.get('extended') or {}
     assert isinstance(extended, dict)
@@ -69,7 +71,7 @@ def test_policy_ca_query(api_server, policy_sample):
     )
     assert meta_resp.status_code == 200, meta_resp.text
     meta_payload = meta_resp.json().get('paper') or {}
-    assert meta_payload.get('id', '').startswith('policy:us-ca:')
+    assert meta_payload.get('id', '').startswith('Policy:US-CA:')
 
     markdown_resp = request(
         api_server,
@@ -92,7 +94,7 @@ def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
 
     paper = (meta_resp.json() or {}).get('paper') or {}
     extended = paper.get('extended') or {}
-    assert paper.get('id', '').startswith('policy:us-ca:')
+    assert paper.get('id', '').startswith('Policy:US-CA:')
     assert extended.get('doc_id') == policy_sample['doc_id']
     assert 'chunk_id' not in extended
 
@@ -134,7 +136,7 @@ def test_policy_ca_query_vector_only(api_server, policy_sample):
 
     documents = (response.json() or {}).get('documents') or []
     assert documents, 'Vector-only policy_ca query returned no documents.'
-    assert documents[0].get('id', '').startswith('policy:us-ca:')
+    assert documents[0].get('id', '').startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio

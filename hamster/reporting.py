@@ -34,7 +34,7 @@ def sanitize_payload(action: str, payload: dict[str, Any]) -> dict[str, Any]:
             'article_type_raw',
             'title',
             'journal',
-            'pub_date',
+            'publish_date',
             'pub_date_year',
             'language',
             'country',
@@ -144,13 +144,14 @@ def log_cycle(worker: object, result: dict[str, Any]) -> None:
         }:
             logger.info(
                 "[Hamster] {worker} will upsert PubMed article {pmcid} "
-                "titled '{title}' from '{journal}' published on {pub_date}"
+                "titled '{title}' from '{journal}' published on "
+                "{publish_date}"
                 "{pmid_info}.".format(
                     worker=worker_name,
                     pmcid=payload.get('pmcid'),
                     title=payload.get('title'),
                     journal=payload.get('journal'),
-                    pub_date=payload.get('pub_date'),
+                    publish_date=payload.get('publish_date'),
                     pmid_info=(
                         f" (PMID {payload.get('pmid')})"
                         if payload.get('pmid')

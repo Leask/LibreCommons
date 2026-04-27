@@ -31,7 +31,7 @@ DATASETS = [
         name='pubmed',
         table_name=table_name('data_pubmed'),
         pk_field='pmcid',
-        id_template='pubmed:PMC{id}',
+        id_template='PMCID:PMC{id}',
     ),
 ]
 

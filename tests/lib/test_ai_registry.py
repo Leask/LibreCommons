@@ -4,9 +4,12 @@ from lib.llm import (
     register_tool,
     tools,
 )
-from lib.arxiv import query_arxiv_tool
 from lib.prompts import build_main_agent_system_instruction
-from lib.tools import get_current_time, get_knowledge_cutoff_date
+from lib.tools import (
+    get_current_time,
+    get_knowledge_cutoff_date,
+    query_arxiv_tool,
+)
 
 
 def test_register_tool_deduplicates_by_function_name():
@@ -121,6 +124,13 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
         assert parameters['properties']['organizations']['default'] is None
         assert parameters['properties']['date_range_start']['default'] is None
         assert parameters['properties']['date_range_end']['default'] is None
+        assert 'cs.AI' in function_tool['description']
+        assert 'Computer Vision and Pattern Recognition' in (
+            function_tool['description']
+        )
+        assert 'Use carefully' in (
+            parameters['properties']['categories']['description']
+        )
     finally:
         tools[:] = original_tools
 
@@ -179,15 +189,15 @@ def test_main_agent_prompt_uses_source_specific_count_labels():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 
     assert 'For arXiv and PubMed, render `citation_count`' in prompt
-    assert 'Do not render PubMed `reference_count`' in prompt
+    assert 'Do not render PubMed `extended.reference_count`' in prompt
     assert 'Only render when citation_count > 0.' in prompt
     assert 'Reference count: {{reference_count}}' not in prompt
 
 
-def test_main_agent_prompt_explains_pub_date_precision():
+def test_main_agent_prompt_explains_publish_date_precision():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 
-    assert 'Format `pub_date` into a human-readable date' in prompt
+    assert 'Format `publish_date` into a human-readable date' in prompt
     assert '`YYYY-MM-DD` means an exact date' in prompt
     assert '`YYYY-MM-00` means year and month only' in prompt
     assert '`YYYY-00-00` means year only' in prompt

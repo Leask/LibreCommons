@@ -25,10 +25,10 @@ ARXIV_DOI_ID = "2311.03749"
 ARXIV_DOI = "10.1109/ACCESS.2023.3329364"
 SHARED_DOI = "10.1126/sciadv.adr0716"
 PUBMED_PMCID = "10554290"
-ARXIV_IDENTIFIER = f"arxiv:{ARXIV_ID}"
-ARXIV_DOI_IDENTIFIER = f"doi:{ARXIV_DOI}"
-SHARED_DOI_IDENTIFIER = f"doi:{SHARED_DOI}"
-PUBMED_PMC_IDENTIFIER = f"pubmed:PMC{PUBMED_PMCID}"
+ARXIV_IDENTIFIER = f"arXiv:{ARXIV_ID}"
+ARXIV_DOI_IDENTIFIER = f"DOI:{ARXIV_DOI}"
+SHARED_DOI_IDENTIFIER = f"DOI:{SHARED_DOI}"
+PUBMED_PMC_IDENTIFIER = f"PMCID:PMC{PUBMED_PMCID}"
 A2A_AGENT_CARD_PATH = AGENT_CARD_WELL_KNOWN_PATH
 
 
@@ -43,10 +43,10 @@ def _get_agent_card(api_server) -> dict:
     return response.json()
 
 
-def _parse_pub_date_parts(pub_date: str) -> tuple[int, int, int]:
-    parts = str(pub_date or '').split('-')
+def _parse_publish_date_parts(publish_date: str) -> tuple[int, int, int]:
+    parts = str(publish_date or '').split('-')
     if len(parts) < 3:
-        raise ValueError(f'Invalid pub_date: {pub_date}')
+        raise ValueError(f'Invalid publish_date: {publish_date}')
     year = int(parts[0])
     month = int(parts[1])
     day = int(parts[2])
@@ -133,8 +133,8 @@ def test_sitemap_arxiv_index(api_server):
     meta_response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
     assert meta_response.status_code == 200, meta_response.text
     paper_meta = meta_response.json().get("paper") or {}
-    pub_date = paper_meta.get("pub_date") or ""
-    year, _, _ = _parse_pub_date_parts(pub_date)
+    publish_date = paper_meta.get("publish_date") or ""
+    year, _, _ = _parse_publish_date_parts(publish_date)
 
     response = request(api_server, "get", root_path("/sitemaps/arxiv/index.xml"))
     assert response.status_code == 200, response.text
@@ -155,10 +155,10 @@ def test_sitemap_arxiv_urls(api_server):
     meta_response = request(api_server, "get", meta_path(ARXIV_IDENTIFIER))
     assert meta_response.status_code == 200, meta_response.text
     paper_meta = meta_response.json().get("paper") or {}
-    arxiv_id = str(paper_meta.get("id") or "").removeprefix("arxiv:")
-    pub_date = paper_meta.get("pub_date") or ""
+    arxiv_id = str(paper_meta.get("id") or "").removeprefix("arXiv:")
+    publish_date = paper_meta.get("publish_date") or ""
     assert arxiv_id == ARXIV_ID
-    year, month, day = _parse_pub_date_parts(pub_date)
+    year, month, day = _parse_publish_date_parts(publish_date)
 
     day_index = request(
         api_server,
@@ -175,7 +175,7 @@ def test_sitemap_arxiv_urls(api_server):
     _assert_document_in_sitemap_pages(
         api_server,
         page_urls,
-        f"/documents/arxiv:{ARXIV_ID}",
+        f"/documents/arXiv:{ARXIV_ID}",
     )
 
 
@@ -189,10 +189,10 @@ def test_sitemap_pubmed_urls(api_server):
     if not article_meta:
         pytest.skip("Could not retrieve article metadata.")
 
-    pub_date = article_meta.get("pub_date") or ""
-    if not pub_date:
+    publish_date = article_meta.get("publish_date") or ""
+    if not publish_date:
         pytest.skip("Article lacks publish date; cannot fetch sitemap entry.")
-    year, month, day = _parse_pub_date_parts(pub_date)
+    year, month, day = _parse_publish_date_parts(publish_date)
 
     index_response = request(
         api_server,
@@ -211,7 +211,7 @@ def test_sitemap_pubmed_urls(api_server):
     _assert_document_in_sitemap_pages(
         api_server,
         page_urls,
-        f"/documents/pubmed:PMC{PUBMED_PMCID}",
+        f"/documents/PMCID:PMC{PUBMED_PMCID}",
     )
 
     year_response = request(
@@ -242,7 +242,7 @@ def test_arxiv_meta_by_doi(api_server):
     response = request(api_server, "get", meta_path(ARXIV_DOI_IDENTIFIER))
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["paper"]["id"] == f"arxiv:{ARXIV_DOI_ID}"
+    assert payload["paper"]["id"] == f"arXiv:{ARXIV_DOI_ID}"
     assert payload["paper"]["doi"] == ARXIV_DOI
 
 
@@ -279,10 +279,10 @@ def test_source_agnostic_doi_article_meta(api_server):
     assert response.status_code == 200, response.text
 
     article = response.json().get("paper")
-    assert article["id"] == "arxiv:2405.20938"
+    assert article["id"] == "arXiv:2405.20938"
     assert article["doi"] == SHARED_DOI
-    assert article["extended"]["pubmed_id"] == "pubmed:PMC11606433"
-    assert article["reference_count"] >= 79
+    assert article["extended"]["pubmed_id"] == "PMCID:PMC11606433"
+    assert article["extended"]["reference_count"] >= 79
 
 
 def test_pubmed_markdown_plain(api_server):

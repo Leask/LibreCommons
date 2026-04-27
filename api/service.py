@@ -419,12 +419,10 @@ class SearchPaperResultItem(BaseModel):
     authors: List[str]
     organizations: List[str]
     categories: List[str]
-    pub_date: Optional[str]
+    publish_date: Optional[str]
     journal: str
     license: str
-    citation_count: Optional[int] = None
-    reference_count: Optional[int] = None
-    url_ii: str
+    url: str
     url_source: str
     url_markdown: str
     extended: Dict[str, Any]
@@ -438,7 +436,7 @@ class SearchDocumentsResp(BaseModel):
             "example": {
                 "documents": [
                     {
-                        "id": "arxiv:2209.00001",
+                        "id": "arXiv:2209.00001",
                         "doi": "10.48550/arXiv.2209.XXXXX",
                         "title": "Example Title",
                         "abstract": "Example abstract describing the paper.",
@@ -449,18 +447,18 @@ class SearchDocumentsResp(BaseModel):
                         ],
                         "organizations": ["Example Lab"],
                         "categories": ["cs.AI", "cs.LG"],
-                        "pub_date": "2024-05-00",
+                        "publish_date": "2024-05-00",
                         "journal": "Example Journal",
                         "license": "http://creativecommons.org/licenses/by/4.0/",
-                        "citation_count": 12,
-                        "url_ii": "https://commons.ii.inc/documents/arxiv:2209.00001",
+                        "url": "https://commons.ii.inc/documents/arXiv:2209.00001",
                         "url_source": "https://arxiv.org/abs/2209.00001",
                         "url_markdown": (
                             "https://example/api/markdown/plain/"
-                            "arxiv:2209.00001"
+                            "arXiv:2209.00001"
                         ),
                         "extended": {
                             "submitter": "Example Submitter",
+                            "citation_count": 12,
                             "report_no": "",
                             "versions": ["v1", "v2"],
                             "url_pdf": "https://arxiv.org/pdf/2209.XXXXX",
@@ -1142,9 +1140,9 @@ async def get_knowledge_cutoff():
 async def get_md_plain(identifier: str):
     """
     Get an article's markdown as plain text by its unified identifier.
-    Format examples: 'doi:10.xxxx/yyyy', 'arxiv:2501.01234',
-    'pubmed:PMC10554290', 'pubmed:PM12345678',
-    'policy:us-ca:<document_id>'.
+    Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
+    'PMCID:PMC10554290', 'PMID:12345678',
+    'Policy:US-CA:<document_id>'.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1175,9 +1173,9 @@ async def get_md_plain(identifier: str):
 async def get_md_json(identifier: str):
     """
     Get an article's markdown as JSON by its unified identifier.
-    Format examples: 'doi:10.xxxx/yyyy', 'arxiv:2501.01234',
-    'pubmed:PMC10554290', 'pubmed:PM12345678',
-    'policy:us-ca:<document_id>'.
+    Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
+    'PMCID:PMC10554290', 'PMID:12345678',
+    'Policy:US-CA:<document_id>'.
     Returns a JSON object with the markdown content.
     """
     try:

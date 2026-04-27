@@ -12,7 +12,7 @@ pytestmark = pytest.mark.e2e
 ARXIV_IDENTIFIER = (
     'arxiv:2411.01830'
 )
-PUBMED_PMC_IDENTIFIER = 'pubmed:PMC10554290'
+PUBMED_PMC_IDENTIFIER = 'PMCID:PMC10554290'
 ARXIV_QUERY_PAYLOAD = {
     'max_results': 3,
     'options': {

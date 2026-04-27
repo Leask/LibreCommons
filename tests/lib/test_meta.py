@@ -26,9 +26,9 @@ def test_arxiv_api_fetch():
         assert 'id' not in arxiv_meta['extended']
 
         # Verify ID format and URLs for API-sourced items
-        expected_arxiv_id = f"arxiv:{arxiv_id}"
+        expected_arxiv_id = f"arXiv:{arxiv_id}"
         assert arxiv_meta['id'] == expected_arxiv_id
-        assert arxiv_meta['url_ii'].endswith(f"/documents/{expected_arxiv_id}")
+        assert arxiv_meta['url'].endswith(f"/documents/{expected_arxiv_id}")
         assert arxiv_meta['url_markdown'].endswith(
             f"/api/markdown/plain/{expected_arxiv_id}")
 
@@ -44,7 +44,7 @@ def test_pubmed_api_fetch():
         pmid = "25533501"
         print(f"\nTesting PubMed ID: {pmid}")
 
-        pubmed_meta = await get_pubmed_article_info_by_id(f"pubmed:PM{pmid}")
+        pubmed_meta = await get_pubmed_article_info_by_id(f"PMID:{pmid}")
 
         assert pubmed_meta is not None, "PubMed Metadata (PMID) should not be None"
         assert pubmed_meta['title'], "PubMed Title should not be empty"
@@ -56,11 +56,11 @@ def test_pubmed_api_fetch():
 
         # Verify ID format and URLs for API-sourced items
         expected_pubmed_ids = {
-            "pubmed:PMC4299949",
-            f"pubmed:PM{pmid}",
+            "PMCID:PMC4299949",
+            f"PMID:{pmid}",
         }
         assert pubmed_meta['id'] in expected_pubmed_ids
-        assert pubmed_meta['url_ii'].endswith(
+        assert pubmed_meta['url'].endswith(
             f"/documents/{pubmed_meta['id']}")
         assert pubmed_meta['url_markdown'].endswith(
             f"/api/markdown/plain/{pubmed_meta['id']}")
@@ -77,7 +77,7 @@ def test_pubmed_api_fetch():
 
         pmcid = "4299949"
         print(f"\nTesting PubMed PMCID: {pmcid}")
-        unified_pmcid = f"pubmed:PMC{pmcid}"
+        unified_pmcid = f"PMCID:PMC{pmcid}"
         pubmed_meta_pmc = await get_pubmed_article_info_by_id(unified_pmcid)
 
         assert pubmed_meta_pmc is not None, "PubMed Metadata (PMCID) should not be None"
@@ -85,14 +85,14 @@ def test_pubmed_api_fetch():
 
         # Verify the returned ID matches the requested PMCID format
         assert pubmed_meta_pmc['id'] == unified_pmcid
-        assert pubmed_meta_pmc['url_ii'].endswith(
+        assert pubmed_meta_pmc['url'].endswith(
             f"/documents/{unified_pmcid}")
 
         print(
             f"✅ PubMed (PMCID) Success: Resolved to PMID {pubmed_meta_pmc['extended']['pmid']}")
         print(pubmed_meta_pmc)
 
-        pubmed_meta_pm = await get_pubmed_article_info_by_id(f"pubmed:PM{pmid}")
+        pubmed_meta_pm = await get_pubmed_article_info_by_id(f"PMID:{pmid}")
         assert pubmed_meta_pm is not None
         assert pubmed_meta_pm['id'] == pubmed_meta['id']
 
@@ -106,7 +106,7 @@ def test_arxiv_api_fetch_by_doi():
         arxiv_meta = await get_arxiv_paper_info_by_id(f'doi:{doi}')
 
         assert arxiv_meta is not None
-        assert arxiv_meta['id'] == 'arxiv:2311.03749'
+        assert arxiv_meta['id'] == 'arXiv:2311.03749'
         assert arxiv_meta['doi'] == doi
 
     asyncio.run(async_test())
@@ -125,7 +125,7 @@ def test_arxiv_batch_ids():
         failure_count = 0
 
         for paper_id in ids:
-            unified_id = f"arxiv:{paper_id}"
+            unified_id = f"arXiv:{paper_id}"
             try:
                 print(f"Fetching {unified_id}...")
                 meta = await get_arxiv_paper_info_by_id(unified_id)

@@ -21,6 +21,7 @@ from lib.retrieval import (
     MAX_RESULTS,
     get_public_base_url,
     normalize_topic_items,
+    pack_document_meta,
     pack_resp_for_agent,
     parse_identifier,
     query_cache_async,
@@ -200,7 +201,7 @@ def _build_url_source(meta: dict[str, Any]) -> str:
     return ''
 
 
-def _select_pub_date(meta: dict[str, Any]) -> Optional[str]:
+def _select_publish_date(meta: dict[str, Any]) -> Optional[str]:
     for field in ('as_of_date', 'effective_from', 'published_at', 'authored_at'):
         value = meta.get(field)
         iso = _to_iso(value)
@@ -225,7 +226,7 @@ def _normalize_temporal_fields(meta: dict[str, Any]) -> dict[str, Any]:
 def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     meta = _normalize_temporal_fields(meta)
     doc_id = str(meta.get('doc_id') or '').strip()
-    item_id = f'policy:us-ca:{doc_id}' if doc_id else ''
+    item_id = f'Policy:US-CA:{doc_id}' if doc_id else ''
 
     title = (
         meta.get('doc_title')
@@ -265,7 +266,6 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         'doc_status': meta.get('doc_status'),
         'version_kind': meta.get('version_kind'),
         'authored_at': _to_iso(meta.get('authored_at')),
-        'publish_date': meta.get('publish_date'),
         'published_at': _to_iso(meta.get('published_at')),
         'effective_from': _to_iso(meta.get('effective_from')),
         'effective_to': _to_iso(meta.get('effective_to')),
@@ -273,7 +273,7 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         'source_homepage': meta.get('source_homepage'),
     }
 
-    return {
+    return pack_document_meta({
         'id': item_id,
         'doi': '',
         'title': title,
@@ -282,17 +282,15 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         'authors': [],
         'organizations': organizations,
         'categories': categories,
-        'pub_date': _select_pub_date(meta),
+        'publish_date': _select_publish_date(meta),
         'journal': meta.get('source_slug') or '',
         'license': '',
-        'reference_count': 0,
-        'url_ii': f'{base_url}/documents/{item_id}' if item_id else '',
+        'url': f'{base_url}/documents/{item_id}' if item_id else '',
         'url_source': _build_url_source(meta),
         'url_markdown': (
             f'{base_url}/api/markdown/plain/{item_id}' if item_id else ''
         ),
-        'extended': extended,
-    }
+    }, extended)
 
 
 async def _resolve_policy_ca_doc_id(identifier: str) -> Optional[str]:
@@ -367,7 +365,7 @@ def build_policy_ca_markdown(document: dict[str, Any]) -> str:
 
     lines.extend([
         '## Metadata',
-        f'- ID: policy:us-ca:{doc_id}' if doc_id else '',
+        f'- ID: Policy:US-CA:{doc_id}' if doc_id else '',
         f"- Source: {document.get('source_slug') or 'N/A'}",
         f"- Instrument: {document.get('instrument') or 'N/A'}",
         f"- Bindingness: {document.get('bindingness') or 'N/A'}",
@@ -406,7 +404,7 @@ async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     if not raw:
         return None
 
-    raw['id'] = f'policy:us-ca:{doc_id}'
+    raw['id'] = f'Policy:US-CA:{doc_id}'
     raw['top_chunk_id'] = raw.get('chunk_id')
     raw['content'] = raw.get('chunk_content') or ''
     raw['snippet'] = _format_snippet(
@@ -544,7 +542,7 @@ async def query_policy_ca(
         doc_id = str(normalized_row.get('doc_id') or '').strip()
         if not doc_id:
             continue
-        normalized_row['id'] = f'policy:us-ca:{doc_id}'
+        normalized_row['id'] = f'Policy:US-CA:{doc_id}'
         snippet_source = (
             normalized_row.get('top_chunk_content')
             or normalized_row.get('description')
@@ -598,41 +596,6 @@ async def query_policy_ca(
     if final_results:
         await upsert_cache_async(query_cache_key, final_results, debug=debug)
     return pack_resp_for_agent(final_results, pack_policy_ca_meta)
-
-
-async def query_policy_ca_tool(
-    topic: list[str],
-    max_results: int,
-):
-    """
-Search California policy documents using query topics prepared by the agent.
-
-Args:
-    topic: One or more concise search descriptions, phrases, or keywords.
-    max_results: Maximum number of documents to return.
-
-Returns:
-    List of unified policy document metadata.
-    """
-
-    config = QueryConfigurationPolicyCA(
-        refine_query=False,
-        rerank=True,
-    )
-
-    try:
-        return await query_policy_ca(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as exc:
-        import traceback
-        print(f'⚠️  Error querying policy_ca: {exc}')
-        print(f'Error type: {type(exc).__name__}')
-        print(f'Traceback: {traceback.format_exc()}')
-        return []
 
 
 async def query_policy_ca_chunks_in_document(
@@ -708,5 +671,4 @@ __all__ = [
     'pack_policy_ca_meta',
     'query_policy_ca',
     'query_policy_ca_chunks_in_document',
-    'query_policy_ca_tool',
 ]

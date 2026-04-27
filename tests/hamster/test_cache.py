@@ -242,7 +242,7 @@ def test_markdown_cache_worker_can_treat_missing_cache_as_noop():
             name='pubmed',
             table_name=table_name('data_pubmed'),
             pk_field='pmcid',
-            id_template='pubmed:PMC{id}',
+            id_template='PMCID:PMC{id}',
             ensure_cache=fake_ensure_cache,
             missing_cache_is_error=False,
         ),

@@ -16,7 +16,7 @@ load_dotenv(dotenv_path=REPO_ROOT / '.env')
 ARXIV_IDENTIFIER = (
     'arxiv:2411.01830'
 )
-PUBMED_IDENTIFIER = 'pubmed:PMC10554290'
+PUBMED_IDENTIFIER = 'PMCID:PMC10554290'
 
 
 @pytest.fixture
