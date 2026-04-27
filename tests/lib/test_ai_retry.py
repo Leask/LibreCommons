@@ -311,8 +311,11 @@ def test_serialize_tool_result_compacts_search_documents():
             'abstract': 'a' * 3000,
             'introduction': 'b' * 3000,
             'authors': [f'Author {i}' for i in range(12)],
+            'organizations': [f'Org {i}' for i in range(12)],
             'categories': [f'cat-{i}' for i in range(12)],
             'url_source': 'https://example.com',
+            'url_ii': 'https://example.com/doc',
+            'extended': {'rank_score': 0.9, 'debug': 'drop me'},
         }
         for _ in range(shared_llm.MAX_TOOL_RESULT_ITEMS + 2)  # type: ignore[attr-defined]
     ]
@@ -325,6 +328,89 @@ def test_serialize_tool_result_compacts_search_documents():
 
     assert len(parsed) == shared_llm.MAX_TOOL_RESULT_ITEMS  # type: ignore[attr-defined]
     assert 'introduction' not in parsed[0]
-    assert len(parsed[0]['authors']) == 8
+    assert 'extended' not in parsed[0]
+    assert len(parsed[0]['authors']) == (
+        shared_llm.MAX_AUTHORS_AND_ORGS + 1  # type: ignore[attr-defined]
+    )
+    assert len(parsed[0]['organizations']) == (
+        shared_llm.MAX_AUTHORS_AND_ORGS + 1  # type: ignore[attr-defined]
+    )
     assert len(parsed[0]['categories']) == 8
     assert parsed[0]['abstract'].endswith('...[truncated]')
+
+
+def test_serialize_pubmed_tool_result_uses_template_fields():
+    payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
+        [{
+            'id': 'pubmed:PMC123',
+            'title': 'PubMed title',
+            'abstract': 'summary',
+            'authors': ['Alice'],
+            'journal': 'Example Journal',
+            'doi': '10.1000/example',
+            'categories': ['Medicine'],
+            'pub_date': '2026-04-27',
+            'citation_count': 3,
+            'reference_count': 99,
+            'url_ii': 'https://example.com/doc',
+            'url_source': 'https://pubmed.ncbi.nlm.nih.gov/123/',
+            'extended': {
+                'pmid': '456',
+                'pmcid': '123',
+                'impact_meta': {'drop': True},
+            },
+        }],
+        tool_name='query_pubmed_tool',
+    )
+    parsed = json.loads(payload)
+
+    assert parsed == [{
+        'id': 'pubmed:PMC123',
+        'title': 'PubMed title',
+        'abstract': 'summary',
+        'authors': ['Alice'],
+        'journal': 'Example Journal',
+        'doi': '10.1000/example',
+        'categories': ['Medicine'],
+        'pub_date': '2026-04-27',
+        'citation_count': 3,
+        'url_ii': 'https://example.com/doc',
+        'url_source': 'https://pubmed.ncbi.nlm.nih.gov/123/',
+    }]
+
+
+def test_serialize_policy_tool_result_uses_template_fields():
+    payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
+        [{
+            'id': 'policy:us-ca:abc',
+            'title': 'Policy title',
+            'abstract': 'summary',
+            'organizations': ['Example Agency'],
+            'categories': ['Guidance'],
+            'journal': 'agency-source',
+            'pub_date': '2026-04-27',
+            'url_ii': 'https://example.com/doc',
+            'url_source': 'https://example.com/source',
+            'extended': {
+                'issuing_body': 'Example Agency',
+                'jurisdiction_code': 'US:CA',
+                'jurisdiction_name': 'California',
+                'instrument': 'Guidance',
+                'bindingness': 'nonbinding',
+                'binding_scope': 'statewide',
+                'doc_status': 'current',
+                'top_chunk_content': 'drop me',
+            },
+        }],
+        tool_name='query_policy_ca_tool',
+    )
+    parsed = json.loads(payload)
+
+    assert parsed == [{
+        'id': 'policy:us-ca:abc',
+        'title': 'Policy title',
+        'abstract': 'summary',
+        'pub_date': '2026-04-27',
+        'journal': 'agency-source',
+        'url_ii': 'https://example.com/doc',
+    }]

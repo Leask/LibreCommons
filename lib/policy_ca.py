@@ -3,6 +3,7 @@ from datetime import date
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
+from pydantic.json_schema import SkipJsonSchema
 
 from lib.db import SUB_QUERY_COUNT, execute_query
 from lib.embedding import text_encode
@@ -453,14 +454,13 @@ class QueryConfigurationPolicyCA(BaseModel):
     refine_query: bool = False
     rerank: bool = False
     snippet_chars: int = DEFAULT_SNIPPET_CHARS
-    refresh: bool = False
+    refresh: SkipJsonSchema[bool] = False
     model_config = ConfigDict(
         json_schema_extra={
             'example': {
                 'refine_query': False,
                 'rerank': False,
                 'snippet_chars': 280,
-                'refresh': False,
             }
         }
     )

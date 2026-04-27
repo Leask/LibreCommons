@@ -27,6 +27,7 @@ from lib.oai import BaseOAIHarvester
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pydantic import BaseModel, ConfigDict
+from pydantic.json_schema import SkipJsonSchema
 from psycopg.types.json import Jsonb
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
@@ -753,7 +754,7 @@ class QueryConfigurationPubMed(BaseModel):
     journal: Optional[list[str]] = None
     date_range_start: int = DEFAULT_DATE_RANGE_START
     date_range_end: int = DEFAULT_DATE_RANGE_END
-    refresh: bool = False
+    refresh: SkipJsonSchema[bool] = False
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -763,7 +764,6 @@ class QueryConfigurationPubMed(BaseModel):
                 "journal": ["The Lancet"],
                 "date_range_start": 20190101,
                 "date_range_end": 20241231,
-                "refresh": False,
             }
         }
     )
@@ -966,7 +966,7 @@ async def query_pubmed(
         print("-" * 180)
         for row in final_results:
             distance = pack_max_score((row.get("vector_distance"),))
-            bm25_score = pack_max_score((row.get("title_abstract_bm25_score"),))
+            bm25_score = pack_max_score((row.get("bm25_score"),))
             fusion_score = pack_max_score((row.get("fusion_score"),))
             rank_score = pack_max_score((row.get("rank_score"),))
             title = f"{row['title'][:37]}..." if len(

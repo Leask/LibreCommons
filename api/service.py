@@ -356,8 +356,7 @@ class TextRequestArxiv(BaseModel):
                     "categories": ["cs.AI", "cs.LG"],
                     "organizations": ["NVIDIA", "Google"],
                     "date_range_start": 198905,
-                    "date_range_end": 198907,
-                    "refresh": False
+                    "date_range_end": 198907
                 },
             }
         }
@@ -383,7 +382,6 @@ class TextRequestPubMed(BaseModel):
                     "journal": ["The Lancet"],
                     "date_range_start": 20190101,
                     "date_range_end": 20241231,
-                    "refresh": False,
                 },
             }
         }
@@ -406,7 +404,6 @@ class TextRequestPolicyCA(BaseModel):
                     'refine_query': True,
                     'rerank': True,
                     'snippet_chars': 280,
-                    'refresh': False,
                 },
             }
         }

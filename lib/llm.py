@@ -16,7 +16,7 @@ from openai import AsyncAzureOpenAI
 from pydantic import Field, create_model
 
 from lib.prompts import build_refine_query_prompt
-from lib.retrieval import normalize_topic_items
+from lib.retrieval import MAX_AUTHORS_AND_ORGS, normalize_topic_items
 
 try:
     from api.auth.llm import current_llm_api_key
@@ -124,29 +124,54 @@ MAX_TOOL_RESULT_TEXT_CHARS = max(
     256,
     int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', '1200')),
 )
+MAX_TOOL_AUTHOR_ORG_ITEMS = MAX_AUTHORS_AND_ORGS + 1
 SEARCH_TOOL_NAMES = {
     'query_arxiv_tool',
     'query_pubmed_tool',
     'query_policy_ca_tool',
 }
-SEARCH_RESULT_PRIORITY_KEYS = (
+ARXIV_TOOL_RESULT_KEYS = (
     'id',
     'title',
     'abstract',
+    'authors',
+    'organizations',
+    'categories',
+    'pub_date',
+    'citation_count',
+    'url_ii',
+    'url_source',
+)
+PUBMED_TOOL_RESULT_KEYS = (
+    'id',
+    'title',
+    'abstract',
+    'authors',
+    'journal',
+    'doi',
+    'pmid',
+    'pmcid',
+    'categories',
+    'pub_date',
+    'citation_count',
+    'url_ii',
+    'url_source',
+)
+POLICY_TOOL_RESULT_KEYS = (
+    'id',
+    'title',
+    'abstract',
+    'issuing_body',
+    'jurisdiction_code',
+    'jurisdiction_name',
+    'instrument',
+    'bindingness',
+    'binding_scope',
+    'doc_status',
     'pub_date',
     'journal',
-    'categories',
-    'authors',
-    'url_source',
     'url_ii',
 )
-SEARCH_RESULT_DROP_KEYS = {
-    'introduction',
-    'content',
-    'markdown',
-    'chunk_content',
-    'text_content',
-}
 
 tools: list[Callable[..., Any]] = []
 _default_client: Optional[AsyncAzureOpenAI] = None
@@ -560,37 +585,54 @@ def _truncate_text(value: str, limit: int) -> str:
     return f'{value[:limit].rstrip()}\n...[truncated]'
 
 
-def _compact_search_result_entry(result: Mapping[str, Any]) -> dict[str, Any]:
+def _compact_list_field(key: str, value: list[Any]) -> list[Any]:
+    if key in {'authors', 'organizations'}:
+        return value[:MAX_TOOL_AUTHOR_ORG_ITEMS]
+    if key == 'categories':
+        return value[:8]
+    return value
+
+
+def _compact_field_value(key: str, value: Any) -> Any:
+    if isinstance(value, str) and key == 'abstract':
+        return _truncate_text(value, MAX_TOOL_RESULT_TEXT_CHARS)
+    if isinstance(value, list):
+        return _compact_list_field(key, value)
+    return value
+
+
+def _has_template_value(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, tuple, set, dict)):
+        return bool(value)
+    if isinstance(value, (int, float)) and value == 0:
+        return False
+    return True
+
+
+def _compact_search_result_entry(
+    result: Mapping[str, Any],
+    tool_name: str,
+) -> dict[str, Any]:
+    if tool_name == 'query_pubmed_tool':
+        template_keys = PUBMED_TOOL_RESULT_KEYS
+    elif tool_name == 'query_policy_ca_tool':
+        template_keys = POLICY_TOOL_RESULT_KEYS
+    else:
+        template_keys = ARXIV_TOOL_RESULT_KEYS
+
     compact: dict[str, Any] = {}
-    for key in SEARCH_RESULT_PRIORITY_KEYS:
+    for key in template_keys:
         if key not in result:
             continue
         value = result[key]
-        if key == 'abstract' and isinstance(value, str):
-            compact[key] = _truncate_text(
-                value,
-                MAX_TOOL_RESULT_TEXT_CHARS,
-            )
-        elif key == 'authors' and isinstance(value, list):
-            compact[key] = value[:8]
-        elif key == 'categories' and isinstance(value, list):
-            compact[key] = value[:8]
-        else:
-            compact[key] = value
-
-    for key in result:
-        if key in compact or key in SEARCH_RESULT_DROP_KEYS:
+        value = _compact_field_value(key, value)
+        if not _has_template_value(value):
             continue
-        value = result[key]
-        if isinstance(value, str):
-            compact[key] = _truncate_text(
-                value,
-                min(256, MAX_TOOL_RESULT_TEXT_CHARS),
-            )
-        elif isinstance(value, list):
-            compact[key] = value[:8]
-        else:
-            compact[key] = value
+        compact[key] = value
     return compact
 
 
@@ -601,7 +643,9 @@ def _compact_tool_result(result: Any, tool_name: str) -> Any:
         compact_results: list[Any] = []
         for item in result[:MAX_TOOL_RESULT_ITEMS]:
             if isinstance(item, Mapping):
-                compact_results.append(_compact_search_result_entry(item))
+                compact_results.append(
+                    _compact_search_result_entry(item, tool_name)
+                )
             else:
                 compact_results.append(item)
         return compact_results

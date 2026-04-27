@@ -16,6 +16,7 @@ from urllib.parse import quote, unquote_to_bytes, urlsplit
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel, ConfigDict
+from pydantic.json_schema import SkipJsonSchema
 
 from lib.db import (
     SUB_QUERY_COUNT,
@@ -1219,7 +1220,7 @@ class QueryConfigurationArxiv(BaseModel):
     organizations: Optional[list[str]] = None
     date_range_start: int = MIN_DATE_RANGE
     date_range_end: int = MAX_DATE_RANGE
-    refresh: bool = False
+    refresh: SkipJsonSchema[bool] = False
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -1228,8 +1229,7 @@ class QueryConfigurationArxiv(BaseModel):
                 "categories": ["cs.AI", "cs.LG"],
                 "organizations": ["NVIDIA", "Google"],
                 "date_range_start": 198905,
-                "date_range_end": 198907,
-                "refresh": False
+                "date_range_end": 198907
             }
         }
     )
@@ -1389,7 +1389,7 @@ async def query_arxiv(
         print('-' * 180)
         for row in m_res_final:
             distance = pack_max_score((row.get('vector_distance'),))
-            bm25_score = pack_max_score((row.get('title_abstract_bm25_score'),))
+            bm25_score = pack_max_score((row.get('bm25_score'),))
             fusion_score = pack_max_score((row.get('fusion_score'),))
             rank_score = pack_max_score((row.get('rank_score'),))
             title = (
