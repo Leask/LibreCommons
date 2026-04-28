@@ -6,6 +6,7 @@ import os
 import random
 import time
 from collections.abc import AsyncIterator, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional
 from urllib.parse import parse_qs, urlparse
@@ -18,13 +19,15 @@ from pydantic import Field, create_model
 from lib.prompts import build_refine_query_prompt
 from lib.retrieval import MAX_AUTHORS_AND_ORGS, normalize_topic_items
 
-try:
-    from api.auth.llm import current_llm_api_key
-except ImportError:  # pragma: no cover - script-mode fallback
-    from auth.llm import current_llm_api_key
-
 
 logger = logging.getLogger(__name__)
+
+# The API layer sets this at the request boundary, while shared lib code reads
+# it when constructing Azure clients. Keeping it here avoids lib -> api imports.
+current_llm_api_key: ContextVar[str | None] = ContextVar(
+    'current_llm_api_key',
+    default=None,
+)
 
 _RAW_AZURE_OPENAI_ENDPOINT = (
     os.getenv('AZURE_OPENAI_ENDPOINT')

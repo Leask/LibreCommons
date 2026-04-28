@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import os
-from contextvars import ContextVar
 from typing import Iterable, Sequence, Set
 from urllib.parse import parse_qs
 
+from lib.llm import current_llm_api_key
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 
@@ -20,12 +20,6 @@ DEFAULT_ALLOWED_PATH_PREFIXES: Set[str] = {
     '/api/messages',
     '/api/query',
 }
-
-
-current_llm_api_key: ContextVar[str | None] = ContextVar(
-    'current_llm_api_key',
-    default=None,
-)
 
 
 def _normalize_path(path: str | None) -> str:

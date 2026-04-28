@@ -44,6 +44,23 @@ services:
       - 100.100.100.100
     restart: unless-stopped
 
+  hamster:
+    build:
+      context: ..
+      dockerfile: hamster/Dockerfile
+    container_name: hamster
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./google_credentials_ii.json:/app/google_credentials_ii.json
+    env_file:
+      - .env
+    dns:
+      - 100.100.100.100
+    security_opt:
+      - apparmor=unconfined
+    restart: unless-stopped
+
   # The front-end is awaiting refactoring. Commenting out for now.
   # web:
   #   # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
