@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>28_2105.07620</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# APPL: Adaptive Planner Parameter Learning
+
+Xuesu Xiao, Zizhao Wang, Zifan Xu, Bo Liu, Garrett Warnell, Gauraang Dhamankar, Anirudh Nair, and Peter Stone
+Department of Computer Science, The University of Texas at Austin, Austin, Texas 78712.
+
+###### Abstract
+
+While current autonomous navigation systems allow robots to successfully drive themselves from one point to another in specific environments, they typically require extensive manual parameter re-tuning by human robotics experts in order to function in new environments.
+Furthermore, even for just one complex environment, a single set of fine-tuned parameters may not work well in different regions of that environment.
+These problems prohibit reliable mobile robot deployment by non-expert users.
+As a remedy, we propose *Adaptive Planner Parameter Learning* (appl), a machine learning framework that can leverage non-expert human interaction via several modalities—including teleoperated demonstrations, corrective interventions, and evaluative feedback—and also unsupervised reinforcement learning to learn a *parameter policy* that can dynamically adjust the parameters of classical navigation systems in response to changes in the environment.
+appl inherits safety and explainability from classical navigation systems while also enjoying the benefits of machine learning, i.e., the ability to adapt and improve from experience.
+We present a suite of individual appl methods and also a unifying cycle-of-learning scheme that combines all the proposed methods in a framework that can improve navigation performance through continual, iterative human interaction and simulation training.
+
+###### keywords:
+
+Mobile Robot Navigation, Machine Learning, Motion Planning
+†
+
+## 1 INTRODUCTION
+
+While engineered systems developed over the past several decades have enabled autonomous mobile robot navigation in certain scenarios, it is typically the case that the parameters of these systems need to be adjusted for each new deployment environment.
+This process is referred to as “parameter-tuning,” i.e., the process through which a human with expert knowledge of the underlying system and the role of each parameter—along with trial-and-error, experience, and intuition—manually finds the best set of system parameters for a new environment.
+This traditional setup (1) precludes non-expert users from optimizing the default robot system; (2) assumes a *single* set of parameters will work well for all regions of a specific environment; and (3) completely abandons previously fine-tuned parameters when using a new set of parameters.
+
+In contrast, many humans—even those with little to no robotics experience—can easily teleoperate mobile robots in new environments [[1](#bib.bib1)], and even more humans are able to provide simple evaluative feedback (e.g., a numerical assessment of performance) on the robot’s behavior.
+These in situ end-user interactions can provide a rich source of knowledge regarding how the system should behave in deployment environments.
+We hypothesize that systems that can capture and leverage these interactions will be able to quickly adapt to their deployment environments, i.e., exhibit robust and reliable navigation system performance.
+
+In this article, we investigate this hypothesis by developing and studying a novel family of algorithms called Adaptive Planner Parameter Learning (appl).
+In particular, we present an algorithm that can learn from human demonstrations (appld), an algorithm that can learn from human interventions (appli), and an algorithm that can learn from human-generated evaluative feedback (apple).
+Additionally, we present an algorithm in this family that can, if available, leverage simulation experience in an unsupervised fashion using reinforcement learning (applr).
+Importantly, the framework under which we develop appl does not replace existing systems for autonomous navigation, but rather augments them by providing a new learned module that adjusts only certain hyperparameters of these systems (e.g., obstacle inflation radius, sampling rate, cost function coefficients, etc.).
+By adopting this approach, appl systems inherit the advantages of existing navigation systems (e.g., safety and explainability), while also enjoying the benefits of machine learning methods (e.g., adaptivity and improvement from experience).
+Moreover, the appl framework explicitly allows for the possibility of adjusting these hyperparameters “on-the-fly”, i.e., dynamically changing parameters at every time step to achieve robust navigation.
+Finally, we also present a unifying vision for how our appl algorithms can be used in concert to enable a cycle-of-learning framework for continual system improvement through iterative interaction with simulation and end users.
+
+We demonstrate the efficacy of the proposed algorithms in a series of experiments in which a small ground robot, accompanied by a human, must autonomously navigate in a number of complex, constrained environments.
+Our results show that leveraging human interaction does indeed allow the robot to quickly adapt to each new environment, learning to overcome failures and other suboptimal behavior to the point where the human is no longer necessary.
+Moreover, we show that combining the proposed approaches in the unified framework that can also leverage unsupervised simulated training in a series of system iterations exhibits increasing performance with each new deployment.
+
+The remainder of this article is organized as follows. We begin by reviewing related work in terms of learning for navigation and learning from humans in Sec. [2](#S2 "2 RELATED WORK ‣ APPL: Adaptive Planner Parameter Learning"). As one of the two novel contributions of this article, we formalize the *Adaptive Planner Parameter Learning* (appl) framework in Sec. [3](#S3 "3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning"), which is an overarching paradigm that encompasses all the following more specialized methods.
+Specifically, in Sec. [4](#S4 "4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning"), Sec. [5](#S5 "5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning"), Sec. [6](#S6 "6 APPL FROM EVALUATIVE FEEDBACK (APPLE) ‣ APPL: Adaptive Planner Parameter Learning"), and Sec. [7](#S7 "7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning"), we present Adaptive Planner Parameter Learning from Demonstration [[2](#bib.bib2)], from Interventions [[3](#bib.bib3)], from Evaluative Feedback [[4](#bib.bib4)], and from Reinforcement [[5](#bib.bib5)], respectively.
+Note that appld and apple were introduced in our previous Robotics and Automation Letters articles [[2](#bib.bib2)] [[4](#bib.bib4)], so we only briefly summarize these two methods. For appli and applr, which have only appeared in conference papers [[3](#bib.bib3)] [[5](#bib.bib5)], we re-formalize these two methods under the overarching appl framework and present detailed descriptions. As the second novel contribution of this article, we introduce a cycle-of-learning scheme in Sec. [8](#S8 "8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning"), which combines all four individual appl methods in the unified framework, leveraging demonstration, interventions, evaluative feedback, and reinforcement in different deployment scenarios with different human users, and achieves cyclic and continual improvement in navigation performance. The experiments pertaining to this cycle-of-learning scheme are also new in this article.
+All experiment videos can be found at &lt;https://www.cs.utexas.edu/~xiao/Research/APPL/APPL.html&gt;
+
+## 2 RELATED WORK
+
+This section reviews state-of-the-art approaches that have applied machine learning to the problem of mobile robot navigation and related work in terms of using different human interaction modalities to assist machine learning.
+
+### 2.1 Learning for Navigation
+
+Autonomous mobile robot navigation has been a topic of interest to the robotics community for decades [[6](#bib.bib6)] [[7](#bib.bib7)].
+For example, the DWA planner [[7](#bib.bib7)] samples feasible motion commands within a dynamic window, evaluates each sample using a forward prediction model, and selects the best sample based on a cost function that considers distance to obstacles, deviation from the global path, and progress toward the goal.
+While providing verifiable guarantees, these classical approaches still require extensive knowledge from robotics expert onsite during deployment, e.g., through in-situ parameter tuning, to adapt to different navigation scenarios [[8](#bib.bib8)] [[9](#bib.bib9)].
+For example, max linear and angular velocities and their sampling rates determine if the DWA planner can find good motion commands with limited onboard computation, while its different optimization weights affect the final navigation behavior. All experiments reported in this article use DWA as the underlying motion planning algorithm.
+Furthermore, those classical systems generally do not learn with increasing navigation experience [[10](#bib.bib10)].
+
+With the recent advances in machine learning research, data-driven techniques have started being applied to the mobile robot navigation problem. Xiao, et al. [[11](#bib.bib11)] presented a survey on using machine learning for motion control in mobile robot navigation: in addition to some works in the emerging social [[12](#bib.bib12)] and terrain-based [[13](#bib.bib13)] navigation, most existing learning approaches for navigation adopt an end-to-end learning paradigm to address the classical collision-free navigation problem and are capable of generating navigational behaviors [[14](#bib.bib14)] [[15](#bib.bib15)]. However, those end-to-end approaches still cannot outperform classical navigation methods or are not even compared to them. More importantly, end-to-end learning is extremely data-hungry, usually requiring millions of training data or training steps, and forgoes verifiable guarantees such as safety and explainability. On the other hand, other work which targeted a specific navigational component [[16](#bib.bib16)] [[17](#bib.bib17)] [[18](#bib.bib18)] has achieved superior performance when being compared to their classical counterparts. Therefore, it is promising to use machine learning at the subsystem or component level and to combine it with the structure of classical approaches [[11](#bib.bib11)].
+
+appl uses machine learning at the parameter level and devises extra learning components that interact with classical navigation systems. Therefore, appl inherits all the benefits of classical approaches, while enjoying the adaptivity and flexibility of learning methods.
+
+### 2.2 Learning from Humans
+
+Using interactions with humans is an effective approach to facilitate learning in general, e.g., Learning from Demonstration or Imitation Learning [[19](#bib.bib19)].
+Of particular interest to the robotics community is learning through interactions with non-expert users, which relaxes the requirement for expert roboticists. For mobile robot navigation, it is relatively easy for most non-expert users to provide a teleoperated demonstration [[20](#bib.bib20)]. If a robot can successfully navigate in most scenarios, it is only necessary to teach the robot where it makes mistakes. Learning from Intervention can therefore be applied only at those trouble-some situations [[21](#bib.bib21)]. For non-expert users who are not able to take control of the robot, learning from evaluative feedback [[22](#bib.bib22)] provides another interaction modality that teaches the robot with a simple scalar feedback value. Most aforementioned approaches of learning from humans have been proposed in the learning community and applied to test domains such as Atari games or simulations, and have yet been used to tackle physical mobile robot navigation problems. We posit that this gap can be caused by the requirement for extensive training data and training time, which is prohibitive for physical mobile robots navigating in the real world.
+
+appl utilizes all these human interaction modalities (demonstration, interventions, and evaluative feedback), and combines them with Reinforcement Learning (RL) in a Cycle-of-Learning scheme [[23](#bib.bib23)] for autonomous mobile robot navigation. To alleviate the heavy dependency on huge amounts of high quality training data from the real world, appl learns a *parameter policy* that interacts with an underlying navigation system, in contrast to replacing it by learning an end-to-end motion policy.
+
+### 2.3 Self-Supervised Learning
+
+Researchers have also investigated self-supervised learning techniques for robotics. One such example is reinforcement learning from trial and error without access to expert or non-expert humans [[24](#bib.bib24)]. These self-supervised approaches work very well given access to a high-fidelity simulator [[25](#bib.bib25), [26](#bib.bib26)] (e.g., in Atari games) and a well-defined reward function to specify the desired behavior to be learned [[27](#bib.bib27)]. Although such self-learning approaches remove the burden of having a human in the loop, they require an extensive amount of training data, which can be impractical to collect in the real world. Even with specific techniques to improve sample efficiency and allow real-world training, random exploration in the physical world is often very risky. For example, the badgr [[28](#bib.bib28)] system failed catastrophically (e.g., flipping over) during its exploration phase and required manual intervention to reset the robot. Another approach, voila [[29](#bib.bib29)], learns a visual navigation policy in the real world in a self-supervised manner with the guidance of the visual observation of another robot executing the same navigation task. But such methods don’t easily generalize to other environments and other navigation tasks. Self-supervised model learning [[13](#bib.bib13)] has also been investigated to learn kinodynamic models for real-world unstructured off-road terrain. But the self-supervised learning happens in an open-space, so that the probability of the robot colliding with any obstacles is minimized.
+
+appl also leverages self-supervised learning in simulation using reinforcement learning, in addition to the non-expert human interactions collected from the wide spectrum of modalities in the real world. Such a Cycle-of-Learning scheme allows robots to continually improve their navigation behavior using both human interactions and self-supervision.
+
+## 3 ADAPTIVE PLANNER PARAMETER LEARNING
+
+In this section, we formalize the *Adaptive Planner Parameter Learning* (appl) problem, which serves as the foundation for all the following appl methods.
+
+### 3.1 Underlying Navigation Planner
+
+appl assumes that a mobile robot has an underlying navigation planner G:X×Θ→A, where X is the planner’s state space (e.g., robot odometry, sensory inputs, navigation goal), Θ is the space of free parameters for G (e.g., inflation radius, sampling rate, planner optimization coefficients), and A is the planner’s action space (e.g., linear and angular velocity v ω).
+Using G and a particular set of parameters θ, the robot performs navigation by repeatedly estimating its state x and applying action a=G(x;θ)=G_θ(x).
+Traditional learning methods for navigation replace classical navigation planner G with a differentiable neural network, and use gradient descent to find thousands (or millions) of neural network weights. In contrast, appl works within the framework of classical planner G, but treats it as a black box, e.g., it does not need to be differentiable, and appl does not need to understand what each component of θ does.
+
+### 3.2 Meta-Environment
+
+appl works in the context of a *meta-environment* E composed of both the underlying navigation world W (the physical, obstacle-occupied world) and the given classical planner G with adjustable parameters θ∈Θ and state input x∈X. An appl agent interacts with this meta-environment E through a meta-state sₜ ∈S, which includes both the planner’s current state xₜ ∈X and previous parameters θₜ₋₁ ∈Θ, i.e., S=X×Θ. Instead of the raw action a∈A, appl’s meta-action takes the form of θ∈Θ, which is the current parameters to be used by G.
+
+### 3.3 Parameter Policy
+
+We formulate the appl problem as a meta Markov Decision Process (MDP) in this meta-environment, i.e., a tuple (S,Θ,T,γ,R). Note this meta-MDP differs from the conventional MDP defined by traditional learning-based motion planners, whose states are x and actions are a (Fig. [1](#S3.F1 "Figure 1 ‣ 3.3 Parameter Policy ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") left). Based on a meta-state sₜ, an appl agent takes action θₜ so that the state advances to sₜ₊₁ based on the transition function sₜ₊₁ ∼T(·|sₜ,θₜ), and then receives a reward rₜ=R(sₜ,θₜ) (Fig. [1](#S3.F1 "Figure 1 ‣ 3.3 Parameter Policy ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") right). In general, the objective of an appl agent is to learn a *parameter policy* π:S→Θ that can be used to select actions (as parameters θ) that maximize the expected cumulative reward over time,
+
+
+$$
+\max_{\pi}J^{\pi}=\mathbb{E}_{s_{0},\theta_{t}\sim\pi(s_{t}),s_{t+1}\sim\mathcal{T}(s_{t},\theta_{t})}\bigg[ \sum_{t=0}^{\infty}\gamma^{t}r_{t}\bigg] .
+$$
+
+(1)
+
+
+![Figure 1](assets/28_2105.07620/appl.png)
+
+
+Figure 1: Contrast between Conventional Agent vs. appl Agent
+
+Within the meta-environment E, with the selected θ, G_θ(x) produces navigation action a to interact with the physical world W. On top of this general form of parameter policy based on a general reward function, we impose additional structures on the policy and on the reward for each individual appl method. For example, applr adopts this general notion of parameter policy and optimizes a reward function; an apple policy maximizes the expected evaluative feedback from human users as an approximation of the underlying reward; appli and appld simplify the general parameter policy in terms of a pre-trained context predictor to select appropriate parameters from a parameter library.
+
+### 3.4 Parameter Library
+
+A specific type of appl parameter policy π:S→Θ can be instantiated by imposing two intermediate mappings, i.e. a parameterized context predictor B_ϕ:S→C, and a one-to-one mapping M:C→Θ, where C is the space of (finite) *contexts* c (a relatively cohesive region in the physical world W). Therefore, θ=π(s)=M(B_ϕ(s)). Each predefined context is associated with a set of static parameters. These parameter sets comprise a *parameter library* L. appld and appli impose such structure on the general parameter policy, and selecting an appropriate parameter set which minimizes a Behavior Cloning loss approximates maximizing the underlying reward in Eqn. [1](#S3.E1 "In 3.3 Parameter Policy ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning").
+
+The high-level algorithm of appl is shown in Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). The subroutine π=LearnParameterPolicy(I,Θ,G) is instantiated differently in each appl method, as specified in Secs. [4](#S4 "4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")-[7](#S7 "7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning").
+
+
+**Algorithm 1 appl**
+
+1. // Training
+2. **Input:** human interaction I, space of possible parameters Θ, and navigation stack G.
+3. π=LearnParameterPolicy(I,Θ,G).
+4. // Deployment
+5. **Input:** navigation stack G, parameter policy π.
+6. **for** t=1:T **do**
+7. construct meta-state sₜ from xₜ and θₜ₋₁.
+8. θₜ=π(sₜ).
+9. Navigate with G_θₜ(xₜ).
+10. **end** **for**
+
+
+## 4 APPL FROM DEMONSTRATION (APPLD)
+
+In this section, we briefly summarize *Adaptive Planner Parameter Learning from Demonstration* (appld) and re-formalize it based on the appl formulation in Sec. [3](#S3 "3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). appld [[2](#bib.bib2)] utilizes a context predictor and a *parameter library* learned from human demonstration. A teleoperated demonstration with planner state x and demonstrated action a is collected, which is first segmented into different *contexts* using Bayesian change point detection. Within each context, we use behavior cloning to find a set of planner parameters θ to match the planner’s output with the human demonstration (Fig. [2](#S4.F2 "Figure 2 ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")). For full details and experiment results, please refer to our Robotics and Automation Letters (RAL) article [[2](#bib.bib2)].
+
+![Figure 2](assets/28_2105.07620/x1.png)
+
+
+Figure 2: appld: a human demonstration is segmented into different contexts, for each of which, a set of parameters θ∗ₖ is learned via Behavior Cloning. During deployment, proper parameters are selected by an online context predictor.
+
+### 4.1 Learning appld Policy
+
+A human demonstration of successful navigation is recorded as time series data I=D={x^Dᵢ,a^Dᵢ,t^Dᵢ}ᵢ₌₁^N, where N is the length of the series, and x^Dᵢ and a^Dᵢ represent the planner state and demonstrated action at time t^Dᵢ (Line 2 Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")).
+As mentioned in Sec. [3](#S3 "3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning"), we impose additional structures on the appld policy, i.e. π_D:S→Θ is instantiated by a parameterized context predictor B_ϕ:S→C, and a one-to-one mapping M:C→Θ (Line 3 Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). Given M and B_ϕ, our system then performs navigation by selecting actions according to G_θ(x)=G_M(B_ϕ(x))(x) (Lines 8-9 Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")).
+
+#### 4.1.1 Demonstration Segmentation
+
+The key of learning π_D is to construct the space of *contexts* C, each of which corresponds to a cohesive navigation region where a single set of parameters suffices. For each specific context, we apply black-box optimization to learn a parameter set.
+Generally speaking, any changepoint detection method can be used to solve this segmentation problem [[30](#bib.bib30)].
+A changepoint detection algorithm A_segment can automatically detect how many changepoints exist in D and where those changepoints are within the demonstration.
+Denote the number of changepoints found by A_segment as K-1 and the changepoints as τ₁,τ₂,…,τ_K-1 with τ₀=0 and τ_K=N+1, the demonstration D is then segmented into K pieces {Dₖ={x^Dᵢ,a^Dᵢ,t^Dᵢ | τₖ₋₁≤i&lt;τₖ}}ₖ₌₁^K.
+
+#### 4.1.2 Parameter Learning
+
+For each of the segmented contexts, Dₖ={x^Dᵢ,a^Dᵢ,t^Dᵢ | τₖ₋₁≤i&lt;τₖ}, we employ behavioral cloning (BC) [[31](#bib.bib31)] to learn a suitable set of parameters θ∗ₖ.
+More specifically, BC seeks θ∗ₖ which minimizes the difference between the demonstrated actions and the actions that G_θₖ would produce on {x^Dᵢ}:
+
+
+$$
+\theta^{\ast }_{k}=\mathrm{argmin}_{\theta}\sum_{(x,a)\in\mathcal{D}_{k}}||a-G_{\theta}(x))||_{H},
+$$
+
+(2)
+
+
+where ||v||_H=vᵀ Hv is the induced norm by a diagonal matrix H with positive real entries, which is used for weighting each dimension of the action. We solve Eqn. [2](#S4.E2 "In 4.1.2 Parameter Learning ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning") with a black-box optimization method A_black-box. Having found each θ∗ₖ, the *parameter library* L is formed and the mapping M is simply M(k)=θ∗ₖ. This fully parallelizable optimization takes
+approximately eight hours in our experiments on a single Dell XPS laptop
+(Intel Core i9-9980HK) using 16 parallel threads, but this time could be significantly reduced with more computational resources and engineering effort.
+
+#### 4.1.3 Online Context Prediction
+
+The context predictor B_ϕ is learned with a supervised dataset {x^Dᵢ,cᵢ}ᵢ₌₁^N, where cᵢ=k if x^Dᵢ ∈Dₖ. To classify which segment x^Dᵢ comes from, we learn a parameterized function f_ϕ(x) via supervised learning:
+
+
+$$
+\phi^{\ast }=\mathrm{argmax}_{\phi}\sum_{i=1}^{N}\log\frac{\exp\big( f_{\phi}(x^{D}_{i})[c_{i}]\big) }{\sum_{c=1}^{K}\exp{\big( f_{\phi}(x^{D}_{i})[c]\big) }}.
+$$
+
+(3)
+
+
+Our context predictor B_ϕ is then defined as:
+
+
+$$
+B_{\phi}(x_{t})=\mathrm{mode}\Big\lbrace \mathrm{argmax}_{c}f_{\phi}(x_{i})[c],\,\,t-p\lt i\leq t\Big\rbrace .
+$$
+
+(4)
+
+
+In other words, B_ϕ acts as a mode filter on the context predicted by f_ϕ over a sliding window of length p.
+
+The LearningParameterPolicy subroutine in Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") for appld is shown in Alg. [2](#alg2 "Algorithm 2 ‣ 4.1.3 Online Context Prediction ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning"), where the above three stages are applied sequentially to learn a *parameter library* L={θ∗ₖ}ₖ₌₁^K (hence the mapping M) and a *context predictor* B_ϕ, both of which constitute the appld policy π_D. During deployment, Eqn. [4](#S4.E4 "In 4.1.3 Online Context Prediction ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning") is applied online to pick the right set of parameters for G. π_D, as a special case of π, does not consider θₜ₋₁ as part of sₜ (only xₜ, line 7 Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), but consults a history of p steps of xₜ for smoothness.
+
+
+**Algorithm 2 LearnParameterPolicy (appld)**
+
+1. **Input:** I=D={x^Dᵢ,a^Dᵢ,t^Dᵢ}ᵢ₌₁^N, Θ, G.
+2. Call A_segment on D to detect changepoints τ₁,…,τ_K-1 with τ₀=0 and τ_K=N+1.
+3. Segment D into {Dₖ={x^Dᵢ,a^Dᵢ,t^Dᵢ | τₖ₋₁≤i&lt;τₖ}}ₖ₌₁^K.
+4. Train a classifier f_ϕ on {x^Dᵢ,cᵢ}ᵢ₌₁^N, where cᵢ=k if x^Dᵢ ∈Dₖ.
+5. **for** k=1:K **do**
+6. Call A_black-box with objective defined in Eqn. [2](#S4.E2) on Dₖ to find parameters θ∗ₖ for context k.
+7. **end** **for**
+8. Form the map M(k)=θ∗ₖ, ∀ 1≤k≤K and context predictor $B_{\phi}(x)$.
+
+
+### 4.2 Experiments
+
+We implement appld on a physical ClearPath Jackal robot to experimentally validate that using the learned parameter library and context predictor from a teleoperated demonstration can achieve better navigation performance in complex environments compared to that obtained by the underlying navigation system using (a) its default parameters from the robot platform manufacturer, and (b) parameters we found using behavior cloning but without context. The four-wheeled, differential-drive, unmanned ground vehicle with a top speed of 2.0m/s is tasked to move through a custom-built maze as quickly as possible (Fig. [2](#S4.F2 "Figure 2 ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")). A Velodyne LiDAR provides 3D point cloud data, which is transformed into 2D laser scan for 2D navigation.
+The Jackal runs Robot Operating System (ros) onboard, and appld is applied to the local planner, dwa [[7](#bib.bib7)], in the commonly-used move\_base navigation stack. Other parts of the navigation stack, e.g. global planning with Dijkstra’s algorithm, remain intact.
+
+We use champ as A_segment (Line 2 Alg. [2](#alg2 "Algorithm 2 ‣ 4.1.3 Online Context Prediction ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")), a state-of-the-art Bayesian segmentation algorithm [[32](#bib.bib32)]. We find each θₖ∗ using cma-es [[33](#bib.bib33)] as our black-box optimizer (Line 6 Alg. [2](#alg2 "Algorithm 2 ‣ 4.1.3 Online Context Prediction ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")). θ includes dwa’s *max\_vel\_x* (v), *max\_vel\_theta* (w), *vx\_samples* (s), *vtheta\_samples* (t), *occdist\_scale* (o), *pdist\_scale* (p), *gdist\_scale* (g) and costmap’s *inflation\_radius* (i).
+
+In our experiments, appld achieves superior performance in terms of fastest traversal time compared to the default parameters, parameters learned without context, and even the demonstrator. For all the experiments in this paper, we use traversal time as the comparison metric since most suboptimal navigation behavior cause stop-and-go motions, induce recovery behaviors, cause the robot to get stuck, or collide with obstacles (termination) - each of which will result in a higher traversal time. For full details about the experimental setup and results, along with experimental results on a different robot with a different navigation system in a different environment, please refer to our RAL article [[2](#bib.bib2)].
+
+## 5 APPL FROM INTERVENTIONS (APPLI)
+
+appld assumes human demonstration is a good approximation for optimal navigation behavior and default parameters do not work well in most places, which are not always the case.
+In *Adaptive Planner Parameter Learning from Interventions* (appli) [[3](#bib.bib3)], instead of providing a full demonstration of the entire navigation task (such as appld), non-expert users can easily identify failure or suboptimal cases by watching and then provide a few teleoperated *interventions* to correct the failure or suboptimal behaviors (Fig. [3](#S5.F3 "Figure 3 ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning")). appli utilizes this human interaction modality and learns sets of planner parameters specifically for the scenarios where failure and suboptimal behaviors take place, to create a *parameter library* including the default parameters. During deployment, appli applies those learned parameters, only when it is confident that they will benefit the current navigation based on a confidence measure of the context predictor, to the underlying navigation system in those troublesome places, while maintaining good performance in others by switching back to the default parameters. This confidence measure also enables appli to generalize well to unseen environments.
+
+![Figure 3](assets/28_2105.07620/appli.jpg)
+
+
+Figure 3: While classical navigation systems perform well in most places (green), they may fail (red) or suffer from suboptimal behavior (yellow) in others. appli learns from human interventions in these two scenarios (Type A and Type B).
+
+### 5.1 Learning appli Policy
+
+appli assumes a default parameter set θ̅ is tuned by a human designer trying to achieve good performance in most environments. However, being good at everything often means being great at nothing: θ̅ usually exhibits suboptimal performance in some situations and may even fail (is unable to find feasible motions, or crashes into obstacles) in particularly challenging ones.
+
+#### 5.1.1 Interventions as Contexts
+
+To mitigate this problem, a human can supervise the navigation system’s performance at state x by observing its action a and judging whether she should intervene.
+Here, we consider two types of interventions. A Type A intervention is one in which the system performs so poorly that the human must intervene (e.g. imminent collision or a signal for help). A Type B intervention is one in which a human might intervene in order to improve otherwise suboptimal performance (e.g., driving too slowly in an open space).
+For the iᵗʰ intervention, we assume that the human resets the robot to the position where the failure or suboptimal behavior first occurred and then gives a short teleoperated intervention Iᵢ={xₜ,aₜ}ₜ₌₁ᵀᵢ of length Tᵢ, where x_1:Tᵢ is the trajectory starting from the reset state induced by intervention actions a_1:Tᵢ. As this short demonstration naturally shows a cohesive navigation behavior in a specific segment of the environment (open space, narrow corridor, etc), it automatically forms a context cᵢ ∈C. Using human interaction composed of N interventions I=I₁:N instead of the full demonstration sequence D={x^Dᵢ,a^Dᵢ,t^Dᵢ}ᵢ₌₁^N (Sec. [4](#S4 "4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")), appli finds the mapping M:C→Θ that determines the parameter set θᵢ for each intervention context cᵢ, and the parameterized context predictor B_ϕ:X→C that determines to which context (if any) the current state x belongs.
+After collecting a set of N interventions I₁:N, for each Iᵢ, we learn a set of navigation parameters θᵢ that can best imitate the demonstrated correction with the same Behavior Cloning loss (Eqn. [2](#S4.E2 "In 4.1.2 Parameter Learning ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")) with a black-box optimizer, such as cma-es [[33](#bib.bib33)]. After identifying parameters in each context, the mapping M is simply M(i)=θᵢ.
+
+#### 5.1.2 Confidence-Based Context Prediction
+
+In contrast to appld, appli does not learn parameters for places where the original navigation performance is good.
+Therefore, it determines if the current state xₜ falls into any one of the collected intervention contexts cᵢ. If so, appli directs the robot to use the parameter set θᵢ to avoid making the same mistake as before. If not, appli directs the robot to use the default parameters θ̅, as they are optimized for most cases and are expected to generalize better than any parameter set learned for a specific scenario. In our system, the determination above is made using a new context predictor, B_ϕ, with confidence measure. To train this predictor, we build a similar dataset as in appld, {{xₜ,cᵢ}ₜ₌₁ᵀᵢ}ᵢ₌₁^N, and train an intermediate classifier f_ϕ(x) with parameter set ϕ using the Evidential Deep Learning method (EDL) [[34](#bib.bib34)]. A feature of EDL is that it supplies both a predicted label and a confidence measure, uᵢ ∈(0,1], i.e.,
+
+
+$$
+f_{\phi}(x_{i})=(c_{i},u_{i}).
+$$
+
+(5)
+
+
+After training f_ϕ and during deployment, we build a confidence-based classifier g_ϕ as
+
+
+$$
+g_{\phi}(x_{i})=c_{i}\mathbb{1}(u_{i}\geq\epsilon_{u}),
+$$
+
+(6)
+
+
+where εᵤ is a threshold on confidence and 1 is the indicator function. For state xᵢ, g_ϕ determines its context from N+1 contexts (N intervention contexts and one default context). If uᵢ≥εᵤ, it suggests the classifier f_ϕ is confident and g_ϕ predicts cᵢ. Otherwise, when f_ϕ is unsure about its prediction, cᵢ 1{uᵢ≥εᵤ}=0. In this case, g_ϕ believes the current state xᵢ is not similar to any intervention context and instead classifies xᵢ as the default context. For this default context labeled as cᵢ=0, navigation utilizes the default navigation parameters θ̅ (i.e., we set M(0)=θ̅).
+The new confidence-based context predictor B_ϕ is then defined as:
+
+
+$$
+B_{\phi}(x_{t})=\mathrm{mode}\Big\lbrace g_{\phi}(x_{i}),\,\,t-p\lt i\leq t\Big\rbrace .
+$$
+
+(7)
+
+
+Again, B_ϕ acts as a mode filter and chooses the context cₜ that the majority agrees with over the past p time steps.
+
+The LearningParameterPolicy subroutine in Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") for appli is shown in Alg. [3](#alg3 "Algorithm 3 ‣ 5.1.2 Confidence-Based Context Prediction ‣ 5.1 Learning appli Policy ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning"). appli learns a confidence-based classifier (Line 2) and navigation parameters θ₁:N for each context (Lines 3-5). During deployment, we use θₜ=π_I(xₜ)=M(B_ϕ(xₜ)) to select the parameters for the navigation system at time t. Similar to π_D, π_I does not consider θₜ₋₁ as part of sₜ (only xₜ, line 7 Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), but consults a history of p steps of xₜ for smoothness.
+
+
+**Algorithm 3 LearningParameterPolicy (appli)**
+
+1. **Input:** I=I₁:N={{xₜ,aₜ}ₜ₌₁ᵀᵢ}ᵢ₌₁^N, Θ, G.
+2. Train a confidence-based classifier f_ϕ on {{xₜ,cᵢ}ₜ₌₁ᵀᵢ}ᵢ₌₁^N.
+3. **for** i=1,…,N **do**
+4. Find parameter θᵢ for context i using Eqn. [2](#S4.E2) on Iᵢ.
+5. **end** **for**
+6. Form the map M(i)=θᵢ, ∀ 1≤i≤N, and confidence-based context predictor $B_{\phi}(x)$.
+
+
+### 5.2 Experiments
+
+In our experiments, we aim to show that appli can improve navigation performance by learning from only a few interventions and, with the confidence measurement, that the overall system can generalize well to unseen environments.
+We apply appli on the same ClearPath Jackal ground robot with the same setup as in appld (Section [4.2](#S4.SS2 "4.2 Experiments ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning")) in a physical obstacle course. Navigation performance learned through appli is then tested both in the same training environment, and also in another unseen physical test course, which is qualitatively similar to the training environment (i.e., similar contexts were created in a different ordering). Furthermore, to investigate generalizability, we test the learned systems on a benchmark suite of 300 unseen simulated navigation environments [[35](#bib.bib35)].
+
+During data collection, one of the authors (the intervener) follows the robot through the test course and intervenes when necessary, reporting if the intervention is to drive the robot out of a failure case (Type A) or to correct a suboptimal behavior (Type B). The four interventions are shown in Fig. [3](#S5.F3 "Figure 3 ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning"): before the two Type A interventions (shown in red), the default system (dwa with θ̅) fails to plan feasible motions and starts recovery behaviors (rotates in place and moves backward); before the two Type B interventions (shown in yellow), the robot drives unnecessarily slowly in a relatively open space and enters the narrow corridor with unsmooth motions. For every intervention, the intervener stops the robot, drives it back to where they deem the failure or suboptimal behavior to have begun, and then provides recorded teleoperation I that avoids the problematic behavior. It takes less than an hour to learn a set of parameters for each intervention. Training the EDL-based context predictor takes only a few minutes using the same computational infrastructure as specified in Section [4.1.1](#S4.SS1.SSS1 "4.1.1 Demonstration Segmentation ‣ 4.1 Learning appld Policy ‣ 4 APPL FROM DEMONSTRATION (APPLD) ‣ APPL: Adaptive Planner Parameter Learning"). To compare the performance learned from interventions and learned from a full demonstration, we also collect extra demonstrations for those places where the default planner already works well (shown in green in Fig. [3](#S5.F3 "Figure 3 ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning")).
+
+#### 5.2.1 Physical Experiments
+
+After training, we deploy π_I with learned mapping M and context predictor B_ϕ on the move\_base navigation stack G with an empirically chosen threshold value εᵤ=0.8.
+
+We first deploy appli in the same training physical environment (Fig. [3](#S5.F3 "Figure 3 ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning")). We compare the performance of the dwa planner with default parameters, appli learned only with Type A interventions, appli learned with Type A *and* Type B interventions, and appli learned with a *full demonstration* (which is basically appld enhanced by manual context segmentation and the confidence measure).
+The motivation for the variation of appli learned only with Type A interventions is to study the effect of an unfocused or inexperienced human intervener. In this case, the human would still conduct all Type A interventions, as those mistakes are severe and easy to identify—some robots may even actively ask for help (e.g. by starting recovery behaviors). However, the human may fail to conduct Type B interventions as she is not paying attention, or isn’t equipped with the knowledge to identify suboptimal behaviors.
+For each method, we run five trials and report the mean and standard deviation of the traversal time in Tab. [1](#S5.T1 "Table 1 ‣ 5.2.1 Physical Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning") 1st row. If the robot gets stuck, we introduce a penalty value of 200 seconds. We also deploy the same sets of variants in an unseen physical environments (Fig. [4](#S5.F4 "Figure 4 ‣ 5.2.1 Physical Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning") and Tab. [1](#S5.T1 "Table 1 ‣ 5.2.1 Physical Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning") 2nd row).
+
+
+Table 1: appli Traversal Time
+
+|  | Default | Type A | Type A+B | Full Demo |
+| --- | --- | --- | --- | --- |
+| Training Environment | 134.0±60.6s | 77.4±2.8s | 70.6±3.2s | 78.0±2.7s |
+| Unseen Environment | 109.2±50.8s | 71±0.7s | 59±0.7s | 62.0±2.0s |
+
+
+![Figure 4](assets/28_2105.07620/unseen.png)
+
+
+Figure 4: appli Running in an Unseen Physical Environment
+
+For both the training and unseen environments, Type A interventions alone significantly improve upon the default parameters (p=0.016), by correcting all recovery behaviors such as rotating in place or driving backwards, and eliminating all failure cases. Adding Type B interventions further reduces traversal time (p=5× 10⁻⁸), since the robot learns to speed up in relatively open spaces and to execute smooth motion when the tightness of the surrounding obstacles changes. All the interventions are able to improve navigation in both training and unseen environments (pₑₙᵥ.=0.11), suggesting appli’s generalizability. Surprisingly, in both environments, appli learned from only Type A and Type B interventions can even outperform appli learned from an entire demonstration (p=1.5× 10⁻⁴). One possible reason for this better performance from fewer human interactions is the additional human demonstrations may be suboptimal, especially since they are collected in places where the default navigation system was already deemed to have performed well.
+For example, in the full demonstration, we find the human intervener is more conservative than the default navigation system and drives slowly in some places. Hence, learning from these suboptimal behaviors introduces suboptimal parameters and consequently worse performance in contexts similar to that intervention.
+
+#### 5.2.2 Simulated Experiments
+
+To further test appli’s generalizability to unseen environments, we test our method and compare it with two baselines on the Benchmark for Autonomous Robot Navigation (barn) dataset [[35](#bib.bib35)]. The benchmark dataset consists of 300 simulated navigation environments randomly generated using Cellular Automata, ranging from easy ones with a lot of open spaces to challenging ones where the robot needs to get through dense obstacles (see examples in Fig. [5](#S5.F5 "Figure 5 ‣ 5.2.2 Simulated Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning")).
+Using the same training data collected from the physical environment shown in Fig. [3](#S5.F3 "Figure 3 ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning"), we test the following seven variants:
+(1) appli (A+B+c): appli learned from *Type A and B* inventions *with* confidence measure,
+(2) appli (A+B): appli learned from *Type A and B* inventions *without* confidence measure,
+(3) appli (A+c): appli learned from only *Type A* interventions *with* confidence measure,
+(4) appli (A): appli learned from only *Type A* interventions *without* confidence measure,
+(5) appli (A+B+D+c): appli learned from *full demonstration* *with* confidence measure,
+(6) appli (A+B+D): appli learned from *full demonstration* *without* confidence measure,
+(7) the dwa planner with default parameters.
+
+![Figure 5](assets/28_2105.07620/simulated_envs.png)
+
+
+Figure 5: Example Navigation Environments in the barn Dataset
+
+![Figure 6](assets/28_2105.07620/mean.png)
+
+
+Figure 6: Normalized Performance in 300 Simulation Environments from 12 Runs Each. Error bars: standard deviation.
+
+
+Table 2: Percentage of Simulation Environments that Method 1 is Significantly Worse than Method 2 in Terms of Traversal Time &lt;br&gt;(Methods are listed in order of increasing performances. Results mentioned in experiment analysis are bold for better identification)
+
+|  |  | Method 2 (A) | Method 2 dwa | Method 2 (A+c) | Method 2 (A+B+D+c) | Method 2 (A+B+D) | Method 2 (A+B+c) | Method 2 (A+B) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  |  | I | II | III | IV | V | VI | VII |
+| Method 1 | I | 0 | 50 | **53** | 62 | 63 | 68 | 66 |
+|  | II | 10 | 0 | 6 | **33** | 40 | **44** | 47 |
+|  | III | 6 | 4 | 0 | 31 | 37 | 45 | 45 |
+|  | IV | 5 | 7 | 11 | 0 | 25 | **31** | 33 |
+|  | V | 5 | 7 | 7 | 10 | 0 | **21** | 21 |
+|  | VI | 3 | 3 | 4 | 3 | 5 | 0 | 9 |
+|  | VII | 2 | 5 | 5 | 6 | 4 | 6 | 0 |
+
+
+Testing these variations aims at studying the effect of learning from different modes of interventions caused by different degrees of human attention and experience levels, i.e., imperative interventions (A), optional interventions (A + B), and a full demonstration (A + B + D). They also provide an ablation study for the confidence measure in the EDL context classifier f_ϕ: when deployed without the confidence measure, the robot has to choose among the parameters learned from interventions and never uses the default parameters.
+
+For each method in each simulation environment, we measure the traversal time for 12 different runs, resulting in 25200 total navigation trials.
+The average traversal time for each method in all simulation environments is normalized by DWA and is shown in order of increasing performance in Fig. [6](#S5.F6 "Figure 6 ‣ 5.2.2 Simulated Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning").
+We conduct a pair-wise t-test for all methods in order to compute the percentage of environments in which one method (denoted as Method 1) is significantly worse (p&lt;0.05) than another (denoted as Method 2). For better illustration, we also reorder the method by performance and show the pairwise comparisons in Tab. [2](#S5.T2 "Table 2 ‣ 5.2.2 Simulated Experiments ‣ 5.2 Experiments ‣ 5 APPL FROM INTERVENTIONS (APPLI) ‣ APPL: Adaptive Planner Parameter Learning").
+
+appli (A+B+c) and appli (A+B+D+c) outperform dwa: their average traversal time is shorter than that of dwa by 8% and 17% respectively, and they are significantly better in 44% and 33% of environments respectively and significantly worse in only 3% and 7% of environments than dwa.
+However, for appli (A+c), its traversal time is only 1% better than dwa (significantly better 6% of the time), which suggests that even though type B inventions only correct suboptimal performances, they are crucial for performance improvement.
+
+In terms of the effect of confidence,
+appli (A) only selects parameters learned from 2 Type A inventions and never uses the default parameters even when they are more appropriate. Removing confidence greatly harms its performance, making its traversal time even longer than dwa by 31% (significantly worse in 53% of environments).
+However, appli (A+B+c) and appli (A+B+D+c), which use more interventions or even the full demonstration to train the parameter mapping M and context predictor B_ϕ, are more confident about their predictions most of the time. As a result, removing confidence in the context predictor doesn’t result in a significant difference.
+
+Lastly, a counterintuitive, but similar result as in the physical experiments is that
+appli (A+B+c) learned from only Type A and B interventions achieves shorter traversal time than appli (A+B+D+c) and appli (A+B+D) by 9.2% and 6.1% (significantly better in 31% and 21% of the environments), respectively.
+Similar to the discussions about physical experiments, unnecessary human demonstrations are most likely suboptimal. In this sense, appli not only reduces the required human interactions from a full demonstration to only a few interventions, but also reduces the chance of performance degradation caused by suboptimal demonstrations.
+
+## 6 APPL FROM EVALUATIVE FEEDBACK (APPLE)
+
+appld and appli require non-expert users to take full control of the moving robot with a joystick, which some non-expert users may not feel comfortable with, e.g., due to perceived risk of human error and causing collisions. For these users, we introduce *Adaptive Planner Parameter Learning from Evaluative Feedback* (apple) [[4](#bib.bib4)], where they only need to observe the robot navigating and provide real-time positive or negative assessments of the observed navigation behavior through evaluative feedback. This more-accessible modality provides a new interaction channel for a larger community of non-expert users with mobile robots (Fig. [7](#S6.F7 "Figure 7 ‣ 6 APPL FROM EVALUATIVE FEEDBACK (APPLE) ‣ APPL: Adaptive Planner Parameter Learning")). In this section, we briefly summarize apple and reformalize it based on the appl formulation in Sec. [3](#S3 "3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). For full details and experiment results, please refer to our RAL article [[4](#bib.bib4)].
+
+![Figure 7](assets/28_2105.07620/apple.jpg)
+
+
+Figure 7: For non-expert users who are unable or unwilling to take control of the robot, evaluative feedback, e.g. good job (green thumbs up) or bad job (red thumbs down), is a more accessible human interaction modality, but still valuable for improving navigation systems during deployment.
+
+### 6.1 Learning apple Policy
+
+apple learns a parameter policy from human evaluative feedback in order to select the appropriate parameter set θ for the current deployment scenario. The parameter set can be selected from either a discrete parameter set library or from a continuous full parameter space.
+To be specific, a human observes the underlying planner taking action a at state x, and then provides evaluative feedback e.
+The human can provide either discrete (e.g., “good job”/“bad job”) or continuous (e.g., a score ranging in [0,1]) evaluative feedback.
+With the evaluative feedback from the human, apple finds (1) a parameterized predictor F_ϕ:X×Θ→E that predicts human evaluative feedback for each state-parameter pair (x,θ), and (2) a parameterized parameter policy π_ψ:X→Θ that determines the appropriate planner parameter set θ for the current state x.
+
+#### 6.1.1 Discrete Parameter Policy
+
+A discrete parameter policy is designed for the situations where K candidate parameter sets (e.g., the default set or sets tuned for specific environments like narrow corridors, open spaces, etc.) are already available.
+These K candidate parameter sets comprise a parameter library L={θⁱ}ᵢ₌₁^K (superscript i denotes the index in the library). In this case, a discrete apple policy learns to select the most appropriate of these parameters given the state x using the provided evaluative feedback e.
+
+In our discrete apple policy, the feedback predictor F_ϕ is parameterized in a way similar to the value network in DQN [[36](#bib.bib36)]: the input is the state x, while the output is K predicted feedback values {êⁱ}ᵢ₌₁^K. Each êⁱ is a prediction of the evaluative feedback a human user would give if the planner were using the respective parameter set θⁱ ∈L at state x. During training, a feedback dataset for supervised learning, F={xⱼ,θⱼ,eⱼ}ⱼ₌₁^N (θⱼ ∈L, subscript j denotes the time step), is built using the evaluative feedback collected so far.
+We use supervised learning which minimizes the difference between predicted feedback and the label to learn F_ϕ:
+
+
+$$
+\phi^{\ast }=\mathrm{argmin}_{\phi}\mathop{\mathbb{E}}_{(x_{j},\theta_{j},e_{j})\sim\mathcal{F}}\ell(F_{\phi}(x_{j},\theta_{j}),e_{j})
+$$
+
+(8)
+
+
+where ℓ(·,·) is the binary cross entropy loss if the feedback eⱼ is discrete (e.g., eⱼ=1 for “good job”, and eⱼ=0 for “bad job”), or mean squared error given continuous feedback.
+
+With F_ϕ∗, the discrete parameter policy π(·|x) simply chooses the parameter set that maximizes the expected human feedback:
+
+
+$$
+\pi(\cdot|x)=\mathrm{argmax}_{\theta\in\mathcal{L}}F_{\phi^{\ast }}(x,\theta).
+$$
+
+(9)
+
+
+Note ψ is omitted since only ϕ∗ is needed for π_ψ to select the appropriate θ.
+
+#### 6.1.2 Continuous Parameter Policy
+
+apple can also learn to select appropriate parameters from continuous parameter spaces (e.g., deciding the max speed from [0.1,2] m/s).
+For continuous apple policy, the parameter policy π_ψ and the feedback predictor F_ϕ are parameterized in the actor-critic style [[37](#bib.bib37)].
+Similar to the discrete apple policy, we also train F_ϕ by minimizing the difference between predicted and collected feedback using the collected dataset F={xⱼ,θⱼ,eⱼ}ⱼ₌₁^N (Eqn. [8](#S6.E8 "In 6.1.1 Discrete Parameter Policy ‣ 6.1 Learning apple Policy ‣ 6 APPL FROM EVALUATIVE FEEDBACK (APPLE) ‣ APPL: Adaptive Planner Parameter Learning")). The parameter policy π_ψ is trained to not only choose the action that maximizes expected feedback, but also to maximize the entropy of policy H(π_ψ(·|x)) at state x. We use the same entropy regularization as Soft Actor Critic (SAC) [[37](#bib.bib37)], so that π_ψ favors more stochastic policies for better exploration during training:
+
+
+$$
+\psi^{\ast }=\mathrm{argmin}_{\psi}\mathop{\mathbb{E}}_{\substack{x_{j}\in\mathcal{F}\quad \tilde{\theta}_{j}\sim\pi_{\psi}(\cdot|x_{j})}}\left[-F_{\phi}(x_{j},\tilde{\theta}_{j})+\alpha\log\pi_{\psi}(\tilde{\theta}_{j}|x_{j})\right],
+$$
+
+(10)
+
+
+where α is the temperature controlling the importance of the entropy bonus and is automatically tuned as in SAC [[37](#bib.bib37)].
+
+The LearningParameterPolicy subroutine in Alg. [1](#alg1 "Algorithm 1 ‣ 3.4 Parameter Library ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") for apple to learn π_E is simply learning F_ϕ∗ with Eqn. [8](#S6.E8 "In 6.1.1 Discrete Parameter Policy ‣ 6.1 Learning apple Policy ‣ 6 APPL FROM EVALUATIVE FEEDBACK (APPLE) ‣ APPL: Adaptive Planner Parameter Learning") and learning π_ψ∗ with SAC [[37](#bib.bib37)] for the discrete and continuous parameter policy, respectively.
+
+### 6.2 EXPERIMENTS
+
+In our experiments, we find that apple can improve navigation performance by learning from evaluative feedback, in contrast to a teleoperated demonstration or a few corrective interventions, both of which require the non-expert user to take control of the moving robot. We also show apple’s generalizability to unseen environments. To be specific, we implement apple on the same ClearPath Jackal ground robot in barn [[35](#bib.bib35)], and in two physical obstacle courses. We show that apple can achieve significant improvement compared to the default parameters, and even slightly better performance (not statistically significant) than appli learned from a similar obstacle course (Tab. [3](#S6.T3 "Table 3 ‣ 6.2 EXPERIMENTS ‣ 6 APPL FROM EVALUATIVE FEEDBACK (APPLE) ‣ APPL: Adaptive Planner Parameter Learning")).
+For full details about the experimental setup and results, please refer to our RAL article [[4](#bib.bib4)].
+
+
+Table 3: Traversal Time in Training and Unseen Environment
+
+|  | Default | appli | apple (disc.) |
+| --- | --- | --- | --- |
+| **Training** | 143.1±20.0s | 79.8±8.1s | 75.2±4.1s |
+| **Unseen** | 150.5±24.0s | 86.4±1.1s | 83.9±4.6s |
+
+
+## 7 APPL FROM REINFORCEMENT (APPLR)
+
+*Adaptive Planner Parameter Learning from Reinforcement* (applr) [[5](#bib.bib5)] adopts the general notion of *parameter policy* (Sec. [3](#S3 "3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning") Fig. [1](#S3.F1 "Figure 1 ‣ 3.3 Parameter Policy ‣ 3 ADAPTIVE PLANNER PARAMETER LEARNING ‣ APPL: Adaptive Planner Parameter Learning")).
+One disadvantage of learning planner parameters from different human interaction modalities is that the learner’s performance is limited by the human’s (most likely suboptimal) teleoperated demonstration, corrective interventions, and evaluative feedback.
+With reinforcement learning in a wide variety of simulation environments, applr does *not* need access to any human interaction, and learns to make planner parameter decisions in such a way that allows the system to take suboptimal actions at one state in order to perform even better in the future.
+
+### 7.1 Learning applr Policy
+
+applr uses an existing RL algorithm and a reward function to learn a parameter policy π_R.
+
+#### 7.1.1 Reward Function
+
+In general, we encourage three types of behaviors: (1) behaviors that lead to the global goal faster; (2) behaviors that make more local progress; and (3) behaviors that avoid collisions and danger. Correspondingly, the designed reward function can be summarized as
+
+
+$$
+R_{t}(s_{t},a_{t},s_{t+1})=c_{f}R_{f}+c_{p}R_{p}+c_{c}R_{c}.
+$$
+
+(11)
+
+
+Here, c_f,cₚ,c_c are coefficients for the three types of reward functions R_f,Rₚ,R_c.
+Specifically, R_f(sₜ,aₜ)=1(sₜ is terminal)-1 applies a -1 penalty to every step before reaching the global goal.
+To encourage the local progress of the robot, we add a dense shaping reward Rₚ. Assume β=(βₓ,β_y)∈ℝ² is the global goal and at time t, the absolute coordinates of the robot are pₜ=(pˣₜ,p^yₜ), we define
+
+
+$$
+R_{p}=\frac{(p_{t+1}-p_{t})\cdot(\beta-p_{t})}{|\beta-p_{t}|},
+$$
+
+(12)
+
+
+In other words, Rₚ denotes the robot’s local progress (pₜ₊₁-pₜ) projected on the direction toward the global goal (β-pₜ).
+Finally, a penalty for the robot colliding with or coming too close to obstacles is defined as R_c=-1/d(pₜ₊₁), where d(pₜ₊₁) is a distance function measuring how close the robot is to obstacles based on sensor observations (e.g., using LiDAR).
+
+#### 7.1.2 Reinforcement Learning Algorithm
+
+For continuous actions and high sample efficiency, we use the Twin Delayed Deep Deterministic policy gradient algorithm (TD3) [[38](#bib.bib38)], an actor-critic algorithm that keeps an estimate for both the policy and two state-action value functions.
+
+### 7.2 Experiments
+
+Again, we use the same ClearPath Jackal and the same setup to validate that applr can enable adaptive autonomous navigation *without* access to expert tuning or human demonstrations and is generalizable to many deployment environments, both in simulation and in the real-world.
+The results of applr are compared with those obtained by the underlying navigation system using its default parameters from the robot platform manufacturer. For the physical experiments, we also compare to parameters learned from appld.
+
+#### 7.2.1 Training
+
+xₜ is composed of 720-dimensional laser scan (capped to 2m) and a relative goal angle, computed from a local goal taken from the global path 1m away from the robot. The meta-state sₜ is composed of xₜ and θₜ₋₁. applr learns a parameter policy π_R to select the same dwa parameters θₜ as other appl methods.
+π_R is trained in simulation using 250 randomly selected training environments from the barn dataset [[35](#bib.bib35)]. In each of the environments, the robot aims to navigate from a fixed start to a fixed goal location in a safe and fast manner.
+For the reward function, while R_f penalizes each time step before reaching the global goal, we simplified Rₚ by replacing it with its projection along the y-axis (longitudinal direction) of all barn environments, because the traversal paths from start to goal in all barn environments are along the positive direction of the y-axis. The distance function in d(pₜ₊₁) in R_c is the minimal value among the 720 laser beams. π_R produces a new set of planner parameters every two seconds.
+
+This simulated navigation task is implemented in a Singularity container, which enables easy parallelization on a computer cluster.
+TD3 [[38](#bib.bib38)] is implemented to learn the parameter policy π_R in simulation. The policy network and the two target Q-networks are represented as multilayer perceptrons with three 512-unit hidden layers. The policy is learned under the distributed architecture Gorila [[39](#bib.bib39)]. The acting processes are distributed over 500 CPUs with each CPU running one individual navigation task. On average, two actors work on a given navigation task. A single central learner periodically collects samples from the actors’ local buffers and supplies the updated policy to each actor. Gaussian exploration noise with 0.5 standard deviation is applied to the actions at the beginning of the training. Afterward the standard deviation linearly decays at a rate of 0.125 per million steps and stays at 0.02 after 4 million steps. The entire training process takes about 6 hours and requires 5 million transition samples in total.
+
+#### 7.2.2 Simulated Experiments
+
+After training, we deploy the learned parameter policy π_R on both the 250 training and 50 test environments. We also use traversal time to evaluate the performance of the policy. A maximum traversal time of 50s is used, and the failing trials are set to be 50s plus a 20s penalty. We average over the traversal time of 40 trials for dwa and applr in each environment. We also perform t-tests for each pair of applr and dwa performance to check statistical significance. The results over the 250 training environments and 50 test environments are shown in Fig. [8](#S7.F8 "Figure 8 ‣ 7.2.2 Simulated Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning"). For the majority of the environments (green bars), applr shows statistically significantly better navigation performance.
+Tab. [4](#S7.T4 "Table 4 ‣ 7.2.2 Simulated Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning") shows the average traversal time of applr and dwa, and relative improvement (averaged over three training runs). applr yields an improvement of 23.2% in the training environments, and 14.8% in the test environments.
+In addition, Tab. [5](#S7.T5 "Table 5 ‣ 7.2.2 Simulated Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning") compares the number of environments that show significant improvement and deterioration. In both training and test set, applr achieves statistically significantly better navigation performance in over 40% of environments than dwa does, while dwa is only better in 4.8% and 8% of environments in the training and test set, respectively.
+
+![Figure 8](assets/28_2105.07620/barplot.png)
+
+
+Figure 8: Traversal time difference between applr and dwa for the training environments (top) and the test environments (bottom). The bars represent the environments ordered by traversal time difference. The colored bars indicate the environments that show statistically significant difference.
+
+
+Table 4: Average Traversal Time of applr and dwa
+
+|  | applr | dwa | Improvement | P-Value |
+| --- | --- | --- | --- | --- |
+| Training | 20.8± 1.8 | 27.1± 1.3 | 6.3 (23.2%) | 8.2× 10⁻³ |
+| Test | 22.4± 1.0 | 26.3± 2.1 | 3.9 (14.8%) | 5.3× 10⁻² |
+
+
+Table 5: Number and Percentage of All Environments in which One Method is Better Compared to the Other
+
+|  | applr better | dwa better |
+| --- | --- | --- |
+| Training | 106 (42.4%) | 12 (4.8%) |
+| Test | 20 (40%) | 4 (8%) |
+
+
+#### 7.2.3 Physical Experiments
+
+To validate the sim-to-real transfer of applr, we also test the learned parameter policy π_R on a physical Jackal robot.
+The learned policy is deployed in a real-world obstacle course (Fig. [9](#S7.F9 "Figure 9 ‣ 7.2.3 Physical Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning")). This physical environment is different from any of the navigation environments in barn. Therefore, both generalizability and sim-to-real transfer of applr can be tested with this unseen real-world environment. Note that the use of LiDAR input also reduces the difference between simulation and the real-world.
+
+![Figure 9](assets/28_2105.07620/physical.jpg)
+
+
+Figure 9: applr Physical Experiments
+
+Given this target environment, we further collect a teleoperated demonstration provided by one of the authors and learn a parameter tuning policy based on the notion of navigational context (appld). The author aims at driving the robot to traverse the entire obstacle course in a safe and fast manner. appld identifies three contexts using the human demonstration and learns three sets of navigation parameters.
+
+We compare the performance of applr with that of appld and the dwa planner using a set of hand-tuned default parameters. For each trial, the robot navigates from the fixed start point to a fixed goal point. Each trial is repeated five times and we report the mean and standard deviation in Table [6](#S7.T6 "Table 6 ‣ 7.2.3 Physical Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning").
+We also conduct t-tests for applr vs. dwa and applr vs. appld and find the p-values to be 2.5× 10⁻⁴ and 1.4× 10⁻² respectively, showing applr’s statistically significant improvement.
+In all dwa trials, the robot gets stuck in many places, especially where the surrounding obstacles are very tight. It has to engage in many recovery behaviors, i.e. rotating in place or driving backwards, to “get unstuck”. Furthermore, in relatively open space, the robot drives unnecessarily slowly. All these behaviors contribute to the large traversal time and high variance (plus an additional failure trial).
+Unlike many simulation environments in barn [[35](#bib.bib35)], where obstacles are generated by cellular automata and therefore very cluttered, the relatively open space in the physical environment (Fig. [9](#S7.F9 "Figure 9 ‣ 7.2.3 Physical Experiments ‣ 7.2 Experiments ‣ 7 APPL FROM REINFORCEMENT (APPLR) ‣ APPL: Adaptive Planner Parameter Learning")) allows faster speed and gives applr a greater advantage.
+Surprisingly, applr even achieves better navigation performance than appld, which has access to a human demonstration in the same environment. One of the reasons we observe this result in the physical experiments is that the human demonstrator is relatively conservative in some places; the parameters learned by appld are upper-bounded by this suboptimal human performance.
+Another reason is that applr is given the flexibility to continually change parameters, and RL is able to utilize the sequential aspect of the parameter selection problem, in contrast to appld’s three sets of static parameters.
+
+
+Table 6: Traversal Time in Physical Experiments &lt;br&gt;(* denotes one additional failure trial)
+
+| dwa | appld | applr |
+| --- | --- | --- |
+| 72.8±10.1s* | 43.2±4.1s | **34.4±4.8s** |
+
+
+## 8 CYCLE-OF-LEARNING
+
+The four individual appl methods are combined to form a cycle-of-learning scheme [[23](#bib.bib23)], in which a mobile robot can interact with different users in different deployment environments and continually improve its navigation in a cyclic fashion. We present our cycle-of-learning algorithm in Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). We provide detailed explanation of Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning") using one full cycle (Fig. [10](#S8.F10 "Figure 10 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")) as an example, which starts from applr, goes through appld, appli, and apple, and comes back to applr. To distinguish the start and end of the cycle, we name them applr1 and applr2.
+
+![Figure 10](assets/28_2105.07620/cycle.jpg)
+
+
+Figure 10: One Learning Cycle. White Arrows: Learning in the Real-World. Black Arrow: Learning in Simulation.
+
+We assume a mobile robot is given an underlying navigation system G (e.g., dwa planner [[7](#bib.bib7)]) and a space of possible parameters Θ (e.g., dwa parameters). We also assume there is a set of simulation environments, where the robot can learn through trial and error, e.g., the barn dataset [[35](#bib.bib35)] (line 1 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). Before any real-world deployment, we first train the applr1 policy π_R in the barn dataset E (line 3 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). Then the cycle-of-learning starts (lines 5-28 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). With only one parameter policy π_R in the policy set Π (line 7 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), the first deployment environment in our example cycle is a relatively open space, where default dwa slowly drives at the default 0.5m/s max velocity and applr1 is able to accelerate to 2.0m/s (line 9 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). Therefore user 0 is satisfied with the navigation performance and does not choose to interact with the robot (skipping lines 10-15 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). Moving on to the second environment (line 9 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), applr1 produces unsmooth motion at the narrow gap (line 10 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). User 1 provides a full demonstration for Environment 2 (line 11 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), from which appld learns two contexts and corresponding parameters (line 12 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). The navigation therefore improves (line 13 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). When deployed in the third environment (line 9 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), appld gets stuck multiple times in the narrow corridor (line 10 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), where User 2 intervenes (line 11 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")) and uses appli to learn an extra context (line 12 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). In Environment 4 (line 9 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), appli suffers from suboptimal behaviors in the obstacle field (line 10 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). User 3 provides evaluative feedback (line 11 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")) and uses apple to improve the context predictor of appli (line 12 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). The performance of different appl variants in the four environments is shown in Tab. [7](#S8.T7 "Table 7 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning") (averaged over 5 trials). The method which directly utilizes human interaction in the particular environment achieves the best results in the corresponding environment (bold).
+
+
+Table 7: Cycle-of-Learning Performance in Env. 1-4
+
+| **Env.** | **DWA** | **APPLR1** | **APPLD** | **APPLI** | **APPLE** | **APPLR2** |
+| --- | --- | --- | --- | --- | --- | --- |
+| **1** | 9.8 ±0.5s | **4.4** ±**0.3s** |  |  |  |  |
+| **2** | 30.2 ±1.4s | 18.6 ±3.6s | **12.5** ±**0.4s** |  |  |  |
+| **3** | 56.9 ±2.5s | 57.5 ±5.8s | 38.1 ±2.3s | **37.0** ±**2.0s** |  |  |
+| **4** | 109.2 ±6.5s | 103.4 ±12.8s | 90.6 ±6.0s | 88.8 ±2.9s | **76.4** ±**3.5s** | 81.6 ±5.6s |
+
+
+We further perform t-tests for the best two methods in each of the four environments and report the corresponding p-values in Table [8](#S8.T8 "Table 8 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). In Environments 1, 2, and 4, applr1, appld, and apple are statistically significantly better than the default dwa, applr1, and appli, respectively. In Environment 3, appli does not achieve statistically significant improvement over appld, possibly because the extremely difficult extra narrow corridor in Environment 3 also causes trouble for the parameters learned by appli.
+
+
+Table 8: P-Values of the Best Two Methods for Env. 1-4
+
+|  | **Env. 1** **R1 vs. DWA** | **Env. 2** **D vs. R1** | **Env. 3** **I vs. D** | **Env. 4** **E vs. I** |
+| --- | --- | --- | --- | --- |
+| p-value | 4.5× 10⁻⁸ | 5.5× 10⁻³ | 0.45 | 2.9× 10⁻⁴ |
+
+
+After deploying in Environment 4 with apple, we finish all physical deployment in this cycle (line 16 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")) and then train applr2 on the barn dataset (lines 18-27 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")). For each policy learned from different human interactions in the current policy set Π (line 19 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), we identify the barn environments where the appl variants perform better than applr1 (line 21 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning")), and use the learned appld, appli, or apple policies for exploration (line 22 Alg. [4](#alg4 "Algorithm 4 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning"))¹ with a probability which decreases from 1 to 0 in those environments. applr2 achieves significantly better performance in these environments due to the better exploration policy learned within the cycle from different human interaction modalities. We further test applr2’s performance against applr1’s in all barn environments and do not observe significant deterioration in other environments. In fact, applr2’s average traversal time in barn improves from applr1’s 24.7s to 24.0s. We also deploy applr2 in Environment 4 in Fig. [10](#S8.F10 "Figure 10 ‣ 8 CYCLE-OF-LEARNING ‣ APPL: Adaptive Planner Parameter Learning"). Although the training experience in barn slightly increases traversal time compared to apple, applr2 significantly outperforms applr1 by incorporating all human interactions, including the learned context predictor and parameters, into a stand-alone parameter policy. We hypothesize that applr2’s performance degradation compared to apple in Environment 4 arises because while apple’s feedback specifically targets improving performance in Environment 4, applr2 has to consider performance in the simulated barn environments as well, which may compromise the performance in Environment 4.
+
+Other techniques for combining policies may be possible (e.g., [[40](#bib.bib40)]).
+
+
+**Algorithm 4 Cycle-of-Learning**
+
+1. **Input:** navigation stack G, space of possible parameters Θ, and simulation environments E.
+2. // Initialization
+3. Train applr policy π_R in E to select θ∈Θ for G.
+4. // Cycle-of-Learning
+5. **while** True **do**
+6. // Physical Deployment
+7. Initialize policy set Π={π_R}.
+8. **for** each deployment **do**
+9. Deploy a policy π∈Π (e.g., the latest one).
+10. **if** unsatisfactory navigation performance **then**
+11. User provides interaction I (Demonstration, Interventions, or Evaluative Feedback).
+12. π=LearnParameterPolicy(I,Θ,G) (appld, appli, or apple, based on the chosen modality).
+13. Deploy with π.
+14. Π=Π∪π.
+15. **end** **if**
+16. **end** **for**
+17. // Simulated Training
+18. Initialize training dataset D=∅.
+19. **for** each π∈Π∖π_R **do**
+20. **for** each eᵢ ∈E **do**
+21. **if** π performs better than π_R in eᵢ **then**
+22. Explore with π in eᵢ to gather training data d.
+23. D=D∪ d.
+24. **end** **if**
+25. **end** **for**
+26. **end** **for**
+27. Update π_R with D for next cycle of deployments.
+28. **end** **while**
+
+
+## 9 DISCUSSION
+
+The appl paradigm integrated with the Cycle-of-Learning scheme opens up at least three dimensions for autonomous mobile robots deployed in the real-world co-existing with non-expert human users. First, building upon classical navigation planners, the appl agent interfaces with these systems through their hyper-parameters. Therefore, benefits of these classical systems can be inherited when being deployed in the real world, e.g., safety can still be provided by the provable guarantees of the classical systems and the behavior of the appl agent is still explainable through the designed role of each learned hyper-parameter. While enjoying these benefits, appl simultaneously empowers mobile robots with adaptivity to a variety of scenarios in the wild, which is usually an advantage of purely learning-based methods.
+
+Second, appl allows mobile robots to learn from a variety of non-expert human users through multi-model interactions, ranging from teleoperated demonstration, corrective interventions, and evaluative feedback. Relaxing the assumption of access to expert roboticists when facing new deployment scenarios or suboptimal navigation behavior in existing environments, many non-expert human users, or even bystanders, can also contribute to the improvement of autonomous navigation performance in the real world.
+
+Third, the Cycle-of-Learning scheme further removes the traditionally myopic focus on in-situ adjustment or improvement in one single deployment scenario with a particular human interaction, and aims toward a human-robot ecosystem where with non-expert humans’ help robots are able to continually improve during real-world deployment throughout their lifetime. Robots are then expected to require less and less frequent interactions with human users but achieve better and better performance in their future deployments.
+
+Such a learning paradigm that leverages the agent’s own exploration experiences and interactions with other agents, human or artificial, has been considered by the learning community for many years. Lin [[41](#bib.bib41)] proposed to combine reinforcement learning with teaching frameworks to speed up reinforcement learning in solving complicated learning tasks three decades ago. At that time, the complicated learning task only involved navigating in a discrete 2D maze environment, similar to an Atari game. A decade later, Smart and Kaelbling [[42](#bib.bib42)] proposed a similar paradigm and moved closer toward real-world robotics applications. Similar to appl’s underlying classical planner, their method utilized a supplied control policy (either actual control code, or a human directly controlling the robot with a joystick) to kick start the first learning phase, where the learning agent only passively watches the supplied policy generating states, actions, and rewards and learns a value function. In the second phase, the learning agent takes control of the robot using the learned value function from the first phase. Such a paradigm assumes that after the first phase, the learning agent is fully capable of reliably executing any task in the workspace, which, however, is not always true. During real-world robot deployment which is the focus of appl, encountering unseen scenarios is inevitable, and the learning agent may find it difficult to generalize well to such scenarios. On the other hand, a classical scripted system or a human may be able to address these scenarios in a more trustworthy way.
+
+The appl paradigm with the Cycle-of-Learning scheme is very reminiscent of the approach proposed by Smart and Kaelbling [[42](#bib.bib42)], i.e., leveraging classical non-learning-based methods and/or humans to improve learning, but with a focus on addressing the generalizability issue in real-world unseen scenarios mentioned above. We posit that a robot interacting with the real-world with an end-to-end learning system will inevitably encounter situations which it cannot handle, therefore appl relies on classical systems throughout the entire robot deployment period to assure safety and explainability, in contrast to only during the initial phase. The learning only happens at the hyper-parameter level to fine-tine the underlying classical planner to address different deployment scenarios.
+
+Furthermore, while Lin’s work [[41](#bib.bib41)] proposed to use teaching to accelerate reinforcement learning of complex tasks, the learning overhead of training has been largely alleviated by the development of faster computation hardware, e.g., GPUs, and better function approximators, e.g., deep neural networks, in the last three decades. Leveraging the reduced learning cost, appl can train a parameter policy in a variety of simulation environments, i.e., the barn dataset, with a highly parallelizable, containerized, distributed training system [[43](#bib.bib43)], in order to cover as many real-world environments as possible in simulation. During real-world deployment, when out-of-distribution scenarios are inevitably encountered, non-expert users can help the robots to adapt to these unseen scenarios using selected interaction modalities. Although it is beyond the scope of this paper, another computational factor is onboard computation [[44](#bib.bib44), [45](#bib.bib45)] for the multi-model learning during deployment. Due to limited onboard resources, such learning may not take place on the robot, and may need to be uploaded to offboard computation resources to assure the parameter policy can be updated quickly and transferred back to the robot during a particular deployment. How to allocate both onboard and offboard computation and how to balance the trade-off between high computation power and communication latency remains an interesting future research direction.
+
+## 10 CONCLUSIONS
+
+We present appl, a learning paradigm that leverages different human interaction modalities, including demonstration, interventions, evaluative feedback, and unsupervised reinforcement learning, to dynamically fine-tune classical navigation planner parameters to achieve better navigation performance. In addition to the individual appl methods and experiments, we also introduce a cycle-of-learning scheme, in which different human interaction modalities can be utilized to continually improve future navigation performance in a cyclic fashion.
+One interesting direction for future work is to investigate other methods to incorporate human interaction to RL training in simulation, e.g., using inverse reinforcement learning to infer an underlying reward function, or creating high fidelity simulations similar to real-world deployment environments.
+
+## ACKNOWLEDGMENTS
+
+This work has taken place in the Learning Agents Research Group (LARG) at UT Austin. LARG research is supported in part by NSF (CPS-1739964, IIS-1724157, NRI-1925082), ONR (N00014-18-2243), FLI (RFP2-000), ARO (W911NF19-2-0333), DARPA, Lockheed Martin, GM, and Bosch. Peter Stone serves as the Executive Director of Sony AI America and receives financial compensation for this work. The terms of this arrangement have been reviewed and approved by the University of Texas at Austin in accordance with its policy on objectivity in research.
+
+## References
+
+- [1]
+
+  I. Farkhatdinov, J.-H. Ryu, J. Poduraev, A user study of command strategies for
+  mobile robot teleoperation, Intelligent Service Robotics 2 (2) (2009)
+  95–104.
+- [2]
+
+  X. Xiao, B. Liu, G. Warnell, J. Fink, P. Stone, APPLD: Adaptive planner
+  parameter learning from demonstration, IEEE Robotics and Automation Letters
+  5 (3) (2020) 4541–4547.
+- [3]
+
+  Z. Wang, X. Xiao, B. Liu, G. Warnell, P. Stone, APPLI: Adaptive planner
+  parameter learning from interventions, in: 2021 IEEE International Conference
+  on Robotics and Automation (ICRA), IEEE, 2021, pp. 6079–6085.
+- [4]
+
+  Z. Wang, X. Xiao, G. Warnell, P. Stone, APPLE: Adaptive planner parameter
+  learning from evaluative feedback, IEEE Robotics and Automation Letters.
+- [5]
+
+  Z. Xu, G. Dhamankar, A. Nair, X. Xiao, G. Warnell, B. Liu, Z. Wang, P. Stone,
+  APPLR: Adaptive planner parameter learning from reinforcement, in: 2021
+  IEEE International Conference on Robotics and Automation (ICRA), IEEE, 2021,
+  pp. 6086–6092.
+- [6]
+
+  S. Quinlan, O. Khatib, Elastic bands: Connecting path planning and control, in:
+  [1993] Proceedings IEEE International Conference on Robotics and Automation,
+  IEEE, 1993, pp. 802–807.
+- [7]
+
+  D. Fox, W. Burgard, S. Thrun, The dynamic window approach to collision
+  avoidance, IEEE Robotics &amp; Automation Magazine 4 (1) (1997) 23–33.
+- [8]
+
+  K. Zheng, Ros navigation tuning guide, arXiv preprint arXiv:1706.09068.
+- [9]
+
+  X. Xiao, J. Dufek, T. Woodbury, R. Murphy, Uav assisted usv visual navigation
+  for marine mass casualty incident response, in: 2017 IEEE/RSJ International
+  Conference on Intelligent Robots and Systems (IROS), IEEE, 2017, pp.
+  6105–6110.
+- [10]
+
+  B. Liu, X. Xiao, P. Stone, A lifelong learning approach to mobile robot
+  navigation, IEEE Robotics and Automation Letters 6 (2) (2021) 1090–1096.
+- [11]
+
+  X. Xiao, B. Liu, G. Warnell, P. Stone, Motion control for mobile robot
+  navigation using machine learning: a survey, Autonomous Robots.
+- [12]
+
+  J. Liang, U. Patel, A. J. Sathyamoorthy, D. Manocha, Crowdsteer: Realtime
+  smooth and collision-free robot navigation in dense crowd scenarios trained
+  using high-fidelity simulation, arXiv preprint arXiv:2004.03089.
+- [13]
+
+  X. Xiao, J. Biswas, P. Stone, Learning inverse kinodynamics for accurate
+  high-speed off-road navigation on unstructured terrain, IEEE Robotics and
+  Automation Letters.
+- [14]
+
+  S. Thrun, An approach to learning mobile robot navigation, Robotics and
+  Autonomous systems 15 (4) (1995) 301–319.
+- [15]
+
+  M. Pfeiffer, M. Schaeuble, J. Nieto, R. Siegwart, C. Cadena, From perception to
+  decision: A data-driven approach to end-to-end motion planning for autonomous
+  ground robots, in: 2017 ieee international conference on robotics and
+  automation (icra), IEEE, 2017, pp. 1527–1533.
+- [16]
+
+  X. Xiao, B. Liu, P. Stone, Agile robot navigation through hallucinated learning
+  and sober deployment, in: 2021 IEEE International Conference on Robotics and
+  Automation (ICRA), IEEE, 2021, pp. 7316–7322.
+- [17]
+
+  X. Xiao, B. Liu, G. Warnell, P. Stone, Toward agile maneuvers in highly
+  constrained spaces: Learning from hallucination, IEEE Robotics and Automation
+  Letters 6 (2) (2021) 1503–1510.
+- [18]
+
+  Z. Wang, X. Xiao, A. J. Nettekoven, K. Umasankar, A. Singh, S. Bommakanti,
+  U. Topcu, P. Stone, From agile ground to aerial navigation: Learning from
+  learned hallucination, in: 2021 IEEE/RSJ International Conference on
+  Intelligent Robots and Systems (IROS), IEEE, 2021, pp. 148–153.
+- [19]
+
+  B. D. Argall, S. Chernova, M. Veloso, B. Browning, A survey of robot learning
+  from demonstration, Robotics and autonomous systems 57 (5) (2009) 469–483.
+- [20]
+
+  S. Siva, M. Wigness, J. Rogers, H. Zhang, Robot adaptation to unstructured
+  terrains by joint representation and apprenticeship learning, in: Robotics:
+  Science and Systems (RSS), 2019.
+- [21]
+
+  V. G. Goecks, G. M. Gremillion, V. J. Lawhern, J. Valasek, N. R. Waytowich,
+  Efficiently combining human demonstrations and interventions for safe
+  training of autonomous systems in real-time, in: Proceedings of the AAAI
+  Conference on Artificial Intelligence, Vol. 33, 2019, pp. 2462–2470.
+- [22]
+
+  W. B. Knox, P. Stone, C. Breazeal, Training a robot via human feedback: A case
+  study, in: International Conference on Social Robotics, Springer, 2013, pp.
+  460–470.
+- [23]
+
+  N. R. Waytowich, V. G. Goecks, V. J. Lawhern, Cycle-of-learning for autonomous
+  systems from human interaction, in: AI-HRI Symposium, AAAI Fall Symposium
+  Series, 2018.
+- [24]
+
+  R. S. Sutton, A. G. Barto, Reinforcement learning: An introduction, MIT press,
+  2018.
+- [25]
+
+  H.-T. L. Chiang, A. Faust, M. Fiser, A. Francis, Learning navigation behaviors
+  end-to-end with autorl, IEEE Robotics and Automation Letters 4 (2) (2019)
+  2007–2014.
+- [26]
+
+  Z. Xu, X. Xiao, G. Warnell, A. Nair, P. Stone, Machine learning methods for
+  local motion planning: A study of end-to-end vs. parameter learning, in: 2021
+  IEEE International Symposium on Safety, Security, and Rescue Robotics (SSRR),
+  IEEE, 2021, pp. 217–222.
+- [27]
+
+  W. B. Knox, A. Allievi, H. Banzhaf, F. Schmitt, P. Stone, Reward (mis) design
+  for autonomous driving, arXiv preprint arXiv:2104.13906.
+- [28]
+
+  G. Kahn, P. Abbeel, S. Levine, Badgr: An autonomous self-supervised
+  learning-based navigation system, IEEE Robotics and Automation Letters 6 (2) (2021) 1312–1319.
+- [29]
+
+  H. Karnan, G. Warnell, X. Xiao, P. Stone, Voila: Visual-observation-only
+  imitation learning for autonomous navigation, arXiv preprint
+  arXiv:2105.09371.
+- [30]
+
+  S. Aminikhanghahi, D. J. Cook, A survey of methods for time series change point
+  detection, Knowledge and information systems 51 (2) (2017) 339–367.
+- [31]
+
+  D. A. Pomerleau, Alvinn: An autonomous land vehicle in a neural network, in:
+  Advances in neural information processing systems, 1989, pp. 305–313.
+- [32]
+
+  S. Niekum, S. Osentoski, C. G. Atkeson, A. G. Barto, Online bayesian
+  changepoint detection for articulated motion models, in: 2015 IEEE
+  International Conference on Robotics and Automation (ICRA), IEEE, 2015, pp.
+  1468–1475.
+- [33]
+
+  N. Hansen, S. D. Müller, P. Koumoutsakos, Reducing the time complexity of
+  the derandomized evolution strategy with covariance matrix adaptation (cma-es), Evolutionary computation 11 (1) (2003) 1–18.
+- [34]
+
+  M. Sensoy, L. Kaplan, M. Kandemir, Evidential deep learning to quantify
+  classification uncertainty, in: Advances in Neural Information Processing
+  Systems, 2018, pp. 3179–3189.
+- [35]
+
+  D. Perille, A. Truong, X. Xiao, P. Stone, Benchmarking metric ground
+  navigation, in: 2020 IEEE International Symposium on Safety, Security, and
+  Rescue Robotics (SSRR), IEEE, 2020, pp. 116–121.
+- [36]
+
+  V. Mnih, K. Kavukcuoglu, D. Silver, A. Graves, I. Antonoglou, D. Wierstra,
+  M. Riedmiller, Playing atari with deep reinforcement learning, arXiv preprint
+  arXiv:1312.5602.
+- [37]
+
+  T. Haarnoja, A. Zhou, K. Hartikainen, G. Tucker, S. Ha, J. Tan, V. Kumar,
+  H. Zhu, A. Gupta, P. Abbeel, et al., Soft actor-critic algorithms and
+  applications, arXiv preprint arXiv:1812.05905.
+- [38]
+
+  S. Fujimoto, H. van Hoof, D. Meger, Addressing function approximation error in
+  actor-critic methods (2018).
+  [arXiv:1802.09477](http://arxiv.org/abs/1802.09477).
+- [39]
+
+  A. Nair, P. Srinivasan, S. Blackwell, C. Alcicek, R. Fearon, A. D. Maria,
+  V. Panneershelvam, M. Suleyman, C. Beattie, S. Petersen, S. Legg, V. Mnih,
+  K. Kavukcuoglu, D. Silver, Massively parallel methods for deep reinforcement
+  learning (2015).
+  [arXiv:1507.04296](http://arxiv.org/abs/1507.04296).
+- [40]
+
+  V. G. Goecks, G. M. Gremillion, V. J. Lawhern, J. Valasek, N. R. Waytowich,
+  Integrating behavior cloning and reinforcement learning for improved
+  performance in dense and sparse reward environments, in: International
+  Conference on Autonomous Agents and Multi Agent Systems, 2020.
+- [41]
+
+  L.-J. Lin, Self-improving reactive agents based on reinforcement learning,
+  planning and teaching, Machine learning 8 (3) (1992) 293–321.
+- [42]
+
+  W. D. Smart, L. P. Kaelbling, Effective reinforcement learning for mobile
+  robots, in: Proceedings 2002 IEEE International Conference on Robotics and
+  Automation (Cat. No. 02CH37292), Vol. 4, IEEE, 2002, pp. 3404–3410.
+- [43]
+
+  A. Nair, Z. Xu, G. Dhamankar, X. Xiao, Using parallelized containers for
+  reinforcement learning on large computer clusters.
+- [44]
+
+  R. Dromnelle, E. Renaudo, G. Pourcel, R. Chatila, B. Girard, M. Khamassi, How
+  to reduce computation time while sparing performance during robot navigation?
+  a neuro-inspired architecture for autonomous shifting between model-based and
+  model-free learning, in: Conference on Biomimetic and Biohybrid Systems,
+  Springer, 2020, pp. 68–79.
+- [45]
+
+  R. Dromnelle, B. Girard, E. Renaudo, R. Chatila, M. Khamassi, Coping with the
+  variability in humans reward during simulated human-robot interactions
+  through the coordination of multiple learning strategies, in: 2020 29th IEEE
+  International Conference on Robot and Human Interactive Communication (RO-MAN), IEEE, 2020, pp. 612–617.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

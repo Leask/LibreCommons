@@ -329,6 +329,8 @@ def test_arxiv_a2a_agent_card(api_server):
     card = _get_agent_card(api_server)
     assert "arxiv" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
+    assert card.get("defaultInputModes") == ["text/plain"]
+    assert card.get("defaultOutputModes") == ["text/plain"]
 
 
 def test_api_preview_document(api_server):
@@ -366,6 +368,8 @@ def test_pubmed_a2a_agent_card(api_server):
     assert "pubmed" in (card.get("description") or "").lower(
     ) or "pubmed" in card["name"].lower()
     assert card.get("capabilities", {}).get("streaming") is True
+    assert card.get("defaultInputModes") == ["text/plain"]
+    assert card.get("defaultOutputModes") == ["text/plain"]
 
 
 # --- MCP Basic Tests ---

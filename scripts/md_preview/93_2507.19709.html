@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>93_2507.19709</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping
+
+Hao Gao1,2,
+Hanlun Lei1,2
+
+1 School of Astronomy and Space Science, Nanjing University, Nanjing 210023, China
+
+2 Key Laboratory of Modern Astronomy and Astrophysics in Ministry of Education, Nanjing University, Nanjing 210023, China
+E-mail: [leihl@nju.edu.cn](mailto:leihl@nju.edu.cn) (Accepted XXX. Received YYY; in original form ZZZ)
+
+###### Abstract
+
+Mildly hierarchical three-body systems are widespread in the Universe, exemplified by planets in stellar binaries and stars in black-hole binaries. In such systems, Brown Hamiltonian corrections play a crucial role in governing the long-term dynamical evolution. In this work, we extend Brown corrections to include octupole-order coupling terms, thereby formulating a more accurate dynamical model for predicting long-term dynamical behaviors. The utilization of the gauge freedom in canonical transformation shows that the quadrupole-octupole coupling term vanishes and the octupole-octupole coupling term is axisymmetric. Under triple systems with different levels of hierarchies, we systematically investigate the impact of Brown corrections on orbital flipping induced by the eccentric von Zeipel–Lidov–Kozai (ZLK) mechanism. Our analysis reveals that, as the hierarchy of triple systems becomes lower, the asymmetry in the flipping regions becomes more significant. The asymmetric structures are examined in detail using Poincaré sections and perturbative techniques, showing that Brown corrections are the key factor responsible for breaking the symmetry of flipping regions. Finally, we extend the classical pendulum approximation to our refined model and demonstrate that its analytical predictions agree remarkably well with those derived from perturbative methods, particularly in the high-eccentricity regime.
+
+###### keywords:
+
+celestial mechanics –- planets and satellites: dynamical evolution and stability – planetary systems
+††
+
+## 1 Introduction
+
+Due to long-term perturbations from a distant tertiary companion, the inclination and orbital eccentricity of the inner binary undergo coupled oscillations. When the mutual inclination lies between approximately ${}39.2^{\circ}$ and ${}140.8^{\circ}$, these perturbations can trigger large-amplitude variations in both inclination and eccentricity. Such a phenomenon is known as the von Zeipel–Lidov–Kozai (ZLK) effect (Ito &amp;
+Ohtsuka, [2019](https://arxiv.org/html/2507.19709v1#bib.bib19)). This dynamical mechanism was originally discovered by von Zeipel ([1910](https://arxiv.org/html/2507.19709v1#bib.bib52)) and later independently rediscovered by Kozai ([1962](https://arxiv.org/html/2507.19709v1#bib.bib24)) and Lidov ([1962](https://arxiv.org/html/2507.19709v1#bib.bib33)). Please refer to Naoz ([2016](https://arxiv.org/html/2507.19709v1#bib.bib38)) and Shevchenko ([2016](https://arxiv.org/html/2507.19709v1#bib.bib43)) for review of the ZLK effect and its applications in a wide range of astrophysical systems.
+
+Classical studies of ZLK oscillations assume that the orbit of the third body is nearly circular (Kozai, [1962](https://arxiv.org/html/2507.19709v1#bib.bib24)). Under the test-particle approximation, the secular evolution of the outer orbit is neglected, and the gravitational potential from the tertiary companion is typically truncated at the quadrupole order with respect to the semimajor axis ratio between the inner and outer binaries. This axisymmetric, quadrupole-level Hamiltonian is independent of the longitude of the ascending node, resulting in the conservation of the z-component of the orbital angular momentum. As a consequence, the orbit of the inner binary remains confined to either prograde or retrograde configurations, thereby prohibiting orbital flips. Even when the third body is in an elliptical orbit, this conclusion remains unchanged. Despite this simplification, the quadrupole approximation has been widely employed to explain dynamical phenomena across a broad range of astrophysical systems–including artificial satellites, Kuiper Belt objects, exoplanetary systems, stellar triples, and systems involving supermassive black holes (Naoz, [2016](https://arxiv.org/html/2507.19709v1#bib.bib38); Shevchenko, [2016](https://arxiv.org/html/2507.19709v1#bib.bib43)).
+
+When the assumption of a circular orbit for the perturbing body is relaxed, the long-term evolution of the system exhibits qualitatively different behavior. In this case, the third-body disturbing function needs to be expanded up to the octupole order in the semimajor axis ratio, resulting in a Hamiltonian that explicitly depends on the longitude of the ascending node. As a consequence, the vertical component of angular momentum, H, is no longer conserved, and the classical ZLK oscillations become modulated over longer timescales (Katz
+et al., [2011](https://arxiv.org/html/2507.19709v1#bib.bib20)). Over these extended timescales, the inner binary’s orbit can undergo periodic flips between prograde and retrograde configurations. At the moment of orbital flipping, the eccentricity of the inner binary can be driven to near-unity values. This behavior was termed the ‘eccentric Kozai mechanism’ by Lithwick &amp;
+Naoz ([2011](https://arxiv.org/html/2507.19709v1#bib.bib34)), and now it is widely referred to as the eccentric von Zeipel–Lidov–Kozai (ZLK) effect (Ito &amp;
+Ohtsuka, [2019](https://arxiv.org/html/2507.19709v1#bib.bib19)). Within the framework of the eccentric ZLK mechanism, triple systems can exhibit chaotic dynamics, particularly in high-inclination regimes (Li
+et al., [2014b](https://arxiv.org/html/2507.19709v1#bib.bib32)). Sidorenko ([2018](https://arxiv.org/html/2507.19709v1#bib.bib44)) interpreted this effect as a resonance phenomenon, and from this resonant perspective, Lei &amp;
+Gong ([2022](https://arxiv.org/html/2507.19709v1#bib.bib27)) constructed a global map of octupole-order resonances in the eccentricity–inclination space. Moreover, Lei ([2022](https://arxiv.org/html/2507.19709v1#bib.bib26)) performed a systematical investigation of orbital flips through various approaches, including Poincaré sections, periodic orbits and their invariant manifolds, and perturbative techniques. Their results showed that flipping orbits driven by the eccentric ZLK effect correspond to quasi-periodic trajectories that librate around polar periodic orbits. More recently, Huang &amp;
+Lei ([2024](https://arxiv.org/html/2507.19709v1#bib.bib18)) reported bifurcations of periodic orbits associated with ZLK oscillations. These bifurcations arise from ZLK secondary resonances, which have been systematically studied via perturbation methods (Zhao
+et al., [2024](https://arxiv.org/html/2507.19709v1#bib.bib51)), showing that the ZLK secondary resonances can enhance the excitation of eccentricity.
+
+In the study of long-term evolution under hierarchical systems, averaging techniques are commonly employed–namely, single averaging (SA), which involves averaging over the inner orbital period, and double averaging (DA), which averages over both the inner and outer orbital periods. In strongly hierarchical configurations, the timescale of ZLK oscillations is typically much longer than the orbital periods of both the inner and outer orbits, allowing the secular approximation to remain valid for analyzing long-term dynamics. However, as the hierarchical structure becomes less pronounced, the ZLK timescale shortens, leading to a breakdown in the separation of timescales between orbital motion and secular evolution. In such mildly hierarchical systems, second-order perturbations due to the evection terms in the single-averaged disturbing function become important in shaping long-term dynamical behavior. This issue is well known in the context of the lunar problem (Ćuk &amp;
+Burns, [2004](https://arxiv.org/html/2507.19709v1#bib.bib8); Tremaine, [2023](https://arxiv.org/html/2507.19709v1#bib.bib47)). As discussed in Tremaine ([2023](https://arxiv.org/html/2507.19709v1#bib.bib47)), this phenomenon was systematically studied by Brown ([1936a](https://arxiv.org/html/2507.19709v1#bib.bib4), [b](https://arxiv.org/html/2507.19709v1#bib.bib5), [c](https://arxiv.org/html/2507.19709v1#bib.bib6)), who introduced a nonlinear correction term, known as the quadrupole–quadrupole coupling term, to the long-term Hamiltonian. In recognition of his foundational work, this extended Hamiltonian is now referred to as Brown’s Hamiltonian (Tremaine, [2023](https://arxiv.org/html/2507.19709v1#bib.bib47)).
+
+In the literature, multiple formulations of Brown’s Hamiltonian have been developed (Soderhjelm, [1975](https://arxiv.org/html/2507.19709v1#bib.bib45); Krymolowski &amp;
+Mazeh, [1999](https://arxiv.org/html/2507.19709v1#bib.bib25); Ćuk &amp;
+Burns, [2004](https://arxiv.org/html/2507.19709v1#bib.bib8); Breiter &amp;
+Vokrouhlickỳ, [2015](https://arxiv.org/html/2507.19709v1#bib.bib2); Luo
+et al., [2016](https://arxiv.org/html/2507.19709v1#bib.bib35); Will, [2021](https://arxiv.org/html/2507.19709v1#bib.bib49); Lei
+et al., [2018](https://arxiv.org/html/2507.19709v1#bib.bib30)). It is demonstrated by Tremaine ([2023](https://arxiv.org/html/2507.19709v1#bib.bib47)) that these different formulations are related by a gauge freedom inherent in canonical transformations. Recently, Conway &amp;
+Will ([2024](https://arxiv.org/html/2507.19709v1#bib.bib7)) extended the Brown’s model developed in Will ([2021](https://arxiv.org/html/2507.19709v1#bib.bib49)) to second order in the fundamental quadrupolar perturbation parameter, and to dotriacontapole order in the
+semimajor axis ratio between the inner and outer orbits using a two-timescale method. Regarding low-hierarchy triple systems, Lei &amp;
+Grishin ([2025](https://arxiv.org/html/2507.19709v1#bib.bib28)) developed a high-precision dynamical model, incorporating the nonlinear effects arising from both the inner and outer binaries. This model is referred to as the extended Brown Hamiltonian model, where the Hamiltonian is expressed in an elegant and closed form with respect to the eccentricities of both the inner and outer orbits.
+
+Within the Brown Hamiltonian framework, dynamical features including the maximum eccentricity, critical inclination, and fixed points have been analytically explored by Grishin
+et al. ([2018](https://arxiv.org/html/2507.19709v1#bib.bib12)) and Grishin ([2024a](https://arxiv.org/html/2507.19709v1#bib.bib10)). In the high-eccentricity regime, Brown’s Hamiltonian induces azimuthal precession of the eccentricity vector, and the resulting ZLK dynamics can be effectively approximated using a simple pendulum model (Klein &amp;
+Katz, [2024b](https://arxiv.org/html/2507.19709v1#bib.bib22)). Moreover, modified ZLK oscillations under Brown’s Hamiltonian have found important applications in various astrophysical contexts. These include the long-term evolution of irregular satellites in the Solar System (Grishin, [2024b](https://arxiv.org/html/2507.19709v1#bib.bib11)), the formation of binary black hole mergers (Su, [2025](https://arxiv.org/html/2507.19709v1#bib.bib46)), and the progenitor scenarios for Type Ia supernovae (Rajamuthukumar et al., [2023](https://arxiv.org/html/2507.19709v1#bib.bib42)).
+
+For mildly hierarchical three-body systems, when the semimajor axis ratio is not particularly small, it becomes necessary to extend Brown’s Hamiltonian to include higher-order coupling terms (Lei
+et al., [2018](https://arxiv.org/html/2507.19709v1#bib.bib30)). Different levels of correction can significantly affect the eccentric ZLK effects. To this end, we formulate a high-order Hamiltonian model up to the fifth order in the semimajor axis ratio, incorporating Brown corrections up to the octupole-order coupling level. This high-precision dynamical model provides a robust framework for investigating the long-term evolution of the inner binary. Within this framework, we examine how Brown corrections influence orbital flips driven by eccentric ZLK effects under different levels of hierarchies. Specifically, we explore the flipping regions using Poincaré sections and perturbative methods. Our results indicate that Brown corrections are responsible for breaking the symmetry of the flipping regions.
+
+It should be mentioned that the term ‘hierarchical ordering’ in this work specifically denotes the disparity between the ZLK oscillation timescale and the Keplerian orbital timescale, where their ratio depends on both the semi-major axis ratio and mass ratio. Consequently, modifying either the masses while holding the semi-major axis constant or altering the semi-major axis with fixed masses changes the hierarchical level. This study employs the former scenario to probe the influence of the third body’s mass.
+
+This remaining part of this work is organized as follows. In Section [2](https://arxiv.org/html/2507.19709v1#S2 "2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), the disturbing function of hierarchical triple systems is briefly introduced. In Section [3](https://arxiv.org/html/2507.19709v1#S3 "3 High-order dynamical model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), the long-term Hamiltonian up to the fifth order in semimajor axis ratio is formulated with consideration of Brown corrections up to the octupole-octupole coupling term. Orbit flipping caused by the eccentric ZLK effects is discussed in Section [4](https://arxiv.org/html/2507.19709v1#S4 "4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") under triple systems with different levels of hierarchies. In Section [5](https://arxiv.org/html/2507.19709v1#S5 "5 Pendulum approximation in the high-eccentricity regime ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), pendulum approximation is applied to our formulated Hamiltonian model. At last, conclusions are summarized in Section [6](https://arxiv.org/html/2507.19709v1#S6 "6 Conclusions ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping").
+
+## 2 Disturbing function
+
+In this work, we consider a restricted hierarchical three-body system, which includes an inner binary consisting of a central body with mass m₀ and a test particle with mass m₁, together with a distant perturbing body with mass m₂. In the test-particle limit, the influence of m₁ on the motion of m₂ relative to m₀ is negligible. As a result, the perturbing body m₂ moves around the central body m₀ on a fixed Keplerian orbit.
+
+For convenience of description, we define an m₀-centered non-rotating coordinate system where the orbital plane of m₂ is the fundamental x–y plane with the x-axis aligned with the perturber’s eccentricity vector, and the z-axis is parallel to the vector of orbital angular momentum. In this coordinate system, the classical orbital elements are used to describe the motion of m₁ and m₂, including the semi-major axis a, eccentricity e, orbital inclination i, longitude of the ascending node Ω, argument of pericenter ω, and mean anomaly M. Without otherwise specified, the variables with subscript 1 are used for the inner test particle m₁ and the ones with subscript 2 are for the perturbing body m₂. In order to formulate the Hamiltonian model, it is necessary to introduce the following set of Delaunay variables (Morbidelli, [2002](https://arxiv.org/html/2507.19709v1#bib.bib36)):
+
+
+$$
+\begin{aligned}
+l={M_{1}},\quad g={\omega_{1}},\quad h={\Omega_{1}},\\
+L=\sqrt{\mu{a_{1}}},\quad G=L\sqrt{{1-e_{1}^{2}}},\quad H=G\cos{i_{1}},
+\end{aligned}
+$$
+
+
+where μ=Gm₀ is the gravitational parameter of the central object. Due to the hierarchical configuration, it holds the relation a₂≫a₁, showing that the semimajor axis ratio α=a₁/a₂ is a small parameter. As a result, the disturbing function can be expanded in a power series of α by taking advantage of Legendre polynomial as follows (Harrington, [1969](https://arxiv.org/html/2507.19709v1#bib.bib13)):
+
+
+$$
+\mathcal{R}=\frac{\mathcal{G}{m_{2}}}{a_{2}}\sum\limits_{n=2}^{\infty}{{{\left({\frac{{{a_{1}}}}{{{a_{2}}}}}\right)}^{n}}{{\left({\frac{{{r_{1}}}}{{{a_{1}}}}}\right)}^{n}}}{\left({\frac{{{a_{2}}}}{{{r_{2}}}}}\right)^{n+1}}{P_{n}}\left({\cos\psi}\right),
+$$
+
+(2)
+
+
+where G is the universal gravitational constant, r₁ and r₂ are the distances of m₁ and m₂ relative to the central object m₀, ψ is the relative angle and its cosine function can be expressed as (Lei
+et al., [2018](https://arxiv.org/html/2507.19709v1#bib.bib30))
+
+
+$$
+\begin{aligned}
+\cos{\psi} &amp; =\frac{1}{{1-{e_{1}}\cos{E_{1}}}}\left[{{A_{1}}\cos{E_{1}}\cos{f_{2}}+{A_{2}}\cos{E_{1}}\sin{f_{2}}}\right.\\
++\left.{{B_{1}}\sin{E_{1}}\cos{f_{2}}+{B_{2}}\sin{E_{1}}\sin{f_{2}}+{C_{1}}\cos{f_{2}}+{C_{2}}\sin{f_{2}}}\right]
+\end{aligned}
+$$
+
+
+with E₁ and f₂ as the eccentric anomaly of the test particle and the true anomaly of the perturbing body, respectively. Please refer to Lei
+et al. ([2018](https://arxiv.org/html/2507.19709v1#bib.bib30)) for the detailed expressions of Aᵢ, Bᵢ and Cᵢ with i=1,2,3.
+
+![Figure 1](assets/93_2507.19709/x1.png)
+
+![Figure 1](assets/93_2507.19709/x2.png)
+
+![Figure 1](assets/93_2507.19709/x3.png)
+
+![Figure 1](assets/93_2507.19709/x4.png)
+
+![Figure 1](assets/93_2507.19709/x5.png)
+
+![Figure 1](assets/93_2507.19709/x6.png)
+
+![Figure 1](assets/93_2507.19709/x7.png)
+
+![Figure 1](assets/93_2507.19709/x8.png)
+
+![Figure 1](assets/93_2507.19709/x9.png)
+
+Figure 1: The temporal evolution of the test particle’s inclination i₁ (left-column panels), eccentricity e₁ (middle-column panels) and z-component of the orbital angular momentum H (right-column panels). The mass of the central body is taken as m₀=1.0 m_⊙. The initial orbital elements of the perturber are a₂=10AU and e₂=0.2 (the remaining elements are assumed at zero). The mass m₂ is marked in the left-column panels in unit of solar mass. The initial orbital elements of the test particle are taken as $a_{1}=1.0\text{AU},e_{1}=0.2,i_{1}=110^{\circ},\Omega_{1}=180^{\circ},\omega_{1}=0^{\circ}$, same as the ones adopted in Luo
+et al. ([2016](https://arxiv.org/html/2507.19709v1#bib.bib35)). Green curves represent the results under the classical double-averaged models up to the fifth order in α without Brown correction (denoted by ‘DA’), red curves correspond to the results under the long-term dynamical model up to the fifth order in α with inclusion of Brown corrections (denoted by ‘CDA’), and black curves denote the N-body simulation results.
+
+![Figure 2](assets/93_2507.19709/x10.png)
+
+
+Figure 2: Comparison of models truncated at different orders. The mass of third body is taken as m₂=1.0 m_⊙, while other parameters are selected identical to those adopted in Figure [1](https://arxiv.org/html/2507.19709v1#S2.F1 "Figure 1 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). The solid red curve represents truncation to dotriacontapole and octupole-octupole coupling terms, the light blue curve corresponds to truncation to octupole and quadrupole-quadrupole coupling terms, and the yellow curve shows truncation to dotriacontapole and quadrupole-quadrupole coupling terms. Dashed curves in red, purple, and light blue depict models truncated exclusively to the dotriacontapole, hexadecapole, and octupole orders respectively, without correction terms.
+
+
+![Figure 3](assets/93_2507.19709/x11.png)
+
+![Figure 3](assets/93_2507.19709/x12.png)
+
+![Figure 3](assets/93_2507.19709/x13.png)
+
+![Figure 3](assets/93_2507.19709/x14.png)
+
+![Figure 3](assets/93_2507.19709/x15.png)
+
+![Figure 3](assets/93_2507.19709/x16.png)
+
+![Figure 3](assets/93_2507.19709/x17.png)
+
+![Figure 3](assets/93_2507.19709/x18.png)
+
+![Figure 3](assets/93_2507.19709/x19.png)
+
+Figure 3: Orbital flipping regions distributed in the (e₀,i₀) and (i₀,Ω₀) spaces. From the left to right, it corresponds to the results of N-body simulation, DA, and CDA, respectively. The model parameters are set as follows: $m_{0}=m_{2}=1.0\,m_{\odot},a_{2}=10\,\text{AU},e_{2}=0.2,i_{2}=\Omega_{2}=\omega_{2}=0^{\circ},a_{1}=1.0\,\text{AU}$. The middle-row panels with e₀=0.2 stand for the case of orbit flipping in the low-eccentricity regime and the bottom-row panels with e₀=0.8 represent the case of orbit flipping in the high-eccentricity regime.
+
+## 3 High-order dynamical model
+
+In this section, we aim to develop a high-order dynamical model up to dotriacontapole order in semimajor axis ratio with inclusion of Brown Hamiltonian corrections up to octupole-order coupling terms. This model can be considered as a realization of explicit form about the dynamical model developed in Lei
+et al. ([2018](https://arxiv.org/html/2507.19709v1#bib.bib30)).
+
+### 3.1 Dynamical model with Brown corrections
+
+To investigate the long-term dynamics of test particles, it is required to perform averaging over the periods of the inner and outer orbits. The first average is realized by
+
+
+$$
+\langle{\mathcal{R}}\rangle=\frac{1}{{2\pi}}\int_{0}^{2\pi}{\mathcal{R}\left({1-{e_{1}}\cos{E_{1}}}\right)\mathrm{d}{E_{1}}},
+$$
+
+(4)
+
+
+and the second average is performed through
+
+
+$$
+\left\langle{\left\langle{\mathcal{R}}\right\rangle}\right\rangle=\frac{1}{{2\pi}}\int_{0}^{2\pi}{{\left\langle{\mathcal{R}}\right\rangle}\frac{{{{\left({1-{{e_{2}}^{2}}}\right)}^{3/2}}}}{{{{\left({1+{e_{2}}\cos{f_{2}}}\right)}^{2}}}}\mathrm{d}{f_{2}}}.
+$$
+
+(5)
+
+
+The disturbing function after twice averaging without considering nonlinear effects associated with the inner and outer binaries determines the classical double-averaged model. Such a model works well in triple systems of high hierarchies. However, when the mass of the perturbing body becomes comparable to that of the central object, the hierarchy of system becomes mild. In this case, the averaging over the outer orbit removes significant perturbations experienced by the test particle, leading to significant discrepancy between the results of calssical double-averaged model and N-body simulations (Luo
+et al., [2016](https://arxiv.org/html/2507.19709v1#bib.bib35); Lei
+et al., [2018](https://arxiv.org/html/2507.19709v1#bib.bib30)). To address this problem, it is necessary to introduce an additional correction term (Soderhjelm, [1975](https://arxiv.org/html/2507.19709v1#bib.bib45); Krymolowski &amp;
+Mazeh, [1999](https://arxiv.org/html/2507.19709v1#bib.bib25); Luo
+et al., [2016](https://arxiv.org/html/2507.19709v1#bib.bib35); Breiter &amp;
+Vokrouhlickỳ, [2015](https://arxiv.org/html/2507.19709v1#bib.bib2); Ćuk &amp;
+Burns, [2004](https://arxiv.org/html/2507.19709v1#bib.bib8)), which is called Brown Hamiltonian (Tremaine, [2023](https://arxiv.org/html/2507.19709v1#bib.bib47)).
+
+Brown Hamiltonian comes from the nonlinear effects of evection terms appearing in the single-averaged disturbing function (Tremaine, [2023](https://arxiv.org/html/2507.19709v1#bib.bib47)). To derive Brown Hamiltonian up to octupole-octupole coupling terms, we perform a Taylor expansion of the single-averaged disturbing function around the averaged orbit as follows:
+
+
+$$
+\mathcal{R}=\left\langle{\mathcal{R}}\right\rangle+\frac{{\partial\left\langle{\mathcal{R}}\right\rangle}}{{\partial{e_{1}}}}\delta{e_{1}}+\frac{{\partial\left\langle{\mathcal{R}}\right\rangle}}{{\partial{i_{1}}}}\delta{i_{1}}+\cdots
+$$
+
+(6)
+
+
+where the second and third terms on the right-hand side are the nonlinear coupling effects caused by the periodic oscillations of eccentricity and inclination. According to mean element theory (Kozai, [1959](https://arxiv.org/html/2507.19709v1#bib.bib23)), the periodic oscillations including δe₁ and δi₁ can be obtained by
+
+
+$$
+\begin{aligned}
+\delta{e_{1}} &amp; =\int{\left({\frac{{\mathrm{d}{e_{1}}}}{{\mathrm{d}{f_{2}}}}-{{\left\langle{\frac{{\mathrm{d}{e_{1}}}}{{\mathrm{d}{f_{2}}}}}\right\rangle}_{{f_{2}}}}}\right)\mathrm{d}{f_{2}}},\\
+\delta{i_{1}} &amp; =\int{\left({\frac{{\mathrm{d}{i_{1}}}}{{\mathrm{d}{f_{2}}}}-{{\left\langle{\frac{{\mathrm{d}{i_{1}}}}{{\mathrm{d}{f_{2}}}}}\right\rangle}_{{f_{2}}}}}\right)\mathrm{d}{f_{2}}},
+\end{aligned}
+$$
+
+
+where the subscript f₂ means that the average is performed over one period of the true anomaly. Based on Lagrange planetary equations (Brouwer &amp;
+Clemence, [1961](https://arxiv.org/html/2507.19709v1#bib.bib3); Murray &amp;
+Dermott, [1999](https://arxiv.org/html/2507.19709v1#bib.bib37)), we can obtain
+
+
+$$
+\begin{aligned}
+\frac{{\mathrm{d}{e_{1}}}}{{\mathrm{d}{f_{2}}}} &amp; =-\frac{m_{2}}{m_{0}}\frac{\eta_{1}a_{1}t_{\text{ZLK}}}{{{n_{2}a_{2}^{3}}{e_{1}}{{\left({1+{e_{2}}\cos{f_{2}}}\right)}^{2}}}}\frac{{\partial\left\langle{\mathcal{R}}\right\rangle}}{{\partial{\omega_{1}}}},\\
+\frac{{\mathrm{d}{i_{1}}}}{{\mathrm{d}{f_{2}}}} &amp; =\frac{m_{2}}{m_{0}}\frac{{t_{\text{ZLK}}a_{1}}}{{{n_{2}}\eta_{1}a_{2}^{3}{{\left({1+{e_{2}}\cos{f_{2}}}\right)}^{2}}}}\left[{\cot{i_{1}}\frac{{\partial\left\langle{\mathcal{R}}\right\rangle}}{{\partial{\omega_{1}}}}-\csc{i_{1}}\frac{{\partial\left\langle{\mathcal{R}}\right\rangle}}{{\partial{\Omega_{1}}}}}\right],
+\end{aligned}
+$$
+
+
+where η₁=√(1-e₁²), n₁ and n₂ are the mean motion of the test particle and the perturber, respectively, and t_ZLK is the time-scale of ZLK oscillations given by
+
+
+$$
+t_{\text{ZLK}}\sim\frac{1}{n_{1}}\left(\frac{m_{0}}{m_{2}}\right)\left(\frac{a_{2}}{a_{1}}\right)^{3}\left(1-e_{2}^{2}\right)^{3/2}
+$$
+
+(9)
+
+
+By substituting the quadrupole- and octupole-order disturbing function into equation ([6](https://arxiv.org/html/2507.19709v1#S3.E6 "In 3.1 Dynamical model with Brown corrections ‣ 3 High-order dynamical model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")), we obtain three correction terms, called Brown Hamiltonian corrections: the quadrupole-quadrupole coupling correction, the quadrupole-octupole coupling correction, and the octupole-octupole coupling correction. Those high-order coupling corrections can be obtained in a similar manner. It should be mentioned that there is a gauge freedom in canonical transformations (Tremaine, [2023](https://arxiv.org/html/2507.19709v1#bib.bib47)), reflecting the dependence of the coupling correction on the choice of fictitious time. In particular, choice (3) in Tremaine ([2023](https://arxiv.org/html/2507.19709v1#bib.bib47)) leads to the simplest form of nonlinear coupling corrections. After considering the gauge freedom, we find that the quadrupole-octupole coupling correction term vanishes and the expressions of the quadrupole-quadrupole and octupole-octupole coupling terms can be largely simplified.
+
+In summary, the long-term Hamiltonian up to fifth order in semimajor axis ratio α with consideration of Brown Hamiltonian corrections up to the octupole-octupole coupling order can be written as
+
+
+$$
+{\left\langle{\left\langle{\mathcal{R}}\right\rangle}\right\rangle}=\mathcal{C}_{0}\mathcal{F},
+$$
+
+(10)
+
+
+where C₀ is a constant coefficient, given by
+
+
+$$
+\mathcal{C}_{0}=\frac{3}{8}\frac{\mathcal{G}m_{2}}{a_{2}}{\left({\frac{{{a_{1}}}}{{{a_{2}}}}}\right)^{2}}\frac{1}{{{{\left({1-e_{2}^{2}}\right)}^{3/2}}}},
+$$
+
+(11)
+
+
+which can be used to normalize the Hamiltonian, and the normalized Hamiltonian F
+is composed of six parts:
+
+
+$$
+\begin{aligned}
+\mathcal{F} &amp; =\mathcal{F}_{\text{quad}}+\varepsilon_{\text{oct}}\mathcal{F}_{\text{oct}}+\varepsilon_{\text{hexa}}\mathcal{F}_{\text{hexa}}+\varepsilon_{\text{dotr}}\mathcal{F}_{\text{dotr}}\\
++\varepsilon_{\text{quad-quad}}\mathcal{F}_{\text{quad-quad}}+\varepsilon_{\text{oct-oct}}\mathcal{F}_{\text{oct-oct}}.
+\end{aligned}
+$$
+
+
+In particular, the quadrupole-order double-averaged Hamiltonian (corresponding to second order in α) is
+
+
+$$
+\mathcal{F}_{\mathrm{quad}}={\frac{1}{6}\left({2+3{e_{1}^{2}}}\right)\left({3\cos^{2}{i_{1}}-1}\right)+\frac{5}{2}{e_{1}^{2}}{{\sin}^{2}}{i_{1}}\cos{2\omega_{1}}},
+$$
+
+(13)
+
+
+the octupole-order double-averaged term (corresponding to third order in α) is
+
+
+$$
+\begin{aligned}
+\mathcal{F}_{\mathrm{oct}} &amp; =\mathcal{A}_{3,1}\left[{\mathcal{B}_{3,1}\cos\left({{\Omega_{1}}-{\omega_{1}}}\right)}{+\mathcal{B}_{3,2}\cos\left({{\Omega_{1}}+{\omega_{1}}}\right)}\right]\\
++\mathcal{A}_{3,2}\left[{\mathcal{B}_{3,3}\cos\left({{\Omega_{1}}-3{\omega_{1}}}\right)}{+\mathcal{B}_{3,4}\cos\left({{\Omega_{1}}+3{\omega_{1}}}\right)}\right],
+\end{aligned}
+$$
+
+
+the hexadecapole-order Hamiltonian (corresponding to fourth order in α) is given by
+
+
+$$
+\begin{aligned}
+\mathcal{F}_{\mathrm{hexa}} &amp; =\mathcal{B}_{4,1}+\mathcal{B}_{4,2}\cos 2{\Omega_{1}}+\mathcal{B}_{4,3}\cos 2{\omega_{1}}+\mathcal{B}_{4,4}\cos 4{\omega_{1}}\\
++\mathcal{A}_{4,1}\left[{\mathcal{B}_{4,5}\cos\left({2{\omega_{1}}+2{\Omega_{1}}}\right)}{+\mathcal{B}_{4,6}\cos\left({2{\omega_{1}}-2{\Omega_{1}}}\right)}\right]\\
++\mathcal{A}_{4,2}\left[{\mathcal{B}_{4,7}\cos\left({4{\omega_{1}}+2{\Omega_{1}}}\right)}{+\mathcal{B}_{4,8}\cos\left({4{\omega_{1}}-2{\Omega_{1}}}\right)}\right],
+\end{aligned}
+$$
+
+
+and the dotriacontapole-order Hamiltonian (fifth order in α) is given by
+
+
+$$
+\begin{aligned}
+\mathcal{F}_{\mathrm{dotr}} &amp; =\mathcal{A}_{5,1}\left[\mathcal{B}_{5,1}\cos{(\Omega_{1}+5\omega_{1})}-\mathcal{B}_{5,2}\cos{\left(\Omega_{1}-5\omega_{1}\right)}\right]\\
++\mathcal{A}_{5,2}\left[\mathcal{B}_{5,3}\cos{(3\Omega_{1}+5\omega_{1})}-\mathcal{B}_{5,4}\cos{(3\Omega_{1}-5\omega_{1})}\right]\\
++\mathcal{A}_{5,3}\left[\mathcal{B}_{5,5}\cos{(3\Omega_{1}-\omega_{1})}-\mathcal{B}_{5,6}\cos{(3\Omega_{1}+\omega_{1})}\right]\\
++\mathcal{A}_{5,4}\left[\mathcal{B}_{5,7}\cos{(\Omega_{1}-\omega_{1})}-\mathcal{B}_{5,8}\cos{(\Omega_{1}+\omega_{1})}\right]\\
++\mathcal{A}_{5,5}\left[\mathcal{B}_{5,9}\cos{(3\Omega_{1}-3\omega_{1})}-\mathcal{B}_{5,10}\cos{(3\Omega_{1}+3\omega_{1})}\right]\\
++\mathcal{A}_{5,6}\left[\mathcal{B}_{5,11}\cos{(\Omega_{1}+3\omega_{1})}-\mathcal{B}_{5,12}\cos{(\Omega_{1}-3\omega_{1})}\right].
+\end{aligned}
+$$
+
+
+In addition, the nonlinear coupling terms (called Brown corrections) arised from quadrupole- and octupole-order evection terms are expressed as
+
+
+$$
+\begin{aligned}
+\mathcal{F}_{\text{quad-quad}} &amp; =\frac{{3\eta_{1}}}{{16}}\left({1+\frac{2}{3}{e_{2}^{2}}}\right)\cos{i_{1}}\\
+\times\left[2{\sin}^{2}{i_{1}}+{e_{1}^{2}}\left({33+17\cos^{2}{i_{1}}}+15{\sin}^{2}{i_{1}}\cos 2{\omega_{1}}\right)\right],
+\end{aligned}
+$$
+
+
+and
+
+
+$$
+\begin{aligned}
+\mathcal{F}_{\text{oct-oct}} &amp; =\frac{{25}}{{8192}}\eta_{1}\cos{i_{1}}\left[\frac{1}{4}\left(\mathcal{Y}_{1}-10{\cos^{2}}{i_{1}}\mathcal{Y}_{2}{+5{{\cos}^{4}}{i_{1}}\mathcal{Y}_{3}}\right)\right.\\
++\left.25{e_{1}^{2}}{\sin}^{2}{i_{1}}\mathcal{Y}_{4}\cos 2{\omega_{1}}{+\frac{{105}}{4}\mathcal{X}_{7}{e_{1}^{4}}{\sin}^{4}{i_{1}}\cos 4{\omega_{1}}}\right],
+\end{aligned}
+$$
+
+
+where η₁=√(1-e₁²). In the above formula, the detailed expressions of A, B, X and Y are provided in Appendix [A](https://arxiv.org/html/2507.19709v1#A1 "Appendix A Hamiltonian model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). It should be pointed out that both the quadrupole-quadrupole and octupole-octupole coupling terms are axisymmetric (because both of them are independent on Ω₁).
+
+The significance of each part in equation ([12](https://arxiv.org/html/2507.19709v1#S3.E12 "In 3.1 Dynamical model with Brown corrections ‣ 3 High-order dynamical model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")) is controlled by a series of constant coefficients, given by
+
+
+$$
+\begin{aligned}
+{\varepsilon_{\text{oct}}} &amp; =\left(\frac{{{a_{1}}}}{{{a_{2}}}}\right)\frac{{{e_{2}}}}{{1-e_{2}^{2}}},\quad{\varepsilon_{\text{hexa}}}=\frac{3}{256}{\left({\frac{{{a_{1}}}}{{{a_{2}}}}}\right)^{2}}\frac{1}{{{{\left({1-{e_{2}^{2}}}\right)}^{2}}}},\\
+\varepsilon_{\text{dotr}} &amp; =\frac{35}{16384}{\left({\frac{{{a_{1}}}}{{{a_{2}}}}}\right)^{3}}\frac{e_{2}}{{{{\left({1-{e_{2}^{2}}}\right)}^{3}}}},\\
+{\varepsilon_{\text{quad-quad}}} &amp; =\left({\frac{{{n_{2}}}}{{{n_{1}}}}}\right)\left({\frac{{{m_{2}}}}{{{m_{0}}+{m_{2}}}}}\right)\frac{1}{{{{\left({1-e_{2}^{2}}\right)}^{3/2}}}},\\
+{\varepsilon_{\text{oct-oct}}} &amp; =\left({\frac{{{n_{2}}}}{{{n_{1}}}}}\right)\left({\frac{{{m_{2}}}}{{{m_{0}}+{m_{2}}}}}\right)\left(\frac{a_{1}}{a_{2}}\right)^{2}\frac{1}{{{{\left({1-e_{2}^{2}}\right)}^{7/2}}}},
+\end{aligned}
+$$
+
+
+which indicates that the octupole- and dotriacontapole-order contributions may vanish when the perturber moves on a circular orbit.
+
+The quadrupole-order term F_quad is the classical ZLK Hamiltonian (Kozai, [1962](https://arxiv.org/html/2507.19709v1#bib.bib24)), which is used to describe the ZLK oscillations in highly hierarchical triple systems. The octupole-order Hamiltonian Fₒct is widely utilized to study the eccentric ZLK effects (Naoz et al., [2011](https://arxiv.org/html/2507.19709v1#bib.bib39); Katz
+et al., [2011](https://arxiv.org/html/2507.19709v1#bib.bib20); Lithwick &amp;
+Naoz, [2011](https://arxiv.org/html/2507.19709v1#bib.bib34); Naoz et al., [2013](https://arxiv.org/html/2507.19709v1#bib.bib40); Li
+et al., [2014a](https://arxiv.org/html/2507.19709v1#bib.bib31), [b](https://arxiv.org/html/2507.19709v1#bib.bib32); Naoz, [2016](https://arxiv.org/html/2507.19709v1#bib.bib38)). The quadrupole-quadrupole coupling term F_quad-quad corresponds to the classical Brown Hamiltonian correction (Brown, [1936c](https://arxiv.org/html/2507.19709v1#bib.bib6); Luo
+et al., [2016](https://arxiv.org/html/2507.19709v1#bib.bib35); Ćuk &amp;
+Burns, [2004](https://arxiv.org/html/2507.19709v1#bib.bib8)), which has the same expression of equation (64) in Tremaine ([2023](https://arxiv.org/html/2507.19709v1#bib.bib47)).
+
+The averaged disturbing function given by equation ([12](https://arxiv.org/html/2507.19709v1#S3.E12 "In 3.1 Dynamical model with Brown corrections ‣ 3 High-order dynamical model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")) determines a two-degree-of-freedom dynamical model with (g,G) and (h,H) as two independent sets of canonical variables. Considering that the angular coordinate l is a cyclic variable, its conjugate momentum L becomes a motion integral, meaning that the semimajor axis a₁ of the test particle remains stationary during the long-term evolution. However, there is a unique conserved quantity, namely the Hamiltonian, making that the associated dynamical model is non-integrable.
+
+Without inclusion of Brown Hamiltonian corrections, it is possible to demonstrate that there is a symmetry inherent in the Hamiltonian model, given by (Sidorenko, [2018](https://arxiv.org/html/2507.19709v1#bib.bib44))
+
+
+$$
+\mathcal{F}(g,h,G,H)=\mathcal{F}(2\pi-g,h,G,-H)=\mathcal{F}(g,2\pi-h,G,-H),
+$$
+
+(20)
+
+
+which ensures that the phase-space structures are symmetric with respect to H=0 (i.e., the line of $i_{1}=90^{\circ}$). However, the inclusion of Brown corrections (including F_quad-quad and Fₒct-oct) breaks the symmetry, showing that, under the complete Hamiltonian model developed in this study, the phase-space structures in the prograde and retrograde spaces are no longer symmetric.
+
+We notice that Will ([2017](https://arxiv.org/html/2507.19709v1#bib.bib48), [2021](https://arxiv.org/html/2507.19709v1#bib.bib49)) and Conway &amp;
+Will ([2024](https://arxiv.org/html/2507.19709v1#bib.bib7)) have derived long-term equations of motion (instead of Hamiltonian) for hierarchical triple systems up to dotriacontapole order in semimajor axis ratio and up to second order in mean motion ratio by means of two-scale method. Discussions about the equivalence among different models can be found in Tremaine ([2023](https://arxiv.org/html/2507.19709v1#bib.bib47)).
+
+### 3.2 Validation of dynamical model
+
+We compare N-body full model, the classical double-averaged model (without Brown corrections), and the corrected double-averaged model with inclusion of Brown corrections (hereinafter abbreviated as N-body, DA, and CDA, respectively). For all three models, we employed the RKF78 method with adaptive step-size control for practical numerical integration (Fehlberg, [1969](https://arxiv.org/html/2507.19709v1#bib.bib9)).
+
+Figure [1](https://arxiv.org/html/2507.19709v1#S2.F1 "Figure 1 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") shows the time histories of the inclination i₁, eccentricity e₁ and the z-component of the orbital angular momentum H of inner test particles under hierarchical triple systems with three levels of perturber’s mass, representing dynamical systems from planetary to stellar perturbations. Please refer to the caption of Fig. [1](https://arxiv.org/html/2507.19709v1#S2.F1 "Figure 1 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") for the detailed setting of model parameters and initial conditions.
+
+It is observed from Figure [1](https://arxiv.org/html/2507.19709v1#S2.F1 "Figure 1 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") that (a) in the case of planetary perturbation both the DA and CDA models can reproduce the results of N-body simulations (see the top panels with m₂=0.001m_⊙), meaning that in the hierarchical planetary three-body problem the Brown corrections are negligible, and (b) as the perturber’s mass increases from planetary to stellar scales, the evolutions of orbital elements under the CDA model are always in perfect agreement with the outcome of N-body simulations, while the results of DA model increasingly diverge from the N-body simulations (see the curves of H shown in the middle- and bottom-row panels). In particular, when the mass of the perturber is comparable to that of the central object (see the bottom-row panels), the DA model predicts that the orbit may flip between prograde and retrograde status, which is totally different from the prediction of N-body simulation. The discrepancy between the DA and the N-body integration arises from the cumulative effect of those evection terms filtered out during the double-averaging process over long timescales (Luo
+et al., [2016](https://arxiv.org/html/2507.19709v1#bib.bib35)). Because of ε_quad-quad ∝(m₂)/(√(m₀(m₀+m₂))), the influence of Brown corrections increases with the mass of the perturbing body. In Figure [2](https://arxiv.org/html/2507.19709v1#S2.F2 "Figure 2 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), we compare the modified models that incorporate different-level corrections. It shows that, compared to the original model, the corrected models exhibit better consistency with N-body simulation results.
+
+Based on the discussions made above, the following conclusions can be summarized about dynamical models. When the mass of the perturbing body is relatively small compared to the central body, the Brown corrections have negligible effects, and the DA model can effectively describe the long-term behaviors of test particles. However, when the mass of the perturbing body is comparable to or greater than that of the central body, the DA model deviates significantly from the N-body integrations. By incorporating Brown corrections up to the octupole-octupole coupling terms, the resulting CDA model achieves nearly perfect alignment with N-body results. This demonstrates that the inclusion of quadrupole-quadrupole and octupole-octupole coupling corrections is essential for accurately modeling the secular evolution of test particles in mildly hierarchical triple systems.
+
+## 4 Eccentric ZLK effects
+
+When the perturber moves on elliptic orbits and the disturbing function is truncated up to higher than octupole order in α, the dynamical evolution of test particles undergoes periodic flips between prograde and retrograde spaces over long timescales, and in particular the eccentricity at the instant of flip can be extremely excited as high as close to 1. This intriguing phenomenon is known as the eccentric ZLK mechanism (Lithwick &amp;
+Naoz, [2011](https://arxiv.org/html/2507.19709v1#bib.bib34); Katz
+et al., [2011](https://arxiv.org/html/2507.19709v1#bib.bib20)).
+
+### 4.1 Distribution of flipping orbits
+
+It is known from the previous section that, the periodic terms removed during the second averaging process accumulate over long timescales, making the results of DA model deviate from the actual evolution. In general, the larger the mass of the perturbing body, the more pronounced the deviation. Under certain initial conditions, it can even alter the flip behavior of the orbit. Please see the bottom panels of Fig. [1](https://arxiv.org/html/2507.19709v1#S2.F1 "Figure 1 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping").
+
+When the perturber’s mass is comparable to that of the central object (corresponding to triple systems of mild hierarchies), Figure [3](https://arxiv.org/html/2507.19709v1#S2.F3 "Figure 3 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") shows the distribution of initial conditions of flipping orbits produced under the full N-body model (left-column panels), DA model (middle-column panels) and CDA model (right-column panels) in the (e₀,i₀) and (i₀,Ω₀) spaces. Please refer to its caption for detailed setting of parameters.
+
+It is observed from Figure [3](https://arxiv.org/html/2507.19709v1#S2.F3 "Figure 3 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") that the flipping regions under the DA model are symmetric about the line of ${i_{0}}=90^{\circ}$, but they do not agree with the results of N-body simulation. After incorporating the Brown corrections (CDA model, see the right-column panels), the flipping regions exhibit significant improvements and align almost perfectly with the N-body results. This indicates that the high-order averaged model with inclusion of Brown corrections developed in this work is accurate enough, and thus it offers a fundamental model to predict long-term dynamical behaviors of test particles under mildly hierarchical triple systems.
+
+Observing the flipping region produced under the N-body full model and the CDA model, we can see that (a) for all cases there is an asymmetrical distribution of flipping regions with respect to the line of $i_{0}=90^{\circ}$, (b) in the (e₀,i₀) space there are low-eccenttricity, moderate-eccentricity and high-eccentricity flipping regimes, and in each regime some substructures can be observed, and (c) in the case of e₀=0.2 (low-eccentrcitiy configuration) there are two domains of flipping and, in the case of e₀=0.8, there is circular gap in the center of flipping region.
+
+In the coming subsections, we will take advantage of the developed Hamiltonian model to explore the emergence of orbital flips based on dynamical system approach (i.e., Poincaré surfaces of section), and then utilize the method of perturbative treatment to study the asymmetrical distribution of flipping orbits caused by the eccentric ZLK effects under mildly hierarchical triple systems. Applications of perturbative treatment to understanding the eccentric ZLK effects under hierarchical planetary three-body systems can be found in Sidorenko ([2018](https://arxiv.org/html/2507.19709v1#bib.bib44)); Lei ([2022](https://arxiv.org/html/2507.19709v1#bib.bib26)); Lei &amp;
+Gong ([2022](https://arxiv.org/html/2507.19709v1#bib.bib27)); Lei &amp;
+Huang ([2022](https://arxiv.org/html/2507.19709v1#bib.bib29)); Huang &amp;
+Lei ([2022](https://arxiv.org/html/2507.19709v1#bib.bib17)) and Zhao
+et al. ([2024](https://arxiv.org/html/2507.19709v1#bib.bib51)).
+
+![Figure 4](assets/93_2507.19709/x20.png)
+
+![Figure 4](assets/93_2507.19709/x21.png)
+
+![Figure 4](assets/93_2507.19709/x22.png)
+
+![Figure 4](assets/93_2507.19709/x23.png)
+
+Figure 4: Poincaré sections shown in the (Ω,i) space for different levels of Hamiltonian. Those cycles crossing the lines of $i=90^{\circ}$ on the sections stand for flipping trajectories in the long-term evolution.
+
+![Figure 5](assets/93_2507.19709/x24.png)
+
+
+Figure 5: Orbital flipping region shown in the (e₀,i₀) space obtained under the CDA model (corresponding to the upper-right panel of Figure [3](https://arxiv.org/html/2507.19709v1#S2.F3 "Figure 3 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")), together with representative level curves of Hamiltonian.
+
+### 4.2 Poincaré surfaces of section
+
+The primary goal of this section is to investigate the origin of asymmetric structures exhibited by the flipping regions under the CDA model with massive perturber. This is achieved by probing the system’s dynamical architecture through numerically constructed Poincaré sections, and establishing connections between their topological features and the morphological organization of flipping domains.
+
+According to Hamiltonian canonical relations, the equations of motion of test particles are given by (Morbidelli, [2002](https://arxiv.org/html/2507.19709v1#bib.bib36))
+
+
+$$
+\frac{\mathrm{d}g}{\mathrm{d}t}=\frac{\partial{\mathcal{H}}}{\partial{G}},\quad\frac{\mathrm{d}G}{\mathrm{d}t}=-\frac{\partial{\mathcal{H}}}{\partial{g}},\quad\frac{\mathrm{d}h}{\mathrm{d}t}=\frac{\partial{\mathcal{H}}}{\partial{H}},\quad\frac{\mathrm{d}H}{\mathrm{d}t}=-\frac{\partial{\mathcal{H}}}{\partial{h}},
+$$
+
+(21)
+
+
+which determines a two-degree-of-freedom dynamical system with H=-F. However, there is only one conserved quantity, namely the Hamiltonian. It means that the current dynamical system is non-integrable. For such a non-ntegrable dynamical system, the Poincaré surface of section serves as a powerful tool for numerically exploring the global structures within the phase space (Li
+et al., [2014b](https://arxiv.org/html/2507.19709v1#bib.bib32); Lei, [2022](https://arxiv.org/html/2507.19709v1#bib.bib26)).
+
+We define Poincaré surface of section by
+
+
+$$
+g=0,\quad\dot{g}\gt 0.
+$$
+
+(22)
+
+
+Fixing the Hamiltonian, we numerically integrate the equations of motion and record the intersection points on the (h,H) plane to construct Poincaré sections. The resulting sections with Hamiltonian levels at H=-0.2,-0.4,-0.6,-1.2 are shown in Figure [4](https://arxiv.org/html/2507.19709v1#S4.F4 "Figure 4 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). It is observed that (a) dynamical structures shown in the (Ω,i) space are symmetric with respect to the line of $\Omega=180^{\circ}$; (b) dynamical structures are no longer symmetric with respect to the line of $i=90^{\circ}$, meaning that the structures in the prograde space are different from the ones in the retrograde space; (c) as the Hamiltonian decreases from H=-0.2 to H=-1.2, the number of libration islands changes from one to three and then return to one; (d) when the Hamiltoian is low the phase-space structure shown in the Poincaré section is similar to pendulum structure. In particular, those trajectories that cross the line of $i=90^{\circ}$ present flipping behaviors. Point (b) can help to understand the asymmetric distribution of flipping orbits observed in Fig. [3](https://arxiv.org/html/2507.19709v1#S2.F3 "Figure 3 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), and point (d) shows that the eccentric ZLK effect in the high-eccentricity regime can be approximated by means of pendulum model¹ (Klein &amp;
+Katz, [2024a](https://arxiv.org/html/2507.19709v1#bib.bib21), [b](https://arxiv.org/html/2507.19709v1#bib.bib22); Basha
+et al., [2025](https://arxiv.org/html/2507.19709v1#bib.bib1)).
+
+Actually, it is the region characterized by H≪1. See Section [5](https://arxiv.org/html/2507.19709v1#S5 "5 Pendulum approximation in the high-eccentricity regime ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping").
+
+Figure [5](https://arxiv.org/html/2507.19709v1#S4.F5 "Figure 5 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") illustrates the distribution of flliping orbits in the (e₀,i₀) space, together with level curves of Hamiltonian used for producing Poincaré sections in Fig. [4](https://arxiv.org/html/2507.19709v1#S4.F4 "Figure 4 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). By comparing Figures [4](https://arxiv.org/html/2507.19709v1#S4.F4 "Figure 4 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") and [5](https://arxiv.org/html/2507.19709v1#S4.F5 "Figure 5 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), we can systematically elucidate the progressive evolution of flipping regions as a function of the Hamiltonian. Generally, with the Hamiltonian decreasing from H=-0.2 to H=-1.2, the Poincaré section undergoes sequential structural transitions from simplicity to complexity and back to simplicity. Initially, a resonant island resides in the upper portion of the section (in the retrograde space). Trajectories within this island, initiated at $\Omega=180^{\circ}$, generate two flipping domains, while trajectories in the exterior chaotic sea form irregular flipping regions near $\Omega=0^{\circ}$. As the Hamiltonian progressively decreases, the resonant island gradually shifts upward and diminishes in size, ceasing to induce orbital flips. Concurrently, two new resonant islands emerge in the lower part of section. Trajectories in the circulating regions flanking these upper islands develop two flipping regions initiated at $\Omega=180^{\circ}$, whereas the circulating region above the $\Omega=0^{\circ}$ island hosts an additional flipping region. As the Hamiltonian continues to decrease, the resonance islands centered at $\Omega=180^{\circ}$ disappear, leaving a single island of libration centered at $\Omega=0^{\circ}$. A subset of trajectories within this island crosses the line of $i=90^{\circ}$, leading to the emergence of a new flipping region initiated at $\Omega=0^{\circ}$. When the Hamiltonian is further reduced to about H=-0.76, the resonance island vanishes entirely. At H=-1.2, a new libration island appears at $\Omega=180^{\circ}$, within which part of trajectories undergo flipping. These trajectories, initiated at $\Omega=180^{\circ}$, generate two distinct flipping regions. Simultaneously, trajectories in the circulating regions develop an additional flipping region initiated at $\Omega=0^{\circ}$.
+
+![Figure 6](assets/93_2507.19709/x25.png)
+
+
+Figure 6: Comparison between Poincaré sections and contour plots of adiabatic invariant with the same Hamiltonian at H=-0.4. The blue dots represent Poincaré sections (numerical results), while the colored solid lines correspond to contour lines of adiabatic invariant (analytical results).
+
+
+![Figure 7](assets/93_2507.19709/x26.png)
+
+![Figure 7](assets/93_2507.19709/x27.png)
+
+![Figure 7](assets/93_2507.19709/x28.png)
+
+![Figure 7](assets/93_2507.19709/x29.png)
+
+Figure 7: Phase portraits (level curves of adiabatic invariant) for four different levels of Hamiltonian at H=-0.2,-0.4,-0.6,-1.2. The corresponding Poincaré sections can be found in Figure [4](https://arxiv.org/html/2507.19709v1#S4.F4 "Figure 4 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). The red solid curves represent the dynamical separatrices between circulation regions and libration regions. The blue solid curves correspond to trajectories passing through the points $\left(0^{\circ},90^{\circ}\right)$ in the phase space. The purple dashed lines mark the contour of $\left(180^{\circ},90^{\circ}\right)$, while the black dashed curves indicate the isocontour of G=√(1-e₀²) within the phase portrait, where e₀ is taken as 0.2 in this figure.
+
+
+![Figure 8](assets/93_2507.19709/x30.png)
+
+![Figure 8](assets/93_2507.19709/x31.png)
+
+![Figure 8](assets/93_2507.19709/x32.png)
+
+![Figure 8](assets/93_2507.19709/x33.png)
+
+![Figure 8](assets/93_2507.19709/x34.png)
+
+![Figure 8](assets/93_2507.19709/x35.png)
+
+![Figure 8](assets/93_2507.19709/x36.png)
+
+![Figure 8](assets/93_2507.19709/x37.png)
+
+![Figure 8](assets/93_2507.19709/x38.png)
+
+Figure 8: Orbital flipping regions derived from the CDA model and flip boundaries determined via analytical methods. From left to right, the perturber’s mass changes from m₂=0.001 m_⊙ to m₂=1.0 m_⊙. The other parameters are consistent with the ones of Figure [3](https://arxiv.org/html/2507.19709v1#S2.F3 "Figure 3 ‣ 2 Disturbing function ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"). Black asterisks denote flip boundaries determined by analytical methods. Color-coded contours represent level curves of the Hamiltonian, shown as background.
+
+
+![Figure 9](assets/93_2507.19709/x39.png)
+
+![Figure 9](assets/93_2507.19709/x40.png)
+
+![Figure 9](assets/93_2507.19709/x41.png)
+
+![Figure 9](assets/93_2507.19709/x42.png)
+
+![Figure 9](assets/93_2507.19709/x43.png)
+
+![Figure 9](assets/93_2507.19709/x44.png)
+
+Figure 9: Comparison of flipping boundaries determined by the method of perturbative treatment and pendulum approximation, together with the numerical distribution of flipping orbits. The top-row panels show comparisons of flipping boundaries in the (e₀,i₀) space and the lower-row panels show the comparsion in the (i₀,Ω₀) space for high-eccentricity configuration with e₀=0.8. In all panels, black asterisks denote the flipping boundaries determined by perturbative treatment and solid curves stand for the results of pendulum model.
+
+### 4.3 Perturbative treatments
+
+In this section, we employ the method of perturbative treatment to investigate the orbital flipping phenomenon of test particles and delineate the flipping boundaries within different parameter spaces. It is known that the orbital flipping phenomenon caused by the eccentric ZLK effect is induced by the octupole-order resonance, where the resonant angle σ=h+sign(H)g librates around 0 or π (Sidorenko, [2018](https://arxiv.org/html/2507.19709v1#bib.bib44); Lei, [2022](https://arxiv.org/html/2507.19709v1#bib.bib26); Lei &amp;
+Gong, [2022](https://arxiv.org/html/2507.19709v1#bib.bib27)).
+
+For convenience, the following set of variables is introduced,
+
+
+$$
+\begin{aligned}
+{\sigma_{1}}= &amp; h+\text{sign}\left(H\right)g, &amp; {\Sigma_{1}}=H\\
+{\sigma_{2}}= &amp; g, &amp; {\Sigma_{2}}=G-|H|
+\end{aligned}
+$$
+
+
+Under this set of variables, the Hamiltonian can be divided into two parts:
+
+
+$$
+\mathcal{H}\left(\sigma_{1},\sigma_{2},\Sigma_{1},\Sigma_{2}\right)={\mathcal{H}_{\text{0}}}\left(\sigma_{2},\Sigma_{1},\Sigma_{2}\right)+\mathcal{H}_{\text{1}}\left(\sigma_{1},\sigma_{2},\Sigma_{1},\Sigma_{2}\right)
+$$
+
+
+where H₀ denotes the kernel (or unperturbed) Hamiltonian,
+
+
+$$
+\mathcal{H}_{0}=\mathcal{H}_{\text{quad}}+\mathcal{H}_{\text{quad-quad}}+\mathcal{H}_{\text{oct-oct}}
+$$
+
+(25)
+
+
+and H₁ stands for the perturbation part,
+
+
+$$
+\mathcal{H}_{1}=\mathcal{H}_{\text{oct}}+\mathcal{H}_{\text{hexa}}+\mathcal{H}_{\text{dotr}}.
+$$
+
+(26)
+
+
+It is noted that the division of Hamiltonian is different from that in Lei ([2022](https://arxiv.org/html/2507.19709v1#bib.bib26)). In this two-degree-of-freedom Hamiltonian system, it is observed that there exists a hierarchical timescale separation between the degrees of freedom: (σ₁,Σ₁) corresponds to the slow degree of freedom, while (σ₂,Σ₂) stands for the fast degree of freedom. In accordance with Wisdom’s perturbation theory, slow variables can be treated as (constant) parameters within a period of fast degree of freedom (Wisdom, [1985](https://arxiv.org/html/2507.19709v1#bib.bib50); Neishtadt, [1987](https://arxiv.org/html/2507.19709v1#bib.bib41)).
+Regarding the fast degree of freedom (σ₂,Σ₂), the Arnold action-angle variables can be defined by (Morbidelli, [2002](https://arxiv.org/html/2507.19709v1#bib.bib36))
+
+
+$$
+\Sigma_{2}^{\ast }=\frac{1}{2\pi}\int_{0}^{2\pi}\Sigma_{2}\text{d}\sigma_{2},\quad\sigma_{2}^{\ast }=\frac{2\pi}{T}t
+$$
+
+(27)
+
+
+where T is the period of σ₂. Under the new set of action-angle variables, the Hamiltonian becomes
+
+
+$$
+\mathcal{H}\left(\sigma_{1},\Sigma_{1},\Sigma_{2}\right)={\mathcal{H}_{\text{0}}}\left(\Sigma_{1},\Sigma_{2}^{\ast }\right)+\mathcal{H}_{\text{1}}\left(\sigma_{1},\Sigma_{1},\Sigma_{2}^{\ast }\right),
+$$
+
+(28)
+
+
+which is independent on σ₂∗, indicating that the action Σ₂∗ becomes an integral of motion, corresponding to an adiabatic invariant during the long-term evolution, denoted by (Henrard, [1993](https://arxiv.org/html/2507.19709v1#bib.bib15))
+
+
+$$
+\mathcal{S}\left(\mathcal{H},\sigma_{1},\Sigma_{1}\right)=\int_{0}^{2\pi}\Sigma_{2}\left(\mathcal{H},\sigma_{1},\Sigma_{1},\sigma_{2}\right)\text{d}\sigma_{2}
+$$
+
+(29)
+
+
+The geometric meaning of the adiabatic invariant is the area enclosed by the curve Σ₂(σ₂) within one period (Morbidelli, [2002](https://arxiv.org/html/2507.19709v1#bib.bib36)). Specifically, when the variables Σ₁, σ₁ and H are provided, the adiabatic invariant S can be produced by numerically integrating Σ₂(σ₂) over one period of σ₂ from 0 to 2π (Lei, [2022](https://arxiv.org/html/2507.19709v1#bib.bib26)).
+
+Upon introducing the adiabatic invariant, this two-degree-of-freedom system exhibits two conserved quantities: H and S. When either one of these quantities is specified by the system’s initial conditions, the dynamical evolution is constrained to proceed along trajectories where the other quantity remains invariant. Consequently, the system’s phase portrait can be obtained by plotting level curves of adiabatic invariant in the phase space (σ₁,Σ₁) under a specified Hamiltonian (Wisdom, [1985](https://arxiv.org/html/2507.19709v1#bib.bib50); Henrard &amp;
+Caranicolas, [1989](https://arxiv.org/html/2507.19709v1#bib.bib16); Henrard, [1990](https://arxiv.org/html/2507.19709v1#bib.bib14)).
+
+In Figure [6](https://arxiv.org/html/2507.19709v1#S4.F6 "Figure 6 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), phase portrait with the Hamiltonian at H=-0.4 is presented together with its corresponding Poincaré section. It is observed that there is a good correspondence between the phase portrait and the associated Poincaré section, demonstrating the validity of Wisdom’s perturbation theory in dealing with this dynamical system. As a result, the dynamical behaviours caused by eccentric ZLK effects can be analytically explored by analyzing phase portraits.
+
+In particular, through the phase portrait, we can analyze the boundaries of orbital flipping regions. Figure [7](https://arxiv.org/html/2507.19709v1#S4.F7 "Figure 7 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") displays the phase portraits for Hamiltonian levels at H=-0.2,-0.4,-0.6,-1.2. In these portraits, the variables (σ₁,Σ₁) have been transformed into (Ω,i) coordinates. A comparative analysis with Figure [5](https://arxiv.org/html/2507.19709v1#S4.F5 "Figure 5 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") reveals that, as the Hamiltonian H decreases, the evolution of resonance islands in the phase portraits aligns precisely with the dynamical trends observed in the corresponding Poincaré sections. In Figure [7](https://arxiv.org/html/2507.19709v1#S4.F7 "Figure 7 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), the red solid curves represent dynamical boundaries acting as the separatrix between resonance zones and libration regions, the blue solid curves depict trajectories passing through the points $\left(0^{\circ},90^{\circ}\right)$ and $\left(180^{\circ},90^{\circ}\right)$, the purple dashed lines correspond to $\Omega=180^{\circ}$, and the black dashed curves mark the G=√(1-e₀²) contour in the phase portrait. The intersection points between the purple dashed lines and solid curves determine the i coordinates of the flipping boundaries in (e₀,i₀) parameter space for initial conditions with $\Omega_{0}=180^{\circ}$. Given i₀ and the Hamiltonian H, e₀ can be solved via Equation ([12](https://arxiv.org/html/2507.19709v1#S3.E12 "In 3.1 Dynamical model with Brown corrections ‣ 3 High-order dynamical model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")) to characterize the flipping boundaries. Meanwhile, the intersections of black dashed lines with solid curves define the flipping boundaries in the (i,Ω) space.
+
+In Figure [8](https://arxiv.org/html/2507.19709v1#S4.F8 "Figure 8 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), we present analytical boundaries by analyzing phase portraits (black stars) together with numerical ditribution of flipping orbits in the (e₀,i₀) and (i₀,Ω₀) spaces under different levels of perturber’s mass. For the case of (i₀,Ω₀) space, the initial eccentricity is fixed at e₀=0.2 standing for low-eccentricity configurations and at e₀=0.8 standing for high-eccentricity configurations. It is observed that, for all the considered cases covering from planetary to stellar perturbations, there is an excellent agreement between the analytical boundaries and the associated numerical distributions of flipping orbits. As the perturber’s mass grows, the symmetry of flipping regions with respect to the line of $i_{0}=90^{\circ}$ gradually breaks down.
+
+## 5 Pendulum approximation in the high-eccentricity regime
+
+The eccentric ZLK effects in the high-eccentricity regime have been successfully approximated by a simple pendulum model under the octupole-level Hamiltonian model without Brown correction (Klein &amp;
+Katz, [2024a](https://arxiv.org/html/2507.19709v1#bib.bib21)) and with consideration of quadrupole-quadrupole coupling term, namely the so-called Brown Hamiltonian correction (Klein &amp;
+Katz, [2024b](https://arxiv.org/html/2507.19709v1#bib.bib22)).
+
+In this section, we aim to extend the pendulum approximation made in Klein &amp;
+Katz ([2024a](https://arxiv.org/html/2507.19709v1#bib.bib21), [b](https://arxiv.org/html/2507.19709v1#bib.bib22)) to the octupole-level Hamiltonian² with consideration of quadrupole-quadrupole and octupole-octupole coupling terms in order to analyze the flipping regions in the high-eccentrcity regime. As a result, it becomes possible for us to compare the pendulum-approximation results with the analytical results of perturbative treatments discussed in the previous section.
+
+Numerical simulations show that the hexadecapole- and dotriacontapole-level Hamiltonian have slight influence upon the distribution of flipping regions, thus they are not considered in the pendulum model for simplicity.
+
+In the limit of j_z≪1 (here j_z is equal to H, namely the z-component of orbital angular momentum) and under the approximation of R_quad=const, it is possible to perform averaging over the period of ZLK cycles at j_z=0 (pendulum approximation) for the equations of motion including quadrupole-quadrupole, octupole-octupole coupling corrections, leading to the averaged equations of motion,
+
+
+$$
+\begin{aligned}
+{\dot{\Omega}_{e}}= &amp; \langle{f_{\Omega}}\rangle j_{z}-\varepsilon_{\text{quad-quad}}\langle{f_{\text{quad-quad}}}\rangle-\varepsilon_{\text{oct-oct}}\langle{f_{\text{oct-oct}}}\rangle,\\
+{\dot{j_{z}}}= &amp; -\varepsilon_{\text{oct}}\langle{f_{j}}\rangle\sin{\Omega_{e}},
+\end{aligned}
+$$
+
+
+where ⟨f_Ω⟩, ⟨f_quad-quad⟩, ⟨fₒct-oct⟩ and ⟨fⱼ⟩ are quantities related to the eccentricity vector $\mn@boldsymbol{e}$ and the dimensionless orbital angular momentum vector $\mn@boldsymbol{j}$ of the test particle (see Appendix [B](https://arxiv.org/html/2507.19709v1#A2 "Appendix B Pendulum model ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") for their expressions). The vectors $\mn@boldsymbol{e}$ and $\mn@boldsymbol{j}$ are given by (Klein &amp;
+Katz, [2024b](https://arxiv.org/html/2507.19709v1#bib.bib22))
+
+
+$$
+\begin{aligned}
+{\mn@boldsymbol{e}}= &amp; e_{1}\left(\cos{\Omega_{e}}\cos{i_{e}},\sin{\Omega_{e}}\cos{i_{e}},\sin{i_{e}}\right),\\
+{\mn@boldsymbol{j}}= &amp; \eta_{1}\left(\sin{i_{1}}\sin{\Omega_{1}},-\sin{i_{1}}\cos{\Omega_{1}},\cos{i_{1}}\right),
+\end{aligned}
+$$
+
+
+where η₁=√(1-e₁²). Note that, in all the calculations presented in this work, the initial value of ω₁ is consistently assumed as zero. Consequently, Ωₑ in the pendulum model is equivalent to Ω₁.
+
+From the structure of the equations, it is evident that this system reduces to a simple pendulum model. When the corrections are neglected (i.e., ε_quad-quad=0,εₒct-oct=0), the resonance center of the simple pendulum is located at j_z=0. In the phase portrait, all trajectories crossing j_z=0 exhibit symmetry about j_z=0. This symmetry corresponds to the phenomenon observed in the DA model, where the flipping regions in both (e₀,i₀) and (i₀,Ω₀) parameter spaces are symmetric about $i_{0}=90^{\circ}$. When Brown Hamiltonian corrections are considered, the resonance center of the pendulum model shifts according to the first equation. This shift breaks the symmetry of the phase portrait about j_z=0 (i.e. $i_{0}=90^{\circ}$), leading to asymmetric structures of flipping regions.
+
+In Figure [9](https://arxiv.org/html/2507.19709v1#S4.F9 "Figure 9 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), we make a comparison between simple pendulum model and the corrected Hamiltonian model under different conditions. The solid lines represent the flipping boundaries derived from the simple pendulum model, while the black asterisks denote the flipping boundaries derived from perturbative treatments discussed in the previous section.
+
+It is observed from Figure [9](https://arxiv.org/html/2507.19709v1#S4.F9 "Figure 9 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") that the simple pendulum model can accurately reproduce the boundaries of orbital flipping in high-eccentricity regimes, demonstrating the validity of the simple pendulum approximation in these regions. This feasibility is further corroborated by Figures [5](https://arxiv.org/html/2507.19709v1#S4.F5 "Figure 5 ‣ 4.1 Distribution of flipping orbits ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping") and [7](https://arxiv.org/html/2507.19709v1#S4.F7 "Figure 7 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping"), where the Poincaré sections and phase portraits of the system in high-eccentricity flipping regions (e.g., H=-1.2) hold similar phase-space structures to a simple pendulum. Approximating such regimes with a pendulum model represents a rational and elegant simplification, greatly simplifying the model.
+
+It is noted that, under the simple pendulum model, the term involving j_z in the following equation was truncated to the lowest-order term under the limit of j_z≪1 (Katz
+et al., [2011](https://arxiv.org/html/2507.19709v1#bib.bib20))
+
+
+$$
+\dot{j_{z}}=\frac{75}{64}\varepsilon_{\text{oct}}\left[2j_{y}j_{z}e_{z}-e_{y}\left(\frac{1}{5}-\frac{8}{5}e_{1}^{2}+7e_{z}^{2}-j_{z}^{2}\right)\right]
+$$
+
+(32)
+
+
+When the condition of j_z≪1 is violated, equation ([32](https://arxiv.org/html/2507.19709v1#S5.E32 "In 5 Pendulum approximation in the high-eccentricity regime ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping")) would introduce coupling terms between $\mn@boldsymbol{j}$ and $\mn@boldsymbol{e}$, thereby invalidating the simple pendulum approximation. For example, the condition of j_z≪1 is not satisfied in the regions of low and moderate eccentricity, where the pendulum approximation cannot work. However, the analytical results derived from perturbative treatment can agree well with numerical distribution of flipping regions in the entire eccentricity space, as shown in Figure [9](https://arxiv.org/html/2507.19709v1#S4.F9 "Figure 9 ‣ 4.2 Poincaré surfaces of section ‣ 4 Eccentric ZLK effects ‣ Eccentric von Zeipel–Lidov–Kozai effects under mildly hierarchical triple systems: Influence of Brown corrections upon orbit flipping").
+
+## 6 Conclusions
+
+In this study, we developed a long-term dynamical model up to the dotriacontapole order in terms of the semimajor axis ratio, incorporating Brown Hamiltonian corrections that include both quadrupole–quadrupole and octupole–octupole coupling terms. The resulting Hamiltonian is expressed in closed form with respect to the eccentricities of the inner and outer binaries. Within the framework of this Hamiltonian model, we systematically investigated orbit-flipping behavior induced by the eccentric ZLK mechanism, utilizing Poincaré sections, perturbative treatments, and pendulum approximation.
+
+When the mass of the perturbing body is significantly smaller than that of the central body (corresponding to highly hierarchical triple systems), the influence of Brown corrections is negligible, and thus the double-averaged (DA) approximation reliably captures the long-term dynamical evolution of test particles. However, as the perturbing body’s mass increases to become comparable to or greater than that of the central body (corresponding to mildly hierarchical systems), the DA model shows substantial discrepancies relative to direct N-body simulations. In such cases, inclusion of Brown corrections up to the octupole–octupole coupling terms yields the corrected double-averaged (CDA) model, which markedly improves the accuracy of long-term predictions, exhibiting excellent agreement with N-body results.
+
+Based on the formulated Hamiltonian model, orbital flips are investigated for different levels of perturber’s mass. The results show that incorporating Brown Hamiltonian corrections significantly refines the structure of flipping regions. As the systems range from planetary-scale to stellar-scale perturbations, flipping regions evolves from a symmetric structure with respect to the $i=90^{\circ}$ line to a distinctly asymmetric one. These structures are analyzed using both numerical technique (Poincaré sections), and analytical method (perturbative treatments). Notably, there is a perfect correspondence between the numerical structures shown in Poincaré sections and the analytical structures arising in phase portraits, indicating that the eccentric ZLK effects in mildly hierarchical triple systems can be understood within an analytical framework. A comparison among different levels of perturbations reveals that the Brown Hamiltonian corrections are primarily responsible for breaking the symmetry of flipping regions.
+
+In the high-eccentricity regime, the pendulum approximation is extended to the formulated Hamiltonian model, showing an excellent agreement among the numerical distribution of flipping orbits, analytical boundaries derived from perturbative treatments, and analytical results of pendulum model.
+
+## Acknowledgements
+
+We would like to thank Prof. Scott Tremaine for suggesting us to make a comparison between our model with those existing nonlinear models, Dr. Ygal Y. Klein for helpful suggestions about the pendulum model, Dr. Boaz Katz and the anonymous reviewer for their helpful comments that significantly improve the quality of this work. This work is financially supported by the National Natural Science Foundation of China (Nos. 12233003 and 12073011) and the China Manned Space Program with grant no. CMS-CSST-2025-A16.
+
+## Data Availability
+
+The codes used in this article could be shared on reasonable request.
+
+## References
+
+- Basha
+  et al. (2025)
+
+  Basha R. D., Klein Y. Y., Katz B., 2025, arXiv preprint arXiv:2503.19972
+- Breiter &amp;
+  Vokrouhlickỳ (2015)
+
+  Breiter S., Vokrouhlickỳ D., 2015, MNRAS, 449, 1691
+- Brouwer &amp;
+  Clemence (1961)
+
+  Brouwer D., Clemence G. M., 1961, Methods of Celestial Mechanics.
+  Academic Press, New York
+- Brown (1936a)
+
+  Brown E. W., 1936a, MNRAS, 97, 56
+- Brown (1936b)
+
+  Brown E. W., 1936b, MNRAS, 97, 62
+- Brown (1936c)
+
+  Brown E. W., 1936c, MNRAS, 97, 116
+- Conway &amp;
+  Will (2024)
+
+  Conway L., Will C. M., 2024, Phys. Rev. D, 110, 083022
+- Ćuk &amp;
+  Burns (2004)
+
+  Ćuk M., Burns J. A., 2004, AJ, 128, 2518
+- Fehlberg (1969)
+
+  Fehlberg E., 1969, Computing, 4, 93
+- Grishin (2024a)
+
+  Grishin E., 2024a, MNRAS, 533, 486
+- Grishin (2024b)
+
+  Grishin E., 2024b, MNRAS, 533, 497
+- Grishin
+  et al. (2018)
+
+  Grishin E., Perets H. B., Fragione G., 2018, MNRAS, 481, 4907
+- Harrington (1969)
+
+  Harrington R. S., 1969, Celest. Mech., 1, 200
+- Henrard (1990)
+
+  Henrard J., 1990, Celest. Mech. Dyn. Astron., 49, 43
+- Henrard (1993)
+
+  Henrard J., 1993, in , Dynamics Reported: Expositions in Dynamical Systems.
+  Springer, pp 117–235
+- Henrard &amp;
+  Caranicolas (1989)
+
+  Henrard J., Caranicolas N., 1989, Celest. Mech. Dyn. Astron., 47, 99
+- Huang &amp;
+  Lei (2022)
+
+  Huang X., Lei H., 2022, AJ, 164, 232
+- Huang &amp;
+  Lei (2024)
+
+  Huang X., Lei H., 2024, AJ, 167, 234
+- Ito &amp;
+  Ohtsuka (2019)
+
+  Ito T., Ohtsuka K., 2019, Monogr. Environ. Earth Planets, 7, 1
+- Katz
+  et al. (2011)
+
+  Katz B., Dong S., Malhotra R., 2011, Phys. Rev. Lett., 107, 181101
+- Klein &amp;
+  Katz (2024a)
+
+  Klein Y. Y., Katz B., 2024a, MNRASL, 535, L26
+- Klein &amp;
+  Katz (2024b)
+
+  Klein Y. Y., Katz B., 2024b, MNRASL, 535, L31
+- Kozai (1959)
+
+  Kozai Y., 1959, AJ, 64, 367
+- Kozai (1962)
+
+  Kozai Y., 1962, AJ, 67, 591
+- Krymolowski &amp;
+  Mazeh (1999)
+
+  Krymolowski Y., Mazeh T., 1999, MNRAS, 304, 720
+- Lei (2022)
+
+  Lei H., 2022, AJ, 163, 214
+- Lei &amp;
+  Gong (2022)
+
+  Lei H., Gong Y.-X., 2022, A&amp;A, 665, A62
+- Lei &amp;
+  Grishin (2025)
+
+  Lei H., Grishin E., 2025, MNRAS, 540, 2422
+- Lei &amp;
+  Huang (2022)
+
+  Lei H., Huang X., 2022, MNRAS, 515, 1086
+- Lei
+  et al. (2018)
+
+  Lei H., Circi C., Ortore E., 2018, MNRAS, 481, 4602
+- Li
+  et al. (2014a)
+
+  Li G., Naoz S., Kocsis B., Loeb A., 2014a, ApJ, 785, 116
+- Li
+  et al. (2014b)
+
+  Li G., Naoz S., Holman M., Loeb A., 2014b, ApJ, 791, 86
+- Lidov (1962)
+
+  Lidov M. L., 1962, Planet. Space Sci., 9, 719
+- Lithwick &amp;
+  Naoz (2011)
+
+  Lithwick Y., Naoz S., 2011, ApJ, 742, 94
+- Luo
+  et al. (2016)
+
+  Luo L., Katz B., Dong S., 2016, MNRAS, 458, 3060
+- Morbidelli (2002)
+
+  Morbidelli A., 2002, Modern celestial mechanics: aspects of solar system
+  dynamics.
+  Taylor and Francis, Padstow, UK
+- Murray &amp;
+  Dermott (1999)
+
+  Murray C. D., Dermott S. F., 1999, Solar system dynamics.
+  Cambridge university press
+- Naoz (2016)
+
+  Naoz S., 2016, ARA&amp;A, 54, 441
+- Naoz et al. (2011)
+
+  Naoz S., Farr W. M., Lithwick Y., Rasio F. A., Teyssandier J., 2011,
+  Nature, 473, 187
+- Naoz et al. (2013)
+
+  Naoz S., Farr W. M., Lithwick Y., Rasio F. A., Teyssandier J., 2013,
+  MNRAS, 431, 2155
+- Neishtadt (1987)
+
+  Neishtadt A., 1987, Journal of Applied Mathematics and Mechanics, 51, 586
+- Rajamuthukumar et al. (2023)
+
+  Rajamuthukumar A. S., Hamers A. S., Neunteufel P., Pakmor R., de Mink
+  S. E., 2023, ApJ, 950, 9
+- Shevchenko (2016)
+
+  Shevchenko I. I., 2016, The Lidov-Kozai effect-applications in exoplanet
+  research and dynamical astronomy.
+  Springer
+- Sidorenko (2018)
+
+  Sidorenko V. V., 2018, Celest. Mech. Dyn. Astron., 130, 1
+- Soderhjelm (1975)
+
+  Soderhjelm S., 1975, A&amp;A, 42, 229
+- Su (2025)
+
+  Su Y., 2025, arXiv preprint arXiv:2501.16258
+- Tremaine (2023)
+
+  Tremaine S., 2023, MNRAS, 522, 937
+- Will (2017)
+
+  Will C. M., 2017, Phys. Rev. D, 96, 023017
+- Will (2021)
+
+  Will C. M., 2021, Phys. Rev. D, 103, 063003
+- Wisdom (1985)
+
+  Wisdom J., 1985, Icarus, 63, 272
+- Zhao
+  et al. (2024)
+
+  Zhao S., Huang X., Lei H., 2024, A&amp;A, 689, A99
+- von Zeipel (1910)
+
+  von Zeipel H., 1910, Astron. Nachr., 183, 345
+
+## Appendix A Hamiltonian model
+
+
+$$
+\begin{aligned}
+\mathcal{A}_{3,1}=\frac{5}{{64}}{e_{1}}\left({{3}{e_{1}^{2}}+4}\right),\quad{\mathcal{A}}_{3,2}=-\frac{{175}}{{64}}{e_{1}^{3}}\\
+\mathcal{A}_{4,1}=5{e_{1}^{2}}{e_{2}^{2}}\left({{e_{1}^{2}}+2}\right),\quad{\mathcal{A}}_{4,2}=\frac{{735}}{4}{e_{1}^{4}}{e_{2}^{2}}\\
+\mathcal{A}_{5,1}=-386e_{1}^{5}\left(3e_{2}^{2}+4\right),\quad{\mathcal{A}}_{5,2}=93e_{1}^{5}e_{2}^{2}\\
+\mathcal{A}_{5,3}=-4e_{1}e_{2}^{2}\left(5e_{1}^{4}+20e_{1}^{2}+8\right)\\
+\mathcal{A}_{5,4}=4e_{1}\left(5e_{1}^{4}+20e_{1}^{2}+8\right)\left(3e_{2}^{2}+4\right)\\
+\mathcal{A}_{5,5}=7e_{1}^{3}e_{2}^{2}\left(3e_{1}^{2}+8\right),\quad{\mathcal{A}}_{5,6}=2e_{1}^{3}\left(3e_{1}^{2}+8\right)\left(3e_{2}^{2}+4\right)
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+\mathcal{B}_{3,1}=1-1c-5c^{2}+5c^{3},\quad{\mathcal{B}}_{3,2}=1+1c-5c^{2}-5c^{3}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{3,3}=1-c-c^{2}+c^{3},\quad{\mathcal{B}}_{3,4}=1+c-c^{2}-c^{3}
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,1}={\left({2+10{e_{1}^{2}}+\frac{15}{4}{e_{1}^{4}}}\right)\left({2+3{e_{2}^{2}}}\right)}\left(3-30c^{2}+35c^{4}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,2}=-5{e_{2}^{2}}\left({4+20{e_{1}}^{2}+\frac{15}{2}{e_{1}^{4}}}\right)\left(1-8c^{2}+7c^{4}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,3}=-5{e_{1}^{2}}\left({2+{e_{1}^{2}}}\right)\left({2+3{e_{2}^{2}}}\right)\left(1-8c^{2}+7c^{4}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,4}=\frac{{735}}{4}{e_{1}^{4}}{s^{4}}\left({2+3{e_{2}^{2}}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,5}={{\left({1+c}\right)}^{2}}\left({1-7c+7c^{2}}\right),\quad{\mathcal{B}}_{4,6}={{\left({1-c}\right)}^{2}}\left({1+7c+7c^{2}}\right)
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+\mathcal{B}_{4,7}={s^{2}}{{\left({1+c}\right)}^{2}},\quad{\mathcal{B}}_{4,8}={s^{2}}{{\left({1-c}\right)}^{2}}
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+\mathcal{B}_{5,1}={s^{4}}(1+c),\quad{\mathcal{B}}_{5,2}=-{s^{4}}(1-c)\\
+\mathcal{B}_{5,3}=-{s^{2}}(1+c)^{3},\quad{\mathcal{B}}_{5,4}={s^{2}}(1-c)^{3}
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+\mathcal{B}_{5,5}=(1-c)^{2}\left(15c^{3}+21c^{2}+5c-1\right)\\
+\mathcal{B}_{5,6}=(1+c)^{2}\left(15c^{3}-21c^{2}+5c+1\right)\\
+\mathcal{B}_{5,7}=05c^{5}-1c^{4}-26c^{3}+4c^{2}+9c-1\\
+\mathcal{B}_{5,8}=05c^{5}+1c^{4}-26c^{3}-4c^{2}+9c+1\\
+\mathcal{B}_{5,9}=-(1-c)^{3}\left(45c^{2}+54c+13\right)\\
+\mathcal{B}_{5,10}=(1+c)^{3}\left(45c^{2}-54c+13\right)\\
+\mathcal{B}_{5,11}=(1+c)^{2}\left(15c^{3}-21c^{2}+5c+1\right)\\
+\mathcal{B}_{5,12}=(1-c)^{2}\left(15c^{3}+21c^{2}+5c-1\right)
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+\mathcal{Y}_{1}={8\mathcal{X}_{1}+8{e_{1}^{2}}\mathcal{X}_{2}+{e_{1}^{4}}\mathcal{X}_{3}},\quad{\mathcal{Y}}_{2}=\mathcal{X}_{4}+8{e_{1}^{2}}\mathcal{X}_{5}+{e_{1}^{4}}\mathcal{X}_{6}\\
+\mathcal{Y}_{3}=\mathcal{X}_{7}\left({8+8{e_{1}^{2}}+47{e_{1}^{4}}}\right),\quad{\mathcal{Y}}_{4}={-9{e_{1}^{2}}\mathcal{X}_{8}-2\mathcal{X}_{9}}+3c^{2}\mathcal{X}_{7}\left({2+5{e_{1}^{2}}}\right)
+\end{aligned}
+$$
+
+
+where
+
+
+$$
+\begin{aligned}
+\mathcal{X}_{1}=32+23{e_{2}^{2}}+5{e_{2}^{4}},\quad{\mathcal{X}}_{2}=96+319{e_{2}^{2}}+95{e_{2}^{4}}\\
+\mathcal{X}_{3}=8632+25173{e_{2}^{2}}+7685{e_{2}^{4}}\\
+\mathcal{X}_{4}=32+528{e_{2}^{2}}+16{e_{2}^{4}},\quad{\mathcal{X}}_{5}=2+13{e_{2}^{2}}+1{e_{2}^{4}}\\
+\mathcal{X}_{6}=384+261{e_{2}^{2}}+57{e_{2}^{4}},\quad{\mathcal{X}}_{7}=00+35{e_{2}^{2}}+7{e_{2}^{4}}\\
+\mathcal{X}_{8}=68+47{e_{2}^{2}}+9{e_{2}^{4}},\quad{\mathcal{X}}_{9}=92+03{e_{2}^{2}}+3{e_{2}^{4}}
+\end{aligned}
+$$
+
+
+and
+
+
+$$
+c=\cos{i_{1}},\quad s=\sin{i_{1}}.
+$$
+
+
+## Appendix B Pendulum model
+
+
+$$
+\begin{aligned}
+\langle{f_{j}\rangle}=\frac{15\pi}{128\sqrt{10}}\frac{\left(4-11C_{K}\right)\sqrt{6+4C_{K}}}{K(x)},\quad\langle{f_{\Omega}\rangle}=\frac{6E(x)-3K(x)}{4K(x)}\\
+\langle{f_{\text{quad-quad}}\rangle}=\frac{27}{64}\left(1+\frac{2}{3}e_{2}^{2}\right)\left(1+8C_{K}+\langle{e_{z}^{2}\rangle}\right)
+\end{aligned}
+$$
+
+
+$$
+\begin{aligned}
+\langle{f_{\text{oct-oct}}\rangle}= &amp; \frac{75}{{1048576}}\left\lbrace 20\langle{e_{z}^{2}\rangle}\left[(11685C_{K}+688)e_{2}^{4}\right.\right.\\
+\left.+(81157C_{K}+4464)e_{2}^{2}+8(4211C_{K}-48)\right]\\
++20\left[C_{K}(2853C_{K}+128)+120\right]e_{2}^{4}\\
++4\left[C_{K}(98713C_{K}+2432)+4184\right]e_{2}^{2}\\
++32\left[C_{K}(4799C_{K}-1664)+232\right]\\
+\left.+5\left(61317e_{2}^{4}+430565e_{2}^{2}+212120\right)\langle{e_{z}^{4}\rangle}\right\rbrace
+\end{aligned}
+$$
+
+
+where
+
+
+$$
+\begin{aligned}
+\langle{e_{z}^{2}\rangle}= &amp; \frac{2}{15}\left[\frac{(3+2C_{K})E(x)}{K(x)}-5C_{K}\right]\\
+\langle{e_{z}^{4}\rangle}= &amp; \frac{4}{675}\left[5C_{K}(13C_{K}-3)-\frac{2(16C_{K}^{2}+18C_{K}-9)E(x)}{K(x)}\right]
+\end{aligned}
+$$
+
+
+with
+
+
+$$
+x=\frac{3-3C_{K}}{3+2C_{K}},\quad C_{K}=e_{1}^{2}\left(1-\frac{5}{2}\sin^{2}{i_{1}}\sin^{2}{\omega_{1}}\right).
+$$
+
+
+Here, K(x) and E(x) are the first and second types of complete elliptic integrals, respectively.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

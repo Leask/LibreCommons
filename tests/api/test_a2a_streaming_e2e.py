@@ -25,7 +25,7 @@ def test_a2a_streaming_text_query(api_server):
         headers = {
             'AZURE_OPENAI_API_KEY': llm_api_key(api_server),
         }
-        base_url = f'http://127.0.0.1:{api_server.port}/a2a/'
+        base_url = f'http://127.0.0.1:{api_server.port}/api/a2a/'
         timeout = httpx.Timeout(180.0)
 
         async with httpx.AsyncClient(

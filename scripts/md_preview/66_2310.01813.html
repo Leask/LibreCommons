@@ -1,0 +1,1718 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>66_2310.01813</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+¹²
+
+###### Abstract
+
+Context:
+
+Aims:Near-infrared imaging polarimetry at high-angular resolutions has revealed an intriguing distribution of circumstellar dust toward FU Ori-type objects (FUors). These dust grains are probably associated with either an accretion disk or an infalling envelope. Follow-up observations in the mid-infrared would lead us to a better understanding of the hierarchy of the mass accretion processes onto FUors (that is envelope and disk accretion), which hold keys for understanding the mechanism of their accretion outbursts and the growth of low-mass young stellar objects (YSOs) in general.
+
+Methods:
+We developed a semi-analytic method to estimate the mid-infrared intensity distributions using the observed polarized intensity (PI) distributions in the H band (λ=1.65 μm).
+This new method allows
+us to estimate the intensity levels with an order-of-magnitude accuracy, assuming that the emission is a combination of scattered and thermal emission from circumstellar dust grains
+illuminated and heated by a central source, but the radiation heating through the inner edge of the dust disk is negligible due to the obscuration by an optically
+thick compact disk. We have derived intensity distributions for two FUors, FU Ori and V1735 Cyg, at three wavelengths (λ=3.5, 4.8, and 12 μm) for various cases, with a star or a flat compact self-luminous disk as an illuminating source; an optically thick disk or an optically thin envelope for circumstellar dust grains; and three different dust models.
+The calculations were carried out for typical aspect ratios of the disk surface and the envelope z/r of ∼0.1, ∼0.2, and ∼0.4.
+
+Results:We have been able to obtain self-consistent results for many cases and regions, in particular when the viewing angle of the
+disk or envelope is zero (face-on).
+Our calculations suggest that the mid-infrared extended emission at the above wavelengths is dominated by the single scattering process. The contribution of thermal emission is negligible unless we add an additional heating mechanism such as adiabatic heating in spiral structures and/or fragments.
+The uncertain nature of the central illuminating source, the distribution of circumstellar dust grains
+and the optical properties of dust grains yield uncertainties in the intensity levels on orders of magnitude,
+for example, 20-800, for the aspect ratio of the disk or the envelope of ∼0.2 and λ=3-13 μm.
+
+Conclusions:The new method we have developed is useful for estimating the detectability of the extended mid-infrared emission. Observations with the forthcoming extremely large telescopes, with a telescope diameter of 24-39 m, would yield a breakthrough for the above research topic at angular resolutions comparable to the existing near-infrared observations. The new semi-analytic method is complementary to full radiative transfer simulations, which offer more accurate calculations but only with specific dynamical models and significant computational time.
+
+# Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects
+
+Michihiro Takami
+11
+
+Pin-Gao Gu
+11
+
+Gilles Otten
+11
+
+Christian Delacroix
+22
+
+Sheng-Yuan Liu
+11
+
+Shiang-Yu Wang
+11
+
+Jennifer L. Karr
+11
+[hiro@asiaa.sinica.edu.tw](mailto:hiro@asiaa.sinica.edu.tw)
+
+(
+Accepted 29 August 2023
+)
+
+###### Key Words.:
+
+Methods: analytical
+–
+Stars: individual (FU Ori, V1735 Cyg)
+–
+Stars: protostars
+—
+Infrared: stars
+†
+
+## 1 Introduction
+
+The FU Orionis objects (hereafter FUors) are a class of young stellar objects (YSOs) that undergo the most active and violent accretion outbursts. During each burst, the accretion rate rapidly increases by a factor of ∼1000, and remains high for several decades or more. Such outbursts have been observed toward about ten stars to date. Astronomers have also identified another dozen YSOs with optical or near-infrared
+spectra similar to FUors, distinct from many other YSOs, but whose outbursts have never been observed (”FUor candidates” or ”FUor-like stars”). It has been suggested that many low-mass YSOs (and also some high-mass YSOs; see, e.g., Caratti o Garatti et al. [2017](#bib.bib6)) experience FUor outbursts, but we miss most of them because of the small chance of capturing the events. Readers can refer to
+Hartmann &amp; Kenyon ([1996](#bib.bib24)) and Audard et al. ([2014](#bib.bib3)) for reviews, for example.
+
+Near-infrared (λ∼2 μm) imaging polarimetry
+at high-angular resolutions (0′′05-0′′1) reveals complicated circumstellar structures associated with some FUors (Liu et al. [2016](#bib.bib34); Takami et al. [2018](#bib.bib48); Laws et al. [2020](#bib.bib33)). These were observed via scattering from circumstellar dust grains illuminated by the central source. While the scattered light is significantly fainter than the central source, its large polarization relative to the central object allows us to observe circumstellar structures as close as 0′′1-0′′2 to the central source.
+
+The observed circumstellar structures include arms similar to those of spirals and the elongated structures that may be associated with gas streams.
+Liu et al. ([2016](#bib.bib34)) and Takami et al. ([2018](#bib.bib48)) attributed them to gravitationally unstable disks and trails of clump ejections in such disks. These authors qualitatively reproduced these structures using dynamical simulations (Takami et al. [2018](#bib.bib48)) combined with radiative transfer simulations for near-infrared scattered light (Liu et al. [2016](#bib.bib34)). Therefore, many YSOs may actually experience gravitational instabilities in their disks during their lifetimes, as well as the FUor outbursts. Gravitational fragmentation induced by these instabilities may also induce the formation of planets and brown dwarfs at large orbital radii,
+the presence of which the conventional planet formation models cannot simply explain (e.g., Boss [2003](#bib.bib5); Nayakshin [2010](#bib.bib37); Vorobyov [2013](#bib.bib52); Stamatellos &amp; Herczeg [2015](#bib.bib46)).
+
+In contrast, Laws et al. ([2020](#bib.bib33)) attributed the observed structures surrounding FU Ori, the archetypical FUor, to an infalling envelope.
+This explanation is corroborated by infrared spectral energy distributions and millimeter emissions, which indicate the presence of massive circumstellar envelopes toward some FUors (e.g., Sandell &amp; Weintraub [2001](#bib.bib43); Gramajo et al. [2014](#bib.bib21)). Furthermore, Laws et al. ([2020](#bib.bib33)) argue that the observed structures are similar to those of infalling gas toward some normal YSOs, observed using Atacama Large Millimeter/submillimeter Array (ALMA) (Yen et al. [2014](#bib.bib63), [2019](#bib.bib62)). If this is the case, the structures seen in the near-infrared images would provide valuable clues for understanding how the circumstellar disk is fed from the envelope, leading to accretion outbursts (e.g., Hartmann &amp; Kenyon [1996](#bib.bib24)).
+
+Imaging observations in the mid-infrared (λ≳3 μm) would be useful for discriminating between these two cases, therefore leading us to understand mass accretion onto FUors better, and perhaps protostellar evolution and planet formation in a general context. As the dust opacity is smaller at longer wavelengths (Sect. [2](#S2 "2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), such observations would be powerful for searching for circumstellar structures embedded in a dusty environment, in particular if a disk is embedded in an envelope seen in the near-infrared. In contrast, if the distribution of mid-infrared emission is similar to that in the near-infrared, this would imply that both are associated with the surface of an optically thick disk (Sect. [3.2](#S3.SS2 "3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+While the observations at longer wavelengths degrade the diffraction-limited angular resolution, the use of next-generation extremely large telescopes such as
+the Extremely Large Telescope (ELT, with a 39-m telescope diameter), the Giant Magellan Telescope (GMT, 25-m), and the Thirty Meter Telescope (TMT, 30-m) will overcome this problem. For example, the ELT will offer a diffraction-limited angular resolution of 20 mas at λ=3.5 μm, improving the angular resolution by a factor of ∼2 compared with near-infrared imaging polarimetry to date made at 8-10 m telescopes.
+
+For this study, we developed equations to calculate approximate distributions of mid-infrared emission using existing near-infrared imaging polarimetry. In contrast to extensive numerical simulations, with a combination of dynamical and radiative transfer simulations (e.g., Liu et al. [2016](#bib.bib34); Dong et al. [2016](#bib.bib15)), our semi-analytic approach allowed us to easily calculate the emission distributions in various cases, that is, when the extended emission is associated with a disk or an envelope; when the central illuminating source is a star or a compact self-luminous disk; when the radiation from the star to a dusty inner disk edge is obscured by a compact optically thick ionized disk;
+and with different dust models.
+Furthermore, we have been able to simultaneously investigate whether individual cases yield self-consistent calculations, for example, whether a combination of the compact self-luminous disk and an extended envelope is consistent with the observed near-infrared polarized intensity (PI) distributions.
+In summary, the semi-analytic approach developed in this paper will be complementary to detailed radiative transfer simulations using the density distributions provided by dynamical simulations.
+
+The rest of this paper is organized as follows.
+In Sect. [2](#S2 "2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we describe the dust models. We used their optical properties to derive some approximations, as explored in the next section.
+In Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we describe how we derived equations to calculate the mid-infrared intensity distributions using the observed PI distributions in the H band (λ=1.65 μm) and the spectral energy distributions of the central source.
+In Sect. [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we explain how we applied the calculations to two
+FUors: FU Ori and V1735 Cyg.
+In Sect. [5](#S5 "5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we explore how we verified our calculations using monochromatic Monte-Carlo scattering simulations.
+We summarize our work and discuss it in Sect. [6](#S6 "6 Summary and discussion ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+
+## 2 Dust models
+
+We used three of the dust models used in HO-CHUNK¹, one of the radiative transfer codes for dusty circumstellar environments associated with YSOs (Whitney et al. [2003a](#bib.bib58), [b](#bib.bib59), [2004](#bib.bib56), [2013](#bib.bib57)).
+We summarize these dust models below.
+Each dust model consists of a number of homogeneous spherical particles with “astronomical silicates” (Draine &amp; Lee [1984](#bib.bib16)) and graphite, with certain size distributions adjusted to reproduce various observations. For one of the models, dust particles are associated with ice coating.
+
+https://gemelli.colorado.edu/ bwhitney/codes/ (1) ‘Dust1’ (labeled as ‘kmhnew\_extrap’ in HO-CHUNK) — This model is based on the dust size distribution of the interstellar medium (R_V=3.1) measured by Kim et al. ([1994](#bib.bib29)). The parameter R_V=A_V/(A_B-A_V) is the optical total-to-selective extinction ratio (where A_V and A_B are extinctions at λ=0.55 and 0.45 μm, respectively) often used to represent how large the dust grains are. A larger R_V implies larger grain sizes. (2) ‘Dust2’ (‘r400\_ice095\_extrap’) — This dust model is for the interstellar medium as well but the outer 5 % of the radius of the individual grains are covered with water ice. To approximate dust properties in nearby star formation regions, Whitney et al. ([2003b](#bib.bib59)) produced dust size distribution that fits an extinction curve generated by Cardelli et al. ([1989](#bib.bib7)). This size distribution is similar to ‘Dust1’ but it yields R_V=4, slightly larger than that for ‘Dust1’, as measured in the Taurus Molecular Clouds (Whittet et al. [2001](#bib.bib60)). A 5 % thickness of the ice coating was selected to best match the polarization observations of the background stars (Whitney et al. [2003b](#bib.bib59)). (3) ‘Dust3’ (‘ww04’) — This dust model with larger dust grains was developed by Cotera et al. ([2001](#bib.bib12)) to reproduce the smaller dependence of wavelength on grain opacities observed at the surface of the HH 30 disk in the near-infrared. We note that this model may not be appropriate for all circumstellar disks associated with YSOs. Takami et al. ([2014](#bib.bib49)) analyzed near-infrared PI distributions for a few more disks, and suggested that their grain sizes are significantly smaller that this model, even smaller than those for the ‘Dust1’ model.
+
+HO-CHUNK uses the parameter files for these dust models with the extinction and scattering cross sections C_ext and C_sca; the opacity κ_ext; the forward throwing parameter g; and a degree of polarization for the scattering angle equal to 90°, for wavelengths from λ=0.01 μm to 3.6 cm. The authors calculated the optical parameters for these dust models based on the Mie theory and the geometrical optic algorithm (see Wood et al. [2002](#bib.bib61), for details). In Fig. [1](#S2.F1 "Figure 1 ‣ 2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we show some key optical parameters at the wavelength range of our interest.
+
+![Figure 1](assets/66_2310.01813/dust_properties.png)
+
+
+Figure 1: Optical properties for three dust models. From left to right: the opacity per unit gas mass, assuming a gas-to-dust mass ratio of 100
+(κ_ext;λ);
+the scattering albedo
+ω_λ;
+the forward throwing parameter g_λ; and the polarization for the scattering angle of 90°.
+The gray vertical solid lines indicate three representative wavelengths for our calculations (3.5, 4.8, 12 μm; see text for details).
+The gray vertical dashed line indicates the wavelength for H band, for which we used imaging polarimetry to model the images for longer wavelengths.
+The dust opacity κ_ext;λ is shown for the optical to mid-infrared wavelengths, while the remaining parameters for scattered and thermal emission are shown for near- to mid-infrared. The variations of optical properties at λ∼3 and ∼10 μm are due to water ice and silicate, respectively.
+
+The nature of the dust grains that are responsible for near-infrared scattered light toward FUors is not clear. Therefore, we used each of the above dust models to calculate the intensity distributions at the target wavelengths, and regard the different results as an uncertainty.
+One may regard these dust models as unrealistic for the following points: (1) the nature of ”astronomical silicate” is not clear (e.g., Greenberg &amp; Li [1996](#bib.bib22)); (2) the actual carbon dust may be amorphous carbon rather than graphite (Jäger et al. [1998](#bib.bib28), and references therein); and (3) the actual particles are probably aggregates rather than spherical particles (e.g., Henning &amp; Meeus [2009](#bib.bib25); Tazaki et al. [2016](#bib.bib51)). Even so, the dust models we used yield a good start for our initial study due to the availability of the dust parameters needed for this study, and the fact that these models reproduced the observations described above.
+
+We selected three representative wavelengths (λ=3.5, 4.8, and 12 μm) for our calculations based on the applicability for calculations (up to ∼15 μm; see Sect. [4.1](#S4.SS1 "4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")); a range of the optical properties for dust grains shown in Fig. [1](#S2.F1 "Figure 1 ‣ 2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"); and the observability from the ground through the atmospheric windows. We note that the Mid-Infrared Instrument (MIRI) on the James Webb Space Telescope offers coronagraphic observations at λ&gt;12 μm but with too large inner working angles (≳0.5 arcsecond) for our targets (see Sect. [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+## 3 Equations to derive intensity distributions
+
+### 3.1 Overview
+
+In this section we derive the equations to calculate the intensity distributions for three wavelengths (λ=3.5, 4.8, and 12 μm) using the PI distribution observed in H band (λ=1.65 μm). We derived the equations for scattered light and thermal emission assuming the following origins for the extended emission:
+(1) an optically thick and geometrically thin disk (Sect. [3.2](#S3.SS2 "3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")); and
+(2) an optically thin remnant envelope (Sect. [3.3](#S3.SS3 "3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+Optically thick and geometrically thin disks have actually been seen in many edge-on disks associated with normal YSOs (e.g., Watson et al. [2007](#bib.bib55), for a review). We note that, however, some numerical simulations suggest that the aspect ratio of the disk surface (z/r) can reach up to 0.8-0.9 for FUor disks (Liu et al. [2016](#bib.bib34); Dong et al. [2016](#bib.bib15)).
+
+The targets associated with an optically
+thick envelope are beyond the scope of this study. Such YSOs exhibit an outflow cavity illuminated by the central source at optical and/or near-infrared wavelengths (e.g., Padgett et al. [1999](#bib.bib38)). Such a reflection nebula is actually observed toward one of the FUor-like stars (Kóspál et al. [2008](#bib.bib30)). We limit the applicability of our study to classical FUors, which do not show evidence for such optically thick envelopes with outflow cavities (Liu et al. [2016](#bib.bib34); Takami et al. [2018](#bib.bib48); Laws et al. [2020](#bib.bib33)).
+
+We assume that, at the radii of our interests (r&gt;10 au), the disk or the envelope is heated by the radiation from the central illuminating source. In practice, adiabatic heating or spiral shocks would significantly heat up gravitationally unstable disks, enhancing mid-infrared emission (e.g., Ilee et al. [2011](#bib.bib27); Vorobyov et al. [2020](#bib.bib53), [2022](#bib.bib54)).
+
+The viewing angle of the disk or the envelope, which affects the observed emission distribution, is uncertain, as the observed near-infrared intensity distributions are so complicated that they do not show a circular or elliptical distribution as observed for many disks associated with normal YSOs (Liu et al. [2016](#bib.bib34); Takami et al. [2018](#bib.bib48); Laws et al. [2020](#bib.bib33), — see also Sects. [1](#S1 "1 Introduction ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). High-resolution millimeter observations using ALMA can be useful for such measurements in some cases, in particular for disks associated with pre-main sequence stars (e.g., Long et al. [2018](#bib.bib35)). However, the millimeter emission associated with FUors is often very compact, comparable to the angular resolutions of the ALMA observations (e.g., Cieza et al. [2018](#bib.bib11); Kóspál et al. [2021](#bib.bib31)), perhaps due to emission in the inner disk region enhanced by viscous heating (Takami et al. [2019](#bib.bib47)).
+As many of the near-infrared images for FUors do not show any evidence for large viewing angles, we assumed their viewing angles i to be ≲45° throughout our calculations.
+
+In Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we extend the equations adding the effect below. First, the central illuminating source may be either a compact self-luminous accretion disk (e.g., Hartmann &amp; Kenyon [1996](#bib.bib24); Audard et al. [2014](#bib.bib3), for reviews) or a star (e.g., Herbig et al. [2003](#bib.bib26); Elbakyan et al. [2019](#bib.bib18)). We derived equations for both cases, simultaneously correcting the fluxes and intensities for foreground extinction.
+In Sect. [3.5](#S3.SS5 "3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we derive the equations to check self-consistencies of the calculations.
+In Table 1, we summarize major parameters used in the following subsections.
+
+
+Table 1: Major parameters.
+
+| A_V | Visual extinction |
+| --- | --- |
+| a_λ, a_λ;θₛca(x,y,i) | See Eqs. ([6](#S3.E6))([7](#S3.E7)) |
+| B_[λ,T] | Blackbody function |
+| d | Distance to the target |
+| F_obs;λ | Observed flux for the central illuminating source at the wavelength λ |
+| F_λ(x,y) | Flux that the extended disk or envelope receives from the central source at the wavelength λ |
+| f_λ | A factor to correct foreground extinction for the wavelength λ (see Eq. [30](#S3.E30)) |
+| Iₐ;λ(x,y) | Intensity distribution for the extended disk at the wavelength λ (via single scattering) |
+| I_b;λ(x,y) | Intensity distribution for the extended disk at the wavelength λ (via double scattering) |
+| I_c;λ(x,y) | Intensity distribution for the extended disk at the wavelength λ (thermal emission from the surface layer) |
+| I_d;λ(x,y) | Intensity distribution for the extended disk at the wavelength λ (thermal emission from the disk interior) |
+| I_a′;λ(x,y) | Intensity distribution for the extended envelope at the wavelength λ (via single scattering) |
+| I_c′;λ(x,y) | Intensity distribution for the extended envelope at the wavelength λ (thermal emission) |
+| i | Viewing angle of the extended disk or envelope |
+| P₁(λ,θₛca) | Scattering phase function for the scattering angle θ_sca at the wavelength λ |
+| P₂(λ,θₛca) | Product of the scattering phase function and polarization for the scattering angle θ_sca at the wavelength λ |
+| P₂(H) | Representative constant for P₂(λ;θₛca) for the H band (λ=1.65 μm) |
+| (PI)_obs;H(x,y) | Observed PI distribution for the H band |
+| r | Distance to the central source projected to the midplane (=√(x²+y²)) |
+| T_d(x,y) | Temperature at the disk interior |
+| Tₑ(x,y) | Temperature in the envelope |
+| Tₛ(x,y) | Temperature at the surface layer of the disk |
+| x,y | Coordinate in the midplane |
+| z | Coordinate perpendicular to the midplane |
+| z_disk(x,y) | Location of the disk surface |
+| zₑₙᵥ(x,y) | Typical height of the envelope |
+| α(x,y) | Sine of the radial gazing angle of the disk surface β(x,y) |
+| β(x,y) | Radial grazing angle of the disk surface with respect to the incident light (see Fig. [2](#S3.F2)) |
+| γ̅ | Typical grazing angle of the flat compact disk from the disk surface or the envelope |
+| δ(x,y) | Radial inclination of the disk surface with respect to the midplane (see Fig. [2](#S3.F2)) |
+| θₛca(x,y,i) | Scattering angle of the light from the central illuminating source (see Fig. [2](#S3.F2)) |
+| κ_ext;λ | Dust opacity for the wavelength λ |
+| λ | Wavelength |
+| Σₑₙᵥ(x,y) | Surface density for the extended envelope |
+| τ_[l,λ](x,y) | Optical thickness of the extended envelope at line of sight of the observations |
+| τ_r,λ(x,y) | Optical thickness of the extended envelope from the central source in the radial direction |
+| ω_λ | Scattering albedo for the wavelength λ |
+
+
+### 3.2 Emission from an optically thick and geometrically thin disk
+
+#### 3.2.1 Overview
+
+We extended the approximation developed by Chiang &amp; Goldreich ([1997](#bib.bib8)) and Chiang et al. ([2001](#bib.bib10)), and discussed in Dullemond et al. ([2007](#bib.bib17)). A disk consists of a geometrically thin surface layer and an optically thick disk interior, as shown in light and dark gray in Fig. [2](#S3.F2 "Figure 2 ‣ 3.2.1 Overview ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). Throughout the paper, z is the coordinate perpendicular to the disk midplane; (x,y) is the coordinate parallel to the disk midplane; and r is the distance to the central source projected to the disk midplane (=√(x²+y²)).
+
+The optical thickness of the surface layer is about 1 along the light path to the central source, and significantly below 1 across the disk surface. Such a disk geometry was verified using realistic radiative transfer simulations with conventional models for circumstellar disks (e.g., Cotera et al. [2001](#bib.bib12); Takami et al. [2013](#bib.bib50)), and multiwavelength imaging observations for some edge-on disks (e.g., Cotera et al. [2001](#bib.bib12); Grosso et al. [2003](#bib.bib23)).
+As shown in these studies, the disk tends to have a large gradient in the optical thickness across its surface, and as a result, the location of the surface layer is relatively independent of wavelength.
+Throughout the paper, we approximated that the location of the disk surface is the same at all the wavelengths (optical to the mid-infrared; Sect. [4.1](#S4.SS1 "4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) for our calculations.
+Chiang &amp; Goldreich ([1997](#bib.bib8), [1999](#bib.bib9)) and Chiang et al. ([2001](#bib.bib10)) successfully reproduced the observed spectral energy distributions (SEDs) for some YSOs with disks using this approximation.
+
+For the following subsections we derived the equations for the following four emission components: (a) direct scattered light of the star via the surface layer (single scattering; Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")); (b) light scattered from the surface layer toward the disk interior, and re-scattered in the disk interior toward the outside (double scattering; Sect. [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")); (c) thermal emission from the surface layer (Sect. [3.2.4](#S3.SS2.SSS4 "3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")); and (d) thermal emission from the disk interior (Sect. [3.2.5](#S3.SS2.SSS5 "3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). Fig. [2](#S3.F2 "Figure 2 ‣ 3.2.1 Overview ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the schematic views for these components.
+
+![Figure 2](assets/66_2310.01813/concept.png)
+
+
+Figure 2: A simplified disk geometry with a surface layer and the disk interior. The panels (a)-(d) explain the four emission components we discuss in Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")-[3.2.5](#S3.SS2.SSS5 "3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), respectively. The green arrows indicate scattering of the stellar light at the wavelength of the observations. The blue arrows indicate the stellar light responsible for heating the surface layer and the disk interior. The red arrows indicate thermal emission from the surface layer and the disk interior. In the top panel,
+β is the radial grazing angle of the disk surface with respect to the incident light from the central illuminating source;
+δ is the radial inclination angle of the disk surface with respect to the midplane;
+and θ is the scattering angle.
+
+Full numerical radiative transfer simulations for optically thick dust disks often include the presence of an inner disk edge that can receive stellar light. This physical process would significantly increase the temperature of the entire disk (e.g., Whitney et al. [2003b](#bib.bib59); Robitaille [2011](#bib.bib40)). We assumed that this radiative heating is negligible for the reasons below. It has been suggested that the FUors are associated with an optically thick compact ionized disk inside the dust disk (e.g., Hartmann &amp; Kenyon [1996](#bib.bib24); Zhu et al. [2008](#bib.bib65)). Such a disk can block stellar light toward the inner wall of the dusty disk.
+
+#### 3.2.2 Single scattering
+
+The intensity is approximately described as:
+
+
+$$
+\begin{aligned}
+I_{a;\lambda}(x,y) &amp; \sim &amp; \frac{F_{\lambda}(x,y) \alpha(x,y) \omega_{\mathrm{\lambda}}P_{1}(\lambda,\theta_{{}_{\mathrm{sca}}(x,y,i)})}{\cos i},\\
+\alpha(x,y) &amp; = &amp; \sin \beta(x,y),
+\end{aligned}
+$$
+
+(1) (2)
+
+
+where
+$F_{\lambda}(x,y)$ is the flux density of illumination by the central source for a unit area perpendicular to the direction of the incident light;
+ω_λ is the scattering albedo;
+i is the viewing angle of the disk;
+P₁(λ;θ_[sca(x,y,i)]) is the scattering phase function of the dust grains;
+θₛca(x,y,i) is the scattering angle;
+and β(x,y) is the radial grazing angle of the disk surface with respect to the incident light from the central illuminating source.
+Eq. ([1](#S3.E1 "1 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) implies that the light observed via single scattering is a product of
+the light that the surface layer received from the star F_λ α,
+the efficiency of scattering ω_λ P₁,
+and an enhancement for the observations due to the viewing angle 1/cos i.
+
+To accurately estimate the last term, we need to use the viewing angle of the disk surface with respect to line of sight of the observations rather than i. The alternative use of 1/cos i allowed us to reasonably simplify the calculations, but it is accurate only if the disk surface is nearly parallel to the disk midplane. In Sects. [3.5.1](#S3.SS5.SSS1 "3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we investigate how this simplification affects the accuracies of our calculations.
+
+As described in Sect [3.1](#S3.SS1 "3.1 Overview ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we assumed the viewing angle of the disk i to be ≲45°. Therefore, the 1/cos i term also yielded changes in the intensities of ∼30 %; this is significantly smaller than other uncertainties and systematic errors discussed later.
+
+For the polarized intensity in H band, Eq. ([1](#S3.E1 "1 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) is revised to:
+
+
+$$
+(PI)_{a;H}(x,y)\sim\frac{F_{H}(x,y) \alpha(x,y) \omega_{H}P_{2}(H;\theta_{\mathrm{sca(x,y,i)}})}{\cos i},
+$$
+
+ |  | (3) |
+
+where P₂ is the scattering phase function of the dust grains multiplied by the degree of polarization.
+For the polarization intensity, this single scattering component dominates the observations. The emission via multiple scattering is significantly fainter for the reason given below, as demonstrated using numerical simulations by Takami et al. ([2013](#bib.bib50)). For small grains, for which photons are fairly isotropically scattered, the scattered photons are polarized with a variety of position angles, canceling each other out. For large grains, which scatter most of the photons forward (that is with small θ_sca), the polarization of the individual photons is significantly reduced after the first scattering (see, e.g., Fig. 6 in Takami et al. [2013](#bib.bib50)). Takami et al. ([2013](#bib.bib50)) executed radiative transfer calculations using more realistic disk models, which yielded an upper limit of the contribution of multiple scattering of 10 % of the observed PI distribution.
+
+Therefore, we replaced (PI)ₐ;H(x,y) in Eq. ([3](#S3.E3 "3 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) by (PI)_obs;H(x,y), which is the observed PI distribution in H band, and derived the following equation:
+
+
+$$
+(PI)_{\mathrm{obs};H}(x,y)\sim\frac{F_{H}(x,y) \alpha(x,y) \omega_{H}P_{2}(H;\theta_{\mathrm{sca,(x,y,i)}})}{\cos i}.
+$$
+
+ |  | (4) |
+
+Using Eqs. ([1](#S3.E1 "1 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([4](#S3.E4 "4 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) we derived:
+
+
+$$
+I_{a;\lambda}(x,y)\sim a_{\lambda;\theta_{\mathrm{sca}}(x,y,i)}\frac{F_{\lambda}(x,y)}{F_{H}(x,y)}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}(PI)_{\mathrm{obs};H}(x,y),
+$$
+
+(5)
+
+
+where
+
+
+$$
+a_{\lambda;\theta_{\mathrm{sca}}(x,y,i)}=\frac{P_{1}(\lambda;\theta_{\mathrm{sca(x,y,i)}})}{P_{2}(H;\theta_{\mathrm{sca(x,y,i)}})}.
+$$
+
+(6)
+
+
+The scattering angle θ_sca depends on the viewing angle i, which is uncertain as discussed above. Furthermore, this angle is not exactly the same at the individual positions (x,y) of the disk: these are smaller and larger at the near and far sides of the disk, respectively. To avoid complexities, we used a representative constant for a_λ;θₛca(x,y,i) defined below for each dust model:
+
+
+$$
+a_{\lambda}=\exp[0.5(\log a_{\lambda;\min}+\log a_{\lambda;\max})],
+$$
+
+(7)
+
+
+where $a_{\lambda;\min}$ and a_λ;max are the minimum and maximum values measured at θ_sca=45°–135°.
+Replacing a_λ;θₛca(x,y,i) in Eq. ([5](#S3.E5 "5 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) by a_λ in Eq. ([7](#S3.E7 "7 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we derived:
+
+
+$$
+I_{a;\lambda}(x,y)\sim a_{\lambda}\frac{F_{\lambda}(x,y)}{F_{H}(x,y)}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}(PI)_{\mathrm{obs};H}(x,y).
+$$
+
+(8)
+
+
+Fig. [3](#S3.F3 "Figure 3 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows a_λ;θₛca for individual dust models at 3.5, 4.8 and 12 μm. We derived the phase function (I/F₀)_λ;θₛca using the Henyey-Greenstein approximation. To derive P₂(H;θₛca), we used the approximation described below. We first derived the degree of polarization at θ_sca=90° using the dust parameter files for HO-CHUNK, interpolating the value for the target wavelengths using scipy.interpolate.interp1d. We then scaled the sine function using this value to derive the degree of polarization, and multiplied it by the Henyey-Greenstein function.
+The same approximation is also used for the HO-CHUNK radiative transfer code (Whitney et al. [2003b](#bib.bib59), ; Section 2).
+Takami et al. ([2013](#bib.bib50)) executed accurate calculations for the degree of polarization using the Mie theory, and showed that this approximation works well (see their Fig. 6).
+
+![Figure 3](assets/66_2310.01813/phase1.png)
+
+
+Figure 3: a_λ;θₛca for the three target wavelengths and dust models. The black solid, dashed and dotted lines at the right side of the each panel are a_λ derived using Eq. ([7](#S3.E7 "7 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). The gray boxes show the range of the angles used to determine a_λ (see the text for details).
+
+In Fig. [3](#S3.F3 "Figure 3 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") the parameter a_λ;θₛca
+varies around the representative constant a_λ by a factor of 1.3-1.4, 1.3-1.6, and 1.9-2.2 for λ=3.5, 4.8 and 12 μm, respectively, at scattering angles of 45°-135°. We regard these factors as possible systematic errors in the calculated intensity distributions.
+
+The range of scattering angles to derive a_λ was selected based on the viewing angle of the disk (i≲45°) discussed in Sect. [3.1](#S3.SS1 "3.1 Overview ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). In practice, the height of the disk surface from the midplane makes the scattering angles smaller. Fig. [3](#S3.F3 "Figure 3 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows that $a_{\lambda;\min}$ and a_λ;max derived above are actually valid for scattering angles as small as 10°-20°. Therefore, the adopted approximation would be valid unless the disk does not include extremely small scattering angles in the near side of the disk.
+
+#### 3.2.3 Double scattering
+
+We estimated the intensity distribution via double scattering on small grains using the following equation:
+
+
+$$
+I_{b;\lambda}(x,y)\sim\frac{F_{\lambda}(x,y)\alpha(x,y)\omega_{\mathrm{\lambda}}}{2}\frac{\omega_{\mathrm{\lambda}}}{4\pi}\frac{1}{\cos i}=\frac{F_{\lambda}(x,y)\alpha(x,y)\omega_{\mathrm{\lambda}}^{2}}{8\pi \cos i}.
+$$
+
+(9)
+
+
+The first, second, and third terms in the middle of the equation correspond to the light scattered at the surface layer into the disk interior, the scattering in the disk interior toward the outside, and an enhancement due to the viewing angle, respectively. The first term implies that half of the scattered light at the surface layer goes to the disk interior. For the second term, we approximated that the scattering occurs isotropically. As described in Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the validity of this approximation was demonstrated by numerical simulations for polarized intensity by Takami et al. ([2013](#bib.bib50)).
+
+We derived α(x,y) using Eq. ([4](#S3.E4 "4 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) as:
+
+
+$$
+\alpha(x,y)\sim\frac{\cos i}{\omega_{H} F_{H}(x,y) P_{2}(H;\theta_{\mathrm{sca(x,y,i)}})}(PI)_{\mathrm{obs};H}(x,y).
+$$
+
+(10)
+
+
+Fig. [4](#S3.F4 "Figure 4 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows P₂(H;θₛca) for the three dust models. As for Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we derived the representative constants as:
+
+
+$$
+P_{2}(H)=\exp\left\lbrace 0.5\left(\log[P_{2}(H)_{\min}]+\log[P_{2}(H)_{\max}]\right)\right\rbrace ,
+$$
+
+(11)
+
+
+where $P_{2}(H)_{\min}$ and P₂(H)ₘₐₓ are the minimum and maximum values measured at θ_sca=45°-135°. In this range of scattering angles, P₂(H;θₛca) varies by up to a factor of ∼2 in terms of the representative constant P₂(H).
+As for $a_{\lambda;\min}$ and a_λ;max in Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), $P_{2}(H)_{\min}$ and P₂(H)ₘₐₓ derived in this range of scattering angle is valid for small scattering angles caused by the height of the disk surface, down to θ_scat=3°-8°.
+
+Replacing P₂(H;θₛca) in Eq. ([10](#S3.E10 "10 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) by P₂(H), we derived:
+
+
+$$
+\alpha(x,y)\sim\frac{\cos i}{\omega_{H}F_{H}(x,y)P_{2}(H)}(PI)_{\mathrm{obs};H}(x,y).
+$$
+
+(12)
+
+
+Substituting this equation to ([9](#S3.E9 "9 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we derived:
+
+
+$$
+\begin{aligned}
+I_{b;\lambda}(x,y) &amp; \sim &amp; \frac{F_{\lambda}(x,y)}{F_{H}(x,y)}\frac{\omega_{\mathrm{\lambda}}^{2}}{8\pi\omega_{H}P_{2}(H)}(PI)_{\mathrm{obs};H}(x,y)\\
+\sim &amp; \frac{\omega_{\mathrm{\lambda}}}{8\pi a_{\lambda}P_{2}(H)}I_{a;\lambda}(x,y).
+\end{aligned}
+$$
+
+(13)
+
+
+Eq. ([13](#S3.E13 "13 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) shows that I_b;λ(x,y) is identical to Iₐ;λ(x,y) but with a different intensity level.
+
+![Figure 4](assets/66_2310.01813/phase2.png)
+
+
+Figure 4: P₂(H;θₛca) for different dust models. The black solid, dashed and dotted lines at the right side of the panel are the representative constants P₂(H) derived using Eq. ([11](#S3.E11 "11 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). The gray boxes show the range of the angles used to determine P₂(H) (see the text for details).
+
+For scattering with large grains, for which forward scattering dominates, the scattered light would be propagated mainly along the disk surface, and faint in the other directions including those toward the disk interior. As a result, the contribution of I_b;λ(x,y) is smaller than the case with small grains. We therefore used I_b;λ(x,y) described in Eq. in ([13](#S3.E13 "13 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) as an upper limit.
+
+#### 3.2.4 Thermal emission from the surface layer
+
+The observed intensity would be described as follows:
+
+
+$$
+\begin{aligned}
+I_{c;\lambda}(x,y) &amp; \sim &amp; \frac{\tau_{\lambda}(x,y)(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{s}}(x,y)}}{\cos i}\\
+\sim &amp; \frac{\alpha(x,y)(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{s}}(x,y)}}{\cos i}
+\end{aligned}
+$$
+
+(14)
+
+
+where τ_λ(x,y) is the optical thickness of the surface layer perpendicular to the disk plane;
+B_[λ,T] is the blackbody function;
+and Tₛ(x,y) is the temperature of the surface layer.
+Substituting Eq. ([12](#S3.E12 "12 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to ([14](#S3.E14 "14 ‣ 3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we derived:
+
+
+$$
+\begin{aligned}
+I_{c;\lambda}(x,y) &amp; \sim &amp; \frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}F_{H}(x,y)P_{2}(H)}B_{\lambda,T_{\mathrm{s}}(x,y)}(PI)_{\mathrm{obs};H}(x,y).
+\end{aligned}
+$$
+
+(15)
+
+
+The temperature Tₛ(x,y) is derived using the following equation for the thermal budget of the surface layer:
+
+
+$$
+\alpha(x,y)\int(1-\omega_{\mathrm{\lambda}})F_{\lambda}(x,y)d\lambda\sim 4\pi\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{s}}(x,y)}d\lambda.
+$$
+
+(16)
+
+
+The left and right sides of the equation correspond to the total energies radiating in and out, respectively.
+Substituting Eq. ([12](#S3.E12 "12 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we derived:
+
+
+$$
+\begin{aligned}
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{s}}(x,y)}d\lambda\\
+\sim\frac{\cos i}{4\pi\omega_{H}F_{H}(x,y)P_{2}(H)}\left[\int(1-\omega_{\mathrm{\lambda}})F_{\lambda}(x,y)d\lambda\right]\\
+\times(PI)_{\mathrm{obs};H}(x,y).
+\end{aligned}
+$$
+
+(17)
+
+
+#### 3.2.5 Thermal emission from the disk interior
+
+The observed intensity would be described as follows:
+
+
+$$
+I_{d;\lambda}(x,y)\sim\frac{B_{\lambda,T_{\mathrm{d}}(x,y)}}{\cos i},
+$$
+
+(18)
+
+
+where T_d(x,y) is the temperature of the disk interior just below the surface layer.
+
+To derive T_d(x,y), we considered the thermal budget as follows: half of radiation reaching to the surface layer is scattered or reemitted toward the disk interior, while the remain half escapes in the opposite direction (Chiang &amp; Goldreich [1997](#bib.bib8); Chiang et al. [2001](#bib.bib10); Dullemond et al. [2007](#bib.bib17)). We approximated that all the former radiation is absorbed in the disk interior. The thermal radiation from the disk interior escapes only outside of the disk.
+Therefore:
+
+
+$$
+\frac{\alpha(x,y)}{2}\int F_{\lambda}(x,y)d\lambda\sim\pi\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{d}}(x,y)}d\lambda,
+$$
+
+(19)
+
+
+where the left and right sides of the equation correspond to total energies radiating in and out, respectively.
+Substituting Eq. ([12](#S3.E12 "12 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we derived:
+
+
+$$
+\begin{aligned}
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{d}}(x,y)}d\lambda\\
+\sim\frac{\cos i}{2\pi\omega_{H}F_{H}(x,y)P_{2}(H)}\left[\int F_{\lambda}(x,y)d\lambda\right](PI)_{\mathrm{obs};H}(x,y).
+\end{aligned}
+$$
+
+(20)
+
+
+In practice, some radiation from the disk surface toward the disk interior is not absorbed but scattered toward the outside of the disk, implying that the right side of Eq. ([20](#S3.E20 "20 ‣ 3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) should be smaller to some extent than described. As a result, the temperature, and therefore I_d;λ derived using Eq. ([18](#S3.E18 "18 ‣ 3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) were overestimated to some extent.
+
+### 3.3 Emission from an optically thin envelope
+
+We considered radiative transfer processes similar to (a) and (c) shown in Fig. [2](#S3.F2 "Figure 2 ‣ 3.2.1 Overview ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and discussed in Sects [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [3.2.4](#S3.SS2.SSS4 "3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+If the envelope is geometrically thin, the emission via single scattering is described as:
+
+
+$$
+I_{a^{\prime};\lambda}(x,y)\sim\frac{F_{\lambda}(x,y) \kappa_{\mathrm{ext};\lambda}\Sigma_{\mathrm{env}}(x,y) \omega_{\mathrm{\lambda}}P_{1}(\lambda;\theta_{\mathrm{sca(x,y,i)}})}{\cos i},
+$$
+
+(21)
+
+
+where κ_ext;λ is the dust opacity; and Σₑₙᵥ(x,y) is the column density of dust associated with unit area of the envelope.
+This equation is the same as Eq. ([1](#S3.E1 "1 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) for the surface layer of the disk, but α(x,y) is replaced by κ_ext;λΣₑₙᵥ(x,y).
+In reality, the radiation field at the individual positions in the envelope $F_{\lambda}(x,y)$ is also a function of z. We used a representative value over z (hereafter z_env) to reasonably simplify the calculations (Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+Applying calculations similar to those in Sects. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we derived:
+
+
+$$
+\sim\frac{F_{H}(x,y) \kappa_{\mathrm{ext};H}\Sigma_{\mathrm{env}}(x,y) \omega_{H}P_{2}(H;\theta_{\mathrm{sca(x,y,i)}})}{\cos i},
+$$
+
+(22)
+
+
+$$
+\Sigma_{\mathrm{env}}(x,y)\sim\frac{\cos i}{F_{H}(x,y) \kappa_{\mathrm{ext};H} \omega_{H}P_{2}(H;\theta_{\mathrm{sca(x,y,i)}})}(PI)_{\mathrm{obs};H}(x,y),
+$$
+
+(23)
+
+
+$$
+I_{a^{\prime};\lambda}(x,y)\sim a_{\lambda}\frac{F_{\lambda}(x,y)}{F_{H}(x,y)}\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}(PI)_{\mathrm{obs};H}(x,y)
+$$
+
+(24)
+
+
+The thermal emission from the optically thin envelope is described as:
+
+
+$$
+I_{c^{\prime};\lambda}(x,y)=\frac{\kappa_{\mathrm{ext};\lambda}\Sigma_{\mathrm{env}}(x,y)(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{e}}(x,y)}}{\cos i}.
+$$
+
+(25)
+
+
+Substituting Eq. ([23](#S3.E23 "23 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) we derived:
+
+
+$$
+\begin{aligned}
+I_{c^{\prime};\lambda}(x,y) &amp; \sim &amp; \frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}F_{H}(x,y)P_{2}(H)}\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\\
+\times B_{\lambda,T_{\mathrm{e}}(x,y)}(PI)_{\mathrm{obs};H}(x,y).
+\end{aligned}
+$$
+
+(26)
+
+
+We derived the temperature Tₑ(x,y) using the following equation:
+
+
+$$
+4\pi\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{e}}(x,y)}d\lambda\sim\int(1-\omega_{\mathrm{\lambda}})F_{\lambda}(x,y)d\lambda.
+$$
+
+(27)
+
+
+The left and right sides of the equation correspond to the energy radiating out and in, respectively.
+
+If the envelope is geometrically thick, one may want to remove the 1/cos i term from the above equations. This does not affect Eqs. ([24](#S3.E24 "24 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([26](#S3.E26 "26 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([27](#S3.E27 "27 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), as the term has been canceled out. Furthermore, the term was canceled out when we used Eq. ([23](#S3.E23 "23 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) in Sect. [3.5.2](#S3.SS5.SSS2 "3.5.2 Optical thickness of the extended envelope ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). Therefore, we can use the same equations for a geometrically thick envelope as well.
+
+### 3.4 Radiation from the illuminating source
+
+#### 3.4.1 Overview
+
+In Sects. [3.2](#S3.SS2 "3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [3.3](#S3.SS3 "3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we derived the equations for the individual emission components as functions of $F_{\lambda}(x,y)$, that is radiation field by the central illuminating source at individual positions.
+In this subsection, we will replace them using the observed flux for the central source, considering the fact that
+the illuminating source is either a star or a flat compact self-luminous disk.
+
+If the illuminating source is a star, the radiation of which is isotropic, the radiation field F_λ is approximately described for a geometrically thin disk or envelope as follows:
+
+
+$$
+F_{\lambda}(x,y)\sim\frac{d^{2}}{r^{2}}f_{\lambda}^{-1}F_{\mathrm{obs},\lambda},
+$$
+
+(28)
+
+
+where F_obs,λ is the observed flux from the central illuminating source;
+d is the distance from the observer to the target;
+and f_λ is a factor to correct the foreground extinction, which is defined as:
+
+
+$$
+f_{\lambda}=\exp(-0.921A_{\lambda}),
+$$
+
+(29)
+
+
+where A_λ is the extinction at the wavelength λ (Spitzer [1978](#bib.bib45)).
+Throughout the paper, we derived A_λ/A_V using the opacity for the ‘Dust2’ model for molecular clouds (Sect. [2](#S2 "2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). As a result, Eq. ([29](#S3.E29 "29 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) could alternatively be described as follows:
+
+
+$$
+f_{\lambda}=\exp\left[-0.921A_{V}\left(\frac{\kappa_{\mathrm{ext},\lambda}}{\kappa_{\mathrm{ext},V}}\right)_{\mathrm{Dust2}}\right],
+$$
+
+(30)
+
+
+where (κ_ext,λ/κ_ext,V)_Dust2 is the dust opacity normalized to that of the V band (λ=0.55 μm) based on the ‘Dust2’ model.
+We assumed that there is no extinction between the central illuminating source and the disk or the envelope as it is likely that the strong FUor winds blow up dust grains in these regions (Takami et al. [2019](#bib.bib47)).
+
+If the illuminating source is a flat compact disk, Eq. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) is replaced with:
+
+
+$$
+F_{\lambda}(x,y)\sim\frac{d^{2}}{r^{2}}\left(\frac{\gamma}{\cos i}\right)f_{\lambda}^{-1}F_{\mathrm{obs},\lambda},
+$$
+
+(31)
+
+
+where γ is the sine of the grazing angle of the flat inner disk from the observer and the extended disk or envelope, therefore
+
+
+$$
+\gamma=\mathrm{sin [tan^{-1}}(z/r)].
+$$
+
+(32)
+
+
+In reality, γ varies with position on the disk surface and in the envelope, but inclusion of this variation would make the calculations too complicated to derive the intensity distributions in a straightforward manner.
+Therefore, we used constant values for our calculations (0.1, 0.2, and 0.4; Sect [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"); hereafter γ̅), and investigate how this approximation affects the accuracy of our calculations.
+
+The term 1/cos i in Eq. ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) is to correct the observed flux for the viewing angle of the flat compact disk.
+Due to the assumed flat nature (z∼0) of the compact disk, the term 1/cos i in this equation is free from the systematic errors discussed in Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). To discriminate between these two cases, we bracketed 1/cos i with γ for those originating from Eq. ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+Liu et al. ([2016](#bib.bib34)) showed the SEDs observed for a few FUors, with the stellar continuum that the authors derived based on their model fitting of the entire SED using their radiative transfer simulations. For their simulations, the central illuminating source is a star, however, the infrared excess over the stellar continuum is apparent at λ≳ 3 μm as the inner disk is heated by stellar radiation. Therefore we regarded the illuminating source as an inner disk at λ≥3 μm.
+
+#### 3.4.2 Revised equations for intensities and temperatures
+
+We revised Eqs. ([8](#S3.E8 "8 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([15](#S3.E15 "15 ‣ 3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([17](#S3.E17 "17 ‣ 3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([18](#S3.E18 "18 ‣ 3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([20](#S3.E20 "20 ‣ 3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([24](#S3.E24 "24 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([26](#S3.E26 "26 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([27](#S3.E27 "27 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) by substituting ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). We also applied foreground extinction to the observed polarized intensity distributions (PI)_obs;H(x,y); the derived intensity distributions Iₐ;λ(x,y), I_c;λ(x,y), I_d;λ(x,y), I_a′;λ(x,y), and I_c′;λ(x,y); and the observed flux of the central source F_obs,λ.
+We corrected these parameters for foreground extinction by multiplying f_λ defined in Eq. ([30](#S3.E30 "30 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+For the case where the illuminating source is a star at λ&lt;3 μm, we substituted Eq. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to $F_{H}(x,y)$ for all of the above equations. We also substituted Eq. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to $F_{\lambda}(x,y)$ in Eqs. ([17](#S3.E17 "17 ‣ 3.2.4 Thermal emission from the surface layer ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([20](#S3.E20 "20 ‣ 3.2.5 Thermal emission from the disk interior ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([27](#S3.E27 "27 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) as the heating of the extended disk or envelope is dominated by illumination at λ&lt;3 μm (Sect. [4.1](#S4.SS1 "4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). In contrast, we substituted Eq. ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), that of a flat compact disk, to ([8](#S3.E8 "8 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([24](#S3.E24 "24 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to derive the intensity distributions for single scattered light in mid-infrared wavelengths. As a result, the revised equations are:
+
+
+$$
+\frac{I_{a;\lambda}(x,y)}{F_{\mathrm{obs},\lambda}}\sim a_{\lambda}\left(\frac{\overline{\gamma}}{\cos i}\right)\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+$$
+
+(33)
+
+
+$$
+\begin{aligned}
+I_{c;\lambda}(x,y) &amp; \sim &amp; \frac{f_{\lambda}}{P_{2}(H)}\frac{r^{2}}{d^{2}}\frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}}\\
+\times B_{\lambda,T_{\mathrm{s}}(x,y)}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(34)
+
+
+$$
+\begin{aligned}
+I_{d;\lambda}(x,y) &amp; \sim &amp; f_{\lambda}\frac{B_{\lambda,T_{\mathrm{d}}(x,y)}}{\cos i}\\
+\frac{I_{a^{\prime};\lambda}(x,y)}{F_{\mathrm{obs},\lambda}} &amp; \sim &amp; a_{\lambda}\left(\frac{\overline{\gamma}}{\cos i}\right)\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(35) (36)
+
+
+$$
+\begin{aligned}
+I_{c^{\prime};\lambda}(x,y) &amp; \sim &amp; \frac{f_{\lambda}}{P_{2}(H)}\frac{r^{2}}{d^{2}}\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}}\\
+\times B_{\lambda,T_{\mathrm{e}}(x,y)}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(37)
+
+
+$$
+\begin{aligned}
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{s}}(x,y)}d\lambda\\
+\sim\frac{\cos i}{4\pi\omega_{H}P_{2}(H)}\left[\int(1-\omega_{\mathrm{\lambda}})f_{\lambda}^{-1}F_{\mathrm{obs},\lambda}d\lambda\right]\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(38)
+
+
+$$
+\begin{aligned}
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{d}}(x,y)}d\lambda\\
+\sim\frac{\cos i}{2\pi\omega_{H}P_{2}(H)}\left[\int f_{\lambda}^{-1}F_{\mathrm{obs},\lambda}d\lambda\right]\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(39)
+
+
+$$
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{e}}(x,y)}d\lambda\sim\frac{d^{2}}{4\pi r^{2}}\int(1-\omega_{\mathrm{\lambda}})f_{\lambda}^{-1}F_{\mathrm{obs},\lambda}d\lambda.
+$$
+
+(40)
+
+
+If the central source is a self-luminous disk,
+we alternatively substituted Eq. ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to $F_{H}(x,y)$ and $F_{\lambda}(x,y)$ for all equations. As a result,
+we replaced Eqs. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([34](#S3.E34 "34 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([36](#S3.E36 "36 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([37](#S3.E37 "37 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([40](#S3.E40 "40 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) with the following Equations:
+
+
+$$
+\frac{I_{a;\lambda}(x,y)}{F_{\mathrm{obs},\lambda}}\sim a_{\lambda}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+$$
+
+(41)
+
+
+$$
+\begin{aligned}
+I_{c;\lambda}(x,y) &amp; \sim &amp; \frac{f_{\lambda}}{P_{2}(H)}\frac{r^{2}}{d^{2}}\frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}}B_{\lambda,T_{\mathrm{s}}(x,y)}\\
+\times\left(\frac{\overline{\gamma}}{\cos i}\right)^{-1}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(42)
+
+
+$$
+\begin{aligned}
+\frac{I_{a^{\prime};\lambda}(x,y)}{F_{\mathrm{obs},\lambda}} &amp; \sim &amp; a_{\lambda}\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{\omega_{\mathrm{\lambda}}}{\omega_{H}}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(43)
+
+
+$$
+\begin{aligned}
+I_{c^{\prime};\lambda}(x,y) &amp; \sim &amp; \frac{f_{\lambda}}{P_{2}(H)}\frac{r^{2}}{d^{2}}\frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{1-\omega_{\mathrm{\lambda}}}{\omega_{H}}B_{\lambda,T_{\mathrm{e}}(x,y)}\\
+\times\left(\frac{\overline{\gamma}}{\cos i}\right)^{-1}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs},H}},
+\end{aligned}
+$$
+
+(44)
+
+
+$$
+\int(1-\omega_{\mathrm{\lambda}})B_{\lambda,T_{\mathrm{e}}(x,y)}d\lambda\sim\frac{d^{2}}{4\pi r^{2}}\left(\frac{\overline{\gamma}}{\cos i}\right)\int(1-\omega_{\mathrm{\lambda}})f_{\lambda}^{-1}F_{\mathrm{obs},\lambda}d\lambda.
+$$
+
+(45)
+
+
+We used these equations together with ([7](#S3.E7 "7 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([11](#S3.E11 "11 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([13](#S3.E13 "13 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))
+for a_λ, (P₂)_H, and I_b;λ(x,y), respectively,
+to derive the intensity distributions.
+As shown in Eqs. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([36](#S3.E36 "36 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([43](#S3.E43 "43 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")),
+Iₐ;λ(x,y)
+and
+I_a′;λ(x,y)
+(therefore I_b;λ(x,y) as well; see Sect. [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) are identical to PI_obs;H(x,y) but with different intensities levels under the given approximations of scattering angles made in Sects. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+
+### 3.5 Checking self-consistencies
+
+In this subsection we derive the equations to check self-consistencies of calculations for an extended disk (Sect. [3.5.1](#S3.SS5.SSS1 "3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and an envelope ([3.5.2](#S3.SS5.SSS2 "3.5.2 Optical thickness of the extended envelope ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+#### 3.5.1 Surface geometry of the extended disk
+
+We summarize below the approximations which can potentially cause significant systematic errors, among those we used in previous subsections:
+
+- We multipled the intensities by 1/cos i, where i is the viewing angle of the disk midplane, for the enhancement of the intensity, ignoring the inclination of the disk surface from the midplane at individual positions (Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+- We derived Eqs. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), omitting the term for the height of the disk surface from the midplane or the vertical distribution of the envelope (Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+- We used a representative constant γ̅, without including its spatial variation (Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+In this subsection we derive the equations to investigate this.
+We first discuss the case that the central illuminating source is a star.
+Substituting Eq. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) to ([12](#S3.E12 "12 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), and also correcting foreground extinction for (PI)_obs;H, we derived:
+
+
+$$
+\alpha(x,y)\sim\frac{r^{2}\cos i}{d^{2}\omega_{H}P_{2}(H)}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs};H}}.
+$$
+
+(46)
+
+
+As defined in Eq. ([2](#S3.E2 "2 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), α(x,y) must range between 0 and 1.
+
+We derived the inclination of the disk surface δ(x,y) in the radial direction in terms of the disk midplane, and its height from the disk midplane as:
+
+
+$$
+\begin{aligned}
+\delta(x,y) &amp; = &amp; \tan^{-1}[z_{\mathrm{disk}}(x,y)/r]+\beta(x,y)\\
+= &amp; \tan^{-1}[z_{\mathrm{disk}}(x,y)/r]+\sin^{-1}\alpha(x,y),\\
+z_{\mathrm{disk}}(x,y) &amp; = &amp; \int_{0}^{r}\tan \delta(x,y) dr.
+\end{aligned}
+$$
+
+(47) (48)
+
+
+The integrations in Eq. ([48](#S3.E48 "48 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) would be made from the central source toward all the position angles. In practice, the central illuminating source is extremely bright compared with the extended emission, making the observations of the PI distribution close to the central source unreliable (Liu et al. [2016](#bib.bib34); Takami et al. [2018](#bib.bib48); Laws et al. [2020](#bib.bib33), see Sect. [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+Therefore, we alternatively executed the integration as follows:
+
+
+$$
+z_{\mathrm{disk}}(x,y)=z_{\mathrm{disk};r_{\min}}(x,y)+\int_{r_{\min}}^{r}\tan \delta(x,y) dr,
+$$
+
+(49)
+
+
+where $z_{\mathrm{disk};r_{\min}}(x,y)$ is the height of the disk surface at the outer edge of the software aperture mask at the central source, which is a free parameter. We cannot constrain this parameter from the observations (Takami et al. [2014](#bib.bib49)).
+The adopted $z_{\mathrm{disk};r_{\min}}(x,y)$ and calculated z_disk(x,y) must be approximately consistent with γ̅ defined and used in Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+In Sect. [4.2](#S4.SS2 "4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we adjusted $z_{\mathrm{disk};r_{\min}}(x,y)$ to investigate whether self-consistent solutions exist.
+
+If the central illuminating source is a compact self-luminous disk, we replaced Eq. ([46](#S3.E46 "46 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) with the equation below, using Eq. ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) instead of ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")):
+
+
+$$
+\alpha(x,y)\sim\frac{r^{2}\cos i}{d^{2}\omega_{H}P_{2}(H)}\left(\frac{\overline{\gamma}}{\cos i}\right)^{-1}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs};H}}.
+$$
+
+(50)
+
+
+We calculated z_disk(x,y) and δ_disk(x,y) by substituting this equation to Eq. ([47](#S3.E47 "47 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and execute numerical integrations with Eq. ([49](#S3.E49 "49 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+For some cases, the calculated values of α(x,y) and δ(x,y) exceed 1 and 90°, respectively (Sect. [4.2](#S4.SS2 "4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+In these cases, we conclude that the given combination of the SED, the central source and the dust model is not consistent with the PI distributions in H band.
+
+#### 3.5.2 Optical thickness of the extended envelope
+
+We checked optical thicknesses for the following two directions: the radial direction
+(τ_r;λ); and the line of sight to the observer, that is:
+
+
+$$
+\tau_{l;\lambda}(x,y)=\frac{\kappa_{\mathrm{ext};\lambda}\Sigma_{\mathrm{env}}(x,y)}{\cos i}.
+$$
+
+(51)
+
+
+Substituting Eq. ([23](#S3.E23 "23 ‣ 3.3 Emission from an optically thin envelope ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), and also correcting foreground extinction for (PI)_obs;H, we derived the following equations in the cases that the central illuminating source is a star and a flat compact disk, respectively:
+
+
+$$
+\begin{aligned}
+\tau_{l;\lambda}(x,y) &amp; \sim &amp; \frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{r^{2}}{d^{2}\omega_{H}P_{2}(H)}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs};H}},\\
+\tau_{l;\lambda}(x,y) &amp; \sim &amp; \frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}\frac{r^{2}}{d^{2}\omega_{H}P_{2}(H)}\left(\frac{\overline{\gamma}}{\cos i}\right)^{-1}\frac{(PI)_{\mathrm{obs};H}(x,y)}{F_{\mathrm{obs};H}}.
+\end{aligned}
+$$
+
+
+Suppose that, at each of the (x,y) positions, the dust grains are vertically and uniformly distributed up to a height twice the typical value zₑₙᵥ(x,y).
+We would then be able to estimate τᵣ;λ as:
+
+
+$$
+\tau_{\mathrm{r};\lambda}(x,y)\sim\int_{r_{\min}}^{r_{\max}}\frac{\tau_{l;\lambda}(x,y)}{4z_{\mathrm{env}}(x,y)}dr.
+$$
+
+(54)
+
+
+As zₑₙᵥ(x,y)∼γ̅r (Eq. [32](#S3.E32 "32 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), we revised this equation as:
+
+
+$$
+\tau_{\mathrm{r};\lambda}(x,y)\sim\int_{r_{\min}}^{r_{\max}}\frac{\tau_{l;\lambda}(x,y)}{4\overline{\gamma}r}dr.
+$$
+
+(55)
+
+
+We regard this value as a typical optical thickness in the radial direction.
+As for Eq. ([49](#S3.E49 "49 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), the integrations were made for all the position angles.
+The equation yields a lower limit of the actual optical thickness as we cannot include the opacities within $r_{\min}$.
+
+## 4 Application
+
+In this section, we apply the equations in Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") to two FUors: FU Ori and V1735 Cyg.
+We summarize the properties of these objects in Table [2](#S4.T2 "Table 2 ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+For H band imaging polarimetry, we used the images obtained using Subaru-HiCIAO by Takami et al. ([2018](#bib.bib48)).
+As shown in Fig. [5](#S4.F5 "Figure 5 ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), each object is associated with (1) a bright arm-like feature or two; and (2) surrounding diffuse extended emission. As discussed in Sect. [1](#S1 "1 Introduction ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we regard the former as the features of our major interest for understanding the accretion process onto FUors.
+
+
+Table 2: Targets.
+
+| Target | Distanceᵃ (pc) | A_V | L_sourceᵇ ($L_{\sun}$) |
+| --- | --- | --- | --- |
+| FU Ori | 408±3 | 1.5ᶜ | 1.0×10² |
+| V1735 Cyg | 690±40 | 7ᵈ,ᶜ | 43 |
+
+
+![Figure 5](assets/66_2310.01813/pi_H.jpg)
+
+
+Figure 5: PI distribution in H band, PI_obs;H, for FU Ori and V1735 Cyg (Takami et al. [2018](#bib.bib48)), with a pixel scale of 9.5 mas, normalized to the Stokes I flux of the central source. North is up.
+In each image, the central region is masked as we were not able to make reliable measurement due to the central source being significantly brighter than the extended emission.
+Features such as spiral arms are labeled (see the text for details).
+
+In Sect. [4.1](#S4.SS1 "4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we describe radiation from the central source.
+In Sect. [4.2](#S4.SS2 "4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we check self-consistencies for the individual cases using the equations derived in Sect. [3.5](#S3.SS5 "3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+In Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we investigate the individual emission components, and show that the intensity distribution is dominated by the single scattering process for all the cases.
+In Sect. [4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we present the distributions for the single-scattering emission for all the cases, compare their intensities, and further discuss their self-consistencies.
+
+We executed calculations for γ̅=0.1, 0.2 and 0.4. In Sects. [4.2](#S4.SS2 "4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")-[4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we mainly present the results for γ̅=0.2, and briefly summarize the results for the cases with γ̅=0.1 and 0.4. We present the detailed results for the latter cases in Appendix [A](#A1 "Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+
+We executed all the calculations using numpy and scipy for a viewing angle i=0° (that is the face-on view).
+If the extended emission is due to a disk with an intermediate viewing angle (i∼45°), we would expect scattered emission from not only the front side of the surface, but also the edge of the opposite side with a dark lane in between (e.g., Watson et al. [2007](#bib.bib55); Liu et al. [2016](#bib.bib34); Dong et al. [2016](#bib.bib15)). The H band images at a large field of view do not show evidence for the latter emission component (Liu et al. [2016](#bib.bib34); Takami et al. [2018](#bib.bib48); Laws et al. [2020](#bib.bib33)), supporting the idea of a small viewing angle. For the case that the extended emission is due to an optically thin envelope, we will discuss in Sect. [4.5](#S4.SS5 "4.5 Dependence on viewing angle ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") how the use of an intermediate viewing angle affects the results.
+
+### 4.1 Illumination by the central source
+
+We derived the SEDs for these targets using fluxes collected from the literature by Gramajo et al. ([2014](#bib.bib21)). The observations were made using the Infrared Astronomical Satellite (IRAS), the Infrared Space Observatory (ISO), the Midcourse Space Experiment (MSX), the Kuiper Airborne Observatory (KAO), the Balloon-borne Large Aperture Submillimeter Telescope (BLAST), the James Clerk Maxwell Telescope (JCMT) and various ground-based telescopes for optical to mid-infrared wavelengths. These data cover the wavelength ranges of 0.55-850 μm and 1.24-500 μm for FU Ori and V1735 Cyg, respectively, at angular resolutions up to ∼3’. For V1735 Cyg, we added the optical fluxes measured by the Sloan Digital Sky Survey (SDSS) project for the g (0.47 μm, 20.7 mag.), r (0.62 μm, 17.4 mag.), i (0.75 μm, 15.2 mag.), and z bands (0.89 μm, 13.4 mag.).
+
+In Fig. [6](#S4.F6 "Figure 6 ‣ 4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we show the observed SEDs, the fitting curves obtained using scipy.interpolate.interp1d, and those curves after correcting for the foreground extinction tabulated in Table [2](#S4.T2 "Table 2 ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). The observed SEDs show a remarkable far-infrared excess at λ&gt;15 μm, which is due an envelope, not the central illuminating source (e.g., Gramajo et al. [2014](#bib.bib21)). We therefore obtained the fitting curves at up to λ=15 μm for the integrations with the central illuminating source in Eqs. ([38](#S3.E38 "38 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([39](#S3.E39 "39 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([40](#S3.E40 "40 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([45](#S3.E45 "45 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). For the shortest wavelengths, we extrapolated the curves down to λ=0.3 μm using the same python command. In Table [2](#S4.T2 "Table 2 ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we show the source luminosities obtained using these curves.
+
+![Figure 6](assets/66_2310.01813/SEDs.png)
+
+
+Figure 6:
+Radiation from the central sources. (top) The spectral energy distributions. The crosses show the observations; the dotted curves show fittings; and the solid curves show those corrected for foreground extinction. (middle) Cumulative fraction of the integrations used in Eqs. ([38](#S3.E38 "38 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([40](#S3.E40 "40 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([45](#S3.E45 "45 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). The horizontal axis is the maximum wavelength for integration up to λ=15 μm.
+(bottom) Same as the middle panels but for the integrations used in Eq. ([39](#S3.E39 "39 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+In Fig. [6](#S4.F6 "Figure 6 ‣ 4.1 Illumination by the central source ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we also show the cumulative fraction for the integrations at the right side of Eqs. ([38](#S3.E38 "38 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([39](#S3.E39 "39 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([40](#S3.E40 "40 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([45](#S3.E45 "45 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) as a function of the maximum wavelength.
+The curves in the middle and bottom panels of the figure indicate that the flux at λ&lt;3 μm is responsible for ∼90 % of radiative heating by the central illuminating source for FU Ori, and 70-80 % for V1735 Cyg, agreeing with the calculations we made in Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+
+### 4.2 Self-consistencies
+
+#### 4.2.1 Cases illuminated by a star
+
+Table [3](#S4.T3 "Table 3 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the disk surface aspect ratio z_disk/r at r=$r_{\min}$ (that is at the edges of the software mask as the center) used for the integration of Eq. ([49](#S3.E49 "49 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). These values were adjusted to minimize deviation of γ_disk(x,y) from the representative constant γ̅=0.2 for most of the region.
+Fig. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the aspect ratio and the radial inclination angle of the disk surface, derived assuming that the observed extended emission is associated with a disk; and the optical thickness for H band in the radial direction and line of sight, derived assuming that the observed extended emission is associated with an envelope. The ‘Dust1’ model is used to derive all the images.
+
+
+Table 3: Disk surface aspect ratio z_disk/r at the minimum radius r=$r_{\min}$ᵃ.
+
+| Target | Dust | Value |
+| --- | --- | --- |
+| FU Ori | Dust1 | 0.17 |
+|  | Dust2 | 0.17 |
+|  | Dust3 | 0.16 |
+| V1735 Cyg | Dust1 | 0.17 |
+|  | Dust2 | 0.17 |
+|  | Dust3 | 0.15 |
+
+
+![Figure 7](assets/66_2310.01813/check_images_star_gamma02.jpg)
+
+
+Figure 7:
+Parameters for disks and envelopes derived from the H band images.
+(From left to right) the aspect ratio for the surface of the extended disk; the radial inclination angle for the surface of the extended disk; the optical thickness of the extended envelope in H band (λ=1.65 μm) from the central star in the radial direction; the same but for line of sight of the observations.
+The calculations are made for γ̅=0.2 with the ‘Dust1’ model.
+See the text for the other parameters used to derive the aspect ratio and the radial inclination of the disk surface.
+The contours show the brightest regions for the PI distribution in H band, for which we arbitrarily selected the contour levels to indicate the locations of the arm-like structures.
+The gray circle in each panel shows the area where we were not able to execute reliable calculations because of the bright central source in the PI image.
+
+All the calculated images show that the values are small, agreeing with the assumptions and approximations used in Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+In Fig. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the east arm from FU Ori and the tip of the west arm from V1735 Cyg significantly increase z_disk, δ and τ_r;H in the outer regions. The figure also show relatively large τ_l;H for these bright features seen in the PI distribution in H band.
+
+Fig. [8](#S4.F8 "Figure 8 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the distributions of pixel values for γ_disk(x,y) for the individual cases.
+These show relatively small ranges around the representative constant γ̅=0.2, within 25 % for most of the regions. This implies that the amplitudes of the variation of the disk surface is significantly smaller than the height of the disk surface, as shown by analysis and numerical simulations for some protoplanetary disks (Takami et al. [2014](#bib.bib49); Zhu et al. [2015](#bib.bib64)).
+
+![Figure 8](assets/66_2310.01813/check_hist_star_gamma02.jpg)
+
+
+Figure 8:
+The histograms for γ_disk for the case with a star as the central illuminating source.
+The vertical axis shows the number of pixels for each bin.
+The vertical dashed line in each panel shows the representative constant γ̅=0.2.
+
+These trends are the same for different targets and dust models. In Table [4](#S4.T4 "Table 4 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we tabulate the maximum values for the parameters shown in Fig. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), and the standard deviation for γ_disk from the representative constant γ̅=0.2. We find the same trends, that support the self-consistency, for γ̅=0.1 are 0.4 as well (Appendix [A.1](#A1.SS1 "A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+
+Table 4: Parameters for surface geometry of disks and optical thicknesses of envelopesᵃ
+
+| Target | Dust | Maximum Value z_disk/r | Maximum Value δ (deg.) | Maximum Value τ_[r,H] | Maximum Value τ_[r,H] | γ_disk r.m.s |
+| --- | --- | --- | --- | --- | --- | --- |
+| FU Ori | Dust1 | 0.26 | 19.2 | 0.11 | 0.14 | 0.019 |
+|  | Dust2 | 0.26 | 18.9 | 0.11 | 0.13 | 0.019 |
+|  | Dust3 | 0.30 | 22.8 | 0.16 | 0.20 | 0.028 |
+| V1735 Cyg | Dust1 | 0.32 | 26.9 | 0.18 | 0.18 | 0.025 |
+|  | Dust2 | 0.32 | 26.3 | 0.17 | 0.17 | 0.024 |
+|  | Dust3 | 0.37 | 33.5 | 0.25 | 0.26 | 0.034 |
+
+
+#### 4.2.2 Cases illuminated by a flat compact disk
+
+Figs. [9](#S4.F9 "Figure 9 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [10](#S4.F10 "Figure 10 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") are the same as Figs. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [8](#S4.F8 "Figure 8 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but with a flat compact disk as the illuminating source, and γ̅=0.2. We derived the parameters for the extended disks in these figures assuming z_disk/r=0.01 at r=$r_{\min}$. In Fig. [9](#S4.F9 "Figure 9 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the images for z_disk/r and δ have variations significantly larger than the case with a star as the central source shown in Fig. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). Fig. [10](#S4.F10 "Figure 10 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows that γ_disk(x,y) also has large variation from γ̅=0.2, by a factor of more than 2 in 21-35 % of the region.
+
+![Figure 9](assets/66_2310.01813/check_images_disk_gamma02.jpg)
+
+
+Figure 9:
+Same as Fig. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but with a flat compact disk as the central illuminating source and the ‘Dust3’ model. The white dotted contours in the left two panels indicate the disk surface aspect ratio z_disk/r=0.5 and the radial inclination of the disk surface δ=30°, respectively, for the extended disk. The blue and black contours in the right two panels indicate the optical thicknesses τ= 0.35 and 0.7, respectively, in the extended envelope.
+The gray circle in each panel shows the area where we were not able to execute reliable calculations because of the bright central source in the PI image.
+The other gray areas indicate the regions where we have not been above to execute self-consistent calculations (see the text).
+
+![Figure 10](assets/66_2310.01813/check_hist_disk_gamma02.jpg)
+
+
+Figure 10:
+Same as Fig. [8](#S4.F8 "Figure 8 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but with a flat compact disk as the central illuminating source, and with a logarithmic scale for the horizontal axis.
+
+During the integration using Eqs. ([47](#S3.E47 "47 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([49](#S3.E49 "49 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), δ(x,y) becomes 90° or larger in the left side of FU Ori and the bottom-left corner of the images for V1735 Cyg, making the integration in the outer regions impossible. As discussed in Sect. [3.5.1](#S3.SS5.SSS1 "3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), this implies that the given combinations of the central source and the dust model cannot explain the observed PI distribution in these regions. In some of these regions, α(x,y) also exceeds 1, inconsistent with its definition with Eq. ([2](#S3.E2 "2 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+Fig. [9](#S4.F9 "Figure 9 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") also shows that the optical thickness of the extended envelope is significantly larger than the case with a star as the central source shown in Figs. [7](#S4.F7 "Figure 7 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), by the factor γ̅⁻¹ as shown in Eq. ([3.5.2](#S3.Ex17 "3.5.2 Optical thickness of the extended envelope ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). In some regions, the optical thickness exceeds 0.7, implying that self-absorption in the envelope reduces the emission from the central source or toward the observer by a factor of ∼2.
+
+In Sect. [4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we further investigate the self-consistencies of the calculations for different cases for γ̅=0.2.
+For γ̅=0.4, we were able to obtain self-consistent results for all the cases. For γ̅=0.1, we were able to obtain self-consistent results for the bright part of the east and west arms for V1735 Cyg, for the cases that the extended emission is due to an envelope. See Appendix [A.2](#A1.SS2 "A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") for details.
+
+### 4.3 Individual emission components
+
+Figs. [11](#S4.F11 "Figure 11 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [12](#S4.F12 "Figure 12 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") show the individual emission components for FU Ori at λ=12 μm, assuming that the extended emission is due to a disk and an envelope, respectively.
+The calculations were made for γ̅=0.2 with a combination of a star as the central illuminating source and the ‘Dust1’ model.
+For thermal emission, we set the minimum temperature of the disk and the envelope to be 30 K.
+The fraction of the thermal emission to the total emission is largest for the selected wavelength (that is the longest wavelength).
+
+![Figure 11](assets/66_2310.01813/example_disk.jpg)
+
+
+Figure 11:
+Images for the individual emission components.
+(From left to right) the single-scattering component (I_a); thermal emission from the surface layer (I_c) and the disk interior (I_d); and the intensity ratio for the thermal emission (I_c+I_d) per the single scattering emission for FU Ori at λ=12 μm, assuming that the extended emission is associated with a disk, and γ̅=0.2. A combination of a star as the central illuminating source and the ‘Dust1’ model are used.
+
+![Figure 12](assets/66_2310.01813/example_envelope.jpg)
+
+
+Figure 12:
+Same as as Fig. [11](#S4.F11 "Figure 11 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but assuming that the extended emission is associated with an envelope. (from left to right) Intensity distributions for the scattered emission (Iₐ′); thermal emission (I_c′) and their intensity ratio.
+
+Under the given approximation, the intensity distributions for scattered emission Iₐ(x,y), I_b(x,y) and I_a′(x,y) are identical to that of the PI distribution (Sects. [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [3.4.2](#S3.SS4.SSS2 "3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). In Table [5](#S4.T5 "Table 5 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we show the I_b(x,y)/Iₐ(x,y) intensity ratios calculated using Eq. ([13](#S3.E13 "13 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). As shown in the table, I_b(x,y) is fainter than Iₐ(x,y) by a factor of 5 or larger. As discussed in Sect. [3.2.3](#S3.SS2.SSS3 "3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the calculated I_b(x,y) may be overestimated, therefore the actual contribution of the double scattering emission to the total intensity may be even smaller.
+
+
+Table 5: Upper limit intensity ratios for the double-scattering emission per single-scattering emission.
+
+| Wavelength (μm) | Dust1 | Dust2 | Dust3 |
+| --- | --- | --- | --- |
+| 3.5 | 0.12 | 0.18 | 0.22 |
+| 4.8 | 0.086 | 0.15 | 0.18 |
+| 12 | 0.0041 | 0.0082 | 0.053 |
+
+
+Figs. [11](#S4.F11 "Figure 11 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [12](#S4.F12 "Figure 12 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") show that the thermal emission components I_c, I_d, and I_c′ are significantly fainter than the single scattering emission, at least by a factor of 100 for most of the regions. This is due to the low temperatures (T≲70 K) derived in these regions. In Table [6](#S4.T6 "Table 6 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we list the maximum intensity ratios for thermal emission divided by the single scattering emission for a variety of cases. The table shows a maximum value of 0.25 for V1735 Cyg at λ=12 μm, with the ‘Dust1’ model and a star as the illuminating source, and for the case where the extended emission is due to an envelope. Even in this case, the ratio is below 0.03 for more than 98 % of the region. For the remaining cases, the tabulated maximum intensity ratios are 0.08.
+
+
+Table 6: Maximum ratios for thermal to single-scattering emissionᵃ.
+
+| Extended | Wavelength | Target | Illuminated by Star | Illuminated by Star | Illuminated by Star | Illuminated by Flat Compact Disk | Illuminated by Flat Compact Disk | Illuminated by Flat Compact Disk |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Emission is: | (μm) |  | Dust1 | Dust2 | Dust3 | Dust1 | Dust2 | Dust3 |
+| Disk | 3.5 | FU Ori | 2.1×10⁻³⁶ | 5.8×10⁻³⁷ | 7.8×10⁻³³ | 4.1×10⁻³⁷ | 1.2×10⁻³⁷ | 1.6×10⁻³³ |
+|  |  | V1735 Cyg | 1.4×10⁻⁴⁷ | 9.8×10⁻⁴⁸ | 7.3×10⁻⁴⁸ | 2.8×10⁻⁴⁸ | 2.0×10⁻⁴⁸ | 1.5×10⁻⁴⁸ |
+|  | 4.8 | FU Ori | 1.8×10⁻²⁴ | 5.6×10⁻²⁵ | 4.6×10⁻²² | 3.6×10⁻²⁵ | 1.1×10⁻²⁵ | 9.2×10⁻²³ |
+|  |  | V1735 Cyg | 1.2×10⁻³¹ | 7.5×10⁻³² | 4.8×10⁻³² | 2.5×10⁻³² | 1.5×10⁻³² | 9.7×10⁻³³ |
+|  | 12 | FU Ori | 1.4×10⁻³ | 6.9×10⁻⁴ | 7.4×10⁻⁵ | 2.7×10⁻⁴ | 1.4×10⁻⁴ | 1.5×10⁻⁵ |
+|  |  | V1735 Cyg | 2.3×10⁻⁵ | 1.2×10⁻⁵ | 1.3×10⁻⁶ | 4.7×10⁻⁶ | 2.4×10⁻⁶ | 2.5×10⁻⁷ |
+| Envelope | 3.5 | FU Ori | 4.7×10⁻²¹ | 5.0×10⁻²² | 1.0×10⁻²⁰ | 7.9×10⁻³⁵ | 3.7×10⁻³⁶ | 2.8×10⁻³⁴ |
+|  |  | V1735 Cyg | 2.2×10⁻³⁵ | 7.1×10⁻³⁷ | 3.1×10⁻³⁶ | 1.1×10⁻⁵⁰ | 6.2×10⁻⁵¹ | 6.8×10⁻⁵¹ |
+|  | 4.8 | FU Ori | 1.2×10⁻¹³ | 1.8×10⁻¹⁴ | 1.4×10⁻¹³ | 1.1×10⁻²³ | 9.1×10⁻²⁵ | 1.8×10⁻²³ |
+|  |  | V1735 Cyg | 5.1×10⁻²⁴ | 3.2×10⁻²⁵ | 8.0×10⁻²⁵ | 1.1×10⁻³⁴ | 5.3×10⁻³⁵ | 4.8×10⁻³⁵ |
+|  | 12 | FU Ori | 2.5×10⁻¹ | 7.6×10⁻² | 2.6×10⁻² | 2.4×10⁻⁵ | 5.8×10⁻⁶ | 2.8×10⁻⁶ |
+|  |  | V1735 Cyg | 4.0×10⁻⁵ | 8.6×10⁻⁶ | 1.8×10⁻⁶ | 2.4×10⁻⁸ | 1.2×10⁻⁸ | 1.7×10⁻⁹ |
+
+
+Table [7](#S4.T7 "Table 7 ‣ 4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the minimum fraction of the single scattering emission to the total intensity.
+The table shows that the single scattering emission is responsible for more than 80 % of the total intensity for all cases and positions.
+This emission component does not significantly suffer from the possible large systematic errors (A)(B)(C) discussed in Sect. [3.5.1](#S3.SS5.SSS1 "3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") for the extended disks, as explained below. For (A), the equations for single-scattering emission ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), [41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) do not include cos i that can cause large systematic errors. The cos i terms with γ̅ in the former equation can yield a systematic error only up to ∼30 % (Sects. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), [3.4.1](#S3.SS4.SSS1 "3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). The term for (B) has been canceled out in Eqs. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) as this effect equally affect the observed PI distribution in H band and modeled mid-infrared emission. For (C), γ̅ is included in Eq. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) for which the illuminating source is a star. Therefore, the spatial variation of γ_disk(x,y) from the representative constant γ̅ is relatively small (&lt;25 % for most of the pixels; Sect. [4.2.1](#S4.SS2.SSS1 "4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+
+Table 7: Minimum fraction of single-scattering emission to total intensityᵃ.
+
+| Extended | Wavelength | Target | Illuminated by Star | Illuminated by Star | Illuminated by Star | Illuminated by Compact Disk | Illuminated by Compact Disk | Illuminated by Compact Disk |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Emission is: | (μm) |  | Dust1 | Dust2 | Dust3 | Dust1 | Dust2 | Dust3 |
+| Disk | 3.5 | FU Ori | 0.88 | 0.84 | 0.81 | 0.88 | 0.84 | 0.81 |
+|  |  | V1735 Cyg | 0.88 | 0.84 | 0.81 | 0.88 | 0.84 | 0.81 |
+|  | 4.8 | FU Ori | 0.92 | 0.87 | 0.85 | 0.92 | 0.87 | 0.85 |
+|  |  | V1735 Cyg | 0.92 | 0.87 | 0.85 | 0.92 | 0.87 | 0.85 |
+|  | 12 | FU Ori | &gt;0.99 | 0.99 | 0.95 | &gt;0.99 | 0.99 | 0.95 |
+|  |  | V1735 Cyg | &gt;0.99 | 0.99 | 0.95 | &gt;0.99 | 0.99 | 0.95 |
+| Envelope | 3.5 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  | 4.8 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  | 12 | FU Ori | 0.89 | 0.96 | 0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+
+
+For the case that the extended emission is due to an envelope, some regions suffer from large optical thickness (τ≳0.7, corresponding to a degradation in the flux or intensity of a factor of ≳2), which we did not include when deriving the equations (Sect. [4.2.2](#S4.SS2.SSS2 "4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). Fortunately, these are still small for the arm-like features (Sect. [4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), that is the features of our major interest for investigating the mass accretion process (Sect. [1](#S1 "1 Introduction ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+As described in the beginning of this subsection, all of the above calculations are made for
+γ̅=0.2.
+The single-scattering emission dominates the total intensity distributions for γ̅=0.1 and 0.4 as well (Appendix).
+We note that all the images for single scattering emission still suffer from an internal systematic error by a factor of up to ∼2, based on the simplification a_λ (Sect. [3.2.2](#S3.SS2.SSS2 "3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) made to avoid the complexity of calculations with a variety of scattering angles.
+
+### 4.4 Single-scattering emission
+
+Figs. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [14](#S4.F14 "Figure 14 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") show the intensity distributions for single-scattering emission at λ=12 μm for FU Ori and V1735 Cyg, respectively, for all the cases which assumed that the central illuminating source is a flat compact disk, and γ̅=0.2.
+As discussed above, all the images are identical to the PI distribution in H band but with different intensity levels. As shown in Eqs. ([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([43](#S3.E43 "43 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), the intensity is independent of the assumed γ̅ for these cases.
+
+![Figure 13](assets/66_2310.01813/Ia_FU_gamma02.jpg)
+
+
+Figure 13:
+The intensities for the single-scattering component for FU Ori at λ=12 μm, for the cases where the extended emission is due to a disk (top) and an envelope (bottom), and for different dust models. The central illuminating source is assumed to be a flat compact disk. The white dotted contours in the upper panels are for the disk surface aspect ratio z_disk/r=0.5; the white dotted contours in the lower panels are for the H band optical thickness in the radial direction τᵣ=0.35 and 0.7; and the black solid contours in the lower panels are for the H band optical thickness along line of sight τₗ=0.35 and 0.7. The regions with τᵣ&gt;0.7 and τₗ&gt;0.7 are hatched in the bottom-right panel. In the top-left panel, the left (east) side of the east arm is masked as the calculations are not self-consistent (see the text).
+
+![Figure 14](assets/66_2310.01813/Ia_V17_gamma02.jpg)
+
+
+Figure 14:
+Same as Fig. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for V1735 Cyg.
+
+In Fig. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the left (east) side of the east arm is masked for the case in which the extended emission is due to a disk with the ‘Dust3’ model, as the radial inclination of the disk surface δ exceeded 90° during the integration. This is caused by the emission of the bright part of the east arm. Following our discussion in Sect. [4.2.2](#S4.SS2.SSS2 "4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we conclude that the given conditions for this image are not consistent with the presence of this east arm, that is the major feature for this object.
+In the upper panels of Fig. [14](#S4.F14 "Figure 14 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the masked regions for δ≥90° are located in the left corner, and also the bottom edge of the image for the ‘Dust3’ model. This implies that the emission in these regions cannot be explained with an extended disk. It is still possible to attribute the emission in the inner region (including two arms) to an extended disk, and the outer region to an extended envelope.
+
+In the bottom panels of Figs. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [14](#S4.F14 "Figure 14 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the optical thickness from the center or along the line of sight exceeds 0.7 (corresponding a decrease in the flux or intensity by a factor of ≳2) in H band in the hatched areas. When we derived the equations in Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we assumed that the extended envelope is optically thin, and did not include the decreased intensities due to optical thickness. Therefore, the derived intensities are not very accurate in and near these regions, with a systematic error of a factor of ≳2. Fortunately, most of the emission associated with the arms does not suffer from this optical thickness issue.
+
+If the central source is a star, the intensities are fainter by a factor of γ̅ as shown in Eqs. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([36](#S3.E36 "36 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([43](#S3.E43 "43 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). All the results are self-consistent for these cases as discussed in Sect. [4.2.1](#S4.SS2.SSS1 "4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+In the areas where the approximation works well, the intensity ratios are derived as follows using Eqs. ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([36](#S3.E36 "36 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"))([43](#S3.E43 "43 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")):
+
+
+$$
+\begin{aligned}
+\frac{I_{a,\lambda_{2}}}{I_{a,\lambda_{1}}} &amp; = &amp; \frac{a_{\lambda_{2}}\omega_{\lambda_{2}}}{a_{\lambda_{1}}\omega_{\lambda_{1}}},\\
+\frac{I_{a^{\prime},\lambda}}{I_{a,\lambda}} &amp; = &amp; \frac{\kappa_{\mathrm{ext};\lambda}}{\kappa_{\mathrm{ext};H}}.
+\end{aligned}
+$$
+
+(56) (57)
+
+
+Fig. [15](#S4.F15 "Figure 15 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the intensities normalized to that of an extended disk, a flat compact disk as the illuminating source and the ‘Dust1’ model. These intensity ratios are independent of the target object (FU Ori or V1735 Cyg). For each wavelength, the intensities range over a factor of 20-800, depending on the central illuminating source, whether the extended emission is due to a disk or an envelope, the dust models and the observing wavelengths (λ=3–13 μm). The ranges are smaller for shorter wavelengths due to the smaller differences in dust properties from those for the H band.
+
+![Figure 15](assets/66_2310.01813/I_ratios.png)
+
+
+Figure 15:
+Relative intensities for single scattering emission for various cases. All the values are normalized to that of an extended disk with the ‘Dust1’ model, with a flat compact disk as the illuminating source, and λ=3.5 μm. The left and right panels are for the case where we assumed the extended emission is associated with a disk and an envelope, respectively, For each panel, we show the intensity ratios for different illuminating sources and dust models.
+
+The intensity ratio given by Eq. ([57](#S4.E57 "57 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) is smaller than 1 at the target wavelengths (see Fig. [1](#S2.F1 "Figure 1 ‣ 2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), implying that the extended emission is fainter if it is due to an envelope. Therefore, the intensities in this case would be lower limits. In reality, the optically thinner nature for longer wavelengths may allow us to reveal the presence of an embedded disk even in the case that the emission observed in H band is dominated by an envelope, as described in Section [1](#S1 "1 Introduction ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+
+### 4.5 Dependence on viewing angle
+
+We made calculations in Sects. [4.2](#S4.SS2 "4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")-[4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") for the viewing angle i=0°.
+As discussed in the beginning of the section, the viewing angle appears to be close to zero if the extended emission is due to a disk, however, it could be intermediate (i∼45°) if the extended emission is due to an envelope. As discussed in Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), this does not significantly affect the calculated single scattering emission, which dominates the total intensity distribution, as the terms with the viewing angle have been canceled out in Eqs. ([36](#S3.E36 "36 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([43](#S3.E43 "43 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+In contrast, an intermediate viewing angle would yield a large r and smaller $F_{\lambda}(x,y)$ with Eqs. ([28](#S3.E28 "28 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) and ([31](#S3.E31 "31 ‣ 3.4.1 Overview ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), and therefore a larger optical thicknesses for the extended envelope, for example, by a factor of 2-3 for i∼45° (see Eqs. [3.5.2](#S3.Ex16 "3.5.2 Optical thickness of the extended envelope ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")-[55](#S3.E55 "55 ‣ 3.5.2 Optical thickness of the extended envelope ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). This would increase the areas where the calculated intensity distribution for the single scattering emission is not reliable. In Figs. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [14](#S4.F14 "Figure 14 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the figures obtained for i=0°, the regions with τₗ;H&gt;0.35 (therefore τₗ;H&gt;0.7-1 for i=45°) cover significant fractions of the arm features for FU Ori with all the dust models, and V1735 Cyg with the ‘Dust3’ models. One would regard the calculated emission in these regions as not reliable for such a viewing angle. We emphasize that, however, the discussion in this subsection does not exclude a possibility that the disk or the envelope associated with these targets have a significantly smaller viewing angle, close to i=0°.
+
+## 5 Benchmark calculations with monochromatic radiative transfer simulations
+
+One may be concerned that the approximations used to calculate the disk emission (Section [3.2](#S3.SS2 "3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")) may significantly degrade the accuracy for our calculations. In this section, we perform monochromatic Monte-Carlo radiative transfer simulations using the Sprout code (Takami et al. [2013](#bib.bib50))² and demonstrate how well the semi-analytic calculations using H band calculations reproduce the simulated images.
+We explain the method and show the results in Sect. [5.1](#S5.SS1 "5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). In Sect. [5.2](#S5.SS2 "5.2 Toward full radiative transfer simulations ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") we briefly discuss what we need for full radiative transfer simulations to verify the calculations for the thermal emission components.
+
+https://github.com/JenniferKarr/Sprout\_Code
+
+### 5.1 Method and results
+
+As is common in some full radiative transfer codes (Whitney et al. [2003b](#bib.bib59); Robitaille [2011](#bib.bib40)), we used the following equation for a flared disk (Shakura &amp; Sunyaev [1973](#bib.bib44); Lynden-Bell &amp; Pringle [1974](#bib.bib36)):
+
+
+$$
+\rho(r,z)=\rho_{0}\left[1-\sqrt{\frac{R_{0}}{r}}\right]\left(\frac{R_{0}}{r}\right)^{\alpha} \exp \left\lbrace -\frac{1}{2}\left[\frac{\it z}{h}\rm\right]^{2}\right\rbrace ,
+$$
+
+(58)
+
+
+where ρ₀ is a constant to scale the density; R₀ is a reference radius for ρ₀; α is the radial density exponent; and h is the disk scale height. The scale height h increases with radius as h=h₀(r/R₀)ᵝ, where h₀ is the disk scale height at the reference radius; β is the flaring power.
+As is also common in some models (Robitaille et al. [2006](#bib.bib42), [2007](#bib.bib41); Dong et al. [2012a](#bib.bib13); Takami et al. [2013](#bib.bib50)), we assumed α=β+1, which yields the surface density distribution Σ(r)∝ r⁻¹, approximately agreeing with that inferred from millimeter interferometry for disks associated with many low-mass pre-main sequence stars (Andrews et al. [2009](#bib.bib1), [2010](#bib.bib2)). Use of an independent α is beyond the scope of this work.
+
+Table [8](#S5.T8 "Table 8 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") summarizes the parameter set we used for simulations. We used a disk mass of 0.1 $M_{\sun}$ based on recent mini-survey observations of FUor disks using ALMA (Kóspál et al. [2021](#bib.bib31)). Similar disk masses were also estimated by fitting the observed infrared spectral distributions for FUors using full radiative transfer simulations (Gramajo et al. [2014](#bib.bib21)).
+The outer disk radius of 500 au was set based on the H band imaging polarimetry shown in Section [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). The inner disk radius was chosen to not let it block the light from the central source to the outer disk surface. Under this condition, this parameter does not affect the results significantly as long as it is located within the central mask for the H band image (Sect. [4](#S4 "4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). The selected β of 1.3 is comparable to that used for protoplanetary disks associated with normal YSOs (e.g., Dong et al. [2012a](#bib.bib13); Takami et al. [2013](#bib.bib50); Follette et al. [2015](#bib.bib20)). The parameters ρ₀ and h₀ were chosen to satisfy the given disk mass and γ̅∼0.2.
+
+
+Table 8: Disk parameters for the monochromatic Monte-Carlo radiative transfer simulations
+
+| Parameter | Value |
+| --- | --- |
+| Disk mass | 0.1 $M_{\sun}$ |
+| Minimum disk radius | 1 au |
+| Maximum disk radius | 500 au |
+| Power index for scale height β | 1.3 |
+| Reference disk radius R₀ | 13.3 $R_{\sun}$ |
+| Density at the reference position ρ₀ | 3.55×10⁻⁷ g cm⁻³ |
+| Scale height at the reference disk radius h₀ | 5.56×10⁻³ R₀ |
+
+
+In this section we used the ‘Dust3’ model, which consists of astronomical silicate and graphite. The optical constants for the target wavelengths are obtained from Draine &amp; Lee ([1984](#bib.bib16)).
+We note that different authors use different types of carbon dust, either graphite or amorphous carbon (Cotera et al. [2001](#bib.bib12); Wood et al. [2002](#bib.bib61)). While graphite has been extensively used (e.g., Draine &amp; Lee [1984](#bib.bib16); Laor &amp; Draine [1993](#bib.bib32); Kim et al. [1994](#bib.bib29); Whitney et al. [2003b](#bib.bib59); Robitaille et al. [2006](#bib.bib42); Dong et al. [2012a](#bib.bib13), [b](#bib.bib14)), far-infrared SEDs of YSOs and evolved stars suggest the absence of graphite and presence of amorphous carbon in circumstellar dust (Jäger et al. [1998](#bib.bib28), and references therein). We used graphite for consistency with the dust parameter files used in earlier sections.
+
+Following Sect. [3.4](#S3.SS4 "3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"),
+we executed Monte-Carlo scattering simulations using this disk model for the following cases: (1) λ=1.65 μm for the case that the central illuminating source is a star; and (2) λ=1.65, 3.5, 4.8 and 12 μm for the case that the central source is a flat compact self-luminous disk. We used 5×10⁸ photons for each case.
+Each photon was initially ejected from the central source, which is approximated as a point source either for a star or a flat self-luminous compact disk. The photons were isotropically ejected from the central source for both cases. Each photon has a ‘weight’ corresponding to its Stokes I. The weights for all the initial photons are the same if the central source is a star. If the central source is a flat compact disk, we scaled the weight of the photons based on its grazing angle.
+
+The light path for the next scattering position was calculated for the opacity distribution determined by Equation ([58](#S5.E58 "58 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), Table [8](#S5.T8 "Table 8 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), and the dust opacity for the wavelength of the calculations. The scattering angle and the resultant Stokes parameters were calculated based on the Mie theory. The former was calculated using the ‘table look-up method’, which yields accuracies better than the Henyey-Greenstein approximation used in Section [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") (Fischer et al. [1994](#bib.bib19); Takami et al. [2013](#bib.bib50)).
+We then scaled the photon weight by the scattering albedo, and continued the calculation until each photons escapes from the region of the interest. To save time for calculations, photons with more than ten scatterings were removed because of small photon weights, and therefore small contribution to the simulated images.
+The photons escaping out from the region of our interest were collected with ten image detectors for different viewing angles.
+Each detector consists of 101×101 pixels to sample the image of the entire disk.
+The partition of the viewing angles for the detectors was made to receive equal number of photons in the case that the radiation is isotropic.
+For face-on and intermediate viewing angles, we used the results for the photons integrated over the angles of 0°–26° and
+37°–46°, respectively. See Takami et al. ([2013](#bib.bib50)) for other details of the simulations.
+
+Fig. [16](#S5.F16 "Figure 16 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the τ=1 disk surfaces for κ_ext=3, 30, and 300 cm² g⁻¹.
+To derive the equations in Section [3.2](#S3.SS2 "3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we have approximated that the location of the disk surface is the same for all the wavelengths of our interest shown in Fig. [1](#S2.F1 "Figure 1 ‣ 2 Dust models ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"). Small differences in the locations of the disk surfaces in Fig. [16](#S5.F16 "Figure 16 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") justify this approximation.
+Fig. [17](#S5.F17 "Figure 17 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows all the simulated images for the face-on (i=0°–26°) and the intermediate viewing angle (37°–46°). While most of the emission is associated with the front side of the disk, we also find the emission from the edge of the back side of the disk in the bottom of each image, and a dark lane which corresponds to the outer disk edge. These features are prominent in the images for the intermediate viewing angle.
+
+![Figure 16](assets/66_2310.01813/sprout_tau_1.png)
+
+
+Figure 16:
+Density distribution used for the monochromatic Monte-Carlo radiative transfer simulations. The green curves show the τ=1 disk surfaces for κ_ext=3, 30, and 300 cm² g⁻¹.
+
+![Figure 17](assets/66_2310.01813/sprout_all.jpg)
+
+
+Figure 17:
+Images obtained using monochromatic Monte-Carlo radiative transfer simulations. See text for details.
+
+Using the simulated H band polarimetry at λ=1.65 μm, we derived the images at 3.5, 4.8 and 12 μm using Equations ([33](#S3.E33 "33 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), ([41](#S3.E41 "41 ‣ 3.4.2 Revised equations for intensities and temperatures ‣ 3.4 Radiation from the illuminating source ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), and ([13](#S3.E13 "13 ‣ 3.2.3 Double scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). In Fig. [18](#S5.F18 "Figure 18 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we show these images divided by those directly obtained by monochromatic radiative transfer simulations (Fig. [17](#S5.F17 "Figure 17 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+Fig. [19](#S5.F19 "Figure 19 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the histograms of the intensity ratios for the individual cases. These histograms were made as follows. From the simulated images we first removed the emission associated with the dark lane and the back side of the disk. This is because the intensity ratios are significantly different from the front side of the disk surface, as shown in Fig. [18](#S5.F18 "Figure 18 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), but the actual observations in Fig. [5](#S4.F5 "Figure 5 ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") does not clearly show the presence of such an outer disk edge. We then applied 5×5-pixel binning to increase the signal-to-noise before taking the intensity ratios.
+
+![Figure 18](assets/66_2310.01813/sprout_ratio_maps.jpg)
+
+
+Figure 18:
+Intensities derived using the new semi-analytic method, divided by those directly derived using monochromatic radiative transfer simulations.
+As for Fig. [17](#S5.F17 "Figure 17 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the top and bottom panels show images for the face-on view (i=0°–26°) and the intermediate viewing angle (i=37°–46°), respectively.
+In each panel, the region below the white dashed curve, that are associated with the emission from the outer disk edge, show large variations. These regions were not included in our analysis to verify the calculations (see text for details).
+
+![Figure 19](assets/66_2310.01813/sprout_ratio_hist.png)
+
+
+Figure 19:
+Histograms for intensity ratios for Fig. [18](#S5.F18 "Figure 18 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") after applying 5×5 binning. The dashed vertical panel indicate an intensity ratio of 1.
+See text for details.
+
+In Figs. [18](#S5.F18 "Figure 18 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [19](#S5.F19 "Figure 19 ‣ 5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the measured intensity ratios range between ∼0.5 and ∼2, implying that our new semi-analytic method yields intensities at an accuracy within a factor of ∼2. Large values are observed for the longest wavelengths (λ=12 μm), as the actual disk surface is below that for λ=1.65 μm used for the semi-analytic calculations, making the numerical values smaller. Larger dispersions of the ratios for the intermediate viewing angle is due to a combination of a large variation of the scattering angles at the disk surface, and the use of a representative a_λ defined with Eq. ([6](#S3.E6 "6 ‣ 3.2.2 Single scattering ‣ 3.2 Emission from an optically thick and geometrically thin disk ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+### 5.2 Toward full radiative transfer simulations
+
+To better check our semi-analytic calculations, one may wish to see full radiative transfer simulations including radiation and viscous heating of the disk, to accurately calculate thermal emission. Such simulation codes include HO-CHUNK, HOCHUNK-3D (Whitney et al. [2003b](#bib.bib59), [2013](#bib.bib57)) and Hyperion (Robitaille [2011](#bib.bib40)).
+These codes can only place a star as the central source, not a compact self-luminous disk.
+The presence of such an optically thick ionized disk for FUors has been extensively discussed over many years (e.g., Hartmann &amp; Kenyon [1996](#bib.bib24); Audard et al. [2014](#bib.bib3), for reviews).
+As discussed in Sect. [3.1](#S3.SS1 "3.1 Overview ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the absence of such a disk would also yield the following problem. The inner edge of the dust disk is exposed to stellar radiation, yielding temperatures in the disk significantly higher than calculated using our semi-analytic method. Therefore, we need to revise the existing codes for the above issues to perform comparisons with our semi-analytic calculations.
+
+The typical disk model used in Sect. [5.1](#S5.SS1 "5.1 Method and results ‣ 5 Benchmark calculations with monochromatic radiative transfer simulations ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") yields a very large optical thickness in the inner radii. It therefore demands significant computational time due to the number of scatterings, absorptions and reemissions. Our trials with Hyperion, which includes algorithms to efficiently solve this problem, suggest the need of a cluster computer with several tens or hundred cores to obtain results with different mass accretion rates within a few days.
+
+## 6 Summary and discussion
+
+We have developed a semi-analytic method to estimate the intensities of mid-infrared extended emission associated with FUors from the observed PI distributions in the H band (λ=1.65 μm).
+The extended
+disk or envelope responsible for the infrared extended emission is illuminated by the central source, which is either a star or a flat compact self-luminous disk. For our calculations, we assumed that the disk or the envelope is radiatively heated. The disks associated with YSOs, including FUors, must be optically thick at optical to mid-infrared wavelengths. We approximated that an extended disk consists of a surface layer with an optical thickness of approximately one along the line of sight of the radiation from the central source, and an optically thick disk interior. We then calculated emission from extended disks for single scattering, double scattering, and thermal emission from the surface layer and the disk interior. For the envelope, we assumed that it is optically thin, and we derived the equations for single-scattering emission and thermal emission. We also derived equations to check consistencies of the calculations for the assumptions and the approximations we used.
+
+We carried out the calculations for two FUors, FU Ori and V1735 Cyg, for three wavelengths (λ=3.5, 4.8, and 12 μm), using three dust models and (1) γ̅ (∼z/r)=0.1, 0.2, and 0.4, and (2) a viewing angle of zero (face-on). The near-infrared emission observed toward these targets supports the idea of the face-on view if the extended emission is due to a disk. The viewing angle may be intermediate (for example, i∼45°) if the extended emission is due to an envelope, but this does not affect the trends summarized below.
+
+Our calculations suggest that the mid-infrared extended emission at the above wavelengths is dominated by the single scattering process. The contribution from thermal emission is negligible unless we add an additional heating mechanism such as adiabatic heating in spiral structures and/or fragments. The uncertain nature of the central illuminating source (a star or a compact disk), the nature of the extended emission (a disk or an envelope), and optical properties of dust grains yield uncertainties in the modeled intensities on orders of magnitude, for example, 20–800 for γ̅=0.2 at λ=3–13 μm. The calculated infrared emission is significantly fainter if the central illuminating source is a star rather than a compact disk, approximately by a factor of the aspect ratio for the disk surface or the envelope.
+
+The new method we developed is useful for estimating the detectability of the extended mid-infrared emission. Such observations would lead us to, if successful, better understanding the hierarchy of the mass accretion processes onto FUors (the envelope to the disk, and the disk to the star), which holds keys for understanding the mechanism of their accretion outbursts and the growth of low-mass YSOs
+in general.
+This method is complementary to full radiative transfer simulations, which offer more accurate calculations but only with specific dynamical models and significant computational time.
+
+Throughout the calculations for the extended disks, we assumed that the radiation heating through the inner edge of the dust disk is negligible, because of the obscuration by an optically thick ionized disk. This assumption may have to be further investigated in the future using realistic simulations for such disks.
+
+###### Acknowledgements.
+
+We thank Professor Oliver Absil for useful discussion and the anonymous referee for useful comments.
+M.T. is supported by the National Science and Technology Council (NSTC) of Taiwan (grant No. 109-2112-M-001-019, 110-2112-M-001-044-, 111-2112-M-001-059-).
+M.T. and S.-Y. L. are supported by NSTC Taiwan 108-2923-M-001-006-MY3 for the Taiwanese-Russian collaboration project.
+P.-G. G. is supported by NSTC Taiwan 111-2112-M-001-037.
+This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the DPAC has been provided by national institutions, in particular the institutions participating in the Gaia Multilateral Agreement.
+This research made use of the Simbad database operated at CDS, Strasbourg, France, and the NASA’s Astrophysics Data System Abstract Service.
+
+## References
+
+- Andrews et al. (2009)
+
+  Andrews, S. M., Wilner, D. J., Hughes, A. M., Qi, C., &amp; Dullemond,
+  C. P. 2009, ApJ, 700, 1502
+- Andrews et al. (2010)
+
+  Andrews, S. M., Wilner, D. J., Hughes, A. M., Qi, C., &amp; Dullemond,
+  C. P. 2010, ApJ, 723, 1241
+- Audard et al. (2014)
+
+  Audard, M., Ábrahám, P., Dunham, M. M., et al. 2014, Protostars
+  and Planets VI, 387
+- Bailer-Jones et al. (2021)
+
+  Bailer-Jones, C. A. L., Rybizki, J., Fouesneau, M., Demleitner, M., &amp;
+  Andrae, R. 2021, VizieR Online Data Catalog, I/352
+- Boss (2003)
+
+  Boss, A. P. 2003, ApJ, 599, 577
+- Caratti o Garatti et al. (2017)
+
+  Caratti o Garatti, A., Stecklum, B., Garcia Lopez, R., et al. 2017,
+  Nature Physics, 13, 276
+- Cardelli et al. (1989)
+
+  Cardelli, J. A., Clayton, G. C., &amp; Mathis, J. S. 1989, ApJ, 345, 245
+- Chiang &amp; Goldreich (1997)
+
+  Chiang, E. I. &amp; Goldreich, P. 1997, ApJ, 490, 368
+- Chiang &amp; Goldreich (1999)
+
+  Chiang, E. I. &amp; Goldreich, P. 1999, ApJ, 519, 279
+- Chiang et al. (2001)
+
+  Chiang, E. I., Joung, M. K., Creech-Eakman, M. J., et al. 2001, ApJ,
+  547, 1077
+- Cieza et al. (2018)
+
+  Cieza, L. A., Ruíz-Rodríguez, D., Perez, S., et al. 2018,
+  MNRAS, 474, 4347
+- Cotera et al. (2001)
+
+  Cotera, A. S., Whitney, B. A., Young, E., et al. 2001, ApJ, 556, 958
+- Dong et al. (2012a)
+
+  Dong, R., Hashimoto, J., Rafikov, R., et al. 2012a, ApJ,
+  760, 111
+- Dong et al. (2012b)
+
+  Dong, R., Rafikov, R., Zhu, Z., et al. 2012b, ApJ, 750,
+  161
+- Dong et al. (2016)
+
+  Dong, R., Vorobyov, E., Pavlyuchenkov, Y., Chiang, E., &amp; Liu, H. B.
+  2016, ApJ, 823, 141
+- Draine &amp; Lee (1984)
+
+  Draine, B. T. &amp; Lee, H. M. 1984, ApJ, 285, 89
+- Dullemond et al. (2007)
+
+  Dullemond, C. P., Hollenbach, D., Kamp, I., &amp; D’Alessio, P. 2007,
+  Protostars and Planets V, 555
+- Elbakyan et al. (2019)
+
+  Elbakyan, V. G., Vorobyov, E. I., Rab, C., et al. 2019, MNRAS, 484,
+  146
+- Fischer et al. (1994)
+
+  Fischer, O., Henning, T., &amp; Yorke, H. W. 1994, A&amp;A, 284, 187
+- Follette et al. (2015)
+
+  Follette, K. B., Grady, C. A., Swearingen, J. R., et al. 2015, ApJ,
+  798, 132
+- Gramajo et al. (2014)
+
+  Gramajo, L. V., Rodón, J. A., &amp; Gómez, M. 2014, AJ, 147, 140
+- Greenberg &amp; Li (1996)
+
+  Greenberg, J. M. &amp; Li, A. 1996, A&amp;A, 309, 258
+- Grosso et al. (2003)
+
+  Grosso, N., Alves, J., Wood, K., et al. 2003, ApJ, 586, 296
+- Hartmann &amp; Kenyon (1996)
+
+  Hartmann, L. &amp; Kenyon, S. J. 1996, ARA&amp;A, 34, 207
+- Henning &amp; Meeus (2009)
+
+  Henning, T. &amp; Meeus, G. 2009, arXiv e-prints, arXiv:0911.1010
+- Herbig et al. (2003)
+
+  Herbig, G. H., Petrov, P. P., &amp; Duemmler, R. 2003, ApJ, 595, 384
+- Ilee et al. (2011)
+
+  Ilee, J. D., Boley, A. C., Caselli, P., et al. 2011, MNRAS, 417, 2950
+- Jäger et al. (1998)
+
+  Jäger, C., Mutschke, H., &amp; Henning, T. 1998, A&amp;A, 332, 291
+- Kim et al. (1994)
+
+  Kim, S., Martin, P. G., &amp; Hendry, P. D. 1994, ApJ, 422, 164
+- Kóspál et al. (2008)
+
+  Kóspál, Á., Ábrahám, P., Apai, D., et al. 2008,
+  MNRAS, 383, 1015
+- Kóspál et al. (2021)
+
+  Kóspál, Á., Cruz-Sáenz de Miera, F., White, J. A.,
+  et al. 2021, ApJS, 256, 30
+- Laor &amp; Draine (1993)
+
+  Laor, A. &amp; Draine, B. T. 1993, ApJ, 402, 441
+- Laws et al. (2020)
+
+  Laws, A. S. E., Harries, T. J., Setterholm, B. R., et al. 2020, ApJ,
+  888, 7
+- Liu et al. (2016)
+
+  Liu, H. B., Takami, M., Kudo, T., et al. 2016, Science Advances, 2,
+  e1500875
+- Long et al. (2018)
+
+  Long, F., Pinilla, P., Herczeg, G. J., et al. 2018, ApJ, 869, 17
+- Lynden-Bell &amp; Pringle (1974)
+
+  Lynden-Bell, D. &amp; Pringle, J. E. 1974, MNRAS, 168, 603
+- Nayakshin (2010)
+
+  Nayakshin, S. 2010, MNRAS, 408, L36
+- Padgett et al. (1999)
+
+  Padgett, D. L., Brandner, W., Stapelfeldt, K. R., et al. 1999, AJ,
+  117, 1490
+- Quanz et al. (2007)
+
+  Quanz, S. P., Henning, T., Bouwman, J., et al. 2007, ApJ, 668, 359
+- Robitaille (2011)
+
+  Robitaille, T. P. 2011, A&amp;A, 536, A79
+- Robitaille et al. (2007)
+
+  Robitaille, T. P., Whitney, B. A., Indebetouw, R., &amp; Wood, K. 2007,
+  ApJS, 169, 328
+- Robitaille et al. (2006)
+
+  Robitaille, T. P., Whitney, B. A., Indebetouw, R., Wood, K., &amp;
+  Denzmore, P. 2006, ApJS, 167, 256
+- Sandell &amp; Weintraub (2001)
+
+  Sandell, G. &amp; Weintraub, D. A. 2001, ApJS, 134, 115
+- Shakura &amp; Sunyaev (1973)
+
+  Shakura, N. I. &amp; Sunyaev, R. A. 1973, A&amp;A, 24, 337
+- Spitzer (1978)
+
+  Spitzer, L. 1978, Physical processes in the interstellar medium (Wiley-InterScience)
+- Stamatellos &amp; Herczeg (2015)
+
+  Stamatellos, D. &amp; Herczeg, G. J. 2015, MNRAS, 449, 3432
+- Takami et al. (2019)
+
+  Takami, M., Chen, T.-S., Liu, H. B., et al. 2019, ApJ, 884, 146
+- Takami et al. (2018)
+
+  Takami, M., Fu, G., Liu, H. B., et al. 2018, ApJ, 864, 20
+- Takami et al. (2014)
+
+  Takami, M., Hasegawa, Y., Muto, T., et al. 2014, ApJ, 795, 71
+- Takami et al. (2013)
+
+  Takami, M., Karr, J. L., Hashimoto, J., et al. 2013, ApJ, 772, 145
+- Tazaki et al. (2016)
+
+  Tazaki, R., Tanaka, H., Okuzumi, S., Kataoka, A., &amp; Nomura, H. 2016,
+  ApJ, 823, 70
+- Vorobyov (2013)
+
+  Vorobyov, E. I. 2013, A&amp;A, 552, A129
+- Vorobyov et al. (2020)
+
+  Vorobyov, E. I., Matsukoba, R., Omukai, K., &amp; Guedel, M. 2020, A&amp;A,
+  638, A102
+- Vorobyov et al. (2022)
+
+  Vorobyov, E. I., Skliarevskii, A. M., Molyarova, T., et al. 2022, A&amp;A,
+  658, A191
+- Watson et al. (2007)
+
+  Watson, A. M., Stapelfeldt, K. R., Wood, K., &amp; Ménard, F. 2007,
+  Protostars and Planets V, 523
+- Whitney et al. (2004)
+
+  Whitney, B. A., Indebetouw, R., Bjorkman, J. E., &amp; Wood, K. 2004,
+  ApJ, 617, 1177
+- Whitney et al. (2013)
+
+  Whitney, B. A., Robitaille, T. P., Bjorkman, J. E., et al. 2013, ApJS,
+  207, 30
+- Whitney et al. (2003a)
+
+  Whitney, B. A., Wood, K., Bjorkman, J. E., &amp; Cohen, M.
+  2003a, ApJ, 598, 1079
+- Whitney et al. (2003b)
+
+  Whitney, B. A., Wood, K., Bjorkman, J. E., &amp; Wolff, M. J.
+  2003b, ApJ, 591, 1049
+- Whittet et al. (2001)
+
+  Whittet, D. C. B., Gerakines, P. A., Hough, J. H., &amp; Shenoy, S. S.
+  2001, ApJ, 547, 872
+- Wood et al. (2002)
+
+  Wood, K., Wolff, M. J., Bjorkman, J. E., &amp; Whitney, B. 2002, ApJ,
+  564, 887
+- Yen et al. (2019)
+
+  Yen, H.-W., Gu, P.-G., Hirano, N., et al. 2019, ApJ, 880, 69
+- Yen et al. (2014)
+
+  Yen, H.-W., Takakuwa, S., Ohashi, N., et al. 2014, ApJ, 793, 1
+- Zhu et al. (2015)
+
+  Zhu, Z., Dong, R., Stone, J. M., &amp; Rafikov, R. R. 2015, ApJ, 813, 88
+- Zhu et al. (2008)
+
+  Zhu, Z., Hartmann, L., Calvet, N., et al. 2008, ApJ, 684, 1281
+
+## Appendix A Results for γ̅=0.1 and 0.4
+
+In Sects. [A.1](#A1.SS1 "A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [A.2](#A1.SS2 "A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we present consistency checks for the cases where the extended disk or envelope is illuminated by a star and a flat compact disk, respectively. In Sect. [A.3](#A1.SS3 "A.3 Intensities ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we show that the single-scattering emission dominates the total intensity distribution, as for γ̅=0.2 (Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), and comment on their intensities.
+
+### A.1 Consistency check for cases illuminated by a star
+
+Table [9](#A1.T9 "Table 9 ‣ A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows z_disk/r at r=$r_{\min}$ used for the integration of Eq. ([49](#S3.E49 "49 ‣ 3.5.1 Surface geometry of the extended disk ‣ 3.5 Checking self-consistencies ‣ 3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")). These values were adjusted to minimize the deviation of γ_disk(x,y) from γ̅=0.1 and 0.4 for most of the region.
+Fig. [20](#A1.F20 "Figure 20 ‣ A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the distributions of pixel values for γ_disk(x,y) for the individual cases.
+These show relatively small ranges around γ̅, within 50 % for most of the regions.
+
+
+Table 9: Disk surface aspect ratio z_disk/r at the minimum radius r=$r_{\min}$ᵃ.
+
+| γ̅ | Target | Central | Dust | Value |
+| --- | --- | --- | --- | --- |
+|  |  | Source |  |  |
+| 0.1 | FU Ori | star | Dust1 | 0.07 |
+|  |  | star | Dust2 | 0.07 |
+|  |  | star | Dust3 | 0.06 |
+|  | V1735 Cyg | star | Dust1 | 0.06 |
+|  |  | star | Dust2 | 0.07 |
+|  |  | star | Dust3 | 0.05 |
+| 0.4 | FU Ori | star | Dust1 | 0.40 |
+|  |  | star | Dust2 | 0.40 |
+|  |  | star | Dust3 | 0.38 |
+|  | V1735 Cyg | star | Dust1 | 0.39 |
+|  |  | star | Dust2 | 0.39 |
+|  |  | star | Dust3 | 0.37 |
+|  | FU Ori | disk | Dust1 | 0.34 |
+|  |  | disk | Dust2 | 0.34 |
+|  |  | disk | Dust3 | 0.30 |
+|  | V1735 Cyg | disk | Dust1 | 0.33 |
+|  |  | disk | Dust2 | 0.33 |
+|  |  | disk | Dust3 | 0.28 |
+
+
+![Figure 20](assets/66_2310.01813/check_hist_star_others.jpg)
+
+
+Figure 20:
+Same as Fig. [8](#S4.F8 "Figure 8 ‣ 4.2.1 Cases illuminated by a star ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for γ̅=0.1 (left) and 0.4 (right).
+
+In Table [10](#A1.T10 "Table 10 ‣ A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), we tabulate the maximum values for z_disk/r, δ, τ_[r,H], and τ_[r,H], and the standard deviations for γ_disk from γ̅. The optical thicknesses of the envelopes are ∼0.2 or less, agreeing with the assumption when we derived the equations in Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+As discussed in Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") for γ̅=0.2, the parameters z_disk/r and δ do not significant affect the accuracies of the calculations as long as the intensity distributions are dominated by single-scattering emission (Sect. [A.3](#A1.SS3 "A.3 Intensities ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+
+Table 10: Parameters for surface geometry of disks and optical thicknesses of envelopes.
+
+| γ̅ | Target | Dust | 80%-ile/Maximum Values z_disk/r | 80%-ile/Maximum Values δ (deg.) | 80%-ile/Maximum Values τ_[r,H] | 80%-ile/Maximum Values τ_[l,H] | γ_disk r.m.s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.1 | FU Ori | Dust1 | 0.12/0.16 | 9.1/13.5 | 0.12/0.22 | 0.04/0.13 | 0.019 |
+|  |  | Dust2 | 0.12/0.16 | 8.9/13.2 | 0.12/0.22 | 0.04/0.13 | 0.019 |
+|  |  | Dust3 | 0.13/0.19 | 10.7/17.1 | 0.18/0.32 | 0.06/0.19 | 0.028 |
+|  | V1735 Cyg | Dust1 | 0.12/0.20 | 10.3/20.6 | 0.15/0.35 | 0.07/0.18 | 0.024 |
+|  |  | Dust2 | 0.13/0.21 | 10.7/20.5 | 0.15/0.34 | 0.06/0.17 | 0.025 |
+|  |  | Dust3 | 0.14/0.26 | 12.8/27.6 | 0.22/0.50 | 0.09/0.26 | 0.035 |
+| 0.4 | FU Ori | Dust1 | 0.46/0.51 | 26.9/31.4 | 0.03/0.06 | 0.04/0.13 | 0.018 |
+|  |  | Dust2 | 0.46/0.51 | 26.7/31.0 | 0.03/0.05 | 0.04/0.13 | 0.017 |
+|  |  | Dust3 | 0.46/0.54 | 28.1/34.6 | 0.04/0.08 | 0.06/0.19 | 0.026 |
+|  | V1735 Cyg | Dust1 | 0.46/0.57 | 28.3/38.7 | 0.04/0.09 | 0.07/0.18 | 0.022 |
+|  |  | Dust2 | 0.46/0.56 | 28.0/38.1 | 0.04/0.08 | 0.06/0.17 | 0.021 |
+|  |  | Dust3 | 0.47/0.64 | 30.3/45.6 | 0.05/0.13 | 0.09/0.26 | 0.033 |
+
+
+### A.2 Consistency check for cases illuminated by a compact disk
+
+Fig. [21](#A1.F21 "Figure 21 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the distributions of pixel values for γ_disk(x,y) for the individual cases.
+For γ̅=0.1, the values significantly exceed γ̅ for most of the regions, despite the fact that we set z_disk/r=0 at r=$r_{\min}$ to minimize them. This implies that the calculations are inconsistent, and therefore γ̅ cannot be 0.1 for the case that the extended emission is due to a disk, and with a flat compact disk as the illuminating source.
+
+![Figure 21](assets/66_2310.01813/check_hist_disk_others.jpg)
+
+
+Figure 21:
+Same as Fig. [10](#S4.F10 "Figure 10 ‣ 4.2.2 Cases illuminated by a flat compact disk ‣ 4.2 Self-consistencies ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for γ̅=0.1 (left) and 0.4 (right).
+
+Unlike the cases where γ̅=0.1 and 0.2, the dispersion of γ_disk(x,y) is small for γ̅=0.4. As a result, we needed to adjust z_disk/r at r=$r_{\min}$ to obtain approximately self-consistent results, as for the case that the central illuminating source is a star. These values are tabulated in Table [9](#A1.T9 "Table 9 ‣ A.1 Consistency check for cases illuminated by a star ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects").
+In Fig. [21](#A1.F21 "Figure 21 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), γ_disk shows relatively small ranges around γ̅=0.4, within 30 % for most of the regions. As discussed in Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), this dispersion does not affect the total intensity distribution as long as it is dominated by single-scattering emission.
+
+Fig. [22](#A1.F22 "Figure 22 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the intensity distribution for the single scattering emission for γ̅=0.1 in the case that the extended emission is due to an envelope. The contours shows that, unlike the case for γ̅=0.2 (Sect. [4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")), the optical thickness exceeds 0.7 in significant fractions of the emission regions. In particular, these cover a significant fraction of the east arm associated FU Ori. In these regions, systematic errors for the intensity would exceed a factor of 2. We therefore conclude that the calculations for this star are not self-consistent. For V1735 Cyg, the optical thicknesses are below 0.7 for the bright parts of the east and west arms.
+
+![Figure 22](assets/66_2310.01813/Ia_envelope_gamma01.jpg)
+
+
+Figure 22:
+Same as the bottom panles of Figs. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [14](#S4.F14 "Figure 14 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for γ̅=0.1.
+As for these figures, the white dotted contours in the upper panels are for z_disk/r=0.5; the white dotted contours in the lower panels are for τᵣ=0.35 and 0.7; and the black solid contours in the lower panels are for τₗ=0.35 and 0.7. The regions with τᵣ&gt;0.7 and τₗ&gt;0.7 are hatched in the bottom panels.
+
+Figs. [23](#A1.F23 "Figure 23 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") and [24](#A1.F24 "Figure 24 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") show the intensity distributions for single scattering emission for FU Ori and V1735 Cyg, respectively, for γ̅=0.4, with contours for optical thicknesses and z_disk/r. The optical thicknesses in the envelopes exceed 0.35 only at the brightness peak in the east arm for FU Ori, and a part of the outer diffuse emission for V1735 Cyg, but their optical thicknesses are still below 0.7. Therefore, the optically thin assumption used to derive the equations in Sect. [3](#S3 "3 Equations to derive intensity distributions ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") is valid. The disk surface aspect ratios z_disk/r exceed 0.5 in some regions, however, it does not affect the accuracy of the calculations (Sect. [4.3](#S4.SS3 "4.3 Individual emission components ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects")).
+
+![Figure 23](assets/66_2310.01813/Ia_FU_gamma04.jpg)
+
+
+Figure 23:
+Same as Fig. [13](#S4.F13 "Figure 13 ‣ 4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for γ̅=0.4.
+The white dotted contours in the upper panels are for z_disk/r=0.5; and the black solid contours in the bottom-right panels are for τₗ=0.35.
+
+![Figure 24](assets/66_2310.01813/Ia_V17_gamma04.jpg)
+
+
+Figure 24:
+Same as Fig. [23](#A1.F23 "Figure 23 ‣ A.2 Consistency check for cases illuminated by a compact disk ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") but for V1735 Cyg.
+
+### A.3 Intensities
+
+Table [11](#A1.T11 "Table 11 ‣ A.3 Intensities ‣ Appendix A Results for 𝛾̄=0.1 and 0.4 ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects") shows the minimum fraction of single-scattering emission to the total intensity for various cases. These are nearly identical to the values for the cases with γ̅=0.2 but for FU Ori at λ=12 μm, the extended emission is due to an envelope illuminated by a star. As for the cases with γ̅=0.2, the single-scattering emission is responsible for more than 80 % of the total intensity for all the cases.
+
+
+Table 11: Minimum fraction of single-scattering emission to total intensity.
+
+| γ̅ | Extended Emission | Wavelength (μm) | Target | Illuminated by Star Dust1 | Illuminated by Star Dust2 | Illuminated by Star Dust3 | Illuminated by Compact Disk Dust1 | Illuminated by Compact Disk Dust2 | Illuminated by Compact Disk Dust3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.1 | Disk | 3.5 | FU Ori | 0.89 | 0.85 | 0.82 | — | — | — |
+|  |  |  | V1735 Cyg | 0.89 | 0.85 | 0.82 | — | — | — |
+|  |  | 4.8 | FU Ori | 0.92 | 0.87 | 0.85 | — | — | — |
+|  |  |  | V1735 Cyg | 0.92 | 0.87 | 0.85 | — | — | — |
+|  |  | 12 | FU Ori | &gt;0.99 | 0.99 | 0.95 | — | — | — |
+|  |  |  | V1735 Cyg | &gt;0.99 | 0.99 | 0.95 | — | — | — |
+|  | Envelope | 3.5 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | — | — | — |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | 4.8 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | — | — | — |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | 12 | FU Ori | 0.83 | 0.94 | 0.98 | — | — | — |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+| 0.4 | Disk | 3.5 | FU Ori | 0.89 | 0.85 | 0.82 | 0.89 | 0.85 | 0.82 |
+|  |  |  | V1735 Cyg | 0.89 | 0.85 | 0.82 | 0.89 | 0.85 | 0.82 |
+|  |  | 4.8 | FU Ori | 0.92 | 0.87 | 0.85 | 0.92 | 0.87 | 0.85 |
+|  |  |  | V1735 Cyg | 0.92 | 0.87 | 0.85 | 0.92 | 0.87 | 0.85 |
+|  |  | 12 | FU Ori | &gt;0.99 | 0.99 | 0.95 | &gt;0.99 | 0.99 | 0.95 |
+|  |  |  | V1735 Cyg | &gt;0.99 | 0.99 | 0.95 | &gt;0.99 | 0.99 | 0.95 |
+|  | Envelope | 3.5 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | 4.8 | FU Ori | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  | 12 | FU Ori | 0.95 | 0.99 | 0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+|  |  |  | V1735 Cyg | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 | &gt;0.99 |
+
+
+As discussed in Sect. [4.4](#S4.SS4 "4.4 Single-scattering emission ‣ 4 Application ‣ Semi-analytic calculations for extended mid-infrared emission associated with FU Ori-type objects"), the intensity distributions are identical to those for γ̅=0.2 for the cases where the extended disk or the envelope is illuminated by a flat compact disk. The intensity distributions are lower by a factor of γ̅ for the cases where the extended disk or envelope is illuminated by a star. As a result, the uncertainty of the intensities increases to a factor of 100-800 with an uncertainty of γ̅ of 0.1-0.4.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

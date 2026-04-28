@@ -1,0 +1,1441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>45_2207.02485</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Gapless chirality liquid with symmetry-protected edge spins
+
+Shunsuke C. Furuya
+Department of Basic Science, University of Tokyo, Meguro, Tokyo 153-8902, Japan
+
+Katsuhiro Morita
+Department of Physics, Faculty of Science and Technology,
+Tokyo University of Science, Chiba 278-8510, Japan
+
+###### Abstract
+
+We report that a spin-1/2 tetrahedral Heisenberg chain realizes a gapless symmetry-protected topological (gSPT) phase characterized by the coexistence of the Tomonaga-Luttinger-liquid criticality due to chirality degrees of freedom and the symmetry-protected edge state due to spin degrees of freedom.
+This gSPT phase has an interesting feature that no symmetry forbids the trivial spin gap opening but a discrete symmetry, ℤ₃ ×ℤ₂ᵀ, forbids the unique gapped ground state.
+In the first part of the paper, we numerically show the coexistence of a critical entanglement entropy and a nontrivially degenerate entanglement spectrum based on the density-matrix renormalization group (DMRG) method.
+Next, we clarify that chirality degrees of freedom form the Tomonaga-Luttinger liquid while spin degrees of freedom form the spin-1 Haldane state based on a degenerate perturbation theory.
+Last but not least, we discuss the Lieb-Schultz-Mattis-type ingappability in the gSPT phase, using a local ℤ₃ rotation.
+We can thus characterize our gSPT phase as a symmetry-protected critical phase protected by the ℤ₃ on-site symmetry, the ℤ₂ᵀ time-reversal symmetry, the lattice translation symmetry, and the U(1) spin-rotation symmetry.
+
+## I Introduction
+
+Topological phases of matter now became a major research subject of condensed matter physics.
+Historically, researches on topological phases initially covered free fermion systems [[1](#bib.bib1), [2](#bib.bib2), [3](#bib.bib3)] and were later extended to strongly interacting systems.
+Symmetry protected topological (SPT) phases are one of the best studied topological phases in strongly interacting quantum many-body systems [[4](#bib.bib4), [5](#bib.bib5)].
+The (gapped) SPT phase is characterized as a quantum phase that has a unique gapped ground state with a short-range entanglement protected by symmetries.
+
+Recently, gapless topological phases have drawn intensive attention [[6](#bib.bib6), [7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9), [10](#bib.bib10), [11](#bib.bib11), [12](#bib.bib12), [13](#bib.bib13)].
+Dirac and Weyl semimetals are their good examples in noninteracting or weakly interacting fermion systems [[6](#bib.bib6)].
+Naturally, people are giving their attention to gapless SPT (gSPT) phases in strongly interacting quantum many-body systems to get a deeper insight into topological phases of matter [[7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9), [10](#bib.bib10), [11](#bib.bib11), [12](#bib.bib12), [13](#bib.bib13)].
+A naive definition of the gSPT phase is a gapless phase with a symmetry-protected entanglement.
+
+However, we need careful considerations on the symmetry protection of the gSPT phase.
+The symmetry protection of the gSPT phase has two meanings:
+the symmetry protection of the edge state and the symmetry protection of gapless low-energy states in bulk.
+The symmetry protection in the former sense is nontrivial in the gSPT phase because of the absence of the excitation gap in bulk.
+The bulk gap is a precondition for the symmetry protection of the gapped SPT phase.
+The symmetry protection in the latter sense is also quite nontrivial.
+This symmetry protection is defined as the prohibition of any trivial opening of the bulk gap [[14](#bib.bib14)].
+Here, we mean by trivial that the gap opens without any spontaneous symmetry breaking.
+The impossibility of the trivial gap opening is also called ingappability [[15](#bib.bib15)].
+The ingappability guarantees that the gSPT phase indeed qualifies as a phase of matter distinct from the other phases.
+
+In this paper, we report a novel gSPT phase in geometrically frustrated quantum spin chains [Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a)] and discuss its symmetry protection in both senses.
+This gSPT phase hosts a critical chirality liquid with a symmetry-protected edge state.
+The tetrahedral spin chain can trivially open a spin gap because the unit cell contains a tetrahedron of four localized spins [Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a)].
+Concerning the spin degrees of freedom, the ground state of this system looks like a valence-bond solid (VBS) state with a short-range entanglement.
+This gSPT phase hosts gapless low-energy excitations originating from chirality degrees of freedom without interfering the VBS texture.
+
+We organize this paper as follows.
+Section [II](#S2 "II Model ‣ Gapless chirality liquid with symmetry-protected edge spins") defines our model.
+We numerically investigate the model in Sec. [III](#S3 "III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins"), where we confirm that the model indeed has the gSPT phase from the entanglement point of view.
+Section [IV](#S4 "IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins") discusses the gSPT phase with the degenerate perturbation theory.
+The perturbation theory allows us to explicitly write down the low-energy effective Hamiltonian.
+The effective Hamiltonian clarifies that the gSPT phase in our system is the chirality liquid with symmetry-protected edge spins.
+Based on the results in Sec. [IV](#S4 "IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins"), we discuss the ingappability of the gSPT phase in Sec. [V](#S5 "V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins").
+Finally, we summarize the paper in Sec. [VI](#S6 "VI Summary ‣ Gapless chirality liquid with symmetry-protected edge spins").
+
+## II Model
+
+Our model has the following Hamiltonian under the periodic boundary condition (PBC):
+
+
+$$
+\begin{aligned}
+\mathcal{H} &amp; =J\sum_{r=1}^{L}(\mathbf{S}_{r,1}\cdot\mathbf{S}_{r,2}+\mathbf{S}_{r,2}\cdot\mathbf{S}_{r,3}+\mathbf{S}_{r,3}\cdot\mathbf{S}_{r,1})\\
+\qquad+\alpha J\sum_{j=1}^{L}\mathbf{S}_{r,4}\cdot\mathbf{T}_{r}\\
++J_{t}\sum_{r=1}^{L}\mathbf{S}_{r,4}\cdot\mathbf{T}_{r+1}+J_{\ell}\sum_{r=1}^{L}\sum_{n=1}^{3}\mathbf{S}_{r,n}\cdot\mathbf{S}_{r+1,n},
+\end{aligned}
+$$
+
+(1)
+
+
+where Sᵣ,ₙ is an S=1/2 localized spin at the nth vertex of the rth tetrahedron [Figs. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a) and (b)] and Tᵣ=Σₙ₌₁³ Sᵣ,ₙ is the total spin of the base triangle of the tetrahedron.
+The tetrahedral spin chain ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) contains 4L spins, where we call L a system length.
+
+Three exchange couplings J, Jₜ, and J_ℓ are all positive (i.e., antiferromagnetic).
+We limit the dimensionless parameter α to α&lt;0 so that each tetrahedron has three antiferromagnetic J bonds in the base triangle and three ferromagnetic α J bonds that bridge the base triangle with the top of the tetrahedron [Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b)].
+Throughout this paper, we assume max{J_ℓ,Jₜ}≪J.
+
+## III Numerical results
+
+![Figure 1](assets/45_2207.02485/x1.png)
+
+
+Figure 1: (a) Tetrahedral spin chain. The unit cell contains one tetrahedron with three antiferromagnetic J&gt;0 and three ferromagnetic α J&lt;0 bonds.
+(b) Single tetrahedron with base triangle formed by Sᵣ,ₙ with n=1,2,3 and vertex Sᵣ,₄. The solid curve around the dashed line piercing the base triangle and the vertex Sᵣ,₄ depict the chirality χᵣ=± 1 of the tetrahedron.
+(c) Second derivative -d² E_GS/dα² of GS energy calculated by using DMRG with parameters L=30, Jₜ/J=0.2, J_ℓ/J=0.1.
+The derivative shows a singularity at α=α_c ≈-0.27.
+The point α=α_c defines phase I and II.
+As we show later, we identify the phases I (α_c&lt;α&lt;0) and II (α&lt;α_c) as the gSPT phase and the spin-2 Haldane phase (H2), respectively.
+
+Let us numerically investigate the tetrahedral spin chain ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) to get insight into its quantum phases.
+In this section, we fix Jₜ/J=0.2 and J_ℓ/J=0.1 and vary α and the system length L.
+Our calculations are based on the density-matrix renormalization group (DMRG) method with the open boundary condition (OBC).
+
+The ground-state phase diagram -∞&lt;α&lt;0 contains two phases I and II separated by a quantum phase transition point α=α_c.
+Let us start with locating the phase transition point.
+Figure [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (c) shows a second derivative -d² E_GS/dα² of the GS energy for -4&lt;α&lt;0, where we took L=30.
+The derivative shows a singular increase at α=α_c ≈-0.27.
+This value separates two phases, I for α_c&lt;α&lt;0 and II for α&lt;α_c.
+We can identify the phase I and II as the gSPT phase and a spin-2 Haldane phase, respectively.
+In what follows, we amass evidences of this identification of quantum phases.
+
+### III.1 Phase I: gSPT phase
+
+![Figure 2](assets/45_2207.02485/x2.png)
+
+
+Figure 2: Entanglement entropy in gSPT phase.
+In both panels, gray balls are DMRG data with L=200, Jₜ/J=0.2, J_ℓ/J=0.1, and α=-1.2.
+Solid curves are fitting results of the DMRG data with the Calabrese-Cardy formula ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) (a) with and (b) without the oscillating term ([3](#S3.E3 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) originating from boundary degrees of freedom.
+Both give the consistent fitting result of the central charge c close to c=1.
+The former gives c≈ 1.07 and the latter gives c≈ 0.995.
+
+We numerically confirm that the phase I is the gSPT phase in two stages.
+First, we show that the phase I is a critical phase with gapless excited states.
+Second, we show that the ground state in the phase I has a nontrivial short-range entanglement.
+
+#### III.1.1 Entanglement entropy
+
+Let us show that the phase I is a critical phase described by a conformal field theory (CFT) with a central charge c=1.
+Figure [2](#S3.F2 "Figure 2 ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") shows the entanglement entropy S_E at α=-1.2, where we take the system length L=200.
+In the calculations of the entanglement, we fix the total magnetization to $\braket{S_{\text{tot}}^{z}}=1$ to minimize the boundary effects into the entanglement entropy.
+We confirmed that the ground-state energies in $\braket{S_{\text{tot}}^{z}}=1,0,-1$ sectors are well degenerate.
+
+If the conformal symmetry emerges at low energies, the entanglement entropy of the ground state with the OBC follows a so-called Calabresse-Cardy formula [[16](#bib.bib16)],
+
+
+$$
+S_{E}=\frac{c}{6}\ln\biggl[ \frac{2L}{\pi}\sin\biggl( \frac{\pi r}{L}\biggr) \biggr] +\ln g+a,
+$$
+
+(2)
+
+
+with a constant a.
+The site r=1,2,⋯,L-1 in Eq. ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) represents the bond between the rth and (r+1)th tetrahedra.
+Note that we included a boundary entropy ln g [[17](#bib.bib17), [18](#bib.bib18)] in Eq. ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+The boundary entropy shows the following site dependence
+
+
+$$
+\ln g=b(-1)^{x}\biggl[ \frac{L}{\pi}\sin\biggl( \frac{\pi r}{L}\biggr) \biggr] ^{-1}.
+$$
+
+(3)
+
+
+In the spin-1/2 XXZ chain, the constant b takes a universal value b=-1 [[18](#bib.bib18)].
+Considering the complexity of our system, we regard b as a free parameter and determine a, b, and c by comparing Eq. ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) with the DMRG data.
+In Fig. [2](#S3.F2 "Figure 2 ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a), we fit Eq. ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) with the DMRG data by changing a, b, and c.
+We then obtain optimal values (a,b,c)=(1.13124304, -0.35605475, 1.06698522).
+The central charge c≈ 1.07 is close to the value c=1.
+The Tomonaga-Luttinger liquid (TLL) is the most likely candidate of the c=1 CFT in quantum spin chains [[19](#bib.bib19)].
+
+We can take an alternative approach to estimate the central charge c.
+That is, we ignore the data close to boundary and fit the DMRG data with the Calabrese-Cardy formula ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) without the oscillating boundary term (i.e., b=0).
+In Fig. [2](#S3.F2 "Figure 2 ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b), we discarded the first six data r=1,2,⋯,6 and fit the remaining data with Eq. ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) with b=0.
+Note that we plotted the DMRG data for r=1,2,⋯,L/2 in Fig. [2](#S3.F2 "Figure 2 ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") because of the reflection symmetry r→ L-r of the tetrahedral spin chain with the OBC.
+We then obtain (a,c)=(1.18421471, 0.99530899).
+Again, we find the central charge c≈ 0.995 close to c=1.
+Therefore, we conclude that the phase I is described by the c=1 CFT.
+
+![Figure 3](assets/45_2207.02485/x3.png)
+
+
+Figure 3: (a) Entanglement spectrum {μᵢ=-ln(λᵢ²)} _[i=1,2,⋯] at central bond in gSPT phase (α=-1.2 and L=200).
+λᵢ denotes the Schmidt eigenvalue.
+We label λᵢ with i in ascending order of μᵢ.
+The horizontal axes show i and λᵢ, respectively.
+We can find clear even-fold degeneracy of the entanglement spectrum.
+(b) Magnetization density Sᵣ,ₜₒₜ^z (gray balls) and edge magnetization m^z(r) (solid curve) plotted with respect to r.
+We derive the latter from the former through a Gaussian convolution [[20](#bib.bib20)].
+Both quantities show the growth of the nonzero magnetization at both edges of the chain r=1,L.
+In particular, the latter shows a fractional quantization Mₗeft^z=Mᵣight^z=1/2, an evidence of the fractional S=1/2 edge spin of the AKLT state (see the main text.).
+
+#### III.1.2 Entanglement spectrum and edge magnetization
+
+The phase I has yet another interesting property about the entanglement.
+Figure [3](#S3.F3 "Figure 3 ‣ III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a) shows the entanglement spectrum {μᵢ} _[i=1,2,⋯] at α=-1.2 with L=200 in the $\braket{S_{\text{tot}}^{z}}=1$ sector.
+The eigenvalue μᵢ=-ln(λᵢ²) is obtained from the Schmidt eigenvalue λᵢ.
+We measured the entanglement at the center bond r=L/2 of the spin chain.
+The entanglement spectrum exhibits a clear even-fold degeneracy.
+The even-fold degeneracy implies that the ground state is a short-range-entangled VBS state similar to a spin-1 Haldane state.
+
+The spin-1 Haldane state is the unique gapped ground state of the spin-1 Heisenberg antiferromagnetic chain with the PBC [[21](#bib.bib21), [22](#bib.bib22), [23](#bib.bib23)] and one of the best-known gapped SPT states [[24](#bib.bib24), [25](#bib.bib25), [26](#bib.bib26)].
+According to the bulk-edge correspondence in the gapped SPT phase, the nontrivial entanglement spectrum indicates the existence of nontrivial edge states.
+Indeed, it is well known that the spin-1 Haldane state with the OBC hosts two symmetry-protected edge spins with the fractional spin quantum number S=1/2 [[27](#bib.bib27)].
+
+The ground state in our gSPT phase also shows edge states akin to the fractional S=1/2 edge state of the spin-1 Haldane state.
+Gray balls in Fig. [3](#S3.F3 "Figure 3 ‣ III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b) represent the spatial distribution $\braket{S_{r}^{z}}$ of the magnetization per tetrahedron:
+
+
+$$
+\braket{S_{r}^{z}}=\sum_{n=1}^{4}\braket{S_{r,n}^{z}}.
+$$
+
+(4)
+
+
+The magnetization density ([4](#S3.E4 "In III.1.2 Entanglement spectrum and edge magnetization ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) is nonzero around the edges of the chain while it is flatly zero deep inside the bulk.
+
+We can show that the nonzero magnetization localized around the edges indeed represents the fractional S=1/2 edge state as follows.
+Recently, a magnetic analog of the bulk electric polarization was proposed to characterize gapped quantum phases [[20](#bib.bib20)].
+This magnetic analog is called an edge (corner) magnetization in one-dimensional (two- or higher-dimensional, respectively) spin systems.
+While Ref. [[20](#bib.bib20)] focused on topologically trivial phases,
+later, the edge magnetization turned out to also be relevant to SPT phases in spin chains.
+In fact, one of the authors showed that the edge magnetizations Mₗeft^z and Mᵣight^z in the spin-1 Haldane state originate from the fractional S=1/2 edge spin [[28](#bib.bib28)].
+Here, we denote the edge magnetizations on the left and right edges of the spin chain as Mₗeft^z and Mᵣight^z, respectively.
+The edge magnetizations in the spin-1 Haldane state are quantized as Mₗeft^z=± 1/2 and Mᵣight^z=± 1/2.
+To fix the sign of the edge magnetization, we performed DMRG calculations in the $\braket{S_{\text{tot}}^{z}}=1$ sector.
+
+We define the edge magnetizations Mₗeft^z and Mᵣight^z as follows.
+First, we take a Gaussian convolution of the magnetization per tetrahedron $\braket{S_{r}^{z}}$:
+
+
+$$
+m^{z}(r)=\sum_{r^{\prime}=1}^{L}g(r-r^{\prime})\braket{S_{r^{\prime}}^{z}},
+$$
+
+(5)
+
+
+where g(r) is a normalized Gaussian function parameterized with a positive constant λ:
+
+
+$$
+g(r)=\frac{1}{\sqrt{2\pi\lambda^{2}}}\exp\biggl( -\frac{r^{2}}{2\lambda^{2}}\biggr) .
+$$
+
+(6)
+
+
+The Gaussian convolution ([5](#S3.E5 "In III.1.2 Entanglement spectrum and edge magnetization ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) smooths the raw data of $\braket{S_{r}^{z}}$.
+The solid curve of Fig. [3](#S3.F3 "Figure 3 ‣ III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b) depicts m^z(r) with λ=5.
+The value of λ&gt;0 can be arbitrary.
+
+Next, based on the smoothed magnetization density ([5](#S3.E5 "In III.1.2 Entanglement spectrum and edge magnetization ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")), we define the edge magnetization Mₗeft^z (Mᵣight^z) on the left (right) as an area swept by m^z(r) when r runs over the left (right, respectively) half of the system:
+
+
+$$
+M_{\text{left}}^{z}=\int_{-\infty}^{(L+1)/2}dr\,m^{z}(r),\quad M_{\text{right}}^{z}=\int_{(L+1)/2}^{\infty}dr\,m^{z}(r).
+$$
+
+(7)
+
+
+By construction, the sum of the edge magnetizations gives the total magnetization $M_{\text{left}}^{z}+M_{\text{right}}^{z}=\braket{S_{\text{tot}}^{z}}$.
+
+The DMRG raw data of Fig. [3](#S3.F3 "Figure 3 ‣ III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b) gives
+
+$$
+(M_{\text{left}}^{z},\,M_{\text{right}}^{z})=(0.4999999,\,0.5000001).
+$$
+
+(8)
+
+The edge magnetizations are well quantized to Mₗeft^z=Mᵣight^z=1/2.
+We thus conclude that the phase I is the gSPT phase with the c=1 CFT criticality and the symmetry-protected S=1/2 edge spin.
+
+### III.2 Phase II: spin-2 Haldane phase
+
+![Figure 4](assets/45_2207.02485/x4.png)
+
+
+Figure 4: (a) Entanglement entropy in phase II. (b) Entanglement spectrum in phase II. (c) Edge magnetizations in phase II.
+In the three panels, filled balls are DMRG data with L=400, Jₜ/J=0.2, J_ℓ=0.1, and α=-3.5.
+The DMRG calculations are done with $\braket{S_{\text{tot}}^{z}}=2$ to minimize the boundary effects.
+The solid curve is the Calabrese-Cardy formula ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) without the boundary term (b=0).
+The entanglement entropy does not fit well with the Calabrese-Cardy formula, implying that the phase II is gapped.
+The entanglement spectrum shows no special degeneracy in contrast to the phase I, implying that the phase II is topologically trivial.
+The edge magnetization implies that the phase II is the spin-2 Haldane one because of the quantized edge magnetizations, (Mₗeft^z,Mᵣight^z)=(0.99999,1.00001).
+
+We now give our attention to the phase II.
+Figure [4](#S3.F4 "Figure 4 ‣ III.2 Phase II: spin-2 Haldane phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") shows (a) the entanglement entropy, (b) the entanglement spectrum, and (c) the edge magnetization at α=-3.5 with L=350 in the $\braket{S_{\text{tot}}^{z}}=2$ sector.
+We obtained the solid curve of Fig. [4](#S3.F4 "Figure 4 ‣ III.2 Phase II: spin-2 Haldane phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a) by fitting the numerically obrtained entanglement entropy in a range 30&lt;r&lt;L with the Calabresse-Cardy formula ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) with b=0.
+We then obtained the result (a,c)=(1.51995057, 0.17321388).
+However, the Calabresse-Cardy formula ([2](#S3.E2 "In III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) does not fill well with the numerically obtained entanglement entropy in the range 30&lt;r&lt;L.
+Hence, the phase II is not critical and highly likely to be weakly gapped.
+The entanglement spectrum of Fig. [4](#S3.F4 "Figure 4 ‣ III.2 Phase II: spin-2 Haldane phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b) indicates that the phase II is topologically trivial.
+Finally, Fig. [4](#S3.F4 "Figure 4 ‣ III.2 Phase II: spin-2 Haldane phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (c) shows the quantized edge magnetizations (Mₗeft^z,Mᵣight^z)=(0.99999,1.00001).
+The DMRG calculations in Fig. [4](#S3.F4 "Figure 4 ‣ III.2 Phase II: spin-2 Haldane phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") are done under a constraint $\braket{S_{\text{tot}}^{z}}=2$ to make Mₗeft^z and Mᵣight^z positive.
+We confirmed that the ground-state energies in the $\braket{S_{\text{tot}}^{z}}=2$, 1, 0, -1, and -2 sectors are degenerate.
+Note that even though the edge magnetization stands, the edge state in the spin-2 Haldane phase is not protected by any symmetry as the nondegenerate entanglement spectrum indicates [[24](#bib.bib24), [25](#bib.bib25), [29](#bib.bib29)].
+With these discussions, we identify the phase II as the spin-2 Haldane phase.
+
+## IV Perturbation theory
+
+In this section, we identify the c=1 CFT in the phase I.
+For this purpose, we split the Hamiltonian ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) into two parts:
+
+
+$$
+\begin{aligned}
+\mathcal{H} &amp; =\mathcal{H}_{0}+V,
+\end{aligned}
+$$
+
+(9)
+
+
+where Hᵣ and V are the intra-tetrahedron and inter-tetrahedron interactions, respectively:
+
+
+$$
+\begin{aligned}
+\mathcal{H}_{0} &amp; =\sum_{r}h_{r},\\
+h_{r} &amp; =J(\mathbf{S}_{r,1}\cdot\mathbf{S}_{r,2}+\mathbf{S}_{r,2}\cdot\mathbf{S}_{r,3}+\mathbf{S}_{r,3}\cdot\mathbf{S}_{r,1})\\
+\qquad+\alpha J\mathbf{S}_{r,4}\cdot\mathbf{T}_{r},
+\end{aligned}
+$$
+
+(10a) (10b)
+
+
+and
+
+
+$$
+\begin{aligned}
+V &amp; =J_{t}\sum_{r=1}^{L}\mathbf{S}_{r,4}\cdot\mathbf{T}_{r+1}+J_{\ell}\sum_{r=1}^{L}\sum_{n=1}^{3}\mathbf{S}_{r,n}\cdot\mathbf{S}_{r+1,n}.
+\end{aligned}
+$$
+
+(11)
+
+
+We regard V as a perturbation to H₀.
+In other words, we regard Jₜ/J and J_ℓ/J small perturbative parameters.
+
+### IV.1 Unperturbed ground states
+
+The unperturbed Hamiltonian ([10a](#S4.E10.1 "In 10 ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) describes mutually isolated tetrahedra.
+Each tetrahedron is governed by the simple Hamiltonian ([10b](#S4.E10.2 "In 10 ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) paraphrased as
+
+
+$$
+h_{r}=\frac{J(1-\alpha)}{2}\mathbf{T}_{r}^{2}+\frac{\alpha J}{2}\mathbf{S}_{r,\text{tot}}^{2}+\mathrm{const.}
+$$
+
+(12)
+
+
+This Hamiltonian consists only of Tᵣ of the base triangle and the total spin Sᵣ,ₜₒₜ=Tᵣ+Sᵣ,₄=Σₙ₌₁⁴ Sᵣ,ₙ of the tetrahedron.
+The Hamiltonian ([12](#S4.E12 "In IV.1 Unperturbed ground states ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) conserves the spin quantum numbers
+Tᵣ=1/2 or 3/2 of Tᵣ and Sᵣ,ₜₒₜ=0,1, or 2 of Sᵣ,ₜₒₜ, and the z component Sᵣ,ₜₒₜ^z of Sᵣ,ₜₒₜ.
+Every eigenstate is thus labeled by at least three parameters, which we denote $\ket{T_{r},S_{r,\text{tot}},S_{r,\text{tot}}^{z}}$.
+
+We can easily find a ground state of the Hamiltonian ([12](#S4.E12 "In IV.1 Unperturbed ground states ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) by solving the eigenvalue equation.
+For α&lt;-3, the ground state of hᵣ has Tᵣ=3/2 and Sᵣ,ₜₒₜ=2, where the ground state is five-fold degenerate: $\ket{\frac{3}{2},2,m}$ with m=2,1,0,-1,-2.
+For -3&lt;α&lt;0, the ground state has Tᵣ=1/2 and Sₜₒₜ=1, but is six-fold degenerate: $\ket{\frac{1}{2},1,m,\chi}$ with m=1,0,-1 and χ=± 1.
+Here, the ground state admits the additional parameter χ=± 1 that represents the eigenvalue of a scalar chirality,
+
+
+$$
+\begin{aligned}
+\chi_{r} &amp; =\frac{4}{3\sqrt{3}}(\mathbf{S}_{r,1}\cdot\mathbf{S}_{r,2}\times\mathbf{S}_{r,3}+\mathbf{S}_{r,2}\cdot\mathbf{S}_{r,3}\times\mathbf{S}_{r,1}\\
+\qquad+\mathbf{S}_{r,3}\cdot\mathbf{S}_{r,1}\times\mathbf{S}_{r,2}).
+\end{aligned}
+$$
+
+(13)
+
+
+This scalar chirality is defined on the base triangle of the tetrahedron but can also be identified as the chirality of the tetrahedron since $\alpha\not=1$ [Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b)].
+The chirality ([13](#S4.E13 "In IV.1 Unperturbed ground states ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) is a central figure in this paper.
+We determined the factor 4/3√(3) from explicit representations of the eigenstates.
+
+Generally, chirality degrees of freedom affect magnetism when the magnetic configuration is canted and noncollinear [[30](#bib.bib30)].
+The geometrical frustration can trigger such magnetic configurations with nonzero scalar chirality.
+In our tetrahedron, the chirality must be incorporated for -3&lt;α&lt;0, where the geometrically frustrated interaction J(Sᵣ,₁ ·Sᵣ,₂+Sᵣ,₂ ·Sᵣ,₃+Sᵣ,₃ ·Sᵣ,₁) in the base triangle leads to a canted state with Tᵣ^z=± 1/2.
+Let us denote the eigenstate of the base triangle as $\ket{T_{r}^{z},\chi}_{123}$.
+For Tᵣ^z=1/2, they are given by
+
+
+$$
+\begin{aligned}
+\ket{\frac{1}{2},+}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\downarrow_{1}\uparrow_{2}\uparrow_{3}}+\omega\ket{\uparrow_{1}\downarrow_{2}\uparrow_{3}}+\omega^{-1}\ket{\uparrow_{1}\uparrow_{2}\downarrow_{3}}),\\
+\ket{\frac{1}{2},-}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\downarrow_{1}\uparrow_{2}\uparrow_{3}}+\omega^{-1}\ket{\uparrow_{1}\downarrow_{2}\uparrow_{3}}+\omega\ket{\uparrow_{1}\uparrow_{2}\downarrow_{3}}),
+\end{aligned}
+$$
+
+(14) (15)
+
+
+with a complex constant ω=exp(i(2π)/(3)) and an eigenstate $\ket{s_{1}s_{2}s_{3}}$ with Sᵣ,ₙ^z=sₙ for n=1,2,3.
+It is easy to verify that these $\ket{\frac{1}{2},\chi}_{123}$ satisfy
+
+
+$$
+\chi_{r}\ket{\frac{1}{2},\chi}_{123}=\chi\ket{\frac{1}{2},\chi}_{123}.
+$$
+
+(16)
+
+
+We can build the eigenstate $\ket{\frac{1}{2},1,m,\chi}$ by combining $\ket{\pm\frac{1}{2},\chi}_{123}$ and eigenstates $\ket{\uparrow}_{4}$ and $\ket{\downarrow}_{4}$ of Sᵣ,₄^z ferromagnetically [Eq. ([67](#A2.EGx50 "In Appendix A Unpeturbed ground states ‣ Gapless chirality liquid with symmetry-protected edge spins"))].
+
+The ground state of hᵣ switches at α=-3, a close value to the transition point α_c ≈-2.7 obtained from Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (c).
+We may regard α_c=-3 as the zeroth-order perturbation value of the phase transition point with respect to Jₜ/J and J_ℓ/J.
+
+### IV.2 Degenerate perturbation theory in phase I
+
+We focus ourselves on the phase I in the range α_c&lt;α&lt;0 and
+take the Jₜ and J_ℓ interactions into account.
+These interactions lift the degeneracy of the unperturbed ground state.
+To describe the perturbation theory, we prepare an effective S=1 spin sᵣ and an effective S=1/2 pseudospin tᵣ from the sixfold degenerate ground states $\ket{\frac{1}{2},1,m,\chi}$ of hᵣ.
+The z components of these spins are defined as
+
+
+$$
+\begin{aligned}
+s_{r}^{z}\ket{\frac{1}{2},1,m,\chi} &amp; =m\ket{\frac{1}{2},1,m,\chi},\\
+t_{r}^{z}\ket{\frac{1}{2},1,m,\chi} &amp; =\frac{\chi}{2}\ket{\frac{1}{2},1,m,\chi}.
+\end{aligned}
+$$
+
+(17) (18)
+
+
+The raising operators sᵣ⁺ and tᵣ⁺ increase the z components m and χ/2 by 1, respectively.
+The lowering operators are defined similarly.
+We can derive a low-energy effective representation of the spin operator Sᵣ,ₙ by projecting the operator into the low-energy Hilbert subspace (see Appendix. [B](#A2 "Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins")):
+
+
+$$
+\begin{aligned}
+\mathbf{S}_{r,n} &amp; \sim\frac{1}{6}(1-2\omega^{n-1}t_{r}^{+}-2\omega^{-(n-1)}t_{r}^{-})\otimes\mathbf{s}_{r},\\
+\mathbf{S}_{r,4} &amp; \sim\frac{1}{2}\mathbf{s}_{r},
+\end{aligned}
+$$
+
+(19) (20)
+
+
+for n=1,2,3.
+Here, the symbol ∼ means an approximate identity in the low-energy Hilbert subspace well below the spin gap.
+
+The low-energy physics of the tetrahedral spin chain ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) is effectively described by sᵣ and tᵣ.
+The perturbation expansion with respect to Jₜ and J_ℓ leads to the low-energy effective Hamiltonian:
+
+
+$$
+\begin{aligned}
+\mathcal{H}_{\text{eff}} &amp; \approx\frac{3J_{t}+J_{\ell}}{12}\sum_{r=1}^{L}\mathbf{s}_{r}\cdot\mathbf{s}_{r+1}\\
+\quad+\frac{J_{\ell}}{12}\sum_{r=1}^{L}(t_{r}^{x}t_{r+1}^{x}+t_{r}^{y}t_{r+1}^{y})\mathbf{s}_{r}\cdot\mathbf{s}_{r+1},
+\end{aligned}
+$$
+
+(21)
+
+
+where the second- and higher-order terms are discarded.
+Within the first-order approximation, we obtain the effective Hamiltonian ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) by replacing the four spins Sᵣ,ₙ (n=1,2,3,4) with their effective low-energy representations, Eqs. ([19](#S4.E19 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([20](#S4.E20 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+
+We can confirm that the right hand side of the Hamiltonian ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) indeed has the gSPT ground state.
+The first line of Eq. ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) is the spin-1 Heisenberg antiferromagnetic interaction that trivially opens the spin gap.
+When Jₜ is larger than J_ℓ, the second line of Eq. ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) does not close the spin gap.
+Note that the trivial spin-gap opening keeps the lattice translation symmetry.
+The lattice translation symmetry makes the ground-state expectation value $\braket{\mathbf{s}_{r}\cdot\mathbf{s}_{r+1}}=C_{1}$ spatially uniform.
+In other words, the constant C₁ is independent of the unit-cell index r.
+Then, we may further approximate Eq. ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) as
+
+
+$$
+\begin{aligned}
+\mathcal{H}_{\text{eff}} &amp; \approx\frac{3J_{t}+J_{\ell}}{12}\sum_{r=1}^{L}\mathbf{s}_{r}\cdot\mathbf{s}_{r+1}\\
+\qquad+\frac{C_{1}J_{\ell}}{12}\sum_{r=1}^{L}(t_{r}^{x}t_{r+1}^{x}+t_{r}^{y}t_{r+1}^{y}),
+\end{aligned}
+$$
+
+(22)
+
+
+where the spin-1 sᵣ and the spin-1/2 tᵣ are effectively decoupled.
+The approximation ([22](#S4.E22 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) holds when we are concerned with the ground state and low-energy excitations well below the spin gap.
+To know the precise value of C₁, we need a self-consistent determination process to include the effects of the pseudospin tᵣ.
+However, the precise value is not important.
+Irrespective of sign of C₁ J_ℓ, the second line of ([22](#S4.E22 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) represents that the pseudospin tᵣ forms the TLL ground state.
+This TLL is known as the chirality liquid [[31](#bib.bib31)].
+
+Since the S=1/2 pseudospin tᵣ follows the XY chain in Eq. ([22](#S4.E22 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")), we can bosonize the pseudospin as
+
+
+$$
+\begin{aligned}
+t_{r}^{z} &amp; =\frac{1}{\pi}\partial_{x}\phi+a_{1}\sin(2\phi),\\
+t_{r}^{+} &amp; =e^{i\theta}[(-1)^{r}b_{0}+b_{1}\sin(2\phi)],
+\end{aligned}
+$$
+
+(23) (24)
+
+
+where a₁, b₀, and b₁ are constants, ϕ(r) is a U(1) compact boson field, and θ(r) is its cannonical conjugate that satisfy a commutation relation [ϕ(x),θ(y)]=π iΘ(x-y).
+Here, Θ(z) is the Heaviside step function with Θ(0)=1/2.
+We can bosonize the XY intearction of the pseudospin similarly to that of the authentic spin [[19](#bib.bib19)]:
+
+
+$$
+\begin{aligned}
+\mathcal{H}_{\text{eff}} &amp; \approx\frac{v}{2\pi}\int dr\lbrace (\partial_{r}\theta)^{2}+(\partial_{r}\phi)^{2}\rbrace ,
+\end{aligned}
+$$
+
+(25)
+
+
+where we dropped the sᵣ part because it only generates high-energy excitations.
+The Hamiltonian ([25](#S4.E25 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) describes the c=1 CFT of the free boson ϕ [[32](#bib.bib32)].
+We thus identify the ground state of the phase I as the chirality liquid with symmetry-protected edge spins.
+
+However, our argument thus far is only half the battle.
+The effective Hamiltonian ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) and its final form ([25](#S4.E25 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) hold only within the first-order approximation of Jₜ/J and J_ℓ/J.
+Higher-order terms of the perturbation expansion yield various interactions.
+To conclude that the phase I is the gSPT phase, we need to confirm that the higher-order corrections to the effective Hamiltonian ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) do not trivially open the gap.
+For example, if the effective Hamiltonian should admit an interaction Σᵣ tᵣˣ ∝∫ dr cosθ, the chirality liquid would immediately acquire the excitation gap and make the ground state unique and gapped.
+Fortunately, we have a complete list of the relevant interactions in the sense of the renormalization group: cos(pθ), sin(pθ) for p=1,2, cos(2ϕ), sin(2ϕ), ∂ₓϕ, and ∂ₓθ.
+Carefully analyzing what symmetry forbids these relevant interactions, we can discuss the ingappability of the chirality liquid.
+Reference [[31](#bib.bib31)] adopts this strategy to discuss the ingappability of the chirality liquid of an S=1/2 three-leg spin tube on a 1/3 magnetization plateau.
+In the next section, we adopt a more generic approach to show the ingappability and later come back to the specific case of the chirality liquid.
+
+## V LSM theorem for discrete symmetries
+
+In this section, we show the ingappability of the phase I under symmetries from the viewpoint of the Lieb-Schultz-Mattis (LSM) theorem for discrete symmetries.
+The LSM theorem is a well-known no-go theorem about the ingappability of quantum phases [[33](#bib.bib33), [34](#bib.bib34), [35](#bib.bib35), [36](#bib.bib36)].
+As a fundamental principle that determines the fate of the quantum phase, the LSM theorem has long been discussed and applied to a wide variety of many-body systems [[37](#bib.bib37), [34](#bib.bib34), [36](#bib.bib36), [38](#bib.bib38), [39](#bib.bib39), [35](#bib.bib35), [40](#bib.bib40), [41](#bib.bib41), [42](#bib.bib42), [43](#bib.bib43), [14](#bib.bib14), [44](#bib.bib44), [45](#bib.bib45)].
+The LSM theorem and ingappability are essential to characterize the gSPT phase [[13](#bib.bib13)].
+
+We give our attention to a ℤ₃ symmetry, a ℤ₂ᵀ symmetry, and the lattice translation symmetry (Sᵣ,ₙ →Sᵣ₊₁,ₙ).
+Here, ℤ₃ represents the ℤ₃ rotation symmetry around an axis piercing spins Sᵣ,₄ for r=1,2,⋯,L [the dashed blue line of Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (b)].
+
+
+$$
+\mathcal{R}\mathbf{S}_{r,n}\mathcal{R}^{-1}=\mathbf{S}_{r,n^{\prime}},
+$$
+
+(26)
+
+
+with
+
+
+$$
+\begin{aligned}
+n^{\prime} &amp; =\left\lbrace \begin{array}{ccc}2,&amp;&amp;(n=1),\\
+3,&amp;&amp;(n=2),\\
+1,&amp;&amp;(n=3),\\
+4,&amp;&amp;(n=4).\end{array}\right.
+\end{aligned}
+$$
+
+(31)
+
+
+ℤ₂ᵀ represents the time-reversal symmetry,
+
+
+$$
+\begin{aligned}
+\mathcal{T}\mathbf{S}_{r,n}\mathcal{T}^{-1} &amp; =-\mathbf{S}_{r,n},\\
+\mathcal{T}i\mathcal{T}^{-1} &amp; =-i.
+\end{aligned}
+$$
+
+(32a) (32b)
+
+
+Our argument is basically a derivative of a method used in Ref. [[46](#bib.bib46)] to show a LSM theorem for discrete symmetries.
+
+### V.1 Gauging global ℤ₃ symmetry
+
+The LSM theorem is closely related to an ’t Hooft anomaly [[15](#bib.bib15), [14](#bib.bib14)].
+The ’t Hooft anomaly is an inconsistency between plural global symmetries that appears when gauging one of the global symmetries, i.e., when promoting the symmetry to a local gauge symmetry [[47](#bib.bib47), [48](#bib.bib48)].
+In the presence of the local gauge symmetry, the excitation spectrum is invariant under a local gauge transformation.
+The local gauge transformation is also referred to as a local gauge twist [[49](#bib.bib49), [50](#bib.bib50), [51](#bib.bib51), [52](#bib.bib52), [53](#bib.bib53)].
+The local gauge symmetry motivates us to consider a closed boundary condition accompanied by a local gauge twist on its seam instead of the PBC.
+Let us call this boundary condition a symmetry-twisted boundary condition (STBC) following Ref. [[46](#bib.bib46)].
+If we gauge the global ℤ₃ symmetry, the corresponding STBC, which we call a ℤ₃ STBC, is defined as
+
+
+$$
+\begin{aligned}
+\mathbf{S}_{r+L,n} &amp; =\mathbf{S}_{r,n^{\prime}},
+\end{aligned}
+$$
+
+(33)
+
+
+with n′ of Eq. ([31](#S5.E31 "In V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+Only when we pass over the seam of the system, we locally feel the ℤ₃ spatial rotation.
+
+The Hamiltonian with the ℤ₃ STBC is
+
+
+$$
+\begin{aligned}
+\mathcal{H}_{R} &amp; =J\sum_{r=1}^{L}(\mathbf{S}_{r,1}\cdot\mathbf{S}_{r,2}+\mathbf{S}_{r,2}\cdot\mathbf{S}_{r,3}+\mathbf{S}_{r,3}\cdot\mathbf{S}_{r,1})\\
+\qquad+\alpha J\sum_{r=1}^{L}\mathbf{S}_{r,4}\cdot\mathbf{T}_{r}\\
+\qquad+J_{t}\sum_{r=1}^{L}\mathbf{S}_{r,4}\cdot\mathbf{T}_{r+1}+J_{\ell}\sum_{r=1}^{L-1}\sum_{n=1}^{3}\mathbf{S}_{r,n}\cdot\mathbf{S}_{r+1,n}\\
+\qquad+J_{\ell}(\mathbf{S}_{L,1}\cdot\mathbf{S}_{1,2}+\mathbf{S}_{L,2}\cdot\mathbf{S}_{1,3}+\mathbf{S}_{L,3}\cdot\mathbf{S}_{1,1}).
+\end{aligned}
+$$
+
+(34)
+
+
+The last interaction on the seam of the ℤ₃ STBC gets twisted (rotated) by the local ℤ₃ gauge transformation.
+With the ℤ₃ STBC, the lattice translation T̃₁ is given by
+
+
+$$
+\begin{aligned}
+\tilde{T}_{1}\mathbf{S}_{j,n}\tilde{T}_{1}^{-1} &amp; =\left\lbrace \begin{array}{ccc}\mathbf{S}_{j+1,n},&amp;&amp;(j\not=L),\\
+\mathbf{S}_{1,n^{\prime}},&amp;&amp;(j=L),\end{array}\right.
+\end{aligned}
+$$
+
+(37)
+
+
+with n′ of Eq. ([31](#S5.E31 "In V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+This lattice translation operator admits a simple representation,
+
+
+$$
+\tilde{T}_{1}=R_{1}T_{1}=T_{1}R_{L}.
+$$
+
+(38)
+
+
+Here, T₁ is the lattice translation in the PBC and Rⱼ is the ℤ₃ rotation that locally acts on the jth tetrahedron, that is,
+
+
+$$
+\begin{aligned}
+T_{1}\mathbf{S}_{j,n}T_{1}^{-1} &amp; =\mathbf{S}_{j+1,n},\\
+R_{j}\mathbf{S}_{k,n}R_{j}^{-1} &amp; =\delta_{j,k}\mathbf{S}_{j,n^{\prime}}+(1-\delta_{j,k})\mathbf{S}_{j,n}.
+\end{aligned}
+$$
+
+(39) (40)
+
+
+The global ℤ₃ symmetry is generated by R=R₁ R₂ ⋯ R_L.
+The lattice translation ([38](#S5.E38 "In V.1 Gauging global ℤ₃ symmetry ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) is a straightforward generalization of that of Ref. [[46](#bib.bib46)]
+We can confirm that [T̃₁,H_R]=0 and $[T_{1},\mathcal{H}_{R}]\not=0$.
+In addition, the Hamiltonian ([34](#S5.E34 "In V.1 Gauging global ℤ₃ symmetry ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) has the time-reversal symmetry, [T,H_R]=0.
+It is noteworthy that the ℤ₃ rotation and the time-reversal symmetries are commutative,
+
+
+$$
+[\mathcal{T},\mathcal{R}]=0.
+$$
+
+(41)
+
+
+### V.2 Ingappability
+
+With these preparations, we show by contradiction the ingappability of the phase I under the ℤ₃ ×ℤ₂ᵀ and the lattice translation symmetries.
+A key observation is that the unique gapped ground state is insensitive to the local gauge twist.
+That is, when the ground state of the Hamiltonian ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) with the PBC is unique and gapped, so is the ground state of the Hamiltonian ([34](#S5.E34 "In V.1 Gauging global ℤ₃ symmetry ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) with the STBC.
+This insensitivity of the ground state to the local gauge twist is not rigorously proven but a physically sound conjecture [[54](#bib.bib54), [46](#bib.bib46)].
+Hence, to show the anomaly between the ℤ₃ ×ℤ₂ᵀ symmetry and the translation symmetry, it suffices to find a contradiction by assuming the unique gapped ground state under the STBC.
+
+Let $\ket{\psi_{0}}_{R}$ be the unique gapped ground state of the Hamiltonian with the STBC ([34](#S5.E34 "In V.1 Gauging global ℤ₃ symmetry ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+We represent the ground state as
+
+
+$$
+\ket{\psi_{0}}_{R}=\sum_{i_{1},i_{2},\cdots,i_{L}}c_{i_{1}i_{2}\cdots i_{L}}\ket{i_{1}i_{2}\cdots i_{L}},
+$$
+
+(42)
+
+
+with c_i₁ i₂ ⋯ i_L∈ℂ and a product state $\ket{i_{1}i_{2}\cdots i_{L}}=\ket{i_{1}}\otimes\ket{i_{2}}\otimes\cdots\otimes\ket{i_{L}}$ with iᵣ=1,2,⋯,6 for all r=1,2,⋯,L.
+We use a basis,
+
+
+$$
+\begin{aligned}
+\ket{\frac{1}{2},1,1,+} &amp; =\ket{1},\\
+\ket{\frac{1}{2},1,0,+} &amp; =\ket{2},\\
+\ket{\frac{1}{2},1,-1,+} &amp; =\ket{3},\\
+\ket{\frac{1}{2},1,1,-} &amp; =\ket{4},\\
+\ket{\frac{1}{2},1,0,-} &amp; =\ket{5},\\
+\ket{\frac{1}{2},1,-1,-} &amp; =\ket{6}.
+\end{aligned}
+$$
+
+(43a) (43b) (43c) (43d) (43e) (43f)
+
+
+We can take the ground state ([42](#S5.E42 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) as an eigenstate of T̃₁:
+
+
+$$
+\tilde{T}_{1}\ket{\psi_{0}}_{R}=e^{iP_{0}}\ket{\psi_{0}}
+$$
+
+(44)
+
+
+with P₀ ∈[0,2π).
+
+Now we consider a state
+
+
+$$
+\ket{\psi^{\prime}_{0}}_{R}=\mathcal{T}\ket{\psi_{0}}_{R}.
+$$
+
+(45)
+
+
+If $\ket{\psi_{0}}_{R}$ was the unique gapped ground state, $\ket{\psi^{\prime}_{0}}_{R}$ would be identical to $\ket{\psi_{0}}_{R}$ except for a U(1) factor since [H_R,T]=0.
+In what follows, we show that $\ket{\psi^{\prime}_{0}}_{R}$ cannot be identical to $\ket{\psi_{0}}_{R}$ by looking into a T̃₁ eigenvalue of $\ket{\psi^{\prime}_{0}}_{R}$:
+
+
+$$
+\tilde{T}_{1}\ket{\psi^{\prime}_{0}}_{R}=e^{iP^{\prime}_{0}}\ket{\psi^{\prime}_{0}}_{R}.
+$$
+
+(46)
+
+
+It suffices to show $P^{\prime}_{0}\not=P_{0}\mod 2\pi$.
+To calculate the left hand side of Eq. ([46](#S5.E46 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")), we need to know how the time-reversal T and the local ℤ₃ spatial rotation Rᵣ act on $\ket{i_{r}}$.
+They act on $\ket{i_{r}}$ as [Eqs. ([81](#A2.E81 "In Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([82](#A2.E82 "In Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins"))]
+
+
+$$
+\begin{aligned}
+\mathcal{T}\ket{i_{r}} &amp; =\sum_{j_{r}=1}^{6}\Bigl( -2t_{r}^{x}\otimes\exp(i\pi s_{r}^{z})\Bigr) _{i_{r}j_{r}}\ket{j_{r}},\\
+R_{r}\ket{i_{r}} &amp; =\sum_{j_{r}=1}^{6}\biggl( \exp\biggl( i\frac{4\pi}{3}t_{r}^{z}\biggr) \otimes\mathbb{1}_{3}\biggr) _{i_{r}j_{r}}\ket{j_{r}}.
+\end{aligned}
+$$
+
+(47) (48)
+
+
+The time reversal T turns into the π rotations:
+
+
+$$
+\begin{aligned}
+\mathcal{T}(s_{r}^{x},s_{r}^{y},s_{r}^{z})\mathcal{T}^{-1} &amp; \sim(s_{r}^{x},-s_{r}^{y},-s_{r}^{z}),\\
+\mathcal{T}(t_{r}^{x},t_{r}^{y},t_{r}^{z})\mathcal{T}^{-1} &amp; \sim(t_{r}^{x},-t_{r}^{y},-t_{r}^{z}).
+\end{aligned}
+$$
+
+(49a) (49b)
+
+
+The global ℤ₃ spatial rotation R=R₁ R₂ ⋯ R_L acts only on the pseudospin:
+
+
+$$
+\begin{aligned}
+\mathcal{R}t_{r}^{z}\mathcal{R}^{-1} &amp; \sim t_{r}^{z},\\
+\mathcal{R}t_{r}^{+}\mathcal{R}^{-1} &amp; \sim\omega t_{r}^{+}.
+\end{aligned}
+$$
+
+(50a) (50b)
+
+
+The symmetry operations ([47](#S5.E47 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([48](#S5.E48 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) lead to
+
+
+$$
+R_{r}\mathcal{T}\ket{i_{r}}=\mathcal{T}R_{r}^{-1}\ket{i_{r}}.
+$$
+
+(51)
+
+
+The relation ([51](#S5.E51 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) comes from the anticommutation relation
+
+
+$$
+t_{j}^{x}t_{j}^{z}=-t_{j}^{z}t_{j}^{x},
+$$
+
+(52)
+
+
+of the spin-1/2 operator tⱼ.
+The left hand side of Eq. ([46](#S5.E46 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) thus becomes
+
+
+$$
+\begin{aligned}
+\tilde{T}_{1}\ket{\psi^{\prime}_{0}}_{R} &amp; =e^{iP_{0}}R_{1}^{-1}\ket{\psi^{\prime}_{0}}_{R}.
+\end{aligned}
+$$
+
+(53)
+
+
+Equations ([46](#S5.E46 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([53](#S5.E53 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) lead to
+
+
+$$
+\begin{aligned}
+R_{1}\ket{\psi^{\prime}_{0}}_{R} &amp; =e^{i(P_{0}-P^{\prime}_{0})}\ket{\psi^{\prime}_{0}}_{R}.
+\end{aligned}
+$$
+
+(54)
+
+
+That is, $\ket{\psi^{\prime}_{0}}_{R}$ is an eigenstate of the local ℤ₃ rotation operator R₁.
+Since R₁ has the eigenvalue exp(±(2π i)/(3)) [Eq. ([48](#S5.E48 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins"))], we obtain
+
+
+$$
+P^{\prime}_{0}=P_{0}\pm\frac{2\pi}{3}\mod 2\pi.
+$$
+
+(55)
+
+
+Hence, $\ket{\psi^{\prime}_{0}}_{R}$ and $\ket{\psi_{0}}_{R}$ are the doubly degenerate ground states that spontaneously breaks the time-reversal symmetry, which contradicts the assumption of the unique gapped ground state.
+Therefore, we conclude the anomaly between ℤ₃ ×ℤ₂ᵀ symmetry and the lattice translation symmetry.
+In other words, the tetrahedral chain ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) cannot have the unique gapped ground state in the presence of the ℤ₃ ×ℤ₂ᵀ and the lattice translation symmetries as long as the chirality degrees of freedom govern the low-energy physics.
+
+Our argument about the anomaly relies only on symmetries of the S=1 spin sᵣ and the S=1/2 pseudospin tᵣ.
+However, there is a precondition that the low-energy Hilbert subspace is locally spanned by the six states ([43](#A2.EGx32 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")), where we implicitly assume the U(1) spin-rotation symmetry around S^z.
+Should the U(1) spin-rotation symmetry be absent, those low-energy states would be mixed with other local eigenstates with $S_{r,\text{tot}}\not=1$ and would violate the above precondition.
+Therefore, we need the ℤ₃ ×ℤ₂ᵀ, lattice translation, and U(1) spin-rotation symmetries to make the gSPT phase ingappable.
+
+### V.3 Discussions
+
+#### V.3.1 Applicability
+
+Our argument in the previous subsections generically holds when the unit cell contains the six local low-energy state $\ket{i_{r}}$ ([43](#A2.EGx32 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) irrespective of how neighboring tetrahedra are coupled.
+Hence, the ingappability holds even when we replace the interaction ([11](#S4.E11 "In IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) with a completely different interaction unless it violates one of the ℤ₃, the ℤ₂ᵀ, the lattice translation, and the U(1) spin-rotation symmetries.
+
+#### V.3.2 Specific case: chirality liquid
+
+However, since we are concerned with the chirality liquid, we should go back to this specific case and translate the generic result into the language of the chirality liquid ([25](#S4.E25 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+
+Let us check that the relevant interactions, cos(2ϕ), sin(2ϕ), cos(pθ), sin(pθ) for p=1,2, ∂ₓϕ, and ∂ₓθ,
+of the c=1 CFT ([25](#S4.E25 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) are all forbidden by the above-mentioned symmetries.
+The action of the ℤ₃ symmetry is simple.
+The global ℤ₃ rotation affects only the pseudospin [Eq. ([50](#A2.EGx38 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins"))].
+In terms of the boson fields ([23](#S4.E23 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([24](#S4.E24 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")), they read as
+
+
+$$
+\begin{aligned}
+\mathcal{R}\phi(r)\mathcal{R}^{-1} &amp; =\phi(r),\\
+\mathcal{R}\theta(r)\mathcal{R}^{-1} &amp; =\theta(r)+\frac{2\pi}{3}.
+\end{aligned}
+$$
+
+(56) (57)
+
+
+The ℤ₃ symmetry thus forbids cos(pθ) and sin(pθ) for p=1,2.
+
+The lattice translation acts on
+
+
+$$
+\begin{aligned}
+T_{1}\mathbf{s}_{r}T_{1}^{-1} &amp; =\mathbf{s}_{r+1},\\
+T_{1}\mathbf{t}_{r}T_{1}^{-1} &amp; =\mathbf{t}_{r+1}.
+\end{aligned}
+$$
+
+(58) (59)
+
+
+Note that we imposed the PBC on the tetrahedral chain.
+The latter reads as
+
+
+$$
+\begin{aligned}
+T_{1}\phi(r)T_{1}^{-1} &amp; =\phi(r)+\frac{\pi}{2},\\
+T_{1}\theta(r)T_{1}^{-1} &amp; =\theta(r)+\pi.
+\end{aligned}
+$$
+
+(60) (61)
+
+
+The lattice translation thus forbids cos(2ϕ), sin(2ϕ), cosθ, and sinθ.
+Imposing the ℤ₃ rotation and the lattice translation symmetries, we can forbid the relevant interactions except for ∂ₓϕ and ∂ₓθ.
+
+Let us show that the time-reversal symmetry forbids them.
+In the chirality-liquid phase I, the time-reversal ([47](#S5.E47 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins")) works as the π rotations around the x axis at low energies [Eq. ([49](#A2.EGx37 "In V.2 Ingappability ‣ V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins"))].
+tᵣˣ=(tᵣ⁺+(tᵣ⁺)^†)/2 and tᵣ^y=(tᵣ⁺-(tᵣ⁻)^†)/2 are written as
+
+
+$$
+\begin{aligned}
+t_{r}^{x} &amp; =(-1)^{r}b_{0}\cos\theta+ib_{1}\sin\theta\sin(2\phi),\\
+t_{r}^{y} &amp; =(-1)^{r}b_{0}\sin\theta-ib_{1}\cos\theta\sin(2\phi),
+\end{aligned}
+$$
+
+(62) (63)
+
+
+because of [ϕ(x),θ(x)]=iπ/2.
+These bosonization formulas lead us to the following action of the time reversal T:
+
+
+$$
+\begin{aligned}
+\mathcal{T}\phi(r)\mathcal{T}^{-1} &amp; =-\phi(r),\\
+\mathcal{T}\theta(r)\mathcal{T}^{-1} &amp; =-\theta(r).
+\end{aligned}
+$$
+
+(64) (65)
+
+
+The ℤ₂ᵀ symmetry thus forbids ∂ₓϕ and ∂ₓθ.
+These interactions do not immediately open the gap but eventually does [[55](#bib.bib55)].
+In fact, adding an interaction
+
+
+$$
+g\sum_{r=1}^{L}\chi_{r}\approx 2g\sum_{r=1}^{L}t_{r}^{z}\approx\frac{2g}{\pi}\int_{0}^{L}dr\,\partial_{r}\phi,
+$$
+
+(66)
+
+
+to the Hamiltonian ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) or ([25](#S4.E25 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")) eventually opens the pseudospin gap by driving the chirality-liquid ground state to the spin-1 Haldane state.
+
+## VI Summary
+
+We discussed the gSPT phase of the geometrically frustrated tetrahedral spin chain ([1](#S2.E1 "In II Model ‣ Gapless chirality liquid with symmetry-protected edge spins")) [Figs. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (a) and (b)].
+The unit cell contains one tetrahedron with four localized spins.
+Within each tetrahedron, three bonds are antiferromagnetic (J&gt;0) and the other three bonds are ferromagnetic (α J&lt;0).
+For α_c&lt;α&lt;0 with α_c ≈-0.27, the ground state of this tetrahedral spin chain belongs to the gSPT phase [the phase I of Fig. [1](#S3.F1 "Figure 1 ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins") (c)].
+
+We amassed the numerical evidences that the phase I indeed qualifies as the gSPT phase (Sec. [III](#S3 "III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+With the finite-size DMRG calculations under the OBC, we confirmed that the phase I is described by the c=1 CFT (Fig. [2](#S3.F2 "Figure 2 ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")) and at the same time, accompanied by the S=1/2 edge spin on each end of the spin chain (Fig. [3](#S3.F3 "Figure 3 ‣ III.1.1 Entanglement entropy ‣ III.1 Phase I: gSPT phase ‣ III Numerical results ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+
+To get insight into the phase I, we further developed the degenerate perturbation theory (Sec. [IV](#S4 "IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+The perturbation theory uncovered that the c=1 CFT is the TLL of the chirality liquid [[31](#bib.bib31)].
+The spin and chirality degrees of freedom are strongly coupled with each other at the Hamiltonian level ([21](#S4.E21 "In IV.2 Degenerate perturbation theory in phase I ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+Since the tetrahedral spin chain with four spins per unit cell can trivially open the spin gap, the low-energy physics is fully written in terms of the chirality.
+
+In the last section [V](#S5 "V LSM theorem for discrete symmetries ‣ Gapless chirality liquid with symmetry-protected edge spins"), we showed the ingappability of the chirality liquid under the ℤ₃ ×ℤ₂ᵀ symmetry, the lattice translation symmetry, and the U(1) spin-rotation symmetry, where ℤ₃ and ℤ₂ᵀ refer to the ℤ₃ spatial rotation around the legs and the time reversal, respectively.
+Here, we showd the ingappability by extending the argument of Ref. [[46](#bib.bib46)] based on the STBC.
+This argument clarified the existence of the ’t Hooft anomaly of the lattice system without mapping it to a quantum field theory.
+The anomaly (or equivalently, the ingappability) is directly related to the stability of the gSPT phase.
+Should the anomaly be absent, the ground state in the gSPT phase would easily acquire the excitation gap without spontaneously breaking any symmetry.
+In our gSPT phase of the chirality liquid with S=1/2 edge spins, the S=1/2 edge states is protected by the same symmetry as that protects the spin-1 Haldane phase, namely, at least one of the $D_{2}\cong\mathbb{Z}_{2}\times\mathbb{Z}_{2}$ spin-rotation symmetry, the time-reversal symmetry, and the bond-centered inversion symmetry.
+
+###### Acknowledgements.
+
+The authors are grateful to Shigetoshi Sota, Yasuhiro Tada, and Hiroshi Ueda for fruitful discussions.
+This work was supported by JSPS Grants-in-Aid for Transformative Research Areas (A) “Extreme Universe” Nos. JP21H05191 and 21H05182 (S.C.F.) and
+JSPS KAKENHI Grant Nos. JP20K03769 and 21K03465 (S.C.F.).
+
+## Appendix A Unpeturbed ground states
+
+We write down the unperturbed ground state $\ket{\frac{1}{2},1,m,\chi}$ of hᵣ in terms of $\ket{T_{r}^{z},\chi}_{123}\ket{m}_{4}$, where $\ket{T_{r}^{z},\chi}_{123}$ is the eigenstate of the z component Tᵣ^z of Tᵣ and the chirality χ=± 1 and $\ket{m}_{4}$ is the eigenstate of Sᵣ,ₜₒₜ^z=m.
+Since Tᵣ and Sᵣ,₄ are ferromagnetically coupled to form the S=1 spin, the unperturbed ground state $\ket{\frac{1}{2},1,m,\chi}$ are written as
+
+
+$$
+\begin{aligned}
+\ket{\frac{1}{2},1,1,\chi} &amp; =\ket{\frac{1}{2},\chi}_{123}\ket{\frac{1}{2}}_{4},\\
+\ket{\frac{1}{2},1,0,\chi} &amp; =\frac{1}{\sqrt{2}}(\ket{\frac{1}{2},\chi}_{123}\ket{-\frac{1}{2}}_{4}+\ket{-\frac{1}{2},\chi}_{123}\ket{\frac{1}{2}}_{4}),\\
+\ket{\frac{1}{2},1,-1,\chi} &amp; =\ket{-\frac{1}{2},\chi}_{123}\ket{-\frac{1}{2}}_{4}.
+\end{aligned}
+$$
+
+(67a) (67b) (67c)
+
+
+It is helpful to look into contents of $\ket{\pm\frac{1}{2},\chi}_{123}$.
+Let $\ket{m_{1}m_{2}m_{3}}$ be an eigenstate of Sᵣ,ₙ^z=mₙ for n=1,2,3.
+We represent the eigenvalue mₙ=1/2 and -1/2 as $m_{n}=\uparrow$ and ↓, respectively.
+For example, $\ket{\uparrow_{1}\uparrow_{1}\downarrow_{3}}$ be an eigenstate of Sᵣ,ₙ^z for n=1,2,3 with eigenvalues Sᵣ,₁^z=Sᵣ,₂^z=1/2 and Sᵣ,₃^z=-1/2.
+We can write $\ket{\pm\frac{1}{2},\chi}_{123}$ as
+
+
+$$
+\begin{aligned}
+\ket{\frac{1}{2},+}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\downarrow_{1}\uparrow_{2}\uparrow_{3}}+\omega\ket{\uparrow_{1}\downarrow_{2}\uparrow_{3}}+\omega^{-1}\ket{\uparrow_{1}\uparrow_{2}\downarrow_{3}}),\\
+\ket{\frac{1}{2},-}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\downarrow_{1}\uparrow_{2}\uparrow_{3}}+\omega^{-1}\ket{\uparrow_{1}\downarrow_{2}\uparrow_{3}}+\omega\ket{\uparrow_{1}\uparrow_{2}\downarrow_{3}}),\\
+\ket{-\frac{1}{2},+}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\uparrow_{1}\downarrow_{2}\downarrow_{3}}+\omega\ket{\downarrow_{1}\uparrow_{2}\downarrow_{3}}+\omega^{-1}\ket{\downarrow_{1}\downarrow_{2}\uparrow_{3}}),\\
+\ket{-\frac{1}{2},-}_{123} &amp; =\frac{1}{\sqrt{3}}(\ket{\uparrow_{1}\downarrow_{2}\downarrow_{3}}+\omega^{-1}\ket{\downarrow_{1}\uparrow_{2}\downarrow_{3}}+\omega\ket{\downarrow_{1}\downarrow_{2}\uparrow_{3}}),
+\end{aligned}
+$$
+
+(68a) (68b) (68c) (68d)
+
+
+with ω=exp(2π i/3).
+These eigenstates satisfy
+
+
+$$
+\begin{aligned}
+\chi_{r}^{z}\ket{\pm\frac{1}{2},\chi} &amp; =\chi\ket{\pm\frac{1}{2},\chi},
+\end{aligned}
+$$
+
+(69)
+
+
+where χᵣ is a scalar chirality of the base triangle ([13](#S4.E13 "In IV.1 Unperturbed ground states ‣ IV Perturbation theory ‣ Gapless chirality liquid with symmetry-protected edge spins")).
+
+## Appendix B Pseudospin representation
+
+Here, we show technical details of the pseudospin representation of Sᵣ,ₙ.
+Let us denote the projection operator onto the unperturbed ground state of hᵣ as Pᵣ.
+We can explicitly write Pᵣ as
+
+
+$$
+\begin{aligned}
+P_{r} &amp; =\sum_{m=1,0,-1}\sum_{\chi=\pm}\ket{\frac{1}{2},1,m,\chi}\bra{\frac{1}{2},1,m,\chi}.
+\end{aligned}
+$$
+
+(70)
+
+
+We adopt a basis to represent $\ket{\frac{1}{2},1,m,\chi}$ as
+
+
+$$
+\begin{aligned}
+\ket{\frac{1}{2},1,1,+} &amp; =\ket{1}=(1,0,0,0,0,0)^{\to p},\\
+\ket{\frac{1}{2},1,0,+} &amp; =\ket{2}=(0,1,0,0,0,0)^{\to p},\\
+\ket{\frac{1}{2},1,-1,+} &amp; =\ket{3}=(0,0,1,0,0,0)^{\to p},\\
+\ket{\frac{1}{2},1,1,-} &amp; =\ket{4}=(0,0,0,1,0,0)^{\to p},\\
+\ket{\frac{1}{2},1,0,-} &amp; =\ket{5}=(0,0,0,0,1,0)^{\to p},\\
+\ket{\frac{1}{2},1,-1,-} &amp; =\ket{6}=(0,0,0,0,0,1)^{\to p}.
+\end{aligned}
+$$
+
+(71a) (71b) (71c) (71d) (71e) (71f)
+
+
+With this basis, we can represent Tᵣ as
+
+
+$$
+\begin{aligned}
+P_{r}T^{z}_{r}P_{r} &amp; =P_{r}\begin{pmatrix}1/2&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;-1/2&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;1/2&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;-1/2\end{pmatrix}P_{r}\\
+=P_{r}\biggl( \frac{1}{2}\mathbb{1}_{2}\otimes s_{r}^{z}\biggr) P_{r},\\
+P_{r}T_{r}^{+}P_{r} &amp; =P_{r}\begin{pmatrix}0&amp;-1/\sqrt{2}&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;-1/\sqrt{2}&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;-1/\sqrt{2}&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;-1/\sqrt{2}\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\end{pmatrix}P_{r}\\
+=P_{r}\biggl( -\frac{1}{2}\mathbb{1}_{2}\otimes s_{r}^{+}\biggr) P_{r},\\
+P_{r}T_{r}^{-}P_{r} &amp; =P_{r}\biggl( -\frac{1}{2}\mathbb{1}_{2}\otimes s_{r}^{-}\biggr) P_{r},
+\end{aligned}
+$$
+
+(72) (73) (74)
+
+
+where 1ₙ denotes the n× n identity matrix.
+The total spin Tᵣ of the base triangle thus reads as the spin-1 operator 1/2sᵣ at low energies.
+As expected, Tᵣ acts as the identity 1₂ on the chirality degrees of freedom.
+The minus sign on the right hand side of Eqs. ([73](#A2.E73 "In Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins")) and ([74](#A2.E74 "In Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins")) can be eliminated by a global symmetry operation transformation,
+
+
+$$
+U_{z}:=\exp\biggl( i\pi\sum_{r=1}^{L}\sum_{n=1}^{4}S_{r,n}^{z}\biggr) .
+$$
+
+(75)
+
+
+The application of U_z alters no results in this paper because we impose the U(1) spin-rotation symmetry around S^z on the system.
+U_z is included in this U(1) group.
+In what follows, we redefine U_z Sᵣ,ₙ U_z⁻¹=(-Sᵣ,ₙˣ,-Sᵣ,ₙ^y,Sᵣ,ₙ^z) as Sᵣ,ₙ for simplicity.
+This redefinition enables us to simplify the projection of Tᵣ:
+
+
+$$
+P_{r}\mathbf{T}_{r}P_{r}=P_{r}\biggl( \frac{1}{2}\mathbb{1}_{2}\otimes\mathbf{s}_{r}\biggr) P_{r}
+$$
+
+(76)
+
+
+Since two spin-1/2 Sᵣ,₄ and Tᵣ form the spin-1 Sᵣ,ₜₒₜ, it immediately follows that
+
+
+$$
+P_{r}\mathbf{S}_{r,4}P_{r}=P_{r}\mathbf{T}_{r}P_{r}=P_{r}\biggl( \frac{1}{2}\mathbb{1}_{2}\otimes\mathbf{s}_{r}\biggr) P_{r}.
+$$
+
+(77)
+
+
+The other spins Sᵣ,ₙ (n=1,2,3) nontrivially act on the chirality degrees of freedom.
+For example,
+
+
+$$
+\begin{aligned}
+P_{r}S_{r,3}^{z}P_{r} &amp; =P_{r}\begin{pmatrix}1/6&amp;0&amp;0&amp;-\omega^{-1}/3&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;-1/6&amp;0&amp;0&amp;\omega^{-1}/3\\
+-\omega/3&amp;0&amp;0&amp;1/6&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;\omega/3&amp;0&amp;0&amp;-1/6\end{pmatrix}P_{r}\\
+=P_{r}\biggl( \frac{1}{6}(\mathbb{1}_{2}-2\omega^{-1}t_{r}^{+}-2\omega t_{r}^{-})\otimes s_{r}^{z}\biggr) P_{r},\\
+P_{r}S_{r,3}^{+}P_{r} &amp; =P_{r}\begin{pmatrix}0&amp;1/3\sqrt{2}&amp;0&amp;0&amp;-\sqrt{2}\omega^{-1}/3&amp;0\\
+0&amp;0&amp;1/3\sqrt{2}&amp;0&amp;0&amp;-\sqrt{2}\omega^{-1}/3\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;-\sqrt{2}\omega/3&amp;0&amp;0&amp;1/3\sqrt{2}&amp;0\\
+0&amp;0&amp;-\sqrt{2}\omega/3&amp;0&amp;0&amp;1/3\sqrt{2}\\
+0&amp;0&amp;0&amp;0&amp;0&amp;0\end{pmatrix}P_{r}\\
+=P_{r}\biggl( \frac{1}{6}(\mathbb{1}_{2}-2\omega^{-1}t_{r}^{+}-2\omega t_{r}^{-})\otimes s_{r}^{+}\biggr) P_{r}.
+\end{aligned}
+$$
+
+(78) (79)
+
+
+Repeating the same procedure for n=1 and 2, we obtain
+
+
+$$
+\begin{aligned}
+P_{r}\mathbf{S}_{r,n}P_{r} &amp; =P_{r}\biggl( \frac{1}{6}(\mathbb{1}_{2}-2\omega^{n-1}t_{r}^{+}-2\omega^{-(n-1)}t_{r}^{-})\otimes\mathbf{s}_{r}\biggr) P_{r},
+\end{aligned}
+$$
+
+(80)
+
+
+for n=1,2,3.
+This pseudospin representation of Sᵣ,ₙ reproduces that of Tᵣ [Eq. ([76](#A2.E76 "In Appendix B Pseudospin representation ‣ Gapless chirality liquid with symmetry-protected edge spins"))].
+
+Finally, we show how the time reversal T and the 2π/3 rotation Rᵣ looks like in the language of sᵣ and tᵣ.
+
+
+$$
+\begin{aligned}
+P_{r}\mathcal{T}P_{r} &amp; =P_{r}\begin{pmatrix}0&amp;0&amp;0&amp;0&amp;0&amp;1\\
+0&amp;0&amp;0&amp;0&amp;1&amp;0\\
+0&amp;0&amp;0&amp;1&amp;0&amp;0\\
+0&amp;0&amp;1&amp;0&amp;0&amp;0\\
+0&amp;1&amp;0&amp;0&amp;0&amp;0\\
+1&amp;0&amp;0&amp;0&amp;0&amp;0\end{pmatrix}P_{r}\\
+=P_{r}\biggl( 2t_{r}^{x}\otimes[2(s_{r}^{x})^{2}-\mathbb{1}_{3}]\biggr) P_{r}\\
+=P_{r}\biggl( -2t_{r}^{x}\otimes\exp(i\pi s_{r}^{x})\biggr) P_{r},\\
+P_{r}R_{r}P_{r} &amp; =P_{j}\begin{pmatrix}\omega&amp;0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;\omega&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;\omega&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;\omega^{-1}&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;\omega^{-1}&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;\omega^{-1}\end{pmatrix}P_{r}\\
+=P_{r}\biggl( \exp\biggl( i\frac{4\pi}{3}t_{r}^{z}\biggr) \otimes\mathbb{1}_{3}\biggr) P_{r}.
+\end{aligned}
+$$
+
+(81) (82)
+
+
+## References
+
+- Thouless *et al.* [1982]
+  D. J. Thouless, M. Kohmoto,
+  M. P. Nightingale, and M. den Nijs, Quantized hall conductance in a two-dimensional
+  periodic potential, [Phys. Rev. Lett. 49, 405 (1982)](https://doi.org/10.1103/PhysRevLett.49.405).
+- Kane and Mele [2005]
+  C. L. Kane and E. J. Mele, Z₂ topological order
+  and the quantum spin hall effect, [Phys. Rev. Lett. 95, 146802 (2005)](https://doi.org/10.1103/PhysRevLett.95.146802).
+- Schnyder *et al.* [2008]
+  A. P. Schnyder, S. Ryu,
+  A. Furusaki, and A. W. W. Ludwig, Classification of topological
+  insulators and superconductors in three spatial dimensions, [Phys. Rev. B 78, 195125 (2008)](https://doi.org/10.1103/PhysRevB.78.195125).
+- Chen *et al.* [2013]
+  X. Chen, Z.-C. Gu,
+  Z.-X. Liu, and X.-G. Wen, Symmetry protected topological orders and the group
+  cohomology of their symmetry group, [Phys. Rev. B 87, 155114 (2013)](https://doi.org/10.1103/PhysRevB.87.155114).
+- Gu and Wen [2009]
+  Z.-C. Gu and X.-G. Wen, Tensor-entanglement-filtering
+  renormalization approach and symmetry-protected topological order, [Phys. Rev. B 80, 155131 (2009)](https://doi.org/10.1103/PhysRevB.80.155131).
+- Matsuura *et al.* [2013]
+  S. Matsuura, P.-Y. Chang,
+  A. P. Schnyder, and S. Ryu, Protected boundary states in gapless topological
+  phases, [New Journal of Physics 15, 065001 (2013)](https://doi.org/10.1088/1367-2630/15/6/065001).
+- Scaffidi *et al.* [2017]
+  T. Scaffidi, D. E. Parker, and R. Vasseur, Gapless
+  Symmetry-Protected Topological Order, [Phys. Rev. X 7, 041048 (2017)](https://doi.org/10.1103/PhysRevX.7.041048).
+- Hetényi [2020]
+  B. Hetényi, Interaction-driven
+  polarization shift in the
+  t-v-V^′ lattice
+  fermion model at half filling: Emergent haldane phase, [Phys. Rev. Research 2, 023277 (2020)](https://doi.org/10.1103/PhysRevResearch.2.023277).
+- Wang *et al.* [2020]
+  R.-B. Wang, A. Furusaki, and O. A. Starykh, Majorana end states in an interacting
+  quantum wire, [Phys. Rev. B 102, 165147 (2020)](https://doi.org/10.1103/PhysRevB.102.165147).
+- Thorngren *et al.* [2021]
+  R. Thorngren, A. Vishwanath, and R. Verresen, Intrinsically gapless
+  topological phases, [Phys. Rev. B 104, 075132 (2021)](https://doi.org/10.1103/PhysRevB.104.075132).
+- He *et al.* [2021]
+  Y. He, D. Pekker, and R. S. K. Mong, One-dimensional repulsive hubbard
+  model with mass imbalance: Orders and filling anomaly, [Phys. Rev. B 104, 195126 (2021)](https://doi.org/10.1103/PhysRevB.104.195126).
+- Verresen *et al.* [2021]
+  R. Verresen, R. Thorngren,
+  N. G. Jones, and F. Pollmann, Gapless topological phases and symmetry-enriched
+  quantum criticality, [Phys. Rev. X 11, 041059 (2021)](https://doi.org/10.1103/PhysRevX.11.041059).
+- Hidaka *et al.* [2022]
+  Y. Hidaka, S. C. Furuya,
+  A. Ueda, and Y. Tada, Gapless symmetry-protected topological phase of quantum
+  antiferromagnets on anisotropic triangular strip, [arXiv preprint arXiv:2205.15525 (2022)](https://arxiv.org/abs/2205.15525).
+- Furuya and Oshikawa [2017]
+  S. C. Furuya and M. Oshikawa, Symmetry Protection of
+  Critical Phases and a Global Anomaly in 1+1 Dimensions, [Phys. Rev. Lett. 118, 021601 (2017)](https://doi.org/10.1103/PhysRevLett.118.021601).
+- Hsieh *et al.* [2014]
+  C.-T. Hsieh, O. M. Sule,
+  G. Y. Cho, S. Ryu, and R. G. Leigh, Symmetry-protected topological phases, generalized laughlin
+  argument, and orientifolds, [Phys. Rev. B 90, 165134 (2014)](https://doi.org/10.1103/PhysRevB.90.165134).
+- Calabrese and Cardy [2004]
+  P. Calabrese and J. Cardy, Entanglement entropy and
+  quantum field theory, [Journal of Statistical Mechanics: Theory and
+  Experiment 2004, P06002 (2004)](https://doi.org/10.1088/1742-5468/2004/06/p06002).
+- Affleck and Ludwig [1991]
+  I. Affleck and A. W. W. Ludwig, Universal noninteger
+  “ground-state degeneracy” in critical quantum systems, [Phys. Rev. Lett. 67, 161 (1991)](https://doi.org/10.1103/PhysRevLett.67.161).
+- Laflorencie *et al.* [2006]
+  N. Laflorencie, E. S. Sørensen, M.-S. Chang, and I. Affleck, Boundary Effects in the
+  Critical Scaling of Entanglement Entropy in 1D Systems, [Phys. Rev. Lett. 96, 100603 (2006)](https://doi.org/10.1103/PhysRevLett.96.100603).
+- Giamarchi [2004]
+  T. Giamarchi, *Quantum Physics in
+  One Dimension* (Oxford University Press, Oxford, 2004).
+- Watanabe *et al.* [2021]
+  H. Watanabe, Y. Kato,
+  H. C. Po, and Y. Motome, Fractional corner magnetization of collinear
+  antiferromagnets, [Phys. Rev. B 103, 134430 (2021)](https://doi.org/10.1103/PhysRevB.103.134430).
+- Haldane [1983a]
+  F. Haldane, Continuum dynamics of
+  the 1-D Heisenberg antiferromagnet: Identification with the O(3) nonlinear
+  sigma model, [Physics Letters A 93, 464 (1983a)](https://doi.org/10.1016/0375-9601(83)90631-x).
+- Haldane [1983b]
+  F. D. M. Haldane, Nonlinear
+  Field Theory of Large-Spin Heisenberg Antiferromagnets: Semiclassically
+  Quantized Solitons of the One-Dimensional Easy-Axis Néel State, [Phys. Rev. Lett. 50, 1153 (1983b)](https://doi.org/10.1103/PhysRevLett.50.1153).
+- Affleck [1989]
+  I. Affleck, Quantum spin chains and
+  the Haldane gap, [Journal of Physics: Condensed
+  Matter 1, 3047 (1989)](https://doi.org/10.1088/0953-8984/1/19/001).
+- Pollmann *et al.* [2010]
+  F. Pollmann, A. M. Turner, E. Berg, and M. Oshikawa, Entanglement spectrum of a topological phase in
+  one dimension, [Phys. Rev. B 81, 064439 (2010)](https://doi.org/10.1103/PhysRevB.81.064439).
+- Pollmann *et al.* [2012]
+  F. Pollmann, E. Berg,
+  A. M. Turner, and M. Oshikawa, Symmetry protection of topological phases in
+  one-dimensional quantum spin systems, [Phys. Rev. B 85, 075125 (2012)](https://doi.org/10.1103/PhysRevB.85.075125).
+- Tasaki [2020]
+  H. Tasaki, [*Physics and Mathematics of Quantum Many-Body Systems*](https://doi.org/10.1007/978-3-030-41265-4) (Springer International Publishing, 2020).
+- Affleck *et al.* [1987]
+  I. Affleck, T. Kennedy,
+  E. H. Lieb, and H. Tasaki, Rigorous results on valence-bond ground states in
+  antiferromagnets, [Phys. Rev. Lett. 59, 799 (1987)](https://doi.org/10.1103/PhysRevLett.59.799).
+- Furuya and Sato [2021]
+  S. C. Furuya and M. Sato, Quantized edge magnetizations and
+  their symmetry protection in one-dimensional quantum spin systems, [Phys. Rev. B 104, 184401 (2021)](https://doi.org/10.1103/PhysRevB.104.184401).
+- Tonegawa *et al.* [2011]
+  T. Tonegawa, K. Okamoto,
+  H. Nakano, T. Sakai, K. Nomura, and M. Kaburagi, Haldane, Large-D, and Intermediate-D in S-2 Quantum Spin
+  Chain with On-Site and XXZ Anisotropies, [Journal of the Physical Society of Japan 80, 043001 (2011)](https://doi.org/10.1143/jpsj.80.043001).
+- Kawamura [1998]
+  H. Kawamura, Universality of phase
+  transitions of frustrated antiferromagnets, [Journal of Physics: Condensed Matter 10, 4707 (1998)](https://doi.org/10.1088/0953-8984/10/22/004).
+- Okunishi *et al.* [2012]
+  K. Okunishi, M. Sato,
+  T. Sakai, K. Okamoto, and C. Itoi, Spin-chirality separation and S₃ symmetry breaking in the
+  magnetization plateau of the quantum spin tube, [Phys. Rev. B 85, 054416 (2012)](https://doi.org/10.1103/PhysRevB.85.054416).
+- Francesco *et al.* [2012]
+  P. Francesco, P. Mathieu, and D. Sénéchal, *Conformal field theory* (Springer Science &amp; Business Media, 2012).
+- Lieb *et al.* [1961]
+  E. Lieb, T. Schultz, and D. Mattis, Two soluble models of an antiferromagnetic
+  chain, [Annals of Physics 16, 407 (1961)](https://doi.org/https://doi.org/10.1016/0003-4916(61)90115-4).
+- Affleck [1988]
+  I. Affleck, Spin gap and symmetry
+  breaking in CuO₂ layers and other antiferromagnets, [Phys. Rev. B 37, 5186 (1988)](https://doi.org/10.1103/PhysRevB.37.5186).
+- Oshikawa [2000]
+  M. Oshikawa, Commensurability,
+  Excitation Gap, and Topology in Quantum Many-Particle Systems on a Periodic
+  Lattice, [Phys. Rev. Lett. 84, 1535 (2000)](https://doi.org/10.1103/PhysRevLett.84.1535).
+- Hastings [2004]
+  M. B. Hastings, Lieb-Schultz-Mattis in
+  higher dimensions, [Phys. Rev. B 69, 104431 (2004)](https://doi.org/10.1103/PhysRevB.69.104431).
+- Affleck and Lieb [1986]
+  I. Affleck and E. H. Lieb, A proof of part of haldane’s
+  conjecture on spin chains, [Letters in Mathematical Physics 12, 57 (1986)](https://doi.org/10.1007/bf00400304).
+- Hastings [2005]
+  M. B. Hastings, Sufficient conditions
+  for topological order in insulators, [Europhysics Letters (EPL) 70, 824 (2005)](https://doi.org/10.1209/epl/i2005-10046-x).
+- Oshikawa *et al.* [1997]
+  M. Oshikawa, M. Yamanaka, and I. Affleck, Magnetization Plateaus in Spin
+  Chains: “Haldane Gap” for Half-Integer Spins, [Phys. Rev. Lett. 78, 1984 (1997)](https://doi.org/10.1103/PhysRevLett.78.1984).
+- Oshikawa [2003]
+  M. Oshikawa, Insulator, conductor,
+  and commensurability: A topological approach, [Phys. Rev. Lett. 90, 236401 (2003)](https://doi.org/10.1103/PhysRevLett.90.236401).
+- Cho *et al.* [2017]
+  G. Y. Cho, C.-T. Hsieh, and S. Ryu, Anomaly manifestation of lieb-schultz-mattis
+  theorem and topological phases, [Phys. Rev. B 96, 195105 (2017)](https://doi.org/10.1103/PhysRevB.96.195105).
+- Watanabe *et al.* [2015]
+  H. Watanabe, H. C. Po,
+  A. Vishwanath, and M. Zaletel, Filling constraints for spin-orbit coupled
+  insulators in symmorphic and nonsymmorphic crystals, [Proceedings of the National Academy of Sciences 112, 14551 (2015)](https://doi.org/10.1073/pnas.1514665112).
+- Cheng [2019]
+  M. Cheng, Fermionic
+  lieb-schultz-mattis theorems and weak symmetry-protected phases, [Phys. Rev. B 99, 075143 (2019)](https://doi.org/10.1103/PhysRevB.99.075143).
+- Yao *et al.* [2019]
+  Y. Yao, C.-T. Hsieh, and M. Oshikawa, Anomaly Matching and
+  Symmetry-Protected Critical Phases in SU(N) Spin Systems in 1+1
+  Dimensions, [Phys. Rev. Lett. 123, 180201 (2019)](https://doi.org/10.1103/PhysRevLett.123.180201).
+- Ogata and Tasaki [2019]
+  Y. Ogata and H. Tasaki, Lieb–Schultz–Mattis Type Theorems for Quantum Spin
+  Chains Without Continuous Symmetry, [Communications in Mathematical Physics 372, 951 (2019)](https://doi.org/10.1007/s00220-019-03343-5).
+- Yao and Oshikawa [2021]
+  Y. Yao and M. Oshikawa, Twisted boundary condition and
+  lieb-schultz-mattis ingappability for discrete symmetries, [Phys. Rev. Lett. 126, 217201 (2021)](https://doi.org/10.1103/PhysRevLett.126.217201).
+- ’t Hooft [1980]
+  G. ’t Hooft, Naturalness, chiral
+  symmetry, and spontaneous chiral symmetry breaking, [NATO Adv. Study Inst. Ser. B Phys. 59, 135 (1980)](https://link.springer.com/chapter/10.1007/978-1-4684-7571-5_9).
+- Kapustin and Thorngren [2014]
+  A. Kapustin and R. Thorngren, Anomalous discrete
+  symmetries in three dimensions and group cohomology, [Phys. Rev. Lett. 112, 231602 (2014)](https://doi.org/10.1103/PhysRevLett.112.231602).
+- Hatsugai [2006]
+  Y. Hatsugai, Quantized Berry Phases
+  as a Local Order Parameter of a Quantum Liquid, [Journal of the Physical Society of Japan 75, 123601 (2006)](https://doi.org/10.1143/jpsj.75.123601).
+- Chepiga *et al.* [2013]
+  N. Chepiga, F. Michaud, and F. Mila, Berry phase investigation of spin-S ladders, [Phys. Rev. B 88, 184418 (2013)](https://doi.org/10.1103/PhysRevB.88.184418).
+- Chen and Vishwanath [2015]
+  X. Chen and A. Vishwanath, Towards gauging
+  time-reversal symmetry: A tensor network approach, [Phys. Rev. X 5, 041034 (2015)](https://doi.org/10.1103/PhysRevX.5.041034).
+- Kariyado *et al.* [2018]
+  T. Kariyado, T. Morimoto, and Y. Hatsugai, Z_N Berry Phases in Symmetry
+  Protected Topological Phases, [Phys. Rev. Lett. 120, 247202 (2018)](https://doi.org/10.1103/PhysRevLett.120.247202).
+- Maruyama and Miyahara [2018]
+  I. Maruyama and S. Miyahara, Fractionally Quantized
+  Berry Phases of Magnetization Plateaux in Spin-1/2 Heisenberg Multimer
+  Chains, [Journal of the Physical Society of Japan 87, 123703 (2018)](https://doi.org/10.7566/jpsj.87.123703).
+- Furuya and Horinouchi [2019]
+  S. C. Furuya and Y. Horinouchi, Translation
+  constraints on quantum phases with twisted boundary conditions, [Phys. Rev. B 100, 174435 (2019)](https://doi.org/10.1103/PhysRevB.100.174435).
+- Metlitski and Thorngren [2018]
+  M. A. Metlitski and R. Thorngren, Intrinsic and emergent
+  anomalies at deconfined critical points, [Phys. Rev. B 98, 085140 (2018)](https://doi.org/10.1103/PhysRevB.98.085140).
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

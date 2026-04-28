@@ -4,8 +4,8 @@ The API service exposes the current II-Commons retrieval stack through one
 FastAPI process with three mounted surfaces:
 
 - REST under `/api`
-- MCP under `/mcp`
-- A2A under `/a2a`
+- MCP under `/api/mcp`
+- A2A under `/api/a2a`
   - text/task oriented only
 
 The service queries the live corpus tables in `commons` directly. It does not
@@ -97,8 +97,8 @@ Default local endpoints:
 - Swagger UI: `http://localhost:8081/docs`
 - ReDoc: `http://localhost:8081/redoc`
 - REST base: `http://localhost:8081/api`
-- MCP: `http://localhost:8081/mcp`
-- A2A: `http://localhost:8081/a2a/`
+- MCP: `http://localhost:8081/api/mcp`
+- A2A: `http://localhost:8081/api/a2a/`
 
 ## Database ownership
 

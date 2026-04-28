@@ -27,7 +27,7 @@ def _build_agent_card() -> AgentCard:
         AgentInterface(
             protocol_binding='JSONRPC',
             protocol_version='1.0',
-            url='http://127.0.0.1:8081/a2a/',
+            url='http://127.0.0.1:8081/api/a2a/',
         )
     ])
     return card

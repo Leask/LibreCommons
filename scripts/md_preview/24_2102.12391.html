@@ -1,0 +1,1528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>24_2102.12391</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Repeated Sums and Binomial Coefficients
+
+Roudy El Haddad
+
+Université La Sagesse, Faculté de génie, Polytech
+
+[roudy1581999@live.com](https://ar5iv.labs.arxiv.org/html/2102.12391/roudy1581999@live.com)
+
+###### Abstract
+
+Binomial coefficients have been used for centuries in a variety of fields and have accumulated numerous definitions. In this paper, we introduce a new way of defining binomial coefficients as repeated sums of ones. A multitude of binomial coefficient identities will be shown in order to prove this definition. Using this new definition, we simplify some particular sums such as the repeated Harmonic sum and the repeated Binomial-Harmonic sum. We derive formulae for simplifying general repeated sums as well as a variant containing binomial coefficients.
+Additionally, we study the m-th difference of a sequence and show how sequences whose m-th difference is constant can be related to binomial coefficients.
+
+###### Keywords.
+
+Binomial Coefficients, Binomial Sums, m-th Difference, Repeated Sequences, Repeated Sums, Harmonic Sums, Binomial-Harmonic Sums.
+
+MSC 2020: 05A10
+
+## 1 Introduction
+
+The author is interested in the study of the various types of repetitive sums, that is, developing formulae and identities to better understand these types of sums as well as to simplify the way we work with them. Previously, the author has presented a set of useful formulae for two types of repetitive sums: recurrent sums [[1](#bib.bib1)] and multiple sums [[2](#bib.bib2)]. In this article, we aim to do the same for a third type of repetitive sums: the repeated sums. For the first two types, partitions were key for developing a reduction theorem to simplify these sums. For this type of sums, binomial coefficients are key. Hence, we first need to develop a set of binomial coefficient identities as well as we need to introduce a new definition for binomial coefficients.
+Binomial coefficients appear in many distinct fields of mathematics (including probability, combinatorics, analysis, etc.) and, therefore, they can be defined in many different ways.
+In 1654, in his article “Traité du triangle arithmétique” [[3](#bib.bib3), [4](#bib.bib4)], Pascal presented what is now known as Pascal’s triangle and which constituted the first definition of binomial coefficients.
+The binomial coefficient $\binom{n}{k}$ represents the element in the k-th column and n-th row of Pascal’s triangle. They can also be defined by the recurrent relation used to construct Pascal’s triangle which we will call the Pascal’s triangle identity and which states that $\binom{n}{k}=\binom{n-1}{k}+\binom{n-1}{k-1}$.
+The notation $\binom{n}{k}$ was introduced by Euler in the 18th century.
+Alternatively, binomial coefficients can be denoted as Cₙᵏ. This second notation, introduced in the 19th century, is mostly used in combinatorics where binomial coefficients are defined as the number of ways of choosing an unordered subset of k elements from a set of n elements.
+Binomial coefficients are also intensively used in probability calculation for binomial distributions. Let X be a random variable, let n be the number of experiments, let k be an integer, and let p represent the probability of success in a single experiment, the binomial distribution formula is given by
+P(X=k)=Cₙᵏ pᵏ(1-p)ⁿ⁻ᵏ.
+Additional definitions of these coefficients appear in analysis and calculus. First, they appear in the binomial theorem as well as in the generalized binomial theorem presented by Newton [[5](#bib.bib5), [6](#bib.bib6)],
+$(u+v)^{n}=\sum_{k=0}^{n}{\binom{n}{k}u^{k}v^{n-k}}$
+and
+$(u_{1}+\cdots+u_{m})^{n}=\sum_{k_{1}+\cdots+k_{m}=n}{\binom{n}{k_{m}}\binom{n-k_{m}}{k_{m-1}}\cdots\binom{n-k_{m}-\cdots-k_{1}}{k_{2}}u_{1}^{k_{1}}u_{2}^{k_{2}}\cdots u_{m}^{k_{m}}}$.
+From the simple case of the theorem, the binomial coefficient $\binom{n}{k}$ can be defined as the coefficient of uᵏ vⁿ⁻ᵏ in the expansion of (u+v)ⁿ.
+Likewise, $\binom{n}{k}$ appears in Leibniz’s formula for the n-th derivative of a product [[7](#bib.bib7), [8](#bib.bib8), [9](#bib.bib9)],
+$(uv)^{(n)}=\sum_{k=0}^{n}{\binom{n}{k}u^{(k)}v^{(n-k)}}$.
+Hence, Leibniz’s rule defines the binomial coefficient $\binom{n}{k}$ as the coefficient of u⁽ᵏ⁾ v⁽ⁿ⁻ᵏ⁾ in the expansion of (uv)⁽ⁿ⁾.
+These coefficients even appear in number theory: In [[1](#bib.bib1), [2](#bib.bib2)], binomial coefficients are defined as a sum over partitions of an integer m in several ways.
+And, finally, binomial coefficients can be defined in terms of factorials: $\binom{n}{k}=\frac{n!}{k!(n-k)!}$.
+
+###### Remark.
+
+Tables of binomial coefficients can be found in [[10](#bib.bib10), [11](#bib.bib11), [12](#bib.bib12)].
+
+In this study, we propose a new definition: we define binomial coefficients as repeated sums (Section [3](#S3 "3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients")). This definition is key for the determination of a reduction formula for repeated sums which allows the reduction of such sums into simple non-repetitive sums.
+In Section [3](#S3 "3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we also present formulas for the m-th difference of a sequence as well as we show the link between sequences with a constant m-th difference and binomial coefficients.
+In Section [2](#S2 "2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients"), we present some formulae for binomial sums and repeated binomial sums which are needed to prove the definition.
+In Section [4](#S4 "4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients"), this new definition is used to derive results related to the harmonic sum such as an expression for the repeated harmonic sum in terms of the simple harmonic sum. We also derive expressions for a modified version of the repeated harmonic sum which we will refer to as the repeated binomial-harmonic sum. Then, in Section [5](#S5 "5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients"), this definition as well as the results derived will be utilized to develop a reduction formula for the repeated sum of any sequence a_N. A similar expression is also derived for a modified version of repeated sums which we will refer to as the repeated “binomial-sequence” sum.
+
+## 2 Sums of binomial coefficients
+
+In this section, we prove some formulas related to the sums and repeated sums of binomial coefficients. These formulas are needed in order to produce the proposed definition for binomial coefficients. They are also essential for developing the harmonic sum identities later on. Furthermore, they are crucial for developing an expression for repeated sums in terms of single sums.
+
+### 2.1 Binomial sum
+
+We begin by determining a formula for the sum of binomial coefficients.
+
+###### Theorem 2.1.
+
+For any k,q,n∈ℕ such that n≥q, we have
+
+
+$$
+\sum_{i=q}^{n}{\binom{i}{k}}=\binom{n+1}{k+1}-\binom{q}{k+1}.
+$$
+
+
+###### Remark.
+
+The coefficients of the form $\binom{n}{k}$ where n&lt;k, being undefined according to the factorial definition, are supposed zero. Hence, if q&lt;k, we can start the sum at k.
+
+###### Proof.
+
+1. Base case: verify true for n=q.
+
+Using Pascal’s Triangle identity,
+
+
+$$
+\sum_{i=q}^{q}{\binom{i}{k}}=\binom{q}{k}=\binom{q+1}{k+1}-\binom{q}{k+1}.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until n.
+
+
+$$
+\sum_{i=q}^{n}{\binom{i}{k}}=\binom{n+1}{k+1}-\binom{q}{k+1}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (n+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{i=q}^{n+1}{\binom{i}{k}}=\binom{n+2}{k+1}-\binom{q}{k+1}.
+$$
+
+
+$$
+\sum_{i=q}^{n+1}{\binom{i}{k}}=\binom{n+1}{k}+\sum_{i=q}^{n}{\binom{i}{k}}=\binom{n+1}{k}+\binom{n+1}{k+1}-\binom{q}{k+1}.
+$$
+
+
+From Pascal’s Triangle identity, we get the case for (n+1).
+∎
+
+###### Corollary 2.1.
+
+For q=0 or q=k, Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") becomes
+
+
+$$
+\sum_{i=0}^{n}{\binom{i}{k}}=\sum_{i=k}^{n}{\binom{i}{k}}=\binom{n+1}{k+1}.
+$$
+
+
+###### Corollary 2.2.
+
+The shifted binomial sum can be calculated as follows
+
+
+$$
+\sum_{i=m}^{n+m}{\binom{i}{k}}=\sum_{i=0}^{n}{\binom{i+m}{k}}=\binom{n+m+1}{k+1}-\binom{m}{k+1}.
+$$
+
+
+###### Proof.
+
+Applying Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for q=m and replacing n by n+m, we obtain the corollary.
+∎
+
+### 2.2 Repeated binomial sum
+
+Using Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients"), we develop a formula for the repeated sum of binomial coefficients.
+
+###### Theorem 2.2.
+
+For any m∈N∗ and for any k,q,n∈ℕ such that n≥q, we have
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m}{k+m}-\sum_{j=1}^{m}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(m-j)}{m-j}}\quad =\binom{n+m}{k+m}-\sum_{j=1}^{m}{\binom{(q-1)+j}{(q-1)-k}\binom{(n-q)+(m-j)}{n-q}}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for m=1.
+
+
+$$
+\binom{n+1}{k+1}-\sum_{j=1}^{1}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(1-j)}{1-j}}=\binom{n+1}{k+1}-\binom{q}{k+1}.
+$$
+
+
+From Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients"), this case is proven.
+
+2. Induction hypothesis: assume the statement is true until m.
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m}{k+m}-\sum_{j=1}^{m}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(m-j)}{m-j}}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (m+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{N_{m+1}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m+1}{k+m+1}-\sum_{j=1}^{m+1}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(m+1-j)}{m+1-j}}.
+$$
+
+
+$$
+\sum_{N_{m+1}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}=\sum_{N_{m+1}=q}^{n}{\left(\sum_{N_{m}=q}^{N_{m+1}}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}\right)}\quad {=\sum_{N_{m+1}=q}^{n}{\binom{N_{m+1}+m}{k+m}}-\sum_{N_{m+1}=q}^{n}{\sum_{j=1}^{m}{\binom{(q-1)+j}{k+j}\binom{(N_{m+1}-q)+(m-j)}{m-j}}}}\quad {=\sum_{N_{m+1}=q}^{n}{\binom{N_{m+1}+m}{k+m}}-\sum_{j=1}^{m}{\sum_{N_{m+1}=q}^{n}{\binom{(q-1)+j}{k+j}\binom{(N_{m+1}-q)+(m-j)}{m-j}}}}\quad =\sum_{N_{m+1}=q+m}^{n+m}{\binom{N_{m+1}}{k+m}}-\sum_{j=1}^{m}{\binom{(q-1)+j}{k+j}\sum_{N_{m+1}=m-j}^{(n-q)+(m-j)}{\binom{N_{m+1}}{m-j}}}.
+$$
+
+
+By applying Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients"),
+
+
+$$
+\sum_{N_{m+1}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m+1}{k+m+1}-\binom{q+m}{k+m+1}\quad -\sum_{j=1}^{m}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(m+1-j)}{m+1-j}}.
+$$
+
+
+Noticing that
+
+
+$$
+\sum_{j=m+1}^{m+1}{\binom{(q-1)+j}{k+j}\binom{(n-q)+(m+1-j)}{m+1-j}}=\binom{q+m}{k+m+1},
+$$
+
+
+hence, the case for (n+1) is proven and the theorem is proven by induction.
+∎
+
+An important particular case of Theorem [2.2](#S2.Thmtheorem2 "Theorem 2.2. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") is illustrated by the following corollary. In fact, the formula for the repeated sum of binomial coefficients is heavily simplified if the sums are started at 0.
+
+###### Corollary 2.3.
+
+For any m∈N∗ and for any k,n∈ℕ, we have that
+
+
+$$
+\sum_{N_{m}=0}^{n}{\cdots\sum_{N_{1}=0}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m}{k+m}.
+$$
+
+
+###### Proof.
+
+From Theorem [2.2](#S2.Thmtheorem2 "Theorem 2.2. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for q=0,
+
+
+$$
+\sum_{N_{m}=0}^{n}{\cdots\sum_{N_{1}=0}^{N_{2}}{\binom{N_{1}}{k}}}=\binom{n+m}{k+m}-\sum_{j=1}^{m}{\binom{j-1}{k+j}\binom{n+(m-j)}{m-j}}.
+$$
+
+
+We can notice that because k≥0, then k+j≥j&gt;j-1, thus, ∀ j∈ℕ, $\binom{j-1}{k+j}=0$. Hence, we obtain the corollary.
+∎
+
+The formula for repeated sums of ones, which is needed to prove the new definition for binomial coefficients, is another crucial particular case of Theorem [2.2](#S2.Thmtheorem2 "Theorem 2.2. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients").
+
+###### Corollary 2.4.
+
+For any m∈N∗ and for any q,n∈ℕ such that n≥q, we have that
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{1}}=\binom{n-q+m}{m}.
+$$
+
+
+###### Proof.
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{1}}=\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{N_{1}=0}^{N_{2}-q}{1}}}=\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{2}=0}^{N_{3}-q}{\sum_{N_{1}=0}^{N_{2}}{1}}}=\cdots=\sum_{N_{m}=0}^{n-q}{\cdots\sum_{N_{2}=0}^{N_{3}}{\sum_{N_{1}=0}^{N_{2}}{1}}}.
+$$
+
+
+From Corollary [2.3](#S2.Thmcorollary3 "Corollary 2.3. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for k=0, we obtain the corollary.
+∎
+
+The sum of a special product of binomial coefficients can also be derived from Theorem [2.2](#S2.Thmtheorem2 "Theorem 2.2. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients").
+
+###### Corollary 2.5.
+
+For any m∈N∗ and for any q,n∈ℕ such that n≥q, we have that
+
+
+$$
+\sum_{j=1}^{m}{\binom{(q-1)+j}{j}\binom{(n-q)+(m-j)}{m-j}}=\sum_{j=1}^{m}{\binom{(q-1)+j}{q-1}\binom{(n-q)+(m-j)}{n-q}}\quad =\binom{n+m}{m}-\binom{n-q+m}{m}.
+$$
+
+
+###### Proof.
+
+By applying Theorem [2.2](#S2.Thmtheorem2 "Theorem 2.2. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for k=0,
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{1}}=\binom{n+m}{m}-\sum_{j=1}^{m}{\binom{(q-1)+j}{j}\binom{(n-q)+(m-j)}{m-j}}\quad =\binom{n+m}{m}-\sum_{j=1}^{m}{\binom{(q-1)+j}{q-1}\binom{(n-q)+(m-j)}{n-q}}.
+$$
+
+
+By comparing with the expression given by Corollary [2.4](#S2.Thmcorollary4 "Corollary 2.4. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients"), we get this corollary.
+∎
+
+## 3 Binomial coefficients as repeated sums and repeated sequences
+
+In this section, we use the formulas presented in the previous section in order to introduce a new definition of binomial coefficients. First, we prove that a binomial coefficient can be defined as a repeated sum of ‘1’s. Second, we prove that a binomial coefficient can be defined as a repeated sequence.
+
+### 3.1 Binomial coefficients as repeated sums of ones
+
+In this section, we prove that binomial coefficients can be defined as repeated sums of ones.
+
+A repeated sum of ‘1’s can be expressed as a binomial coefficient as is shown by Theorem [3.1](#S3.Thmtheorem1 "Theorem 3.1. ‣ 3.1 Binomial coefficients as repeated sums of ones ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients").
+
+###### Theorem 3.1.
+
+A repeated sum of 1s corresponds to the following binomial coefficient,
+
+
+$$
+\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{1}}=\binom{n+m-1}{m}.
+$$
+
+
+$$
+\sum_{N_{m}=0}^{n}{\cdots\sum_{N_{1}=0}^{N_{2}}{1}}=\binom{n+m}{m}.
+$$
+
+
+###### Proof.
+
+The first equality of this theorem is obtained by applying Corollary [2.4](#S2.Thmcorollary4 "Corollary 2.4. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for q=1 and the second equality is obtained by applying Corollary [2.4](#S2.Thmcorollary4 "Corollary 2.4. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") for q=0.
+∎
+
+###### Remark.
+
+We can highlight the combinatorical nature of repeated sums of 1s as $\binom{n-1+m}{m}$ represents the number of ways of choosing m elements from n with replacement but without regard to order ([[13](#bib.bib13)] pp. 24-25).
+
+A binomial coefficient can be defined as a repeated sum of 1s as shown by Theorem [3.2](#S3.Thmtheorem2 "Theorem 3.2. ‣ 3.1 Binomial coefficients as repeated sums of ones ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients").
+
+###### Theorem 3.2.
+
+A binomial coefficient corresponds to the following repeated sums of 1s,
+
+
+$$
+\binom{n}{k}=\sum_{N_{k}=1}^{n-k+1}{\cdots\sum_{N_{1}=1}^{N_{2}}{1}}=\sum_{N_{k}=0}^{n-k}{\cdots\sum_{N_{1}=0}^{N_{2}}{1}}.
+$$
+
+
+###### Proof.
+
+The first part of this theorem is obtained by replacing n by n-k+1 in the first equation of Theorem [3.1](#S3.Thmtheorem1 "Theorem 3.1. ‣ 3.1 Binomial coefficients as repeated sums of ones ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"). The second part is obtained by replacing n by n-k in the second equation of Theorem [3.1](#S3.Thmtheorem1 "Theorem 3.1. ‣ 3.1 Binomial coefficients as repeated sums of ones ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients").
+∎
+
+### 3.2 Binomial coefficients as repeated sequences
+
+In this section, we will go through a series of lemmas in order to prove that any binomial coefficient can be defined as a repeated sequence (defined below). In order to do so, we will first prove that repeated sequences can be explicitly expressed as a repeated sum of ones. Then, using the fact that any repeated sum of ones can be defined as a binomial coefficient (as proven in the previous section), we define these repeated sequences as binomial coefficients.
+
+#### 3.2.1 Notation and definitions
+
+###### Definition.
+
+We define the first difference of a sequence (xₙ), denoted by Δ xₙ, as the difference between two consecutive terms of the sequence (xₙ):
+
+
+$$
+\Delta x_{n}=x_{n}-x_{n-1}.
+$$
+
+
+###### Definition.
+
+Let m∈ℕ. We define the m-th difference of a sequence (xₙ), denoted by Δᵐ xₙ, by the following recurrent relation:
+
+
+$$
+\Delta^{m}x_{n}=\Delta^{m-1}x_{n}-\Delta^{m-1}x_{n-1}\quad \forall i\in\mathbb{Z},\Delta^{0}x_{i}=x_{i}.
+$$
+
+
+###### Definition.
+
+We define a repeated sequence of degree m, denoted by {xₙ,ₘ}ₙ₌₁^∞, as a sequence whose m-th difference is a constant (∀ i,j∈ℕ∗, Δᵐ xᵢ,ₘ=Δᵐ xⱼ,ₘ).
+xₙ,ₘ is the n-th term of this repeated sequence of order m.
+
+###### Remark.
+
+In order to keep the m-th difference always valid we define an extension of the sequence such that ∀ i≤0,xᵢ,ₘ=0. However, the properties of the sequence do not extend to this extension. Note that the theorems develop in this section will only apply to repeated sequences which validate the condition imposed by this extension.
+
+###### Remark.
+
+For a given order m and a given m-th difference, the repeated sequence is unique. The repeated sequence of order m having Δᵐ xₙ,ₘ=δ∈ℂ is denoted by {xₙ,ₘ⁽ᵟ⁾}ₙ₌₁^∞.
+
+###### Definition.
+
+We define the unity repeated sequence, denoted by {x̂ₙ,ₘ}ₙ₌₁^∞, as the sequence whose m-th difference is 1 (∀ i∈ℕ∗, Δᵐ x̂ᵢ,ₘ=1).
+x̂ₙ,ₘ is the n-th term of the unity repeated sequence of order m.
+
+###### Example 3.1.
+
+The unity repeated sequence of order 0, (x̂ₙ,₀), is the following:
+
+
+$$
+\hat{x}_{1,0}=1,\,\,\hat{x}_{2,0}=1,\,\,\hat{x}_{3,0}=1,\cdots
+$$
+
+
+###### Example 3.2.
+
+The unity repeated sequence of order 1, (x̂ₙ,₁), is the following:
+
+
+$$
+\hat{x}_{1,1}=1,\,\,\hat{x}_{2,1}=2(=1+1),\,\,\hat{x}_{3,1}=3(=1+1+1),\cdots
+$$
+
+
+###### Example 3.3.
+
+The unity repeated sequence of order 2, (x̂ₙ,₂), is the following:
+
+
+$$
+\hat{x}_{1,2}=1,\,\,\hat{x}_{2,2}=3(=1+(1+1)),\,\,\hat{x}_{3,2}=6(=1+(1+1)+(1+1+1)),\cdots
+$$
+
+
+#### 3.2.2 Expressions for the m-th difference of a sequence
+
+In this section, using the recurrent definition of the m-th difference, we develop an additional definition for the m-th difference of a sequence in terms of a lower order difference of this sequence.
+
+###### Theorem 3.3.
+
+For any m,n,p∈ℕ such that p≤m and for any sequence xₙ, we have that
+
+
+$$
+\Delta^{m}x_{n}=\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p}x_{n-j}}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for m=0.
+
+Knowing that 0≤p≤m and m=0, hence, p=0.
+
+
+$$
+\sum_{j=0}^{0}{(-1)^{j}\binom{0}{j}\Delta^{0}x_{n-j}}=\Delta^{0}x_{n}.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until m.
+
+
+$$
+\Delta^{m}x_{n}=\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p}x_{n-j}}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (m+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\Delta^{m+1}x_{n}=\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p+1}x_{n-j}}.
+$$
+
+
+Knowing that Δᵐ⁺¹ xₙ=Δᵐ xₙ-Δᵐ xₙ₋₁ and applying the induction hypothesis, we get
+
+
+$$
+\Delta^{m+1}x_{n}=\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p}x_{n-j}}-\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p}x_{n-j-1}}\quad =\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}(\Delta^{m-p}x_{n-j}-\Delta^{m-p}x_{n-j-1})}\quad =\sum_{j=0}^{p}{(-1)^{j}\binom{p}{j}\Delta^{m-p+1}x_{n-j}}.
+$$
+
+
+∎
+
+###### Remark.
+
+As we can see, the binomial coefficient $\binom{p}{j}$ can be defined as the coefficient of (-1)ʲ Δᵐ⁻ᵖ xₙ₋ⱼ in the expression of the m-th difference of the sequence (xₙ).
+
+In particular, the m-th difference of a sequence can be expressed in terms of its elements.
+
+###### Corollary 3.1.
+
+For p=m, Theorem [3.3](#S3.Thmtheorem3 "Theorem 3.3. ‣ 3.2.2 Expressions for the m-th difference of a sequence ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") becomes
+
+
+$$
+\Delta^{m}x_{n}=\sum_{j=0}^{m}{(-1)^{j}\binom{m}{j}x_{n-j}}.
+$$
+
+
+#### 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones
+
+We are interested in the calculation of the sum of such sequences as well as in the definition of such sequences in terms of binomial coefficients. To do so, in this section, we convert the definition of a repeated sequence of degree m which is in terms of the m-th difference into a definition in terms of a repeated sum of ones. Then, in the later sections, the theorems for repeated sums of ones are used to prove the proposed definition as well as to develop a formula for the repeated sum of a repeated sequence of degree m.
+
+We start by proving the following set of lemmas.
+
+###### Lemma 3.1.
+
+For repeated sequences of any order k, the difference of any order m is zero for all terms with an index i≤0,
+
+
+$$
+\forall k\in\mathbb{N},\forall m\in\mathbb{N},\forall i\leq 0,\Delta^{m}x_{i,k}^{(\delta)}=0.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for m=0.
+
+By definition, xᵢ,ₖ⁽ᵟ⁾=0 for i≤0. Hence,
+
+
+$$
+\forall k\in\mathbb{N},\forall i\leq 0,\Delta^{0}x_{i,k}^{(\delta)}=x_{i,k}^{(\delta)}=0.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until m.
+
+
+$$
+\forall k\in\mathbb{N},\forall i\leq 0,\Delta^{m}x_{i,k}^{(\delta)}=0.
+$$
+
+
+3. Induction step: we will show that this statement is true for (m+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\forall k\in\mathbb{N},\forall i\leq 0,\Delta^{m+1}x_{i,k}^{(\delta)}=0.
+$$
+
+
+By definition,
+Δᵐ⁺¹ xᵢ,ₖ⁽ᵟ⁾=Δᵐ xᵢ,ₖ⁽ᵟ⁾-Δᵐ xᵢ₋₁,ₖ⁽ᵟ⁾.
+
+From the induction hypothesis, we get that Δᵐ xᵢ,ₖ⁽ᵟ⁾=0 and Δᵐ xᵢ₋₁,ₖ⁽ᵟ⁾=0 because, respectively, i≤0 and i-1≤-1≤0.
+
+Hence, Δᵐ⁺¹ xᵢ,ₖ⁽ᵟ⁾=0.
+∎
+
+###### Lemma 3.2.
+
+For repeated sequences of any order k, the difference of any order m of the first term of the sequence is equal to this initial term,
+
+
+$$
+\forall k\in\mathbb{N},\forall m\in\mathbb{N},\Delta^{m}x_{1,k}^{(\delta)}=x_{1,k}^{(\delta)}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for m=0.
+
+
+$$
+\forall k\in\mathbb{N},\Delta^{0}x_{1,k}^{(\delta)}=x_{1,k}^{(\delta)}.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until m.
+
+
+$$
+\forall k\in\mathbb{N},\Delta^{m}x_{1,k}^{(\delta)}=x_{1,k}^{(\delta)}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (m+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\forall k\in\mathbb{N},\Delta^{m+1}x_{1,k}^{(\delta)}=x_{1,k}^{(\delta)}.
+$$
+
+
+By definition,
+Δᵐ⁺¹ x₁,ₖ⁽ᵟ⁾=Δᵐ x₁,ₖ⁽ᵟ⁾-Δᵐ x₀,ₖ⁽ᵟ⁾.
+
+From Lemma [3.1](#S3.Thmlemma1 "Lemma 3.1. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), Δᵐ x₀,ₖ⁽ᵟ⁾=0.
+Hence,
+Δᵐ⁺¹ x₁,ₖ⁽ᵟ⁾=Δᵐ x₁,ₖ⁽ᵟ⁾.
+
+By applying the induction hypothesis, we get
+Δᵐ⁺¹ x₁,ₖ⁽ᵟ⁾=x₁,ₖ⁽ᵟ⁾.
+∎
+
+###### Remark.
+
+From Lemma [3.2](#S3.Thmlemma2 "Lemma 3.2. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") for k=m, we see that the first term of a repeated sequence of order m is equal to its m-th difference (x₁,ₘ⁽ᵟ⁾=Δᵐ x₁,ₘ⁽ᵟ⁾=δ).
+
+###### Lemma 3.3.
+
+For any m,k,n∈ℕ where n≥1, we have that
+
+
+$$
+\sum_{N=1}^{n}{\Delta^{m}x_{N,k}^{(\delta)}}=\Delta^{m-1}x_{n,k}^{(\delta)}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for n=1.
+
+From Lemma [3.2](#S3.Thmlemma2 "Lemma 3.2. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), Δᵐ x₁,ₖ⁽ᵟ⁾=Δᵐ⁻¹ x₁,ₖ⁽ᵟ⁾=x₁,ₖ⁽ᵟ⁾,
+
+
+$$
+\sum_{N=1}^{1}{\Delta^{m}x_{N,k}^{(\delta)}}=\Delta^{m}x_{1,k}^{(\delta)}=\Delta^{m-1}x_{1,k}^{(\delta)}.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until n.
+
+
+$$
+\sum_{N=1}^{n}{\Delta^{m}x_{N,k}^{(\delta)}}=\Delta^{m-1}x_{n,k}^{(\delta)}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (n+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{N=1}^{n+1}{\Delta^{m}x_{N,k}^{(\delta)}}=\Delta^{m-1}x_{n+1,k}^{(\delta)}.
+$$
+
+
+$$
+\sum_{N=1}^{n+1}{\Delta^{m}x_{N,k}^{(\delta)}}=\sum_{N=1}^{n}{\Delta^{m}x_{N,k}^{(\delta)}}+\Delta^{m}x_{n+1,k}^{(\delta)}.
+$$
+
+
+Applying the induction hypothesis to the first term and using the definition of the second term,
+
+
+$$
+\sum_{N=1}^{n+1}{\Delta^{m}x_{N,k}^{(\delta)}}=\Delta^{m-1}x_{n,k}^{(\delta)}+\left[\Delta^{m-1}x_{n+1,k}^{(\delta)}-\Delta^{m-1}x_{n,k}^{(\delta)}\right]=\Delta^{m-1}x_{n+1,k}^{(\delta)}.
+$$
+
+
+∎
+
+###### Lemma 3.4.
+
+For any m,k,j,n∈ℕ such that n≥1 and 1≤j≤m, we have that
+
+
+$$
+\sum_{N_{j}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},k}^{(\delta)}}}}=\Delta^{m-j}x_{n,k}^{(\delta)}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for j=1.
+
+Proven true in Lemma [3.3](#S3.Thmlemma3 "Lemma 3.3. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients").
+
+2. Induction hypothesis: assume the statement is true until j.
+
+
+$$
+\sum_{N_{j}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},k}^{(\delta)}}}=\Delta^{m-j}x_{n,k}^{(\delta)}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (j+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{N_{j+1}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},k}^{(\delta)}}}=\Delta^{m-j-1}x_{n,k}^{(\delta)}.
+$$
+
+
+Using the induction hypothesis,
+
+
+$$
+\sum_{N_{j+1}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},k}^{(\delta)}}}=\sum_{N_{j+1}=1}^{n}{\sum_{N_{j}=1}^{N_{j+1}}{\cdots\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},k}^{(\delta)}}}}=\sum_{N_{j+1}=1}^{n}{\Delta^{m-j}x_{N_{j+1},k}^{(\delta)}}.
+$$
+
+
+Applying Lemma [3.3](#S3.Thmlemma3 "Lemma 3.3. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we get the lemma.
+∎
+
+A particular case of Lemma [3.4](#S3.Thmlemma4 "Lemma 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") for j=k=m is as follows. This theorem relates the repeated sequence to the repeated sum of ones.
+
+###### Theorem 3.4.
+
+Any element of the m-th degree repeated sequence can be defined as an m-th order repeated sum of ones,
+
+
+$$
+x_{n,m}^{(\delta)}=\Delta^{m}x_{n,m}^{(\delta)}\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{1}}}=\delta\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{1}}}.
+$$
+
+
+###### Proof.
+
+A particular case of Lemma [3.4](#S3.Thmlemma4 "Lemma 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") for j=k=m is as follows,
+
+
+$$
+\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\Delta^{m}x_{N_{1},m}^{(\delta)}}}}=x_{n,m}^{(\delta)}.
+$$
+
+
+By definition of a repeated sequence of degree m, Δᵐ xₙ,ₘ⁽ᵟ⁾ is a constant. Hence, we can take it out of the summation. Doing so gives the desired theorem.
+∎
+
+For repeated unity sequences, Theorem [3.4](#S3.Thmtheorem4 "Theorem 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") shows that these sequences are equal to repeated sums of ones.
+
+###### Corollary 3.2.
+
+Any element of the m-th degree unity repeated sequence can be defined as an m-th order repeated sum of ones,
+
+
+$$
+\hat{x}_{n,m}=\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{1}}}.
+$$
+
+
+###### Proof.
+
+Knowing that Δᵐ x̂ₙ,ₘ=1, this corollary is a direct consequence of Theorem [3.4](#S3.Thmtheorem4 "Theorem 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients").
+∎
+
+#### 3.2.4 Explicit expression for a repeated sequence as a binomial coefficient
+
+We now prove that repeated sequences can be defined as binomial coefficients.
+
+###### Theorem 3.5.
+
+For any m,n∈ℕ where n≥1, we have that
+
+
+$$
+x_{n,m}^{(\delta)}=\Delta^{m}x_{n,m}^{(\delta)}\binom{n+m-1}{m}=\delta\binom{n+m-1}{m}.
+$$
+
+
+###### Proof.
+
+By applying Corollary [2.3](#S2.Thmcorollary3 "Corollary 2.3. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") to Theorem [3.4](#S3.Thmtheorem4 "Theorem 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we obtain the theorem.
+∎
+
+###### Corollary 3.3.
+
+For any m,n∈ℕ where n≥1, we have that
+
+
+$$
+\hat{x}_{n,m}=\binom{n+m-1}{m}.
+$$
+
+
+#### 3.2.5 Sum of repeated sequences
+
+Now that the needed expressions for repeated sequences were developed, one can proceed to develop formulae for the sum of the terms of such sequences.
+
+###### Theorem 3.6.
+
+For any k∈N∗ and for any m,n∈ℕ where n≥1, we have that
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{x_{N_{1},m}^{(\delta)}}}=\Delta^{m}x_{n,m}^{(\delta)}\sum_{N_{k+m}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{1}}=\Delta^{m}x_{n,m}^{(\delta)}\binom{n+m+k-1}{m+k}=x_{n,m+k}^{(\delta)}.
+$$
+
+
+###### Proof.
+
+Applying Theorem [3.4](#S3.Thmtheorem4 "Theorem 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we get
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{x_{N_{1},m}^{(\delta)}}}=\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\sum_{j_{m}=1}^{N_{1}}{\cdots\sum_{j_{2}=1}^{j_{3}}{\sum_{j_{1}=1}^{j_{2}}{\Delta^{m}x_{N_{1},m}^{(\delta)}}}}}}.
+$$
+
+
+Knowing that ∀ i,j∈ℕ∗, Δᵐ xᵢ,ₘ⁽ᵟ⁾=Δᵐ xⱼ,ₘ⁽ᵟ⁾, hence, Δᵐ x_N₁,m⁽ᵟ⁾=Δᵐ xₙ,ₘ⁽ᵟ⁾.
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{x_{N_{1},m}^{(\delta)}}}=\Delta^{m}x_{n,m}^{(\delta)}\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\sum_{j_{m}=1}^{N_{1}}{\cdots\sum_{j_{2}=1}^{j_{3}}{\sum_{j_{1}=1}^{j_{2}}{1}}}}}=\Delta^{m}x_{n,m}^{(\delta)}\sum_{N_{k+m}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{1}}.
+$$
+
+
+The first equality is proven.
+The second equality is obtained by applying Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients").
+
+Knowing that Δᵐ⁺ᵏ xₙ,ₘ₊ₖ⁽ᵟ⁾=Δᵐ xₙ,ₘ⁽ᵟ⁾=δ, we apply Theorem [3.4](#S3.Thmtheorem4 "Theorem 3.4. ‣ 3.2.3 Explicit expression for a repeated sequence as a repeated sum of ones ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") to get
+
+
+$$
+x_{n,m+k}^{(\delta)}=\Delta^{m}x_{n,m+k}^{(\delta)}\sum_{N_{m+k}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{1}}}=\Delta^{m}x_{n,m}^{(\delta)}\sum_{N_{m+k}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{1}}}.
+$$
+
+
+This completes the proof of the third equality.
+∎
+
+###### Corollary 3.4.
+
+For any k∈N∗ and for any m,n∈ℕ where n≥1, we have that
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\hat{x}_{N_{1},m}}}=\sum_{N_{k+m}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{1}}=\binom{n+m+k-1}{m+k}=\hat{x}_{n,m+k}.
+$$
+
+
+###### Proof.
+
+Applying Theorem [3.6](#S3.Thmtheorem6 "Theorem 3.6. ‣ 3.2.5 Sum of repeated sequences ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients") and noting that Δᵐ x̂ₙ,ₘ=1, we obtain this corollary.
+∎
+
+###### Example 3.4.
+
+The sequence (x̂ₙ,₁) is a sequence of terms where the difference of two consecutive terms is 1: 1,2,3,4,5,… . Using Corollary [3.4](#S3.Thmcorollary4 "Corollary 3.4. ‣ 3.2.5 Sum of repeated sequences ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we calculate the repeated sum of order 3 of its first 10 terms as follows:
+
+
+$$
+\sum_{N_{3}=1}^{10}{\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\hat{x}_{N_{1},1}}}}=\binom{10+1+3-1}{1+3}=\binom{13}{4}=715.
+$$
+
+
+###### Example 3.5.
+
+The sequence (x̂ₙ,₂) is a sequence of terms where the difference of two consecutive terms is increasing by 1: 1,3,6,10,15,… . Using Corollary [3.4](#S3.Thmcorollary4 "Corollary 3.4. ‣ 3.2.5 Sum of repeated sequences ‣ 3.2 Binomial coefficients as repeated sequences ‣ 3 Binomial coefficients as repeated sums and repeated sequences ‣ Repeated Sums and Binomial Coefficients"), we calculate the repeated sum of order 3 of its first 10 terms as follows:
+
+
+$$
+\sum_{N_{3}=1}^{10}{\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\hat{x}_{N_{1},2}}}}=\binom{10+2+3-1}{2+3}=\binom{14}{5}=2002.
+$$
+
+
+## 4 Reduction of Binomial-Harmonic sums
+
+The harmonic sum has been studied independently by Oresme [[14](#bib.bib14)], Mengoli [[15](#bib.bib15)], Johann Bernoulli [[16](#bib.bib16)], Jacob Bernoulli [[17](#bib.bib17), [18](#bib.bib18)], and most importantly by Euler. A particularly interesting variant of this sum is that combining binomial coefficients with harmonic sums. We will refer to such sums as binomial-harmonic sums. In this section, we develop various formulas for the reduction and calculation of such sums. We also present a formula relating the repeated harmonic sum to the shifted harmonic sum.
+
+### 4.1 Binomial-Harmonic sum
+
+We begin by proving the following reduction formula to simplify Binomial-Harmonic sums.
+
+###### Theorem 4.1.
+
+For any m,p,n∈ℕ such that n≥p, we have that
+
+
+$$
+\sum_{N=p}^{n}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+1}{m+1}\sum_{i=2+m}^{n+m+1}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for n=p.
+
+
+$$
+\binom{p+m+1}{m+1}\sum_{i=2+m}^{p+m+1}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}\quad \,\,\,\,=\binom{p+m+1}{m+1}\frac{1}{p+m+1}+\left[\binom{p+m+1}{m+1}-\binom{p+m}{m+1}\right]\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+From the Pascal’s Triangle identity, $\binom{p+m+1}{m+1}-\binom{p+m}{m+1}=\binom{p+m}{m}$.
+In addiction,
+
+
+$$
+\binom{p+m+1}{m+1}\frac{1}{p+m+1}=\binom{p+m}{m}\frac{1}{m+1}.
+$$
+
+
+Hence, substituting back, we get
+
+
+$$
+\binom{p+m+1}{m+1}\sum_{i=2+m}^{p+m+1}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}=\binom{p+m}{m}\sum_{i=1+m}^{p+m}{\frac{1}{i}}=\sum_{N=p}^{p}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}.
+$$
+
+
+2. Induction hypothesis: assume the statement is true until n.
+
+
+$$
+\sum_{N=p}^{n}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+1}{m+1}\sum_{i=2+m}^{n+m+1}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (n+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{N=p}^{n+1}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+2}{m+1}\sum_{i=2+m}^{n+m+2}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+$$
+\sum_{N=p}^{n+1}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\sum_{N=p}^{n}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}+\binom{n+m+1}{m}\sum_{i=1+m}^{n+m+1}{\frac{1}{i}}.
+$$
+
+
+From the induction hypothesis,
+
+
+$$
+\sum_{N=p}^{n+1}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+1}{m+1}\sum_{i=2+m}^{n+m+1}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}+\binom{n+m+1}{m}\sum_{i=1+m}^{n+m+1}{\frac{1}{i}}\quad =\left[\binom{n+m+1}{m+1}+\binom{n+m+1}{m}\right]\sum_{i=2+m}^{n+m+1}{\frac{1}{i}}+\binom{n+m+1}{m}\frac{1}{m+1}\quad \,\,\,\,\,\,-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+From the Pascal’s Triangle identity, $\binom{n+m+1}{m+1}+\binom{n+m+1}{m}=\binom{n+m+2}{m+1}$.
+In addition,
+
+
+$$
+{\binom{n+m+1}{m}\frac{1}{m+1}=\frac{(n+m+1)!}{m!(n+1)!}\frac{1}{m+1}=\frac{(n+m+2)!}{(m+1)!(n+1)!}\frac{1}{n+m+2}=\binom{n+m+2}{m+1}\frac{1}{n+m+2}.}
+$$
+
+
+Hence,
+
+
+$$
+\sum_{N=p}^{n+1}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+2}{m+1}\sum_{i=2+m}^{n+m+2}{\frac{1}{i}}-\binom{p+m}{m+1}\sum_{i=2+m}^{p+m}{\frac{1}{i}}.
+$$
+
+
+∎
+
+###### Corollary 4.1.
+
+For p=1, Theorem [4.1](#S4.Thmtheorem1 "Theorem 4.1. ‣ 4.1 Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") becomes
+
+
+$$
+\sum_{N=1}^{n}{\binom{N+m}{m}\sum_{i=1+m}^{N+m}{\frac{1}{i}}}=\binom{n+m+1}{m+1}\sum_{i=2+m}^{n+m+1}{\frac{1}{i}}.
+$$
+
+
+### 4.2 Repeated Binomial-Harmonic sum
+
+Now we generalize Theorem [4.1](#S4.Thmtheorem1 "Theorem 4.1. ‣ 4.1 Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") and develop a formula for simplifying repeated Binomial-Harmonic sums.
+
+###### Theorem 4.2.
+
+For any k∈N∗ and for any m,p,n∈ℕ such that n≥p, we have that
+
+
+$$
+\sum_{N_{k}=p}^{n}{\cdots\sum_{N_{1}=p}^{N_{2}}{\left[\binom{N_{1}+m}{m}\sum_{i=1+m}^{N_{1}+m}{\frac{1}{i}}\right]}}\quad \,\,\,\,=\binom{n+m+k}{m+k}\sum_{i=1+m+k}^{n+m+k}{\frac{1}{i}}-\sum_{j=0}^{k-1}{\binom{n-p+j}{j}\binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}.
+$$
+
+
+###### Proof.
+
+1. Base case: verify true for k=1.
+
+For k=1 this theorem will reduce to Theorem [4.1](#S4.Thmtheorem1 "Theorem 4.1. ‣ 4.1 Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients"). Hence, the case for k=1 is proven.
+
+2. Induction hypothesis: assume the statement is true until k.
+
+
+$$
+\sum_{N_{k}=p}^{n}{\cdots\sum_{N_{1}=p}^{N_{2}}{\left[\binom{N_{1}+m}{m}\sum_{i=1+m}^{N_{1}+m}{\frac{1}{i}}\right]}}\quad \,\,\,\,=\binom{n+m+k}{m+k}\sum_{i=1+m+k}^{n+m+k}{\frac{1}{i}}-\sum_{j=0}^{k-1}{\binom{n-p+j}{j}\binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}.
+$$
+
+
+3. Induction step: we will show that this statement is true for (k+1).
+
+We have to show the following statement to be true:
+
+
+$$
+\sum_{N_{k+1}=p}^{n}{\cdots\sum_{N_{1}=p}^{N_{2}}{\left[\binom{N_{1}+m}{m}\sum_{i=1+m}^{N_{1}+m}{\frac{1}{i}}\right]}}\quad \,\,\,\,=\binom{n+m+k+1}{m+k+1}\sum_{i=2+m+k}^{n+m+k+1}{\frac{1}{i}}-\sum_{j=0}^{k}{\binom{n-p+j}{j}\binom{p+m+k-j}{m+k-j+1}\sum_{i=2+m+k-j}^{p+m+k-j}{\frac{1}{i}}}.
+$$
+
+
+Let us denote the first term of the equality as B.
+
+
+$$
+B=\sum_{N_{k+1}=p}^{n}{\left\lbrace \sum_{N_{k}=p}^{N_{k+1}}{\cdots\sum_{N_{1}=p}^{N_{2}}{\left[\binom{N_{1}+m}{m}\sum_{i=1+m}^{N_{1}+m}{\frac{1}{i}}\right]}}\right\rbrace }.
+$$
+
+
+Applying the induction hypothesis, we get
+
+
+$$
+B=\sum_{N_{k+1}=p}^{n}{\binom{N_{k+1}+m+k}{m+k}\sum_{i=1+m+k}^{N_{k+1}+m+k}{\frac{1}{i}}}\quad -\sum_{N_{k+1}=p}^{n}{\sum_{j=0}^{k-1}{\binom{N_{k+1}-p+j}{j}\binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}}\quad =\sum_{N_{k+1}=p}^{n}{\binom{N_{k+1}+m+k}{m+k}\sum_{i=1+m+k}^{N_{k+1}+m+k}{\frac{1}{i}}}\quad -\sum_{j=0}^{k-1}{\left\lbrace \sum_{N_{k+1}=p}^{n}{\binom{N_{k+1}-p+j}{j}}\right\rbrace \binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}.
+$$
+
+
+Applying Theorem [4.1](#S4.Thmtheorem1 "Theorem 4.1. ‣ 4.1 Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") to the first term and applying Theorem [2.1](#S2.Thmtheorem1 "Theorem 2.1. ‣ 2.1 Binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") to the term in curly brackets,
+
+
+$$
+B=\binom{n+m+k+1}{m+k+1}\sum_{i=2+m+k}^{n+m+k+1}{\frac{1}{i}}-\binom{p+m+k}{m+k+1}\sum_{i=2+m+k}^{p+m+k}{\frac{1}{i}}\quad -\sum_{j=0}^{k-1}{\binom{n-p+j+1}{j+1}\binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}\quad =\binom{n+m+k+1}{m+k+1}\sum_{i=2+m+k}^{n+m+k+1}{\frac{1}{i}}-\binom{p+m+k}{m+k+1}\sum_{i=2+m+k}^{p+m+k}{\frac{1}{i}}\quad -\sum_{j=1}^{k}{\binom{n-p+j}{j}\binom{p+m+k-j}{m+k-j+1}\sum_{i=2+m+k-j}^{p+m+k-j}{\frac{1}{i}}}\quad =\binom{n+m+k+1}{m+k+1}\sum_{i=2+m+k}^{n+m+k+1}{\frac{1}{i}}-\sum_{j=0}^{k}{\binom{n-p+j+1}{j+1}\binom{p-1+m+k-j}{m+k-j}\sum_{i=1+m+k-j}^{p-1+m+k-j}{\frac{1}{i}}}.
+$$
+
+
+Hence, the theorem holds true for (k+1). Thus, the theorem is proven by induction.
+∎
+
+###### Corollary 4.2.
+
+For p=1, Theorem [4.2](#S4.Thmtheorem2 "Theorem 4.2. ‣ 4.2 Repeated Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") becomes
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\left[\binom{N_{1}+m}{m}\sum_{i=1+m}^{N_{1}+m}{\frac{1}{i}}\right]}}=\binom{n+m+k}{m+k}\sum_{i=1+m+k}^{n+m+k}{\frac{1}{i}}.
+$$
+
+
+A particular case of Corollary [4.2](#S4.Thmcorollary2 "Corollary 4.2. ‣ 4.2 Repeated Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") which is of major interest is the repeated harmonic sum.
+
+###### Corollary 4.3.
+
+The repeated harmonic sum of order (m+1) is related to the shifted harmonic sum of order 1 by the following relation,
+
+
+$$
+\sum_{N_{m+1}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\frac{1}{N_{1}}}}}=\binom{n+m}{m}\sum_{N=1+m}^{n+m}{\frac{1}{N}}.
+$$
+
+
+###### Proof.
+
+Applying Corollary [4.2](#S4.Thmcorollary2 "Corollary 4.2. ‣ 4.2 Repeated Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") with m=0, we get this corollary.
+∎
+
+## 5 Application to repeated sums
+
+### 5.1 Reduction of a repeated sum
+
+Let us denote the repeated sum of order m of the sequence a_N with lower and upper bounds respectively q and n as S_[m,q,n](a_N). For simplicity, we will denote it as S_[m,q,n].
+
+
+$$
+S_{m,q,n}=\sum_{N_{m}=q}^{n}{\sum_{N_{m-1}=q}^{N_{m}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}.
+$$
+
+
+Recursively, it can be defined by:
+
+
+$$
+S_{m,q,n}=\sum_{N_{m}=q}^{n}{S_{m-1,q,N_{m}}},\quad S_{0,q,n}\,\,=a_{n}\,\,\,\,\forall q,n\in\mathbb{N}.
+$$
+
+
+#### 5.1.1 Variation Formula
+
+In this section, we will present formulas to express the variation of a repeated sum of order m (S_[m,q,n+1]-S_[m,q,n]) in terms of lower order repeated sums. Equivalently, these formulas can be used to express S_[m,q,n+1] in terms of S_[m,q,n] and lower order repeated sums.
+
+We begin by presenting the variation formula that allows S_[m,q,n+1] to be expressed in terms of S_[m,q,n] and of repeated sums of order going from 0 to (m-1).
+
+###### Theorem 5.1.
+
+For any n,q∈ℕ such that n≥q, and for any m∈N∗, we have
+
+
+$$
+\sum_{N_{m}=q}^{n+1}{\sum_{N_{m-1}=q}^{N_{m}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}=\sum_{k=1}^{m}{\left(\sum_{N_{k}=q}^{n}{\sum_{N_{k-1}=q}^{N_{k}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}\right)}+a_{n+1}.
+$$
+
+
+Or using the notation,
+
+
+$$
+S_{m,q,n+1}=\sum_{k=1}^{m}{S_{k,q,n}}+S_{0,q,n+1}.
+$$
+
+
+###### Proof.
+
+In [[1](#bib.bib1)], the author presented the following variation formula:
+
+
+$$
+\sum_{N_{m}=q}^{n+1}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{(m);N_{m}}\cdots a_{(1);N_{1}}}}=\sum_{k=0}^{m}{\left(\prod_{j=0}^{m-k-1}{a_{(m-j);n+1}}\right)\left(\sum_{N_{k}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{(k);N_{k}}\cdots a_{(1);N_{1}}}}\right)}.
+$$
+
+
+Setting a₍m);N=⋯=a₍2);N=1 and a₍1);N=a_N, we obtain this theorem.
+∎
+
+The variation of a repeated sum can also be expressed in terms of only a certain range of lower order repeated sums. In other words, S_[m,q,n+1] can be expressed in terms of S_[m,q,n] and of repeated sums of order going only from p to (m-1). To do so, we give the following theorem.
+
+###### Theorem 5.2.
+
+For any n,q∈ℕ such that n≥q, and for any m,p∈N∗ such that p≤m, we have
+
+
+$$
+\sum_{N_{m}=q}^{n+1}{\sum_{N_{m-1}=q}^{N_{m}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}=\sum_{k=p+1}^{m}{\left(\sum_{N_{k}=q}^{n}{\sum_{N_{k-1}=q}^{N_{k}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}\right)}+\sum_{N_{p}=q}^{n+1}{\sum_{N_{p-1}=q}^{N_{p}}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}.
+$$
+
+
+Or using the notation,
+
+
+$$
+S_{m,q,n+1}=\sum_{k=p+1}^{m}{S_{k,q,n}}+S_{p,q,n+1}.
+$$
+
+
+###### Proof.
+
+In [[1](#bib.bib1)], the author presented the following variation formula:
+
+
+$$
+\sum_{N_{m}=q}^{n+1}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{(m);N_{m}}\cdots a_{(1);N_{1}}}}=\sum_{k=p+1}^{m}{\left(\prod_{j=0}^{m-k-1}{a_{(m-j);n+1}}\right)\left(\sum_{N_{k}=q}^{n}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{(k);N_{k}}\cdots a_{(1);N_{1}}}}\right)}\quad +\left(\prod_{j=0}^{m-p-1}{a_{(m-j);n+1}}\right)\left(\sum_{N_{p}=q}^{n+1}{\cdots\sum_{N_{1}=q}^{N_{2}}{a_{(p);N_{p}}\cdots a_{(1);N_{1}}}}\right).
+$$
+
+
+Setting a₍m);N=⋯=a₍2);N=1 and a₍1);N=a_N, we obtain this theorem.
+∎
+
+#### 5.1.2 Reduction Formula
+
+Now that we have proven the needed binomial coefficient definitions and identities, we derive a formula to simplify the repeated sum of any sequence a_N.
+
+###### Theorem 5.3.
+
+For any m∈N∗, for any q,n∈ℕ such that n≥q and for any sequence a_N defined in the interval [q,n], we have that
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}=\sum_{i=q}^{n}{\binom{n+(m-1)-i}{m-1}a_{i}}.
+$$
+
+
+###### Proof.
+
+Applying Theorem 3.3 from [[1](#bib.bib1)], for a_(m);Nₘ=⋯=a_(2);N₂=1 and a_(1);N₁=a_N₁, we get
+
+
+$$
+\sum_{N_{m}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{N_{1}=q}^{N_{2}}{a_{N_{1}}}}}=\sum_{N_{1}=q}^{n}{a_{N_{1}}\sum_{N_{m}=N_{1}}^{n}{\cdots\sum_{N_{3}=N_{1}}^{N_{4}}{\sum_{N_{2}=N_{1}}^{N_{3}}{1}}}}.
+$$
+
+
+By applying Corollary [2.4](#S2.Thmcorollary4 "Corollary 2.4. ‣ 2.2 Repeated binomial sum ‣ 2 Sums of binomial coefficients ‣ Repeated Sums and Binomial Coefficients") to the (m-1) inner sums, we have
+
+
+$$
+\sum_{N_{m}=N_{1}}^{n}{\cdots\sum_{N_{3}=N_{1}}^{N_{4}}{\sum_{N_{2}=N_{1}}^{N_{3}}{1}}}=\binom{n-N_{1}+m-1}{m-1}.
+$$
+
+
+Hence, substituting back, we get the desired theorem.
+∎
+
+Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") offers a more computationally efficient way of calculating repeated sums as computing the repeated sum directly requires adding up $\binom{n-q+m}{m}$ terms while using the simplified form requires adding up only n-q+1 terms. Also notice that the number of terms added in the simplified form is independent of the order m. For example, let us consider a repeated sum of order m=10 and with lower and upper bounds respectively q=1 and n=10: computing this repeated sum directly requires adding 92378 terms while using the theorem requires adding only 10 terms.
+
+###### Remark.
+
+From Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients"), we can deduce that a term aᵢ appears $\binom{n+(m-1)-i}{m-1}$ times in the repeated sum of the sequence a_N.
+
+###### Corollary 5.1.
+
+If the sums start at 1, Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") becomes
+
+
+$$
+\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{a_{N_{1}}}}}=\sum_{i=1}^{n}{\binom{n+(m-1)-i}{m-1}a_{i}}.
+$$
+
+
+#### 5.1.3 Application to harmonic sums and repeated harmonic sums
+
+In this section, we apply Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") to develop some formulae for harmonic sums and repeated harmonic sums.
+
+First, we introduce a formula for simplifying repeated harmonic sums.
+
+###### Theorem 5.4.
+
+For any m,n∈N∗, we have that
+
+
+$$
+\sum_{N_{m}=1}^{n}{\cdots\sum_{N_{2}=1}^{N_{3}}{\sum_{N_{1}=1}^{N_{2}}{\frac{1}{N_{1}}}}}=\sum_{i=1}^{n}{\binom{n+(m-1)-i}{m-1}\frac{1}{i}}=\binom{n+m-1}{m-1}\sum_{i=m}^{n+m-1}{\frac{1}{i}}.
+$$
+
+
+###### Proof.
+
+By equating the expression of the repeated harmonic sum obtained from Corollary [4.3](#S4.Thmcorollary3 "Corollary 4.3. ‣ 4.2 Repeated Binomial-Harmonic sum ‣ 4 Reduction of Binomial-Harmonic sums ‣ Repeated Sums and Binomial Coefficients") with that obtained from Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") for a_N=(1)/(N), we obtain this theorem.
+∎
+
+Now we present identities related to the harmonic sum. We start with the following identity.
+
+###### Theorem 5.5.
+
+For any m,n∈ℕ such that n≥1, we have that
+
+
+$$
+\sum_{i=1}^{n}{\frac{\binom{n}{i}}{\binom{n+m}{i}}\frac{1}{i}}=\sum_{i=1}^{n}{\left[\prod_{k=0}^{i-1}{\frac{(n-k)}{(n+m-k)}}\right]\frac{1}{i}}=\sum_{i=1+m}^{n+m}{\frac{1}{i}}.
+$$
+
+
+###### Proof.
+
+From Theorem [5.4](#S5.Thmtheorem4 "Theorem 5.4. ‣ 5.1.3 Application to harmonic sums and repeated harmonic sums ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") with m substituted by (m+1),
+
+
+$$
+\sum_{i=1}^{n}{\binom{n+m-i}{m}\frac{1}{i}}=\binom{n+m}{m}\sum_{i=1+m}^{n+m}{\frac{1}{i}}.
+$$
+
+
+Knowing that
+
+
+$$
+\frac{\binom{n+m-i}{m}}{\binom{n+m}{m}}=\frac{\binom{n}{i}}{\binom{n+m}{i}}=\prod_{k=0}^{i-1}{\frac{(n-k)}{(n+m-k)}},
+$$
+
+
+hence, substituting back, we obtain the theorem.
+∎
+
+In order to prove the second identity, we need to first prove the following two lemmas.
+
+###### Lemma 5.1.
+
+For any k∈ℕ∗, we have that
+
+
+$$
+\sum_{i=1}^{2k}{\frac{1}{i}}=(2k+1)\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}=\frac{(2k+1)}{2}\sum_{i=1}^{2k}{\frac{1}{(2k+1-i)i}}.
+$$
+
+
+###### Proof.
+
+We split the sum, modify its parts, then recombine them to obtain,
+
+
+$$
+\sum_{i=1}^{2k}{\frac{1}{i}}=\sum_{i=1}^{k}{\frac{1}{i}}+\sum_{i=k+1}^{2k}{\frac{1}{i}}=\sum_{i=1}^{k}{\frac{1}{i}}+\sum_{i=1}^{k}{\frac{1}{2k+1-i}}=(2k+1)\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}.
+$$
+
+
+Similarly,
+
+
+$$
+\frac{(2k+1)}{2}\sum_{i=1}^{2k}{\frac{1}{(2k+1-i)i}}=\frac{(2k+1)}{2}\left[\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}+\sum_{i=k+1}^{2k}{\frac{1}{(2k+1-i)i}}\right]\quad =\frac{(2k+1)}{2}\left[\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}+\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}\right]\quad =(2k+1)\sum_{i=1}^{k}{\frac{1}{(2k+1-i)i}}.
+$$
+
+
+Equating, we obtain the lemma.
+∎
+
+###### Lemma 5.2.
+
+For any k∈ℕ∗, we have that
+
+
+$$
+\sum_{i=1}^{2k-1}{\frac{1}{i}}=(2k)\sum_{i=1}^{k}{\frac{1}{(2k-i)i}}-\frac{1}{k}=(2k)\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}+\frac{1}{k}=(k)\sum_{i=1}^{2k-1}{\frac{1}{(2k-i)i}}.
+$$
+
+
+###### Proof.
+
+We split the sum, modify its parts, then recombine them to obtain,
+
+
+$$
+\sum_{i=1}^{2k-1}{\frac{1}{i}}=\sum_{i=1}^{k}{\frac{1}{i}}+\sum_{i=k}^{2k-1}{\frac{1}{i}}-\frac{1}{k}=\sum_{i=1}^{k}{\frac{1}{i}}+\sum_{i=1}^{k}{\frac{1}{2k-i}}-\frac{1}{k}=(2k)\sum_{i=1}^{k}{\frac{1}{(2k-i)i}}-\frac{1}{k}.
+$$
+
+
+Similarly,
+
+
+$$
+\sum_{i=1}^{2k-1}{\frac{1}{i}}=\sum_{i=1}^{k-1}{\frac{1}{i}}+\sum_{i=k+1}^{2k-1}{\frac{1}{i}}+\frac{1}{k}=\sum_{i=1}^{k-1}{\frac{1}{i}}+\sum_{i=1}^{k-1}{\frac{1}{2k-i}}+\frac{1}{k}=(2k)\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}+\frac{1}{k}.
+$$
+
+
+Finally, to obtain the last part of this lemma, we perform the following,
+
+
+$$
+(k)\sum_{i=1}^{2k-1}{\frac{1}{(2k-i)i}}=(k)\left[\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}+\frac{1}{k^{2}}+\sum_{i=k+1}^{2k-1}{\frac{1}{(2k-i)i}}\right]\quad =(k)\left[\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}+\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}\right]+\frac{1}{k}\quad =(2k)\sum_{i=1}^{k-1}{\frac{1}{(2k-i)i}}+\frac{1}{k}.
+$$
+
+
+Equating, we obtain the lemma.
+∎
+
+Now that both needed lemmas have been proven, we give the second identity.
+
+###### Theorem 5.6.
+
+For any n∈N∗, we have that
+
+
+$$
+\frac{n+1}{2}\sum_{i=1}^{n}{\frac{1}{(n+1-i)i}}=\sum_{i=1}^{n}{\frac{1}{i}}.
+$$
+
+
+###### Proof.
+
+For this proof, a proof by case will be performed. Thus, the proof will be divided into proving two complementary cases: the case when n is even and the case when n is odd.
+
+- For n=2k (where k∈N∗):
+
+  This case corresponds to Lemma [5.1](#S5.Thmlemma1 "Lemma 5.1. ‣ 5.1.3 Application to harmonic sums and repeated harmonic sums ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") that we have already proven.
+- For n=2k-1 (where k∈N∗):
+
+  This case corresponds to Lemma [5.2](#S5.Thmlemma2 "Lemma 5.2. ‣ 5.1.3 Application to harmonic sums and repeated harmonic sums ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") that we have already proven.
+
+The formula holds true for both even and odd values of n, hence, it holds for any n≥1.
+∎
+
+### 5.2 Reduction of the repeated “Binomial-Sequence” sum
+
+In this section, we prove a generalization of Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients").
+This generalization is illustrated in the following theorem. The following theorem simplifies the repeated “Binomial-Sequence” sum.
+
+###### Theorem 5.7.
+
+For any k∈N∗, for any m,q,n∈ℕ where n≥q and for any sequence a_N defined in the interval [q,n], we have that
+
+
+$$
+\sum_{N_{k}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{N_{1}=q}^{N_{2}}{\binom{(N_{2}-N_{1})+m}{m}a_{N_{1}}}}}=\sum_{N=q}^{n}{\binom{(n-N)+m+k-1}{m+k-1}a_{N}}.
+$$
+
+
+###### Proof.
+
+By applying Theorem [5.3](#S5.Thmtheorem3 "Theorem 5.3. ‣ 5.1.2 Reduction Formula ‣ 5.1 Reduction of a repeated sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") to the inner sum, we have
+
+
+$$
+\sum_{N_{k}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{N_{1}=q}^{N_{2}}{\binom{(N_{2}-N_{1})+m}{m}a_{N_{1}}}}}=\sum_{N_{k}=q}^{n}{\cdots\sum_{N_{2}=q}^{N_{3}}{\sum_{j_{m+1}=q}^{N_{2}}{\cdots\sum_{j_{1}=q}^{j_{2}}{a_{j_{1}}}}}}\quad =\sum_{i_{m+k}=q}^{n}{\cdots\sum_{i_{2}=q}^{i_{3}}{\sum_{i_{1}=q}^{i_{2}}{a_{i_{1}}}}}\quad =\sum_{N=q}^{n}{\binom{(n-N)+m+k-1}{m+k-1}a_{N}}
+$$
+
+
+∎
+
+###### Corollary 5.2.
+
+If the summations start at 1, Theorem [5.7](#S5.Thmtheorem7 "Theorem 5.7. ‣ 5.2 Reduction of the repeated “Binomial-Sequence” sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") becomes,
+
+
+$$
+\sum_{N_{k}=1}^{n}{\cdots\sum_{N_{1}=1}^{N_{2}}{\binom{(N_{2}-N_{1})+m}{m}a_{N_{1}}}}=\sum_{N=1}^{n}{\binom{(n-N)+m+k-1}{m+k-1}a_{N}}.
+$$
+
+
+For the simple “Binomial-Sequence” sum, Theorem [5.7](#S5.Thmtheorem7 "Theorem 5.7. ‣ 5.2 Reduction of the repeated “Binomial-Sequence” sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") and Corollary [5.2](#S5.Thmcorollary2 "Corollary 5.2. ‣ 5.2 Reduction of the repeated “Binomial-Sequence” sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") reduce to the following.
+
+###### Theorem 5.8.
+
+For any m∈ℕ∗, for any q,n∈ℕ where n≥q and for any sequence a_N defined in the interval [q,n], we have that
+
+
+$$
+\sum_{N_{2}=q}^{n}{\sum_{N_{1}=q}^{N_{2}}{\binom{(N_{2}-N_{1})+(m-1)}{m-1}a_{N_{1}}}}=\sum_{N=q}^{n}{\binom{(n-N)+m}{m}a_{N}}.
+$$
+
+
+###### Corollary 5.3.
+
+If the summations start at 1, Theorem [5.8](#S5.Thmtheorem8 "Theorem 5.8. ‣ 5.2 Reduction of the repeated “Binomial-Sequence” sum ‣ 5 Application to repeated sums ‣ Repeated Sums and Binomial Coefficients") becomes,
+
+
+$$
+\sum_{N_{2}=1}^{n}{\sum_{N_{1}=1}^{N_{2}}{\binom{(N_{2}-N_{1})+(m-1)}{m-1}a_{N_{1}}}}=\sum_{N=1}^{n}{\binom{(n-N)+m}{m}a_{N}}.
+$$
+
+
+## References
+
+- [1]
+
+  R. El Haddad, Recurrent sums and partition identities, arXiv preprint
+  arXiv:2101.09089 (2021).
+- [2]
+
+  R. El Haddad, Multiple sums and partition identities, arXiv preprint
+  arXiv:2102.00821 (2021).
+- [3]
+
+  B. Pascal, Traité du triangle arithmétique avec quelques autres petits
+  traitez sur la mesme matière, Chez Gvillavme Desprer, 1978.
+- [4]
+
+  B. Pascal, Traité du triangle arithmétique, Éd. les Caractères
+  d’Ulysse, 2011.
+- [5]
+
+  D. T. Whiteside, Newton’s discovery of the general binomial theorem, The
+  Mathematical Gazette (1961) 175–180.
+- [6]
+
+  D. T. Whiteside, Henry briggs: The binomial theorem anticipated, The
+  Mathematical Gazette 45 (351) (1961) 9–12.
+- [7]
+
+  J. C. Polking, A leibniz formula for some differentiation operators of
+  fractional order, Indiana University Mathematics Journal 21 (11) (1972)
+  1019–1029.
+- [8]
+
+  D. Mazkewitsch, The n-th derivative of a produc, The American Mathematical
+  Monthly 70 (7) (1963) 739–742.
+- [9]
+
+  R. Dybowski, A generalization of the leibniz rule for derivatives (2009).
+- [10]
+
+  L. Bol’shev, N. Smirnov, Mathematical statistics tables, Moscow: Science (1983).
+- [11]
+
+  J. C. P. Miller, Table of binomial coefficients, Vol. 3, Published for the
+  Royal Society at the University Press, 1954.
+- [12]
+
+  R. S. G. B. M. T. Committee, J. Miller, Mathematical Tables: Table of Binomial
+  Coefficients, Published for the Royal Society at Cambridge UP, 1954.
+- [13]
+
+  P. Olofsson, M. Andersson, Probability, statistics, and stochastic processes (2012).
+- [14]
+
+  N. Oresme, Quaestiones super geometriam Euclidis, Vol. 3, Brill Archive, 1961.
+- [15]
+
+  P. Mengoli, ”praefatio [preface]”. novae quadraturae arithmeticae, seu de
+  additione fractionum [new arithmetic quadrature (i.e., integration), or on
+  the addition of fractions]. bologna: Giacomo monti. (1650).
+- [16]
+
+  J. Bernoulli, ”corollary iii of de seriebus varia”. opera omnia. lausanne &amp;
+  basel: Marc-michel bousquet &amp; co. 4 (1742) 8.
+- [17]
+
+  J. Bernoulli, Propositiones arithmeticae de seriebus infinitis earumque summa
+  finita [arithmetical propositions about infinite series and their finite
+  sums]. basel: J. conrad. (1689).
+- [18]
+
+  J. Bernoulli, Ars Conjectandi, Opus Posthumum; Accedit Tractatus De Seriebus
+  Infinitis, Et Epistola Gallicè scripta De Ludo Pilae Reticularis [Theory
+  of inference, posthumous work. With the Treatise on infinite series…].,
+  Thurnisii, 1713.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

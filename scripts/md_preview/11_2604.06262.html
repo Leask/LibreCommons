@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>11_2604.06262</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning
+
+Chuang Zhao, Hongke Zhao, Xiaofang Zhou, , Xiaomeng Li
+C. Zhao and X. Li are with the Department of Electronic and Computer Engineering, The Hong Kong University of Science and Technology, Hong Kong, SAR, China; (e-mail: czhaobo@connect.ust.hk, eexmli@ust.hk). X. Li is the corresponding author.
+H. Zhao is with the College of Management and Economics, Laboratory of Computation and Analytics of Complex Management Systems (CACMS), Tianjin University, Tianjin 30072, China; (e-mail: hongke@tju.edu.cn)
+X. Zhou is with the Department of Computer Science and Engineering, The Hong Kong University of Science and Technology, Hong Kong, SAR, China; (e-mail: zxf@ust.hk).
+
+###### Abstract
+
+Contextual clinical reasoning demands robust inference grounded in complex, heterogeneous clinical records. While state-of-the-art fine-tuning, in-context learning (ICL), and retrieval-augmented generation (RAG) enable knowledge exposure, they often fall short of genuine contextual internalization: dynamically adjusting a model’s internal representations to the subtle nuances of individual cases at inference time.
+To address this, we propose Dual-Stream Calibration (DSC), a test-time training framework that transcends superficial knowledge exposure to achieve deep internalization during inference.
+DSC facilitates input internalization by synergistically aligning two calibration streams. Unlike passive context exposure, the Semantic Calibration Stream enforces a deliberative reflection on core evidence, internalizing semantic anchors by minimizing entropy to stabilize generative trajectories. Simultaneously, the Structural Calibration Stream assimilates latent inferential dependencies through an iterative meta-learning objective. By training on specialized support sets at test-time, this stream enables the model to bridge the gap between external evidence and internal logic, synthesizing fragmented data into a coherent response.
+Our approach shifts the reasoning paradigm from passive attention-based matching to an active refinement of the latent inferential space. Validated against thirteen clinical datasets, DSC demonstrates superiority across three distinct task paradigms, consistently outstripping state-of-the-art baselines ranging from training-dependent models to test-time learning frameworks.
+
+## I Introduction
+
+Clinical reasoning stands as a unique knowledge-intensive frontier, distinct from conventional linguistic comprehension [[44](#bib.bib49 "Medical large language model for diagnostic reasoning across specialties"), [37](#bib.bib48 "Toward expert-level medical question answering with large language models")].
+Unlike standard question answering (QA), this task mandates that Large Language Models (LLMs) synthesize intricate, multi-faceted clinical records. These records include comparable patient histories, longitudinal laboratory results, and diagnostic narratives, enabling models to conduct rigorous causal inference and draw accurate, well-justified conclusions [[65](#bib.bib22 "DiagnosisArena: benchmarking diagnostic reasoning for large language models"), [62](#bib.bib73 "Diffmv: A unified diffusion framework for healthcare predictions with random missing views and view laziness"), [50](#bib.bib26 "A survey on large language models for recommendation")]. The central obstacle lies in enabling these models to effectively internalize and harness the input evidence during inference, moving beyond highly speculative leaps or stochastic guessing.
+
+![(a) Internalization.](assets/11_2604.06262/x1.png) (a) Internalization.
+
+![(a) Internalization.](assets/11_2604.06262/x2.png) (b) Generation Entropy.
+
+![(a) Internalization.](assets/11_2604.06262/x3.png) (c) In-context Disturb.
+
+Figure 1: Motivations. Fig. [1(a)](#S1.F1.sf1 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") presents the ROUGE-L scores of various models evaluated on auxiliary QA pairs per sample. These QA pairs are generated from the eLife dataset’s context using DeepSeek-V3 [[6](#bib.bib7 "DeepSeek-r1: incentivizing reasoning capability in llms via reinforcement learning")] and subsequently provided as input for model evaluation. Qwen [[54](#bib.bib50 "Qwen2.5 technical report")] and Lingshu [[41](#bib.bib41 "Lingshu: A generalist foundation model for unified multimodal medical understanding and reasoning")] denote different LLM backbones. Fig. [1(b)](#S1.F1.sf2 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") depicts the predictive entropy fluctuations during the generative process. Fig. [1(c)](#S1.F1.sf3 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") evaluates model resilience (ROUGE-L) to contextual order on the eLife dataset, where the order of in-context demonstrations is randomly perturbed.
+
+A critical review of existing methodologies reveals limitations across two primary paradigms. The training-based paradigm, represented by Supervised Fine-Tuning (SFT) [[34](#bib.bib57 "Unveiling the secret recipe: A guide for supervised fine-tuning small llms"), [8](#bib.bib58 "How abilities in large language models are affected by supervised fine-tuning data composition")] and Reinforcement Learning (RL) [[35](#bib.bib37 "DeepSeekMath: pushing the limits of mathematical reasoning in open language models"), [58](#bib.bib59 "Does reinforcement learning really incentivize reasoning capacity in llms beyond the base model?")], attempts to fossilize clinical expertise within the model’s parametric weights during training.
+While enhancing domain familiarity, this strategy induces a frozen reasoning logic that is ill-equipped for the fluid nature of medicine, where the prohibitive cost of large-scale retraining renders models lag behind evolving clinical guidelines.
+More critically, this rigid parametric dependency creates a generalization bottleneck: when faced with Out-of-Distribution (OOD) scenarios [[53](#bib.bib68 "Large language models for anomaly and out-of-distribution detection: a survey"), [5](#bib.bib62 "Revisiting test-time scaling: A survey and a diversity-aware method for efficient reasoning")] where patient symptoms deviate from training templates, the model’s internal logic often collapses, resulting in brittle performance in high-stakes clinical environments. To transcend these costs and static constraints, recent research has shifted toward independent adaptation at the inference stage. The test-time tuning-free paradigm achieves this through dynamic evidence synthesis, including medical context-driven methods like RAG [[15](#bib.bib42 "LightRAG: simple and fast retrieval-augmented generation"), [66](#bib.bib4 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks")], ICL [[9](#bib.bib40 "A survey on in-context learning"), [24](#bib.bib79 "Large language models are in-context molecule learners")], and scaling-driven strategies like Chain-of-Thought (CoT) [[48](#bib.bib6 "Chain-of-thought prompting elicits reasoning in large language models")] and multi-agent collaboration [[22](#bib.bib46 "MDAgents: an adaptive collaboration of llms for medical decision-making"), [40](#bib.bib44 "MedAgents: large language models as collaborators for zero-shot medical reasoning")].
+While promising, these approaches fall into a “passive observation” trap, treating context and answer as sequential pattern-matching problem rather than an explicit derivation. They lack a mechanism for dynamic path calibration, failing to interrogate whether the input evidence genuinely supports the diagnostic claim. Consequently, the model’s output remains an educated guess rather than a structured derivation; by failing to actively recalibrate its response against the evidence’s causal weight, the model merely “sees” rather than “comprehends” the context. This leads to increased output uncertainty and sensitivity to context perturbations, as illustrated in Fig. [1](#S1.F1 "Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+Most recently, the test-time tuning-based paradigm represented by TTT [[1](#bib.bib65 "The surprising effectiveness of test-time training for few-shot learning")] and SLOT [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")] has emerged as a frontier for inference-time refinement. However, these methods exhibit two specific limitations that reduce their effectiveness in clinical reasoning.
+First, these methods apply uniform optimization weight across all input tokens. In clinical records where administrative notes, similar patient histories, and other auxiliary text substantially outnumber diagnostically relevant query, this uniform weighting causes the model to allocate update capacity to low-signal tokens. Accordingly, instead of sharpening its reasoning, the model dilutes its specialized medical knowledge by overfitting to the entropy of auxiliary records, a failure mode evidenced by the performance degradation in OOD settings in Fig. [8](#S5.F8 "Figure 8 ‣ V-D Out-of-Distribution Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") and heightened generation entropy in Fig. [1(b)](#S1.F1.sf2 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+Second, these paradigms treat complex clinical backgrounds as flat token sequences, which does not capture the structured dependencies among longitudinal observations. For instance, diagnosing a patient with an atypical presentation of sepsis may require reasoning over structurally similar prior cases, identifying that a comparable pattern of inflammatory markers and vital sign trajectories in a previous patient resolved to the same diagnosis. Without a mechanism to leverage such inter-case inferential paths, the updated parameters cannot transfer relational evidence from comparable patients to the target case, limiting the model’s ability to resolve ambiguous diagnostic targets from heterogeneous clinical observations. This limitation is reflected in the high context dependence and poor internalization observed in Fig. [1(c)](#S1.F1.sf3 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") and Fig. [10(c)](#S5.F10.sf3 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+Motivated by the shared limitations of both test-time tuning paradigms and the need to move beyond superficial knowledge exposure, we propose Dual-Stream Calibration (DSC) for in-context clinical reasoning.
+Our central technical insight posits that achieving true contextual understanding requires a targeted, two-pronged calibration of the input representation at inference time, thereby shifting the LLM from a passive observer to an active agent of deep internalization. We commit to rectifying the input’s deficiencies from both the semantic and structural perspectives.
+Specifically, the Semantic Calibration Stream reduces spurious uncertainty through a dynamic entropy detection and revision strategy operating as a self-reflective loop. Unlike indiscriminate optimization, our model selectively differentiates between context and query, monitoring the generation process in long-short windows to surgically revise high-entropy tokens. This ensures that every diagnostic claim represents a converged state of high-confidence clinical evidence, effectively grounding the model’s generative logic in verifiable certainty, as depicted in Fig. [10(b)](#S5.F10.sf2 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). Concurrently, the Structure Calibration Stream leverages a meta-learning paradigm to redefine the model’s interaction with contextual information. Rather than treating the clinical background as a static reference, this stream employs an alternating framework of specialized support sets and meta-queries to train the model on the act of inference itself. In practice, this mechanism empowers the LLM to master the inferential protocols of context-to-answer mapping. By treating the input as a navigable knowledge base, the model learns to reconstruct the structural pathways that link analogous patient topographies to tailored diagnostic conclusions. This transforms the reasoning process from a black-box extrapolation into a structural derivation, ensuring that every conclusion is a direct byproduct of navigated evidence synthesis, as evidenced in Fig. [1(c)](#S1.F1.sf3 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+To summarize, the contributions of this work are threefold:
+
+- We propose DSC, a novel test-time training framework that shifts the LLM paradigm from superficial context exposure to deep context internalization, enabling adaptive and accurate clinical reasoning at inference time.
+- We develop two specialized, fine-grained calibration strategies: the dynamic entropy detection and elimination for semantic calibration, and an iterative structural calibration for reconstructing context-answer dependencies.
+- We conduct extensive experiments on 13 challenging clinical benchmarks, demonstrating that our DSC framework consistently establishes new state-of-the-art performance, validating its superior effectiveness and efficiency.
+
+## II Related Work
+
+We review the closely related work, highlighting both connections and distinctions. For clarity, we present the key difference with the closely related work in Fig. [2](#S2.F2 "Figure 2 ‣ II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+### II-A Clinical Reasoning
+
+Clinical reasoning transcends superficial pattern matching, requiring high-stakes inferential synthesis over complex and often noisy longitudinal patient records [[67](#bib.bib70 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks"), [60](#bib.bib74 "Unveiling discrete clues: superior healthcare predictions for rare diseases"), [28](#bib.bib78 "Knowledge-centered dual-process reasoning for math word problems with large language models")]. Unlike traditional domain-based question answering, it necessitates the active construction of diagnostic trajectories from fragmented evidence rather than simple factual lookups [[63](#bib.bib75 "Enhancing precision drug recommendations via in-depth exploration of motif relationships"), [61](#bib.bib72 "Beyond sequential patterns: rethinking healthcare predictions with contextual insights")].
+
+The evolution of clinical LLM adaptation is defined by a shift from static training alignment toward dynamic, inference-time reasoning. The training-based paradigm, represented by SFT and RL, seeks to fossilize clinical expertise within parametric weights [[26](#bib.bib45 "Magical: medical lay language generation via semantic invariance and layperson-tailored adaptation"), [64](#bib.bib53 "End-to-end agentic RAG system training for traceable diagnostic reasoning")]. While effective for domain alignment, these high-cost methods yield rigid models prone to brittle collapse in OOD scenarios, as they lack the fluid adaptability required for evolving patient cases. To circumvent the costs of retraining, the test-time paradigm encompassing RAG, ICL, and Multi-agent workflows shifts toward dynamic knowledge utilization by augmenting prompts with external evidence or collaborative scaling [[51](#bib.bib81 "Improving retrieval-augmented generation in medicine with iterative follow-up questions"), [40](#bib.bib44 "MedAgents: large language models as collaborators for zero-shot medical reasoning")]. While frameworks like AgentSimp [[12](#bib.bib1 "Collaborative document simplification using multi-agent systems")], TAGS [[49](#bib.bib66 "TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification")], and ColaCare [[66](#bib.bib4 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks"), [47](#bib.bib5 "ColaCare: enhancing electronic health record modeling through large language model-driven multi-agent collaboration")] significantly enhance task-level performance through diverse agent roles and enriched data sourcing, they remain tethered to an extrinsic optimization logic. By focusing on the orchestration of external workflows rather than the intrinsic calibration of the model’s latent states, these methods expand the search space without refining the inferential precision of the underlying LLM. Consequently, the model acts as a passive aggregator of information, failing to resolve the core tension between dense contextual noise and the causal clarity required for diagnostic certainty.
+
+Moving beyond passive knowledge exposure, DSC achieves active logical internalization by synchronizing semantic grounding with structural navigation. While prior test-time methods in medical treat clinical records as static, uncalibrated inputs, DSC transforms the context into a dynamic inferential space. By resolving spurious uncertainty through its semantic stream and bridging the context-to-answer gap through its structural stream, DSC ensures that generative logic is no longer a black-box extrapolation, but a rigorous, evidence-anchored derivation specifically engineered for high-stakes clinical reasoning.
+
+### II-B Test-time Scaling
+
+Test-time scaling (TTS) refers to a class of techniques designed to enhance a model’s reasoning capabilities by strategically increasing computational expenditure during the inference phase [[55](#bib.bib69 "Dual test-time training for out-of-distribution recommender system"), [17](#bib.bib67 "Test-time learning for large language models"), [32](#bib.bib56 "Self-reflective generation at test time")]. Rather than relying solely on a fixed-cost forward pass, test-time scaling seeks to elicit higher-order intelligence from pre-trained weights through mechanisms such as search-based reasoning, iterative refinement, or local parameter adaptation [[59](#bib.bib61 "What, how, where, and how well? A survey on test-time scaling in large language models")].
+
+Existing test-time scaling methodologies can be broadly categorized into prompt-level expansion and parameter-level optimization [[5](#bib.bib62 "Revisiting test-time scaling: A survey and a diversity-aware method for efficient reasoning"), [59](#bib.bib61 "What, how, where, and how well? A survey on test-time scaling in large language models")].
+Prompt-level expansion techniques dynamically adjust inference processes without modifying model parameters, focusing on guiding the model’s reasoning through structured interactions. CoT prompting [[48](#bib.bib6 "Chain-of-thought prompting elicits reasoning in large language models")] is a foundational approach that elicits step-by-step reasoning via explicit instructions, with its variants like Tree-of-Thoughts [[56](#bib.bib63 "Tree of thoughts: deliberate problem solving with large language models")] extending this to branching reasoning paths for complex problem exploration. Multi-agent collaboration, exemplified by MedAgents [[40](#bib.bib44 "MedAgents: large language models as collaborators for zero-shot medical reasoning")] and MDAgents [[22](#bib.bib46 "MDAgents: an adaptive collaboration of llms for medical decision-making")], further enhances scaling by coordinating multiple model instances to generate diverse solutions or verify each other’s outputs, harnessing collective reasoning to improve reliability.
+Parameter-level optimization refines the model’s internal parameters to inherently enhance test-time reasoning, reducing reliance on external prompting [[1](#bib.bib65 "The surprising effectiveness of test-time training for few-shot learning")]. For example, Test-time Learning-based (TTL) baselines including TLM [[17](#bib.bib67 "Test-time learning for large language models")], TTT [[1](#bib.bib65 "The surprising effectiveness of test-time training for few-shot learning")], and SLOT [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")], optimize model parameters to lower perplexity toward input queries, enabling more stable and focused reasoning by aligning the model’s internal representations with task-specific inputs. Yet, current implementations suffer from a critical objective-task mismatch. This indiscriminate optimization not only risks corrupting the model’s linguistic coherence but also fails to capture the latent structural dependencies within medical records, leaving the model prone to hallucinating within high-uncertainty voids.
+
+Unlike prompt-level expansion techniques, such as CoT or Multi-agent collaboration, DSC deepens the internalization of task-specific evidence without relying on fragile prompt engineering or incurring the prohibitive token overhead of multi-agent architectures. Furthermore, unlike existing parameter-level optimization methods like TLM and SLOT, which suffer from a notable objective-task mismatch by optimizing all tokens indiscriminately, DSC implements a context-query separated, long-short windows detection and optimization. By simultaneously purging semantic uncertainty through entropy-driven calibration and reconstructing latent inferential dependencies via meta-learning, DSC achieves an output-level grounding absent in prior works. This represents a paradigm shift from simple context inclusion to deep, structure-aware context manipulation, ensuring robust reasoning fidelity in high-stakes clinical scenarios.
+
+![Figure 2](assets/11_2604.06262/x4.png)
+
+
+Figure 2: Key difference between ICL, RAG, TTL-based baselines, and the proposed DSC. Our core innovation introduces a dual-calibration framework that enforces semantic understanding and structure robustness, transforming passive information retrieval into active contextual internalization.
+
+## III Proposed Method
+
+We first introduce the preliminaries, then provide an overview of the proposed DSC, and detail submodules.
+
+
+TABLE I: Comprehensive Mathematical Notations.
+
+| **Notations** | **Descriptions** |
+| --- | --- |
+| M(θ) | Frozen Large Language Model |
+| C,Q,A | Retrieved Context, Input Query, Answer |
+| X | Total Input |
+| H_C,H_Q | Token Embeddings of C and Q |
+| δₛₑₘ,δₛₜᵣ | Semantic/Structure Calibration Vectors (Trainable) |
+| m,n,k | Sequence Lengths of C, Q, and A |
+| H∗ | Calibrated Embeddings |
+| H(pᵢ) | Predictive Entropy at Context Token i |
+| N_short | Short Window Length |
+| yᵢ | i-th Generated Token |
+| μₛ,μₗ | Local and Global (Long) Entropy Averages |
+| τ | Dynamic Threshold Multiplier for Uncertain Tokens |
+| U | Set of Uncertain (High-Entropy) Generated Tokens |
+| I | Prompt Instruction |
+| Lₑₙₜ | Adaptive Entropy Minimization Loss |
+| Lᵣcf | Recalibration Factor Loss |
+| M | Number of Context Permutations |
+| Contextˡᵢ | l-th Permuted Context of xᵢ |
+| (Pₘₑₜₐⁱ,ˡ,yᵢ) | l-th Meta-training Input, Answer of xᵢ |
+| Lₛₜᵣ | Structural Calibration Stream Loss |
+| γ | Trade-off weights for Lₛₑₘ and Lₛₜᵣ |
+| L_dsc | Total Dual-Stream Calibration Loss |
+
+
+### III-A Preliminaries
+
+Clinical Dataset: Unlike conventional general-domain QA that relies on straightforward factoid retrieval, the datasets in this study feature sophisticated clinical narratives that demand high-order, multi-hop reasoning. Each instance consists of a corresponding clinical query Q, the background B (e.g., patient-doctor dialogue, patient history, lab results), and the ground truth answer A. Consistent with [[66](#bib.bib4 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks"), [1](#bib.bib65 "The surprising effectiveness of test-time training for few-shot learning")], we integrate the background information B and the query Q into a consolidated query to ensure a comprehensive contextual representation. The final query contains multiple tokens, i.e., Q={q₁,q₂,…,qₙ}.
+
+Task Formulation: Our goal is to train a framework, specifically the DSC framework, that enhances a pre-trained Large Language Model, denoted as M(·;θ), to perform in-context clinical reasoning through the systematic synthesis of evidence from similar patient profiles. Given a context C (comprising recalled K demonstrations) and a query Q, the objective is for the model to generate the correct answer A by effectively internalizing the contextual evidence.
+Following the In-context learning paradigm [[9](#bib.bib40 "A survey on in-context learning"), [30](#bib.bib60 "A survey to recent progress towards understanding in-context learning")], the initial input to the LLM is constructed by concatenating the query and the context:
+
+
+$$
+\mathbf{X}=[\mathcal{C};\mathcal{Q}],
+$$
+
+(1)
+
+
+where [·;·] denotes the concatenation operation. Initially, the frozen LLM M processes the total input X to generate a final hidden representation H∈ℝᵈ at the penultimate layer. The model’s classification or token generation mechanism is then defined by a linear transformation followed by a softmax activation function:
+
+
+$$
+P(\mathcal{A}|\mathbf{X})=\text{Softmax}(W_{\text{logits}}\cdot\mathbf{H}),
+$$
+
+(2)
+
+
+where W_logits denotes the weights of the pre-trained language modeling head.
+In this vanilla setting, the probability P of the answer A is formulated as:
+
+
+$$
+P(a_{1},\dots,a_{k}|c_{1},\dots,c_{m},q_{1},\dots,q_{n})=\prod_{i=1}^{k}P(a_{i}|a_{\lt i},\mathcal{C},\mathcal{Q}),
+$$
+
+(3)
+
+
+where C={c₁,c₂,…,cₘ} typically represents a sequence of tokens. Crucially, we assume that the query and context C are rich with latent information. As such, the reasoning phase must move beyond simple exposure to achieve precise extraction and internalization of these underlying nuances. To mitigate this, our framework introduces two lightweight adaptations δ. By perturbing the representation into H∗=H+δₛₑₘ+δₛₜᵣ, we effectively recalibrate the inputs to the W_logits head. This transformation acts as an output-level adapter, designed to crystallize the input evidence and maximize the reasoning fidelity of the frozen model M.
+Consequently, the modified conditional probability is formulated as,
+
+
+$$
+P(\mathcal{A}|\mathbf{X};\delta)=\text{Softmax}(W_{\text{logits}}\cdot\mathbf{H}^{\ast }).
+$$
+
+(4)
+
+
+To guide the optimization of δ, we design specialized semantic and structural regularized objectives in Section [III-B](#S3.SS2 "III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") that enforce consistency during the inference process.
+By shifting the latent vector precisely before the logit layer, the framework effectively recalibrates the model’s focus, acting as a surgical intervention to maximize reasoning fidelity while keeping the extensive knowledge of the frozen LLM M intact. For clarity, we summarize the mathematical notations in Table [I](#S3.T1 "TABLE I ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+Solution Overview:
+Our solution proposes the DSC framework to achieve deep contextual internalization via fine-grained, output-level calibration at inference time, fundamentally advancing beyond passive knowledge exposure. DSC employs two distinct and parallel streams to simultaneously refine the input from semantic and structural perspectives.
+The Semantic Calibration Stream refines conceptual integrity by addressing noise and ambiguity. This stream utilizes the dynamic entropy detection and elimination, which first identifies high-uncertainty tokens via long-short windows entropy analysis, and then optimizes the model using dual objectives—an entropy loss to reduce ambiguity and a recalibration factor loss to preserve critical information.
+In parallel, the Structure Calibration Stream reconstructs the crucial inferential links between the context and the clinical query. This stream employs an iterative meta-learning framework that dynamically constructs specialized support sets and meta-queries to reconstruct the latent inferential trajectory. By forcing the model to actively navigate and map the dependencies between fragmented evidence, our approach transforms the context from a flat sequence into a structured logical backbone. This ensures that the final output is not merely a textual response, but a systematic derivation rooted in the structural necessity of the clinical evidence.
+The unified, parallel DSC streams facilitate low-latency, inference-time adaptation, with the complete methodological architecture illustrated in Fig. [3](#S3.F3 "Figure 3 ‣ III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+![Figure 3](assets/11_2604.06262/x5.png)
+
+
+Figure 3: Overview of our DSC framework. The overall architecture of DSC is presented in (a), which outlines the comprehensive test-time training pipeline, while (b) provides a granular decomposition of our core dual-stream mechanism. DSC leverages two parallel streams to simultaneously refine the input from both semantic and structural dimensions. The Semantic Calibration Stream implements dynamic entropy detection and elimination. This process first localizes high-uncertainty tokens via long-short window entropy analysis and subsequently optimizes the model using dual objectives: an entropy loss to resolve ambiguity and a high-fidelity loss to preserve critical information, resulting in a semantically certain input representation. The Structure Calibration Stream runs in parallel to reconstruct the vital inferential links bridging the context and the clinical query. It employs an iterative, alternating framework where specialized support sets and meta-queries are dynamically synthesized for meta-optimization. Finally, (c) illustrates the test-time inference phase, where the model executes the final predictions using the parameters optimized specifically for the given query. θ∗ denotes the LLM parameters integrated with δ.
+
+### III-B Method
+
+In this subsection, we detail the DSC framework, engineered to achieve deep contextual internalization for clinical reasoning via fine-grained, output-level adaptation at inference time.
+
+#### III-B1 Input Formulation and Context Retrieval
+
+The process begins with the construction of a contextual input X. To bridge the gap between raw clinical inquiries and formal medical knowledge, and inspired by recent advances in query-centric adaptation [[29](#bib.bib2 "Z-ICL: zero-shot in-context learning with pseudo-demonstrations")], we implement a two-stage query reformulation strategy: generating reasoning-oriented pseudo-labels followed by Top-K context retrieval.
+
+Query Reformulation.
+Rather than relying on direct reasoning, we leverage the frozen LLM M to generate a reasoning-guided pseudo-label Aₚₛₑ. This label acts as an intermediate knowledge anchor that distills the latent intent of the raw clinical query Q. Given an instruction template Iₚₛₑ, the model first synthesizes this pseudo-label, from which a refined, reformulated query Q′ is subsequently extracted:
+
+
+$$
+\mathcal{A}_{\text{pse}}=\mathcal{M}(\mathcal{I}_{\text{pse}},\mathcal{Q}),
+$$
+
+(5)
+
+
+$$
+\mathcal{Q}^{\prime}=\text{Extract}(\mathcal{I}_{\text{ref}},\mathcal{Q},\mathcal{A}_{\text{pse}}),
+$$
+
+(6)
+
+
+where Iᵣef denotes the reformulate instruction.
+This “generate-then-extract” mechanism effectively unpacks the complex clinical requirements of Q, transforming it into a precise, reformulated probe Q′ that is intrinsically optimized for high-precision retrieval.
+
+Context Retrieval.
+We derive the latent representation H_Q′ from the reformulated query Q′ using the frozen encoder E, i.e., H_Q′=E(Q′). Utilizing H_Q′, the context C is acquired via a Top-K retrieval from the comprehensive training dataset Dₜᵣₐᵢₙ:
+
+
+$$
+\mathcal{C}=\text{Top-}K(\mathbf{H}_{\mathcal{Q}^{\prime}},\mathcal{D}_{\text{train}}),
+$$
+
+(7)
+
+
+where E denotes the MedCPT [[21](#bib.bib33 "MedCPT: contrastive pre-trained transformers with large-scale pubmed search logs for zero-shot biomedical information retrieval")] used to compute cosine similarity for Top-K evidence retrieval; a comprehensive analysis of alternative encoder architectures is provided in Section [V-B](#S5.SS2 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). The final input sequence is X=[C;Q′]. As mentioned in Eq. [2](#S3.E2 "In III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we generate a final
+hidden representation H∈ℝᵈ of X at the penultimate layer. For the sake of notational simplicity, we deliberately eschew the use of Q′ and continue to employ Q to represent the query, despite its enhanced informational density.
+
+#### III-B2 Semantic Calibration Stream
+
+This stream facilitates a deep comprehension and selective utilization of the evidence X, effectively distilling core clinical insights while filtering the inherent semantic noise and ambiguity pervasive in the input. Rather than performing a discrete deletion of tokens, which may inadvertently disrupt linguistic coherence, this stream optimizes two latent correction vectors δₛₑₘ^C and δₛₑₘ^Q. Please note that we apply distinct calibration vectors to context and query tokens. This decoupling enables independent control over their generative influence, filtering semantic noise without compromising the prompt’s structural integrity. By perturbing the initial embedding H into a calibrated state Hₛₑₘ∗=[H_C+δₛₑₘ^C ; H_Q+δₛₑₘ^Q], the stream performs a fine-grained feature purification. This ensures the model selectively attends to the most salient evidence while suppressing the high-uncertainty generation. Ultimately, this mechanism compels the frozen LLM to perform a deep semantic internalization, isolating the high-value components within the context to anchor the final reasoning process.
+
+Critic Token Selection.
+To ensure the impact of these additional parameters is precisely guided, we implement an innovative dynamic entropy detection and elimination strategy. This approach is designed to isolate high-uncertainty tokens during the generation process, providing a key basis for the latent intervention. While point-wise entropy signals immediate uncertainty, it is prone to high-frequency noise and lacks contextual depth [[38](#bib.bib31 "Uncertainty-calibrated test-time model adaptation without forgetting")]. Furthermore, static thresholds fail to accommodate the high variability and informational richness of clinical narratives, as demonstrated in Table [V](#S5.T5 "TABLE V ‣ V-A Ablation Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). To address this, we establish an adaptive thresholding mechanism based on two concurrent historical metrics: short-window entropy (μ_s) and long-context entropy (μ_l).
+A generated token yₜ is designated as a high-uncertainty point (yₜ ∈U) only if its instantaneous entropy Hₜ statistically deviates from both localized and global trends:
+
+
+$$
+y_{t}\in\mathcal{U}\iff H_{t}\gt \mu_{\text{s}}+\tau\cdot\sigma_{\text{s}}\quad\text{and}\quad H_{t}\gt \mu_{\text{l}}+\tau\cdot\sigma_{\text{l}},
+$$
+
+(8)
+
+
+where Hₜ=-Σ p(yₜ)log p(yₜ) represents the Shannon entropy [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")] of the token distribution, and τ is sensitivity hyperparameters. μ_s and its corresponding variance σ_s are computed over a fixed-size window of the N_short most recent tokens, capturing localized fluctuations in model confidence. In contrast, μ_l and σ_l are cumulatively calculated across the entire (longer) generated sequence from the initial token to the current step t, reflecting the global stability of the reasoning trace. This dual-constraint mechanism ensures that the semantic calibration is highly selective; by synergizing localized sensitivity with global stability, we filter out only the most ambiguous representations, thereby minimizing global perturbation while maximizing the neutralization of semantic distractors. A comparative analysis of various uncertainty metrics is provided in Section [V-B](#S5.SS2 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+Calibration Optimization.
+The optimization seeks the optimal δₛₑₘ∗ that minimizes uncertainty while preserving factual integrity. Naive entropy minimization in TLM [[17](#bib.bib67 "Test-time learning for large language models")] and SLOT [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")] risks catastrophic distributional collapse [[11](#bib.bib29 "Minimum entropy coupling with bottleneck")]. The optimization must delicately balance ambiguity reduction with the preservation of critical non-uncertain information, for instance, by constraining the auto-regressive probability distributions of the context and query. We achieve this using a hybrid loss Lₛₑₘ:
+
+
+$$
+\mathcal{L}_{\text{sem}}=\mathcal{L}_{\text{rcf}}(y^{\lt t};\mathbf{\delta}_{\text{sem}}^{\mathcal{C}},\mathbf{\delta}_{\text{sem}}^{\mathcal{Q}})+\mathcal{L}_{\text{ent}}(y^{\lt t};\mathbf{\delta}_{\text{sem}}^{\mathcal{C}},\mathbf{\delta}_{\text{sem}}^{\mathcal{Q}}),
+$$
+
+(9)
+
+
+where Lₑₙₜ directly targets the high uncertainty of U by minimizing the entropy of the perturbed predictive distribution:
+
+
+$$
+\mathcal{L}_{\text{ent}}=\frac{1}{|\mathcal{U}|}\sum_{y_{t}\in\mathcal{U}}H(P(\cdot|y^{\lt t},\mathbf{\delta}_{\text{sem}}^{\mathcal{C}},\mathbf{\delta}_{\text{sem}}^{\mathcal{Q}})).
+$$
+
+(10)
+
+
+To ensure that the adaptation does not degrade the model’s foundational knowledge, the representation consistency factor Lᵣcf enforces distributional consistency for the tokens identified as certain (X∖U). Rather than a simple embedding constraint, Lᵣcf minimizes the divergence between the original and the adapted logit distributions, thereby preserving the semantics of the non-uncertain context:
+
+
+$$
+\mathcal{L}_{\text{rcf}}=\sum_{y_{t}\in\mathbf{X}\setminus\mathcal{U}}\text{D}_{\text{KL}}\left(P(y_{t}|\mathbf{H}_{y_{t}})\parallel P(y_{t}|\mathbf{H}_{y_{t}}+\mathbf{\delta}_{\text{sem}}^{\mathcal{C}}+\mathbf{\delta}_{\text{sem}}^{\mathcal{Q}})\right),
+$$
+
+(11)
+
+
+where P(y|·) denotes the probability distribution generated by the frozen classification head W_logits. By penalizing shifts in the predicted probabilities for certain tokens, this objective ensures that the latent perturbation remains a targeted intervention. After optimization, the refined embedding Hₛₑₘ∗ constitutes the semantically certain representation C. This formulation ensures that the output-level adapter selectively rectifies ambiguity without compromising the reasoning fidelity of the established clinical evidence.
+
+### III-C Structure Calibration Stream
+
+This stream runs in parallel to address the deficiency in the structural integration of scattered evidence. Rather than merely refining features, it enforces explicit structural alignment between the context C and the query Q by optimizing the structure calibration vector δₛₜᵣ, thereby re-anchoring the model’s attention towards a logically coherent inferential path.
+
+Context Reformulation via Meta-Training.
+We achieve structural alignment by utilizing C as a support set S consisting of K distinct samples, denoted as S={(xᵢ,yᵢ)}ᵢ₌₁^K. To overcome the train-test mismatch prevalent in ICL, where the target query Q is structurally isolated, we incorporate Q directly into the structural learning process. We construct a contextual alignment instance Aₚₛₑ by Eq. [5](#S3.E5 "In III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") and augment the set: S′=S∪{(Q,Aₚₛₑ)}.
+Using a leave-one-out strategy [[3](#bib.bib38 "A closer look at the training strategy for modern meta-learning"), [31](#bib.bib47 "MetaICL: learning to learn in context")] over S′, each pair (xᵢ,yᵢ)∈S′ serves as a prediction target, while the remaining elements form the context. Through dynamic context permutation, the meta-training phase forces the LLM to capture invariant structural dependencies, facilitating robust knowledge transfer. The meta-training prompt is constructed as:
+
+
+$$
+\mathcal{P}^{(i,l)}_{\text{meta}}=[\mathcal{I}_{\text{str}};\text{Context}^{(l)}_{i};\mathrm{x}_{i}],
+$$
+
+(12)
+
+
+where Context⁽ˡ⁾ᵢ denotes the l-th structural permutation of the retrieved context for inquiry xᵢ. Specifically, each version represents a distinct logical rearrangement of the scattered medical evidence, forcing the model to transcend fixed input orders. The complete meta-training dataset is Dₘₑₜₐⁱ={(P⁽ⁱ,ˡ⁾ₘₑₜₐ,yᵢ)|(xᵢ,yᵢ)∈ S′,l=1,…,M}. To further boost the robustness of the learned structural path and enable the model to handle diverse reasoning directions (e.g., predicting cause from effect, or vice versa), we introduce the instance inversion augmentation.
+For every original instance (xᵢ,yᵢ)∈S′, we construct an inverted instance (yᵢ,xᵢ) where the original label yᵢ becomes the new input (query), and the original input xᵢ becomes the new target (answer). Formally,
+
+
+$$
+\mathcal{S}_{\text{inv}}=\lbrace (\mathrm{y}_{i},\mathrm{x}_{i})|(\mathrm{x}_{i},\mathrm{y}_{i})\in\mathcal{S}^{\prime}\rbrace .
+$$
+
+(13)
+
+
+By training on the augmented dataset S′ ∪Sᵢₙᵥ, the model is compelled to learn bidirectional structural mappings. This ensures that the structure-aware query embedding Hₛₜᵣ∗ encodes dependencies that are robust to changes in the semantic role of the tokens. This is vital in clinical reasoning, where the structure of “Symptoms → Diagnosis” must be related to “Diagnosis → Symptoms/Tests”. The overall meta-training dataset is expanded to Dₘₑₜₐ^[i,∗]=Dₘₑₜₐⁱ ∪Dₘₑₜₐⁱ,ⁱⁿᵛ.
+
+Calibration Optimization.
+The optimization of δₛₜᵣ minimizes the meta-training loss Lₛₜᵣ over the augmented dataset Dₘₑₜₐ^[i,∗], compelling the query embedding to adaptively guide the structural path:
+
+
+$$
+\mathcal{L}_{\text{str}}=-\sum_{(\mathcal{P},\mathrm{y})\in\mathcal{D}_{\text{meta}}^{i,\ast }}\sum_{t=1}^{|\mathcal{D}_{\text{meta}}^{i,\ast }|}\log P(y_{t}|\mathcal{P},y^{\lt t},\mathbf{\delta}_{\text{str}}),
+$$
+
+(14)
+
+
+By directing the structural loss onto the input calibration vector δₛₜᵣ, we effectively encode the required structural alignment into the query’s latent space. This achieves the desired structural adaptation while preserving the frozen state of the base model’s parameters. The final structure-aware query representation is then formulated as:
+Hₛₜᵣ∗=H+δₛₜᵣ,
+where δₛₜᵣ represents the optimized structural guidance that anchors the query to the retrieved clinical evidence. Our approach naturally conforms to meta-learning [[13](#bib.bib39 "Meta-learning approaches for few-shot learning: A survey of recent advances")] principles: perturbed contexts serve as multiple learning pairs for the agent, with final optimization conducted via meta-query results.
+
+### III-D Test-time Training &amp; Inference
+
+This subsection delineates the complete test-time training and inference procedure. Each sample undergoes a sequential pipeline: first undergoing test-time training, followed by inference. Additionally, a comparative analysis of offline optimization variants is presented in Section [V-C](#S5.SS3 "V-C Online vs. Offline Test-time Optimization ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+Training Objective.
+The final objective function L_dsc during the test-time training phase is a composite loss combining the two distinct calibration losses:
+
+
+$$
+\mathcal{L}_{\text{dsc}}=\mathcal{L}_{\text{sem}}(\mathbf{\delta}_{\text{sem}}^{\mathcal{C}},\mathbf{\delta}_{\text{sem}}^{\mathcal{Q}})+\gamma\mathcal{L}_{\text{str}}(\mathbf{\delta}_{\text{str}}),
+$$
+
+(15)
+
+
+where γ is the trade-off weight. This composite objective realizes the core principle of dual-stream internalization. By simultaneously optimizing δₛₑₘ∗ and δₛₜᵣ across their respective loss landscapes, the framework ensures both the clarity (semantic) and organization (structural) of the contextual evidence are maximized before the final inference. The main LLM weights θ remain frozen.
+
+Inference.
+During inference, the test-time training of δₛₑₘ∗ and δₛₜᵣ is performed for a limited number of optimization steps T_inf (e.g., Tᵢnf≪5) [[17](#bib.bib67 "Test-time learning for large language models"), [18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")]. This rapid adaptation tailors the input representation to the specific test instance. The final, adaptively calibrated input H∗ is constructed using the optimized δₛₑₘ∗ and δₛₜᵣ. The frozen LLM M then generates the final prediction:
+
+
+$$
+\mathcal{A}_{\text{pred}}=\text{argmax}_{\mathcal{A}}P(\mathcal{A}|\mathbf{H}^{\ast }).
+$$
+
+(16)
+
+
+This procedure ensures that the LLM performs the final reasoning step using a context that is both semantically certain and structurally optimized, leading to robust and accurate clinical reasoning.
+The execution logic of our DSC framework is detailed in Algorithm [1](#alg1 "Algorithm 1 ‣ III-D Test-time Training &amp; Inference ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+
+
+**Algorithm 1 DSC for In-context Clinical Reasoning**
+
+0. Clinical Query Q, Context C, Frozen LLM M(θ), Max Adaptation Steps T_inf;
+0. Predicted Answer Aₚred;
+1. Query reformulation Q′ (Eq. [6](#S3.E6));
+2. Retrieve context C via Top-K retrieval (Eq. [7](#S3.E7));
+3. Initialize calibration vectors δₛₑₘ^C,δₛₑₘ^Q,δₛₜᵣ;
+4. Initialize iteration t=0;
+5. **while** t≤Tᵢnf **do**
+5. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; *# Semantic Calibration Stream*
+6. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Identify high-uncertainty context tokens U using dual-window detectors (Eq. [8](#S3.E8));
+7. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Compute semantic loss Lₛₑₘ(δₛₑₘ^C,δₛₑₘ^Q) (Eq. [9](#S3.E9));
+7. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; *# Structure Calibration Stream*
+8. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Construct meta-training dataset Dₘₑₜₐⁱ using leave-one-out and permutations (Eq. [13](#S3.E13));
+9. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Compute structural loss Lₛₜᵣ(δₛₜᵣ) (Eq. [14](#S3.E14));
+9. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; *# Unified Test-Time Training*
+10. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Compute total loss L_dsc (Eq. [15](#S3.E15));
+11. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; Update δₛₑₘ^C,δₛₑₘ^Q,δₛₜᵣ via ∇L_dsc;
+12. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; t=t+1;
+13. **end** **while**
+13. *# Test-time Inference*
+14. Construct final calibrated input H∗=H+δₛₑₘ^C+δₛₑₘ^Q+δₛₜᵣ;
+15. Generate prediction Aₚred=argmax_AP(A|H∗) using frozen M(θ);
+16. **return** Aₚred
+
+
+## IV Experiments
+
+We conduct extensive experiments across three primary generative healthcare prediction tasks.
+
+Datasets &amp; Baselines.
+Our comprehensive evaluation spans three primary generative clinical reasoning tasks: Examination QA, Lay Summarization, and Clinical Diagnosis. Specifically, our evaluation covers seven datasets for Examination QA (including MedQA [[19](#bib.bib27 "What disease does this patient have? A large-scale open domain question answering dataset from medical exams")], PubMedQA [[20](#bib.bib16 "PubMedQA: A dataset for biomedical research question answering")], MedMCQA [[33](#bib.bib10 "MedMCQA: A large-scale multi-subject multi-choice dataset for medical domain question answering")], MedBullets [[2](#bib.bib17 "Benchmarking large language models on answering and explaining challenging medical questions")], MMLU [[16](#bib.bib19 "Measuring massive multitask language understanding")], MMLU-Pro [[46](#bib.bib15 "MMLU-pro: A more robust and challenging multi-task language understanding benchmark")], and MedExQA [[23](#bib.bib8 "MedExQA: medical question answering benchmark with multiple explanations")].), three datasets for Lay Summarization (eLife [[14](#bib.bib21 "Making science simple: corpora for the lay summarisation of scientific literature")], Cochrane [[7](#bib.bib20 "Paragraph-level simplification of medical texts")], and PLOS [[14](#bib.bib21 "Making science simple: corpora for the lay summarisation of scientific literature")]), and three for Clinical Diagnosis (DiagnosisArena [[65](#bib.bib22 "DiagnosisArena: benchmarking diagnostic reasoning for large language models")], ReDisQA [[43](#bib.bib25 "Assessing and enhancing large language models in rare disease question-answering")], and MediQ [[25](#bib.bib28 "MediQ: question-asking llms and a benchmark for reliable interactive clinical reasoning")]). Please note that our experimental configurations vary by task: for Examination QA, we strictly adhere to the hard filtering settings established in [[39](#bib.bib71 "MedAgentsBench: benchmarking thinking models and agent frameworks for complex medical reasoning"), [49](#bib.bib66 "TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification")]; for Lay Summarization, we follow the same processing paradigm defined by [[67](#bib.bib70 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks")]; and for Clinical Diagnosis, models and datasets are directly sourced from the Hugging Face Hub ¹ without additional task-specific modifications.
+
+https://huggingface.co/
+
+We categorize our comparative baselines into four distinct optimization paradigms: (i) Pure / Medical LLMs, including Qwen3-7B [[42](#bib.bib51 "Qwen3 technical report")], DeepSeek-R1-7B [[6](#bib.bib7 "DeepSeek-r1: incentivizing reasoning capability in llms via reinforcement learning")], and Lingshu-7B [[41](#bib.bib41 "Lingshu: A generalist foundation model for unified multimodal medical understanding and reasoning")]; (ii) Training-dependent paradigms, such as SFT [[34](#bib.bib57 "Unveiling the secret recipe: A guide for supervised fine-tuning small llms")] and GRPO [[35](#bib.bib37 "DeepSeekMath: pushing the limits of mathematical reasoning in open language models")], requiring extensive pre-fitting on dedicated training sets; (iii) Test-time tuning-free paradigms, including ICL [[9](#bib.bib40 "A survey on in-context learning")], CoT [[48](#bib.bib6 "Chain-of-thought prompting elicits reasoning in large language models")], i-MedRAG [[51](#bib.bib81 "Improving retrieval-augmented generation in medicine with iterative follow-up questions")], and Ensemble (Major Voting) [[4](#bib.bib43 "Are more LLM calls all you need? towards the scaling properties of compound AI systems")], which operate in long-context / few-shot modes without parameter updates; and (iv) Test-time learning paradigms, such as TLM [[17](#bib.bib67 "Test-time learning for large language models")], TTT [[1](#bib.bib65 "The surprising effectiveness of test-time training for few-shot learning")], and SLOT [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")], which utilize instance-specific adaptation similar to our DSC framework. Furthermore, we incorporate task-specific SOTA methods: MDAgents [[22](#bib.bib46 "MDAgents: an adaptive collaboration of llms for medical decision-making")], ColaCare [[66](#bib.bib4 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks"), [47](#bib.bib5 "ColaCare: enhancing electronic health record modeling through large language model-driven multi-agent collaboration")], and TAGS [[49](#bib.bib66 "TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification")] for Examination QA; AgentSimp [[12](#bib.bib1 "Collaborative document simplification using multi-agent systems")] for Lay Summarization; and ColaCare [[66](#bib.bib4 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks"), [47](#bib.bib5 "ColaCare: enhancing electronic health record modeling through large language model-driven multi-agent collaboration")] and DiagRL [[64](#bib.bib53 "End-to-end agentic RAG system training for traceable diagnostic reasoning")] for Clinical Diagnosis. To ensure a fair comparison, all methods in paradigms (ii)–(iv) utilize the same LLM backbone as our framework, unless explicitly stated otherwise.
+
+
+TABLE II: Performance comparison: Examination QA (HARD VERSION [[49](#bib.bib66)]). The pipeline integrates Qwen2.5-7B [[54](#bib.bib50)] (LLM backbone), with further variations explored in Section [V-B](#S5.SS2).
+
+| Methods | MedQA | PubMedQA | MedMCQA | MedBullets | MMLU | MMLU-Pro | MedExQA |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-7B [[54](#bib.bib50)] | 0.160 | 0.160 | 0.240 | 0.045 | 0.127 | 0.260 | 0.090 |
+| Deepseek-R1-7B [[6](#bib.bib7)] | 0.180 | 0.230 | 0.260 | 0.134 | 0.260 | 0.100 | 0.210 |
+| Lingshu-7B [[41](#bib.bib41)] | 0.190 | 0.170 | 0.260 | 0.157 | 0.273 | 0.210 | 0.210 |
+| SFT [[34](#bib.bib57)] | 0.210 | 0.180 | 0.080 | 0.184 | 0.260 | 0.180 | 0.160 |
+| GRPO [[35](#bib.bib37)] | 0.230 | 0.240 | 0.230 | 0.134 | 0.150 | 0.180 | 0.180 |
+| ICL [[9](#bib.bib40)] | 0.230 | 0.190 | 0.200 | 0.168 | 0.219 | 0.250 | 0.150 |
+| CoT [[48](#bib.bib6)] | 0.190 | 0.210 | 0.190 | 0.168 | 0.287 | 0.240 | 0.160 |
+| Ensemble [[4](#bib.bib43)] | 0.220 | 0.200 | 0.270 | 0.112 | 0.136 | 0.290 | 0.130 |
+| i-MedRAG [[51](#bib.bib81)] | 0.220 | 0.240 | 0.300 | 0.089 | 0.151 | 0.260 | 0.160 |
+| TLM [[17](#bib.bib67)] | 0.170 | 0.210 | 0.260 | 0.078 | 0.192 | 0.300 | 0.150 |
+| SLOT [[18](#bib.bib55)] | 0.160 | 0.210 | 0.210 | 0.089 | 0.136 | 0.280 | 0.110 |
+| TTT [[1](#bib.bib65)] | 0.220 | 0.200 | 0.250 | 0.079 | 0.260 | 0.220 | 0.150 |
+| MDAgents [[22](#bib.bib46)] | 0.160 | 0.120 | 0.270 | 0.089 | 0.137 | 0.050 | 0.080 |
+| ColaCare [[66](#bib.bib4)] [[47](#bib.bib5)] | 0.150 | 0.130 | 0.260 | 0.056 | 0.109 | 0.220 | 0.130 |
+| TAGS [[49](#bib.bib66)] | 0.280 | 0.250 | 0.240 | 0.146 | **0.356** | 0.250 | 0.160 |
+| DSC | **0.290** | **0.300** | **0.360** | **0.202** | 0.301 | **0.320** | **0.240** |
+
+
+TABLE III: Performance comparison: Lay Summarization. In this task, we follow [[67](#bib.bib70)].
+
+| Methods | Cochrane | Cochrane | Cochrane | eLife | eLife | eLife | PLOS | PLOS | PLOS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Metrics | ROUGE-1 | ROUGE-L | SARI | ROUGE-1 | ROUGE-L | SARI | ROUGE-1 | ROUGE-L | SARI |
+| Qwen2.5-7B [[54](#bib.bib50)] | 0.397 | 0.372 | 0.384 | 0.350 | 0.322 | 0.433 | 0.370 | 0.348 | 0.394 |
+| Deepseek-R1-7B [[6](#bib.bib7)] | 0.400 | 0.369 | 0.383 | 0.368 | 0.349 | 0.437 | 0.410 | 0.372 | 0.367 |
+| Lingshu-7B [[41](#bib.bib41)] | 0.385 | 0.357 | 0.383 | 0.312 | 0.291 | 0.428 | 0.357 | 0.329 | 0.384 |
+| SFT [[34](#bib.bib57)] | 0.435 | 0.400 | 0.382 | 0.423 | 0.409 | 0.405 | 0.415 | 0.371 | 0.396 |
+| GRPO [[35](#bib.bib37)] | 0.410 | 0.380 | 0.389 | 0.405 | 0.382 | 0.443 | 0.409 | 0.387 | 0.397 |
+| ICL [[9](#bib.bib40)] | 0.431 | 0.403 | 0.396 | 0.431 | 0.406 | 0.449 | 0.398 | 0.372 | 0.401 |
+| CoT [[48](#bib.bib6)] | 0.418 | 0.352 | 0.396 | 0.420 | 0.397 | 0.446 | 0.390 | 0.366 | 0.403 |
+| Ensemble [[4](#bib.bib43)] | 0.367 | 0.304 | 0.350 | 0.290 | 0.257 | 0.397 | 0.280 | 0.267 | 0.358 |
+| i-MedRAG [[51](#bib.bib81)] | 0.327 | 0.276 | 0.366 | 0.413 | 0.390 | 0.427 | 0.325 | 0.298 | 0.374 |
+| TLM [[17](#bib.bib67)] | 0.354 | 0.331 | 0.386 | 0.372 | 0.366 | 0.430 | 0.355 | 0.334 | 0.393 |
+| SLOT [[18](#bib.bib55)] | 0.353 | 0.330 | 0.386 | 0.352 | 0.334 | 0.435 | 0.373 | 0.350 | 0.463 |
+| TTT [[1](#bib.bib65)] | 0.408 | 0.382 | 0.397 | 0.403 | 0.379 | 0.446 | 0.391 | 0.366 | 0.402 |
+| AgentSimp [[12](#bib.bib1)] | 0.382 | 0.352 | 0.395 | 0.421 | 0.358 | 0.427 | 0.391 | 0.353 | 0.365 |
+| DSC | **0.453** | **0.423** | **0.402** | **0.448** | **0.430** | **0.453** | **0.442** | **0.416** | **0.444** |
+
+
+TABLE IV: Performance comparison: Clinical Diagnosis.
+
+| Methods | MediQ | MediQ | ReDisQA | ReDisQA | DiagnosisArena | DiagnosisArena |
+| --- | --- | --- | --- | --- | --- | --- |
+| Metrics | ACC | ROUGE-L | ACC | ROUGE-L | ACC | ROUGE-L |
+| Qwen2.5-7B [[54](#bib.bib50)] | 0.593 | 0.518 | 0.595 | 0.561 | 0.293 | 0.389 |
+| Deepseek-R1-7B [[6](#bib.bib7)] | 0.358 | 0.450 | 0.389 | 0.257 | 0.250 | 0.163 |
+| Lingshu-7B [[41](#bib.bib41)] | 0.589 | 0.467 | 0.566 | 0.529 | 0.423 | 0.164 |
+| SFT [[34](#bib.bib57)] | 0.533 | 0.567 | 0.588 | 0.592 | 0.444 | 0.516 |
+| GRPO [[35](#bib.bib37)] | 0.585 | 0.577 | 0.544 | 0.597 | 0.444 | 0.521 |
+| ICL [[9](#bib.bib40)] | 0.527 | 0.619 | 0.573 | 0.581 | 0.380 | 0.479 |
+| CoT [[48](#bib.bib6)] | 0.538 | 0.602 | 0.632 | 0.563 | 0.326 | 0.383 |
+| Ensemble [[4](#bib.bib43)] | 0.608 | 0.603 | 0.647 | 0.314 | 0.369 | 0.381 |
+| i-MedRAG [[51](#bib.bib81)] | 0.603 | 0.570 | 0.661 | 0.450 | 0.271 | 0.279 |
+| TLM [[17](#bib.bib67)] | 0.612 | 0.622 | 0.653 | 0.577 | 0.369 | 0.448 |
+| SLOT [[18](#bib.bib55)] | 0.575 | 0.556 | 0.637 | 0.556 | 0.358 | 0.425 |
+| TTT [[1](#bib.bib65)] | 0.600 | 0.487 | 0.573 | 0.550 | 0.369 | 0.413 |
+| ColaCare [[66](#bib.bib4)][[47](#bib.bib5)] | 0.607 | 0.580 | 0.588 | 0.479 | 0.402 | 0.344 |
+| DiagRL [[64](#bib.bib53)] | 0.545 | 0.619 | 0.566 | 0.587 | 0.347 | 0.422 |
+| DSC | **0.632** | **0.634** | **0.677** | **0.610** | **0.456** | **0.532** |
+
+
+Implementation Details &amp; Metrics.
+We implement the DSC framework and all competitive baselines using PyTorch 2.0 and the Hugging Face Transformers library, conducting experiments on a hardware configuration featuring an Intel Xeon CPU and eight NVIDIA A800 GPUs. We select Qwen2.5-7B-Instruct [[54](#bib.bib50 "Qwen2.5 technical report")] as the frozen backbone LLM M(θ), which remains fixed throughout the test-time adaptation phase. For retrieval (Eq. [7](#S3.E7 "In III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning")), we employ MedCPT [[21](#bib.bib33 "MedCPT: contrastive pre-trained transformers with large-scale pubmed search logs for zero-shot biomedical information retrieval")] for Examination QA and E5 [[45](#bib.bib32 "Multilingual E5 text embeddings: A technical report")] for the other two tasks as our embedding models, utilizing FAISS [[10](#bib.bib30 "The faiss library")] to index the biomedical corpus. The core trainable components, the correction vectors δₛₑₘ∗ and δₛₜᵣ (which match the LLM’s hidden size), are initialized to zero vectors before the optimization of each test instance. Adaptation is performed for a minimal number of steps, Tᵢnf=5. We employ the AdamW optimizer, setting the learning rates to 1e-2. The final loss balancing hyperparameter (Eq. [15](#S3.E15 "In III-D Test-time Training &amp; Inference ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning")) are configured as γ=0.05, weighting the structural enforcement. For the Semantic Calibration Stream, the dynamic threshold parameters are set to τ=3, with a short-window size of Nₛₕₒᵣₜ=25. The Top-K retrieval size is fixed at K=3 unless otherwise specified. Please note that for lay summarization, we only utilize 200 randomly sampled training instances for a warm start, a scale significantly smaller than SFT or GRPO (vs. thousands in these two). All these key parameters are determined based on the hyperparameter analysis detailed in Section [V-H](#S5.SS8 "V-H Hyperparameter Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+For Examination QA, following [[40](#bib.bib44 "MedAgents: large language models as collaborators for zero-shot medical reasoning"), [49](#bib.bib66 "TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification")], we use Accuracy (ACC) to measure discrete reasoning precision.
+For Lay Summarization, adhering to [[67](#bib.bib70 "MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks")], we employ ROUGE-1, ROUGE-L, and SARI to assess linguistic and structural fidelity.
+For Clinical Diagnosis, following [[65](#bib.bib22 "DiagnosisArena: benchmarking diagnostic reasoning for large language models"), [40](#bib.bib44 "MedAgents: large language models as collaborators for zero-shot medical reasoning"), [49](#bib.bib66 "TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification")], we utilize ACC alongside ROUGE-L to capture semantic alignment with expert ground truths.
+
+Overall Results. As demonstrated in Tables [II](#S4.T2 "TABLE II ‣ IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), [III](#S4.T3 "TABLE III ‣ IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), and [IV](#S4.T4 "TABLE IV ‣ IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), DSC consistently outperforms baseline models across diverse tasks and metrics, particularly showing significant gains in complex, multi-hop reasoning tasks where contextual fidelity is paramount. While inferior to the best baseline on MMLU, our model remains competitive. We attribute this to only 5 training samples being used as retrieval sources, which may cause inherent homogeneity.
+
+Deepseek-R1-7B exhibits limited performance in Examination QA and Clinical Diagnosis, stemming from the knowledge gap and the inherent entropy preference of general models to exhibit high predictive uncertainty as discussed in Fig. [1(b)](#S1.F1.sf2 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). Performance sees a moderate increase with ICL and GRPO, as the introduction of external context /adaptation mitigates the knowledge gap. However, both ICL and i-MedRAG are limited by their passive knowledge exposure: the LLM is forced to process raw context without an internal mechanism to filter noise or align the evidence structure. This leads to susceptibility to the “loss-in-the-middle” problem, where crucial evidence is overlooked due to the model focusing its limited attention budget on noisy tokens. TLM and SLOT, while offering dynamic adaptation, often suffer from noise amplification, as their full-token optimization can inadvertently reinforce misalignments. In contrast to passive methods, our DSC yields the most robust performance gains by orchestrating active, dual-stream knowledge internalization. The Semantic Calibration Stream reduces noise amplification, a common failure mode in context-driven generation, by isolating high-uncertainty tokens. Concurrently, the Structure Calibration Stream enforces a rigorous inferential bridge between in-context evidence and final predictions, effectively resolving structural ambiguity and facilitating knowledge transfer.
+
+Across the hard Examination QA tasks, we observe that the MedMCQA dataset yields the highest overall performance. This peak is likely attributable to its streamlined contextual density and high alignment with the clinical textbook knowledge encoded within the pre-trained weights or guidelines of models like Lingshu and i-MedRAG.
+In Lay Summarization, Cochrane demonstrates superior results compared to other datasets due to its structured multi-layered hierarchy. This standardized clinical reporting structure serves as a natural architectural bridge to the latent reasoning logic of high-capacity models like DeepSeek-R1, thereby maximizing generative coherence.
+In Clinical Diagnosis, algorithms such as CoT and TLM universally perform better on ReDisQA compared to DiagnosisArena. This disparity is driven by ReDisQA’s constrained context space and its integration of critical medication metadata, which effectively simplifies the model’s decision-making manifold. Simultaneously, the comprehensive patient profiles provided by the latter impose a significant computational and reasoning burden on the models. While these profiles offer high-fidelity clinical signals, their inherent complexity and high informational density necessitate advanced cross-referencing capabilities, which often exceed current model limits and lead to a noticeable degradation.
+
+In terms of task complexity, Lay Summarization, which necessitates free-text and long-form synthesis, proves the most formidable challenge. Baseline models exhibit degradation in chronological coherence, frequently succumbing to catastrophic error propagation. In such high-entropy scenarios, standard RAG and Ensemble fail to navigate dense contextual dependencies. Clinical Diagnosis is an intermediate-complexity tier, particularly for TTL-based algorithms, as it requires precise probabilistic balancing across evolving dialogue states. In this setting, our Semantic Calibration Stream serves as a critical stabilization mechanism, ensuring the model remains resilient against noisy differential diagnoses or conflicting symptomatic reports. By ensuring both semantic certainty and structural synthetics, this dual-stream filtration empowers the frozen LLM to execute high-confidence inference, thereby catalyzing the substantial performance gains across all context-dependent clinical tasks.
+
+## V Model Analysis and Robust Testings
+
+We conduct numerous robustness experiments to provide a more in-depth analysis. Without loss of generality, we use MedQA, eLife, and DianosisArena for examination.
+
+### V-A Ablation Studies
+
+We conduct extensive ablation analyses on the designed submodules while keeping other components consistent to validate the effectiveness of each element within the DSC framework. As shown in Table [V](#S5.T5 "TABLE V ‣ V-A Ablation Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), a performance decline is observed with any ablated variant, demonstrating the indispensability of each submodule.
+The DSC-NC variant isolates the impact of the retrieved context by removing C entirely. This setup degenerates the DSC framework into a localized test-time calibration restricted to the query embedding, nullifying the Structure Calibration Stream due to the absence of external evidence anchors. The resulting large performance gap highlights that DSC’s efficacy is rooted not merely in query refinement, but in the synergistic purification and structural alignment of external knowledge.
+DSC-NSW relies solely on the long-context entropy average, making it overly conservative and slow to react to long/short uncertainty spikes; this results in a 6% performance degradation on eLife. Conversely, DSC-NLW relies only on the short-window local entropy, leading to unstable and overly aggressive intervention, as it frequently misidentifies natural complexity as uncertainty, causing a 3.4% drop on MedQA. These results validate our core insight that the dual-window, dynamic threshold approach is necessary for precise and stable noise detection.
+DSC-NR removes the Lᵣcf loss from the Semantic Stream. Lᵣcf encourages stable learning by anchoring the current correction vector to its prior state. Ablating it leads to an unstable optimization trajectory for δₛₑₘ∗ and a performance decrease, demonstrating the necessity of this regularization term to prevent over-calibration during the sparse, high-magnitude intervention.
+DSC-NS and DSC-NST directly ablate the two main streams of our framework. The DSC-NS variant removes the Semantic Calibration Stream, stripping the framework of its ability to resolve latent ambiguity in the query and context. This shift from active refinement to passive knowledge exposure precipitates a significant performance drop. Similarly, DSC-NST removes the Structure Calibration Stream, preventing the model from aligning the query to the required inferential structure, which significantly undermines its in-context robustness and leads to a 4.6% performance degradation on eLife.
+
+In summary, these extensive ablation experiments robustly confirm that our core hypothesis that dual-stream input adaptation is critical for achieving state-of-the-art performance in complex contextual reasoning tasks.
+
+
+TABLE V: Ablation Study. -NC ablates the retrieved context C; -NSW/-NLW ablate the short/long entropy windows detection using fixed threshold, respectively; -NR ablates the Lᵣcf regularization term; -NS ablates the entire Semantic Calibration Stream; and -NST ablates the Structure Calibration Stream.
+
+| Algorithms | Metric | -NC | -NSW | -NLW | -NR | -NS | -NST | **DSC** |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MedQA | ACC | 0.190 | 0.210 | 0.280 | 0.260 | 0.240 | 0.210 | **0.290** |
+| eLife | ROUGE-1 | 0.419 | 0.420 | 0.439 | 0.432 | 0.427 | 0.427 | **0.448** |
+|  | ROUGE-L | 0.392 | 0.408 | 0.412 | 0.403 | 0.401 | 0.393 | **0.430** |
+|  | SARI | 0.424 | 0.451 | 0.449 | 0.451 | 0.450 | 0.433 | **0.453** |
+| DiagnosisArena | ACC | 0.391 | 0.424 | 0.391 | 0.444 | 0.424 | 0.413 | **0.456** |
+|  | ROUGE-L | 0.465 | 0.479 | 0.518 | 0.523 | 0.508 | 0.491 | **0.532** |
+
+
+### V-B Plug-in Examination
+
+Context Retrievers.
+The choice of retrieval model directly influences the initial quality of the context C (Eq. [7](#S3.E7 "In III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning")), thereby affecting the workload of the two calibration streams. We evaluate three different state-of-the-art embedding models: E5 [[45](#bib.bib32 "Multilingual E5 text embeddings: A technical report")]; BMRetriever [[52](#bib.bib36 "BMRetriever: tuning large language models as better biomedical text retrievers")], a domain-specific model fine-tuned on clinical queries; and MedCPT [[21](#bib.bib33 "MedCPT: contrastive pre-trained transformers with large-scale pubmed search logs for zero-shot biomedical information retrieval"), [51](#bib.bib81 "Improving retrieval-augmented generation in medicine with iterative follow-up questions")], a strong medical-purpose embedding. As depicted in Fig. [4](#S5.F4 "Figure 4 ‣ V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), all retrievers enable DSC to achieve strong performance, indicating the framework’s robustness against varying context quality. Specifically, MedCPT does not always yield the largest performance gain, providing only marginal improvement over the BMRetriever embedding. This observation demonstrates a key advantage of the DSC framework: its Semantic Calibration Stream effectively mitigates the impact of suboptimal or noisy contexts, preventing the LLM’s final prediction from being unduly influenced by irrelevant evidence, even when extracted by a general-purpose retriever.
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x6.png) (a) MedQA (ACC)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x7.png) (b) eLife (R-L)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x8.png) (c) DiagnosisArena(ACC)
+
+Figure 4: Comparison under diverse retrievers. We employ the popular BMRETRIEVER [[52](#bib.bib36 "BMRetriever: tuning large language models as better biomedical text retrievers")], E5 [[45](#bib.bib32 "Multilingual E5 text embeddings: A technical report")], and MedCPT [[21](#bib.bib33 "MedCPT: contrastive pre-trained transformers with large-scale pubmed search logs for zero-shot biomedical information retrieval")]. We compare retrieval-dependent baselines, including ICL, i-MedRAG, and TTT.
+
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x9.png) (a) MedQA (ACC)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x10.png) (b) eLife (R-L)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x11.png) (c) DiagnosisArena(ACC)
+
+Figure 5: Comparison under diverse LLMs. We employ Qwen2.5-1.5B [[54](#bib.bib50 "Qwen2.5 technical report")], Lingshu-7B [[41](#bib.bib41 "Lingshu: A generalist foundation model for unified multimodal medical understanding and reasoning")], and Qwen3-14B [[42](#bib.bib51 "Qwen3 technical report")]. We select ICL, SFT, i-MedRAG, and TTT as representative baselines. We additionally incorporate TAGS for MedQA and AgentSimp for eLife due to their competitive performance.
+
+LLM Backbones.
+We test the portability and efficiency of DSC by varying the base LLM backbone, including smaller LLM (Qwen2.5-1.5B [[54](#bib.bib50 "Qwen2.5 technical report")]), Medical LLM (Lingshu-7B [[41](#bib.bib41 "Lingshu: A generalist foundation model for unified multimodal medical understanding and reasoning")]), and large reasoning LLMs (Qwen3-14B [[42](#bib.bib51 "Qwen3 technical report")]). The backbone determines the fundamental reasoning capacity and the quality of initial embeddings (H). As shown in Fig. [5](#S5.F5 "Figure 5 ‣ V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), increasing the model size generally correlates with performance improvements, with Qwen3-14B achieving the highest score. However, the improvement gap between the 7B model and the 14B model is notably small, and the Qwen2.5-1.5B model, when augmented with DSC, significantly outperforms its few-shot ICL and competes effectively with much larger baselines. This demonstrates that for complex RAG tasks, adaptive input calibration is a highly efficient alternative to scaling up the base model parameters, proving DSC’s value for resource-constrained clinical environments. We also observe that utilizing Lingshu-7B variants yields only marginal improvements over the core DSC architecture in Section [IV](#S4 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). This minimal variance suggests that DSC’s efficacy is largely decoupled from domain-specific pre-training. Instead, the framework functions as a robust test-time enhancer, prioritizing the dynamic internalization of query-context relationships over a reliance on static internal weights.
+
+Uncertainty Estimations.
+The dynamic entropy detection relies on accurate quantification of uncertainty. We test different metrics [[36](#bib.bib34 "A survey on uncertainty quantification of large language models: taxonomy, open research challenges, and future directions")] for high-uncertainty token identification U: standard Perplexity, Entropy (our choice in Eq. [10](#S3.E10 "In III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning")), and Energy. The metric choice dictates which tokens are targeted by the stream optimization. As depicted in Fig. [6](#S5.F6 "Figure 6 ‣ V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), Entropy yields the competitive potential performance. Among practical, inference-time metrics, using Entropy significantly outperforms Perplexity. This is because Perplexity provides a general measure of sequence fluency, which is often too broad and fails to localize prediction ambiguity effectively. In contrast, Entropy measures the dispersion of the next-token probability distribution, directly corresponding to the model’s predictive certainty at token t. This localization is essential for the stream to selectively apply δₛₑₘ∗ and maximize the impact of the Lₑₙₜ without corrupting stable context areas.
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x12.png) (a) MedQA (ACC)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x13.png) (b) eLife (R-L)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x14.png) (c) DiagnosisArena(ACC)
+
+Figure 6: Comparison under diverse uncertainty estimation. Following [[38](#bib.bib31 "Uncertainty-calibrated test-time model adaptation without forgetting")], we employ Entropy, Perplexity, and Energy. TTL-based baselines are included.
+
+### V-C Online vs. Offline Test-time Optimization
+
+We analyze the performance characteristics of DSC under two distinct test-time optimization paradigms, defined by the sequence of adaptation and evaluation [[17](#bib.bib67 "Test-time learning for large language models"), [38](#bib.bib31 "Uncertainty-calibrated test-time model adaptation without forgetting")]. In the online optimization scenario, adaptation is interleaved: for a given test sample Xᵢ, the correction vectors (δₛₑₘ∗,δₛₜᵣ) are optimized for T_inf steps using L_dsc (Eq. [15](#S3.E15 "In III-D Test-time Training &amp; Inference ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning")), and predictions are immediately made on Xᵢ, discarding the adaptation before processing Xᵢ₊₁. Conversely, in the offline optimization approach, the model iterates through all test batches (X₁,…,X_N) for adaptation, and predictions are only made on the entire test set after all batches have been processed. As shown in Fig. [7](#S5.F7 "Figure 7 ‣ V-C Online vs. Offline Test-time Optimization ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), the online optimization setting achieves performance that is highly competitive with the offline setting. This performance gap highlights the strong instance-specificity of the DSC framework. Because the mechanism is designed to adapt to the unique semantic noise and structural requirements of each input instance, the benefits derived from optimizing the full batch sequence (offline) do not significantly transfer or generalize across test instances. This also proves that the DSC performs effective, rapid, and isolated adaptation, making it ideal for real-world online inference where low latency and batch independence are critical requirements.
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x15.png) (a) MedQA (ACC)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x16.png) (b) eLife (R-L)
+
+![(a) MedQA (ACC)](assets/11_2604.06262/x17.png) (c) DiagnosisArena(ACC)
+
+Figure 7: Online vs. Offline test-time optimization. Online methods tailor the model to each test query individually prior to inference, whereas offline methods conduct a one-time optimization on the entire test set before evaluating queries sequentially. TTL-based baselines are included.
+
+### V-D Out-of-Distribution Examination
+
+We conduct two primary OOD scenarios, cross-dataset and cross-task evaluations, to examine the robustness and generalization capabilities of DSC. Our DSC framework possesses an inherent advantage in OOD scenarios because its core mechanism is test-time training, relying on dynamic input adaptation (δ) rather than fixed parameter training in the training stage, leading to notable performance gains over the SFT. In the cross-dataset examination, where retrieval sources are swapped (e.g., MedQA using PubMedQA), performance remained relatively stable across ICL and TTT, as demonstrated in Fig. [8(a)](#S5.F8.sf1 "In Figure 8 ‣ V-D Out-of-Distribution Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). This suggests that for QA tasks within the same medical domain, knowledge exhibits sufficient inter-transferability. However, during the more challenging cross-task examination (e.g., shifting from lay summarization to diagnosis prediction ), all baselines experience a noticeable performance drop, with SFT showing the most significant decline, as depicted in Fig. [8(b)](#S5.F8.sf2 "In Figure 8 ‣ V-D Out-of-Distribution Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). This performance degradation stems from the mismatch in the required task structure. Our internalization paradigm propels DSC to significantly outperform these baselines because the two calibrations actively reflect on the relationship between the novel task mode and the context. By dynamically optimizing δₛₜᵣ via the semantic understanding and meta-training objective, DSC effectively guides the frozen LLM to apply the retrieved information correctly, demonstrating robust generalization across distinct clinical reasoning modes.
+
+![(a) MedQA → \rightarrow PubMedQA](assets/11_2604.06262/x18.png) (a) MedQA→PubMedQA
+
+![(a) MedQA → \rightarrow PubMedQA](assets/11_2604.06262/x19.png) (b) eLife→DiagnosisArena-MCQ
+
+Figure 8: OOD examination. (a) cross-dataset scenario. (b) cross-task scenario. For both scenarios, we use one domain as the pre-training / Index domain and then directly assess performance on the test set of the other domain.
+
+### V-E Extension to Other Scenarios
+
+Beyond validation in the specialized medical domain, we additionally examine the versatility of the DSC framework by extending our evaluation to several popular, general-domain reasoning scenarios, including factual question answering (e.g., ReClor [[57](#bib.bib9 "ReClor: A reading comprehension dataset requiring logical reasoning")]) and logical/quantitative reasoning (e.g., AMC [[18](#bib.bib55 "SLOT: sample-specific language model optimization at test-time")], LogiQA [[27](#bib.bib12 "LogiQA: A challenge dataset for machine reading comprehension with logical reasoning")]). As shown in Table [VI](#S5.T6 "TABLE VI ‣ V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we obtain two key findings. First, our algorithm’s consistent superiority across general domains confirms that the core principle of DSC, namely, enhancing comprehension through input adaptation, possesses significant potential far beyond the clinical landscape. Second, we observe that the performance uplift is significantly more pronounced in logical reasoning tasks, AMC, and LogiQA, compared to fact-based retrieval tasks like ReClor. This performance divergence is rooted in contextual architecture: while the high noise-to-signal ratios inherent in fact-based QA tax the stream, our calibration catalyzes superior reasoning in mathematic QA by orchestrating discrete inferential steps into a coherent deductive trajectory. To sum up, our improvement originates from the deep internalization, which strengthens the frozen model’s grasp of the query’s core intent and enhances the consistency of its internal state, leading to more reliable outputs.
+
+
+TABLE VI: Other Scenarios.
+
+| Methods | MATH Reasoning AMC-ACC↑ | MATH Reasoning LogiQA-ACC↑ | Knowledge QA-ReClor ACC↑ | Knowledge QA-ReClor ROUGE-L↑ | Knowledge QA-ReClor SARI↑ |
+| --- | --- | --- | --- | --- | --- |
+| Qwen25-7B [[54](#bib.bib50)] | 0.450 | 0.443 | 0.234 | 0.269 | 0.482 |
+| Linshu-7B [[34](#bib.bib57)] | 0.040 | 0.388 | 0.205 | 0.259 | 0.479 |
+| ICL [[9](#bib.bib40)] | 0.520 | 0.451 | 0.248 | 0.270 | 0.485 |
+| SFT [[34](#bib.bib57)] | 0.500 | 0.488 | 0.246 | 0.227 | 0.466 |
+| Ensemble [[4](#bib.bib43)] | 0.440 | 0.484 | 0.214 | 0.156 | 0.405 |
+| i-MedRAG [[51](#bib.bib81)] | 0.341 | 0.451 | 0.170 | 0.153 | 0.436 |
+| TLM [[17](#bib.bib67)] | 0.440 | 0.447 | 0.208 | 0.172 | 0.378 |
+| TTT [[1](#bib.bib65)] | 0.500 | 0.464 | 0.234 | 0.267 | 0.477 |
+| **Ours** | **0.530** | **0.525** | **0.260** | **0.276** | **0.503** |
+
+
+### V-F Complexity Analysis
+
+We analyze the computational efficiency and parameter costs associated with the proposed DSC, demonstrating its superior cost-effectiveness compared to established baselines. As depicted in Fig. [9(a)](#S5.F9.sf1 "In Figure 9 ‣ V-F Complexity Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we present a bubble chart illustrating this balance. The figure clearly shows that DSC occupies a uniquely cost-effective position. Unlike SFT/RL methods, DSC entirely eliminates the massive overhead of training on large datasets and updating billions of parameters. Our framework also circumvents the heavy inter-agent communication overhead inherent in multi-agent systems like AgentSimp. Compared to ICL, which operates in few-shot modes, DSC incurs only a minimal, bounded test-time tuning overhead (optimization of δₛₑₘ∗ and δₛₜᵣ for T_inf steps). This strategy results in a performance boost without a commensurate increase in active parameter count or computational complexity.
+Fig. [9(b)](#S5.F9.sf2 "In Figure 9 ‣ V-F Complexity Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") quantifies the computational cost associated with different hyperparameter scales. We observe that larger windows N_short in the Eq. [8](#S3.E8 "In III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") strategy significantly impact time complexity. This is because this calculation requires processing the longer prefix of the context tokens (H₀,…,Hₜ₋₁) at each step t, leading to notable scaling in the length of the context.
+Furthermore, increasing the Top-K size (K) inherently expands the total number of tokens covered by the internalization mechanisms, thus also increasing time complexity.
+Meanwhile, by combining this analysis with Section [V-H](#S5.SS8 "V-H Hyperparameter Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we confirm the feasibility of our hyperparameter choices (e.g., selecting a relatively small K=3 and Nₛₕₒᵣₜ=25). These optimized parameters enable DSC to achieve peak performance while avoiding prohibitive computational burdens, thus underscoring the framework’s practical utility and deployability in latency-sensitive healthcare scenarios.
+
+![(a) Complexity](assets/11_2604.06262/x20.png) (a) Complexity
+
+![(a) Complexity](assets/11_2604.06262/x21.png) (b) Time Reduction
+
+Figure 9: Time complexity. To demonstrate practicality and fairness, for Fig. [9(a)](#S5.F9.sf1 "In Figure 9 ‣ V-F Complexity Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") and [9(b)](#S5.F9.sf2 "In Figure 9 ‣ V-F Complexity Analysis ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we test the inference time for the eLife dataset on a machine equipped with one A800 GPU.
+
+### V-G Case Studies
+
+To validate the efficacy of the DSC framework and its core components, we conduct targeted analyses focusing on the model’s internal behavior during generation.
+
+![(a) Critical Tokens](assets/11_2604.06262/x22.png) (a) Critical Tokens
+
+![(a) Critical Tokens](assets/11_2604.06262/x23.png) (b) Entropy Reduction.
+
+![(a) Critical Tokens](assets/11_2604.06262/x24.png) (c) Internalization.
+
+Figure 10: Case studies. Fig. [10(a)](#S5.F10.sf1 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") identifies critical tokens as those belonging to U (red) and certain tokens as those with X∖U (blue). Fig. [10(b)](#S5.F10.sf2 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") illustrates the transition in predictive entropy during generation with and without entropy control. Fig. [10(c)](#S5.F10.sf3 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") displays the answering accuracy on auxiliary QA pairs (generated by DeepseekV3) derived from the context, comparing performance before and after the tuning process on eLife.
+
+Critical Tokens.
+We analyze the distribution of high-entropy / certain tokens across the generated sequence to understand where the LLM experiences the greatest predictive uncertainty. As observed in Fig. [10(a)](#S5.F10.sf1 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), our analysis reveals distinct entropy patterns: high entropy predominantly occurs in high-frequency functional tokens (e.g., “the,” “and,” “than”) due to their broad contextual applicability. In contrast, low entropy—indicating high model certainty—is concentrated in domain-specific suffixes (e.g., “-oma”) and categorical nouns (e.g., “options”), reflecting the model’s specialized knowledge in biomedical nomenclature. This observation is consistent with prior findings [[6](#bib.bib7 "DeepSeek-r1: incentivizing reasoning capability in llms via reinforcement learning"), [58](#bib.bib59 "Does reinforcement learning really incentivize reasoning capacity in llms beyond the base model?")] that models pause or struggle most at key decision points rather than focusing solely on content words. Eq. [8](#S3.E8 "In III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") is specifically designed to detect these crucial high-uncertainty nodes (U) and trigger the Lₑₙₜ optimization on δₛₑₘ∗. This proactive intervention allows DSC to perform precise and active control over the generation process, injecting semantic certainty exactly where the frozen backbone needs guidance.
+
+Entropy Reduction. We compare the overall token entropy distribution during the entire generation process with / without entropy configuration in Eq. [10](#S3.E10 "In III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). A lower and less volatile entropy curve indicates a more consistent, confident, and robust generation path, minimizing the risk of speculative tokens or hallucinations. As illustrated in Fig. [10(b)](#S5.F10.sf2 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we observe that compared to the without-entropy version, our DSC framework exhibits a significantly lower overall uncertainty and a smoother entropy curve during generation. This pronounced reduction in generation uncertainty is attributed to the synergistic efforts of both calibration streams. On one hand, the Semantic Calibration Stream clarifies the input evidence, preventing initial semantic misalignment from propagating high uncertainty. On the other hand, the Structure Calibration Stream pre-aligns the query to the required reasoning structure, providing the frozen LLM with an optimized roadmap for consistent output. This dual action guarantees a more reliable and coherent output sequence.
+
+Query Internalization. As illustrated in Fig. [1(a)](#S1.F1.sf1 "In Figure 1 ‣ I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") and Fig. [10(c)](#S5.F10.sf3 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we evaluate the inferential robustness of various algorithms across auxiliary question-answer pairs synthetically generated via DeepseekV3 [[6](#bib.bib7 "DeepSeek-r1: incentivizing reasoning capability in llms via reinforcement learning")] from retrieved demonstrations. The ICL and i-MedRAG exhibit a precipitous performance collapse rooted in their failure to assimilate external knowledge, whereas SFT provides only marginal improvements that remain far inferior to DSC. This substantial performance gap underscores that whereas SFT facilitates merely static knowledge utilization, our dual-stream framework achieves active and dynamic knowledge comprehension. By optimizing δ to recalibrate the LLM’s perception of the input manifold, DSC transcends rudimentary retrieval and indiscriminative optimization in TTL-based baselines, e.g., SLOT and TTT, validating the necessity of dynamic knowledge internalization for high-fidelity reasoning in complex domains.
+
+Illustrative Examples. As illustrated in Fig. [11](#S5.F11 "Figure 11 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we provide qualitative case studies to contrast the generative outputs of DSC against competitive baseline TTT on DiagnosisArena. Our model generates a rigorous response through structured clinical clue extraction, integrated phenotypic synthesis, and principle-based diagnosis. In contrast, the TTT response reveals critical limitations in complex reasoning: it exhibits a neglect of semantic prioritization (e.g., oversimplifying evidence and discarding key manifestations) and a deficiency in its inferential architecture (e.g., over-reliance on literal genetic labels and superficial matching). These flaws lead to misdiagnosis, mirroring the decline in clinical reasoning utility for TTT as illustrated in Fig. [10(c)](#S5.F10.sf3 "In Figure 10 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). The efficacy of DSC is rooted in the optimized input H∗: specifically, δₛₑₘ∗ acts as a distilled semantic memory, while δₛₜᵣ serves as a structural anchor that constrains the model to the correct inferential trajectory.
+
+![Figure 11](assets/11_2604.06262/x25.png)
+
+![Figure 11](assets/11_2604.06262/x26.png)
+
+Figure 11: Illustrative examples. The upper panel displays our response, while the lower panel shows the response generated by TTT. For visual clarity, we use placeholders for the questions and few-shot examples.
+
+
+![(a) Top- K K Retrieval](assets/11_2604.06262/x27.png) (a) Top-K Retrieval
+
+![(a) Top- K K Retrieval](assets/11_2604.06262/x28.png) (b) Window Size.
+
+![(a) Top- K K Retrieval](assets/11_2604.06262/x29.png) (c) Entropy Threshold.
+
+Figure 12: Hyper-parameter tests. Here, we take eLife as an example.
+
+### V-H Hyperparameter Analysis
+
+To elucidate the underlying behavior of the DSC, we explore its sensitivity to pivotal hyperparameters. We show the tuning results for eLife.
+
+Top-K Retrieval K. The parameter K in Eq. [7](#S3.E7 "In III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning") dictates the length of the retrieved context C, thereby controlling the total amount of raw evidence exposed to the LLM. A small K may lead to insufficient evidence for complex inference, while an overly large K exacerbates the issues of semantic noise and redundancy, placing an undue burden on the Semantic Calibration Stream. This is further evidenced by Fig. [12(a)](#S5.F12.sf1 "In Figure 12 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), where performance exhibits a consistent upward trend for K∈[1,3] before undergoing a slight degradation when K&gt;4. Therefore, we select the optimal context size K=3.
+
+Window Size N_short. N_short is crucial for the dynamic entropy detection strategy in Eq. [8](#S3.E8 "In III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"). A very small N_short (e.g., 10 or 15) makes the detector highly reactive to immediate fluctuations, potentially triggering intervention prematurely on naturally complex tokens. Conversely, a very large N_short smooths out local spikes, causing the detector to miss subtle, but critical, semantic shifts. As depicted in Fig. [12(b)](#S5.F12.sf2 "In Figure 12 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), we fix the short-window size at Nₛₕₒᵣₜ=25, where the model achieves its peak performance.
+
+Entropy Threshold τ. The hyperparameter τ also defines the sensitivity of the entropy intervention by setting the dynamic entropy thresholds relative to the standard deviation (σ). Based on the analysis in Fig. [12(c)](#S5.F12.sf3 "In Figure 12 ‣ V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"), the optimal balance is achieved at τ=3, indicating that a local spike must be significantly anomalous (3σ) to trigger optimization. In contrast, a lax threshold (e.g., 1.0σ) not only substantially prolongs the optimization process but also introduces noise that disrupts the model’s coherent reasoning trajectory. Consequently, we set τ=3 as the default.
+
+## VI Conclusion
+
+In this paper, we introduce DSC, a novel test-time training framework that liberates LLMs from the constraint of passive contextual exposure. By transcending the limitations of both training-based and test-time tuning-free methods, DSC implements active, independent adaptation at the inference stage. We also specifically address the objective-task mismatch of current test-time tuning through a dual-stream architecture: the Semantic Calibration Stream utilizes a dynamic entropy detection strategy to eliminate the high-uncertainty void caused by indiscriminate optimization, while the Structure Calibration Stream replaces flat token sequences with a navigable map for logical deduction via meta-learning.
+Critically, DSC achieves this precision by optimizing lightweight correction vectors, preserving the model’s linguistic integrity while maintaining the low latency essential for real-time clinical support. Future efforts will focus on integrating domain-specific ontologies and exploring cross-stream synergy to further maximize adaptive capacity in complex, out-of-distribution clinical scenarios.
+
+## References
+
+- [1]
+  E. Akyürek, M. Damani, A. Zweiger, L. Qiu, H. Guo, J. Pari, Y. Kim, and J. Andreas (2025)
+  The surprising effectiveness of test-time training for few-shot learning.
+  In ICML,
+  Cited by: [§I](#S1.p3.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-A](#S3.SS1.p1.6 "III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.13.12.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.14.12.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.14.12.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.14.8.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [2]
+  H. Chen, Z. Fang, Y. Singla, and M. Dredze (2025)
+  Benchmarking large language models on answering and explaining challenging medical questions.
+  In NAACL,
+   pp. 3563–3599.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [3]
+  J. Chen, X. Wu, Y. Li, Q. Li, L. Zhan, and F. Chung (2020)
+  A closer look at the training strategy for modern meta-learning.
+  In NeurIPS,
+  Cited by: [§III-C](#S3.SS3.p2.10 "III-C Structure Calibration Stream ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [4]
+  L. Chen, J. Q. Davis, B. Hanin, P. Bailis, I. Stoica, M. A. Zaharia, and J. Y. Zou (2024)
+  Are more LLM calls all you need? towards the scaling properties of compound AI systems.
+  In NeurIPS,
+  Cited by: [TABLE II](#S4.T2.10.1.9.8.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.10.8.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.10.8.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.11.5.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [5]
+  H. Chung, T. Hsiao, H. Huang, C. Cho, J. Lin, Z. Ziwei, and Y. Chen (2025)
+  Revisiting test-time scaling: A survey and a diversity-aware method for efficient reasoning.
+  CoRR abs/2506.04611.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [6]
+  DeepSeek-AI (2025)
+  DeepSeek-r1: incentivizing reasoning capability in llms via reinforcement learning.
+  CoRR abs/2501.12948.
+  Cited by: [Figure 1](#S1.F1 "In I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.3.2.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.4.2.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.4.2.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-G](#S5.SS7.p2.3 "V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-G](#S5.SS7.p4.1 "V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [7]
+  A. Devaraj, I. J. Marshall, B. C. Wallace, and J. J. Li (2021)
+  Paragraph-level simplification of medical texts.
+  In NAACL,
+   pp. 4972–4984.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [8]
+  G. Dong, H. Yuan, K. Lu, C. Li, M. Xue, D. Liu, W. Wang, Z. Yuan, C. Zhou, and J. Zhou (2024)
+  How abilities in large language models are affected by supervised fine-tuning data composition.
+  In ACL,
+   pp. 177–198.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [9]
+  Q. Dong, L. Li, D. Dai, C. Zheng, J. Ma, R. Li, H. Xia, J. Xu, Z. Wu, B. Chang, X. Sun, L. Li, and Z. Sui (2024)
+  A survey on in-context learning.
+  In EMNLP,
+   pp. 1107–1128.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-A](#S3.SS1.p2.5 "III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.7.6.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.8.6.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.8.6.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.9.3.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [10]
+  M. Douze, A. Guzhva, C. Deng, J. Johnson, G. Szilvasy, P. Mazaré, M. Lomeli, L. Hosseini, and H. Jégou (2025)
+  The faiss library.
+  IEEE Transactions on Big Data.
+  Cited by: [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [11]
+  M. R. Ebrahimi, J. Chen, and A. Khisti (2024)
+  Minimum entropy coupling with bottleneck.
+  In NeurIPS,
+  Cited by: [§III-B2](#S3.SS2.SSS2.p3.2 "III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [12]
+  D. Fang, J. Qiang, X. Ouyang, Y. Zhu, Y. Yuan, and Y. Li (2025)
+  Collaborative document simplification using multi-agent systems.
+  In COLING,
+   pp. 897–912.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.15.13.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [13]
+  H. Gharoun, F. Momenifar, F. Chen, and A. H. Gandomi (2024)
+  Meta-learning approaches for few-shot learning: A survey of recent advances.
+  ACM Comput. Surv. 56 (12),  pp. 294:1–294:41.
+  Cited by: [§III-C](#S3.SS3.p3.6 "III-C Structure Calibration Stream ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [14]
+  T. Goldsack, Z. Zhang, C. Lin, and C. Scarton (2022)
+  Making science simple: corpora for the lay summarisation of scientific literature.
+  In EMNLP,
+   pp. 10589–10604.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [15]
+  Z. Guo, L. Xia, Y. Yu, T. Ao, and C. Huang (2024)
+  LightRAG: simple and fast retrieval-augmented generation.
+  CoRR abs/2410.05779.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [16]
+  D. Hendrycks, C. Burns, S. Basart, A. Zou, M. Mazeika, D. Song, and J. Steinhardt (2021)
+  Measuring massive multitask language understanding.
+  In ICLR,
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [17]
+  J. Hu, Z. Zhang, G. Chen, X. Wen, C. Shuai, W. Luo, B. Xiao, Y. Li, and M. Tan (2025)
+  Test-time learning for large language models.
+  In ICML,
+  Cited by: [§II-B](#S2.SS2.p1.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-B2](#S3.SS2.SSS2.p3.2 "III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-D](#S3.SS4.p3.8 "III-D Test-time Training &amp; Inference ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.11.10.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.12.10.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.12.10.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-C](#S5.SS3.p1.7 "V-C Online vs. Offline Test-time Optimization ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.13.7.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [18]
+  Y. Hu, X. Zhang, X. Fang, Z. Chen, X. Wang, H. Zhang, and G. Qi (2025)
+  SLOT: sample-specific language model optimization at test-time.
+  CoRR abs/2505.12392.
+  Cited by: [§I](#S1.p3.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-B2](#S3.SS2.SSS2.p2.13 "III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-B2](#S3.SS2.SSS2.p3.2 "III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-D](#S3.SS4.p3.8 "III-D Test-time Training &amp; Inference ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.12.11.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.13.11.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.13.11.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-E](#S5.SS5.p1.1 "V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [19]
+  D. Jin, E. Pan, N. Oufattole, W. Weng, H. Fang, and P. Szolovits (2020)
+  What disease does this patient have? A large-scale open domain question answering dataset from medical exams.
+  CoRR abs/2009.13081.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [20]
+  Q. Jin, B. Dhingra, Z. Liu, W. W. Cohen, and X. Lu (2019)
+  PubMedQA: A dataset for biomedical research question answering.
+  In EMNLP,
+   pp. 2567–2577.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [21]
+  Q. Jin, W. Kim, Q. Chen, D. C. Comeau, L. Yeganova, W. J. Wilbur, and Z. Lu (2023)
+  MedCPT: contrastive pre-trained transformers with large-scale pubmed search logs for zero-shot biomedical information retrieval.
+  Bioinform. 39 (10).
+  Cited by: [§III-B1](#S3.SS2.SSS1.p3.15 "III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 4](#S5.F4 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p1.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [22]
+  Y. Kim, C. Park, H. Jeong, Y. S. Chan, X. Xu, D. McDuff, H. Lee, M. Ghassemi, C. Breazeal, and H. W. Park (2024)
+  MDAgents: an adaptive collaboration of llms for medical decision-making.
+  In NeurIPS,
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.14.13.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [23]
+  Y. Kim, J. Wu, Y. Abdulle, and H. Wu (2024)
+  MedExQA: medical question answering benchmark with multiple explanations.
+  In Proceedings of the 23rd Workshop on Biomedical Natural Language Processing,
+  BioNLP@ACL 2024, Bangkok, Thailand, August 16, 2024,
+   pp. 167–181.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [24]
+  J. Li, W. Liu, Z. Ding, W. Fan, Y. Li, and Q. Li (2025)
+  Large language models are in-context molecule learners.
+  IEEE Trans. Knowl. Data Eng. 37 (7),  pp. 4131–4143.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [25]
+  S. S. Li, V. Balachandran, S. Feng, J. Ilgen, E. Pierson, P. W. W. Koh, and Y. Tsvetkov (2024)
+  MediQ: question-asking llms and a benchmark for reliable interactive clinical reasoning.
+  In NeurIPS,
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [26]
+  W. Liao, T. Wang, Y. Zhu, Y. Wang, J. Gao, and L. Ma (2025)
+  Magical: medical lay language generation via semantic invariance and layperson-tailored adaptation.
+  NeurIPS.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [27]
+  J. Liu, L. Cui, H. Liu, D. Huang, Y. Wang, and Y. Zhang (2020)
+  LogiQA: A challenge dataset for machine reading comprehension with logical reasoning.
+  In IJCAI,
+   pp. 3622–3628.
+  Cited by: [§V-E](#S5.SS5.p1.1 "V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [28]
+  J. Liu, Z. Huang, Q. Liu, Z. Ma, C. Zhai, and E. Chen (2025)
+  Knowledge-centered dual-process reasoning for math word problems with large language models.
+  IEEE Trans. Knowl. Data Eng. 37 (6),  pp. 3457–3471.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [29]
+  X. Lyu, S. Min, I. Beltagy, L. Zettlemoyer, and H. Hajishirzi (2023)
+  Z-ICL: zero-shot in-context learning with pseudo-demonstrations.
+  In ACL,
+   pp. 2304–2317.
+  Cited by: [§III-B1](#S3.SS2.SSS1.p1.2 "III-B1 Input Formulation and Context Retrieval ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [30]
+  H. Mao, G. Liu, Y. Ma, R. Wang, K. M. Johnson, and J. Tang (2025)
+  A survey to recent progress towards understanding in-context learning.
+  In NAACL,
+   pp. 7302–7323.
+  Cited by: [§III-A](#S3.SS1.p2.5 "III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [31]
+  S. Min, M. Lewis, L. Zettlemoyer, and H. Hajishirzi (2022)
+  MetaICL: learning to learn in context.
+  In NAACL,
+   pp. 2791–2809.
+  Cited by: [§III-C](#S3.SS3.p2.10 "III-C Structure Calibration Stream ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [32]
+  J. Mu, Q. Zhang, Z. Wang, M. Yang, S. Qiu, C. Qin, Z. Dai, and Y. Shu (2025)
+  Self-reflective generation at test time.
+  CoRR abs/2510.02919.
+  Cited by: [§II-B](#S2.SS2.p1.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [33]
+  A. Pal, L. K. Umapathi, and M. Sankarasubbu (2022)
+  MedMCQA: A large-scale multi-subject multi-choice dataset for medical domain question answering.
+  In Conference on Health, Inference, and Learning, CHIL 2022, 7-8 April
+  2022, Virtual Event,
+  Proceedings of Machine Learning Research, Vol. 174,  pp. 248–260.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [34]
+  A. Pareja, N. S. Nayak, H. Wang, K. Killamsetty, S. Sudalairaj, W. Zhao, S. Han, A. Bhandwaldar, G. Xu, K. Xu, L. Han, L. Inglis, and A. Srivastava (2025)
+  Unveiling the secret recipe: A guide for supervised fine-tuning small llms.
+  In ICLR,
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.5.4.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.6.4.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.6.4.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.10.4.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.8.2.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [35]
+  Z. Shao, P. Wang, Q. Zhu, R. Xu, J. Song, M. Zhang, Y. K. Li, Y. Wu, and D. Guo (2024)
+  DeepSeekMath: pushing the limits of mathematical reasoning in open language models.
+  CoRR abs/2402.03300.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.6.5.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.7.5.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.7.5.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [36]
+  O. Shorinwa, Z. Mei, J. Lidard, A. Z. Ren, and A. Majumdar (2025)
+  A survey on uncertainty quantification of large language models: taxonomy, open research challenges, and future directions.
+  ACM Computing Surveys.
+  Cited by: [§V-B](#S5.SS2.p3.4 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [37]
+  K. Singhal, T. Tu, J. Gottweis, R. Sayres, E. Wulczyn, M. Amin, L. Hou, K. Clark, S. R. Pfohl, H. Cole-Lewis, et al. (2025)
+  Toward expert-level medical question answering with large language models.
+  Nature Medicine 31 (3),  pp. 943–950.
+  Cited by: [§I](#S1.p1.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [38]
+  M. Tan, G. Chen, J. Wu, Y. Zhang, Y. Chen, P. Zhao, and S. Niu (2025)
+  Uncertainty-calibrated test-time model adaptation without forgetting.
+  IEEE Trans. Pattern Anal. Mach. Intell. 47 (8),  pp. 6274–6289.
+  Cited by: [§III-B2](#S3.SS2.SSS2.p2.5 "III-B2 Semantic Calibration Stream ‣ III-B Method ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 6](#S5.F6 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-C](#S5.SS3.p1.7 "V-C Online vs. Offline Test-time Optimization ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [39]
+  X. Tang, D. Shao, J. Sohn, J. Chen, J. Zhang, J. Xiang, F. Wu, Y. Zhao, C. Wu, W. Shi, A. Cohan, and M. Gerstein (2025)
+  MedAgentsBench: benchmarking thinking models and agent frameworks for complex medical reasoning.
+  CoRR abs/2503.07459.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [40]
+  X. Tang, A. Zou, Z. Zhang, Z. Li, Y. Zhao, X. Zhang, A. Cohan, and M. Gerstein (2024)
+  MedAgents: large language models as collaborators for zero-shot medical reasoning.
+  In ACL,
+   pp. 599–621.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [41]
+  L. Team, W. Xu, H. P. Chan, L. Li, M. Aljunied, R. Yuan, J. Wang, C. Xiao, G. Chen, C. Liu, Z. Li, Y. Sun, J. Shen, C. Wang, J. Tan, D. Zhao, T. Xu, H. Zhang, and Y. Rong (2025)
+  Lingshu: A generalist foundation model for unified multimodal medical understanding and reasoning.
+  CoRR abs/2506.07044.
+  Cited by: [Figure 1](#S1.F1 "In I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.4.3.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.5.3.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.5.3.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 5](#S5.F5 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p2.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [42]
+  Q. Team (2025)
+  Qwen3 technical report.
+  CoRR abs/2505.09388.
+  Cited by: [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 5](#S5.F5 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p2.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [43]
+  G. Wang, J. Ran, R. Tang, C. Chang, Y. Chuang, Z. Liu, V. Braverman, Z. Liu, and X. Hu (2024)
+  Assessing and enhancing large language models in rare disease question-answering.
+  CoRR abs/2408.08422.
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [44]
+  G. Wang and X. Liu (2025)
+  Medical large language model for diagnostic reasoning across specialties.
+  Vol. 31, NATURE PORTFOLIO HEIDELBERGER PLATZ 3, BERLIN, 14197, GERMANY.
+  Cited by: [§I](#S1.p1.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [45]
+  L. Wang, N. Yang, X. Huang, L. Yang, R. Majumder, and F. Wei (2024)
+  Multilingual E5 text embeddings: A technical report.
+  CoRR abs/2402.05672.
+  Cited by: [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 4](#S5.F4 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p1.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [46]
+  Y. Wang, X. Ma, G. Zhang, Y. Ni, A. Chandra, S. Guo, W. Ren, A. Arulraj, X. He, Z. Jiang, T. Li, M. Ku, K. Wang, A. Zhuang, R. Fan, X. Yue, and W. Chen (2024)
+  MMLU-pro: A more robust and challenging multi-task language understanding benchmark.
+  In NeurIPS,
+  Cited by: [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [47]
+  Z. Wang, Y. Zhu, H. Zhao, X. Zheng, D. Sui, T. Wang, W. Tang, Y. Wang, E. M. Harrison, C. Pan, J. Gao, and L. Ma (2025)
+  ColaCare: enhancing electronic health record modeling through large language model-driven multi-agent collaboration.
+  In WWW,
+   pp. 2250–2261.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.15.14.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.15.13.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [48]
+  J. Wei, X. Wang, D. Schuurmans, M. Bosma, B. Ichter, F. Xia, E. H. Chi, Q. V. Le, and D. Zhou (2022)
+  Chain-of-thought prompting elicits reasoning in large language models.
+  In NeurIPS,
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.8.7.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.9.7.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.9.7.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [49]
+  J. Wu, F. Tang, Y. Li, M. Hu, H. Xue, S. Jameel, Y. Xie, and I. Razzak (2025)
+  TAGS: A test-time generalist-specialist framework with retrieval-augmented reasoning and verification.
+  CoRR abs/2505.18283.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.16.15.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [50]
+  L. Wu, Z. Zheng, Z. Qiu, H. Wang, H. Gu, T. Shen, C. Qin, C. Zhu, H. Zhu, Q. Liu, et al. (2024)
+  A survey on large language models for recommendation.
+  World Wide Web 27 (5),  pp. 60.
+  Cited by: [§I](#S1.p1.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [51]
+  G. Xiong, Q. Jin, X. Wang, M. Zhang, Z. Lu, and A. Zhang (2025)
+  Improving retrieval-augmented generation in medicine with iterative follow-up questions.
+  Pacific Symposium on Biocomputing (PSB) 30,  pp. 199–214.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.10.9.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.11.9.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.11.9.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p1.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.12.6.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [52]
+  R. Xu, W. Shi, Y. Yu, Y. Zhuang, Y. Zhu, M. D. Wang, J. C. Ho, C. Zhang, and C. Yang (2024)
+  BMRetriever: tuning large language models as better biomedical text retrievers.
+  In EMNLP,
+   pp. 22234–22254.
+  Cited by: [Figure 4](#S5.F4 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p1.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [53]
+  R. Xu and K. Ding (2025)
+  Large language models for anomaly and out-of-distribution detection: a survey.
+  In NAACL,
+   pp. 5992–6012.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [54]
+  A. Yang, B. Yang, et al. (2024)
+  Qwen2.5 technical report.
+  CoRR abs/2412.15115.
+  Cited by: [Figure 1](#S1.F1 "In I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.2.1.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3.6.1.3.1.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.3.1.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [Figure 5](#S5.F5 "In V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-B](#S5.SS2.p2.1 "V-B Plug-in Examination ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE VI](#S5.T6.5.5.7.1.1 "In V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [55]
+  X. Yang, Y. Wang, J. Chen, W. Fan, X. Zhao, E. Zhu, X. Liu, and D. Lian (2025)
+  Dual test-time training for out-of-distribution recommender system.
+  IEEE Trans. Knowl. Data Eng. 37 (6),  pp. 3312–3326.
+  Cited by: [§II-B](#S2.SS2.p1.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [56]
+  S. Yao, D. Yu, J. Zhao, I. Shafran, T. Griffiths, Y. Cao, and K. Narasimhan (2023)
+  Tree of thoughts: deliberate problem solving with large language models.
+  In NeurIPS,
+  Cited by: [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [57]
+  W. Yu, Z. Jiang, Y. Dong, and J. Feng (2020)
+  ReClor: A reading comprehension dataset requiring logical reasoning.
+  In ICLR,
+  Cited by: [§V-E](#S5.SS5.p1.1 "V-E Extension to Other Scenarios ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [58]
+  Y. Yue, Z. Chen, R. Lu, A. Zhao, Z. Wang, Y. Yue, S. Song, and G. Huang (2025)
+  Does reinforcement learning really incentivize reasoning capacity in llms beyond the base model?.
+  CoRR abs/2504.13837.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§V-G](#S5.SS7.p2.3 "V-G Case Studies ‣ V Model Analysis and Robust Testings ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [59]
+  Q. Zhang, F. Lyu, Z. Sun, L. Wang, W. Zhang, Z. Guo, Y. Wang, I. King, X. Liu, and C. Ma (2025)
+  What, how, where, and how well? A survey on test-time scaling in large language models.
+  CoRR abs/2503.24235.
+  Cited by: [§II-B](#S2.SS2.p1.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-B](#S2.SS2.p2.1 "II-B Test-time Scaling ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [60]
+  C. Zhao, H. Tang, J. Zhang, and X. Li (2025)
+  Unveiling discrete clues: superior healthcare predictions for rare diseases.
+  In WWW,
+   pp. 1747–1758.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [61]
+  C. Zhao, H. Tang, H. Zhao, and X. Li (2025)
+  Beyond sequential patterns: rethinking healthcare predictions with contextual insights.
+  ACM Trans. Inf. Syst. 43 (4),  pp. 107:1–107:32.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [62]
+  C. Zhao, H. Tang, H. Zhao, and X. Li (2025)
+  Diffmv: A unified diffusion framework for healthcare predictions with random missing views and view laziness.
+  In SIGKDD,
+   pp. 3933–3944.
+  Cited by: [§I](#S1.p1.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [63]
+  C. Zhao, H. Zhao, X. Zhou, and X. Li (2024)
+  Enhancing precision drug recommendations via in-depth exploration of motif relationships.
+  IEEE Trans. Knowl. Data Eng. 36 (12),  pp. 8164–8178.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [64]
+  Q. Zheng, Y. Sun, C. Wu, W. Zhao, P. Qiu, Y. Yu, K. Sun, Y. Wang, Y. Zhang, and W. Xie (2025)
+  End-to-end agentic RAG system training for traceable diagnostic reasoning.
+  CoRR abs/2508.15746.
+  Cited by: [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.16.14.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [65]
+  Y. Zhu, Z. Huang, L. Mu, Y. Huang, W. Nie, J. Liu, S. Zhang, P. Liu, and X. Zhang (2025)
+  DiagnosisArena: benchmarking diagnostic reasoning for large language models.
+  CoRR abs/2505.14107.
+  Cited by: [§I](#S1.p1.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [66]
+  Y. Zhu, Z. He, H. Hu, X. Zheng, X. Zhang, Z. Wang, J. Gao, L. Ma, and L. Yu (2025)
+  MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks.
+  CoRR abs/2505.12371.
+  Cited by: [§I](#S1.p2.1 "I Introduction ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§II-A](#S2.SS1.p2.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§III-A](#S3.SS1.p1.6 "III-A Preliminaries ‣ III Proposed Method ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE II](#S4.T2.10.1.15.14.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE IV](#S4.T4.1.1.15.13.1 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p3.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+- [67]
+  Y. Zhu, Z. He, H. Hu, X. Zheng, X. Zhang, Z. Wang, J. Gao, L. Ma, and L. Yu (2025)
+  MedAgentBoard: benchmarking multi-agent collaboration with conventional methods for diverse medical tasks.
+  CoRR abs/2505.12371.
+  Cited by: [§II-A](#S2.SS1.p1.1 "II-A Clinical Reasoning ‣ II Related Work ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [TABLE III](#S4.T3 "In IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p2.1 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning"),
+  [§IV](#S4.p4.10 "IV Experiments ‣ From Exposure to Internalization: Dual-Stream Calibration for In-context Clinical Reasoning").
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

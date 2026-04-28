@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>42_2204.01114</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Symmetric Molecular Dynamics
+
+Sam Cox
+Department of Chemical Engineering, University of Rochester, Rochester, New York, USA
+
+Andrew D. White
+[andrew.white@rochester.edu, he/him](mailto:andrew.white@rochester.edu,%20he/him)
+Department of Chemical Engineering, University of Rochester, Rochester, New York, USA
+
+###### Abstract
+
+We derive a formulation of molecular dynamics that generates only symmetric configurations. We implement it for all 2D planar and 3D space groups. An atlas of 2D Lennard-Jones crystals under all planar groups is created with symmetric molecular dynamics.
+
+## I Introduction
+
+Molecular dynamics has long been proposed as a method for predicting or understanding crystal structures[[1](#bib.bib1)]. However, any practitioner will confess it is near impossible to observe point group symmetries in molecular dynamics. Here we derive a constraint formulation of molecular dynamics where the symmetry group is an input. There is a finite number of symmetry groups. We simply simulate under all symmetry groups to generate symmetric structures.
+
+There are two key ideas to our formulation that correspond to the two components of a space group: the point group symmetry and the Bravais lattice. The point group symmetry is treated as a holonomic constraint. The constraint equation is a function of positions that is zero when the positions are symmetric. Holonomic constraints are a relatively solved problem and we follow previous approaches[[2](#bib.bib2), [3](#bib.bib3), [4](#bib.bib4), [5](#bib.bib5), [6](#bib.bib6), [7](#bib.bib7)]. The Bravais lattice is a constraint on the simulation lattice vectors that ensures the point group will tile space. Namely, the Bravais lattice specifies the relative lattice vector magnitudes and directions. We ensure our simulations are consistent by working in an unconstrained lattice vector space that is mapped to the correct Bravais lattice via a pre-computed tensor. This frees us to use any NPT method in the unconstrained lattice vector space while still matching the Bravais lattice.
+
+The concept of directly simulating under a symmetry group is unknown to us. The closest examples are methods like symmetry restraints[[8](#bib.bib8)]. These harmonic restraints generally keep the system close to symmetric, but unlike the method we propose here, no single configuration is actually symmetric. Symmetry has certainly been considered as a measure of molecular configurations. For example, Zabrodsky *et al.* [[9](#bib.bib9)] proposed a continuous symmetry measure, which is used to quantify the symmetry of atoms. This has been used to directly optimize Lennard-Jones clusters with symmetry[[10](#bib.bib10)]. Of course, the direct use of symmetry for crystal structure prediction with Monte Carlo is common[[11](#bib.bib11), [12](#bib.bib12)], and generative models with explicitly included symmetry are common[[13](#bib.bib13)]. There are no molecular dynamics methods though that can directly sample space groups, which would be useful for crystal structure prediction and modeling biological assemblies[[14](#bib.bib14)]. Symmetric molecular dynamics may also be viewed as a special case of objective molecular dynamics, which is a general method that encompasses any infinite or finite periodic tiling of a simulation[[15](#bib.bib15), [16](#bib.bib16)]. Similarily, others have explored generalizing periodic boundary conditions to other tilings[[17](#bib.bib17), [18](#bib.bib18), [19](#bib.bib19), [20](#bib.bib20)].
+
+Below we derive our equations of motion and discuss implementation details. To assess the method, we show that it conserves energy and is capable of working in arbitrary space groups. Then we demonstrate its use to enumerate crystal structures of the Lennard-Jones potential under all planar groups with NPT simulations.
+
+## II Theory
+
+### II.1 Equation of Motion
+
+Consider the dynamics of N indistinguishable particles in D dimensions under a Hamiltonian $H(\mathbf{p}(t),\mathbf{q}(t))$. We wish to constrain H so that q(t) is symmetric at all times. Symmetry is a property of q(t) and a specific symmetry group of position transformations G, like mirror along the x axis. q(t) is point group symmetric if applying any element of the group results in no change to the positions (ignoring ordering of particles):
+
+
+$$
+g\cdot\mathbf{q}(t)\sim\mathbf{q}(t),\forall g\in G
+$$
+
+(1)
+
+
+where g · means applying the group element to each particle individually, ∼ means row equivalence, and G is a finite group. Group elements are represented as affine matrices in space and planar groups.
+
+Equation [1](#S2.E1 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") may hold trivially. For example, all particles are at the origin. Such special positions that are invariant to group elements are known as special Wyckoff positions[[21](#bib.bib21)]. We remove this assumption in Section [II.3](#S2.SS3 "II.3 Wyckoff Positions ‣ II Theory ‣ Symmetric Molecular Dynamics"), but for now additionally assume
+
+
+$$
+g\cdot\mathbf{q}_{i}(t)=\mathbf{q}_{i}(t)\quad\textrm{iff}\,g=I
+$$
+
+(2)
+
+
+where I is the identity transformation.
+
+Assuming Equations [1](#S2.E1 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") and [2](#S2.E2 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") hold at t=0, the particles can be partitioned into N/|G|=n group orbits. A group orbit is the set generated by applying all elements of group G to positions qᵢ(t)
+
+
+$$
+G\left[\mathbf{q}_{i}(t)\right]=\,\lbrace g_{j}\cdot\mathbf{q}_{i}(t),g_{j}\in G\rbrace
+$$
+
+(3)
+
+
+One member of all orbits will be qᵢ(t) itself, because G contains the identity element. We can label the particles as qᵢⱼ(t) where i indicates the orbit and j indicates the group element. In crystallography the qᵢ₀ particles are called the asymmetric unit. We can satisfy Equation [1](#S2.E1 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") at all t by specifying the following holonomic constraint:
+
+
+$$
+\sigma(\mathbf{q}_{ij})=g_{j}\cdot\mathbf{q}_{i0}-\mathbf{q}_{ij}=\mathbf{0}
+$$
+
+(4)
+
+
+There are |G|-1 of these constraints per group orbit and each removes D degrees of freedom. This means the degrees of freedom of the dynamics is D×(n-1). We can simulate dynamics under the holonomic constraints by simply only modeling the asymmetric unit — they are the generalized coordinates.¹
+
+You can also arrive at this solution by constraining the Cartesian coordinates and finding Lagrange multipliers.
+
+Thus, our algorithm is to only integrate the asymmetric unit and explicitly consider the remaining (N-n) particles only when computing forces. This is similar to Dayal et al. [[15](#bib.bib15)]. Practically this is done by setting these constrained particles positions just before computing forces. Similar to work on periodic boundary conditions, these equations of motion may lead to linear momentum conservation problems[[23](#bib.bib23), [24](#bib.bib24)].
+
+One feature of nearly all potentials used in molecular dynamics is that they are G-invariant, where G is any planar, space, or permutation group: U(g·q)=U(q). That makes the forces, $F(\mathbf{q})$, G-equivariant:
+
+
+$$
+F(g\cdot\mathbf{q})=-g\cdot\nabla U(\mathbf{q})
+$$
+
+(5)
+
+
+because the potentials are composed of angles and distances, which are invariant to rotations, mirrors, and permutations[[25](#bib.bib25), [26](#bib.bib26)]. For a pairwise potential, we can use Equations [3](#S2.E3 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") and [5](#S2.E5 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") to rewrite the potential as
+
+
+$$
+U(\mathbf{q})=\sum_{i\lt j}u\left(\mathbf{q}_{i}-\mathbf{q}_{j}\right)
+$$
+
+
+$$
+=\frac{|G|}{2}\sum_{i=0}^{n}\sum_{j=1}^{|G|}u\left(\mathbf{q}_{i0}-\mathbf{q}_{ij}\right)+|G|\sum_{i=0}^{n}\sum_{k=i+1}^{n}\sum_{j=0}^{|G|}u\left(\mathbf{q}_{i0}-\mathbf{q}_{kj}\right)
+$$
+
+(6)
+
+
+where the |G| factor accounts for intra-group orbit interactions that are not explicitly computed. This translates an algorithm of an outer loop over the asymmetric unit and an inner loop over all particles.
+
+### II.2 Bravais Lattice
+
+A space group consists of both a point group and a Bravais lattice. The Bravais lattice is specified with D D-dimensional unit cell vectors. Particles always remain in one cell among the lattice cells, which are called images. For example, we could simulate the “root” cell and its 26 neighboring cells in 3 dimensions. We follow the approach above and treat each image of the system with virtual particles while only integrating the root cell. This means all images of the system are explicit and we can violate the minimum image convention. We were not signatories of the minimum image convention anyway. This approach allows the cell vectors to shrink well below the distance cut-off of the potential, provided we have enough virtual particles to populate past the cut-off of the asymmetric unit of the origin cell. You can simulate 3ᵃD images to allow the cells to shrink to at least 1/a the cut-off distance.
+
+We need to convert between the fractional coordinates, which are used to tile the particles and apply the point group symmetry, to the Cartesian coordinates, which are used for integration and computed potentials. Given the box vectors in row-form B, we can transform between the representations via
+
+
+$$
+\mathbf{s}(t)=B^{-1}\mathbf{q}(t),\quad\mathbf{q}(t)=B\mathbf{s}(t)
+$$
+
+(7)
+
+
+where s(t) is the fraction of each lattice vector (i.e., fractional coordinates). Wrapping is trivial with fractional coordinates: s(t) fmod 1.0 will wrap the coordinates. All point group transformations are applied in s(t), however a B⁻¹ term should be added to Equation [3](#S2.E3 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") so that it operates on fractional coordinates.
+
+Bravais lattices include more than just the usual cubic and triclinic lattices commonly seen in molecular dynamics barostats. To ensure the cell vectors are consistent with the Bravais lattice while changing box size, we define a tensor L of shape D× D× D× D that maps from a triclinic box vectors to the proper Bravais Lattice box vectors of the space group. For example, L₂₀₁₁ is the contribution to Bravais lattice vector 2’s x component from triclinic box vector 1’s y component. There are many choices that could be made for L. For example, to make a cubic Bravais lattice from a triclinic box vector we require a single parameter a to define the three lattice vectors (a,0,0),(0,a,0),(0,0,a). We could set a by averaging all the vector lengths, averaging all vector components, or select a to be the first element of the first vector. Each of these choices gives a different L and some have large null spaces. NPT is then accomplished via scaling Monte Carlo moves in the triclinic box vectors (B′) following Frenkel and Eppenga [[27](#bib.bib27)], and the proper Bravais Lattice is computed via B=LB′.
+
+### II.3 Wyckoff Positions
+
+It is possible to have particles that violate Equation [2](#S2.E2 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") while still satisfying Equation [1](#S2.E1 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") if qᵢ₀ is in a special position called a Wyckoff position — like the origin[[21](#bib.bib21)]. To perform constrained molecular dynamics of particle qᵢ₀(t) occupying a Wyckoff position, we define a subgroup G′ that contains the elements of G which do not leave qᵢ₀(t) invariant plus an identity group element. The identity of this subgroup is not the identity transform, but instead a transform that projects from a general position into the Wyckoff position. For example, the Wyckoff position may be the vertical line x=0 and the identity group element would be the transform x′=0,y′=y. We will denote this group element as P to hint it is a projection.
+
+The group orbit is similarly defined on the subgroup and the other procedures above apply. However, qᵢ₀(t) must stay in a Wyckoff position at all time to satisfy Equation [1](#S2.E1 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics"). This can be accomplished via traditional constrained molecular dynamics of Lagrange multipliers [[28](#bib.bib28)]. Omitting the indices on qᵢ₀(t), our holonomic constraint is:
+
+
+$$
+\sigma\left[\mathbf{q}(t)\right]=P\mathbf{q}(t)-\mathbf{q}(t)=\mathbf{0}
+$$
+
+(8)
+
+
+and the force from the constraint will be
+
+
+$$
+\mathbf{F_{c}}=\mathbf{\lambda}J[\sigma]=\mathbf{\lambda}\left(P-I\right)
+$$
+
+(9)
+
+
+where J[σ] is the Jacobian of σ with respect to constraint dimension and element of q(t). We can solve for λ by knowing that σ[q(t+Δ t)]=0:
+
+
+$$
+\mathbf{\lambda}=\frac{\Delta t^{2}}{m}\left[(P-I)^{2}\right]^{-1}\sigma\left[\mathbf{q}^{\prime}(t+\Delta t)\right]
+$$
+
+(10)
+
+
+where Δ t is the timestep, m is the mass of the particle, and q′(t+Δ t) is q(t) integrated without the constraint force by Δ t. All terms are constant except σ[q′(t+Δ t)], which simplifies computation.
+
+![Figure 1](assets/42_2204.01114/x1.png)
+
+
+Figure 1: Total energy from NVE simulations under different symmetry groups in 3D. Groups are indicated with Hall numbers. 4 particles are in the asymmetric unit, and the simulations are at a number density of 0.2 and starting temperature of 0.5. The increase of fluctuations is because the unit cell (total particles) increases with size of symmetry group.
+
+![Figure 2](assets/42_2204.01114/atlas_raster.png)
+
+
+Figure 2: An atlas of 258 Lennard-Jones crystal structures. Subplots are broken down by planar group and each line color/style indicates Wyckoff occupancy and unit cell particle count. Individual plots show RMSD from starting configuration, which was constrained to match the planar group in subplot titles. RMSD was calculated during NVE simulation of 5k steps with no symmetry constraints. A rise indicates change of configuration – meaning the starting configuration was not stable. Missing traces indicate either simulation diverged or number density did not exceed 0.5.
+
+## III Methods
+
+We use the BAOAB Langevin dynamics integrator described in [[29](#bib.bib29), [30](#bib.bib30)]. Equation [4](#S2.E4 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") is applied during position updates and Equation [3](#S2.E3 "In II.1 Equation of Motion ‣ II Theory ‣ Symmetric Molecular Dynamics") is applied before velocity updates (force computation). Degrees of freedom is computed from number of asymmetric unit particles and deducted degrees of freedom from Wyckoff position restraints. All simulations are Lennard-Jones potentials with cutoff 3.5 and in reduced units. NVE simulations are conducted with the velocity-verlet integrator. A timestep of 0.005 and a Langvin γ of 0.1 were used for all simulations. Since images are explicit in our implementation, it is necessary to specify the number. We use an image radius of 2 – meaning 3²D images are simulated where D is the dimension. To generate starting configurations, points were randomly generated and filtered to fit into the space group asymmetric unit as specified by Aroyo [[31](#bib.bib31)]. Point group generators and Wyckoff sites were taken from Bilbao crystallography server[[32](#bib.bib32), [33](#bib.bib33), [34](#bib.bib34)].
+
+We define our results in reduced units, as defined in reference [[35](#bib.bib35)]. Specifically, energy (ε) is fundamental and τ is a derived unit of the form:
+
+
+$$
+\tau=L\sqrt{\frac{m}{\epsilon}}
+$$
+
+(11)
+
+
+where L, m, ε are the fundamental units of length, mass, and energy, respectively.
+
+## IV Results
+
+We first consider if our implementation conserves energy. Figure [1](#S2.F1 "Figure 1 ‣ II.3 Wyckoff Positions ‣ II Theory ‣ Symmetric Molecular Dynamics") shows the total energy of NVE simulations under a subset of space groups with 5 particles in the asymmetric unit. These were done at number densities of 0.2, with starting temperature 0.5, and for 30k timesteps. The bottom trace (P1) has no symmetry constraints and shows good conservation. There are more fluctuations at other symmetry groups because there are more particles in their unit cells and thus higher energy fluctuations. For example, space group 127 (P4/mbm) has 80 particles in a unit cell when there are 5 in the asymmetric unit, meaning the interaction potential felt has more particles contributing to it.
+
+Figure [2](#S2.F2 "Figure 2 ‣ II.3 Wyckoff Positions ‣ II Theory ‣ Symmetric Molecular Dynamics") shows an enumeration of crystal structures under different symmetry groups for a 2D Lennard-Jones fluid. The structures are generated in 2 steps. First, we simulate under a symmetry group constraint in NPT (P=0.25, T=0.1) for 1M steps. Next, we do a constrained equilibration under NVT for 100k steps at T=0.05. This structure is then the proposed crystal structure for the given symmetry group. Figure [2](#S2.F2 "Figure 2 ‣ II.3 Wyckoff Positions ‣ II Theory ‣ Symmetric Molecular Dynamics") shows the root mean squared deviation (RMSD) if the resultant structure is simulated under no symmetry constraint in NVE for 5k steps. The assumption is that if the structure is does not collapse (RMSD rise), it is meta-stable. We indeed find that this protocol under no symmetry constraints (p1) gives the correct hexagonal packing.
+
+To enumerate all planar groups in 2D, we simulate under each group, with 4 choices of particle number (in unit cell), and varying occupancy of Wyckoff sites. As expected, the planar groups with hexagonal Bravais lattices (or permit them) have stable structures: p1, p2, pg, p3, p6, and cmm². Some unusual stable structures are seen without hexagonal close-packing like p4m and p3m1. Meta-stable structures like these would be nearly impossible to generate without symmetry constraints in molecular dynamics. We find some symmetries have no meta-stable structures: p6m and most square close-packing (cm, cmm, p4g). Interestingly, voids seem to be the way to stabilize these close-packing structures like in pmg.
+
+This depends on Wyckoff site occupancy too
+
+## V Discussion
+
+Here is our advice on implementing symmetric molecular dynamics in a modern molecular dynamics engine. The asymmetric unit should be integrated as usual. Make the non-asymmetric unit particles (images) be ghost particles; ghost particles are non-integrated particles used in force-field calculations. The ghost particles’ positions should be set using affine matrices defining the group transformations in fractional coordinates. These matrices can be obtained from our library or crystallography tables.
+
+Pressure computed for the asymmetric unit is not meaningful and NPT should be done using the algorithm described above that does not require computing pressure from a virial. The lattice vectors may be stored separately than the usual lattice vectors and are only used to set the ghost particle positions. The tensor transforms can be loaded from our library. Periodic boundary conditions should be disabled entirely if doing NPT.
+
+The constraints for Wyckoff sites are implemented as Lagrange multiplier constraints. The terms can be computed analytically at each step using Equation [10](#S2.E10 "In II.3 Wyckoff Positions ‣ II Theory ‣ Symmetric Molecular Dynamics").
+
+## VI Conclusions
+
+We have formulated a symmetric molecular dynamics algorithm and implemented it. Results show that it can do NPT to enumerate meta-stable crystal structures. A reference implementation is available at https://github.com/whitead/symd and implementation notes for modern simulation is given in the discussion section.
+
+## VII Acknowledgements
+
+We thank Prof. Glen Hocky and Dr. Charles Matthews for valuable discussion and feedback. This work was supported by the NSF under grant 1751471.
+
+## References
+
+- Parrinello and Rahman [1981]
+  M. Parrinello and A. Rahman, Polymorphic transitions in
+  single crystals: A new molecular dynamics method, Journal of Applied physics 52, 7182 (1981).
+- Ryckaert *et al.* [1977]
+  J.-P. Ryckaert, G. Ciccotti, and H. J. Berendsen, Numerical integration of the cartesian
+  equations of motion of a system with constraints: molecular dynamics of
+  n-alkanes, Journal of computational physics 23, 327 (1977).
+- Andersen [1983]
+  H. C. Andersen, Rattle: A “velocity”
+  version of the shake algorithm for molecular dynamics calculations, Journal of
+  computational Physics 52, 24 (1983).
+- Tobias and Brooks III [1988]
+  D. J. Tobias and C. L. Brooks III, Molecular dynamics
+  with internal coordinate constraints, The Journal of chemical physics 89, 5115 (1988).
+- Ryckaert [1985]
+  J.-P. Ryckaert, Special geometrical
+  constraints in the molecular dynamics of chain molecules, Molecular Physics 55, 549 (1985).
+- Edberg *et al.* [1986]
+  R. Edberg, D. J. Evans, and G. Morriss, Constrained molecular dynamics:
+  Simulations of liquid alkanes with a new algorithm, The Journal of chemical physics 84, 6933 (1986).
+- Ciccotti and Ryckaert [1986]
+  G. Ciccotti and J.-P. Ryckaert, Molecular dynamics
+  simulation of rigid molecules, Computer Physics Reports 4, 346 (1986).
+- Anishkin *et al.* [2010]
+  A. Anishkin, A. L. Milac, and H. R. Guy, Symmetry-restrained molecular
+  dynamics simulations improve homology models of potassium channels, Proteins:
+  Structure, Function, and Bioinformatics 78, 932 (2010).
+- Zabrodsky *et al.* [1992]
+  H. Zabrodsky, S. Peleg, and D. Avnir, Continuous symmetry measures, Journal of the American Chemical
+  Society 114, 7843 (1992).
+- Oakley *et al.* [2013]
+  M. T. Oakley, R. L. Johnston, and D. J. Wales, Symmetrisation schemes for
+  global optimisation of atomic clusters, Physical Chemistry Chemical Physics 15, 3965 (2013).
+- van Eijck and Kroon [1999]
+  B. P. van Eijck and J. Kroon, Upack program package for
+  crystal structure prediction: Force fields and crystal structure generation
+  for small carbohydrate molecules, Journal of computational chemistry 20, 799 (1999).
+- Fredericks *et al.* [2021]
+  S. Fredericks, K. Parrish,
+  D. Sayre, and Q. Zhu, Pyxtal: A python library for crystal structure generation
+  and symmetry analysis, Computer Physics Communications 261, 107810 (2021).
+- Xie *et al.* [2021]
+  T. Xie, X. Fu, O.-E. Ganea, R. Barzilay, and T. Jaakkola, Crystal diffusion variational autoencoder for periodic material
+  generation, arXiv preprint arXiv:2110.06197 (2021).
+- Cannon *et al.* [2019]
+  K. A. Cannon, J. M. Ochoa, and T. O. Yeates, High-symmetry protein assemblies:
+  patterns and emerging applications, Current opinion in structural biology 55, 77 (2019).
+- Dayal and James [2010]
+  K. Dayal and R. D. James, Nonequilibrium molecular
+  dynamics for bulk materials and nanostructures, Journal of the Mechanics and Physics of
+  Solids 58, 145 (2010).
+- Xu *et al.* [2019]
+  H. Xu, G. Drozdov,
+  B. Hourahine, J. G. Park, R. Sweat, T. Frauenheim, and T. Dumitrică, Collapsed carbon nanotubes: From nano to mesoscale via density functional
+  theory-based tight-binding objective molecular modeling, Carbon 143, 786 (2019).
+- Hansson *et al.* [2002]
+  T. Hansson, C. Oostenbrink, and W. van
+  Gunsteren, Molecular dynamics
+  simulations, Current opinion in structural biology 12, 190 (2002).
+- Denton and Hu [2009]
+  R. Denton and Y. Hu, Symmetry boundary conditions, Journal of
+  Computational Physics 228, 4823 (2009).
+- Wagner *et al.* [2004]
+  G. J. Wagner, E. G. Karpov, and W. K. Liu, Molecular dynamics boundary conditions
+  for regular crystal lattices, Computer Methods in Applied Mechanics and Engineering 193, 1579 (2004).
+- Roy and Post [2011]
+  A. Roy and C. B. Post, Microscopic symmetry imposed by
+  rotational symmetry boundary conditions in molecular dynamics simulation, Journal of
+  chemical theory and computation 7, 3346 (2011).
+- Wyckoff [1922]
+  R. W. G. Wyckoff, *The
+  Analytical Expression of the Results of the Theory of Space-groups*, 318 (Carnegie institution of
+  Washington, 1922).
+- Note [1]
+  You can also arrive at this solution by constraining the
+  Cartesian coordinates and finding Lagrange multipliers.
+- Shirts *et al.* [2006]
+  R. B. Shirts, S. R. Burt, and A. M. Johnson, Periodic boundary condition induced
+  breakdown of the equipartition principle and other kinetic effects of finite
+  sample size in classical hard-sphere molecular dynamics simulation, The Journal of
+  chemical physics 125, 164102 (2006).
+- Kuzkin [2015]
+  V. A. Kuzkin, On angular momentum
+  balance for particle systems with periodic boundary conditions, ZAMM-Journal of Applied
+  Mathematics and Mechanics/Zeitschrift für Angewandte Mathematik und
+  Mechanik 95, 1290 (2015).
+- Musil *et al.* [2021]
+  F. Musil, A. Grisafi,
+  A. P. Bartók,
+  C. Ortner, G. Csányi, and M. Ceriotti, Physics-inspired structural representations for molecules
+  and materials, Chemical Reviews 121, 9759 (2021).
+- White [2021]
+  A. White, [*Deep learning for molecules and materials*](https://doi.org/https://whitead.github.io/dmol-book/) (https://whitead.github.io/dmol-book/, 2021) (Accessed June 1, 2022).
+- Frenkel and Eppenga [1982]
+  D. Frenkel and R. Eppenga, Monte carlo study of the
+  isotropic-nematic transition in a fluid of thin hard disks, Physical review letters 49, 1089 (1982).
+- Miyamoto and Kollman [1992]
+  S. Miyamoto and P. A. Kollman, Settle: An analytical
+  version of the shake and rattle algorithm for rigid water models, Journal of
+  computational chemistry 13, 952 (1992).
+- Leimkuhler and Matthews [2013]
+  B. Leimkuhler and C. Matthews, Robust and efficient
+  configurational molecular sampling via langevin dynamics, The Journal of chemical physics 138, 05B601\_1 (2013).
+- Leimkuhler and Matthews [2016]
+  B. Leimkuhler and C. Matthews, Efficient molecular
+  dynamics using geodesic integration and solvent–solute splitting, Proceedings of the
+  Royal Society A: Mathematical, Physical and Engineering Sciences 472, 20160138 (2016).
+- Aroyo [2013]
+  M. I. Aroyo, *International Tables for
+  Crystallography* (Wiley Online Library, 2013).
+- Aroyo *et al.* [2011]
+  M. I. Aroyo, J. Perez-Mato,
+  D. Orobengoa, E. Tasci, G. de la Flor, and A. Kirov, Crystallography online: Bilbao crystallographic server, Bulg. Chem.
+  Commun 43, 183 (2011).
+- Aroyo *et al.* [2006a]
+  M. I. Aroyo, J. M. Perez-Mato, C. Capillas, E. Kroumova,
+  S. Ivantchev, G. Madariaga, A. Kirov, and H. Wondratschek, Bilbao crystallographic server: I. databases and
+  crystallographic computing programs, Zeitschrift für Kristallographie-Crystalline
+  Materials 221, 15 (2006a).
+- Aroyo *et al.* [2006b]
+  M. I. Aroyo, A. Kirov,
+  C. Capillas, J. Perez-Mato, and H. Wondratschek, Bilbao crystallographic server. ii.
+  representations of crystallographic point groups and space groups, Acta
+  Crystallographica Section A: Foundations of Crystallography 62, 115 (2006b).
+- Frenkel *et al.* [1996]
+  D. Frenkel, B. Smit, and M. A. Ratner, *Understanding molecular simulation:
+  from algorithms to applications*, Vol. 2 (Academic press San Diego, 1996).
+- Note [2]
+  This depends on Wyckoff site occupancy too.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

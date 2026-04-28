@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>03_2604.09342</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Optimal Annuitization Time under a mortality shock
+
+Matteo Buttarazzi
+M. Buttarazzi: School of Management and Economics, Dept. ESOMAS, University of Torino, Corso
+Unione Sovietica, 218 Bis, 10134, Torino, Italy.
+[[matteo.buttarazzi@unito.it](https://arxiv.org/html/2604.09342v1/mailto:matteo.buttarazzi@unito.it)](https://arxiv.org/html/2604.09342v1/mailto:)
+
+###### Abstract.
+
+In this paper, we derive explicit closed-form solutions for the value function and the associated optimal stopping boundaries in an optimal annuitization problem under a mortality shock. We consider an individual whose retirement wealth is invested in a financial fund following the dynamics of a geometric Brownian motion and has the option at any time to irreversibly convert their wealth into a life annuity. The individual faces a sudden, permanent health deterioration occurring at a random, exponentially distributed time, and the annuitization decision is modelled as an optimal stopping problem across two health states. Building on the framework of [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")], our analytical expressions characterise both the value function and the optimal timing of annuitization. The results provide clear economic intuition: the optimal strategy is governed by the critical interplay between the relative attractiveness of the annuity (money’s worth), the financial returns from the investment fund, and bequest motives across different health states. A numerical analysis compares the optimal annuitization strategy of an individual facing a health shock against a benchmark case with constant mortality, highlighting how the likelihood and severity of a health shock significantly alter optimal annuitization behaviour.
+
+###### Key words and phrases:
+
+optimal annuitization, stochastic mortality, optimal stopping, free boundary problems
+
+###### 2020 Mathematics Subject Classification:
+
+91G05, 62P05, 60G40, 35R35; JEL Classification. G22
+
+## 1. Introduction
+
+Annuities are insurance products that convert a lump sum or series of premiums into a guaranteed lifelong income stream. By providing income for life, they protect against longevity risk – that is, the risk that an individual will exhaust their financial resources before death.
+However, annuitisation is usually an irreversible transaction: once funds are converted into an annuity, the associated capital is typically inaccessible, limiting flexibility in the face of unexpected needs or changing market conditions. Some contracts may permit early withdrawals, but these often come with substantial penalties, see [[10](#bib.bib97 "On variable annuities with surrender charges")] or [[14](#bib.bib98 "High-water mark fee structure in variable annuities")].
+A natural alternative is a self-managed investment strategy, where individuals rely on a portfolio of assets to fund retirement. This do-it-yourself approach offers flexibility and control, as the portfolio can be adjusted to personal needs or economic conditions. Yet it exposes retirees fully to both longevity risk and market risk. This creates a trade-off between guaranteed longevity protection on the one hand, and financial flexibility and the potential for higher returns on the other. Bequest motives further shape annuitization decisions. Because annuities typically provide no residual value at death, they are less appealing to individuals with a strong desire to leave a legacy. A substantial body of literature, including work by [[2](#bib.bib39 "How strong are bequest motives? evidence based on estimates of the demand for life insurance and annuities")], [[4](#bib.bib40 "Private pensions, mortality risk, and the decision to annuitize")], [[8](#bib.bib42 "Annuities and individual welfare")], and [[15](#bib.bib89 "Bequest motives and the annuity puzzle")], consistently shows that bequest motives substantially reduce the attractiveness of annuities.
+The pricing and evaluation of annuities hinge on force of mortality. Consistent with previous studies on optimal annuitization, such as those by [[17](#bib.bib50 "Annuitization and asset allocation")], [[12](#bib.bib45 "Optimal timing for annuitization, based on jump diffusion fund and stochastic mortality")], [[11](#bib.bib18 "On the free boundary of an annuity purchase")] or [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")], a critical asymmetry arises in this context. Insurers employ an objective force derived from population-level mortality data to price annuities. By contrast, individuals use a subjective force, based on personal health and beliefs, to assess the annuity’s value and their expected future cashflows. This asymmetry generates a complex mechanism where the decision to annuitize hinges not only on financial considerations and bequest motives but also on life expectancy and the perceived fairness of the annuity price.
+
+Since Yaari’s seminal work [[19](#bib.bib53 "Uncertain lifetime, life insurance, and the theory of the consumer")], optimal annuitization has been widely studied, see [[18](#bib.bib52 "Optimal timing of the annuity purchase: combined stochastic control and optimal stopping problem")], [[13](#bib.bib44 "Life annuitization: why and how much?")], [[16](#bib.bib49 "Optimal asset allocation and ruin-minimization annuitization strategies")], [[17](#bib.bib50 "Annuitization and asset allocation")], [[12](#bib.bib45 "Optimal timing for annuitization, based on jump diffusion fund and stochastic mortality")], [[11](#bib.bib18 "On the free boundary of an annuity purchase")] among others. Hainaut and Deelstra [[12](#bib.bib45 "Optimal timing for annuitization, based on jump diffusion fund and stochastic mortality")] analyse an all-or-nothing setting where an individual can irreversibly convert their entire wealth into an immediate annuity. Their wealth is initially invested in a financial fund modelled as a jump-diffusion process, and mortality is introduced via time-dependent objective and subjective forces. The problem is formulated as an optimal-stopping problem and solved numerically. De Angelis and Stabile [[11](#bib.bib18 "On the free boundary of an annuity purchase")] examine the same setup with a fund following geometric Brownian motion and provide a rigorous probabilistic characterisation of the optimal stopping boundary together with numerical sensitivity analysis.
+Building on [[12](#bib.bib45 "Optimal timing for annuitization, based on jump diffusion fund and stochastic mortality")] and [[11](#bib.bib18 "On the free boundary of an annuity purchase")], who use a deterministic mortality force, [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")] extends their framework by modelling the subjective mortality force as a piecewise deterministic Markov process (introduced by M.H.A. Davis in [[9](#bib.bib17 "Markov models &amp; optimization")]). The mortality force takes constant random values between random jump times, allowing the model to capture a range of health dynamics, from sudden shocks (large, infrequent jumps) to a gradual, random worsening of life conditions (frequent small jumps).
+Within this framework, an individual invests in a fund (modelled as geometric Brownian motion) and must decide when to irreversibly convert all wealth into an annuity to maximise the expected discounted value of dividends, annuity payments, and bequest. They incorporate a bequest motive via a linear payoff for heirs in case of death before annuitization, modulated by a parameter ν∈[0,1] measuring the intensity of bequest motives.
+Through a careful probabilistic analysis, [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")] provides a complete characterisation of the solution. Specifically, depending on health state, optimal annuitization may occur in any of the following, mutually exclusive, situations: (i) when the retirement wealth exceeds an upper threshold, (ii) when it falls below a lower threshold, (iii) when it exits a given interval of value, (iv) never, no matter the retirement wealth or (v) immediately, no matter the retirement wealth.
+
+This paper applies the general theoretical framework developed in [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")] to a specific and more tractable case. We focus on an individual whose mortality is initially in a low state (l), reflecting good health. At a random time, however, a sudden and irreversible health shock may occur, moving the individual into a high-mortality state (h) that represents a permanent deterioration in health.
+This setting allows us to derive explicit analytical expressions for the value function and the optimal stopping boundary, offering clear economic interpretation and intuition that complements the broader theoretical results of the general model.
+The problem is first formulated as a two-dimensional optimal stopping problem, with the state variables given by the individual’s wealth and health status. Applying the methodology of [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")], the problem is then transformed into two nested one-dimensional optimal stopping problems, one for each health state. The problem is solved backwards, beginning with the high-mortality state (h). Since no further health shocks are possible in this state, the problem reduces to an optimal stopping problem with a constant mortality force, which has been solved in closed form by [[6](#bib.bib2 "The market value of optimal annuitization and bequest motives")] (cf. also [[7](#bib.bib95 "Optimal annuitization under piecewise deterministic mortality force")]). Thus, we leverage their results to fully characterise the value function and optimal annuitization strategies in state (l). Indeed, the solution for the high-mortality state is a key input for the problem in the low-mortality state. Here, the individual must weigh the value of annuitizing immediately against the value of waiting, which incorporates the option to annuitize later under either the current favourable health conditions or the less favourable ones following a potential health shock.
+
+The remainder of the paper is structured as follows. Section [2](#S2 "2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock") presents the model formulation, detailing the financial and mortality dynamics. The main contribution is presented in Section [3](#S3 "3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock"), where we derive explicit analytical solutions for the value function and optimal annuitization boundaries for an individual facing a health shock. In Section [4](#S4 "4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock"), we conduct a numerical analysis comparing the optimal strategy of this individual with that of a benchmark individual with a constant mortality force μ=μₗ. We also perform a sensitivity analysis to investigate how jump-related parameters (the severity of the health shock and its intensity) influence the timing of the annuitization decision. Our results offer economic and financial insights that would be difficult to extract from the general solution of the more complex model of [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")].
+Finally, we recall in Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock") the explicit solution for the value function and the associated stopping and continuation regions under a constant mortality force μ, as derived in [[7](#bib.bib95 "Optimal annuitization under piecewise deterministic mortality force")].
+
+## 2. Problem Formulation
+
+### 2.1. Financial and actuarial aspects
+
+Consider a probability space (Ω,G,P) equipped with a Brownian motion (Bₜ)ₜ≥0.
+Let 𝔽^B := (F^Bₜ)ₜ≥0 denote the right-continuous completion of the Brownian filtration with the P-null sets and with
+F^B_∞ := ∨ₜ≥0 F^Bₜ.
+The individual’s retirement wealth is invested in a financial fund whose dynamics follow
+
+
+$$
+\left\lbrace \begin{array}{ll}\mathrm{d}X_{t}=(\theta-\alpha)X_{t}\mathrm{d}t+\sigma X_{t}\mathrm{d}B_{t}, t\gt 0,\\
+X_{0}=x\gt 0,\end{array}\right.
+$$
+
+(2.1)
+
+
+where θ&gt;0 is the average continuous return of the financial investment, α≥0 is the constant dividend rate and σ&gt;0 is the volatility coefficient.
+
+The individual is initially in a low-mortality state (l), associated with a mortality force μₗ. A sudden health event may occur at a random time ξ, modelled as an exponential random variable with intensity λₗ&gt;0. When the shock occurs, the individual’s health state switches irreversibly to a high-mortality state (h), and the mortality force jumps to μₕ :=μₗ+Δ, with Δ≥0 capturing the severity of the health deterioration. The high-mortality state is absorbing, meaning that no further shocks can occur, we set λₕ=0.
+Letting the health-state process be
+Hₜ=l1_{t&lt;ξ}+h1_{t≥ξ}, the *subjective mortality force process* is then given by
+
+
+$$
+\mu_{t}=\mu_{l}\,\mathbf{1}_{\lbrace H_{t}=l\rbrace }+\mu_{h}\,\mathbf{1}_{\lbrace H_{t}=h\rbrace },\qquad t\geq 0.
+$$
+
+(2.2)
+
+
+For notational convenience, any quantity indexed by l or h is associated with the corresponding health state throughout the paper.
+
+To track the occurrence of the health shock over time, we introduce the filtration H := (Hₜ)ₜ≥0, with Hₜ := σ(Hₛ:s≤t) for t≥0, and H_∞ := ∨ₜ≥0 Hₜ. Next, we introduce the assumption of independence between financial and mortality risks.
+
+###### Assumption 2.1.
+
+The σ-algebras H_∞ and F^B_∞ are independent.
+
+Let 𝔽 := (Fₜ)ₜ≥0 with
+Fₜ = F^Bₜ ∨ Hₜ for t≥0, and F_∞ = ∨ₜ≥0 Fₜ.
+The enlarged filtration 𝔽 contains all the information about both the financial market and the individual’s health status.
+Assumption ([2.1](#S2.Thmtheorem1 "Assumption 2.1. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")) ensures that the filtration 𝔽 is right-continuous, see [[1](#bib.bib4 "Enlargement of filtration with finance in view"), Ch. 1.1.4, Prop. 1.12, p. 6].
+Then, we define the individual’s time of death τ_d following the canonical construction for a doubly stochastic random time (see, e.g., [[1](#bib.bib4 "Enlargement of filtration with finance in view"), Ch. 2.3.1]). Letting Θ be a random variable independent of F_∞ and exponentially distributed with parameter one, the death time is defined as
+
+
+$$
+\tau_{d}\coloneqq\inf\Big\lbrace t\geq 0:\int_{0}^{t}\mu_{s}\mathrm{d}s\geq\Theta\Big\rbrace .
+$$
+
+(2.3)
+
+
+At time t≥0, the individual uses their *subjective* mortality force process μₜ to compute their self-assessed life expectancy _z pₜ defined for t,z≥0 as follows
+
+
+$$
+{}_{z}p_{t}\coloneqq\mathsf{P}(\tau_{d}\gt t+z\mid\mathcal{F}_{t+z},\tau_{d}\gt t)\quad \coloneqq\frac{\mathsf{P}(\tau_{d}\gt t+z,\tau_{d}\gt t|\mathcal{F}_{t+z})}{\mathsf{P}(\tau_{d}\gt t\mid\mathcal{F}_{t+z})}=\exp\Big(-\int_{t}^{t+z}\mu_{s}\mathrm{d}s\Big),
+$$
+
+(2.4)
+
+
+where the last equality follows from the properties of the double stochastic Poisson setting (See [[1](#bib.bib4 "Enlargement of filtration with finance in view"), Ch. 2.3.2, Lemma 2.25, p. 42]).
+
+The insurer relies on the objective mortality force μ̂&gt;0, which is public information derived from demographic analysis of the population. Thus, it is assumed that the insurer has no knowledge of the individual’s personal health condition and instead relies on population-level data.
+According to standard actuarial theory, the value at time t≥0 of a life annuity paying at a rate of one monetary unit per year is given by:
+
+
+$$
+\hat{a}_{t}\coloneqq\int_{0}^{\infty}\mathrm{e}^{-(\hat{\rho}+\hat{\mu})s}ds=\frac{1}{\hat{\rho}+\hat{\mu}},
+$$
+
+(2.5)
+
+
+where ρ̂&gt;0 is the interest rate guaranteed by the insurer. On the other hand, the individual evaluates the annuity’s attractiveness by using the coefficient
+
+
+$$
+a_{t}\coloneqq\mathsf{E}\Big[\int_{0}^{\infty}\mathrm{e}^{-\rho u}{}_{u}p_{t} \mathrm{d}u\mid\mathcal{F}_{t}\Big].
+$$
+
+(2.6)
+
+
+The ratio aₜ/âₜ, known in actuarial science as ”money’s worth”, gives at any time the ratio between the individual’s valuation of the unitary annuity and its market price. It is directly related to the gap between subjective and objective mortality force. For individuals who are on average healthier (or less healthy) than the reference population, this ratio is greater (or lower) than 1, and the annuity is underpriced (or overpriced). When aₜ/âₜ=1, the annuity is actuarially fair.
+In the next proposition, we derive an explicit expression for the money’s worth. The proof is provided in the supplementary material.
+
+###### Proposition 2.2.
+
+For t≥0, the money’s worth aₜ/âₜ can be rewritten as
+
+
+$$
+\frac{a_{t}}{\hat{a}_{t}}=\mathbb{1}_{\lbrace t\lt \xi\rbrace }\,\delta_{l}+\mathbb{1}_{\lbrace t\geq\xi\rbrace }\,\delta_{h},
+$$
+
+(2.7)
+
+
+where for i∈{l,h}
+
+
+$$
+\delta_{i}\coloneqq\frac{(\rho+\lambda_{i}+\mu_{h})(\hat{\rho}+\hat{\mu})}{(\rho+\lambda_{i}+\mu_{i})(\rho+\mu_{h})}.
+$$
+
+(2.8)
+
+
+### 2.2. Optimization Problem
+
+The individual invests in the financial market and collects dividends at a constant rate α. At a random time τ:Ω→[0,∞], they may choose to convert their entire wealth into an immediate lifetime annuity.
+After annuitization, i.e. for t&gt;τ, the individual receives the annuity payments at a constant annual rate
+
+
+$$
+P_{\tau}\coloneqq\frac{X_{\tau}-K}{\hat{a}_{\tau}},
+$$
+
+(2.9)
+
+
+where K represents either a fixed acquisition tax (K&gt;0) or an incentive (K&lt;0).
+Should the individual die before the annuitization time, i.e. on the event {τ≥τ_d}, they leave a bequest equal to their wealth at the time of death.
+
+The individual weighs the cash flows using a linear utility. Since we are interested in the impact of the strength of bequest motives on the individual’s annuitization decision, with no loss of mathematical generality, we assume that the linear utility of the dividend and annuity payments has a unitary slope; instead, the utility from bequest is modulated by a parameter ν∈[0,1], measuring the strength of bequest motives.
+
+Let the filtration G be such that each σ-algebra Gₜ is defined as Gₜ :=∩ₛ&gt;t(Fₛ ∨σ(τ_d ∧ s)) and denote by T(G) the set of G-stopping times.
+The individual aims to maximise their expected payoff by optimally choosing the time of the annuity purchase.
+The optimisation problem reads
+
+
+$$
+V_{0}=\sup_{\tau\in\mathcal{T}(\mathbb{G})}\mathsf{E}\Big[\int_{0}^{\tau_{d}\wedge\tau}\mathrm{e}^{-\rho t}\alpha X_{t}\mathrm{d}t+\mathbb{1}_{\lbrace \tau_{d}\leq\tau\rbrace }\mathrm{e}^{-\rho\tau_{d}}\nu X_{\tau_{d}}+P_{\tau}\int_{\tau_{d}\wedge\tau}^{\tau_{d}}\mathrm{e}^{-\rho t}\mathrm{d}t\Big].
+$$
+
+(2.10)
+
+
+The following assumption ensures that the above problem is well-posed (cf. [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force"), Prop. 5.1]).
+
+###### Assumption 2.3.
+
+θ-α-ρ-μₗ&lt;0.
+
+The problem ([2.10](#S2.E10 "In 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")) can be cast in a Markovian framework, see [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force"), Prop. 2.5]. In particular V₀=V(x,μₗ) for
+
+
+$$
+V(x,\mu_{l})=\sup_{\tau\in\mathcal{T}(\mathbb{F}^{B})}\mathsf{E}_{x,\mu_{l}}\Big[\mathrm{e}^{-r_{l}\tau}\delta_{l}(X_{\tau}-K)+\int_{0}^{\tau}\mathrm{e}^{-r_{l}t}\big[(\alpha+\nu\mu_{l})X_{t}+\lambda_{l}V(X_{t},\mu_{h})\big]\mathrm{d}t\Big],
+$$
+
+(2.11)
+
+
+where
+
+
+$$
+V(x,\mu_{h})=\sup_{\tau\in\mathcal{T}(\mathbb{F}^{B})}\mathsf{E}_{x,\mu_{h}}\Big[\mathrm{e}^{-r_{h}\tau}\delta_{h}(X_{\tau}-K)+\int_{0}^{\tau}\mathrm{e}^{-r_{h}t}(\alpha+\nu\mu_{h})X_{t}\mathrm{d}t\Big],
+$$
+
+(2.12)
+
+
+with rᵢ :=ρ+μᵢ+λᵢ and P_x,μᵢ(·)=P(·|X₀=x,μ₀=μᵢ) for i={l,h}.
+
+The reformulation above reduces the problem to an optimal stopping problem on the 1-dimensional diffusion (Xₜ)ₜ≥0 and V(x,μᵢ) depends explicitly on the mortality state μᵢ only in a parametric way.
+Moreover, the regularity established in [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force"), Thm 2.6] allows V(·,μᵢ) to be extended to [0,∞), so that the continuation and stopping regions can be defined as
+
+
+$$
+\mathcal{S}_{i}\coloneqq\lbrace x\in[0,\infty):V(x,\mu_{i})=\delta_{i}(x-K)\rbrace ,\qquad\mathcal{C}_{i}\coloneqq[0,\infty)\setminus\mathcal{S}_{i}
+$$
+
+(2.13)
+
+
+for i={l,h}.
+The optimal stopping time is the first entry time of the process (Xₜ)ₜ≥0 in the stopping region Sᵢ, i.e. $\tau^{\ast }_{i}\coloneqq\inf\lbrace t\geq 0:X_{t}\in\mathcal{S}_{i}\rbrace$.
+
+The aim of this paper is to derive an explicit characterisation of the value function V(x,μₗ) and the associated continuation and stopping regions. To this end, we introduce the infinitesimal generator L of the process (Xₜ)ₜ≥0
+
+$$
+(\mathcal{L}u)(x):=\frac{1}{2} \sigma^{2}x^{2}u_{xx}(x)+(\theta-\alpha)xu_{x}(x),\quad\text{for any} u\in C^{2}(\mathbb{R}),
+$$
+
+(2.14)
+
+where uₓ=∂ u/∂ x and uₓₓ=∂²u/∂ x².
+The explicit solutions are obtained by solving the associated free-boundary problem:
+
+
+$$
+\mathbb{L}V(x,\mu_{l})-r_{l}V(x,\mu_{l})=-(\alpha+\nu\mu_{l})x-\lambda_{l}V(x,\mu_{h}),\quad x\in\mathcal{C}_{l},
+$$
+
+(2.15) (cf. [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force"), Thm 2.6]).
+It is useful to recall (cf. [[3](#bib.bib13 "Handbook of brownian motion – facts and formulae"), Ch. II.1, pp. 18-19]) that the fundamental solutions to Lu=rᵢ u are given for i∈{l,h} by ψ(x,μᵢ):=x^γ⁺ᵢ and ϕ(x,μᵢ):=x^γ⁻ᵢ, where
+
+
+$$
+\gamma^{\pm}_{i}\coloneqq\frac{1}{2}-\frac{\theta-\alpha}{\sigma^{2}}\pm\sqrt{\left(\frac{1}{2}-\frac{\theta-\alpha}{\sigma^{2}}\right)^{2}+\frac{2r_{i}}{\sigma^{2}}}.
+$$
+
+(2.16)
+
+
+The value function V(x,μₕ) corresponds to the case of a constant mortality force μₕ. The characterization of the stopping and continuation regions, Sₕ and Cₕ, is established in [[6](#bib.bib2 "The market value of optimal annuitization and bequest motives")]. Although a closed-form expression for V(x,μₕ) is not explicitly stated there, it can be directly obtained from the results therein. An alternative derivation is given in [[7](#bib.bib95 "Optimal annuitization under piecewise deterministic mortality force"), Ch. 3.4]. We recall in Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock") the explicit solution for the value function and the associated stopping and continuation regions under a generic constant mortality force μ. This is particularly useful because it enables a clear comparison between the optimal annuitization behaviour of an individual exposed to stochastic mortality risk and that of a benchmark individual facing a constant mortality force μ. Such a comparison, which we carry out in Section [4](#S4 "4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock"), highlights the impact of health uncertainty on annuitization choices. In particular, the post-shock value function V(x,μₕ) required in our analysis follows directly from these generic results by setting μ=μₕ.
+
+## 3. Explicit solutions
+
+In this section, we present closed-form expressions for the value function V(x,μₗ) and the associated continuation and stopping regions. The results are organised into four propositions, covering all parameter configurations of the model. Proofs are deferred to the supplementary material.
+
+For i∈{l,h}, let
+
+
+$$
+M_{i}\coloneqq(\delta_{i}-\beta_{i})(\theta-\alpha-r_{i})+\lambda_{i}\max\lbrace \delta_{h},\beta_{h}\rbrace
+$$
+
+(3.1)
+
+
+where
+
+
+$$
+\beta_{i}\coloneqq\frac{\alpha+\nu\mu_{i}}{r_{i}+\alpha-\theta}.
+$$
+
+(3.2)
+
+
+The coefficient βᵢ reflects the combined effect of dividend payments and bequest motives, scaled by the discounting rᵢ and the fund’s excess return (θ-α). The term δᵢ in [2.8](#S2.E8 "In Proposition 2.2. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock") corresponds to the individual’s valuation of the annuity relative to its market price (money’s worth).
+Thus, the term δₗ-βₗ measures the attractiveness of annuitization compared to remaining invested in the financial fund in the pre-shock state, while the term λₗ max{δₕ,βₕ} accounts for the post-shock attractiveness weighted by the shock intensity.
+Recalling that θ-α-rₗ&lt;0 (Assumption [2.3](#S2.Thmtheorem3 "Assumption 2.3. ‣ 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), the sign of Mₗ provides an indicator of whether the annuity is overall more appealing than staying invested in the fund when the mortality may jump.
+Notice that, in the post-shock state, Mₕ reduces to (δₕ-βₕ)(θ-α-rₕ) since λₕ=0. Assumption [2.3](#S2.Thmtheorem3 "Assumption 2.3. ‣ 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock") also implies θ-α-rₕ&lt;0 and the sign of Mₕ coincides with that of δₕ-βₕ, which determines the structure of the post-shock continuation and stopping regions (cf. Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+
+For the sake of simplifying the derivation of explicit expressions, we assume
+
+###### Assumption 3.1.
+
+Δ≠λₗ.
+
+The exclusion of the case Δ=λₗ is mathematically convenient but theoretically not essential.
+In this case the characteristic exponents γₕ⁻ and γₗ⁻ coincide, and the value function V(x,μₗ) in Propositions [3.3](#S3.Thmtheorem3 "Proposition 3.3. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock") and [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.2. Case 𝐾&gt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock") acquires an additional term of the form x^γₗ⁻log x, which makes the closed-form representation considerably more cumbersome.
+
+### 3.1. Case K&lt;0
+
+We focus on the scenario K&lt;0, representing an incentive for purchasing the annuity. In the next proposition, we analyse the case δₕ≥βₕ, and in Proposition [3.3](#S3.Thmtheorem3 "Proposition 3.3. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock") the case δₕ&lt;βₕ. It is useful to introduce
+
+
+$$
+M^{\delta}_{l}\coloneqq\mathbf{1}_{\lbrace \delta_{h}\geq\beta_{h}\rbrace }M_{l},\qquad M^{\beta}_{l}\coloneqq\mathbf{1}_{\lbrace \delta_{h}\lt \beta_{h}\rbrace }M_{l}.
+$$
+
+(3.3)
+
+
+Then, we are now ready to state our main results.
+
+###### Proposition 3.2.
+
+Let K&lt;0 and δₕ≥βₕ.
+
+- If Mᵟₗ≤0, then Cₗ=∅, Sₗ=[0,∞) and V(x,μₗ)=δₗ(x-K).
+- If Mᵟₗ&gt;0, then Cₗ=(x¹ₗ,∞), Sₗ=[0,x¹ₗ] and
+
+
+$$
+V(x,\mu_{l})=\delta_{l}(x-K)+\mathbf{1}_{\lbrace x\gt x^{1}_{l}\rbrace }\Big[\zeta^{1}_{l}x^{\gamma^{-}_{l}}+\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}x-\frac{\hat{\rho}+\hat{\mu}}{r_{l}}K\Big]
+$$
+
+(3.4)
+
+
+  with γ⁻ₗ given in ([2.16](#S2.E16 "In 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), Mᵟₗ in ([3.3](#S3.E3 "In 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")), and
+
+
+$$
+x^{1}_{l}\coloneqq\frac{\gamma^{-}_{l}(\hat{\rho}+\hat{\mu})(\theta-\alpha-r_{l})K}{(\gamma^{-}_{l}-1)r_{l}M^{\delta}_{l}},\qquad\zeta^{1}_{l}\coloneqq-\Big[\frac{(\hat{\rho}+\hat{\mu})K}{(\gamma^{-}_{l}-1)r_{l}}\Big]^{1-\gamma^{-}_{l}}\Big[\frac{\gamma^{-}_{l}(\theta-\alpha-r_{l})}{M^{\delta}_{l}}\Big]^{-\gamma^{-}_{l}}.
+$$
+
+(3.5)
+
+
+The above proposition describes the scenario where the post-shock condition δₕ≥βₕ holds, meaning that the annuity is sufficiently attractive relative to the investment fund. Combined with the financial incentive to purchase (K&lt;0), this leads to an immediate annuitization strategy. Consequently, the stopping region is Sₕ=[0,∞), meaning the individual after the health shock will annuitize at any wealth level (cf. Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+The optimal behaviour before the shock depends on the sign of Mᵟₗ (equivalently, Mₗ), which determines the relative appeal of the fund versus the annuity.
+When Mᵟₗ≤0, which occurs when δₗ is sufficiently larger than βₗ, annuitization is more attractive than remaining in the fund, and the individual annuitizes immediately at any wealth level, i.e. Sₗ=[0,∞).
+When Mᵟₗ&gt;0, which for instance occurs when βₗ≥δₗ, the investment fund offers a valuable alternative. In this case, annuitization is delayed until wealth falls below a threshold x¹ₗ. For wealth levels above this threshold, the individual prefers the financial investment.
+
+###### Proposition 3.3.
+
+Let K&lt;0 and δₕ&lt;βₕ.
+
+- If Mᵝₗ≤0, then Cₗ=∅, Sₗ=[0,∞) and V(x,μₗ)=δₗ(x-K).
+- If Mᵝₗ&gt;0, then there is x²ₗ&gt;0 such that Cₗ=(x²ₗ,∞) and Sₗ=[0,x²ₗ].
+
+  - If x²ₗ&gt;x²ₕ, then x²ₗ solves
+
+$$
+\frac{(\gamma^{-}_{l}-1)M^{\beta}_{l}}{\gamma^{-}_{l}(\theta-\alpha-r_{l})}x+\frac{\lambda_{l}\zeta^{2}_{h}(\gamma^{-}_{l}-\gamma^{-}_{h})}{\gamma^{-}_{l}(\Delta-\lambda_{l})}{x}^{\gamma^{-}_{h}}-\delta_{l}K=0,
+$$
+
+(3.6)
+
+    where (γ⁻ᵢ)_[i={l,h}] in ([2.16](#S2.E16 "In 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), Mᵝₗ in ([3.3](#S3.E3 "In 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")) and
+
+
+$$
+x^{2}_{h}\coloneqq\frac{\delta_{h}K\gamma^{-}_{h}}{(\gamma^{-}_{h}-1)(\delta_{h}-\beta_{h})},\qquad\zeta^{2}_{h}\coloneqq\Big(\frac{\delta_{h}K}{\gamma^{-}_{h}-1}\Big)^{1-\gamma^{-}_{h}}\Big(\frac{\delta_{h}-\beta_{h}}{\gamma^{-}_{h}}\Big)^{\gamma^{-}_{h}}.
+$$
+
+(3.7)
+
+
+    In this case, the value function is
+
+
+$$
+V(x,\mu_{l})=\delta_{l}(x-K)+\mathbf{1}_{\left\lbrace x\gt x^{2}_{l}\right\rbrace }\Big(\zeta^{2}_{l}x^{\gamma^{-}_{l}}-\delta_{l}K+\frac{M^{\beta}_{l}}{\theta-\alpha-r_{l}}x+\frac{\lambda_{l}\zeta^{2}_{h}}{\Delta-\lambda_{l}}x^{\gamma^{-}_{h}}\Big)
+$$
+
+(3.8)
+
+
+    with
+
+
+$$
+\zeta^{2}_{l}\coloneqq-\frac{M^{\beta}_{l}}{\gamma^{-}_{l}(\theta-\alpha-r_{l})}{(x^{2}_{l})}^{1-\gamma^{-}_{l}}-\frac{\gamma^{-}_{h}\lambda_{l}\zeta^{2}_{h}}{\gamma^{-}_{l}(\Delta-\lambda_{l})}{(x^{2}_{l})}^{\gamma^{-}_{h}-\gamma^{-}_{l}}.
+$$
+
+(3.9)
+
+
+  - If x²ₗ≤x²ₕ, then x²ₗ solves
+
+
+$$
+\frac{\gamma^{-}_{l}-\gamma^{+}_{l}}{\gamma^{-}_{l}}\varpi^{2}_{l}(x^{2}_{h})^{1-\gamma^{+}_{l}}{x}^{\gamma^{+}_{l}}+\frac{\gamma^{-}_{l}-1}{\gamma^{-}_{l}}\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}x-\frac{\hat{\rho}+\hat{\mu}}{r_{l}}K=0,
+$$
+
+(3.10)
+
+
+    with Mᵟₗ defined in ([3.3](#S3.E3 "In 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")) and
+
+
+$$
+\varpi^{2}_{l}\coloneqq\Big[\frac{\gamma^{-}_{l}-1}{\theta-\alpha-r_{l}}+\frac{\gamma^{-}_{l}(\gamma^{-}_{h}-1)}{r_{l}\gamma^{-}_{h}}+\frac{\gamma^{-}_{h}-\gamma^{-}_{l}}{\gamma^{-}_{h}(\Delta-\lambda_{l})}\Big]\frac{\lambda_{l}(\delta_{h}-\beta_{h})}{\gamma^{+}_{l}-\gamma^{-}_{l}}.
+$$
+
+(3.11)
+
+
+    In this case, the value function is
+
+
+$$
+V(x,\mu_{l})=\mathbf{1}_{\lbrace x^{2}_{l}\lt x\leq x^{2}_{h}\rbrace }\Big[\varpi^{2}_{l}(x^{2}_{h})^{1-\gamma^{+}_{l}}x^{\gamma^{+}_{l}}+\hat{\zeta}^{2}_{l}x^{\gamma^{-}_{l}}+\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}x-\frac{\hat{\rho}+\hat{\mu}}{r_{l}}K\Big]\quad \quad+\mathbf{1}_{\lbrace x\gt x^{2}_{h}\rbrace }\Big[\big(\varpi^{2}_{l}(x^{2}_{h})^{1-\gamma^{-}_{l}}+\pi^{2}_{l}(x^{2}_{h})^{-\gamma^{-}_{l}}\big)x^{\gamma^{-}_{l}}+\hat{\zeta}^{2}_{l}x^{\gamma^{-}_{l}}-\delta_{l}K\quad \quad+\frac{M^{\beta}_{l}}{\theta-\alpha-r_{l}}x+\frac{\lambda_{l}\zeta^{2}_{h}}{\Delta-\lambda_{l}}x^{\gamma^{-}_{h}}\Big]+\delta_{l}(x-K)
+$$
+
+(3.12)
+
+
+    with
+
+
+$$
+\hat{\zeta}^{2}_{l}\coloneqq-\frac{\gamma^{+}_{l}}{\gamma^{-}_{l}}\varpi^{2}_{l}(x^{2}_{h})^{1-\gamma^{+}_{l}}{(x^{2}_{l})}^{\gamma^{+}_{l}-\gamma^{-}_{l}}-\frac{1}{\gamma^{-}_{l}}\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}{(x^{2}_{l})}^{1-\gamma^{-}_{l}},\quad \pi^{2}_{l}\coloneqq\Big[\frac{1}{r_{l}}+\frac{\gamma^{-}_{h}}{(\theta-\alpha-r_{l})(\gamma^{-}_{h}-1)}-\frac{1}{(\Delta-\lambda_{l})(\gamma^{-}_{h}-1)}\Big]\lambda_{l}\delta_{h}K.
+$$
+
+(3.13)
+
+
+The above proposition describes the scenario where, after the health shock, the financial index dominates the annuity’s value (βₕ&gt;δₕ), yet a financial incentive to purchase exists (K&lt;0). In the post-shock regime, the individual annuitizes only when wealth falls below the threshold x²ₕ defined in ([3.7](#S3.E7 "In item (ii.1) ‣ item (ii) ‣ Proposition 3.3. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")), i.e. Sₕ=[0,x²ₕ] (cf. Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+The optimal strategy before the shock is determined by the sign of Mᵝₗ. If Mᵝₗ≤0, immediate annuitization is optimal at any wealth level, that is Sₗ=[0,∞). By contrast, when Mᵝₗ&gt;0, the individual adopts a threshold strategy, choosing to annuitize only if wealth drops below the threshold x²ₗ. This pre-shock threshold is defined as the solution to a nonlinear equation, and its relation to the post-shock threshold x²ₕ is generally not known in closed form (cf. Proposition [3.3](#S3.Thmtheorem3 "Proposition 3.3. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")–(ii)).
+Consequently, the proposition gives rise to two possible configurations depending on the parameters. The first is Sₗ ⊆Sₕ, which occurs if x²ₗ≤x²ₕ. This means the individual requires a lower wealth level to annuitize before the shock than after it. The second configuration is $\mathcal{S}_{l}\supset\mathcal{S}_{h}$, which occurs if x²ₗ&gt;x²ₕ. Here, the individual is willing to annuitize at a higher wealth level pre-shock than post-shock. The specific ordering depends on the model parameters and reflects the individual’s complex trade-off between pre-shock investment opportunities and the risk of future health deterioration.
+
+### 3.2. Case K&gt;0
+
+In the next proposition, we analyse the case δₕ≤βₕ, and in Proposition [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.2. Case 𝐾&gt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock") the case δₕ&gt;βₕ, when the annuity purchase involves a tax (K&gt;0).
+
+###### Proposition 3.4.
+
+Let K&gt;0 and δₕ≤βₕ.
+
+- If Mᵝₗ&lt;0, then Cₗ=[0,x³ₗ), Sₗ=[x³ₗ,∞) and
+
+
+$$
+V(x,\mu_{l})=\delta_{l}(x-K)+\mathbf{1}_{\lbrace x\lt x^{3}_{l}\rbrace }\Big(\zeta^{3}_{l}x^{\gamma^{+}_{l}}+\frac{M^{\beta}_{l}}{\theta-\alpha-r_{l}}x-\delta_{l}K\Big)
+$$
+
+(3.14)
+
+
+  with γ⁺ₗ given in ([2.16](#S2.E16 "In 2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), Mᵝₗ in ([3.3](#S3.E3 "In 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")), δₗ in ([2.8](#S2.E8 "In Proposition 2.2. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")) and
+
+
+$$
+x^{3}_{l}\coloneqq\frac{\gamma^{+}_{l}(\theta-\alpha-r_{l})\delta_{l}K}{(\gamma^{+}_{l}-1)M^{\beta}_{l}},\qquad\zeta^{3}_{l}\coloneqq-\Big(\frac{\delta_{l}K}{\gamma^{+}_{l}-1}\Big)^{1-\gamma^{+}_{l}}\Big(\frac{\gamma^{+}_{l}(\theta-\alpha-r_{l})}{M^{\beta}_{l}}\Big)^{-\gamma^{+}_{l}}.
+$$
+
+(3.15)
+
+
+- If Mᵝₗ≥0, then Cₗ=[0,∞), Sₗ=∅, and
+
+
+$$
+V(x,\mu_{l})=\Big(\delta_{l}+\frac{M^{\beta}_{l}}{r_{l}+\alpha-\theta}\Big)x.
+$$
+
+(3.16)
+
+
+The above proposition describes the scenario in which the post-shock money’s worth of the annuity, δₕ, is dominated by the financial index, βₕ, and the annuity purchase is subject to a fee (K&gt;0). Under these conditions, in the post-shock regime annuitization is never optimal, resulting in an empty stopping region, i.e., Sₕ=∅ (cf. Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+In the pre-shock regime, however, annuitization may still be optimal. Specifically, if Mᵝₗ&lt;0, a condition that arises when δₗ is sufficiently larger than βₗ, the annuity remains more attractive than the financial investment even after accounting for the fee. In this case, the individual will annuitize once wealth exceeds the threshold x³ₗ. Conversely, if Mᵝₗ≥0, the annuity is not sufficiently attractive to outweigh the financial investment opportunity, and the individual will never annuitize, i.e., Sₗ=∅.
+
+###### Proposition 3.5.
+
+Let K&gt;0 and δₕ&gt;βₕ.
+
+- If Mᵟₗ&lt;0, then there is x⁴ₗ&gt;0 such that Cₗ=[0,x⁴ₗ) and Sₗ=[x⁴ₗ,∞).
+
+  - If x⁴ₗ&lt;x⁴ₕ, then x⁴ₗ solves
+
+
+$$
+\frac{M^{\beta}_{l}(\gamma^{+}_{l}-1)}{\gamma^{+}_{l}(\theta-\alpha-r_{l})}x+\frac{\lambda_{l}\zeta^{4}_{h}(\gamma^{+}_{l}-\gamma^{+}_{h})}{\gamma^{+}_{l}(\Delta-\lambda_{l})}{x}^{\gamma^{+}_{h}}-\delta_{l}K=0,
+$$
+
+(3.18)
+
+
+    with
+
+
+$$
+x^{4}_{h}\coloneqq\frac{\delta_{h}K\gamma^{+}_{h}}{(\gamma^{+}_{h}-1)(\delta_{h}-\beta_{h})},\qquad\zeta^{4}_{h}\coloneqq\Big(\frac{\delta_{h}K}{\gamma^{+}_{h}-1}\Big)^{1-\gamma^{+}_{h}}\Big(\frac{\delta_{h}-\beta_{h}}{\gamma^{+}_{h}}\Big)^{\gamma^{+}_{h}}\gt 0.
+$$
+
+(3.19)
+
+
+    Then, the value function is
+
+
+$$
+V(x,\mu_{l})=\delta_{l}(x-K)+\mathbf{1}_{x\lt x^{4}_{l}}\Big(\zeta^{4}_{l}x^{\gamma^{+}_{l}}-\delta_{l}K+\frac{M^{\beta}_{l}}{\theta-\alpha-r_{l}}x+\frac{\lambda_{l}\zeta^{4}_{h}}{\Delta-\lambda_{l}}x^{\gamma^{+}_{h}}\Big),
+$$
+
+(3.20)
+
+
+    with
+
+
+$$
+\zeta^{4}_{l}\coloneqq-\frac{M^{\beta}_{l}}{\gamma^{+}_{l}(\theta-\alpha-r_{l})}{(x^{4}_{l})}^{1-\gamma^{+}_{l}}-\frac{\lambda_{l}\zeta^{4}_{h}\gamma^{+}_{h}}{\gamma^{+}_{l}(\Delta-\lambda_{l})}{(x^{4}_{l})}^{\gamma^{+}_{h}-\gamma^{+}_{l}}.
+$$
+
+(3.21)
+
+
+  - If x⁴ₗ≥x⁴ₕ, then x⁴ₗ solves
+
+
+$$
+\frac{\gamma^{+}_{l}-\gamma^{-}_{l}}{\gamma^{+}_{l}}\varpi^{4}_{l}(x^{4}_{h})^{1-\gamma^{-}_{l}}{x}^{\gamma^{-}_{l}}+\frac{\gamma^{+}_{l}-1}{\gamma^{+}_{l}}\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}x-\frac{\hat{\rho}+\hat{\mu}}{r_{l}}K=0,
+$$
+
+(3.23)
+
+
+    with
+
+
+$$
+\varpi^{4}_{l}\coloneqq\Big[\frac{(1-\gamma^{+}_{l})}{\theta-\alpha-r_{l}}-\frac{\gamma^{+}_{l}(\gamma^{+}_{h}-1)}{r_{l}\gamma^{+}_{h}}+\frac{\gamma^{+}_{l}-\gamma^{+}_{h}}{\gamma^{+}_{h}(\Delta-\lambda_{l})}\Big]\frac{\lambda_{l}(\delta_{h}-\beta_{h})}{\gamma^{+}_{l}-\gamma^{-}_{l}}.
+$$
+
+(3.24)
+
+
+    In this case, the value function is
+
+
+$$
+V(x,\mu_{l})=\delta_{l}(x-K)+\mathbf{1}_{\lbrace x\leq x^{4}_{h}\rbrace }\Big[\Big(\hat{\zeta}^{4}_{l}+\varpi^{4}_{l}(x^{4}_{h})^{1-\gamma^{+}_{l}}+\pi^{4}_{l}(x^{4}_{h})^{-\gamma^{+}_{l}}\Big)x^{\gamma^{+}_{l}}\quad -\delta_{l}K+\frac{M^{\beta}_{l}}{\theta-\alpha-r_{l}}x+\frac{\lambda_{l}\zeta^{4}_{h}}{\Delta-\lambda_{l}}x^{\gamma^{+}_{h}}\Big]\quad \quad+\mathbf{1}_{\lbrace x^{4}_{h}\lt x\lt x^{4}_{l}\rbrace }\Big[\hat{\zeta}^{4}_{l}x^{\gamma^{+}_{l}}+\varpi^{4}_{l}(x^{4}_{h})^{1-\gamma^{-}_{l}}x^{\gamma^{-}_{l}}+\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}x-\frac{\hat{\rho}+\hat{\mu}}{r_{l}}K\Big]
+$$
+
+(3.25)
+
+
+    with
+
+
+$$
+\hat{\zeta}^{4}_{l}\coloneqq-\frac{\gamma^{-}_{l}}{\gamma^{+}_{l}}\varpi^{4}_{l}(x^{4}_{h})^{1-\gamma^{-}_{l}}{(x^{4}_{l})}^{\gamma^{-}_{l}-\gamma^{+}_{l}}-\frac{1}{\gamma^{+}_{l}}\frac{M^{\delta}_{l}}{\theta-\alpha-r_{l}}{(x^{4}_{l})}^{1-\gamma^{+}_{l}},\quad \pi^{4}_{l}\coloneqq\Big[\frac{1}{r_{l}}+\frac{\gamma^{+}_{h}}{(\theta-\alpha-r_{l})(\gamma^{+}_{h}-1)}-\frac{1}{(\Delta-\lambda_{l})(\gamma^{+}_{h}-1)}\Big]\lambda_{l}\delta_{h}K.
+$$
+
+(3.26)
+
+
+- If Mᵟₗ≥0, then Cₗ=[0,∞), Sₗ=∅, and
+
+
+$$
+V(x,\mu_{l})=\beta_{l}x+\lambda_{l}x\alpha_{1}(x)+\lambda_{l}\zeta^{4}_{h}x^{\gamma^{+}_{h}}\alpha_{2}(x)-\lambda_{l}\delta_{h}K\alpha_{3}(x)
+$$
+
+(3.27)
+
+
+  with
+
+
+$$
+\alpha_{1}(x)\coloneqq\frac{\delta_{h}}{r_{l}+\alpha-\theta}\mathbf{1}_{\lbrace x\geq x^{4}_{h}\rbrace }+\Big[\frac{\beta_{h}}{r_{l}+\alpha-\theta}\quad \quad+\frac{(\delta_{h}-\beta_{h})(1-\gamma^{+}_{l})}{(r_{l}+\alpha-\theta)(\gamma^{-}_{l}-\gamma^{+}_{l})}\Big(\Big(\frac{x^{4}_{h}}{x}\Big)^{1-\gamma^{-}_{l}}-\frac{1-\gamma^{-}_{l}}{1-\gamma^{+}_{l}}\Big(\frac{x^{4}_{h}}{x}\Big)^{1-\gamma^{+}_{l}}\Big)\Big]\mathbf{1}_{\lbrace x\lt x^{4}_{h}\rbrace }
+$$
+
+$$
+\alpha_{2}(x)\coloneqq\Big[\frac{1}{\lambda_{l}-\Delta}-\frac{\gamma^{+}_{h}-\gamma^{+}_{l}}{(\lambda_{l}-\Delta)(\gamma^{-}_{l}-\gamma^{+}_{l})}\Big(\Big(\frac{x^{4}_{h}}{x}\Big)^{\gamma^{+}_{h}-\gamma^{-}_{l}}-\frac{\gamma^{+}_{h}-\gamma^{-}_{l}}{\gamma^{+}_{h}-\gamma^{+}_{l}}\Big(\frac{x^{4}_{h}}{x}\Big)^{\gamma^{+}_{h}-\gamma^{+}_{l}}\Big)\Big]\mathbf{1}_{\lbrace x\lt x^{4}_{h}\rbrace }
+$$
+
+$$
+\alpha_{3}(x)\coloneqq\frac{1}{r_{l}}\mathbf{1}_{\lbrace x\geq x^{4}_{h}\rbrace }-\frac{\gamma^{+}_{l}}{r_{l}(\gamma^{-}_{l}-\gamma^{+}_{l})}\Big[\Big(\frac{x^{4}_{h}}{x}\Big)^{-\gamma^{-}_{l}}-\frac{\gamma^{-}_{l}}{\gamma^{+}_{l}}\Big(\frac{x^{4}_{h}}{x}\Big)^{-\gamma^{+}_{l}}\Big]\mathbf{1}_{\lbrace x\lt x^{4}_{h}\rbrace }
+$$
+
+(3.28)
+
+
+The above proposition characterises the scenario where, after the health shock, the annuity is more attractive than the financial investment (δₕ&gt;βₕ) but its purchase involves a fee (K&gt;0). In the post-shock regime, the individual will purchase the annuity only when wealth exceeds a critical threshold x⁴ₕ, defined in ([3.19](#S3.E19 "In item (i.1) ‣ item (i) ‣ Proposition 3.5. ‣ 3.2. Case 𝐾&gt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")). This results in the stopping region Sₕ=[x⁴ₕ,∞) (cf. Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+The pre-shock strategy depends on the sign of Mᵟₗ. If Mᵟₗ&lt;0, the annuity remains relatively appealing before the shock, and annuitization becomes optimal once wealth rises above a pre-shock threshold x⁴ₗ. This threshold is defined as the solution to a nonlinear equation (cf. Proposition [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.2. Case 𝐾&gt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")–(i)). The relationship between the pre- and post-shock thresholds, x⁴ₗ and x⁴ₕ, generally depends on the model parameters and is not known in closed form. Consequently, the health shock can either shrink or expand the stopping region; that is, the shock may either raise or lower the wealth level required for annuitization to be optimal.
+If Mᵟₗ≥0, the annuity is never sufficiently attractive before the shock to outweigh the financial investment, and immediate annuitization is never optimal, i.e., Sₗ=∅ (cf. Proposition [3.5](#S3.Thmtheorem5 "Proposition 3.5. ‣ 3.2. Case 𝐾&gt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")–(ii)).
+
+### 3.3. Case K=0
+
+The case with no incentives and no fees (K=0) leads to a degenerate optimal stopping problem where the optimal strategy is no longer of a threshold type. The following proposition characterises the value function and optimal strategy.
+
+###### Proposition 3.6.
+
+Let K=0. If Mₗ≤0 then Cₗ=∅, Sₗ=[0,∞) and V(x,μₗ)=δₗ x. If Mₗ&gt;0 then Cₗ=(0,∞), Sₗ={0} and
+
+
+$$
+V(x,\mu_{l})=\Big(\delta_{l}+\frac{M_{l}}{r_{l}+\alpha-\theta}\Big)x.
+$$
+
+(3.29)
+
+
+The above proposition describes the case of no fees or incentives (K=0), the annuitization decision is no longer of the threshold type, and the individual either annuitizes immediately or never, depending entirely on the relative attractiveness of the annuity versus the financial investment in each health state.
+If, after the health shock, the annuity is at least as attractive as the financial investment (δₕ≥βₕ), the individual will choose to annuitize immediately upon the shock’s occurrence. The pre-shock strategy, however, depends on the sign of Mᵟₗ. If Mᵟₗ≤0, the annuity is also attractive in the healthy state, making immediate annuitization optimal. If Mᵟₗ&gt;0, the annuity is not appealing before the shock, and the individual will delay annuitization until the health shock occurs.
+On the other hand, if the annuity is less attractive than the financial investment after the shock (δₕ&lt;βₕ), the individual will never annuitize post-shock. The decision in the healthy state is, again, determined by the sign of Mₗᵝ. If Mₗᵝ≤0, annuitization is immediately optimal. If Mₗᵝ&gt;0, the annuity is never an attractive option, and the individual will never annuitize.
+
+## 4. Numerical analysis of annuitization decisions
+
+In this section, we provide a numerical illustration of our theoretical results by comparing the optimal annuitization strategies of two individuals. The first, Individual A, faces a constant mortality force, while the second, Individual B, is exposed to a health shock that increases mortality risk. This comparison highlights how stochastic mortality influences annuitization behaviour. Mortality dynamics are calibrated using data from the Human Mortality Database.
+
+- Individual A is a 60-year-old Italian male whose mortality is assumed to follow a constant force of mortality μ throughout life. To determine this parameter, we rely on the fact that the expected lifetime τ_d^A for a 60-year-old Italian male in 2010 was 22.41 years. Thus,
+
+
+$$
+\mathsf{E}[\tau_{d}^{A}]=\int_{0}^{\infty}\mathrm{e}^{-\mu t}dt=\frac{1}{\mu}=22.41,
+$$
+
+(4.1)
+
+
+  which yields μ≈ 0.044623.
+- Individual B is also a 60-year-old Italian male and initially shares the same mortality force as Individual A (μₗ=μ). However, their mortality is subject to a health shock. We set the shock intensity to λₗ=0.1, implying the health shock is expected to occur on average after 10 years. Upon occurrence, the mortality force irreversibly jumps to μₕ=1/14.45≈ 0.069204, which corresponds to the constant mortality force for a 70-year-old Italian male in 2020. Thus, the increase in the mortality rate due to the health shock is Δ=μₕ-μₗ ≈ 0.024581. With one million simulations of the path of μₜ, we find that the life expectancy of Individual B is 16.91 years.
+
+We estimate financial market parameters θ and σ using S&amp;P500 monthly data during the period 1980-2005, obtaining θ≈ 0.094864 and σ≈ 0.154520.
+The objective interest rate ρ̂, estimated from 3-month T-bill monthly data over the same period, is ρ̂≈ 0.059970, and we set ρ=ρ̂. We also fix α=0.8θ≈ 0.075891 and ν=0.25.
+Then, we assume that the objective mortality force μ̂ is equal to the constant mortality rate μ or equivalently to μₗ. Under this assumption, δ=1 so that the annuity is actuarially fair for Individual A (see Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")).
+For Individual B, however, fairness is distorted by the health shock. Using ([2.8](#S2.E8 "In Proposition 2.2. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), we obtain δₗ ≈ 0.906988 and δₕ ≈ 0.809704. In the high-mortality state, the annuity is overpriced from B’s perspective (δₕ&lt;1) because they face a higher mortality force μₕ and the pricing is based on μ̂=μₗ. In the low-mortality state, the annuity is also valued below fairness (δₗ&lt;1), since the individual must account for the possibility of transitioning into the high-mortality state in the future.
+
+Table [1](#S4.T1 "Table 1 ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") summarises the key parameters used in the numerical implementation of the model.
+
+
+Table 1. Summary of Model Parameters
+
+| **Individual Parameters** | **Individual Parameters** | **Financial Parameters** | **Financial Parameters** |
+| --- | --- | --- | --- |
+| *Individual A’s mortality* | *Individual A’s mortality* | θ | 0.094864 |
+| μ | 0.044623 | σ | 0.154520 |
+|  |  | α | 0.075891 |
+| *Individual B’s mortality* | *Individual B’s mortality* | **Annuity Pricing** | **Annuity Pricing** |
+| μₗ | 0.044623 | μ̂ | 0.044623 |
+| μₕ | 0.069204 | ρ̂ | 0.059970 |
+| λₗ | 0.1 | K | -1500 |
+| *Preferences* | *Preferences* |  |  |
+| ρ | 0.059970 |  |  |
+| ν | 0.25 |  |  |
+
+
+We next examine optimal annuitization strategies. For Individual A, following [[6](#bib.bib2 "The market value of optimal annuitization and bequest motives")] (cf. also Appendix [A](#A1 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock")), since δ≤β and K&lt;0, the continuation region is (x²,∞) and the stopping region is [x²,∞] with x²=68893.49.
+In economic terms, Individual A chooses to annuitize when wealth is relatively low. Purchasing the annuity transfers longevity risk to the insurer and guarantees a lifelong income stream, which is particularly valuable when liquid wealth may be insufficient to sustain desired consumption. Conversely, when wealth is sufficiently high (exceeding the threshold x²), the individual prefers to keep wealth invested in the financial market. This behaviour is also influenced by bequest motives: individuals who wish to leave wealth to heirs may delay annuitization to preserve potential inheritance, especially given the irreversibility of the decision.
+The strategy for Individual B differs depending on whether the health shock has occurred. In the post-shock state, we find δₕ≥βₕ implying that the continuation region is (x²ₕ,∞) and the stopping region is [0,x²ₕ] with x²ₕ=26431.37.
+In the pre-shock state, since Mᵟₗ&gt;0, Proposition [3.3](#S3.Thmtheorem3 "Proposition 3.3. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock") implies that the continuation and stopping regions are Cₗ=(x²ₗ,∞) and Sₗ=[0,x²ₗ] where x²ₗ=63132.55.
+The presence of two stopping regions for Individual B reflects the stochastic nature of their mortality. Before the health shock, the individual faces the same mortality rate as Individual A, but the pre-shock stopping threshold is slightly lower (x²ₗ&lt;x²) because they anticipate the possibility of future health deterioration. After the shock, the threshold decreases further: individuals who delay annuitization until after the shock face both a shorter expected lifespan and a higher mortality rate, which reduces the attractiveness of converting wealth into an annuity.
+Figure [1](#S4.F1 "Figure 1 ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") summarizes the above discussion by illustrating the differences in stopping regions and annuitization thresholds for Individuals A and B across mortality states.
+
+![Figure 1](assets/03_2604.09342/Fig1.png)
+
+
+Figure 1. Stopping and continuation regions for Individuals A and B. The green area indicates the stopping region where it is optimal to annuitize, and the grey area represents the continuation region where individuals postpone annuitization. The left panel shows Individual A’s optimal annuitization threshold of x²=68893.49. The right panel shows Individual B’s optimal strategy. Before the shock, annuitization is optimal below x²ₗ=63132.55, while after the shock (at time ξ), the threshold decreases to x²ₕ=26431.37.
+
+We simulate the wealth dynamics of both individuals to examine how the annuitization thresholds translate into actual purchase behaviour. We generate 100,000 potential wealth trajectories over a 20-year horizon, from age 60 to 80, assuming an initial wealth of 100,000 USD. The simulation uses a time step of dt=3.97· 10⁻³, corresponding to daily updates of the wealth process (approximately 252 trading days per year).
+For each path, the shock time ξ is simulated from an exponential distribution with intensity λₗ.
+For Individual A, the simulation shows that roughly 51.9% of paths cross the annuitization threshold x², reflecting a relatively high probability of purchasing the annuity. Conditional on purchase, the average crossing time is 6.84 years.
+For Individual B, the stochastic health shock significantly affects annuitization behaviour. Only 21.7% of paths result in annuitization before the shock, whereas only 1.3% annuitize after the shock. The average waiting time until purchase is slightly shorter at 6.48 years.
+This drastic reduction in post-shock annuitization is a direct consequence of the threshold dropping from x²ₗ to x²ₕ. Had the pre-shock threshold x²ₗ remained in place, a much larger fraction of wealth paths would have crossed it, producing annuitization probabilities closer to those of Individual A. However, once the health shock occurs, the new threshold x²ₕ is so low that the majority of wealth trajectories are very unlikely to reach it, effectively shutting down the option to annuitize after the health deterioration.
+
+### 4.1. Sensitivity to the size of health shock
+
+We now conduct a sensitivity analysis to examine the influence of the size of the health shock Δ on Individual B’s optimal strategy. When the shock occurs, the mortality force increases irreversibly from μₗ to μₕ(Δ)=μₗ+Δ, with Δ ranging from 0 up to Δₘₐₓ=0.229350. The maximum shock sets the post-shock mortality μₕ(Δₘₐₓ) to that of a 90-year-old Italian male in 2020 (with a remaining life expectancy of 3.65 years).
+
+The perceived fairness of the annuity, from Individual B’s perspective, is a key driver of behaviour and is directly affected by Δ (see Equation ([2.8](#S2.E8 "In Proposition 2.2. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"))). In particular, if Δ=0, then δₗ(Δ)=δₕ(Δ)=1, and the annuity remains fair. By contrast, if Δ&gt;0, both δₗ(Δ) and δₕ(Δ) decrease monotonically in Δ, implying that the annuity becomes overpriced and hence less attractive from Individual B’s perspective. Figure [2(a)](#S4.F2.sf1 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") shows δₗ(Δ) and δₕ(Δ) as functions of Δ, illustrating that δₕ(Δ) declines more rapidly than δₗ(Δ).
+This difference in sensitivity can be explained analytically. From the expression ([2.8](#S2.E8 "In Proposition 2.2. ‣ 2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock")), we find the relationship
+
+
+$$
+\bigg|\frac{\partial\delta_{h}(\Delta)}{\partial\Delta}\bigg|=C\,\bigg|\frac{\partial\delta_{l}(\Delta)}{\partial\Delta}\bigg|,
+$$
+
+
+with C:=(ρ+λₗ+μₗ)/λₗ.
+The magnitude of C reflects both the intensity of the health shock λₗ and the effective discount rate ρ+λₗ+μₗ. Since C&gt;1, increases in Δ affect δₗ(Δ) less strongly than δₕ(Δ). Intuitively, the pre-shock value δₗ(Δ) incorporates the probability of transitioning to the post-shock regime, which partially absorbs the impact of higher post-shock mortality. By contrast, δₕ(Δ) is based solely on the elevated mortality force μₕ, explaining its sharper decline.
+
+![(a)](assets/03_2604.09342/Fig2A.png) (a)
+
+![(a)](assets/03_2604.09342/Fig2B.png) (b)
+
+![(a)](assets/03_2604.09342/Fig2C.png) (c)
+
+Figure 2. ([2(a)](#S4.F2.sf1 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock")) The annuity’s money’s worth coefficients δᵢ(Δ) in the pre-shock (blue solid line) and post-shock (yellow dashed line) states. ([2(b)](#S4.F2.sf2 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock")) The index Mᵢ(Δ) in the pre-shock (blue navy line) and post-shock (brown dashed line) states. ([2(c)](#S4.F2.sf3 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock")) Optimal annuitization thresholds x²ₗ(Δ) (red line) and x²ₕ(Δ) (green line).
+
+The coefficients Mᵢ defined in ([3.1](#S3.E1 "In 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")) provide a useful summary measure of the attractiveness of annuitization in each mortality regime. Intuitively, a smaller Mᵢ indicates a stronger incentive to annuitize rather than remain invested in the financial market in the heath state i∈{h,l}. Figure [2(b)](#S4.F2.sf2 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") reveals a critical shift: for small shocks (Δ&lt;0.01755), we find Mₕ(Δ)&lt;Mₗ(Δ), indicating that annuitization is more attractive after the shock has occurred than before. For larger shocks (Δ&gt;0.01755), this inequality reverses, making annuitization more attractive before the shock.
+Figure [2(c)](#S4.F2.sf3 "In Figure 2 ‣ 4.1. Sensitivity to the size of health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") illustrates the resulting stopping thresholds, x²ₗ(Δ) (pre-shock) and x²ₕ(Δ) (post-shock). The post-shock threshold x²ₕ(Δ) is monotonically decreasing in Δ; a larger mortality shock shortens life expectancy and makes the annuity less valuable, so a lower wealth level is required to trigger the purchase.
+The behaviour of the pre-shock threshold x²ₗ(Δ) is more complex and non-monotonic, leading to two distinct regimes based on the relative position with x²ₕ(Δ).
+
+- For Δ≤0.01849, x²ₗ(Δ)≤x²ₕ(Δ). The potential cost of buying the annuity later at a slightly worse price is outweighed by the opportunity for higher financial returns, making the individual more willing to forgo annuitization. After the shock, mortality is only slightly elevated. The annuity, while somewhat less valuable, remains relatively attractive. Since the shock typically occurs after about ten years, individuals in this post-shock state face a shorter horizon and are less willing to take on financial risk.
+- For Δ&gt;0.01849, x²ₗ(Δ)&gt;x²ₕ(Δ). In this region, Mₗ(Δ)&gt;Mₕ(Δ), indicating that annuitization is relatively more attractive before the shock. Here, individuals who did not annuitize before the shock now have less time to benefit from annuity payments, reducing their willingness to purchase. After the shock, the annuity becomes substantially less attractive due to the drastically shortened life expectancy, further discouraging late annuitization.
+
+### 4.2. Sensitivity to the intensity of the health shock
+
+We now analyse how the intensity of the health shock, λₗ, influences the optimal annuitization strategy for Individual B. This parameter governs the expected arrival time of the shock, with a higher λₗ indicating a greater probability of health deterioration in the near term.
+We notice that the post-shock environment is unaffected by the shock’s intensity: the parameters δₕ, βₕ, and the post-shock annuitization threshold x²ₕ do not depend on λₗ.
+
+The indices Mᵢ(λₗ) again provide insight into the relative attractiveness of annuitization across regimes. Figure [3(a)](#S4.F3.sf1 "In Figure 3 ‣ 4.2. Sensitivity to the intensity of the health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") shows that when λₗ is sufficiently low (λₗ&lt;0.125210), we have Mₕ(λₗ)&lt;Mₗ(λₗ), meaning that annuitization is relatively more attractive in the post-shock regime. For higher intensities, the inequality reverses, and pre-shock annuitization becomes more attractive.
+Figure [3(b)](#S4.F3.sf2 "In Figure 3 ‣ 4.2. Sensitivity to the intensity of the health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock") illustrates the corresponding stopping thresholds. The post-shock threshold x²ₕ is constant in λₗ, while the pre-shock threshold x²ₗ(λₗ) exhibits a more complex, non-monotonic pattern. When λₗ is small (below 0.12063), the shock is expected to occur late, implying a longer expected lifetime in the pre-shock state. This makes annuitization appealing before the shock, since the individual can expect to receive annuity payments over a longer horizon, and we observe x²ₗ(λₗ)&gt;x²ₕ. By contrast, when λₗ is large, the shock is likely to arrive soon, shortening the duration of the pre-shock state. In this case, annuitization before the shock becomes less attractive, and the ordering reverses with x²ₗ(λₗ)≤x²ₕ. In line with this behaviour, for high intensities Mₕ(λₗ)&gt;Mₗ(λₗ), confirming that annuitization is relatively more attractive in the post-shock regime.
+
+![(a)](assets/03_2604.09342/Fig3A.png) (a)
+
+![(a)](assets/03_2604.09342/Fig3B.png) (b)
+
+Figure 3. ([3(a)](#S4.F3.sf1 "In Figure 3 ‣ 4.2. Sensitivity to the intensity of the health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock")) The index Mᵢ(λₗ) in the pre-shock (navy solid line) and post-shock (brown dashed line) states. ([3(b)](#S4.F3.sf2 "In Figure 3 ‣ 4.2. Sensitivity to the intensity of the health shock ‣ 4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock")) Optimal annuitization thresholds x²ₗ(λₗ) (red line) and x²ₕ(λₗ) (green line).
+
+## 5. Conlusions
+
+This study examines the optimal annuitization decision for an individual exposed to the risk of a sudden and permanent health deterioration. We derive explicit analytical characterizations of the value function and the optimal stopping boundaries, which are organized into distinct cases based on model parameters (Propositions [3.2](#S3.Thmtheorem2 "Proposition 3.2. ‣ 3.1. Case 𝐾&lt;0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")–[3.6](#S3.Thmtheorem6 "Proposition 3.6. ‣ 3.3. Case 𝐾=0 ‣ 3. Explicit solutions ‣ Optimal Annuitization Time under a mortality shock")). These results illustrate the sophisticated trade-off an individual must navigate when balancing financial risks against longevity risks.
+
+Our numerical analysis reveals that for an individual facing health shock risk (Individual B), the annuitization decision involves a nuanced assessment of both financial factors and the evolution of health status. This is in contrast to the simpler, wealth-based rule for an individual with constant mortality (Individual A).
+The sensitivity analyses demonstrate that optimal behaviour can be categorized into distinct regimes: when a shock is either small or expected far in the future, annuitization is relatively more attractive in the post-shock regime. Conversely, when a shock is large and/or imminent, the individual has a stronger incentive to annuitize before their health deteriorates.
+In summary, our model provides a formal framework for determining the optimal annuitization exercise rule, offering valuable insights for both retirement planning and annuity product design.
+
+Several directions remain for future research. First, the model could be generalised to include multiple, non-absorbing health states to capture a wider range of health trajectories, such as the possibility of recovery. Second, relaxing the all-or-nothing annuitization assumption to allow for partial purchases would significantly enhance the model’s practical relevance. Finally, introducing dependencies between health status and other model parameters—for example, allowing the health shock to affect risk aversion or bequest motives—would create a more realistic framework for assessing retirement decisions under interconnected risks.
+
+### Conflicts of interest.
+
+The author has no relevant financial or non-financial interests to disclose.
+
+## Appendix A Value function for the constant mortality force problem
+
+In this appendix, we recall from [[6](#bib.bib2 "The market value of optimal annuitization and bequest motives")] the explicit expressions for the value function and the associated continuation and stopping sets for the problem with a constant mortality force μₜ=μ for all t≥0. The results are presented for a generic mortality force μ. This allows us to recover the specific case for the high-mortality state (h) by simply substituting μ=μₕ. In this case, all resulting quantities (β, δ, γ^±, x², x⁴, ζ², ζ⁴, S, C) then become the h-indexed constants and sets used in the main text.
+We remark that [[6](#bib.bib2 "The market value of optimal annuitization and bequest motives")] studies the optimal stopping problem on the state space (0,∞), whereas [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force")] extends the analysis to [0,∞). Hence, by applying [[5](#bib.bib1 "Optimal annuitization with stochastic mortality: piecewise deterministic mortality force"), Thm. 2.7], we present the continuation and stopping regions in the enlarged state space.
+
+Let θ-α-ρ-μ&lt;0 and define
+
+
+$$
+\beta\coloneqq\frac{\alpha+\nu\mu}{\theta-\alpha-\rho-\mu},\qquad\delta\coloneqq\frac{\hat{\rho}+\hat{\mu}}{\rho+\mu},
+$$
+
+(A.1)
+
+
+and
+
+
+$$
+\gamma^{\pm}\coloneqq\frac{1}{2}-\frac{\theta-\alpha}{\sigma^{2}}\pm\sqrt{\left(\frac{1}{2}-\frac{\theta-\alpha}{\sigma^{2}}\right)^{2}+\frac{2(\rho+\mu)}{\sigma^{2}}}.
+$$
+
+(A.2)
+
+
+Define
+
+
+$$
+\mathcal{S}\coloneqq\lbrace x\in[0,\infty):V(x,\mu)=\delta(x-K)\rbrace ,\qquad\mathcal{C}\coloneqq[0,\infty)\setminus\mathcal{S}.
+$$
+
+(A.3)
+
+
+Then, we have the following cases.
+
+- Let K&gt;0.
+
+  - If δ≥β, then C=∅, S=[0,∞) and
+
+
+$$
+V(x,\mu)=\delta(x-K).
+$$
+
+(A.4)
+
+
+  - If δ&lt;β, then C=(x²,∞), S=[0,x²] and
+
+
+$$
+V(x,\mu)=\beta x+\zeta^{2}x^{\gamma^{-}}, \text{if}x\gt x^{2},\quad \delta(x-K), \text{if}x\leq x^{2},\quad
+$$
+
+(A.5)
+
+
+    with
+
+
+$$
+x^{2}\coloneqq\frac{\delta K\gamma^{-}}{(\gamma^{-}-1)(\delta-\beta)},\qquad\zeta^{2}\coloneqq\Big(\frac{\delta K}{\gamma^{-}-1}\Big)^{1-\gamma^{-}}\Big(\frac{\delta-\beta}{\gamma^{-}}\Big)^{\gamma^{-}}.
+$$
+
+(A.6)
+
+
+- Let K&lt;0.
+
+  - If δ≤β, then C=[0,∞), S=∅ and
+
+
+$$
+V(x,\mu)=\beta x.
+$$
+
+(A.7)
+
+
+  - If δ&gt;β, then C=[0,x⁴), S=[x⁴,∞) and
+
+
+$$
+V(x,\mu)=\beta x+\zeta^{4}x^{\gamma^{+}}, \text{if}x\lt x^{4},\quad \delta(x-K), \text{if}x\geq x^{4},\quad
+$$
+
+(A.8)
+
+
+    with
+
+
+$$
+x^{4}\coloneqq\frac{\delta K\gamma^{+}}{(\gamma^{+}-1)(\delta-\beta)},\qquad\zeta^{4}\coloneqq\Big(\frac{\delta K}{\gamma^{+}-1}\Big)^{1-\gamma^{+}}\Big(\frac{\delta-\beta}{\gamma^{+}}\Big)^{\gamma^{+}}.
+$$
+
+(A.9)
+
+
+- Let K=0. If δ&lt;β, then C=(0,∞), S={0} and V(x,μ)=β x. If δ≥β, then C=∅, S=[0,∞) and V(x,μ)=δ x.
+
+## References
+
+- [1]
+  A. Aksamit and M. Jeanblanc (2017)
+  Enlargement of filtration with finance in view.
+   Springer.
+  Cited by: [§2.1](#S2.SS1.p4.9 "2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.1](#S2.SS1.p5.5 "2.1. Financial and actuarial aspects ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock").
+- [2]
+  B.D. Bernheim (1991)
+  How strong are bequest motives? evidence based on estimates of the demand for life insurance and annuities.
+  Journal of political Economy 99 (5),  pp. 899–927.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [3]
+  A.N. Borodin and P. Salminen (2015)
+  Handbook of brownian motion – facts and formulae.
+   Springer Science &amp; Business Media.
+  Cited by: [§2.2](#S2.SS2.p7.9 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock").
+- [4]
+  J.R. Brown (2001)
+  Private pensions, mortality risk, and the decision to annuitize.
+  Journal of public Economics 82 (1),  pp. 29–62.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [5]
+  M. Buttarazzi, T. De Angelis, and G. Stabile (2025)
+  Optimal annuitization with stochastic mortality: piecewise deterministic mortality force.
+  arXiv preprint arXiv:2509.13091.
+  Cited by: [Appendix A](#A1.p1.17 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p3.4 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p4.2 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p4.1 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p5.1 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p6.5 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p7.9 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock").
+- [6]
+  M. Buttarazzi and G. Stabile (2024)
+  The market value of optimal annuitization and bequest motives.
+  In Mathematical and Statistical Methods for Actuarial Sciences and Finance,
+   pp. 67–73.
+  Cited by: [Appendix A](#A1.p1.17 "Appendix A Value function for the constant mortality force problem ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p3.4 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p8.9 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock"),
+  [§4](#S4.p4.15 "4. Numerical analysis of annuitization decisions ‣ Optimal Annuitization Time under a mortality shock").
+- [7]
+  M. Buttarazzi (2025-03)
+  Optimal annuitization under piecewise deterministic mortality force.
+  PhD thesis, Sapienza University of Rome.
+  Note: Available at &lt;https://iris.uniroma1.it/handle/11573/1737175&gt;
+  Cited by: [§1](#S1.p3.4 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p4.2 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§2.2](#S2.SS2.p8.9 "2.2. Optimization Problem ‣ 2. Problem Formulation ‣ Optimal Annuitization Time under a mortality shock").
+- [8]
+  T. Davidoff, J.R. Brown, and P.A. Diamond (2005)
+  Annuities and individual welfare.
+  American Economic Review 95 (5),  pp. 1573–1590.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [9]
+  M.H.A. Davis (2018)
+  Markov models &amp; optimization.
+   Routledge.
+  Cited by: [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [10]
+  T. De Angelis, A. Milazzo, and G. Stabile (2024)
+  On variable annuities with surrender charges.
+  arXiv preprint arXiv:2405.02115.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [11]
+  T. De Angelis and G. Stabile (2019)
+  On the free boundary of an annuity purchase.
+  Finance Stoch. 23 (1),  pp. 97–137.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [12]
+  D. Hainaut and G. Deelstra (2014)
+  Optimal timing for annuitization, based on jump diffusion fund and stochastic mortality.
+  J. Econ. Dyn. Control 44,  pp. 124–146.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [13]
+  D. Hainaut and P. Devolder (2006)
+  Life annuitization: why and how much?.
+  ASTIN Bulletin 36 (2),  pp. 629–654.
+  Cited by: [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [14]
+  D. Landriault, B. Li, D. Li, and Y. Wang (2021)
+  High-water mark fee structure in variable annuities.
+  J. Risk Insurance 88 (4),  pp. 1057–1094.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [15]
+  L. M. Lockwood (2012)
+  Bequest motives and the annuity puzzle.
+  Review of economic dynamics 15 (2),  pp. 226–243.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [16]
+  M.A. Milevsky, K.S. Moore, and V.R. Young (2006)
+  Optimal asset allocation and ruin-minimization annuitization strategies.
+  Math. Finance 16 (4),  pp. 647–71.
+  Cited by: [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [17]
+  M.A. Milevsky and V.R. Young (2007)
+  Annuitization and asset allocation.
+  J. Econ. Dyn. Control 31 (9),  pp. 3138–3177.
+  Cited by: [§1](#S1.p1.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock"),
+  [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [18]
+  G. Stabile (2006)
+  Optimal timing of the annuity purchase: combined stochastic control and optimal stopping problem.
+  Int. J. Theor. Appl. Finance 9 (02),  pp. 151–170.
+  Cited by: [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+- [19]
+  M.E. Yaari (1965)
+  Uncertain lifetime, life insurance, and the theory of the consumer.
+  Review Econ. Stud. 32 (2),  pp. 137–150.
+  Cited by: [§1](#S1.p2.1 "1. Introduction ‣ Optimal Annuitization Time under a mortality shock").
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>77_2407.04455</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Mean Curvature, Singularities and Time Functions in Cosmology
+
+Gregory J. Galloway
+Department of Mathematics, University of Miami,
+Coral Gables, FL 33124, USA, Email: galloway@math.miami.edu
+
+Leonardo García-Heveling
+Fachbereich Mathematik, Universität Hamburg,
+Bundesstraße 55, 20146 Hamburg, Germany,
+Email: leonardo.garcia@uni-hamburg.de
+
+###### Abstract
+
+In this contribution, we study spacetimes of cosmological interest, without making any symmetry assumptions. We prove a rigid Hawking singularity theorem for positive cosmological constant, which sharpens known results. In particular, it implies that any spacetime with Ric≥ng in timelike directions and containing a compact Cauchy hypersurface with mean curvature H≥n is timelike incomplete. We also study the properties of cosmological time and volume functions, addressing questions such as: When do they satisfy the regularity condition? When are the level sets Cauchy hypersurfaces? What can one say about the mean curvature of the level sets? This naturally leads to consideration of Hawking type singularity theorems for Cauchy surfaces satisfying mean curvature inequalities in a certain weak sense.
+
+Keywords: Hawking singularity theorem, rigidity, time functions, cosmological time, mean curvature in the support sense.
+
+## 1 Introduction
+
+A fundamental assumption in cosmology, the study of the universe at large scales, is that our position as observers in the Universe is not special. This translates into the hypothesis that the universe is approximately homogeneous and isotropic. According to general relativity, it can then be modelled by a FLRW spacetime, that is, a Lorentzian manifold of the form (b,∞)× N with metric tensor
+
+
+$$
+g:=-dt^{2}+a^{2}(t)h,
+$$
+
+
+where (N,h) is a Riemannian manifold of constant curvature. The warping function a(t), also called scale factor, can be determined via the Einstein equations, when some assumption on the matter content of the universe is made. Its derivative ȧ(t) corresponds to the expansion rate of the universe (which is known to be positive at present). An important feature of these models is the following: If the matter content obeys certain energy conditions (e.g. the strong energy condition, which implies ä(t)≤0 for all t), and the expansion is large enough at some time (e.g. ȧ(t₀)≥ε&gt;0), then b&gt;-∞. This is interpreted as the universe originating in a big bang, since the t-coordinate naturally plays the role of time, and we are concluding that the history of the universe only extends backwards until a finite t-value. In particular, if (by a translation, if necessary) we set b=0, then t measures the maximum proper time experienced by an observer from the big bang until his or her present.
+
+Of course, we know that the universe is not exactly homogeneous or isotropic. Thus the question arises if the features outlined above, which were supported by observational evidence, are mathematically robust under perturbations. A large portion of this question was answered in the affirmative by Hawking’s singularity theorem [[21](https://arxiv.org/html/2407.04455v2#bib.bib21)], which states that an arbitrary spacetime satisfying the strong energy condition (Ric≥0 in timelike directions) and containing a Cauchy hypersurface S with mean curvature (aka expansion) H≥ε&gt;0, is timelike geodesically incomplete towards the past. Moreover, in this globally hyperbolic setting, the length of all timelike geodesics going from S towards the past is uniformly bounded. Hawking [[22](https://arxiv.org/html/2407.04455v2#bib.bib22)] and Geroch [[18](https://arxiv.org/html/2407.04455v2#bib.bib18)] also showed that spacetimes satisfying appropriate causality conditions can be equipped with time functions, although in a highly non-unique way.
+
+Some more nuanced aspects of these questions, however, were only resolved later. For one, modern observations indicate that the universe is expanding at an accelerated rate. This suggests a positive value for the cosmological constant, which is in violation of the strong energy condition, and hence would render Hawking’s theorem inapplicable. This issue was addressed by Borde [[6](https://arxiv.org/html/2407.04455v2#bib.bib6), Theorem 4] (and later independently in [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.3]), who proved that the strong energy condition can then be replaced by the lower Ricci bound Ric≥ng in timelike directions, as long as the bound on the mean curvature of the Cauchy hypersurface is strong enough to compensate. This less stringent Ricci bound is compatible with a positive cosmological constant. (For a quite different variation on Hawking’s singularity theorem, which allows for a positive cosmological constant by only requiring the null energy condition, see [[12](https://arxiv.org/html/2407.04455v2#bib.bib12)].)
+
+The issue of non-uniqueness of time functions was addressed by Andersson, Howard and the first author [[3](https://arxiv.org/html/2407.04455v2#bib.bib3)], in their study of what is now commonly referred to as the cosmological time function, which on appropriate “big bang” spacetimes represents the maximum proper time to the initial singularity, just as the t coordinate does in the special case of FLRW spacetimes. (Much earlier, Wald and Yip [[29](https://arxiv.org/html/2407.04455v2#bib.bib29)] introduced the cosmological time function, or rather its time dual, which they referred to as the ‘maximum lifetime function’.) A similar, alternative approach to defining a canonical time function, the cosmological volume function, using the volume instead of length element, was recently introduced by the second author [[15](https://arxiv.org/html/2407.04455v2#bib.bib15)].
+
+In this paper, we prove the following two theorems, which in the body of the paper are restated as a series of several smaller results, along with some additional related results; see Sections [2](https://arxiv.org/html/2407.04455v2#S2 "2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") and [3](https://arxiv.org/html/2407.04455v2#S3 "3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") for details.
+
+###### Theorem 1.
+
+Let (M,g) be an (n+1)-dimensional spacetime, and let S be a smooth spacelike compact Cauchy hypersurface with mean curvature H≥n.
+Suppose that the lower curvature bound Ric≥ng holds in timelike directions. Then (M,g) is past timelike geodesically incomplete. More specifically, one has the following.
+
+1. If H&gt;n at some point of S, then all timelike geodesics are past-incomplete.
+2. If H=n, then either some geodesic normal to S is past-incomplete, or else J⁻(S) is isometric to ((-∞,0]× S,-dt² ⊕ e²ᵗ h), in which case all nonnormal timelike geodesics are past-incomplete.
+
+Furthermore:
+
+1. The cosmological volume function τ_V of (M,g) is a continuous, finite valued time function, with τ_V → 0 along every past-inextendible causal curve.
+
+###### Remark 1.
+
+By our conventions, the mean curvature H is the trace of the second fundamental form K, defined as K(X,Y)=g(∇_X u,Y), for X,Y∈ Tₚ S, where u is the future directed unit normal to S. For simplicity, we assume the spacetime metric g to be smooth.
+
+The Ricci curvature condition of the above theorem will hold in a spacetime that satisfies the Einstein equation with cosmological constant
+Λ=(n(n-1))/(2) provided the energy-momentum tensor
+satisfies a natural nonnegativity condition.
+Under a similarly natural nonnegativity condition, the mean curvature of a spacelike hypersurface S will satisfy H≥n (or H≤-n) provided S has nonpositive scalar curvature.
+
+Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") is a rigid version of Hawking’s singularity theorem for positive cosmological constant, rigid meaning that we allow for the case H=n. It builds upon previous rigidity results. In particular, point 1 and the splitting part of point 2 were proven in [[2](https://arxiv.org/html/2407.04455v2#bib.bib2)]. The splitting also follows from a more general result of Graf [[20](https://arxiv.org/html/2407.04455v2#bib.bib20)], applicable to certain non-compact hypersurfaces S. See Section 2 for further discussion. Point 3 tells us that, moreover, the assumptions of Hawking’s theorem are sufficient for having a canonical notion of time through the cosmological volume function. For the cosmological time function τ, it is necessary to assume separately that it is regular (i.e. τ&lt;∞ and τ→ 0 along every past-inextendible causal curve). On the plus side, this regularity assumption then gives τ the following nice properties (beyond those considered in [[3](https://arxiv.org/html/2407.04455v2#bib.bib3)]).
+
+###### Theorem 2.
+
+Let (M,g) be an (n+1)-dimensional spacetime equipped with a regular cosmological time function τ, with level sets S_T:={τ=T}. Then
+
+1. If Ric≥-nκ g in timelike directions, then S_T has mean curvature H_T≤β_[κ,T] in the support sense. (See ([10](https://arxiv.org/html/2407.04455v2#S3.E10 "In Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) for the definition of β_[κ,T].)
+2. If (M,g) is future timelike geodesically complete, and (M,g) has compact Cauchy hypersurfaces or the future causal boundary of (M,g) is spacelike, then S_T is a Cauchy hypersurface, for every T&gt;0.
+
+Andersson et al. [[1](https://arxiv.org/html/2407.04455v2#bib.bib1)] had previously used the cosmological time function as a tool to construct a CMC time function on spacetimes with constant sectional curvature. That is, a time function whose level sets have constant mean curvature (as is the case for the t-level sets in an FLRW spacetime). The problem of finding CMC time functions has also been studied by Gerhardt [[16](https://arxiv.org/html/2407.04455v2#bib.bib16), [17](https://arxiv.org/html/2407.04455v2#bib.bib17)] under certain asymptotic assumptions.
+
+The paper is structured as follows. In Section [2](https://arxiv.org/html/2407.04455v2#S2 "2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") we prove point 1 and (a generalization of) point 2 of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). In Section [3](https://arxiv.org/html/2407.04455v2#S3 "3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") we turn to time functions, proving point 3 of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") and Theorem [2](https://arxiv.org/html/2407.04455v2#Thmtheorem2 "Theorem 2. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), and providing additional context and examples. In particular, in Section [3.3](https://arxiv.org/html/2407.04455v2#S3.SS3 "3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") we prove a version of Hawking’s singularity theorem for C⁰ Cauchy hypersurfaces obeying a mean curvature bound in the support sense.
+
+## 2 A rigid Hawking singularity theorem for positive cosmological constant
+
+In this section, we first prove points 1 and 2 of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), and then we extend point 2 to non-compact Cauchy hypersurfaces S that admit an S-ray.
+
+###### Theorem 3.
+
+Let (M,g) be an (n+1)-dimensional spacetime, and let S be a compact Cauchy hypersurface with mean curvature H≥n. Suppose that the lower curvature bound
+Ric≥ng holds in timelike directions. Then (M,g) is past timelike geodesically incomplete. More specifically, one has the following.
+
+1. If H&gt;n at some point of S, then all timelike geodesics are past-incomplete.
+2. If H=n, then either some geodesic normal to S is past-incomplete, or else J⁻(S) is isometric to ((-∞,0]× S,-dt² ⊕ e²ᵗ h), in which case all nonnormal timelike geodesics are past-incomplete.
+
+###### Remark 2.
+
+Theorem [3](https://arxiv.org/html/2407.04455v2#Thmtheorem3 "Theorem 3. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") also holds if Ric≥-nκ g and H≥n√(|κ|) for some constant κ&lt;0. But then, the metric g̃:=-κ g satisfies
+
+
+$$
+\begin{aligned}
+\widetilde{\mathrm{Ric}}=\mathrm{Ric}\geq n\tilde{g}, &amp; \tilde{H}=|\kappa|^{-1/2}H\geq n.
+\end{aligned}
+$$
+
+
+Since geodesic completeness is homothety invariant, no generality is really gained.
+
+After a perturbation, point 1 of Theorem [3](https://arxiv.org/html/2407.04455v2#Thmtheorem3 "Theorem 3. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") follows from [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.3], while [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.4] further shows that in the case H≥n, the only exception to incompleteness of all geodesics occurs when J⁻(S) is isometric to a warped product with exponential warping function (cf. point 2). We complete the picture with the observation that these exponentially warped products are still always incomplete (although they do contain some past-complete geodesics as well). This observation was already made, in a slightly different context and without explicit proof, in [[13](https://arxiv.org/html/2407.04455v2#bib.bib13), Thm. 6.1]. Note that a concrete example of exponentially warped product, which provides good intuition for the general case, is a coordinate patch in de Sitter spacetime [[23](https://arxiv.org/html/2407.04455v2#bib.bib23), Fig. 16(ii)].
+
+###### Proof.
+
+Firstly, if H&gt;n at some point of S, then via a modified mean curvature flow, one can obtain a Cauchy hypersurface S̃ with mean curvature H̃&gt;n everywhere (see proof of [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.4] for details). Then, by Hawking’s singularity theorem (the version for negative Ricci, see [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.3]), all timelike geodesics in (M,g) are past incomplete.
+
+To prove the rest of the theorem, note that by [[2](https://arxiv.org/html/2407.04455v2#bib.bib2), Prop. 3.4] (or Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") below), either there is at least one past-incomplete timelike geodesic normal to S, or J⁻(S) is isometric to (-∞,0]× S with metric tensor g=-dt²+e²ᵗ h, where h is the induced metric on S. It thus suffices to show that (-∞,0)× S with metric tensor g=-dt²+e²ᵗ h is such that all timelike geodesics not orthogonal S are past incomplete.
+
+Choose V∈ TM any past-directed timelike vector with basepoint in S, not normal to S. Then the projection of V onto TS is non-vanishing. Let γ be the unique geodesic with γ̇(0)=V. The projection of γ onto S is a
+1-dimensional immersed submanifold of S (possibly with self-intersections), which we can parametrize by a coordinate x such that the metric h restricts to dx², and such that x(0)=0 and ẋ&gt;0 for our geodesic γ. To get ẋ&gt;0, and hence an immersion, we have used the fact that if ẋ(s)=0 for some parameter value s, then by uniqueness of solutions to the geodesic equation, γ would be a t-line, in contradiction to our assumption on γ̇(0). Thus γ is contained in a 2-dimensional immersed submanifold $N\cong(-\infty,0)\times I$, on which the Lorentzian metric g restricts to -dt²+e²ᵗ dx. Here I⊂ℝ is an interval determined by the projection of γ.
+
+Because γ is a geodesic of the ambient spacetime M, it must also be a geodesic of the submanifold N equipped with the restricted metric. Since ∂ₓ is a Killing vector field for N, we have a conserved quantity
+
+
+$$
+C=g(\partial_{x},\dot{\gamma})=e^{2t}\dot{x}.
+$$
+
+(1)
+
+
+Note that C&gt;0 because of how we have chosen γ̇(0). Moreover, we may parametrize γ by g-arclength, so that
+
+
+$$
+-1=g(\dot{\gamma},\dot{\gamma})=-\dot{t}^{2}+e^{2t}\dot{x}^{2}.
+$$
+
+(2)
+
+
+Isolating ṫ from ([2](https://arxiv.org/html/2407.04455v2#S2.E2 "In Proof. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) and substituting ([1](https://arxiv.org/html/2407.04455v2#S2.E1 "In Proof. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) into it, we obtain
+
+
+$$
+\dot{t}=-\sqrt{C^{2}e^{-2t}+1}\lt -Ce^{-t},
+$$
+
+(3)
+
+
+where we have chosen the overall minus sign so that γ is past-directed. But already the solution y(s) to ẏ=-Ce⁻y blows up in finite time, so the solution t(s) of ([3](https://arxiv.org/html/2407.04455v2#S2.E3 "In Proof. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) must blow-up at least as fast. Indeed,
+
+
+$$
+y(s)=\ln\big( -Cs+\tilde{C}\big) .
+$$
+
+(4)
+
+
+We conclude that since t(s) blows up in finite affine parameter time, the geodesic γ is incomplete.
+∎
+
+As we now discuss, point 2 of Theorem [3](https://arxiv.org/html/2407.04455v2#Thmtheorem3 "Theorem 3. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") remains valid under the weaker assumption that S admits a past S-ray (rather than S being compact). By a past S-ray we mean a past inextendible causal geodesic γ starting on S such that each segment of
+γ maximizes the Lorentzian distance to S. A future S-ray is defined similarly. If, as in the theorem, S is smooth and spacelike, any S-ray meets S orthogonally, and hence is timelike. By a standard construction, if S is compact it admits a past (as well as future) S-ray; see e.g. Section [3.2](https://arxiv.org/html/2407.04455v2#S3.SS2 "3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). The conclusion of point 2 now follows from the next result, which, for convenience, is stated with the time orientation reversed.
+
+###### Theorem 4.
+
+Let (M,g) be an (n+1)-dimensional globally hyperbolic spacetime, and let S be a smooth spacelike Cauchy hypersurface with mean curvature H≤-n. Assume also that S admits a future S-ray. Suppose that the lower curvature bound Ric≥ng holds in timelike directions. If the normal geodesics to S are future complete, J⁺(S) is isometric to ([0,∞)× S,-dt² ⊕ e⁻²ᵗ h).
+
+Essentially the same argument as in the proof of Theorem [3](https://arxiv.org/html/2407.04455v2#Thmtheorem3 "Theorem 3. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") shows that all nonnormal timelike geodesics to S are future-incomplete.
+
+Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") is an extension of [[11](https://arxiv.org/html/2407.04455v2#bib.bib11), Theorem C]
+to the case of a positive cosmological constant.
+The theorem is, in fact, an immediate consequence of [[20](https://arxiv.org/html/2407.04455v2#bib.bib20), Theorem 5.12] (the κ=-1 case), which, in terms of completeness, only requires that the future S-ray be complete. The proof of the latter is based on properties of the Lorentzian Busemann function, the regularity theory of which is somewhat involved; see e.g. [[8](https://arxiv.org/html/2407.04455v2#bib.bib8), [10](https://arxiv.org/html/2407.04455v2#bib.bib10)]. Here we present a fairly short proof of Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), which makes use of the more elementary, causal theoretic methods developed in [[13](https://arxiv.org/html/2407.04455v2#bib.bib13)]; cf. [[14](https://arxiv.org/html/2407.04455v2#bib.bib14), Theorem 5.13].
+
+###### Lemma 1.
+
+Let the assumptions be as in Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). Suppose for each x∈ S the future directed timelike unit speed normal geodesic γₓ is an S-ray. Then J⁺(S) is isometric ([0,∞)× S,-dt² ⊕ e⁻²ᵗ h), where h is the induced metric on S.
+
+This lemma was proved in [[14](https://arxiv.org/html/2407.04455v2#bib.bib14)] (though in a time dual setting); for the convenience of the reader we include the proof here.
+
+###### Proof of the lemma.
+
+Consider the normal exponential map,
+
+
+$$
+\psi:[0,\infty)\to J^{+}(S)\,,\quad\psi(t,x)=\exp_{x}tN\,,
+$$
+
+(5)
+
+
+where N is the future directed unit normal field along S.
+Since each normal geodesic, t→γₓ(t)=ψ(t,x), x∈ S is an S-ray, no two of them can intersect. Moreover, there can be no focal point to S along any γₓ.
+It follows that ψ is a diffeomorphism, and, up to isometry,
+
+
+$$
+J^{+}(S)=[0,\infty)\times S\,,\quad g=-dt^{2}\oplus h_{t}\,,
+$$
+
+(6)
+
+
+where hₜ=hᵢⱼ(t,x)dxⁱ dxʲ is the induced metric on Sₜ={t} × S.
+
+Let H=H(t,x) be the mean curvature of Sₜ. By the Raychaudhuri equation we have,
+
+
+$$
+\frac{\partial H}{\partial t}=-\mathrm{Ric}(N,N)-\frac{H^{2}}{n}-|\sigma|^{2}\,,
+$$
+
+(7)
+
+
+where now N=(∂)/(∂ t), and for each t, σ, the shear, is the trace free part of the second form K of Sₜ,
+
+
+$$
+\sigma_{ij}=K_{ij}-\frac{H}{n}h_{ij}\,.
+$$
+
+(8)
+
+
+Using the Ricci curvature condition in ([7](https://arxiv.org/html/2407.04455v2#S2.E7 "In Proof of the lemma. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology")), and the mean curvature assumption, we obtain
+
+
+$$
+\frac{\partial\mathcal{H}}{\partial t}\leq 1-\mathcal{H}^{2}\,,\quad\mathcal{H}(0)\leq-1.
+$$
+
+(9)
+
+
+where H=(H)/(n).
+Elementary comparison with solutions to the ODE
+h′=1-h² then shows that, in order for H to be defined for all (t,x)∈[0,∞)× S (i.e., without diverging to -∞ in finite time), one must have H≡-1, and hence H≡-n. Using this in ([7](https://arxiv.org/html/2407.04455v2#S2.E7 "In Proof of the lemma. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology")), together with Ric(N,N)≥-n, implies that the shear vanishes, σ=0, and hence, Kᵢⱼ=-hᵢⱼ. Then, using the formula Kᵢⱼ=1/2(∂ hᵢⱼ)/(∂ t), we obtain hᵢⱼ(t,x)=e⁻²ᵗ hᵢⱼ(0,x), and the result follows.
+∎
+
+###### Proof of Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology").
+
+Let S_∞⁻ be the ray horosphere associated to the assumed S-ray t→γ(t), t∈[0,∞),
+
+
+$$
+S_{\infty}^{-}:=\partial\left(\cup_{k}I^{-}(S_{k}^{-})\right)\,,
+$$
+
+
+where Sₖ⁻ is the past Lorentzian sphere of radius k centered at γ(k), see
+[[13](https://arxiv.org/html/2407.04455v2#bib.bib13), Def. 3.20]. S_∞⁻ is a type of limit of Lorentzian spheres with centers along γ; it is an example of what is called an achronal limit in [[13](https://arxiv.org/html/2407.04455v2#bib.bib13)]. In the present context, it satisfies a number of properties; see [[13](https://arxiv.org/html/2407.04455v2#bib.bib13), Lemmas 3.21, 3.22]:
+
+1. S_∞⁻ ⊂ J⁻(S), and γ(0)∈ S_∞⁻.
+2. S_∞⁻ is an acausal, edgeless C⁰ hypersurface.
+3. S_∞⁻ admits a timelike future S_∞⁻-ray from each of its points.
+
+Arguing in a manner very similar to the proof of Proposition [3](https://arxiv.org/html/2407.04455v2#Thmproposition3 "Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") in Section [3.3](https://arxiv.org/html/2407.04455v2#S3.SS3 "3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") of the present paper, but in a time dual way, one finds that S⁻_∞ has support mean curvature $\geq\lim_{t\to\infty}-n\coth(t)=-n$
+(see Section [3.3](https://arxiv.org/html/2407.04455v2#S3.SS3 "3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") for the definition of support mean curvature). Let S⁻ be the connected component of S⁻_∞ which contains γ(0). Then S∩ S⁻ is a closed non-empty set. Since S has mean curvature ≤-n (in the usual smooth sense) and meets S⁻ locally to the future near any intersection point x∈ S∩ S⁻, we can apply the geometric maximum principle for C⁰ spacelike hypersurfaces in [[4](https://arxiv.org/html/2407.04455v2#bib.bib4)]. By [[4](https://arxiv.org/html/2407.04455v2#bib.bib4), Theorem 3.6], for each x∈ S∩ S⁻, there exists an open spacetime neighborhood U of x, such that S∩ U=S⁻ ∩ U. (A certain technical condition in Theorem 3.6 is automatically satisfied since S is smooth.)
+It follows that S∩ S⁻ is open and closed in both S and S⁻, and hence S=S⁻. But this means that S admits a future S-ray from each of its points. The theorem now follows from Lemma [1](https://arxiv.org/html/2407.04455v2#Thmlemma1 "Lemma 1. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology").
+∎
+
+## 3 Cosmological time
+
+In this section, we revisit two canonical choices of time function for spacetimes relevant to cosmology: the cosmological time function and the cosmological volume function. In particular, we prove part 3 of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") and Theorem [2](https://arxiv.org/html/2407.04455v2#Thmtheorem2 "Theorem 2. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") from the Introduction.
+
+### 3.1 The cosmological time and volume functions in relation to Hawking’s theorem
+
+Recall that a continuous function f: M→ℝ is called a time function if it is strictly increasing along future-directed causal curves. The cosmological time function is defined as
+
+
+$$
+\begin{aligned}
+\tau(p):= &amp; \sup\left\lbrace d_{g}(x,p)\colon x\in M\right\rbrace\\
+= &amp; \sup\left\lbrace {L}_{g}(\gamma)\colon\gamma\text{past-directed causalstarting at}p\right\rbrace
+\end{aligned}
+$$
+
+
+Hawking’s singularity theorem (point 1 of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) guarantees that τ is finite under its assumptions. Finiteness alone, however, does not guarantee that τ is regular in the sense of [[3](https://arxiv.org/html/2407.04455v2#bib.bib3)], since that additionally requires τ→ 0 along every past-inextendible causal curve. In fact, [[3](https://arxiv.org/html/2407.04455v2#bib.bib3), Ex. 4.1] shows that regularity can fail even when τ is finite and the spacetime is globally hyperbolic (we do not know if there exist counterexamples that also satisfy the curvature assumptions of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology")). Conversely, when τ is regular, then the spacetime is automatically globally hyperbolic, τ is a continuous time function (in fact, Lipschitz with two derivatives almost everywhere), and for every point p, there is a past-inextendible geodesic whose length realizes τ(p) [[3](https://arxiv.org/html/2407.04455v2#bib.bib3), Thm. 1.2].
+
+Similarly, the formulation of Hawking’s theorem using volumes [[15](https://arxiv.org/html/2407.04455v2#bib.bib15), Thm. 5.2] (based on the work of Treude and Grant [[28](https://arxiv.org/html/2407.04455v2#bib.bib28)]) implies that the cosmological volume function
+
+
+$$
+\tau_{V}(p):=\mathrm{vol}_{g}(I^{-}(p))
+$$
+
+
+is finite when the assumptions of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") are met, even if H=n. As above, we call τ_V regular if τ_V&lt;∞ and τ_V → 0 along every past-inextendible causal curve. Unlike the cosmological time function τ, we prove below that a finite cosmological volume function τ_V on a globally hyperbolic spacetime is automatically regular. On the other hand, while a regular τ_V is a continuous time function, further continuity or differentiability properties like those of τ have not been established.
+
+###### Proposition 1.
+
+Let (M,g) be a globally hyperbolic spacetime with finite cosmological volume function τ_V. Then τ_V is regular. In particular, if (M,g) satisfies the assumptions of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), then τ_V is regular.
+
+###### Proof.
+
+By [[15](https://arxiv.org/html/2407.04455v2#bib.bib15), Thm. 5.2], the assumptions of Theorem [1](https://arxiv.org/html/2407.04455v2#Thmtheorem1 "Theorem 1. ‣ 1 Introduction ‣ Mean Curvature, Singularities and Time Functions in Cosmology") guarantee that τ_V is finite-valued. Suppose τ_V is not regular (but still finite valued), then there exists a past-inextendible past-directed causal curve γ:[0,∞)→ M such that $\tau_{V}\circ\gamma(s)\not\to 0$ as s→∞. This implies by standard measure theory [[25](https://arxiv.org/html/2407.04455v2#bib.bib25), Thm. 1.2.5] that
+
+
+$$
+\mathrm{vol}_{g}\left(\bigcap_{s\in[0,\infty)}I^{-}(\gamma(s))\right)=\lim_{s\to\infty}\mathrm{vol}_{g}\left(I^{-}(\gamma(s)\right)=\lim_{s\to\infty}\tau_{V}(\gamma(s))\gt 0.
+$$
+
+
+It follows that there exists some point $p\in\bigcap_{s\in[0,\infty)}I^{-}(\gamma(s))$. Let q:=γ(0). Since, by global hyperbolicity, the causal diamond J(p,q):=J⁺(p)∩ J⁻(q) is compact, in order to avoid a strong causality violation, γ must eventually leave J(p,q) to the past, not to return. But this contradicts the fact that γ(s)∈ I⁺(p) for all s∈[0,∞).
+∎
+
+### 3.2 Cauchyness of the level sets of the cosmological time and volume functions
+
+In [[3](https://arxiv.org/html/2407.04455v2#bib.bib3), Cor. 2.6], it is proven that the level sets S_T of the cosmological time function τ are future Cauchy hypersurfaces (i.e. any past-inextendible timelike curve starting in J⁺(S_T) must intersect S_T). In this section, we investigate when the level sets are Cauchy hypersurfaces.
+
+###### Theorem 5.
+
+Let (M,g) be a future timelike geodesically complete spacetime satisfying at least one of the following conditions:
+
+1. (M,g) contains a compact Cauchy hypersurface.
+2. The future causal boundary of (M,g) is spacelike.
+
+Then, if the cosmological time function τ: M→(0,∞) is regular, its level sets S_T:={τ=T} are Cauchy hypersurfaces, for all T&gt;0.
+
+Recall that the future causal boundary is said to be spacelike when there are no proper inclusions between TIPs. We shall only use this assumption in order to apply a Lemma from [[29](https://arxiv.org/html/2407.04455v2#bib.bib29)]. See [[19](https://arxiv.org/html/2407.04455v2#bib.bib19)] for more background on causal boundaries.
+
+###### Proof.
+
+Let σ:ℝ→ M be any inextendible causal curve, and T&gt;0. We have to show that σ intersects S_T. This follows by continuity if there exists s,t such that τ(σ(s))≤T≤τ(σ(t)). The existence of s follows from regularity of the cosmological time function. The existence of t can be proven by contradiction as follows.
+
+Suppose that τ(σ(r))&lt;T for all r∈ℝ. Choose a Cauchy hypersurface S in the past of σ(0) (note that (M,g) is globally hyperbolic by assumption, since its cosmological time function is regular). By standard properties of Cauchy hypersurfaces [[27](https://arxiv.org/html/2407.04455v2#bib.bib27), Thm. 14.44], for each n there exists a geodesic γₙ:[0,bₙ]→ M starting normal to S and ending at σ(n), which realizes the Lorentzian distance d_g(S,σ(n)). For later convenience, we take the γₙ to be parametrized by h-arclength for some auxiliary complete Riemannian metric h on M.
+
+By assumption, the starting points γₙ(0) are all contained in some compact set K, since:
+
+1. If (M,g) has compact Cauchy hypersurfaces, we take K=S.
+2. If the causal boundary is spacelike, then by [[29](https://arxiv.org/html/2407.04455v2#bib.bib29), Lem. 2], $K:=\overline{I^{-}(\sigma)}\cap S$ is compact (here we have used that I⁻(σ) is a TIP, see [[19](https://arxiv.org/html/2407.04455v2#bib.bib19), Thm. 2.3]).
+
+By compactness of K, the sequence of starting points γₙ(0) converges (up to taking a subsequence). Moreover, since h is complete, σ is inextendible, and (M,g) is globally hyperbolic (hence non-totally imprisoning), it follows that bₙ →∞. Then, by the limit curve theorem [[26](https://arxiv.org/html/2407.04455v2#bib.bib26), Thm. 2.51], a subsequence of (γₙ)ₙ∈ℕ converges uniformly on compact subsets to an inextendible causal limit curve γ_∞:[0,∞)→ M. The construction of γ_∞ is depicted in Figure [1](https://arxiv.org/html/2407.04455v2#S3.F1 "Figure 1 ‣ Proof. ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). Moreover, because the γₙ maximize the Lorentzian distance to S, so does γ_∞ [[26](https://arxiv.org/html/2407.04455v2#bib.bib26), Thm. 2.61]. Then γ_∞ is a future S-ray and, in particular, it is normal to S and hence timelike.
+
+![Figure 1](assets/77_2407.04455/ba4568561f1d2e2d.svg)
+
+Figure 1: An illustration of the construction of γ_∞ in the proof of Theorem [5](https://arxiv.org/html/2407.04455v2#Thmtheorem5 "Theorem 5. ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology").
+
+The remainder of the proof consists in showing that the assumption that τ remains bounded along σ implies that γ_∞ must have finite length. Notice that by definition of τ, we have τ(σ(n))≥L_g(γₙ). Thus d_g(S,σ(n))=L_g(γₙ)&lt;T for all n. Then, for any a∈ℝ,
+
+
+$$
+{L}_{g}\left(\gamma_{\infty}|_{[0,a]}\right)=\lim_{n\to\infty}{L}_{g}\left(\gamma_{n}|_{[0,a]}\right)\leq T,
+$$
+
+
+where L_g(γ_∞|_[[0,a]])≥limₙ→∞L_g(γₙ|_[[0,a]]) is always true by upper semicontinuity of the Lorentzian length functional, while the opposite inequality is a consequence of γₙ being maximizing for each n. We conclude that L_g(γ_∞)≤T, in contradiction to future timelike geodesic completeness.
+∎
+
+###### Example 1 (Not future timelike geodesically complete).
+
+Consider the subset of (1+1)-dimensional Minkowski spacetime given by M:={(t,x): 0&lt;t&lt;f(x)}, where
+
+
+$$
+f(x):=2+\frac{1}{2}(x-2n)\text{for}x\in[2n,2n+1),\quad 3-\frac{1}{2}(x-2n)\text{for}x\in[2n+1,2n+2).
+$$
+
+
+Note that the future causal boundary of (M,g) is spacelike (see Figure [2](https://arxiv.org/html/2407.04455v2#S3.F2 "Figure 2 ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology")). The cosmological time function on (M,g) is given by τ=t and is regular. While the level sets for t&lt;2 are Cauchy hypersurfaces, those for t≥2 are not. We can also obtain examples with compact Cauchy surfaces by identifying (t,x)∼(t,x+2m). The resulting spacetimes can be embedded into (1+2)-dimensional Minkowski spacetime as a finite cylinder with one “irregularly cut” end.
+
+![Figure 2](assets/77_2407.04455/4da13f71341e63ed.svg)
+
+Figure 2: The spacetime in Example [1](https://arxiv.org/html/2407.04455v2#Thmexample1 "Example 1 (Not future timelike geodesically complete). ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), with a Cauchy and a non-Cauchy level set. The dashed lines represent the end of the spacetime. The dotted vertical lines can be either identified, or infinitely many copies of the same picture can be attached.
+
+It remains open whether the assumption 1 or 2 in Theorem [5](https://arxiv.org/html/2407.04455v2#Thmtheorem5 "Theorem 5. ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") is necessary.
+The (most obvious) analogue to Theorem [5](https://arxiv.org/html/2407.04455v2#Thmtheorem5 "Theorem 5. ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") for the cosmological volume function is false.
+
+###### Proposition 2.
+
+There exist spacetimes (M,g) that are future volume complete, i.e. vol_g(I⁺(p))=∞ for all p∈ M, and where τ_V is regular, but where not all (non-empty) level sets of τ_V are Cauchy hypersurfaces.
+
+###### Proof sketch.
+
+Such an example can be obtained by modifying Example [1](https://arxiv.org/html/2407.04455v2#Thmexample1 "Example 1 (Not future timelike geodesically complete). ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") with a conformal factor Ω such that Ω≡1 for t&lt;2, and Ω(t,x)→∞ fast enough as (t,x)→(f(x₀),x₀), for any x₀≠2n. This asymptotic behavior guarantees that vol_g(I⁺(p))=∞ for all p∈ M, since I⁺(p)∩{t&gt;2}≠∅ for all p∈ M. On the other hand, the causal curve $\gamma\colon(0,2)\to M, s\mapsto(s,0)$ has the property that I⁻(γ)⊂{t&lt;2}, from which one can easily see that
+
+
+$$
+\lim_{s\to 2}\tau_{V}(\gamma(s))=\mathrm{vol}_{g}(I^{-}(\gamma))\lt \infty,
+$$
+
+
+implying that γ does not reach the level sets for large values of τ_V. Other curves do reach those level sets, again thanks to the asymptotic behaviour of Ω.
+∎
+
+### 3.3 Mean curvature of the level sets of the cosmological time function
+
+Proposition [3](https://arxiv.org/html/2407.04455v2#Thmproposition3 "Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") below establishes an upper bound on the mean curvature of the level sets of the cosmological time function τ. Since τ need not be differentiable everywhere, however, the level sets are in general only C⁰ hypersurfaces, so the mean curvature bound is in a weak sense.
+
+Such a notion of weak mean curvature bound was introduced by Eschenburg [[9](https://arxiv.org/html/2407.04455v2#bib.bib9), Section 4] in the Riemannian case, and developed further in both the Lorentzian and Riemannian cases by Andersson, Howard and the first author in [[4](https://arxiv.org/html/2407.04455v2#bib.bib4)]. At the end of this section, we prove a generalization of the Hawking singularity theorem to C⁰ hypersurfaces with weak mean curvature bounds.
+
+###### Definition 1.
+
+Let (M,g) be a smooth spacetime and S a C⁰ hypersurface in M. We say that Σ is a future support hypersurface to S near q∈ S, if q∈Σ and Σ is a smooth spacelike hypersurface such that, in a neighborhood of q, Σ⊂ J⁺(S). Moreover, we say that S has mean curvature H≤β at q in the support sense, if for every ε&gt;0, there exists a future support hypersurface Σ to S near q with mean curvature H_Σ≤β+ε. Finally, we say that that S has mean curvature H≤β in the support sense if this holds at every point q∈ S, and H&lt;β in the support sense if for every point q, there is a δ&gt;0 such that H≤β-δ at q in the support sense.
+
+Analogously, we define lower mean curvature bounds in the support sense by using past support hypersurfaces. At this point, it is not obvious that H≤β and H&gt;β are mutually exclusive; one can show this using the maximum principle [[9](https://arxiv.org/html/2407.04455v2#bib.bib9), Thm. 1] in an argument similar to the proofs of Theorems [6](https://arxiv.org/html/2407.04455v2#Thmtheorem6 "Theorem 6. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") and [7](https://arxiv.org/html/2407.04455v2#Thmtheorem7 "Theorem 7. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") below.
+
+###### Proposition 3.
+
+Let (M,g) be an (n+1)-dimensional spacetime with Ric≥-nκ g, κ∈ℝ, in timelike directions, equipped with a regular cosmological time function τ. Then each level set S_T:={τ=T} has mean curvature H_T≤β_[κ,T] in the support sense, where
+
+
+$$
+\beta_{\kappa,T}=n\sqrt{|\kappa|}\coth(\sqrt{|\kappa|}T)\,,\kappa\lt 0\quad \frac{n}{T}\,,\kappa=0\quad n\sqrt{\kappa}\cot(\sqrt{\kappa}T)\,,\kappa\gt 0\,.
+$$
+
+(10)
+
+
+###### Proof.
+
+By Theorem 1.2(iii) in [[3](https://arxiv.org/html/2407.04455v2#bib.bib3)], for every q∈ S_T
+there exists a future directed unit speed timelike geodesic γ:(0,T]→ M, with γ(T)=q, which is maximal on each segment and such that
+τ(γ(t))=t. In fact, it is easily seen that each segment γ|_[[t,T]] realizes the distance to S_T. It follows that there are no cut points to γ(t) on γ|_[[t,T]]. This in turn implies that each future Lorentzian sphere Σᵣ={x∈ M:d(γ(t),x)=r}, r∈(0,T-t], is smooth near γ(r+t). Moreover, using that γ maximizes to S_T, it follows that Σ_T-t lies locally to the future of S_T near
+q∈ S_T, and hence is an upper support hypersurface for S_T near q.
+
+Let $H(r)$ be the mean curvature of Σᵣ at γ(r+t). The Raychaudhuri equation and Ricci curvature condition imply
+
+
+$$
+\frac{d\mathcal{H}}{dr}\leq-\kappa-\mathcal{H}^{2}\,,
+$$
+
+
+where H=H/n. Then by standard comparison results (see e.g. [[7](https://arxiv.org/html/2407.04455v2#bib.bib7), Section 2], [[24](https://arxiv.org/html/2407.04455v2#bib.bib24), Section 1.6], [[28](https://arxiv.org/html/2407.04455v2#bib.bib28), Section 3]), $H(T-t)\leq\beta_{\kappa,T-t}$ for all values of κ. The result now follows by letting t→ 0. ∎
+
+###### Remark 3.
+
+Proposition [3](https://arxiv.org/html/2407.04455v2#Thmproposition3 "Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") gives an upper bound on the mean curvature of S_T, which becomes more restrictive for large T. For small T, the mean curvature can diverge, as one might expect from a big bang. By a time reversed argument, one can also prove a lower bound on the mean curvature at those points q∈ S_T that are starting points of a future S_T-maximizing geodesic γ. (Such geodesics γ are easily constructed since S_T is future Cauchy.) The longer γ maximizes, the more restrictive the lower bound. In particular, if, in the case κ&lt;0 or κ=0, S_T admits a complete future S_T-ray, then the mean curvature of the level set Sₜ at the intersection with the ray satisfies
+
+
+$$
+-n\sqrt{|\kappa|}\leq H_{t}\leq\beta_{\kappa,t}
+$$
+
+(11)
+
+
+for all t≥T. One can extend such a ray to the past by attaching
+a geodesic that realizes τ(q), and, from the maximizing property of each of these geodesics, obtain a (past incomplete, future complete) timelike line (i.e. an inextendible globally maximizing timelike geodesic) along which ([11](https://arxiv.org/html/2407.04455v2#S3.E11 "In Remark 3. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) holds for all t&gt;0.
+
+We end this paper by proving two variations of Hawking’s singularity theorem for mean curvature in the support sense.
+
+###### Theorem 6.
+
+Let (M,g) be an (n+1)-dimensional globally hyperbolic spacetime with Ric≥ng in timelike directions. Suppose that S is a C⁰ Cauchy hypersurface in (M,g) with mean curvature H≥β in the support sense, for some constant β&gt;n. Then (M,g) is past timelike geodesically incomplete. Moreover, the length of any past-directed timelike curve starting on S can be no greater than
+
+
+$$
+\ell=\coth^{-1}\left(\frac{\beta}{n}\right).
+$$
+
+
+###### Proof.
+
+It suffices to prove that there do not exist any points p∈ I⁻(S) with T:=d_g(p,S)&gt;ℓ. Suppose that there does exist such a point p. Then there exists a unit-speed timelike geodesic γ:[0,T]→ M from p to S of length L_g(γ)=T. Since γ|_[[t,T]] realizes the distance to S, then as in the proof of Proposition [3](https://arxiv.org/html/2407.04455v2#Thmproposition3 "Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), the future Lorentzian sphere Σ_T-t={x∈ M:d(γ(t),x)=T-t} is a smooth future support hypersurface to S at q:=γ(T), with mean curvature $H(T-t)\leq\beta_{-1,T-t}=n\coth(T-t)$. In particular, for any ε&gt;0, there is a small enough t such that
+
+
+$$
+H(T-t)\leq n\coth(T-t)\lt n\coth(\ell)-\epsilon=\beta-\epsilon.
+$$
+
+
+We proceed to derive a contradiction from this fact. By assumption, H≥β in the support sense, so for ε as above, there also exists a past support hypersurface Σ′ to S at q with mean curvature H′≥β-ε. Then
+
+
+$$
+H(T-t)\lt \beta-\epsilon\leq H^{\prime},
+$$
+
+(12)
+
+
+and by the maximum principle [[9](https://arxiv.org/html/2407.04455v2#bib.bib9), Thm. 1], near q it holds that Σ_T-t=Σ′ and $H(T-t)=H^{\prime}$. This is clearly impossible, since the first inequality in ([12](https://arxiv.org/html/2407.04455v2#S3.E12 "In Proof. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) is strict. We conclude that there cannot exist any points p with d_g(p,S)&gt;ℓ, as desired.
+∎
+
+Let us comment here on which other parts of the paper can be generalized to mean curvature bounds in the support sense. Theorem [4](https://arxiv.org/html/2407.04455v2#Thmtheorem4 "Theorem 4. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") can be generalized by carefully applying the geometric maximum principle [[4](https://arxiv.org/html/2407.04455v2#bib.bib4)] in the case where neither of the two surfaces is smooth, cf. [[13](https://arxiv.org/html/2407.04455v2#bib.bib13), Prop. 4.3]. Remark [2](https://arxiv.org/html/2407.04455v2#Thmremark2 "Remark 2. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") about behaviour of the curvature under rescalings also applies to Theorem [6](https://arxiv.org/html/2407.04455v2#Thmtheorem6 "Theorem 6. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). Moreover, one can prove a version of Theorem [6](https://arxiv.org/html/2407.04455v2#Thmtheorem6 "Theorem 6. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") for Ric≥0 in timelike directions and H≥β&gt;0 in the support sense, in which case the length bound becomes ℓ=(n)/(β). A version for Ric≥-ng is also possible, but in that case, the spacetime has bounded timelike diameter, so one has timelike incompleteness even without any mean curvature assumptions [[5](https://arxiv.org/html/2407.04455v2#bib.bib5), Thm. 11.9]. What is more interesting is that, for C⁰ Cauchy hypersurfaces, assuming H&gt;n in the support sense does not imply H≥β&gt;n, even when S is compact, since the δ in Definition [1](https://arxiv.org/html/2407.04455v2#Thmdefinition1 "Definition 1. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology") need not be continuous. It thus remains open whether part 1 of Theorem [3](https://arxiv.org/html/2407.04455v2#Thmtheorem3 "Theorem 3. ‣ 2 A rigid Hawking singularity theorem for positive cosmological constant ‣ Mean Curvature, Singularities and Time Functions in Cosmology") holds in the support sense. At least, when assuming S compact with H&gt;n, we still get the following, weaker statement.
+
+###### Theorem 7.
+
+Let (M,g) be an (n+1)-dimensional globally hyperbolic spacetime with Ric≥ng in timelike directions. Suppose that S is a compact C⁰ Cauchy hypersurface in (M,g) with mean curvature H&gt;n in the support sense. Then (M,g) is past timelike geodesically incomplete.
+
+###### Proof.
+
+It is well-known that a compact Cauchy hypersurface S always admits a past S-ray, that is, a past-inextendible geodesic γ from S that realizes the distance to S on its entire domain. Indeed, a constructive proof can be given by a limiting procedure, as in the proof of Theorem [5](https://arxiv.org/html/2407.04455v2#Thmtheorem5 "Theorem 5. ‣ 3.2 Cauchyness of the level sets of the cosmological time and volume functions ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"). We show that, under our curvature assumptions, every past S-ray is incomplete.
+
+Suppose that γ:[0,∞)→ M is a complete past S-ray, parametrized by Lorentzian arc-length. Then, by a similar argument as in the proof of Proposition [3](https://arxiv.org/html/2407.04455v2#Thmproposition3 "Proposition 3. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology"), the Lorentzian sphere Σₜ:={x∈ M:d(γ(t),x)=t} is a smooth future support hypersurface to S at q:=γ(0), with mean curvature $H(t)\leq\beta_{-1,t}=n\coth(t)$. But at the same time, H&gt;n in the support sense, meaning that there exists δ&gt;0 such that H≥n+δ at q in the support sense. Thus there is a past support hypersurface Σ′ at q with mean curvature H′≥n+δ-ε. Choosing ε=δ/2 and t large enough, we obtain $H(t)\lt H^{\prime}$. Therefore, we can apply the maximum principle to Σₜ and Σ′ (as we did when proving Theorem [6](https://arxiv.org/html/2407.04455v2#Thmtheorem6 "Theorem 6. ‣ Proof. ‣ 3.3 Mean curvature of the level sets of the cosmological time function ‣ 3 Cosmological time ‣ Mean Curvature, Singularities and Time Functions in Cosmology")) to arrive at a contradiction. We conclude that every past S-ray in (M,g) is incomplete, and since there exists at least one, the spacetime is past timelike geodesically incomplete.
+∎
+
+Acknowledgements. LGH thanks Miguel Sánchez for interesting discussions at the initial stages of this work. The authors are grateful to an anonymous reviewer for helpful feedback. The work of GJG was partially supported by the Simons Foundation, under Award No. 850541.
+
+## References
+
+- [1]
+
+  L. Andersson, T. Barbot, F. Béguin, and A. Zeghib.
+  Cosmological time versus CMC time in spacetimes of constant
+  curvature.
+  Asian J. Math., 16(1):37–88, 2012.
+- [2]
+
+  L. Andersson and G. J. Galloway.
+  dS/CFT and spacetime topology.
+  Adv. Theor. Math. Phys., 6(2):307–327, 2002.
+- [3]
+
+  L. Andersson, G. J. Galloway, and R. Howard.
+  The cosmological time function.
+  Classical Quantum Gravity, 15(2):309–322, 1998.
+- [4]
+
+  L. Andersson, G. J. Galloway, and R. Howard.
+  A strong maximum principle for weak solutions of quasi-linear
+  elliptic equations with applications to Lorentzian and Riemannian
+  geometry.
+  Comm. Pure Appl. Math., 51(6):581–624, 1998.
+- [5]
+
+  J. K. Beem, P. E. Ehrlich, and K. L. Easley.
+  Global Lorentzian geometry, volume 202 of Monographs and
+  Textbooks in Pure and Applied Mathematics.
+  Marcel Dekker, Inc., New York, second edition, 1996.
+- [6]
+
+  A. Borde.
+  Open and closed universes, initial singularities, and inflation.
+  Phys. Rev. D (3), 50(6):3692–3702, 1994.
+- [7]
+
+  J.-H. Eschenburg.
+  Comparison theorems and hypersurfaces.
+  Manuscripta Math., 59(3):295–323, 1987.
+- [8]
+
+  J.-H. Eschenburg.
+  The splitting theorem for space-times with strong energy condition.
+  J. Differential Geom., 27(3):477–491, 1988.
+- [9]
+
+  J.-H. Eschenburg.
+  Maximum principle for hypersurfaces.
+  Manuscripta Math., 64(1):55–75, 1989.
+- [10]
+
+  G. J. Galloway.
+  The Lorentzian splitting theorem without the completeness
+  assumption.
+  J. Differential Geom., 29(2):373–387, 1989.
+- [11]
+
+  G. J. Galloway.
+  Some connections between global hyperbolicity and geodesic
+  completeness.
+  J. Geom. Phys., 6(1):127–141, 1989.
+- [12]
+
+  G. J. Galloway and E. Ling.
+  Topology and singularities in cosmological spacetimes obeying the
+  null energy condition.
+  Comm. Math. Phys., 360(2):611–617, 2018.
+- [13]
+
+  G. J. Galloway and C. Vega.
+  Achronal limits, Lorentzian spheres, and splitting.
+  Ann. Henri Poincaré, 15(11):2241–2279, 2014.
+- [14]
+
+  G. J. Galloway and C. Vega.
+  Hausdorff closed limits and rigidity in Lorentzian geometry.
+  Ann. Henri Poincaré, 18(10):3399–3426, 2017.
+- [15]
+
+  L. García-Heveling.
+  Volume singularities in general relativity.
+  Lett. Math. Phys., 114(3):71, 2024.
+- [16]
+
+  C. Gerhardt.
+  H-surfaces in Lorentzian manifolds.
+  Commun. Math. Phys., 89:523–553, 1983.
+- [17]
+
+  C. Gerhardt.
+  CMC foliations of open spacetimes asymptotic to open
+  Robertson-Walker spacetimes.
+  Pure Appl. Math. Q., 17(1):269–347, 2021.
+- [18]
+
+  R. Geroch.
+  Domain of dependence.
+  J. Math. Phys., 11:437–449, 1970.
+- [19]
+
+  R. Geroch, E. H. Kronheimer, and R. Penrose.
+  Ideal points in space-time.
+  Proc. Roy. Soc. London Ser. A, 327:545–567, 1972.
+- [20]
+
+  M. Graf.
+  Splitting theorems for hypersurfaces in Lorentzian manifolds.
+  Comm. Anal. Geom., 28(1):59–88, 2020.
+- [21]
+
+  S. W. Hawking.
+  The occurrence of singularities in cosmology. I.
+  Proc. Roy. Soc. London Ser. A, 294:511–521, 1966.
+- [22]
+
+  S. W. Hawking.
+  The existence of cosmic time functions.
+  Proc. R. Soc. Lond., Ser. A, 308:433–435, 1969.
+- [23]
+
+  S. W. Hawking and G. F. R. Ellis.
+  The large scale structure of space-time.
+  Cambridge Monographs on Mathematical Physics. Cambridge University
+  Press, 1973.
+- [24]
+
+  H. Karcher.
+  Riemannian comparison constructions.
+  In Global differential geometry, volume 27 of MAA Stud.
+  Math., pages 170–222. Math. Assoc. America, Washington, DC, 1989.
+- [25]
+
+  S. G. Krantz and H. R. Parks.
+  Geometric integration theory.
+  Cornerstones. Birkhäuser Boston, Inc., Boston, MA, 2008.
+- [26]
+
+  E. Minguzzi.
+  Lorentzian causality theory.
+  Living Rev. Rel., 22(1):3, 2019.
+- [27]
+
+  B. O’Neill.
+  Semi-Riemannian geometry, volume 103 of Pure and Applied
+  Mathematics.
+  Academic Press, Inc. [Harcourt Brace Jovanovich, Publishers], New
+  York, 1983.
+  With applications to relativity.
+- [28]
+
+  J.-H. Treude and J. D. E. Grant.
+  Volume comparison for hypersurfaces in Lorentzian manifolds and
+  singularity theorems.
+  Ann. Global Anal. Geom., 43(3):233–251, 2013.
+- [29]
+
+  R. M. Wald and P. Yip.
+  On the existence of simultaneous synchronous coordinates in
+  spacetimes with spacelike singularities.
+  J. Math. Phys., 22(11):2659–2665, 1981.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

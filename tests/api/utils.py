@@ -13,8 +13,8 @@ from tests.api.conftest import log_httpie_command
 
 
 API_ROOT = "/api"
-MCP_PATH = "/mcp"
-A2A_PATH_PREFIX = "/a2a"
+MCP_PATH = "/api/mcp"
+A2A_PATH_PREFIX = "/api/a2a"
 
 def api_path(path: str) -> str:
     if not path.startswith("/"):

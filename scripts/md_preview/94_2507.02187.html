@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>94_2507.02187</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+![Figure 1](assets/94_2507.02187/x1.png)
+
+
+Figure 1. Overview of the VergeIO system. (a) VergeIO senses eye vergence on glasses using electrooculography (EOG) by detecting gaze shifts between objects at different depths. The eyes diverge when shifting focus from a near to a far object, and converge when focusing from a far to a near object. (b) Our system can distinguish six vergence shifts between three everyday vergence distances. Each shift corresponds to a unique EOG pattern that can be classified by proposed algorithms.
+
+# VergeIO: Depth-Aware Eye Interaction on Glasses
+
+Xiyuxing Zhang
+Carnegie Mellon UniversityUSA
+Tsinghua UniversityChina
+[xiyuxinz@andrew.cmu.edu](mailto:xiyuxinz@andrew.cmu.edu),
+Duc Vu
+Carnegie Mellon UniversityUSA
+Michigan State UniversityUSA
+[ducv@andrew.cmu.edu](mailto:ducv@andrew.cmu.edu),
+Chengyi Shen
+Carnegie Mellon UniversityUSA
+Zhejiang UniversityChina
+[chengyis@andrew.cmu.edu](mailto:chengyis@andrew.cmu.edu),
+Zhikai Qin
+Carnegie Mellon UniversityUSA
+Tsinghua UniversityChina
+[qinzk23@mails.tsinghua.edu.cn](mailto:qinzk23@mails.tsinghua.edu.cn),
+Yuntao Wang
+Tsinghua UniversityChina
+[yuntaowang@tsinghua.edu.cn](mailto:yuntaowang@tsinghua.edu.cn),
+Yuanchun Shi
+Tsinghua UniversityChina
+[shiyc@tsinghua.edu.cn](mailto:shiyc@tsinghua.edu.cn)
+ and
+Justin Chan
+Carnegie Mellon UniversityUSA
+[justinchan@cmu.edu](mailto:justinchan@cmu.edu) (2026)
+
+###### Abstract.
+
+There is growing industry interest in creating unobtrusive designs for electrooculography (EOG) sensing of eye gestures on glasses (e.g. JINS MEME and Apple eyewear). We present VergeIO, the first EOG-based glasses that enables depth-aware eye interaction using vergence with an optimized electrode layout and novel smart glass prototype. It can distinguish between four and six depth-based eye gestures with 83–98% accuracy using personalized models in a user study across 20 users and 2,400 gesture instances. It generalizes to unseen users with an accuracy of 77–97% without any calibration. To reduce false detections, we incorporate a motion artifact detection pipeline and a preamble-based activation scheme. The system uses dry sensors without any adhesives or gel, and operates in real time with 3 mW power consumption by the sensing front-end, making it suitable for always-on sensing.
+
+vergence, eye sensing, electrooculography
+†††††
+
+## 1. Introduction
+
+![Figure 2](assets/94_2507.02187/vergeIO_fig2alternate_cropped.jpg)
+
+
+Figure 2. Applications of VergeIO. (a) Varifocal lenses adjust focal depth as the user shifts gaze between ambient reference points: a nearby phone and a distant TV. (b) Smart glasses enable gaze-based selection between virtual objects at different depths. (c) Remote screening of ocular disorders using approximate reference points: thumbs and a distant object.
+
+Given their proximity to the eyes, glasses are uniquely positioned to leverage eye movements for interaction. A less-explored movement is vergence: the inward or outward motion of the eyes that occurs naturally as humans shift their gaze between objects at different depths (Fig. [1](https://arxiv.org/html/2507.02187v2#S0.F1 "Figure 1 ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) (Hughes, [1991](https://arxiv.org/html/2507.02187v2#bib.bib39)). Unlike fast, reflexive saccades or lateral gaze shifts, vergence is slower and more deliberate, making it well-suited for intentional, hands-free interaction (Ahn et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib23); Kirst and Bulling, [2016](https://arxiv.org/html/2507.02187v2#bib.bib46); Zhang et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib85)).
+
+Glasses that can sense and respond to these depth-related eye movements can enable new forms of hands-free interaction across key depth cues (Fig. [2](https://arxiv.org/html/2507.02187v2#S1.F2 "Figure 2 ‣ 1. Introduction ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")):
+
+- Ambient depth cues. Varifocal glasses can dynamically refocus between a nearby book and a distant TV. A safety monitoring app on glasses can detect abrupt gaze depth shifts from the road to a phone for driver safety.
+- Virtual depth cues. Augmented reality glasses can leverage vergence to select or focus on different virtual windows.
+- Approximate physical depth cues. Remote screening for ocular disorders (e.g., convergence insufficiency, strabismus (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62))) can be performed using one’s thumbs and a distant object as approximate depth markers.
+
+Electrooculography (EOG) is a promising modality for vergence (gaze depth) sensing on glasses, with growing industry interest in integrating EOG electrodes into glasses. Notably, these sensors have already been integrated into the nose pads and bridge of commercial-grade glasses including JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)), and more recently, Apple was granted a patent (pat, [2026](https://arxiv.org/html/2507.02187v2#bib.bib7)) to embed EOG sensors into glasses.
+
+Unlike cameras, EOG is robust to varying ambient lighting conditions as glasses are worn across a range of environments. EOG is also low-power compared to commercial-grade cameras. In contrast to mmWave (Ma et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib57)) and acoustic (Li et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib53)) systems that place sensors in front of the lenses and can obstruct the user’s vision, EOG electrodes have been integrated unobtrusively into the frames of the glasses. It is for these reasons that prior work (Schärer et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib75); Kosmyna et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib48); Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33); Lee et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib51); Kim et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib44); Rostaminia et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib69)) has investigated EOG for capturing eye movements such as blinks and coarse gaze shifts (e.g., left, right, up, down) to support the understanding of interaction intentions.
+
+The challenge, however, is that current EOG systems for glasses are not designed to robustly detect vergence. Specifically the electrodes on JINS MEME are placed too closely together to robustly detect vergence, which produces opposing electrical polarities from each eye and can cancel out or become indistinguishable (Uema and Inoue, [2017](https://arxiv.org/html/2507.02187v2#bib.bib81)).
+
+We present VergeIO, the first EOG-based glasses that expands the range of detectable eye movements to include distinct vergence gestures without compromising usability. Our key insight is that because EOG signals measure the eye’s electric field potential (Young and Sheena, [1975](https://arxiv.org/html/2507.02187v2#bib.bib84)), reliably sensing the asymmetric movements of vergence requires a wider electrode separation. We leverage a two-channel electrode placement strategy that maximizes spatial separation, and present a novel hardware design that supports these placements, while remaining compatible with glasses.
+
+Using this hardware setup, we show that our system can classify six vergence gestures that produce distinguishable EOG signals. These gestures correspond to three vergence distances that span everyday viewing distances: reading distance (30 cm), social interaction distance (70 cm), and far-field visual attention (200 cm).
+
+Importantly, vergence-based interaction can in principle extend across the spectrum of glasses, from high-end augmented reality smart glasses to basic audio-only frames like Amazon Echo Frames (ama, [2026](https://arxiv.org/html/2507.02187v2#bib.bib4)), or even instrumented varifocal glasses.
+
+For display-enabled glasses, our system can render distance markers using on-screen visual overlays. Although these markers are displayed on a fixed physical screen, they simulate depth using binocular disparity, which causes users to exhibit vergence when changing fixation between different virtual depths.
+
+For glasses without displays, our system supports a simple physical fallback: users can use their outstretched thumbs as approximate depth reference points. One thumb is positioned at full arm’s length (≈70 cm), and the other rests at half arm’s length (≈30 cm), such as on the opposite elbow, along with any arbitrarily chosen far-field target. We note that the exact distance of the far-field target is less critical, as changes in vergence angle and the corresponding EOG signal are less sensitive at greater distances (Fig. [3](https://arxiv.org/html/2507.02187v2#S3.F3 "Figure 3 ‣ 3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")).
+
+Our contributions are as follows:
+
+- We present a depth-aware glasses system which can distinguish between four and six unique vergence gestures with an accuracy ranging from 83 to 98% in an IRB-approved study across n=20 users using a personalized model. Our model generalizes to unseen users with an accuracy of 77 to 97% without additional calibration. The system is compatible with traditional EOG sensing capability, achieving 96% accuracy across a 14-class set including blinks and coarse gaze shifts.
+- A novel smart glasses prototype to sense vergence with flexible electrode contacts to accommodate different users. The prototype has a power consumption of 3 mW and can run in real-time on a lightweight microcontroller. The total weight of our system is 75 g.
+- To ensure robust performance in real-world scenarios, we design a motion artifact detection pipeline to discard unwanted events caused by facial and body movements. When evaluated over a dataset collected across 12 motion and noise classes it achieved an accuracy of 98.6% and a false negative rate of 0%, where no vergence was misclassified as noise.
+- We design a preamble-based activation scheme, where a brief eyebrow raise is performed to activate or deactivate vergence sensing. This reduces the false positive rate across several activities from 3.1% to 0%, and ensures that depth-based interactions are only initiated when intended.
+- We will open-source our hardware design and software code upon publication for the community to build on.
+
+We envision that the sensing capability introduced by our approach can broaden the scope of eye interaction available on EOG-based glasses, enabling applications in consumer, health, and safety-monitoring domains.
+
+## 2. Background and related work
+
+
+Table 1. Comparison of existing eye sensing systems on glasses. *VergeIO* is explicitly designed for vergence sensing using an EOG electrode configuration for glasses. (DNS = did not specify)
+
+| **Reference** | **Sensing** **Modality** | **Vergence** **Sensing** | **Robust to** **Ambient Light** | **Unobstructed** **View** | **Glasses** **Form Factor** | **Power** |
+| --- | --- | --- | --- | --- | --- | --- |
+| CIDER (Mayberry et al., [2015](https://arxiv.org/html/2507.02187v2#bib.bib60)) | Cameras | ✓ | ✗ | ✗ | ✓ | 40 µW |
+| Tobii (tob, [2026](https://arxiv.org/html/2507.02187v2#bib.bib19)) | Cameras | ✓ | ✗ | ✓ | ✓ | DNS |
+| FocusFlow (Zhang et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib85)) | Cameras | ✓ | ✓ | ✓ | ✗ | DNS |
+| Li et al. (Li and Zhou, [2018](https://arxiv.org/html/2507.02187v2#bib.bib54)) | Photodiodes | ✓ | ✗ | ✓ | ✓ | 395 µW |
+| GazeTrak (Li et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib53)) | Acoustic | ✓ | ✓ | ✗ | ✓ | 16.4 mW |
+| mmET (Ma et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib57)) | mmWave | ✓ | ✓ | ✗ | ✓ | 6 mW |
+| JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) | EOG | ✗ | ✓ | ✓ | ✓ | DNS |
+| Mishra et al. (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62)) | EOG | ✓ | ✓ | ✓ | ✗ | DNS |
+| *VergeIO **(ours)*** | **EOG** | ✓ | ✓ | ✓ | ✓ | **3 mW** |
+
+
+### 2.1. Eye movement sensing on headworn devices
+
+There has been increased interest in eye movement sensing on head-mounted devices. Camera-based approaches (Mayberry et al., [2015](https://arxiv.org/html/2507.02187v2#bib.bib60), [2014](https://arxiv.org/html/2507.02187v2#bib.bib59); pup, [2026](https://arxiv.org/html/2507.02187v2#bib.bib16); tob, [2026](https://arxiv.org/html/2507.02187v2#bib.bib19); Cho et al., [2012](https://arxiv.org/html/2507.02187v2#bib.bib30); Ryan et al., [2008](https://arxiv.org/html/2507.02187v2#bib.bib72)), while accurate, are power-hungry and are typically ineffective in the dark without infrared illumination. Photodiode-based systems (Li and Zhou, [2018](https://arxiv.org/html/2507.02187v2#bib.bib54)), though lower in power, can be saturated by ambient sunlight in outdoor settings. Emerging acoustic (Li et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib53)) and mmWave systems (Ma et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib57)) offer a promising low-power alternative, but can obstruct the user’s line of sight.
+
+Electrode-based approaches have made their way into VR headsets (Pai et al., [2022](https://arxiv.org/html/2507.02187v2#bib.bib66)), smart glasses (Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33); Kosmyna et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib48); Kanoh et al., [2015](https://arxiv.org/html/2507.02187v2#bib.bib43); Rostaminia et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib69); Kosmyna et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib47); Lee et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib51); Schärer et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib74); Kim et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib44)), and earable devices (King et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib45); Liu et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib55); Lepold et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib52)). They are often able to simultaneously record electroencephalography (EEG), electrooculography (EOG), and electromyography (EMG) signals.
+
+Dry electrodes have been integrated into several commercial smart‐glasses platforms such as JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) and AttentivU (Kosmyna et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib48)) due to their small size, weight, and low power-consumption. They have achieved reliable blink detection and horizontal/vertical saccade tracking (Uema and Inoue, [2017](https://arxiv.org/html/2507.02187v2#bib.bib81)), facial‐expression recognition (Rostaminia et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib69)), midair gesture and context recognition (Yeo et al., [2021](https://arxiv.org/html/2507.02187v2#bib.bib83)), fatigue estimation (Tag et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib77)), and mediated attention monitoring with real‐time biofeedback (Kosmyna et al., [2018](https://arxiv.org/html/2507.02187v2#bib.bib49)). We build on this rich body of prior work by enabling vergence and depth-awareness as a key interaction primitive for EOG-based glasses.
+
+### 2.2. EOG-based sensing systems
+
+EOG has been used to detect various eye movements, including vergence, saccades, blinks, gaze shifts, and fixations (Belkhiria et al., [2022](https://arxiv.org/html/2507.02187v2#bib.bib26); Barea et al., [2002](https://arxiv.org/html/2507.02187v2#bib.bib25)). However, it is important to note that EOG is generally not suitable for high-precision tracking, as its spatial resolution is typically limited to approximately 1.5° (Young and Sheena, [1975](https://arxiv.org/html/2507.02187v2#bib.bib84)). Prior systems have leveraged EOG-detected eye movements as an input modality for assistive interfaces for users with physical disabilities (Patmore and Knapp, [1998](https://arxiv.org/html/2507.02187v2#bib.bib67)), robotic control (Chen and Newman, [2004](https://arxiv.org/html/2507.02187v2#bib.bib28)), and hands-free operation of wearable computers for caregivers (Mizuno et al., [2003](https://arxiv.org/html/2507.02187v2#bib.bib63)). Beyond eye movement detection, EOG has also been used to detect facial expressions (e.g. movements of the cheek, brow, and nose) (Rostaminia et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib69)) and to recognize activities such as typing, reading, eating, and talking (Ishimaru et al., [2014](https://arxiv.org/html/2507.02187v2#bib.bib40)).
+
+As EOG only requires small dry electrodes, there has been growing interest from both academia and industry to incorporate them into glasses (Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33); Schärer et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib74); Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62)). Notable commercial efforts include JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)), and Apple’s recently approved patent (pat, [2026](https://arxiv.org/html/2507.02187v2#bib.bib7)) to incorporate EOG electrodes into glasses. However, currently proposed electrode configurations are either not able or not focused on sensing vergence, and are limited to blinks, winks, saccades and directional gaze shifts; or require a large number of electrodes that can be uncomfortable. In contrast, VergeIO expands the set of eye movements that can be detected on glasses to include six different vergence gestures using an electrode placement and a novel hardware glasses design that is optimized to capture the horizontal movements of the eye associated with vergence.
+
+### 2.3. Vergence as a interaction gesture
+
+Vergence has emerged as a reliable eye-based input modality in extended reality environments (Ahn et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib23); Zhang et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib85)) due to its ability to mitigate the “Midas touch” problem, which refers to the difficulty of separating deliberate gaze commands from involuntary natural exploration as the eyes move around a scene (Jacob, [1990](https://arxiv.org/html/2507.02187v2#bib.bib41)). Prior work has used eye-tracking cameras to measure vergence in VR systems for selecting and activating virtual objects (Ahn et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib23); Zhang et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib85)), controlling linear actuators (Ruan et al., [2018](https://arxiv.org/html/2507.02187v2#bib.bib70)), and studying visual attention in children with reading difficulties (Jiménez et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib42)). EOG-based systems for vergence sensing either rely on an electrode configuration that is incompatible with the form factor of glasses (Tringali et al., [2021](https://arxiv.org/html/2507.02187v2#bib.bib78)) or rely on customized flexible electrode designs (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62)) that specialized fabrication, making them more challenging to scale. In contrast, our approach focuses on detecting vergence using an EOG-based electrode configuration for glasses using conventional Ag/AgCl dry electrodes.
+
+## 3. System design
+
+### 3.1. Vergence distance selection
+
+Given the ability of EOG to track eye movements with a precision of up to 1.5° (Young and Sheena, [1975](https://arxiv.org/html/2507.02187v2#bib.bib84)), we define the depth-aware task for EOG as detecting transitions between discrete distances rather than performing continuous depth regression. Therefore, a key system design parameter is the selection of vergence distances which is the physical distance between the eye and a fixation distance. These distances must satisfy two requirements: First, they should span the range of realistic, everyday viewing distances, and second, changes in vergence between these distances should result in discernible EOG signals that can be classified.
+
+![Figure 3](assets/94_2507.02187/vergeiofig3_cropped.jpg)
+
+
+Figure 3. Geometric characterization and signal validation for vergence distance selection. (a) VergeIO measures changes in vergence angle (θ) using EOG signals, which vary proportionally with these changes. (b) Our system can distinguish changes in vergence angles corresponding to three interaction distances: 30, 70, and 200 cm. (c) Mean EOG signal for each of the six vergence gestures for the left and right eye. Shaded region represents one standard deviation from the mean.
+
+Since EOG measures the motor movement of the eyes and directly reflects changes in vergence angle, we choose distances such that the resulting changes in vergence angle are uniformly spaced. To illustrate this, Fig. [3](https://arxiv.org/html/2507.02187v2#S3.F3 "Figure 3 ‣ 3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a shows how vergence angle (θ₁, θ₂, θ₃) is defined as the angle between the lines of sight of both eyes as they converge on a fixation point.
+
+Using an interpupillary distance (IPD) of 50 mm which is within the typical adult IPD range of 50-75 mm (ipd, [2026](https://arxiv.org/html/2507.02187v2#bib.bib13); Dodgson, [2004](https://arxiv.org/html/2507.02187v2#bib.bib31)), we select three vergence angles: 9.5°, 4.1°, and 1.4°. These yield uniformly spaced pairwise differences: 2.7°, 5.4°, and 8.1°, which enable them to be distinguishable in practice.
+
+We show in Fig. [3](https://arxiv.org/html/2507.02187v2#S3.F3 "Figure 3 ‣ 3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")c that the mean EOG curves for each of the six gestures when performed by using our proposed electrode placement by one participant. The figure shows that the curves are visually distinct. Additionally, we show in Fig. [3](https://arxiv.org/html/2507.02187v2#S3.F3 "Figure 3 ‣ 3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b that because the relationship between vergence angle and distance is non-linear, these vergence angles correspond to three vergence distances at key interaction distances: near (30 cm), mid (70 cm), and far (200 cm). The three distinct depth levels is motivated by both perceptual and practical considerations. Varifocal optical systems segment the visual field into near, intermediate, and far focal zones to accommodate the functional vision requirements recommended by the American Optometric Association (AOA) (Mancil et al., [2011](https://arxiv.org/html/2507.02187v2#bib.bib58)). By matching this established discretization, the proposed systems naturally maps to the depth switching requirements of existing depth-based optical systems and typical viewing distances.
+
+### 3.2. Placement of EOG electrodes
+
+Electrode placement is a critical consideration in our design as it directly impacts the types of eye movements that can be detected. For instance, JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) is a commercial smart glass that integrates EOG sensing, but uses an electrode placement which cannot robustly detect vergence, as explicitly confirmed by prior work (Uema and Inoue, [2017](https://arxiv.org/html/2507.02187v2#bib.bib81)) authored by JINS MEME researchers.
+
+Specifically, JINS MEME places both positive electrodes on the nose pads and the negative electrode on the nose bridge with minimal spatial separation (Fig. [4](https://arxiv.org/html/2507.02187v2#S3.F4 "Figure 4 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a). This configuration primarily captures binocular common-mode changes rather than the asymmetric signals required to detect vergence. As vergence induces small, opposing changes in the electrical field on either side of the face, spatial separation between electrodes is critical for sensing it effectively.
+
+To address these limitations, our system is designed to support vergence sensing while being compatible with a glasses form factor. Our design (Fig. [4](https://arxiv.org/html/2507.02187v2#S3.F4 "Figure 4 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b) places positive electrodes at each temple (left and right channels), a shared negative electrode on the nose bridge, and a ground electrode at the mastoid following best practices from prior work on EOG sensing (Lopez et al., [2016](https://arxiv.org/html/2507.02187v2#bib.bib56)). By placing electrodes near the temples, our system expands the sensing area and is more sensitive to the asymmetric eye changes during vergence. Additionally, by introducing a vertical separation between the temple and nose-bridge electrodes, our design also captures vertical eye movements. Consequently, VergeIO expands vergence sensing capability while maintaining compatibility with traditional horizontal and vertical EOG-based eye movements sensing, which was validated in Sec. [5.4](https://arxiv.org/html/2507.02187v2#S5.SS4 "5.4. Compatibility with traditional EoG-based eye movements detection ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses").
+
+![Figure 4](assets/94_2507.02187/x2.png)
+
+
+Figure 4. Limitations of prior EOG electrode placements on glasses. (a) Design of JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) and GAPses (Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33)) lacks spatial separation which hinders vergence detection. Source: &lt;https://www.ohmyglasses.jp/blog/2016/05/31/jins-meme-new-world/&gt; (b) VergeIO places electrodes at the temples and nose bridge which increases sensitivity of vergence detection. By introducing a vertical separation, the design is compatible with traditional horizontal and vertical EOG sensing. Flexible contact arms for the electrodes ensure stable skin contact across users while being compatible with a glasses form factor.
+
+To empirically validate the advantage of our approach, we conduct a pilot study to measure the signal-to-noise ratio (SNR) of vergence gestures captured using the JINS MEME (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) and GAPses (Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33)) versus VergeIO configuration. In this study, a single participant simultaneously wore electrodes placed according to both setups: specifically by wearing two electrodes on the temples, two on the nose pads, a shared electrode on the nose-bridge as the reference, and a ground electrode at the mastoid.
+
+![Figure 5](assets/94_2507.02187/x3.png)
+
+
+Figure 5. SNR comparison across six vergence gestures. VergeIO outperforms the commercial JINS MEME glasses (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)).
+
+We recorded four-channel EOG data over ten rounds, where each round consisted of six vergence gestures between the three distances we selected in Sec. [3.1](https://arxiv.org/html/2507.02187v2#S3.SS1 "3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"). Synchronized data were sampled at 500 Hz and processed in sequence with a 3-order zero-phase low-pass filter at 10 Hz, a notch filter, and a third-order Savitzky–Golay filter (Savitzky and Golay, [1964](https://arxiv.org/html/2507.02187v2#bib.bib73)) (window size is 0.5 second). We manually segmented vergence events from the filtered signals of our two channels; for JINS MEME’s channels—where the gestures were nearly imperceptible—we used our channels’ onset–offset times to extract the corresponding segments. For each event, we extracted the two 0.2-second signals immediately before and after the event as noise segments. SNR was then computed as the ratio of the root-mean-square amplitude of the event segment to that of the concatenated noise segments.
+
+As shown in Fig. [5](https://arxiv.org/html/2507.02187v2#S3.F5 "Figure 5 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"), the average SNR across all six vergence gestures was 8.9 dB with our system, compared to only 1.6 dB with the JINS MEME configuration. This improvement of 7.3 dB demonstrates our system’s ability to measure vergence.
+
+We note that while prior work (Narayan et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib64)) on EOG sensing incorporates vertical electrodes above and below each eye, vergence is primarily a horizontal movement, and vertical channels only provide modest performance gains. Additionally, we report in our evaluation that (a) the addition of vertical electrodes were reported to induce discomfort by the participants (Sec. [5.1](https://arxiv.org/html/2507.02187v2#S5.SS1 "5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) and (b) our electrode configuration is still able to classify between different vertical eye movements (Sec. [5.4](https://arxiv.org/html/2507.02187v2#S5.SS4 "5.4. Compatibility with traditional EoG-based eye movements detection ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")).
+
+![Figure 6](assets/94_2507.02187/explode.png)
+
+
+Figure 6. Hardware design. (a) Exploded CAD design illustrating the different components of the hardware design. (b) Fabricated design annotated with location of different components. (c) Front-view of glasses with dimensions.
+
+### 3.3. Hardware design
+
+We create a glasses hardware prototype to ensure reliable skin contact of our chosen electrode placement (Fig. [6](https://arxiv.org/html/2507.02187v2#S3.F6 "Figure 6 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")):
+
+- Electrodes. We use dry electrodes for practicality, similar to other glasses with biosignal electrodes (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12); Kosmyna et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib48)). We selected SoftPulse (Chen et al., [2014](https://arxiv.org/html/2507.02187v2#bib.bib29)) which has been used for EOG aquisition (Chen et al., [2014](https://arxiv.org/html/2507.02187v2#bib.bib29); Frey et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib33); Heijden et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib37)), and is biocompatible with the skin (ISO 10993-5/10).
+
+  - Positive electrodes. These are coupled to flexible contact arms at the user’s temple for good skin contact. These two arms can slide along the glasses’ temples to accommodate different users.
+  - Reference electrode. This is mounted at the nose bridge to ensure direct contact with the user’s skin.
+  - Ground electrode. Curved coating at the end of the arm to maintains good contact with the user’s mastoid.
+- Amplifiers. We chose the BioAmp-EXG-Pill (amp, [2026](https://arxiv.org/html/2507.02187v2#bib.bib5)) for its compact analog front end (2.5 × 1 × 0.1 cm) with a 1000× signal gain, and its ability to interface with any 3.3 and 5 V MCU via ADC.
+- Microcontroller. We selected the Teensy 4.1 (tee, [2026](https://arxiv.org/html/2507.02187v2#bib.bib17)), integrated 12-bit ADC and high-performance Cortex-M7 core and enable precise, high-resolution bio-signal digitization and real-time processing.
+- Battery. We used the same 570 mAh rechargeable lithium battery as in Google Glass (ggl, [2026b](https://arxiv.org/html/2507.02187v2#bib.bib10)). As discussed in Section  [5.9](https://arxiv.org/html/2507.02187v2#S5.SS9 "5.9. Power consumption ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"), this battery enables continuous sensing for approximately 197 hours (8.2 days). We also integrated the Adafruit Micro Lipo Charger 4410 (ada, [2026](https://arxiv.org/html/2507.02187v2#bib.bib3)) into the glasses to enable on-board charging of the sensing system.
+
+Cost. The off-the-shelf cost is \$140, with the optimized cost \$73. The cost of the ELDRY electrode coating (4 cm², 0.5 mm thickness) is 20; Li-Po rechargeable battery is15; Li-Po micro charger is \$6; microcontroller development board is $30; and two BioAmp-EXG-Pill amplifier modules is \$69, which can be reduced to \$2 when using the discrete components.
+
+### 3.4. Motion artifact and noise removal
+
+![Figure 7](assets/94_2507.02187/processing_pipeline_2.jpg)
+
+
+Figure 7. VergeIO processing pipeline.
+
+
+Table 2. Composition of dataset used to train motion artifact and noise removal pipeline
+
+| **Category** | **Description** | **#Segments** | **#Recordings** |
+| --- | --- | --- | --- |
+| Vergence | Vergence | 102 | 17 |
+| Motion | Walking | 30 | 5 |
+| Motion | Turning | 30 | 5 |
+| Motion | Head turn | 30 | 5 |
+| Motion | Stand/Sit | 78 | 13 |
+| Motion | Nodding | 28 | 5 |
+| Noise | Brow raising | 48 | 8 |
+| Noise | Saccades | 62 | 7 |
+| Noise | Blinking | 42 | 7 |
+| Noise | Chewing | 42 | 7 |
+| Noise | Talking | 30 | 5 |
+| Mixed | Chewing + Vergence | 30 | 5 |
+| Mixed | Talking + Vergence | 30 | 5 |
+
+
+Given that EOG signals are highly susceptible to facial and body movements (Rostaminia et al., [2019](https://arxiv.org/html/2507.02187v2#bib.bib69)), the identification and removal of such artifacts are imperative to prevent false positives. Since the resulting EMG (muscular) responses overlap with the EOG signals in frequency, they cannot be easily isolated in the frequency domain.
+
+For this reason, we leverage a temporal, data-driven segmentation approach to identify and remove segments affected by user movement. Our noise removal pipeline is designed to operate on streaming EOG data, and operate on a moving window of 2 s with an overlap of 0.1 s. We chose 2 s as it is ample time to perform a vergence movement, which typically ranges from less than 1 s (Tyler et al., [2012](https://arxiv.org/html/2507.02187v2#bib.bib80)).
+
+We collected a dataset (Table [2](https://arxiv.org/html/2507.02187v2#S3.T2 "Table 2 ‣ 3.4. Motion artifact and noise removal ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) comprising different motion and noise signals on a single participant (Fig. [8](https://arxiv.org/html/2507.02187v2#S3.F8 "Figure 8 ‣ 3.4. Motion artifact and noise removal ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")). The participant performed (1) vergence movements; (2) large body and head motions (e.g., walking, turning, head tilt, standing/sitting, nodding); (3) smaller facial and eye movements typically considered noise (e.g., brow raising, saccades, blinking, chewing, talking); and (4) noise events in combination with vergence.
+
+For discrete movements (e.g., head tilt, stand/sit, nodding, brow raising, blinking), the participant was cued with an audible beep every 3 seconds to perform the movement. For continuous movements (e.g., walking, turning, saccades, chewing, talking), the participant sustained the activity for the full duration of each recording.
+
+![Figure 8](assets/94_2507.02187/eog_segments_cropped.jpg)
+
+
+Figure 8. EOG signals recorded from the left and right eye during vergence, motion and noise events. (a) Six vergence gestures. (b) Vergence is distinct from eye movements like saccades and blinking. (c) Facial movements produce higher amplitude signals than vergence alone. (d) When combined with facial movements, vergence is dominated by facial activity, and treated as noise.
+
+Signal Conditioning. All signals were preprocessed using a third-order low-pass Butterworth filter with a 10 Hz cutoff, which was chosen to attenuate high-frequency noise while preserving the dominant spectral content of the EOG signal (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62)). A notch filter working at 60 Hz was also adopted to suppress powerline interference.
+
+Silence Removal. To filter low-amplitude signals, particularly static noise from our data, we apply a dynamic amplitude threshold on our data and only process windows where samples exceed the threshold. Specifically, the threshold is computed by applying a median absolute deviation (MAD) filter over the first 2 seconds of each channel, which are assumed to be static, and multiplying this by a heuristic value of 4.5.
+
+Artifact Detection and Removal. For each 2-second signal recording we computed statistical features for both left and right EOG channels, including signal mean, extrema, band power, wavelet energy, variance, RMS, peak-to-RMS ratio, trapezoidal integral, maximum derivative, and minimum derivative. We trained a logistic regression classifier to distinguish between vergence and non-vergence (motion/noise) segments and remove the latter. We evaluate the performance of our artifact removal pipeline in Sec. [5.7](https://arxiv.org/html/2507.02187v2#S5.SS7 "5.7. Motion artifact and noise removal performance ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses").
+
+
+**Algorithm 1 Vergence Gesture Classifier**
+
+1. **procedure** ClassifyVergence(eog)
+2. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;L←[]
+3. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**for all** $seg\in\text{Segment}(eog,2\text{s})$ **do**
+4. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**if** not IsArtifact(seg) **then**
+5. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;$seg\leftarrow\text{SavitzkyGolayFilter}(seg,250)$
+6. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**for all** $p\in\text{DetectPeaks}(seg,30\text{mV})$ **do**
+7. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;g← seg[p-0.5,p+0.5]
+8. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;$f\leftarrow\text{ExtractFeatures}(g)$
+9. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;$l\leftarrow\text{RandomForest.Predict}(\text{Z-Score Normalize}(f))$
+10. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;append l to L
+11. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**end** **for**
+12. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**end** **if**
+13. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**end** **for**
+14. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**return** L
+15. **end** **procedure**
+16. **function** ExtractFeatures(g)
+17. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;Split g into left and right halves; for each half compute
+18. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;$[\max-\min,\;\int g,\;(g_{e}-g_{s})/0.5,\;\overline{\Delta g},\;\mathrm{Var}(\Delta g)]$
+19. &amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;**return** concatenated 10‐dim vector
+20. **end** **function**
+
+
+### 3.5. Vergence classification pipeline
+
+Automatic Segmentation. After noise‐artifact removal, each 2 s signal window was smoothed using a Savitzky–Golay filter (Savitzky and Golay, [1964](https://arxiv.org/html/2507.02187v2#bib.bib73)) with a window length of 250 samples (0.5 s), which can clean the signal while preserving the features. Compared with moving averages or wavelet denoising, Savitzky–Golay filter preserves edges more faithfully and is computationally efficient for real-time use (Acharya et al., [2016](https://arxiv.org/html/2507.02187v2#bib.bib22); Abdullah et al., [2023](https://arxiv.org/html/2507.02187v2#bib.bib21)). To precisely determine the onset and offset of vergence gestures in each 2 s window, we employed the peak-detection algorithm in detecta library (Duarte, [2021](https://arxiv.org/html/2507.02187v2#bib.bib32)) with 30 mV as the minimum amplitude threshold, which we determined empirically from the pilot study in Sec. [3.2](https://arxiv.org/html/2507.02187v2#S3.SS2 "3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"). Since the vergence typically range less than 1s (Chen et al., [2014](https://arxiv.org/html/2507.02187v2#bib.bib29)), we then extracted a window centered on the detected peak, extending 0.5-seconds before and after the peak, yielding a 1 second segment.
+
+Feature Extraction. Each 1 s segment can be regarded as two halves split by the peak we detected. From each half, we extracted five features: amplitude range, definite integral, end-to-end slope, mean of the first derivative, and variance of the first derivative. This results in ten features per EOG channel. Each gestures is represented by a 20-dimensional feature vector, comprising ten features extracted from each of the two channels.
+
+Vergence Classification. Prior to model training, all features were standardized via z-score normalization to compensate for inter-user variability. The normalization also mitigates data drift due to shifts in electrode placement before and after eyeglass remounting. Using the PyCaret library (Ali, [2020](https://arxiv.org/html/2507.02187v2#bib.bib24)), we automated model selection and determined that the random forest was the most effective algorithm for classifying vergence gestures.
+
+## 4. Study design
+
+### 4.1. Experimental setup
+
+![Figure 9](assets/94_2507.02187/x4.png)
+
+
+Figure 9. Experiment timeline. Participants first underwent a setup phase to ensure the glasses were properly mounted and received training on performing vergence movements along the Brock String. During the experimental phase, they completed 10 rounds, each consisting of the six vergence gestures. After completing the rounds, participants removed and remounted the glasses before repeating the procedure.
+
+This study was approved by our Institutional Review Board. We recruited 20 participants (aged 25.75 ± 11.1), including 4 with normal vision and 16 with common refractive errors (12 myopia, 2 hyperopia, and 2 presbyopia). No participants reported other ocular-related disorders or convergence insufficiency.
+
+![Figure 10](assets/94_2507.02187/setup2.jpg)
+
+
+Figure 10. Experimental setup for user study. The stars denote the location of colored beads tied to the Brock String and used as distance markers for the vergence gestures.
+
+All the experiments were conducted in a meeting room (Fig. [10](https://arxiv.org/html/2507.02187v2#S4.F10 "Figure 10 ‣ 4.1. Experimental setup ‣ 4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")). To trigger the six vergence gestures, we used a Brock String (Hassan et al., [2017](https://arxiv.org/html/2507.02187v2#bib.bib36)), a clinical tool commonly used to assess binocular vision and diagnose convergence insufficiency. Our string includes three colored beads positioned at the designated vergence distances: red at 30 cm, green at 70 cm, and yellow at 200 cm.
+
+In our setup (Fig. [10](https://arxiv.org/html/2507.02187v2#S4.F10 "Figure 10 ‣ 4.1. Experimental setup ‣ 4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")), participants sat in front of a laptop. The distal end of the Brock String was secured to a fixed anchor on the table at 27 cm above its surface, while the proximal end passes through a metal ring that the user holds taut at the bridge of their nose, positioned approximately 33 cm high to align with the participant’s line of sight. The string is tensioned such that it rests against the top edge of the laptop screen, helping to stabilize it throughout the task. Elevating the string in this way prevented any visual overlap of the beads, ensuring that each target remained clearly distinguishable.
+
+### 4.2. Data collection protocol
+
+We began by fitting each participant with our glasses prototype. The flexible contact arm was adjusted to ensure secure, comfortable electrode contact with the skin over the temples. We positioned the Brock String so that participants could maintain a forward gaze aligned with all three beads.
+
+Following the Brock String exercise procedure (Scheiman and Wick, [2008](https://arxiv.org/html/2507.02187v2#bib.bib76)), participants were instructed to perform vergence gestures such that the target bead remained in sharp focus while the non-target beads appeared blurred. Our experimental protocol (Fig. [9](https://arxiv.org/html/2507.02187v2#S4.F9 "Figure 9 ‣ 4.1. Experimental setup ‣ 4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) consisted of two sessions, each comprising ten rounds. In each round, participants performed all six vergence gestures once, cued by an audible beep, with a three-second window to complete each movement. After ten rounds, participants removed the glasses for a ten-minute break before remounting the device. For each participant, we disinfected all recording apparatus in accordance with institutional hygiene protocols.
+
+## 5. Evaluation
+
+### 5.1. Vergence classification
+
+Within-Session Performance. We performed a within-session evaluation for each of the 20 participants in our study (Fig. [11](https://arxiv.org/html/2507.02187v2#S5.F11 "Figure 11 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a, Table [3](https://arxiv.org/html/2507.02187v2#S5.T3 "Table 3 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")), and achieve an average accuracy of 82.68 ± 4.29% across all participants at classifying between the 6 different vergence gestures. We perform a per-class analysis of these results as a confusion matrix (Fig. [12](https://arxiv.org/html/2507.02187v2#S5.F12 "Figure 12 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")(a)). The matrix shows that near-to-far and far-to-near vergence movements are never confused, which is due to their distinctively different positive-going and negative-going shapes with opposing polarity. There is virtually no misclassification between the 30 → 200 cm and 70 → 200 cm transitions, or between the 200 → 70 cm and 200 → 30 cm transitions, which is partly due to the wider separation between their EOG curves. However, the 30 → 70 cm movement creates an EOG waveform that can overlap with the 30 → 200 cm and 70 → 200 cm movements, and the 70 → 30 cm movement likewise can overlap between the 200 → 70 cm and 200 → 30 cm movements.
+
+We also consider an alternate version of our system using only four gestures which have a high degree of separability: (30 → 200 cm, 70 → 200 cm, 200 → 30 cm, and 200 → 70 cm). Our evaluation (Fig. [13](https://arxiv.org/html/2507.02187v2#S5.F13 "Figure 13 ‣ 5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a, Table [3](https://arxiv.org/html/2507.02187v2#S5.T3 "Table 3 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) shows that the system achieves a within-session classification accuracy of 97.99%, and achieves near-perfect discrimination as shown in the confusion matrix in Fig. [12](https://arxiv.org/html/2507.02187v2#S5.F12 "Figure 12 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")c.
+
+![Figure 11](assets/94_2507.02187/x5.png)
+
+
+Figure 11. (a) Classification accuracy (n=20) for within-session (training and testing on data collected without remounting the glasses) versus cross-session (training on one session and testing on the unseen session after re-mounting glasses). P19 and P20 withdrew before session 2 due to time constraints. (b) Within-session 5-fold cross-validation accuracy per participant (n=9) for 2-, 3- and 4-channel configurations.
+
+![Figure 12](assets/94_2507.02187/x6.png)
+
+
+Figure 12. (a) Confusion matrix of within-session 6 gestures classification across all the participants and sessions. (b) Confusion matrix of cross-session 6 gestures classification. (c) Confusion matrix of within-session 4 gestures classification.
+
+Cross-Session Performance. When the user remounts the glasses, slight shifts in electrode placement introduce signal drift. To evaluate the robustness of our system against remounting, we trained a model on one of the user’s data collection sessions and tested it on the other unseen session. We then reversed the roles and averaged the results. Our evaluation (Fig.  [11](https://arxiv.org/html/2507.02187v2#S5.F11 "Figure 11 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b, Table [3](https://arxiv.org/html/2507.02187v2#S5.T3 "Table 3 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")) shows that system performance reduces modestly from 82.68% to 77.78% after remounting. The confusion matrix in Fig. [12](https://arxiv.org/html/2507.02187v2#S5.F12 "Figure 12 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")(b) shows increased misclassification between same-direction vergence movements. This is because remounting induces data drift. However, for the 4-gesture version of our system, cross-session performance remained stable at 97.78%, suggesting that signal drift from remounting was not substantial enough to impact classification accuracy.
+
+Cross-User Performance. Here, we evaluate the performance of a pretrained model in a leave-one-user-out setup across the 11 participants in our study, where no additional user enrollment and calibration is done. Our results in Table [3](https://arxiv.org/html/2507.02187v2#S5.T3 "Table 3 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses") show that in this scenario, our system achieves an accuracy of 77.36% and 97.43% without any new-user enrollment for the 6-class and 4-class version of our system respectively. Additionally, we show in Fig. [13](https://arxiv.org/html/2507.02187v2#S5.F13 "Figure 13 ‣ 5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a that these accuracies surpass the personalized model trained on 3.5 minutes of new-user data, which suggests that our system can be rapidly deployed to new users without a significant decrease in system performance.
+
+
+Table 3. Classification performance (mean ± stdev) for 6- and 4-gesture classifier.
+
+|  | **Within Session** | **Cross Session** | **Cross User** |
+| --- | --- | --- | --- |
+| 6-gesture accuracy | 82.68 ± 4.29% | 77.78 ± 6.17% | 77.36 ± 6.17% |
+| 4-gesture accuracy | 97.99 ± 1.96% | 97.78 ± 2.02% | 97.43 ± 2.06% |
+
+
+Effect of Vertical Channels. We assessed the effect of vertically placed electrodes on system performance across 9 participants. Fig. [11](https://arxiv.org/html/2507.02187v2#S5.F11 "Figure 11 ‣ 5.1. Vergence classification ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b shows the per-participant accuracies for within-session evaluation for our proposed two‐channel configuration, a three‐ and four-channel configuration with an additional electrode pair above and below the left and right eye. 5-fold cross-validation shows that our two-channel configuration achieved 83.51% accuracy across six gestures, while the three- and four-channel configurations result in modest performance gains of 3.06% and 3.80% and accuracies of 86.57% and 87.31% respectively. These modest gains are likely because vergence is primarily, though not exclusively, a horizontal eye movement. However, all participants reported discomfort with the 3- and 4-channel configurations during data collection. Given these persistent ergonomic concerns, we excluded these configurations from the protocol for the remaining 11 participants. These findings further justify our decision to prioritize a two-channel design for the final system.
+
+### 5.2. Subgroup analysis
+
+To evaluate the generalization and robustness of VergeIO across diverse user groups, we conducted a subgroup analysis on the within-session data across 2 sessions. We assessed classification performance for both 6-gesture and 4-gesture tasks across demographics and physiological conditions, as shown in Fig. [14](https://arxiv.org/html/2507.02187v2#S5.F14 "Figure 14 ‣ 5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses").
+
+Sex. When comparing the classification performance by sex, the female participants (n=8) achieved a mean accuracy of 81.56 ± 4.67% for 6-gesture task and 97.81 ± 2.29% for 4-gesture task. The male participants (n=12) achieved 83.54 ± 3.98% and 98.75 ± 1.77% for 6-gesture and 4-gesture tasks, respectively.
+
+Vision conditions. Participants who normally wear corrective lenses were instructed to wear them with our VergeIO glasses on top of them during the study to ensure they could clearly focus on vergence targets at 30, 70 and 200 cm. The mean classification accuracies for the tasks of 6-class and 4-class, respectively, were as follows: 84.03 ± 4.92% and 98.96 ± 1.29% for myopia (n=12); 82.91 ± 1.98% and 99.38 ± 1.25% for normal vision (n=4); 79.58 ± 0.60% and 96.88 ± 2.65% for hyperopia (n=2); and 77.90 ± 1.77% and 94.38 ± 0.88% for presbyopia (n=2).
+
+![Figure 13](assets/94_2507.02187/x7.png)
+
+
+Figure 13. (a) Effect of training duration on classification accuracy. (b) Motion artifact removal performance across vergence, motion, and noise EOG segments. (c) False positive rate under different movement scenarios: static, walking, chewing, and talking. A preamble consisting of an eyebrow raise to activate the system reduces the false positives to 0 in all four conditions.
+
+![Figure 14](assets/94_2507.02187/x8.png)
+
+
+Figure 14. Subgroup analysis on within-session classification accuracy for (a) 6-gestures and (b) 4-gestures.
+
+### 5.3. Baseline comparison
+
+We perform a comparison against two baseline EOG sensing systems.
+First, we compare our system with Mishra et al.’s work (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62)), which is focused on vergence sensing using custom aerosol-jet–printed, stretchable, skin-like biopotential electrodes using a 2, 3, and 4-channel configurations. Their 2-channel configuration differs from ours and has a horizontal channel across both eyes, a vertical channel above and below the right eye, and a ground electrode obtrusively placed on the forehead, and reports an accuracy of 34%. In contrast, our system uses an unobtrusive 2-channel configuration using standard Ag/AgCl electrodes with the ground on the mastoid and achieves an accuracy of 82.68%. While their 3-channel and 4-channel configurations have increased accuracies of 87 and 91% respectively, additional electrodes bring about discomfort which negatively affect the user experience.
+
+
+Table 4. Comparison between our system and the baseline proposed by Mishra et al. (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62))
+
+|  | **Mishra et al. (Mishra et al., [2020](https://arxiv.org/html/2507.02187v2#bib.bib62))** | **VergeIO (ours)** |
+| --- | --- | --- |
+| Number of electrodes | 5 - 7 | 4 |
+| Number of channels | 2 - 3 | 2 |
+| In-session error | 34% - 91% | 82.68% |
+| Cross-session error | Not specified | 77.78% |
+| Cross-user error | Not specified | 77.36% |
+| Commodity electrodes | ✗ | ✓ |
+| Motion artifact removal | ✗ | ✓ |
+| Ground electrode | Forehead (obtrusive) | Mastoid (unobtrusive) |
+| Glasses Compatibility | ✗ | ✓ |
+| Angular difference tested | 1–3 | 1.35–4.05 |
+
+
+Second, we compare our system’s performance against the EOG electrode layout in the commercial JINS MEME glasses (jin, [2026](https://arxiv.org/html/2507.02187v2#bib.bib12)) (Fig. [4](https://arxiv.org/html/2507.02187v2#S3.F4 "Figure 4 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")). Here, one participant (P4) wore electrodes at the union of both our system’s and JINS MEME’s electrode positions. We then collected data across ten rounds, each including all six vergence gestures. Five‐fold cross‐validation was performed independently on both setups. Our system achieves an accuracy of 88.33 ± 1.13%, while the JINS MEME achieves a lower accuracy of 50.0 ± 1.29%. This is in line with our prior SNR analysis showing that our vergence waveforms are on average 7.3 dB higher than those from JINS MEME (Fig. [5](https://arxiv.org/html/2507.02187v2#S3.F5 "Figure 5 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")).
+
+### 5.4. Compatibility with traditional EoG-based eye movements detection
+
+While our primary goal of designing VergeIO is for the precise detection of vergence, we also evaluated the system’s compatibility with traditional EoG-based eye movements sensing.
+We collect a dataset including the four vergence gestures with high separability, along with seven additional eye movements: left and right winks, blinks, and four directional gazes (up, down, left, right). We collected 14 recordings for each class, and performed 5-fold cross validation. Our system achieved an accuracy of 96.1 ± 2.4%.
+
+A few misclassifications were observed between upward and downward gaze, which is expected as our design intentionally omits vertical electrode channels to avoid user discomfort. However, our system still captures some vertical eye movement as we intentionally incorporate vertical separation between positive electrodes and reference electrode, as shown in Fig. [6](https://arxiv.org/html/2507.02187v2#S3.F6 "Figure 6 ‣ 3.2. Placement of EOG electrodes ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b.
+These results show that our electrode configuration does not tradeoff accuracy in detecting eye movements sensed in prior EOG systems, and can detect them robustly along with vergence gestures, expanding detectable eye movements and possible applications on smart glasses as we will discuss in Sec. [6](https://arxiv.org/html/2507.02187v2#S6 "6. Example applications ‣ VergeIO: Depth-Aware Eye Interaction on Glasses").
+
+![Figure 15](assets/94_2507.02187/x9.png)
+
+
+Figure 15. Confusion matrix classifying between different vergence and non-vergence movements across 11 classes.
+
+### 5.5. Generalizing to virtual depth cues
+
+So far we have demonstrated our system’s performance using real-life ambient depth cues marked by colored beads on a Brock string. Here, we evaluate whether virtual depth overlays, using stereoscopic disparity to simulate depth, can similarly induce vergence, and whether our system can accurately detect it. This setup reflects a realistic use case for smart glasses that display virtual objects at different depths.
+
+To test this, we developed a prototype application on the Meta Quest 2 (met, [2026](https://arxiv.org/html/2507.02187v2#bib.bib14)), replicating the Brock string setup described in Sec. [4](https://arxiv.org/html/2507.02187v2#S4 "4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses") within a Unity-based VR environment. Beads were virtually placed at 30, 70, and 200 cm from the user’s eye center (Fig. [16](https://arxiv.org/html/2507.02187v2#S5.F16 "Figure 16 ‣ 5.5. Generalizing to virtual depth cues ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a). We then invited a single participant (P4) to perform the same ten rounds of vergence gestures following the same procedure described in Sec. [4](https://arxiv.org/html/2507.02187v2#S4 "4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses").
+
+Using the frozen model trained on the Brock string dataset on all participants, we achieved an accuracy of 88.33% and 100% for six and four vergence-gestures classification respectively (Fig. [16](https://arxiv.org/html/2507.02187v2#S5.F16 "Figure 16 ‣ 5.5. Generalizing to virtual depth cues ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b). This result shows that (1) virtual depth overlays can reliably induce vergence, even though they are rendered on a fixed display, and (2) a model trained on real-world depth cues can successfully generalize to virtual depth cues.
+
+![Figure 16](assets/94_2507.02187/x10.png)
+
+
+Figure 16. Experimental setup to evaluate generalization to (a) virtual depth cues and (c) approximate depth cues. Results are shown as confusion matrix as (b) and (d) respectively.
+
+### 5.6. Generalizing to approximate depth cues
+
+We next consider if our system can generalize to approximate physical depth cues with the user’s thumbs and a distant physical reference point (Fig. [16](https://arxiv.org/html/2507.02187v2#S5.F16 "Figure 16 ‣ 5.5. Generalizing to virtual depth cues ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")c). Specifically, the user fully extends one arm, rests the other hand at the elbow of the extended arm, and aligns both thumbs with a far-field object. This setup approximates the precise distances used to train the system where 30 and 70 cm, correspond approximately to half and full arm’s length for an average adult (Roberts et al., [1959](https://arxiv.org/html/2507.02187v2#bib.bib68)). The exact depth of the far-field cue is less critical, as vergence-induced EOG signal changes diminish with increasing distance (Fig. [3](https://arxiv.org/html/2507.02187v2#S3.F3 "Figure 3 ‣ 3.1. Vergence distance selection ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")).
+
+To evaluate generalizability, a single participant (P4) performed the vergence gestures following the protocol in Sec. [4](https://arxiv.org/html/2507.02187v2#S4 "4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"). We note that the distance between P4’s eyes and the near-, mid-, far-field markers were 20, 53, and 451 cm respectively. The minimum angular separations between these distances was 3.4° which exceeds the 2.7° separation used in the precise setup and produces separable EOG vergence waveforms.
+
+Our cross-user model trained on data from all other participants using precise cues achieved 88.33% accuracy on the six-class task, 2.45% higher than P4’s performance with precise cues (Fig. [16](https://arxiv.org/html/2507.02187v2#S5.F16 "Figure 16 ‣ 5.5. Generalizing to virtual depth cues ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")d). On four class task, the model achieved 100% accuracy over the 10 rounds data. These results demonstrate that our system generalizes to scenarios without precise visual depth cues.
+
+### 5.7. Motion artifact and noise removal performance
+
+We evaluated our motion artifact and noise removal pipeline using a dataset collected from a single participant (Table [2](https://arxiv.org/html/2507.02187v2#S3.T2 "Table 2 ‣ 3.4. Motion artifact and noise removal ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")). To avoid data leakage, we ensured that no segments from the same recording appeared in both the training and validation sets. The model achieved an average accuracy of 0.986± 0.009 (Fig. [13](https://arxiv.org/html/2507.02187v2#S5.F13 "Figure 13 ‣ 5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b).
+
+Our pipeline demonstrated robustness by correctly classifying 472 out of 480 noise segments, while the remaining 8 instances were misclassified as vergence. These false positives primarily occurred during standing or saccadic movements. As discussed in Sec. [5.8](https://arxiv.org/html/2507.02187v2#S5.SS8 "5.8. False positives from non-vergence activity ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"), such misclassifications are effectively mitigated through a distinct preamble for system activation, ensuring they do not present practical usability issues. In contrast, none of the 102 vergence segments was misclassified as noise because all vergence movements consistently exceeded the amplitude threshold defined for noise classification.
+
+### 5.8. False positives from non-vergence activity
+
+We evaluated the false positive rate of our system under four real-world conditions using a single participant: static, walking, chewing, and talking. In this context, a false positive is defined as an event incorrectly classified as a vergence gesture which can be due to shift in electrode positioning, or EMG activity that overlaps with the EOG signal frequency. We collected five recordings per condition. Static recordings lasted 5 minutes in total, during which the user fixated on a single object. Walking, chewing, and talking recordings each lasted 90 seconds. No vergence movements were performed during any of these sessions.
+
+Using our frozen classifier trained on data described in Sec. [3.4](https://arxiv.org/html/2507.02187v2#S3.SS4 "3.4. Motion artifact and noise removal ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses") we obtain a false positive rate across conditions ranging from 0.43% to 5.49% (Fig. [13](https://arxiv.org/html/2507.02187v2#S5.F13 "Figure 13 ‣ 5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")c). To reduce the false positive rate, we use a preamble gesture, raising the brow, as a means of activating and deactivating the system. The motion is distinct from other movements, and results in an EOG amplitude that is significantly higher than vergence (Fig. [8](https://arxiv.org/html/2507.02187v2#S3.F8 "Figure 8 ‣ 3.4. Motion artifact and noise removal ‣ 3. System design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")), and it is easy and quick to perform. After the preamble, the false positive rate reduces to 0% for all conditions. These results show that by using a brow-raise as a preamble gesture, VergeIO can significantly reduce the false positive rate.
+
+### 5.9. Power consumption
+
+We measured the power consumption of our system using the Monsoon High Voltage Power Monitor (mon, [2026](https://arxiv.org/html/2507.02187v2#bib.bib15)) at 3.7 V, over 5 runs and averaged them, with each run lasting 1 minute at the lowest clock speed of 24 MHz.
+
+The power consumption of the two amplifier front-ends was 3.3 ± 0.004 mW. This is lower than other eye tracking systems, in particular mmWave radios (Ma et al., [2025](https://arxiv.org/html/2507.02187v2#bib.bib57)), and microphones and speakers (Li et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib53)), though we note that our system is purpose-built for the specific task of vergence gesture sensing not eye-tracking.
+
+The code for data acquisition (digitization, reading samples into buffers) consumed 4.84 ± 0.02 mW; while data processing (filtering, segmenting, classification) consumed 2.63 ± 0.02 mW.
+
+With a 570 mAh rechargeable lithium-ion battery as in Google Glass (ggl, [2026a](https://arxiv.org/html/2507.02187v2#bib.bib9)), the system would operate for approximately 197 hours (8.2 days). This power draw is effectively negligible, as the overall battery life of Google Glass is dominated by other processes that resulting in a typical battery life of 8 hours (ggl, [2026b](https://arxiv.org/html/2507.02187v2#bib.bib10)).
+
+We note that other standby processes on the microcontroller consume on average 138.2 ± 0.0741 mW, however we do not consider this as part of the power consumption of our proof-of-concept system, as a commercial EOG-based system would leverage a low-power ASIC or SoC, which we leave for future work.
+
+### 5.10. System latency
+
+We measured the wall-clock time of our data processing pipeline, which continuously filters and classifies the streaming EOG signal 2-second rolling windows with a 0.1-second overlap. The average processing latency across 2500 windows was 15 ± 0.002 ms, which is less than the step duration of 0.1 seconds and demonstrates our system’s ability to run in real-time.
+
+### 5.11. User Experience Survey
+
+We evaluated the user experience during the experiment with a survey. We asked the following questions:
+
+![Figure 17](assets/94_2507.02187/x11.png)
+
+
+Figure 17. Demographic summary of participants in the user study. Survey data was collected on n=20 participants of the data collection procedure.
+
+![Figure 18](assets/94_2507.02187/x12.png)
+
+
+Figure 18. User experience survey (n=20). Histograms summarize user perceptions across (a) ease of maintaining electrode contact, (b) ease of facial muscle movement while wearing the prototype, (c) concern regarding accidental gestures triggers, (d) interaction-induced fatigue, and the social acceptability and comfort of the interaction in (e) private and (f) public settings.
+
+1. How easy is it to keep the electrodes on? (1 = Hard, 5 = Very easy to keep on)
+2. How easy was it to move your facial muscles (e.g. raising your eyebrows, closing your eyelids)? (1 = Very difficult, 5 = Not Difficult)
+3. How concerned are you about accidentally performing these eye gestures in your daily life? (1 = Very concerned, 5 = Not at all)
+4. To what extent did you feel physical or mental fatigue when performing an eye gesture with the system? (1 = High fatigue, 5 = No fatigue)
+5. How comfortable would they feel performing these eye gestures in a public setting? (1 = Very uncomfortable, 5 = Very comfortable)
+6. How comfortable would you feel performing these eye gestures in a private setting? (1 = Very uncomfortable, 5 = Very comfortable)
+
+The survey results are summarized in Fig. [18](https://arxiv.org/html/2507.02187v2#S5.F18 "Figure 18 ‣ 5.11. User Experience Survey ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"). Participants (n=20) had an average age of 25.75± 11.1 years and height of 171.83± 7.65 cm. The system demonstrated reliable wearability, as participants reported that the electrodes remained securely in place with an average comfort score of 3.85± 0.93 out of 5. Participants found the system did not impede natural expressions, with an average score of 4.10± 0.98 for the ease of performing facial movements such as raising eyebrows, closing eyelids, or speaking. These findings indicate that VergeIO maintains stable electrode contact across users while ensuring that facial actions can be performed without interference.
+
+In terms of social acceptability, the average comfort rating reached 4.75± 0.55 in private settings but decreased to 3.75± 0.91 in public environments. Despite a slight decrease in comfort while in public, the scores suggest that users are generally willing to incorporate the device into their daily routines. The concern about accidentally performing the gesture in daily life received an average score of 3.75± 1.25, indicating that users are confident in performing the movement intentionally on command. Finally, participants reported a fatigue level of 3.55± 0.89, where a score of 5 represents a total absence of fatigue. This result implies that the interaction remains feasible for frequent use throughout the day, which supports the long-term viability of continuous vergence monitoring.
+
+## 6. Example applications
+
+![Figure 19](assets/94_2507.02187/x13.png)
+
+
+Figure 19. (a) Prototype of mechanically adjustable varifocal glasses with an integrated servo motor for actuation. (b) Experimental setup to determine the effective focal length at each varifocal lens setting. (c) Effective focal length of the varifocal glasses for different knob rotation ratios.
+
+### 6.1. Vergence-driven varifocal glasses.
+
+We present a prototype of a close-loop, mechanically tunable varifocal glass system. This design aligns to a growing interest in both academia and industry on ”autofocals”, which aims to create intelligent eyewear that re-enables dynamic focusing (Padmanaban et al., [2018](https://arxiv.org/html/2507.02187v2#bib.bib65)). Such technology is designed to address a wide spectrum of accommodation-related vision issues, including post-cataract surgery recovery, pediatric amblyopia and presbyopia, the most widespread vision impairment that affects more than a billion people worldwide (Holden et al., [2008](https://arxiv.org/html/2507.02187v2#bib.bib38)). Recent commercial entries, such as IXI (ixi, [2026](https://arxiv.org/html/2507.02187v2#bib.bib11)), ViXion01 (ViX, [2026](https://arxiv.org/html/2507.02187v2#bib.bib20)), and Elcyo (elc, [2026](https://arxiv.org/html/2507.02187v2#bib.bib6)), have demonstrated the market’s appetite for active focal adjustment. These solutions rely on vision-based modalities, which can be power-intensive for continuous wearable use.
+
+In contrast, we present the first attempt to leverage EOG signals as a low-power, lightweight modality for automatic varifocal control. Importantly, although the eye lens’ focusing ability is impaired, individuals can still perform vergence movements betweeen near and far distances (Padmanaban et al., [2018](https://arxiv.org/html/2507.02187v2#bib.bib65)). We have also validated this in Sec. [5.2](https://arxiv.org/html/2507.02187v2#S5.SS2 "5.2. Subgroup analysis ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"), where our system achieved 77.90± 1.77% 6-gesture and 94.38± 0.62% 4-gesture accuracy for individuals with presbyopia.
+
+Our prototype (Fig. [19](https://arxiv.org/html/2507.02187v2#S6.F19 "Figure 19 ‣ 6. Example applications ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")a) instruments an existing pair of varifocal glasses (var, [2026](https://arxiv.org/html/2507.02187v2#bib.bib8)) with a small servo motor (ser, [2026](https://arxiv.org/html/2507.02187v2#bib.bib2)) (22.8 mm× 12.2 mm× 28.5 mm) which is coupled to a knob to adjust the focal length. The motor weighs 29 g, which is relatively modest compared to commercial eye-tracking glasses such as the Tobii Pro Glasses 3 (388 g) (tob, [2026](https://arxiv.org/html/2507.02187v2#bib.bib19)).
+
+To show that our adjustable varifocal glasses can support focusing at distances of 30, 70, and 200 cm, we conducted a laser-based experiment to measure the effective focal lengths of the lens. The goal was to determine the focal length corresponding to different rotations of the glasses’ adjustment knob. In the setup (Fig. [19](https://arxiv.org/html/2507.02187v2#S6.F19 "Figure 19 ‣ 6. Example applications ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")b), a laser pointer was aimed at a distant wall with the varifocal lens placed in between. Let d be the distance from the laser to the lens and d′ the distance from the lens to the wall. We adjusted d′ by moving the varifocal glasses until the laser spot appeared in focus, then computed the effective focal length f using the lens equation (len, [2026](https://arxiv.org/html/2507.02187v2#bib.bib18)): f=(d· d′)/(d+d′). The total distance between the laser and the wall was 12 m, which allowed us to measure focal lengths up to 3 m.
+
+This procedure was repeated for five normalized knob rotations ranging from 0.0 to 1.0. As shown in Fig. [19](https://arxiv.org/html/2507.02187v2#S6.F19 "Figure 19 ‣ 6. Example applications ‣ VergeIO: Depth-Aware Eye Interaction on Glasses")c, the effective focal length spans approximately 25.58 cm to over 300 cm, covering the key distances required for near-to-far visual accommodation in individuals with presbyopia.
+
+### 6.2. Stereoscopic depth rendering of virtual objects.
+
+Modern AR displays often render virtual objects at varying depths using stereoscopic rendering, which displays slightly different images to each eye to create a sense of depth from binocular disparity (Blondé et al., [2010](https://arxiv.org/html/2507.02187v2#bib.bib27); Wan et al., [2004](https://arxiv.org/html/2507.02187v2#bib.bib82)). Vergence sensing can be used to align virtual content with the user’s depth of focus. Importantly, although all virtual content is rendered on a screen located at a fixed physical distance, stereoscopic rendering can still induce vergence.
+
+![Figure 20](assets/94_2507.02187/x14.png)
+
+
+Figure 20. Stereoscopic depth rendering is achieved by offsetting the left and right images to simulate the three depth (30, 70, 200 cm) supported by our system.
+
+Fig. [20](https://arxiv.org/html/2507.02187v2#S6.F20 "Figure 20 ‣ 6.2. Stereoscopic depth rendering of virtual objects. ‣ 6. Example applications ‣ VergeIO: Depth-Aware Eye Interaction on Glasses") illustrates the stereoscopic depth estimation formula (Rule, [1941](https://arxiv.org/html/2507.02187v2#bib.bib71)): D=d·((L)/(e)-1) which computes the required separation D between the left and right projected images to make an object appear at a desired virtual depth e. Here, L is the distance between the eyes and the screen, and d is the interpupillary distance.
+
+In the example, the user is positioned L=200 cm from the screen, with an interpupillary distance of d=5 cm. To render an object at e=30 cm and e=70 cm, the images would need to be separated by D=28.3 cm and D=9.3 cm respectively. While to render it at e=200 cm, which matches the physical distance to the screen, the images should overlap, resulting in zero separation.
+
+## 7. Discussion
+
+### 7.1. Learnability of vergence
+
+Vergence have been shown to be a learnable and controllable skill even without visual reference points, enabling users to perform intentional depth-based eye gestures with training in a few minutes (McLin and Schor, [1988](https://arxiv.org/html/2507.02187v2#bib.bib61); Hamori et al., [1982](https://arxiv.org/html/2507.02187v2#bib.bib35); Zhang et al., [2024](https://arxiv.org/html/2507.02187v2#bib.bib85); Kirst and Bulling, [2016](https://arxiv.org/html/2507.02187v2#bib.bib46); Kudo et al., [2013](https://arxiv.org/html/2507.02187v2#bib.bib50); Ruan et al., [2018](https://arxiv.org/html/2507.02187v2#bib.bib70)). An example voluntary vergence control is perceiving 3D autostereogram (Tyler and Clarke, [1990](https://arxiv.org/html/2507.02187v2#bib.bib79)) using cross-eyed or wall-eyed viewing.
+
+### 7.2. Eye tracking using EOG signals
+
+While the EOG signal can estimate horizontal and vertical eye movements based on amplitude changes, it is not well suited for precise gaze tracking due to its low spatial resolution. As noted in prior literature, the spatial resolution of EOG is typically limited to approximately 1.5° (Young and Sheena, [1975](https://arxiv.org/html/2507.02187v2#bib.bib84)). Additionally, it captures relative changes in eye position which can lead to error accumulation over time.
+
+However, we note that eye tracking is not an essential feature for commercial smart glasses, with devices like the Amazon Echo Frames (ama, [2026](https://arxiv.org/html/2507.02187v2#bib.bib4)) relying solely on speakers and microphones for interaction, to avoid the added cost and power demands of eye-tracking cameras.
+
+### 7.3. Vergence duration
+
+Vergence is a naturally brief process and does not require prolonged fixation by users on the close or far object. In our user study, across all participants, the EOG signal from vergence had a duration of 0.737s ± 0.170 s, without requiring extended dwell periods. This distribution suggests that vergence can enable low-latency and responsive interaction across different users.
+
+### 7.4. Anthropometric adaptability of VergeIO
+
+A fundamental challenge for EOG-based eye movement sensing systems is balancing robust electrode-skin contact with user comfort. Our design addresses the challenge by employing the nose-bridge as a natural contact point, integrated with flexible sliding arms and a curved mastoid structure. User evaluations in Sec. [5.11](https://arxiv.org/html/2507.02187v2#S5.SS11 "5.11. User Experience Survey ‣ 5. Evaluation ‣ VergeIO: Depth-Aware Eye Interaction on Glasses") confirm that the design effectively maintains stable electrode contact without compromising comfort. Beyond passive mechanical optimization, future sensing systems could implement closed-loop adjustment mechanisms driven by real-time signal quality and user experience. While medical-grade wearables like emteqPRO (Gnacek et al., [2022](https://arxiv.org/html/2507.02187v2#bib.bib34)) rely on EMG-based impedance for contact validation, future EOG systems on smart glasses could similarly leverage signal quality indices and user feedback to dynamically guide device positioning or trigger automated micro-adjustments.
+
+### 7.5. Limitations and Future Work
+
+Robustness against remounting and cross-user variation. While VergeIO expands detectable eye movements on EOG-based glasses, ensuring robustness across usage contexts remains a challenge. Our evaluation indicates reduced accuracy in cross-session (77.78%) and the cross-user (77.36%) evaluations, attributed to the signal drift from electrode placement changes and physiological variability between subjects. Future work will leverage larger-scale datasets and advanced deep learning techniques, such as domain adaptation. This approach aims to learn subject-invariant representations, mitigating deviations caused by remounting and individual differences.
+
+Preamble mechanism to mitigate accidental triggers. To ensure system reliability against daily facial activities (e.g. chewing, speaking), our current design incorporates raising eyebrows as an explicit preamble for activation. Although this mechanism effectively mitigates false positives, requiring a deliberate physical gesture may be intrusive in social contexts and interrupt natural interaction flows. We aim to evolve towards implicit activation mechanisms in future iterations, potentially by fusing EOG with lightweight IMU data or leveraging context-aware algorithms to seamlessly discern interaction intent without conscious user effort.
+
+Effectiveness in long-term usage. As our evaluation was conducted primarily in controlled settings, future longitudinal in-the-wild studies are essential to validate the system’s resilience to dynamic physiological factors, such as perspiration and skin impedance changes, during prolonged daily usage.
+
+## 8. Conclusion
+
+This paper presented VergeIO, the first EOG-based glasses system that enables robust, depth-aware eye interaction by sensing vergence. With an optimized electrode layout with positive electrodes in the temples and a shared negative electrode in the nose bridge, we overcome the limitations of previous designs that were unable to distinguish asymmetric electrical responses of vergence. Our evaluation across 20 users demonstrated classification accuracies of 83–98% for personalized models and 77–97% for cross-user generalization without calibration. With a front-end power consumption of only 3 mW and a real-time processing latency of 15 ms, the system is designed for continuous, always-on use. We envision that the sensing capability introduced by VergeIO will broaden the scope of eye interaction available on EOG-based glasses, serving as a lightweight and privacy-preserving primitive that enables a new generation of depth-aware applications in consumer electronics, healthcare, and safety-monitoring domains.
+
+## 9. LLM Use Clarification
+
+Gemini-3 Pro was used for generating human characters in Fig. [9](https://arxiv.org/html/2507.02187v2#S4.F9 "Figure 9 ‣ 4.1. Experimental setup ‣ 4. Study design ‣ VergeIO: Depth-Aware Eye Interaction on Glasses"), as well as for grammar correction and text refinement throughout this paper.
+
+## References
+
+- (1)
+- ser (2026)
+
+  2026.
+  2PCS SG90 Servo Motor Micro Servo 9G Servo Motor for RC Robot Arm Helicopter Airplane Remote Control (2X). (2026).
+
+
+  &lt;https://www.amazon.com/Servo-Helicopter-Airplane-Remote-Control/dp/B09L525KDT/ref=asc_df_B09L525KDT&gt;.
+- ada (2026)
+
+  2026.
+  Adafruit Micro-Lipo Charger for LiPoly Batt with USB Type C Jack. (2026).
+
+
+  &lt;https://www.adafruit.com/product/4410&gt;.
+- ama (2026)
+
+  2026.
+  Amazon Echo Frames. (2026).
+
+  &lt;https://www.amazon.com/b?ie=UTF8&amp;node=117191383011&gt;
+- amp (2026)
+
+  2026.
+  BioAmp EXG Pill. (2026).
+
+
+  &lt;https://www.digikey.com/en/products/detail/upside-down-labs/0047/19525716&gt;.
+- elc (2026)
+
+  2026.
+  Elcyo. (2026).
+
+  &lt;https://en.elcyo.com/&gt;
+- pat (2026)
+
+  2026.
+  Eye detection methods and devices. (2026).
+
+  &lt;https://patents.google.com/patent/US20240134449A1/en?oq=US20240134449&gt;
+- var (2026)
+
+  2026.
+  Flex Focal Adjustable Glasses Dial Vision Reading Glasses 0D to 350D Zoom Eyeglasses Men and Women. (2026).
+
+
+  &lt;https://www.amazon.com/PUDOEN-Adjustable-Glasses-Reading-Eyeglasses/dp/B0GD5PP3XV/&gt;.
+- ggl (2026a)
+
+  2026a.
+  Google Glass review. (2026).
+
+
+  &lt;https://www.techradar.com/reviews/gadgets/google-glass-1152283/review/7&gt;.
+- ggl (2026b)
+
+  2026b.
+  Google Glass smart eyewear returns. (2026).
+
+
+  &lt;https://www.bbc.com/news/technology-40644195&gt;.
+- ixi (2026)
+
+  2026.
+  IXI – The world’s first autofocus eyewear. (2026).
+
+  &lt;https://ixieyewear.com/&gt;
+- jin (2026)
+
+  2026.
+  JINS MEME. (2026).
+
+
+  &lt;https://jinsmeme.com/en/&gt;.
+- ipd (2026)
+
+  2026.
+  Learn about IPD and lens spacing on Meta Quest. (2026).
+
+
+  &lt;https://www.meta.com/help/quest/261777072346131/&gt;.
+- met (2026)
+
+  2026.
+  Meta Quest 2. (2026).
+
+
+  &lt;https://www.meta.com/quest/products/quest-2/&gt;.
+- mon (2026)
+
+  2026.
+  Monsoon High Voltage Power Monitor. (2026).
+
+
+  &lt;https://www.msoon.com/high-voltage-power-monitor&gt;.
+- pup (2026)
+
+  2026.
+  Pupil Lab Neon Eye Tracking Glasses. (2026).
+
+
+  &lt;https://pupil-labs.com/products/neon&gt;.
+- tee (2026)
+
+  2026.
+  Teensy 4.1. (2026).
+
+
+  &lt;https://www.sparkfun.com/teensy-4-1.html&gt;.
+- len (2026)
+
+  2026.
+  Thin Lens Equation. (2026).
+
+
+  &lt;https://openstax.org/books/university-physics-volume-3/pages/2-4-thin-lenses&gt;.
+- tob (2026)
+
+  2026.
+  Tobii Pro Glasses 3. (2026).
+
+
+  &lt;https://www.tobii.com/products/eye-trackers/wearables/tobii-pro-glasses-3&gt;.
+- ViX (2026)
+
+  2026.
+  ViXion01. (2026).
+
+  &lt;https://vixion.jp/vixion01/?wovn=en&gt;
+- Abdullah et al. (2023)
+
+  Aws M Abdullah, Ali R Ibrahim, Ammar A Al-Hamadani, Mohammed K Al-Obaidi, and Anas F Ahmed. 2023.
+  A review for filtering techniques of the Electrooculography (EOG) signals.
+  *Glob. J. Eng. Technol. Adv* 16 (2023), 163–171.
+- Acharya et al. (2016)
+
+  Deepshikha Acharya, Asha Rani, Shivangi Agarwal, and Vijander Singh. 2016.
+  Application of adaptive Savitzky–Golay filter for EEG signal processing.
+  *Perspectives in Science* 8 (2016), 677–679.
+
+  &lt;https://doi.org/10.1016/j.pisc.2016.06.056&gt;
+  Recent Trends in Engineering and Material Sciences.
+- Ahn et al. (2020)
+
+  Sunggeun Ahn, Jeongmin Son, Sangyoon Lee, and Geehyuk Lee. 2020.
+  Verge-it: Gaze interaction for a binocular head-worn display using modulated disparity vergence eye movement. In *Extended abstracts of the 2020 CHI conference on human factors in computing systems*. 1–7.
+- Ali (2020)
+
+  Moez Ali. 2020.
+  *PyCaret: An open source, low-code machine learning library in Python*.
+
+  &lt;https://www.pycaret.org&gt;
+  PyCaret version 1.0.
+- Barea et al. (2002)
+
+  Rafael Barea, Luciano Boquete, Manuel Mazo, and Elena López. 2002.
+  System for assisted mobility using eye movements based on electrooculography.
+  *IEEE transactions on neural systems and rehabilitation engineering* 10, 4 (2002), 209–218.
+- Belkhiria et al. (2022)
+
+  Chama Belkhiria, Atlal Boudir, Christophe Hurter, and Vsevolod Peysakhovich. 2022.
+  Eog-based human–computer interface: 2000–2020 review.
+  *Sensors* 22, 13 (2022), 4914.
+- Blondé et al. (2010)
+
+  Laurent Blondé, Didier Doyen, and Thierry Borel. 2010.
+  3D stereo rendering challenges and techniques. In *2010 44th Annual Conference on Information Sciences and Systems (CISS)*. IEEE, 1–6.
+- Chen and Newman (2004)
+
+  Yingxi Chen and Wyatt S Newman. 2004.
+  A human-robot interface based on electrooculography. In *IEEE International Conference on Robotics and Automation, 2004. Proceedings. ICRA’04. 2004*, Vol. 1. IEEE, 243–248.
+- Chen et al. (2014)
+
+  Yun-Hsuan Chen, Maaike Op de Beeck, Luc Vanderheyden, Evelien Carrette, Vojkan Mihajlović, Bernard Grundlehner, Stefanie Gadeyne, Paul Boon, and Chris Van Hoof. 2014.
+  Soft, Comfortable Polymer Dry Electrodes for high Quality ECG and EEG Recording.
+  *Sensors (Basel, Switzerland)* 14, g014.
+
+  &lt;https://doi.org/10.3390/ecsa-1-g014&gt;
+- Cho et al. (2012)
+
+  Chul Woo Cho, Ji Woo Lee, Kwang Yong Shin, Eui Chul Lee, Kang Ryoung Park, Heekyung Lee, and Jihun Cha. 2012.
+  Gaze Detection by Wearable Eye-Tracking and NIR LED-Based Head-Tracking Device Based on SVR.
+  *Etri Journal* 34, 4 (2012), 542–552.
+- Dodgson (2004)
+
+  Neil A Dodgson. 2004.
+  Variation and extrema of human interpupillary distance. In *Stereoscopic displays and virtual reality systems XI*, Vol. 5291. SPIE, 36–46.
+- Duarte (2021)
+
+  Marcos Duarte. 2021.
+  *detecta: A Python module to detect events in data*.
+
+  &lt;https://doi.org/10.5281/zenodo.4598962&gt;
+- Frey et al. (2024)
+
+  Sebastian Frey, Mattia Alberto Lucchini, Victor Kartsch, Thorir Mar Ingolfsson, Andrea Helga Bernardi, Michael Segessenmann, Jakub Osieleniec, Simone Benatti, Luca Benini, and Andrea Cossettini. 2024.
+  GAPses: Versatile smart glasses for comfortable and fully-dry acquisition and parallel ultra-low-power processing of EEG and EOG.
+  *IEEE Transactions on Biomedical Circuits and Systems* (2024).
+- Gnacek et al. (2022)
+
+  Michal Gnacek, Ifigeneia Mavridou, John Broulidakis, Mohsen Fatoorechi, Ellen Seiss, Theodoros Kostoulas, Emili Balaguer-Ballester, Ivana Kiprijanovska, Claire Rosten, and Charles Nduka. 2022.
+  emteqPRO—Fully Integrated Biometric Sensing Array for Non-Invasive Biomedical Research in Virtual Reality.
+  *Frontiers in Virtual Reality* 3 (11 March 2022).
+
+  &lt;https://doi.org/10.3389/frvir.2022.781218&gt;
+- Hamori et al. (1982)
+
+  Eugene Hamori, Roy D Broad, and Calvin E Reed Jr. 1982.
+  Study of unaided cross-eyed stereopsis.
+  *Perception* 11, 3 (1982), 297–304.
+- Hassan et al. (2017)
+
+  Layali Ibrahim Hassan, Samira Mohamed Ibrahim, and Mustafa Abdu. 2017.
+  Efficacy of home-based vision therapy for convergence insufficiency in secondary schools’ students.
+  *Sudanese Journal of Ophthalmology* 9, 1 (2017), 5–9.
+- Heijden et al. (2024)
+
+  Patrick Heijden, Camille Gilbert, Samira Jafari, and Mattia Lucchini. 2024.
+  Multi-Channel Soft Dry Electrodes for Electrocardiography Acquisition in the Ear Region.
+  *Sensors* 24 (01 2024), 420.
+
+  &lt;https://doi.org/10.3390/s24020420&gt;
+- Holden et al. (2008)
+
+  Brien A Holden, Timothy R Fricke, S May Ho, Reg Wong, Gerhard Schlenther, Sonja Cronjé, Anthea Burnett, Eric Papas, Kovin S Naidoo, and Kevin D Frick. 2008.
+  Global vision impairment due to uncorrected presbyopia.
+  *Archives of ophthalmology* 126, 12 (2008), 1731–1739.
+- Hughes (1991)
+
+  Mark S. Hughes. 1991.
+  Dictionary of Eye Terminology.
+  *Archives of Ophthalmology* 109, 9 (09 1991), 1208–1208.
+
+  &lt;https://doi.org/10.1001/archopht.1991.01080090032015&gt;
+  arXiv:https://jamanetwork.com/journals/jamaophthalmology/articlepdf/639252/archopht\_109\_9\_015.pdf
+- Ishimaru et al. (2014)
+
+  Shoya Ishimaru, Kai Kunze, Yuji Uema, Koichi Kise, Masahiko Inami, and Katsuma Tanaka. 2014.
+  Smarter eyewear: Using commercial EOG glasses for activity recognition. In *Proceedings of the 2014 ACM International Joint Conference on Pervasive and Ubiquitous Computing: Adjunct Publication*. 239–242.
+- Jacob (1990)
+
+  Robert J. K. Jacob. 1990.
+  What you look at is what you get: eye movement-based interaction techniques. In *Proceedings of the SIGCHI Conference on Human Factors in Computing Systems* (Seattle, Washington, USA) *(CHI ’90)*. Association for Computing Machinery, New York, NY, USA, 11–18.
+
+  &lt;https://doi.org/10.1145/97243.97246&gt;
+- Jiménez et al. (2020)
+
+  Elizabeth Carolina Jiménez, August Romeo, Laura Pérez Zapata, Maria Solé Puig, Patricia Bustos-Valenzuela, José Cañete, Paloma Varela Casal, and Hans Supèr. 2020.
+  Eye vergence responses in children with and without reading difficulties during a word detection task.
+  *Vision Research* 169 (2020), 6–11.
+- Kanoh et al. (2015)
+
+  S. Kanoh, S. Ichi-nohe, S. Shioya, K. Inoue, and R. Kawashima. 2015.
+  Development of an eyewear to measure eye and body movements. In *2015 37th Annual International Conference of the IEEE Engineering in Medicine and Biology Society (EMBC)*. 2267–2270.
+
+  &lt;https://doi.org/10.1109/EMBC.2015.7318844&gt;
+- Kim et al. (2024)
+
+  Minsol Kim, Serena Pei, Samiksha Singh, Selam Brook, and Nataliya Kosmyna. 2024.
+  Privacy-Preserving Eye Movement Classification with Camera-Free, Non-Invasive EOG-EEG Glasses. In *2024 IEEE 20th International Conference on Body Sensor Networks (BSN)*. IEEE, 1–4.
+- King et al. (2025)
+
+  Tobias King, Michael Knierim, Philipp Lepold, Christopher Clarke, Hans Gellersen, Michael Beigl, and Tobias Röddiger. 2025.
+  earEOG via Periauricular Electrodes to Facilitate Eye Tracking in a Natural Headphone Form Factor.
+  *arXiv preprint arXiv:2506.07193* (2025).
+- Kirst and Bulling (2016)
+
+  Dominik Kirst and Andreas Bulling. 2016.
+  On the verge: Voluntary convergences for accurate and precise timing of gaze input. In *Proceedings of the 2016 CHI Conference Extended Abstracts on Human Factors in Computing Systems*. 1519–1525.
+- Kosmyna et al. (2024)
+
+  Nataliya Kosmyna, Karim Adl, and Minsol Kim. 2024.
+  Wearable Pair of EEG, EOG and fNIRS Glasses for Cognitive Workload Detection. 1–4.
+
+  &lt;https://doi.org/10.1109/BSN63547.2024.10780518&gt;
+- Kosmyna et al. (2019)
+
+  Nataliya Kosmyna, Caitlin Morris, Utkarsh Sarawgi, Thanh Nguyen, and Pattie Maes. 2019.
+  AttentivU: A wearable pair of EEG and EOG glasses for real-time physiological processing. In *2019 IEEE 16th International Conference on Wearable and Implantable Body Sensor Networks (BSN)*. IEEE, 1–4.
+- Kosmyna et al. (2018)
+
+  Nataliya Kosmyna, Utkarsh Sarawgi, and Pattie Maes. 2018.
+  AttentivU: Evaluating the feasibility of biofeedback glasses to monitor and improve attention. In *Proceedings of the 2018 ACM International Joint Conference and 2018 International Symposium on Pervasive and Ubiquitous Computing and Wearable Computers*. 999–1005.
+- Kudo et al. (2013)
+
+  Shinya Kudo, Hiroyuki Okabe, Taku Hachisu, Michi Sato, Shogo Fukushima, and Hiroyuki Kajimoto. 2013.
+  Input method using divergence eye movement.
+  In *CHI’13 Extended Abstracts on Human Factors in Computing Systems*. 1335–1340.
+- Lee et al. (2020)
+
+  Joong Hoon Lee, HanSeop Kim, Ji-Young Hwang, Jinmook Chung, Tae-Min Jang, Dong Seo, Yuyan Gao, Junhyun Lee, Haedong Park, Seungwoo Lee, Hong Moon, Huanyu Cheng, Sang-Hoon Lee, and Suk-Won Hwang. 2020.
+  3D Printed, Customizable and Multi-functional Smart Electronic Eyeglasses (E-glasses) for Wearable Healthcare Systems and Human-Machine Interfaces.
+  *ACS Applied Materials &amp; Interfaces* (04 2020).
+
+  &lt;https://doi.org/10.1021/acsami.0c03110&gt;
+- Lepold et al. (2024)
+
+  Philipp Lepold, Tobias Röddiger, Tobias King, Kai Kunze, Christoph Maurer, and Michael Beigl. 2024.
+  OpenEarable ExG: Open-Source Hardware for Ear-Based Biopotential Sensing Applications. In *Companion of the 2024 on ACM International Joint Conference on Pervasive and Ubiquitous Computing*. 916–920.
+- Li et al. (2024)
+
+  Ke Li, Ruidong Zhang, Boao Chen, Siyuan Chen, Sicheng Yin, Saif Mahmud, Qikang Liang, François Guimbretière, and Cheng Zhang. 2024.
+  GazeTrak: Exploring Acoustic-based Eye Tracking on a Glass Frame. In *Proceedings of the 30th Annual International Conference on Mobile Computing and Networking*. 497–512.
+- Li and Zhou (2018)
+
+  Tianxing Li and Xia Zhou. 2018.
+  Battery-free eye tracker on glasses. In *Proceedings of the 24th Annual International Conference on Mobile Computing and Networking*. 67–82.
+- Liu et al. (2025)
+
+  Peichen Liu, Sadasivan Puthusserypady, I Scott MacKenzie, Cihan Uyanik, and John Paulin Hansen. 2025.
+  EarEOG: Using Headphones and Around-the-Ear EOG Signals for Real-Time Wheelchair Control.
+  *Proceedings of the ACM on Human-Computer Interaction* 9, 3 (2025), 1–16.
+- Lopez et al. (2016)
+
+  Alberto Lopez, Francisco J Ferrero, Marta Valledor, Juan C Campo, and Octavian Postolache. 2016.
+  A study on electrode placement in EOG systems for medical applications. In *2016 IEEE International symposium on medical measurements and applications (MeMeA)*. IEEE, 1–5.
+- Ma et al. (2025)
+
+  Ruichun Ma, Yasuo Morimoto, John S Ho, Sam Shiu, and Jiang Zhu. 2025.
+  mmET: mmWave Radar-Based Eye Tracking on Smart Glasses. In *Proceedings of the 23rd ACM Conference on Embedded Networked Sensor Systems*. 30–42.
+- Mancil et al. (2011)
+
+  Gary L Mancil, Ian L Bailey, Kenneth E Brookman, J Bart Campbel, Michael H Cho, Alfred A Rosenbloom, and James E Sheedy. 2011.
+  Optometric clinical practice guideline: Care of the patient with presbyopia.
+  *St. Louis, MO: American Optometric Association* (2011).
+- Mayberry et al. (2014)
+
+  Addison Mayberry, Pan Hu, Benjamin Marlin, Christopher Salthouse, and Deepak Ganesan. 2014.
+  iShadow: design of a wearable, real-time mobile gaze tracker. In *Proceedings of the 12th annual international conference on Mobile systems, applications, and services*. 82–94.
+- Mayberry et al. (2015)
+
+  Addison Mayberry, Yamin Tun, Pan Hu, Duncan Smith-Freedman, Deepak Ganesan, Benjamin M Marlin, and Christopher Salthouse. 2015.
+  CIDER: Enabling robustness-power tradeoffs on a computational eyeglass. In *Proceedings of the 21st Annual International Conference on Mobile Computing and Networking*. 400–412.
+- McLin and Schor (1988)
+
+  LN McLin and CM Schor. 1988.
+  Voluntary effort as a stimulus to accommodation and vergence.
+  *Investigative ophthalmology &amp; visual science* 29, 11 (1988), 1739–1746.
+- Mishra et al. (2020)
+
+  Saswat Mishra, Yun-Soung Kim, Jittrapol Intarasirisawat, Young-Tae Kwon, Yongkuk Lee, Musa Mahmood, Hyo-Ryoung Lim, Robert Herbert, Ki Jun Yu, Chee Siang Ang, et al. 2020.
+  Soft, wireless periocular wearable electronics for real-time detection of eye vergence in a virtual reality toward mobile eye therapies.
+  *Science advances* 6, 11 (2020), eaay1729.
+- Mizuno et al. (2003)
+
+  F Mizuno, T Hayasaka, K Tsubota, S Wada, and T Yamaguchi. 2003.
+  Development of hands-free operation interface for wearable computer-hyper hospital at home. In *Proceedings of the 25th Annual International Conference of the IEEE Engineering in Medicine and Biology Society (IEEE Cat. No. 03CH37439)*, Vol. 4. IEEE, 3740–3743.
+- Narayan et al. (2024)
+
+  Barath S Narayan, Sreyas Janamanchi, Achintya Harsha, Prashanth Jonna, Madhav Rao, et al. 2024.
+  EOG-Assist: Real-Time EOG-Based Eye Tracking for Assistive Systems. In *2024 18th International Conference on Control, Automation, Robotics and Vision (ICARCV)*. IEEE, 795–800.
+- Padmanaban et al. (2018)
+
+  Nitish Padmanaban, Robert Konrad, and Gordon Wetzstein. 2018.
+  Autofocals: gaze-contingent eyeglasses for presbyopes.
+  In *ACM SIGGRAPH 2018 Emerging Technologies*. 1–2.
+- Pai et al. (2022)
+
+  Yun Suen Pai, Marsel L. Bait, Juyoung Lee, Jingjing Xu, Roshan L Peiris, Woontack Woo, Mark Billinghurst, and Kai Kunze. 2022.
+  NapWell: An EOG-based Sleep Assistant Exploring the Effects of Virtual Reality on Sleep Onset.
+  *Virtual Real.* 26, 2 (June 2022), 437–451.
+
+  &lt;https://doi.org/10.1007/s10055-021-00571-w&gt;
+- Patmore and Knapp (1998)
+
+  David W Patmore and R Benjamin Knapp. 1998.
+  Towards an EOG-based eye tracker for computer control. In *Proceedings of the third international ACM conference on Assistive technologies*. 197–203.
+- Roberts et al. (1959)
+
+  DF Roberts, KA Provins, and RJ Morton. 1959.
+  Arm strength and body dimensions.
+  *Human Biology* 31, 4 (1959), 334–343.
+- Rostaminia et al. (2019)
+
+  Soha Rostaminia, Alexander Lamson, Subhransu Maji, Tauhidur Rahman, and Deepak Ganesan. 2019.
+  W!nce: Unobtrusive sensing of upper facial action units with eog-based eyewear.
+  *Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies* 3, 1 (2019), 1–26.
+- Ruan et al. (2018)
+
+  Lingyan Ruan, Bin Chen, and Miu-Ling Lam. 2018.
+  Human-computer interaction by voluntary vergence control.
+  In *SIGGRAPH Asia 2018 Posters*. 1–2.
+- Rule (1941)
+
+  John T. Rule. 1941.
+  The Geometry of Stereoscopic Projection.
+  *J. Opt. Soc. Am.* 31, 4 (Apr 1941), 325–334.
+
+  &lt;https://doi.org/10.1364/JOSA.31.000325&gt;
+- Ryan et al. (2008)
+
+  Wayne J Ryan, Andrew T Duchowski, and Stan T Birchfield. 2008.
+  Limbus/pupil switching for wearable eye tracking under variable lighting conditions. In *Proceedings of the 2008 symposium on Eye tracking research &amp; applications*. 61–64.
+- Savitzky and Golay (1964)
+
+  Abraham Savitzky and Marcel JE Golay. 1964.
+  Smoothing and differentiation of data by simplified least squares procedures.
+  *Analytical chemistry* 36, 8 (1964), 1627–1639.
+- Schärer et al. (2024)
+
+  Nicolas Schärer, Federico Villani, Aishwarya Melatur, Steven Peter, Tommaso Polonelli, and Michele Magno. 2024.
+  ElectraSight: Smart Glasses with Fully Onboard Non-Invasive Eye Tracking Using Hybrid Contact and Contactless EOG.
+  *arXiv preprint arXiv:2412.14848* (2024).
+- Schärer et al. (2025)
+
+  Nicolas Schärer, Federico Villani, Aishwarya Melatur, Steven Peter, Tommaso Polonelli, and Michele Magno. 2025.
+  Electrasight: Fully onboard eye tracking for smart glasses with hybrid eog (heog).
+  *IEEE Internet of Things Journal* (2025).
+- Scheiman and Wick (2008)
+
+  M. Scheiman and B. Wick. 2008.
+  *Clinical Management of Binocular Vision: Heterophoric, Accommodative, and Eye Movement Disorders*.
+  Wolters Kluwer Health/Lippincott Williams &amp; Wilkins.
+
+  &lt;https://books.google.com/books?id=jGGROHBFYt8C&gt;
+- Tag et al. (2019)
+
+  Benjamin Tag, Andrew W. Vargo, Aman Gupta, George Chernyshov, Kai Kunze, and Tilman Dingler. 2019.
+  Continuous Alertness Assessments: Using EOG Glasses to Unobtrusively Monitor Fatigue Levels In-The-Wild. In *Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems* (Glasgow, Scotland Uk) *(CHI ’19)*. Association for Computing Machinery, New York, NY, USA, 1–12.
+
+  &lt;https://doi.org/10.1145/3290605.3300694&gt;
+- Tringali et al. (2021)
+
+  Domenico Tringali, Dorian Haci, Federico Mazza, Konstantin Nikolic, Danilo Demarchi, and Timothy G Constandinou. 2021.
+  Eye Accommodation Sensing for Adaptive Focus Adjustment. In *2021 43rd Annual International Conference of the IEEE Engineering in Medicine &amp; Biology Society (EMBC)*. 7460–7464.
+
+  &lt;https://doi.org/10.1109/EMBC46164.2021.9629844&gt;
+- Tyler and Clarke (1990)
+
+  Christopher W Tyler and Maureen B Clarke. 1990.
+  Autostereogram. In *Stereoscopic displays and applications*, Vol. 1256. SPIE, 182–197.
+- Tyler et al. (2012)
+
+  Christopher W Tyler, Anas M Elsaid, Lora T Likova, Navdeep Gill, and Spero C Nicholas. 2012.
+  Analysis of human vergence dynamics.
+  *Journal of Vision* 12, 11 (2012), 21–21.
+- Uema and Inoue (2017)
+
+  Yuji Uema and Kazutaka Inoue. 2017.
+  JINS MEME algorithm for estimation and tracking of concentration of users. In *Proceedings of the 2017 ACM International Joint Conference on Pervasive and Ubiquitous Computing and Proceedings of the 2017 ACM International Symposium on Wearable Computers*. 297–300.
+- Wan et al. (2004)
+
+  Ming Wan, Nan Zhang, Huamin Qu, and Arie E Kaufman. 2004.
+  Interactive stereoscopic rendering of volumetric environments.
+  *IEEE Transactions on Visualization and Computer Graphics* 10, 1 (2004), 15–28.
+- Yeo et al. (2021)
+
+  Hui-Shyong Yeo, Juyoung Lee, Woontack Woo, Hideki Koike, Aaron J Quigley, and Kai Kunze. 2021.
+  JINSense: Repurposing Electrooculography Sensors on Smart Glass for Midair Gesture and Context Sensing. In *Extended Abstracts of the 2021 CHI Conference on Human Factors in Computing Systems* (Yokohama, Japan) *(CHI EA ’21)*. Association for Computing Machinery, New York, NY, USA, Article 457, 6 pages.
+
+  &lt;https://doi.org/10.1145/3411763.3451741&gt;
+- Young and Sheena (1975)
+
+  Laurence R. Young and David Sheena. 1975.
+  Survey of eye movement recording methods.
+  *Behavior Research Methods &amp; Instrumentation* 7, 5 (01 Sep 1975), 397–429.
+
+  &lt;https://doi.org/10.3758/BF03201553&gt;
+- Zhang et al. (2024)
+
+  Chenyang Zhang, Tiansu Chen, Eric Shaffer, and Elahe Soltanaghai. 2024.
+  FocusFlow: 3D Gaze-Depth Interaction in Virtual Reality Leveraging Active Visual Depth Manipulation. In *Proceedings of the 2024 CHI Conference on Human Factors in Computing Systems*. 1–18.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>99_2511.03067</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary θ¹ Ori E
+
+Rafael Costero1, Juan Echevarría1, Yilen Gómez Maqueo Chew1,
+Alex Ruelas-Mayorga1 and Leonardo J. Sánchez1
+
+1Instituto de Astronomía, Universidad Nacional Autónoma de México, Apartado Postal 70-264, 04510 México, CDMX, México
+
+In active retirement; E-mail: costero@astro.unam.mx (Accepted 2025 October 31. Received 2025 October 08.)
+
+###### Abstract
+
+θ¹ Ori E is a very young and relatively massive pre-main sequence (PMS) spectroscopic and eclipsing binary with nearly identical components. We analyze Échelle spectra of the system obtained over fifteen years and report 91 radial velocities measured from cross-correlating the observations with a suitable synthetic spectrum. The spectra of individual binary components are indistinguishable from each other, with a composite spectral type around G4 III.
+The projected equatorial velocity is estimated to be v sin i=32± 3 km s⁻¹, consistent with rotational synchronization.
+We find that the circular orbit has Pₒrb=9.89522± 0.00003 d, K₁=83.36± 0.29 km s⁻¹, K₂=84.57± 0.28 km s⁻¹, and asini=32.84± 0.08 R_⊙. The mass ratio is q=0.9856± 0.0047, indicating nearly identical but significantly different masses. The systemic velocity of the binary, γ=29.7± 0.2 km s⁻¹, is similar to that of other Trapezium members.
+Using Spitzer light curves and our results, we derive M₁=2.755± 0.043 M_⊙, M₂=2.720± 0.043 M_⊙, R₁=6.26± 0.31R_⊙ and R₂=6.25± 0.30R_⊙.
+Together with our estimate of the effective temperature, Tₑff=5150± 200 K, a bolometric luminosity of 28.8± 4.6 L_⊙ is derived for each component. Compared to evolutionary models of PMS stars, the binary age turns out to be less than or equal to ∼ 10⁵ years. Its components are probably the most massive stars known with masses determined with precision better than 2 percent, with both being PMS stars.
+
+###### keywords:
+
+stars: individual (Orion Trapezium Cluster) –
+stars: individual (θ¹ Ori E) –
+stars: fundamental properties –
+stars: pre-main sequence –
+techniques: spectroscopic.
+†
+
+## 1 Introduction and previous information
+
+θ¹ Ori E, a member of Orion Trapezium, has many other acronyms used in the literature, including Brun 584, ADS 4186 E, Parenago 1864, NSV 2291 and HC344. Identification charts for this and other members of the Trapezium can be found elsewhere (e.g. wolf94; herfin06).
+
+In the par54 compilation of the Orion Nebula Cluster (ONC), the star – listed on page 342 – is assigned photographic and photovisual magnitudes of 11.7 and 11.4, respectively, and a G + B5–B8 spectral type. This spectral classification is probably based on a note in a paper by her50 on emission stars in the ONC; herfin06 later recognized that the B5–B8 component was light contamination from the nearby Component A of the Trapezium.
+Indeed, θ¹ Ori E is located 4.5 arcsec north of the Trapezium Component A – a B 0.5 V spectroscopic and eclipsing binary (V1016 Ori), about 3.5 visual magnitudes brighter than E – and 6.2 arcsec south-west of Component B, an early-B-type eclipsing and spectroscopic binary star (BM Ori) a little more than 2 visual magnitudes brighter than E. Such stellar agglomeration, aggravated by the very bright emission nebula surrounding the trapezium, has hindered all reliable information about its weaker components, gathered before the end of last century.
+
+In fact, since shortly after its discovery in 1826 – attributed to Wilhem Struve by webb1859 – θ¹ Ori E has been suspected (and only recently confirmed) to vary in brightness, including the possible gradual secular brightening of the star, as suggested by gled1880. Further reports of possible variability of the star in the optical range (e.g., walker77; FaG78) led to its inclusion in the Catalog of Suspected Variable Stars under number 2291 (kak82), where a variability amplitude of 0.41 mag is assigned to it. However, we know of only two papers in which the Trapezium Component E is undoubtedly found to be variable at optical wavelengths: wolf94 and mor12.
+In the first one, PSF photometry of the Orion Trapezium stars is conducted to obtain the light-curve of the eclipsing component B, using the Strömgren uvby and Cousins R, I photometric systems; there, it is stated that “definite night-to-night variations of several tenths of magnitude” are observed in θ¹ Ori E. Regrettably, no numerical information, is given there.
+In the second paper, mor12 perform a careful search for eclipsing binaries among ONC members using the Spitzer telescope survey of the cluster at 3.6 $\micron$ and 4.5 $\micron$; they find that Component E is a grazing eclipsing star and note that it varied by 0.064 mag in the 4.5 $\micron$ band between the two observation epochs, separated by 13 months.
+
+Variability of θ¹ Ori E in other wavelength ranges has been firmly identified. The star, discovered to be a radio source by gar87; gar89 (listed there as object 25) was later found by fea93 to vary at 2 cm and 6 cm by about 50 percent. However, zea04 do not register variations of more than 20 percent at 3.7 cm. To explain these contradictory results, the latter speculates that this and other radio sources in the Trapezium are a combination of a non-thermal stellar irregular variable emitters and a constant thermal source.
+In contrast, this binary is a very bright (kea82) and strongly variable X-ray emitter (see Table 7 in gea05); in fact, it is the second brightest X-Ray source in the Trapezium after Component C (the main ionization source of the emission nebula). Recently, a thorough photometric and spectroscopic X-Ray survey of the ONC was released by shulz24. There, the authors present a whole section dedicated to θ¹ Ori E, including high resolution spectra and a cumulative light curve of the binary. Intense flare-like variability of nearly one order of magnitude, on timescales of thousands of seconds, is interpreted as magnetic reconnection events resulting from stellar coronal flares from Component E.
+
+Other previous findings about θ¹ Ori E, relevant to the present work, are:
+
+1. Based on historical measurements of the relative position of components A and E, which span more than 170 years, apw74 concluded that component E escapes the Trapezium system with a transverse velocity of about 5 km s⁻¹ with respect to Component A. The lack of radial velocity measurements of θ¹ Ori E was precisely the reason why, in 2004, Prof. Arcadio Poveda suggested that we obtain some measures as part of other observing programs. The result of apw74 was later confirmed by oli13 who, in addition to historical measurements, used diffracto-astrometric determinations based on HST WFP Camera 2 archival images, as well as our preliminary results for the systemic radial velocity of the binary (cos08).
+2. θ¹ Ori E was first reported to be a double-lined PMS spectroscopic binary with nearly identical components by cea06. Soon after, this was confirmed by herfin06. The latter authors used ten high-resolution and signal-to-noise spectra to obtain, for the first time, orbital parameters of the binary.
+3. Allenetal2015; Allenetal2017 concluded that Component B in the Orion Trapezium (itself a minicluster with at least 6 stellar members) and the Trapezium as a whole have very short dynamical lives of the order of 10⁴ years.
+4. An upper limit of 0.7 mJy at λ 850 μ m was obtained by Eisner2018 for the emission of circumstellar material surrounding this binary. The absence of a significant circumbinary disk may indicate that the stellar system is in a rather evolved stage or that the nearby massive stars have removed the material in which it might have been embedded.
+
+In this paper, we present the radial velocities of the binary components of θ¹ Ori E measured in 91 spectra, as well as the results derived from them and from 18 spectra obtained near conjunction, all acquired during a period of more than 15 years. In Section [2](https://arxiv.org/html/2511.03067v1#S2 "2 Observations ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") our observations are described, and in Section [3](https://arxiv.org/html/2511.03067v1#S3 "3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") we present our results for the orbital parameters, describe the binary spectra, derive the physical characteristics of its almost identical stars, estimate their composite temperature and rotational velocity, and inquire into the possibility of detecting the Rossiter-McLaughlin (RM) effect in the spectra obtained during the eclipsing phases. Finally, in Section [4](https://arxiv.org/html/2511.03067v1#S4 "4 Discussion ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), we discuss additional findings that we obtain from previously published information, such as its infrared light curve and proper motions as derived from Gaia or VLBA observations; and discuss its position with respect to theoretical evolutionary tracks of PMS. A comprehensive summary is given in Section [5](https://arxiv.org/html/2511.03067v1#S5 "5 Summary ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E").
+
+## 2 Observations
+
+We observed θ¹, Ori, E between October 2004 and January 2020, with the Échelle spectrograph attached to the 2.1m Telescope of the Observatorio Astronómico Nacional at San Pedro Mártir, Baja California, México. Several CCD detectors were used, ranging from 1024×1024, 24 µm  pixel CCD detectors to a back-illuminated 2048×2048, 13.5 $\micron$ pixel. The spectral resolution was R∼ 12,000. All observations were carried out with the 300 l/mm cross-dispersor, blazed at around λ5500 Å in its first dispersion order. Exposure times per frame ranged from 600 to 1200 seconds, depending on observing conditions and they are listed in the second column of Tables [1](https://arxiv.org/html/2511.03067v1#S3.T1 "Table 1 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") and [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E").
+
+Data were reduced using standard iraf routines for Échelle CCD spectroscopy, which included bias correction, tracing and extraction of the spectrum, and wavelength calibration using bracketing ThAr lamps for each group of consecutive spectra. A log of all the spectra obtained when the binary was not near conjunction is presented in Table [1](https://arxiv.org/html/2511.03067v1#S3.T1 "Table 1 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"); those near conjunction are listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E").
+
+## 3 Results
+
+### 3.1 Spectral type and peculiarities
+
+The spectral lines of the two stellar components of θ¹ Ori E, when clearly separated, are nearly identical to each other; their mutual blending complicates their adequate identification. Hence, it is appropriate to use the composite spectrum of the binary obtained near conjunction, such as those listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), to identify the lines and classify the composite spectrum. After close inspection of these spectra and considering the information included in this paper and that by mor12, we conclude that the composite spectrum is that of a G4 III star, in good agreement with the spectral type estimated by herfin06 for this star (G5 III). Other spectral classifications in the literature are G2 IV by cos08 and G4-K3 obtained from low-dispersion near-infrared spectra by Luhman2000. The spectral type F8Vn, attributed to H. Abt by kea82, was not confirmed by Professor Abt in a personal communication with one of us (RC).
+
+As already noted by herfin06 and cos08, the two notable peculiarities of the spectrum that are strongly indicative of the PMS nature of this double-lined spectroscopic binary are:
+
+1. The very strong lithium resonant doublet at λ 6708 Å, with an equivalent width of about 0.36 Å (probably veiled) in each component of the binary system.
+2. The Ca II emission in the core of the resonant λ 3933 Å absorption line, present in both components.
+
+A more careful inspection of the composite spectrum of the binary reveals that certain metallic lines, specifically those of Cr I, seem to be weaker, relative to those of Fe I, than expected in stars with solar abundances and, hence, predict lower temperatures than those derived from the ratio of lines of the same species (see Section [3.5](https://arxiv.org/html/2511.03067v1#S3.SS5 "3.5 Effective temperature ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")). This possibly means that certain metals may be underabundant in θ¹ Ori E. However, a detailed analysis to determine and explore this possible underabundance of some elements is beyond the scope of this work.
+
+### 3.2 Radial velocities
+
+To derive the radial velocities of both components of θ¹ Ori E, after cleaning each wavelength-calibrated spectrum of obvious cosmic-ray hits, we averaged the spectra in groups, usually of three, flanked by wavelength calibration spectra of a Th-Ar lamp. The spectra within each group are close enough in time so that the corresponding change in their observed radial velocity is smaller than the instrumental error.
+
+This resulted in 109 spectra, 91 of which are suitable for determining the orbital parameters of the binary, because the spectra of both components are sufficiently separated in wavelength. The dates of acquisition, exposure times, and the radial velocity measurements of these 91 spectra are listed in Table [1](https://arxiv.org/html/2511.03067v1#S3.T1 "Table 1 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). The other 18 spectra, listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), are very close to conjunction, and consequently, the spectra of both components are strongly blended. They were obtained less than 0.040 in phase (about 9.5 hours) away from conjunction and, consequently, during the nearly grazing eclipse discovered by mor12 in this star.
+
+The derived radial velocities, listed in both tables, were obtained as follows: after excising the few and weak nebular emission lines present in the spectral range between λ5017 Å  and λ5667 Å (as well as the telluric [O I] λ5577 Å line when noticeable), the five consecutive Échelle orders that cover that range were first normalized to their apparent continuum and then cut near their respective free spectral ranges. Finally, the resulting segments were added to form single one-dimensional spectra.
+This spectral interval was chosen because: a) many strong metallic lines are present in the spectrum of θ¹ Ori E; b) the response of the cross-disperser in the Échelle spectrograph is near its maximum; c) the contaminating spectrum of θ¹ Ori A presents few and very weak absorption lines; d) telluric absorption lines are scarce and very weak, and e) there are few detectable emission nebular lines (for a comprehensible list of emission lines in the Orion Nebula see esal04).
+
+The radial velocities of both binary components were obtained by the cross-correlation of the 91 spectra in Table [1](https://arxiv.org/html/2511.03067v1#S3.T1 "Table 1 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") with a suitable synthetic spectrum (see below), using the iraf routine fxcor. The two sets of absorption lines of the double lined spectroscopic variable were always measured simultaneously by means of the deblend option in the fxcor routine, even around quadrature, when the two line systems are well separated. In doing so, we have assumed that the correlation width is the same for both stars in any particular spectrum. This assumption is based on the stars being nearly indistinguishable from each other and on the binary being in rotational synchronization, as proved in Section [3.6](https://arxiv.org/html/2511.03067v1#S3.SS6 "3.6 Rotational velocity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") below.
+
+The 18 spectra listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") were originally acquired under the possibility of the existence of a sizable eclipse (herfin06) that would produce a detectable Rossiter-McLaughlin (RM) effect on their measured radial velocities. If so, several physical parameters of the orbit and of the component stars could be inferred (see Section  [3.7](https://arxiv.org/html/2511.03067v1#S3.SS7 "3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")). The radial velocity measured in these spectra was obtained by adjusting a single Gaussian in their cross-correlation with the same synthetic spectrum used in the double-lined spectra.
+
+The synthetic spectrum used was chosen from a grid calculated for temperatures between 6000 K and 5000 K (in steps of 250 K) and log g between 2.5 and 4.5 in steps of 0.5 dex. These spectra were kindly produced by Prof. Leonid N. Georgiev (shortly before his passing) using the atlas9 stellar atmosphere models by cas04 and calculated applying the synthe program developed by R.L. Kurucz. In doing so, a rotational velocity of 30 km s⁻¹, solar abundances, and a degraded spectral resolution of 20 km s⁻¹ were used. From these synthetic spectra we selected those computed for log g=3.5 (the closest value to log g=3.28± 0.04, derivable from the results of mor12, assuming both components have identical radii) to be initially cross-correlated with the spectra of our object. From these, we then chose the one calculated for T=5250 K because it was the one that produced the highest correlation height.
+
+All the radial velocities obtained were then corrected for zero-point shifts, as described in detail by cos21 and summarized in what follows: the zero-point corrections were estimated from the difference between the average of the measured radial velocity of strong, non-saturated nebular lines – namely HeI λλ 4171 and 5875, Hβ, and [OIII] λ4959 Å– and that measured by cas88 for [OIII] λ5007 Å  around θ¹ Ori E. We estimate the velocity of the [OIII] lines at the location of θ¹ Ori E to be 18.7 km s⁻¹. In this case, this velocity is relatively uncertain (about 2 km s⁻¹) because the nebular velocity varies strongly around that region (see cas88). The zero-point corrections calculated rarely exceeded 6 km s⁻¹ and their average along the entire observation lapse is nearly zero, making them a reasonable choice of zero-point correction for our observations.
+
+The resulting radial velocities, together with their corresponding errors, are listed in Tables [1](https://arxiv.org/html/2511.03067v1#S3.T1 "Table 1 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") and [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). The Heliocentric Julian Date at mid-exposure and the number of the averaged spectra times the exposure time of each are given in the first two columns of both tables.
+
+
+Table 1: Log of θ¹ Ori E spectra and measured radial velocities
+
+| HJD | tₑₓₚ | Primary | Secondary | Phase |
+| --- | --- | --- | --- | --- |
+| -2450000 | (s) | (km s*-1*) | (km s*-1*) |  |
+| 3284.97657 | 1x600 | -21.6 ± 4.1 | 78.2 ± 4.2 | 0.397 |
+| 3295.04042 | 2x600 | -15.6 ± 4.0 | 71.3 ± 4.0 | 0.414 |
+| 3349.88589 | 1x600 | 49.1 ± 4.9 | 9.3 ± 5.1 | 0.957 |
+| 3351.86195 | 3x600 | -39.7 ± 4.6 | 99.1 ± 4.7 | 0.157 |
+| 3352.85855 | 3x600 | -54.1 ± 5.2 | 115.8 ± 5.1 | 0.257 |
+| 3353.84004 | 3x600 | -34.7 ± 4.4 | 96.1 ± 4.8 | 0.356 |
+| 3743.79639 | 2x600 | 113.7 ± 4.6 | -57.0 ± 4.3 | 0.765 |
+| 3743.82948 | 3x300 | 113.0 ± 4.9 | -55.5 ± 4.9 | 0.768 |
+| 3743.85376 | 3x600 | 113.5 ± 4.6 | -54.9 ± 4.4 | 0.771 |
+| 3743.89958 | 3x600 | 111.6 ± 4.9 | -56.3 ± 4.6 | 0.775 |
+| 3744.75601 | 2x600 | 92.1 ± 4.2 | -35.1 ± 3.6 | 0.862 |
+| 3744.84105 | 1x600 | 90.7 ± 4.2 | -29.8 ± 3.5 | 0.871 |
+| 3745.63934 | 3x600 | 60.6 ± 4.5 | 8.3 ± 3.6 | 0.951 |
+| 3745.67939 | 3x600 | 52.4 ± 4.7 | 5.4 ± 3.6 | 0.955 |
+| 3745.71866 | 3x600 | 50.6 ± 4.9 | 8.3 ± 3.6 | 0.959 |
+| 3746.60088 | 3x600 | -0.6 ± 4.1 | 52.0 ± 3.7 | 0.048 |
+| 3746.65782 | 3x600 | 0.2 ± 3.8 | 58.0 ± 4.1 | 0.054 |
+| 3747.63624 | 6x600 | -37.9 ± 4.1 | 98.7 ± 4.2 | 0.153 |
+| 3747.78561 | 3x600 | -40.9 ± 4.4 | 104.3 ± 4.2 | 0.168 |
+| 3747.87593 | 3x600 | -43.6 ± 5.2 | 106.1 ± 4.7 | 0.177 |
+| 3748.62612 | 3x600 | -56.6 ± 4.7 | 112.1 ± 4.4 | 0.253 |
+| 3748.68132 | 3x600 | -55.7 ± 4.7 | 113.3 ± 4.3 | 0.259 |
+| 3750.62133 | 3x600 | 7.9 ± 4.2 | 55.4 ± 4.7 | 0.455 |
+| 3751.62061 | 4x600 | 61.2 ± 5.9 | 1.4 ± 5.9 | 0.556 |
+| 3751.85749 | 1x600 | 76.2 ± 6.3 | -9.5 ± 6.6 | 0.580 |
+| 3752.61545 | 3x600 | 100.1 ± 4.9 | -38.0 ± 4.5 | 0.656 |
+| 3752.87657 | 3x600 | 106.7 ± 5.0 | -46.7 ± 4.6 | 0.683 |
+| 3791.63133 | 2x600 | 77.6 ± 4.5 | -18.4 ± 4.0 | 0.599 |
+| 3807.69462 | 3x900 | -51.7 ± 5.1 | 114.7 ± 4.8 | 0.223 |
+| 3808.64557 | 3x900 | -45.9 ± 4.9 | 107.0 ± 4.5 | 0.319 |
+| 4076.76736 | 1x1200 | -12.2 ± 4.1 | 73.8 ± 4.2 | 0.415 |
+| 4078.70560 | 1x1200 | 80.0 ± 4.1 | -25.0 ± 3.9 | 0.611 |
+| 4078.80481 | 1x1200 | 84.7 ± 4.4 | -27.6 ± 3.8 | 0.621 |
+| 4078.92758 | 1x1200 | 90.4 ± 5.0 | -31.2 ± 4.3 | 0.633 |
+| 4078.96329 | 1x1200 | 90.7 ± 4.4 | -32.6 ± 4.1 | 0.637 |
+| 4079.84588 | 1x1200 | 113.3 ± 5.2 | -52.7 ± 5.2 | 0.726 |
+| 4080.83999 | 1x1200 | 105.2 ± 4.6 | -44.0 ± 4.6 | 0.826 |
+| 4081.74079 | 1x1200 | 71.8 ± 4.2 | -12.2 ± 4.1 | 0.917 |
+| 4352.00905 | 3x600 | -54.5 ± 5.1 | 112.8 ± 4.5 | 0.230 |
+| 4353.01959 | 2x600 | -40.7 ± 4.9 | 104.8 ± 4.5 | 0.332 |
+| 4426.87823 | 1x1200 | 110.8 ± 5.1 | -50.5 ± 5.0 | 0.797 |
+| 4427.89811 | 1x1200 | 77.5 ± 4.6 | -21.0 ± 4.0 | 0.900 |
+| 4476.78216 | 3x900 | 100.4 ± 4.9 | -40.7 ± 4.4 | 0.840 |
+| 4477.88541 | 1x900 | 55.9 ± 4.7 | 4.8 ± 4.5 | 0.951 |
+| 4480.64940 | 1x900 | -52.4 ± 4.9 | 115.9 ± 5.4 | 0.231 |
+| 4481.63425 | 1x900 | -43.5 ± 4.4 | 104.0 ± 4.8 | 0.330 |
+
+
+| HJD | tₑₓₚ | Primary | Secondary | Phase |
+| --- | --- | --- | --- | --- |
+| -2450000 | (s) | (km s*-1*) | (km s*-1*) |  |
+| 4484.66408 | 1x900 | 91.5 ± 4.6 | -33.0 ± 4.1 | 0.636 |
+| 4484.81222 | 1x900 | 98.7 ± 5.3 | -37.6 ± 5.3 | 0.651 |
+| 4871.60723 | 1x900 | 118.4 ± 5.0 | -49.1 ± 5.0 | 0.740 |
+| 4873.64327 | 2x900 | 59.2 ± 4.2 | 3.1 ± 4.5 | 0.946 |
+| 4875.62996 | 2x900 | -32.7 ± 4.3 | 99.3 ± 4.8 | 0.147 |
+| 4876.61833 | 1x900 | -53.7 ± 4.9 | 117.1 ± 5.6 | 0.247 |
+| 5203.85835 | 3x900 | -48.4 ± 4.7 | 106.0 ± 5.3 | 0.317 |
+| 5204.76366 | 3x900 | -15.2 ± 3.6 | 76.1 ± 4.6 | 0.409 |
+| 5207.81097 | 3x900 | 108.8 ± 4.7 | -57.6 ± 5.9 | 0.717 |
+| 5208.78686 | 3x900 | 104.9 ± 4.9 | -48.4 ± 6.1 | 0.815 |
+| 5208.82344 | 3x900 | 105.4 ± 4.9 | -48.0 ± 5.9 | 0.819 |
+| 5208.86070 | 3x900 | 102.9 ± 5.0 | -47.9 ± 6.4 | 0.823 |
+| 5208.92353 | 2x900 | 100.5 ± 5.0 | -48.4 ± 6.1 | 0.829 |
+| 5209.74213 | 3x900 | 69.9 ± 4.4 | -18.9 ± 4.5 | 0.912 |
+| 5530.89636 | 3x900 | -30.3 ± 5.6 | 90.3 ± 5.6 | 0.367 |
+| 5533.02627 | 1x900 | 67.4 ± 4.2 | -16.2 ± 4.4 | 0.583 |
+| 5535.86687 | 1x900 | 90.4 ± 4.2 | -29.6 ± 4.3 | 0.870 |
+| 5574.89206 | 2x600 | 105.3 ± 5.4 | -47.3 ± 6.0 | 0.814 |
+| 5578.71334 | 1x900 | -50.0 ± 4.7 | 110.4 ± 4.7 | 0.200 |
+| 5934.81580 | 1x900 | -44.9 ± 5.2 | 107.2 ± 5.7 | 0.187 |
+| 5935.74987 | 1x900 | -51.4 ± 5.8 | 113.0 ± 5.5 | 0.281 |
+| 5936.71994 | 1x900 | -30.0 ± 4.9 | 83.8 ± 4.7 | 0.379 |
+| 5970.64518 | 1x900 | 107.4 ± 5.3 | -52.8 ± 5.6 | 0.808 |
+| 5971.66179 | 2x900 | 75.9 ± 5.6 | -13.4 ± 6.3 | 0.911 |
+| 5973.64950 | 3x900 | -23.2 ± 6.0 | 81.8 ± 5.8 | 0.112 |
+| 6312.67329 | 3x900 | -27.2 ± 4.5 | 90.4 ± 4.2 | 0.373 |
+| 6314.84030 | 3x900 | 75.3 ± 4.4 | -14.5 ± 4.3 | 0.592 |
+| 6315.72956 | 3x900 | 104.7 ± 6.1 | -47.4 ± 6.5 | 0.682 |
+| 6622.90358 | 3x900 | 111.3 ± 4.6 | -54.8 ± 5.0 | 0.724 |
+| 6624.82634 | 3x900 | 72.4 ± 3.8 | -11.1 ± 4.0 | 0.919 |
+| 6667.82964 | 3x900 | -52.1 ± 4.4 | 116.2 ± 4.6 | 0.265 |
+| 6998.81780 | 2x900 | 111.4 ± 4.6 | -51.6 ± 5.2 | 0.714 |
+| 6998.92375 | 3x900 | 114.1 ± 4.7 | -50.8 ± 5.4 | 0.725 |
+| 7000.82168 | 3x900 | 73.9 ± 3.9 | -12.2 ± 4.0 | 0.916 |
+| 7285.00910 | 2x900 | 90.0 ± 4.5 | -34.7 ± 4.7 | 0.636 |
+| 7286.00639 | 3x900 | 111.7 ± 4.5 | -57.1 ± 4.8 | 0.737 |
+| 7290.99600 | 3x900 | -55.1 ± 5.2 | 114.1 ± 5.0 | 0.241 |
+| 7359.84854 | 3x900 | -51.5 ± 5.4 | 110.6 ± 5.1 | 0.199 |
+| 7361.88721 | 3x900 | -16.4 ± 3.7 | 77.0 ± 4.5 | 0.405 |
+| 7672.01716 | 3x900 | 109.0 ± 6.0 | -61.0 ± 6.1 | 0.747 |
+| 7672.99925 | 2x900 | 95.9 ± 5.1 | -41.6 ± 4.7 | 0.846 |
+| 7674.98439 | 1x900 | 3.2 ± 4.1 | 52.1 ± 4.1 | 0.047 |
+| 7675.99571 | 3x900 | -41.0 ± 4.3 | 92.8 ± 4.5 | 0.149 |
+| 8859.77310 | 3x900 | 113.8 ± 5.0 | -51.4 ± 5.1 | 0.780 |
+| 8860.79281 | 3x900 | 84.8 ± 4.5 | -24.9 ± 4.1 | 0.883 |
+
+
+Table 2: Radial velocities near conjunction
+
+| HJD | tₑₓₚ | RV | Phase |
+| --- | --- | --- | --- |
+| -2450000 | (s) | (km s*-1*) |  |
+| 3745.7547 | 3x600 | 28.28 ± 1.75 | 0.963 |
+| 3745.8023 | 3x600 | 28.52 ± 1.81 | 0.968 |
+| 3745.8499 | 3x600 | 27.70 ± 1.44 | 0.973 |
+| 3745.8940 | 3x600 | 26.96 ± 1.41 | 0.977 |
+| 4077.6783 | 1x1200 | 28.50 ± 1.28 | 0.507 |
+| 4077.7273 | 3x1200 | 29.15 ± 1.32 | 0.512 |
+| 4077.7831 | 3x1200 | 28.78 ± 1.31 | 0.518 |
+| 4077.8460 | 3x1200 | 28.54 ± 1.43 | 0.524 |
+| 4350.0023 | 2x1200 | 29.08 ± 1.42 | 0.028 |
+| 5205.6054 | 3x900 | 29.43 ± 1.39 | 0.494 |
+| 5205.6427 | 3x900 | 29.24 ± 1.55 | 0.498 |
+| 5205.6981 | 4x900 | 30.44 ± 1.36 | 0.504 |
+| 5205.7417 | 3x900 | 27.98 ± 1.43 | 0.508 |
+| 5205.7776 | 3x900 | 29.59 ± 1.35 | 0.512 |
+| 5205.8158 | 3x900 | 28.48 ± 1.51 | 0.516 |
+| 5205.8527 | 3x900 | 25.55 ± 1.41 | 0.519 |
+| 5205.8992 | 4x900 | 27.72 ± 1.44 | 0.524 |
+| 5937.7628 | 1x900 | 28.41 ± 2.81 | 0.485 |
+
+
+Table 3: Spectroscopic Orbital Parameters of θ¹ Ori E
+
+| Parameter | This Paper | Costero et al. (2008) | Herbig &amp; Griffin (2006) |
+| --- | --- | --- | --- |
+| P_orb (d) | 9.89522(3) | 9.89520(69) | 9.89456(26) |
+| HJD₀* | 3281.0455(94) | 3281.039(17) | 1114.180 |
+| γ (km s*-1*) | 29.7(0.2) | 34.3(0.7) | 30.4(1.0) |
+| K₁ (km s*-1*) | 83.36(0.29) | 84.2(1.2) | 82.4(1.4) |
+| K₂ (km s*-1*) | 84.57(0.29) | 84.6(1.3) | 83.8(1.6) |
+| q=K₁/K₂ | 0.9856(47) | 0.995(0.018) | 0.9833(0.026) |
+
+
+### 3.3 Orbital parameters
+
+We determine the orbital parameters of θ¹ Ori E from the measured radial velocities of both sets of absorption lines. Initially we used the Spectroscopic Binary Solver software (SBS2004) to calculate the orbital parameters of the system, including the eccentricity, and found that it converged to a very small value and is consistent with zero within its uncertainty (e=0.002± 0.002; see also Section  [3.7](https://arxiv.org/html/2511.03067v1#S3.SS7 "3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") below). In what follows, we assume that the orbit of the system is circular.
+Therefore we have fitted sinusoids of the form
+
+
+$$
+V(t)=\gamma+K_{1,2}\sin[2\pi(t-\mathrm{HJD_{0}})/P_{\mathrm{orb}}]\,,
+$$
+
+
+where γ is the systemic velocity, K₁,₂ are the semi-amplitude of the components, HJD₀ the time of inferior conjunction of the secondary and P_orb is the orbital period of the binary. We used χ² as our goodness-of-fit parameter based on a least-squares algorithm.
+The results of the fit to the individual RV curves are very similar for both components, so we have adopted their averages, when applicable. However, we are able to distinguish the slightly more massive primary star from its companion with 4σ certainty. The results are listed in Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), together with the other previously published orbital parameters that, within the errors quoted, are consistent with our more precise results. The only exception is the systemic velocity given by cea06, which is significantly higher than that obtained in this paper and the one given by herfin06. This difference is due to the fact that cea06 used the spectra of β  Vir —an F8V spectral type standard— as a template to obtain the radial velocities of θ¹ Ori E, without applying zero-point corrections.
+
+The resulting velocity curves, folded with the mean orbital period obtained here, are plotted in Figure [1](https://arxiv.org/html/2511.03067v1#S3.F1 "Figure 1 ‣ 3.3 Orbital parameters ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). For comparison, in addition to our data points, we also plot the data published by herfin06 (adjusted to our time reference); they all fit very well in our solution except for their very first data point, for which we infer at least a zero-point error of about 5 km s⁻¹. This conjecture arises from the fact that, at any time, the average of the observed radial velocities of the binary components with nearly equal masses must be equal to the systemic velocity of the binary, which is the case for all data points in herfin06, except for their first one.
+
+![Figure 1](assets/99_2511.03067/x1.png)
+
+
+Figure 1: Radial velocity curve of θ¹ Ori E. Small, black points are our radial velocity points, while large color circles are those obtained by herfin06, and are not used in our orbital solution. The blue line is the best fit solution for the primary component; the green one is that for the secondary. Residuals (O-C) are shown in the bottom panel. The red error bars correspond to the primary component, while the gray ones to the secondary.
+
+Our large number of radial velocity data points and the wide time-span during which they were obtained enables us to derive a precise ephemeris of the binary. It must be noted that our ∼15-year radial velocity dataset provides a more precise orbital period than that derived from the Spitzer light curves, because the light curves have relatively low photometric precision and show shallow eclipses. Thus, using the values listed in Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), we obtain
+
+
+$$
+HJD=2453281.0455\pm 0.0094+(9.89522\pm 0.00003)\,E,
+$$
+
+(1)
+
+
+where HJD is the heliocentric Julian Date and E is the cycle given by an integer number.
+
+### 3.4 Binary orbital separation and minimum masses
+
+To obtain a measurement of the projected orbital separation of θ¹ Ori E and of the minimum mass of binary components, we use the values of the orbital period, P_orb, and the semi-amplitudes, K₁ and K₂, derived above.
+Our radial velocity measurements of θ¹ Ori E, have a very good orbital phase coverage and small errors compared to the amplitude of the velocity curves. This allows us to obtain a very precise projected separation of the binary and accurate minimum masses of its stellar components.
+It is important to stress here that we assume that none of the several effects that may alter the observed radial velocity –like mutual irradiation, the hot or cold spots on their photospheres and those caused by accreting circumstellar material– do not significantly alter our radial velocity measurements and, hence, those of the semiamplitudes K₁ and K₂, so that they truly represent the orbital movement of the components. Thus, using the values listed in Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") and, adopting e=0, the separation between the two stars is given by:
+
+
+$$
+a\sin i=\frac{P_{orb}({K}_{1}+{K}_{2})}{2\pi}=32.84\pm 0.08\,R_{\odot}
+$$
+
+(2)
+
+
+and the minimum masses for the individual components become:
+
+
+$$
+{M}_{1}{\sin}^{3}i=\frac{P_{orb}{K}_{2}({{K}_{1}+{K}_{2})}^{2}}{2\pi G}=2.445\pm 0.018\,M_{\odot}\,;
+$$
+
+(3)
+
+
+$$
+{M}_{2}{\sin}^{3}i=\frac{P_{orb}{K}_{1}({{K}_{1}+{K}_{2})}^{2}}{2\pi G}=2.410\pm 0.018\,M_{\odot}\,.
+$$
+
+(4)
+
+
+### 3.5 Effective temperature
+
+The effective temperature of stars can be determined by comparing the ratio of pairs of spectral lines observed in their spectra with those obtained for the same lines in suitable synthetic spectra. The ratio of the selected lines should ideally vary strongly with temperature, but not with other parameters such as stellar luminosity. To avoid problems arising from differences in relative chemical abundances, the lines involved in the ratio should also be of the same element, or better yet of the same species. Additionally, to minimize the effects of light contamination arising from the stars themselves (such as veiling due to chromospheric activity or accretion) or from contamination due to external sources, the pair of lines should be as close as possible to each other in wavelength, but separated enough so as not to be badly blended with each other. Of course, each line in the pair should not be blended with other lines that may significantly alter their ratio. Examples of such pairs of lines that have been used as effective temperature diagnostics can be found in Gray1994 or Catalano2002. These authors deal with stars cooler than about 5000 K which are also slow rotators, so the lines selected by these authors are either too weak or strongly mixed with each other in the spectrum of θ¹ Ori E.
+
+We searched for such pairs of lines in the synthetic spectra described in Section [3.2](https://arxiv.org/html/2511.03067v1#S3.SS2 "3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). For these purposes, the Catalog of Solar Spectral Lines (moore66) and the NIST Atomic Spectra Data Base (NIST2024) were widely used. The lines in each pair, as mentioned before, were selected to be of the same chemical element but arising from (lower) levels with very different excitation energies. In addition, they were required to have moderate or strong intensities in the relevant temperature range and to be separated by more than 1.5 Å  but by less than about 5 Å. Our search was limited to the 5200–5700 Å wavelength interval in order to avoid strong nebular and telluric lines. We found only two such pairs, namely:
+
+- Fe I 5447/Fe I 5445, formed mainly by the Fe I λλ 5446.49, 5446.92 and 5445.04 Å  lines, with lower excitation levels of 4.4, 1.0 and 4.4 eV, respectively; and
+- Fe I 5404/Fe I 5406, consisting of Fe I λλ 5403.82, 5404.15, 5405.35 and 5405.78, whose lower excitation levels are 4.1, 4.4, 4.4 and 1.0 eV, respectively.
+
+In Figure [2](https://arxiv.org/html/2511.03067v1#S3.F2 "Figure 2 ‣ 3.5 Effective temperature ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), we present a graph of the ratio of the depths of these lines versus the effective temperature, as measured in the synthetic spectra, with log g=3.0 (filled dots) and log g=3.5 (open dots). We have used the depth (and not the equivalent width) of the Gaussian fitted to the lines by the IRAF splot task because the results are less noisy, probably as a consequence of blending with weaker lines that alter the depth of the lines less than their equivalent width. In doing so, we used the deblend option of splot.
+In the figure, the ratio Fe I 5447/Fe I 5445 is represented in green, and that of Fe I 5404/Fe I 5406 in red.
+The same ratios were also measured in the spectra of θ¹ Ori E near conjunction, listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), except for the first and last ones because the line ratios obtained from them are often very different from the rest, probably due to the relatively higher light contamination in those two spectra. The average of these ratios are, respectively, 2.305± 0.144 (green) and 0.893± 0.094 (red), the errors being the standard deviation from the mean. Interpolating for the value of log g=3.3, we estimate the respective temperatures 5300± 220 K (green) and 5020± 300 K (red), represented in the graph as colored squares with vertical and horizontal error bars. Their average, 5160± 260 K, is in excellent agreement with the estimate of herfin06, T∼ 5100 K, from the spectral type of this star.
+
+The ratios of lines arising from the same element, but at different ionization stages, may also be used to estimate stellar temperatures, although they are usually also very sensitive to the surface gravity of the stars. Furthermore, due to chromospheric activity (known to be present in both components of θ¹ Ori E, inferred from the Ca II K emission in their spectra), the Fe II lines may be partially filled in and their ratio with the Fe, I lines may produce lower temperatures than those derived from the line ratios of neutral species of the same element.
+One such pair of hybrid ionization state spectral lines is Fe II 5317/Fe I 5324, integrated mainly by Fe II λλ 5316.62 and 5316.78, and Fe I λ 5324.19, and is also shown in Figure [2](https://arxiv.org/html/2511.03067v1#S3.F2 "Figure 2 ‣ 3.5 Effective temperature ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") in blue. Its strong dependence on log g, mainly at lower temperatures, is evident. An additional caveat is the somewhat large separation in wavelength between the line pair.
+Not used to compute the temperature of the binary, we found that their average ratio in spectra near conjunction, 0.894± 0.059, yields a temperature of 5000± 200 K, consistent with that derived above.
+
+We hereafter adopt Tₑff=5150± 200 K for the average temperature of both nearly identical components of the binary.
+
+![Figure 2](assets/99_2511.03067/x2.png)
+
+
+Figure 2: Temperature versus ratio of spectral depths. In green FeI 5447/FeI 5445, in red FeI 5404/FeI 5406, in blue FeII 5317/FeI 5324. Filled dots are for log g=3.0 and open dots are for log g=3.5 in the synthetic spectra. The average value for each ratio as measured in the composite spectra of θ¹ Ori E near conjunction (Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") is plotted as a square with horizontal and vertical error bars at an interpolated log g=3.3, and at estimated Temperature values of 5300 K (green), 5020 K (red) and 5000 K (blue), respectively. From this analysis, we adopt Tₑff=5150± 200 K for the average temperature of both nearly identical components of the binary.
+
+### 3.6 Rotational velocity
+
+We have measured the projected rotational velocities of the components of θ¹ Ori E by comparing a fixed width near quadrature with broadened versions of the standard stars β Vir (F8 IV) and ξ Boo A (G8 V) –both very slow rotators– following the procedure described in detail by eal2008. In this way, we find v sini=32± 3 km s-1, similar to the value estimated by herfin06 of 35± 5km s-1.
+
+The latter authors consider this value to be consistent with the binary components being in rotational synchronization. Indeed, using the orbital period obtained here and the mor12 results for this eclipsing binary (namely R₁+R₂=12.5 ± 0.6 R_⊙, for the sum of the radii of the two stars, and $i=\,73.7\,\pm\,0.9^{\circ}$ for the projected orbital inclination), we obtain v sini=30.7 ± 2.1 km s⁻¹ if the rotational period and the orbital one are equal. This value is in excellent agreement with the one determined here. In the above calculation, we have assumed that the radii of the two stars are equal and that, as justified in Section [3.7](https://arxiv.org/html/2511.03067v1#S3.SS7 "3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), their orbit and equatorial planes are co-planar.
+
+We hence conclude that the binary components are in rotational synchronization.
+
+### 3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity
+
+The spectra listed in Table [2](https://arxiv.org/html/2511.03067v1#S3.T2 "Table 2 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") were obtained in order to possibly detect the RM effect (Rossiter1924; McLaughlin1924) in θ¹ Ori E, produced during an as yet undetected mutual eclipse in what had then been found to be a rather close spectroscopic binary with giant stellar components. Through the work by mor12, we now know that the effect cannot be revealed by our observations, as shown in what follows.
+
+Using the eclipsing binary (EB) code phoebe (Prsa2005), we modeled the RM effect to assess the magnitude of the deviation of the radial velocity from the pure Keplerian orbit during the primary eclipse. Because the orbit is circular and the timescale for circularization of the orbit is longer than both the timescale for alignment and the timescale for rotational synchronization (GomezMaqueoChew2012, and references therein), we assume that both stellar components are aligned and rotating synchronously with the orbital period (also see Section [3.6](https://arxiv.org/html/2511.03067v1#S3.SS6 "3.6 Rotational velocity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")), the latter being robustly measured from the well-sampled radial velocity curves. We adopted the best values for the inclination and sum of the radii derived from the Spitzer light curves in mor12 for our RM model (see Table [4](https://arxiv.org/html/2511.03067v1#S4.T4 "Table 4 ‣ 4.1 Updating light curve dependent properties ‣ 4 Discussion ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")), and assume, given their almost identical masses, that the radii are equal (R1 ≈ R2). Given these constraints from the Spitzer light curves, the modeled RM effect has a peak-to-peak amplitude of 1.6 km s-1. It must be noted (as shown in Figure 9 of mor12) that the sum of the radii and the inclination are highly degenerate, given the relatively low sampling and the high dispersion of the eclipse light curves. Thus, we also considered an inclination of 90∘ (and R1+R2= 8 R⊙) in order to preserve the observed eclipse duration) to set an upper limit for the amplitude of the RM effect, which is modeled to have a peak-to-peak amplitude of 28.5km s⁻¹. The anomaly of the RV curve due to the RM effect is shown in Fig. [3](https://arxiv.org/html/2511.03067v1#S3.F3 "Figure 3 ‣ 3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") for both the best fit model of mor12 (solid line) and the upper limit case of ${}90^{\circ}$ (dotted line).
+
+As a check on whether the circular orbit assumption is correct, we fitted the light curves and radial velocities with Phoebe and let the eccentricity, angle of periastron (ω) and the phase shift be free parameters. We derive an eccentricity of 0.0033 ± 0.0029, which has a probability of ∼ 52% of being spurious, as defined by Lucy1971. The most likely scenario given the available data is that the orbit is circular.
+
+![Figure 3](assets/99_2511.03067/x3.png)
+
+
+Figure 3: Predicted amplitude of the Rossiter-McLaughlin effect during the primary eclipse of θ¹ Ori E. We show the predicted deviation of the radial velocity curve from the Keplerian orbit during the primary transit with the best-fit radii and inclination from mor12 (solid line) and the upper limit of the deviation (i= 90∘; dotted line). The radial velocities presented in this paper at conjunction are not sufficiently precise to measure the RM effect.
+
+## 4 Discussion
+
+The main purpose of this paper has been to obtain precise radial velocity curves of the components of θ¹ Ori E and, hence, the orbital and physical parameters of the binary. The results are addressed in Section [3](https://arxiv.org/html/2511.03067v1#S3 "3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). The more than fifteen years that our observation span and the applied nebular zero-point corrections allowed us to improve the orbital period and obtain accurate values of the velocity curve semi-amplitudes, the systemic velocity, and the physical scale of the orbit. These basic results are shown in Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), where we also show, for comparison, the results of herfin06 and cos08. The improvement in these orbital parameters, in turn, enables us to make a more precise determination of the physical parameters of the system, derived from the previously published light curve (mor12) and, together with PMS evolutionary models, to estimate the age of this binary star. In addition, the more precise derivation of the systemic velocity and the existence of modern, very precise values of stellar proper motions compel us to reconsider the alleged ejection of θ¹ Ori E from the Orion Trapezium, which would set this binary beyond the reach of the gravitational well of the stellar group. All this is explained in what follows.
+
+### 4.1 Updating light curve dependent properties
+
+Following the analysis presented in §[3.7](https://arxiv.org/html/2511.03067v1#S3.SS7 "3.7 Search for the (small) Rossiter-McLaughlin (RM) Effect and the orbital eccentricity ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E") with Phoebe, we use the eclipsing binary model to update the light-curve-dependent properties and better characterize their uncertainties given the refined orbital parameters measured from the well-populated radial velocity curves presented in this paper. We present the derived physical properties resulting from this analysis in the bottom part of Table [4](https://arxiv.org/html/2511.03067v1#S4.T4 "Table 4 ‣ 4.1 Updating light curve dependent properties ‣ 4 Discussion ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E").
+
+
+Table 4: Physical properties of the θ¹ Ori E eclipsing stars
+
+| Parameter | Parameter | Value | Units |
+| --- | --- | --- | --- |
+| Derived from line ratios (Section [3.5](https://arxiv.org/html/2511.03067v1#S3.SS5)) |  |  |  |
+| Effective temperature | T_[eff,1] or T_[eff,2] | 5150 ± 200 | K |
+| Adopted from mor12 |  |  |  |
+| Inclination | i (fixed) | 73.7 ± 0.9 | ∘ |
+| Sum of the radii | R_1+ R_2 (fixed) | 12.5 ± 0.6 | R⊙ |
+| Updated light-curve dependent properties (Section[4](https://arxiv.org/html/2511.03067v1#S4)) |  |  |  |
+| Semimajor axis | a | 34.22 ± 0.18 | R⊙ |
+|  | a | 0.1589 ± 0.0008 | au |
+| Primary mass | M_1 | 2.755 ± 0.043 | M*⊙* |
+| Secondary mass | M_2 | 2.720 ± 0.043 | M*⊙* |
+| Primary radius | R_1 | 6.26 ± 0.31 | R⊙ |
+| Secondary radius | R_2 | 6.25 ± 0.30 | R⊙ |
+| Primary surface gravity | log g₁ | 3.29 ± 0.04 | dex (cgs) |
+| Secondary surface gravity | log g₂ | 3.28 ± 0.04 | dex (cgs) |
+| Temperature ratio | T_[eff,2]/T_[eff,1] | 1.000 ± 0.040 |  |
+| Primary luminosity | L_1 | 24.8 ± 4.6 | L*⊙* |
+| Secondary luminosity | L_2 | 24.7 ± 4.5 | L*⊙* |
+
+
+![Figure 4](assets/99_2511.03067/x4.png)
+
+
+Figure 4: Pre-main sequence evolutionary models from Palla1999: We have adapted their Fig. 1 by placing a solid dot at our measurement of θ¹ Ori E (L=24.8± 4.6 L_⊙ and Tₑff=5150 ± 200 K). The uncertainty in the luminosity is roughly the size of the point, while the uncertainty in the temperature is much smaller than the symbol. The dotted lines are isochrones that span from 0.5 to 100 Myr. The solid black lines describe the evolution of stars of different masses, where the mass (in M⊙) is given where the PMS evolutionary track reaches the Zero-Age Main Sequence. Importantly, the evolutionary tracks start at the ‘birth-line’, that was empirically defined for the Orion Nebula Cluster in Palla1999, and that describes the moment in the star’s PMS stage at which the envelope becomes transparent and thus the star emerges from the molecular cloud.
+
+### 4.2 The age of θ¹ Ori E and the Orion Trapezium
+
+Our determinations of log Tₑff and log L/L_⊙ of the nearly identical components of θ¹ Ori E allow us to precisely locate the star in the HR diagram, as shown in Fig. [4](https://arxiv.org/html/2511.03067v1#S4.F4 "Figure 4 ‣ 4.1 Updating light curve dependent properties ‣ 4 Discussion ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"). There, the evolutionary tracks of the PMS stars, calculated by Palla1999, are included. We have used these evolution models because the birth-line adopted by these authors (when the stars emerge from the molecular cloud in which they form) has been empirically calibrated for the Orion Nebula Cluster.
+In the HR diagram, the θ¹ Ori E measurement is slightly above both the 10⁵ year isochrone and the birth-line. This implies that the object is somewhat younger than 10⁵ yr and that its envelope was prematurely dissipated. We speculate that such a seemingly ‘premature’ appearance might have been caused by the strong radiation of the nearby, much brighter and hotter components of the Orion Trapezium, which would evolve faster and cause the early loss of the envelope around the lower-mass close neighbors, and hence their consequent precocious emergence from the molecular cloud.
+
+As for the age of θ¹ Ori E, while undoubtedly very young, a careful analysis of the influence that certain parameters may have on the age determination of such very young stars –like the stellar rotation and the chemical composition– must be done and is beyond the scope of this paper. However, there are several other clues to the extreme youth of the Orion Nebula and Trapezium. Examples of this are:
+
+1. PflammKroupa2006 concluded that the Orion trapezium should have dissipated by now;
+2. O'Delletal2009 estimate the age of the ‘Huygens region’ of the Orion Nebula to be 15 000 yr;
+3. the dynamical age for Component B of the Trapezium – a mini-cluster now known to consist of at least 6 stellar components – was found to be about 30 000 yr by Allenetal2015;
+4. Allenetal2017 found that the dynamical lifetime of the Trapezium as a whole is between 10 000 and 30 000 yr,
+5. the Trapezium Component A (V1016 Ori), an eclipsing and spectroscopic binary, has been found by Valle2011 and Costero2019 to have a highly inclined orbit (obliquity with respect to the equatorial plane of the primary star), indicative of primordial misalignment (that shortly disappears) or a very recent dynamical interaction.
+
+In conclusion, the extreme youth of θ¹ Ori E –implied by its position in the HR diagram and compared to the evolutionary tracks of the PMS – is probably real and worth a more careful and specialized analysis.
+
+### 4.3 Separation from Component A
+
+As already mentioned in Section [1](https://arxiv.org/html/2511.03067v1#S1 "1 Introduction and previous information ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E"), apw74 and oli13 concluded that the Orion Trapezium components E and A are separating from each other at a rate slightly larger than the escape velocity of the Orion Trapezium. They based this conclusion mainly on historical measurements of the relative position of the two stars and, in the case of the latter authors, diffracto-astrometric measurements of the Trapezium stars obtained from WFP-C2 HST archival images. This conclusion was supported by the systemic radial velocity obtained by cos08 for θ¹ Ori E (see Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")), which is approximately 6 km s-1 higher than that of Component A, which according to Vitrichenkoetal1998 and SticklandLloyd2000 is 28± 1 km s-1. However, the systemic velocity of Component E obtained by us in this work and the one published by herfin06 (see Table [3](https://arxiv.org/html/2511.03067v1#S3.T3 "Table 3 ‣ 3.2 Radial velocities ‣ 3 Results ‣ Medium-resolution spectroscopic study of the intermediate-mass pre-main sequence binary 𝜃¹ Ori E")), are only about 2 km s-1 larger than that of Component A, also an eclipsing binary, putting into doubt the escape of E from the Trapezium.
+
+It is therefore appropriate to consider the separation rate of Component E from Component A in light of modern astrometric results, from which proper stellar motions can be obtained with a precision better than one mas/yr. We refer to the third Gaia data release
+(DR3; Gaia2016; GaiaDR32023)
+and the Very Large Base Array (VLBA) series of observations published by Dzibetal2021.
+
+The proper motions of Component E derived from DR3 are μ_α*(E)=1.345± 0.022 mas/yr and μ_δ(E)=1.186± 0.021 mas/yr, while those of Component A are μ_α*(A)=1.355± 0.058 mas/yr and μ_δ(A)=0.250± 0.048 mas/yr, in right ascension and declination, respectively. Their respective differences are the components of transverse separation of E relative to A: Δμ_α*(E-A)=-0.010± 0.062 mas/yr and Δμ_δ(E-A)=0.936± 0.052 mas/yr, or a total transverse angular separation rate of 0.936± 0.081 mas/yr. Adopting the distance to the ONC derived from Maizetal2022 from Early DR3 data, 390± 2pc (essentially equal to that determined by Kounkeletal2017, 388± 5 pc, based on VLBA observations), a transverse velocity of 1.74± 0.15 km s⁻¹ is obtained.
+
+This result, derived from the data obtained by Gaia in a crowded and bright nebular region, may be affected by systematic errors (e.g., Weietal2024). Hence, it is appropriate to compare them with those obtained from the proper motions derived from a completely independent source, with comparable precision. This is the case of those given by Dzibetal2021, derived from VLBI astrometry.
+Both θ¹ Ori E and θ¹ Ori A are radio sources. The radio source of Component A, labeled A₂ in Dzibetal2021, is a weak tertiary component discovered by Petretal1998, located 0.2 arcsec north of the bright eclipsing and spectroscopic binary (V1016 Ori; frequently labeled A₁,₃).
+The relative position of this tertiary star (generally labeled A₂) with respect to the primary component has been measured over a time span of about 20 years using various interferometric methods; the results were compiled by Karletal2018 and plotted in their Figure 2 as a short segment of its hypothetical orbit around A₁,₃. A simple linear fit to these data points yields an average relative motion rate of A₂ with respect to A₁,₃, which we estimate to be Δα_∗(A₂)=3.8± 0.1 mas/yr and Δδ(A₂)=-2.5± 0.1 mas/yr.
+The proper motion of A₂ given by Dzibetal2021, μ_α*(A₂)=4.87± 0.07 mas/yr and μ_δ(A₂)=-2.56± 0.12 mas/yr, must be corrected for this orbital yearly movement of the tertiary (the radio source) to derive the proper motion of the primary A₁,₃: μ_α*(A)=1.07± 0.12 mas/yr and μ_δ(A)=-0.06± 0.16 mas/yr.
+This proper motion can now be appropriately compared with that given for Component E by Dzibetal2021, μ_α*(E)=1.31± 0.05 mas/yr and μ_δ(E)=1.11± 0.14 mas/yr, to obtain the separation rate of E with respect to A: Δμ_α*(E-A)=0.24± 0.13 mas/yr and Δμ_δ(E-A)=1.17± 0.21 mas/yr, and a total transverse separation rate of 1.19± 0.25 mas/yr=2.2± 0.5 km s⁻¹ at 390 pc, in good agreement with the results derived above from Gaia DR3 data.
+
+The separation rates derived here –the one obtained from Gaia DR3 (1.74± 0.15 km s⁻¹) and that from VLBI data (2.2± 0.5 km s⁻¹) – are smaller than the dispersion of the transverse velocity measured in ONC radio sources by Dzibetal2021 (2.87± 0.24 km s⁻¹), and less than that obtained from optical and infrared observations of many ONC members by Theisenetal2022 (2.61± 0.18 km s⁻¹) or by Weietal2024 (2.67± 0.14 km s⁻¹). The space velocity of θ¹ Ori E with respect to θ¹ Ori A — as derived from the proper motions given in Gaia DR3 and from the relative systemic velocity of both binaries (1.7± 1.1 km s⁻¹) — is certainly less than the escape velocity of Component E from the Orion Trapezium, estimated to be approximately 6 km s⁻¹ (apw74; maiz21).
+We conclude that Component E probably is not escaping from the Orion Trapezium, in agreement with maiz21 who, using Early DR3 observations, find that Component F is moving away from Component C somewhat faster than the escape velocity, whereas this behavior is not observed in any of the other members of the Orion Trapezium.
+
+## 5 Summary
+
+We confirm that θ¹ Ori E is a PMS, double-lined spectroscopic and eclipsing binary, with almost identical stellar components in synchronous rotation with its orbital period. We find that their masses are significantly different from each other (q = 0.9856 pm0.0047). The binary components are probably the most massive stars known with masses determined with precision better than 2 percent both being PMS stars.
+
+Using the previously published light curve and orbital inclination, together with our results from the velocity curves and the estimate of effective temperature, we have placed the star in the H-R diagram together with theoretical PMS evolutionary models; a very young age, probably younger than 10⁵ yr, is found for the binary, in agreement with additional indicators of the extreme youth of the Orion Trapezium.
+
+A better determination of the effective temperature of the components and a more precise and better sampled light curve are needed to further test evolutionary models of intermediate-mass PMS stars.
+
+## Acknowledgments
+
+The authors thank the anonymous referee for the careful review and kind comments.
+Based on observations obtained at the Observatorio Astronómico Nacional at San Pedro Mártir, Baja California, México, operated by the Instituto de Astronomía, Universidad Nacional Autónoma de México.
+We thank Julio Clemente and Ivan Mora Zamora for their help.
+YGMC has been partially supported by UNAM-PAPIIT-IG101224. JE is indebted for the support of DGAPA-UNAM through project PAPIIT IN113723. ARM also thanks DGAPA at UNAM for financial support under projects PAPIIT IN103813, IN102517 and IN102617.
+
+## Data availability
+
+The data underlying this article can be shared on request with the corresponding author.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

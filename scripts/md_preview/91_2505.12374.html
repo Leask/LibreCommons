@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>91_2505.12374</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Lévy’s second arcsine law via the ballot theorem
+
+Helmut H. Pitters
+Mathematics Institute, University of Mannheim, Germany. E-mail: helmut[dot]pitters[at]gmail[dot]com
+
+###### Abstract
+
+We provide a new and elementary proof of Lévy’s second arcsine law for Brownian motion. The only tools required are basic properties of Brownian motion and Poisson processes, and the ballot theorem. Our proof is readily extended to Brownian motion with drift.
+
+## Introduction.
+
+Let (Bₜ)ₜ≥0 denote standard linear Brownian motion started in B₀=0 almost surely, and for fixed t&gt;0 consider the proportion of time
+
+
+$$
+t^{-1}\int_{0}^{t}\mathbf{1}_{(0,\infty)}(B_{t})dt,
+$$
+
+(1)
+
+
+that Brownian motion spends above zero during [0,t]. Here 1_A(x) is the indicator of some set A that equals one if x∈ A and zero otherwise. In his celebrated result from 1939, Paul Lévy [[1](https://arxiv.org/html/2505.12374v1#bib.bib1)] characterised the distribution of ([1](https://arxiv.org/html/2505.12374v1#Sx1.E1 "In Introduction. ‣ Lévy’s second arcsine law via the ballot theorem")). This result is sometimes referred to as the (Lévy’s) second arcsine law for Brownian motion, cf. [[2](https://arxiv.org/html/2505.12374v1#bib.bib2), Theorem 5.28], and reads as follows.
+
+###### Theorem 1 (Lévy’s second arcsine law for Brownian motion).
+
+For any fixed t&gt;0 the occupation time ([1](https://arxiv.org/html/2505.12374v1#Sx1.E1 "In Introduction. ‣ Lévy’s second arcsine law via the ballot theorem")) of Brownian motion has an arcsine distribution with support (0,1) and density
+
+
+$$
+x\mapsto\frac{1}{\pi\sqrt{x(1-x)}}\mathbf{1}_{(0,1)}(x).
+$$
+
+(2)
+
+
+In his proof Lévy employed the inverse of the continuous local time process of Brownian motion and argued with the fact that this process is a stable subordinator with index 1/2, cf. [[3](https://arxiv.org/html/2505.12374v1#bib.bib3)]. Since then various proofs of Theorem [1](https://arxiv.org/html/2505.12374v1#Thmtheorem1 "Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem") have been offered. Another proof may be obtained by viewing Brownian motion as the diffusion limit of suitably chosen random walks as justified by Monroe Donsker’s invariance principle, cf. [[2](https://arxiv.org/html/2505.12374v1#bib.bib2), Proof of Theorem 5.28, p. 139]. A more direct derivation is obtained from the Feynman-Kac formula, cf. [[2](https://arxiv.org/html/2505.12374v1#bib.bib2), first application of Theorem 7.43]. For proofs of Theorem [1](https://arxiv.org/html/2505.12374v1#Thmtheorem1 "Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem") mainly using tools from excursion theory, see e.g., [[4](https://arxiv.org/html/2505.12374v1#bib.bib4), Chapter 4].
+
+In this note we offer a new and elementary proof of Theorem [1](https://arxiv.org/html/2505.12374v1#Thmtheorem1 "Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem") that features, somewhat surprisingly, the (first) ballot theorem, sometimes referred to as Joseph Bertrand’s ballot theorem. The proof only requires familiarity with basic properties of Brownian motion (cf. [[2](https://arxiv.org/html/2505.12374v1#bib.bib2)]), the Poisson process (cf. [[5](https://arxiv.org/html/2505.12374v1#bib.bib5)]), and uniform order statistics (cf. [[6](https://arxiv.org/html/2505.12374v1#bib.bib6), Section 4.1]).
+
+Let us recall the ballot theorem, more specifically, the so-called first ballot theorem due to Betrand, cf. [[7](https://arxiv.org/html/2505.12374v1#bib.bib7)].
+
+###### Theorem 2 (Bertrand [[8](https://arxiv.org/html/2505.12374v1#bib.bib8)]).
+
+Suppose that two candidates have been submitted to a vote. Candidate A obtains a votes; candidate B obtains b votes. Candidate A is elected, i.e. a&gt;b. Then the probability that during the counting of the votes, the number of votes for A is at all times greater than the number of votes for B is (a-b)/(a+b).
+
+Moreover, in the weak version of the ballot theorem ties are allowed, i.e., one only asks that during the counting of the votes the number of votes for A is at all times at least the number of votes for B. This probability is (a+1-b)/(a+1), cf. [[9](https://arxiv.org/html/2505.12374v1#bib.bib9)]. For more information on the background of the ballot theorem and its various proofs the reader is referred to [[9](https://arxiv.org/html/2505.12374v1#bib.bib9)], and to [[7](https://arxiv.org/html/2505.12374v1#bib.bib7)] for a probabilistic perspective. In our following proof of Theorem [1](https://arxiv.org/html/2505.12374v1#Thmtheorem1 "Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem") we will in fact employ the weak version of the ballot theorem.
+
+## New proof of Lévy’s second arcsine law for Brownian motion.
+
+In order to prove the second arcsine law for Brownian motion we may assume t=1 without loss of generality due to the scaling property of (Bₜ). Suppose that we were to ‘guess’ the amount of time that (Bₜ) spends above zero during [0,1], and to this end we were allowed to sample (Bₜ) at m instances chosen according to our liking. It seems natural to choose the times U₁,…,Uₘ independently (and independently of (Bₜ)) and uniformly distributed in (0,1), and to estimate said proportion by #{1≤k≤m: B_Uₖ&gt;0} /m. In fact, it turns out that the probability of {B_U₁&gt;0,…,B_Uₘ&gt;0} agrees with the mth moment of the occupation time in ([1](https://arxiv.org/html/2505.12374v1#Sx1.E1 "In Introduction. ‣ Lévy’s second arcsine law via the ballot theorem")), which is uniquely determined by its moments.
+
+###### Proposition 3 (Sampling the occupation time).
+
+Let (Uₖ)ₖ≥1 denote an i.i.d. sequence of uniform (0,1) r.v.s that is independent of the Brownian motion (Bₜ). Then, for any natural number m,
+
+
+$$
+\mathbb{E}\left[\left(\int_{0}^{1}\mathbf{1}_{(0,\infty)}(B_{t})dt\right)^{m}\right]=\mathbb{P}\left\lbrace B_{U_{1}}\gt 0,\ldots,B_{U_{m}}\gt 0\right\rbrace .
+$$
+
+(3)
+
+
+###### Proof.
+
+Let f denote some real-valued measurable function. Then
+
+
+$$
+\mathbb{E}\big[ f(B_{U_{1}})\cdots f(B_{U_{m}})\big] =\mathbb{E}\left[\int_{0}^{1}\cdots\int_{0}^{1}f(B_{u_{1}})\cdots f(B_{u_{m}})du_{1}\cdots du_{m}\right].
+$$
+
+
+Notice that the integrals on the right hand side are identical. Setting f(x):=1_[(0,∞)](x) shows the claim.
+∎
+
+Proposition [3](https://arxiv.org/html/2505.12374v1#Thmtheorem3 "Proposition 3 (Sampling the occupation time). ‣ New proof of Lévy’s second arcsine law for Brownian motion. ‣ Lévy’s second arcsine law via the ballot theorem") is a special case of a more general result on the occupation time of some stochastic process that was given in [[10](https://arxiv.org/html/2505.12374v1#bib.bib10), Proposition 1]. Since ∫₀¹ 1_{Bₜ&gt;0} dt is bounded, its distribution is uniquely determined by its moment sequence. Thus we are left to compute the persistence probability
+
+
+$$
+\mathbb{P}\left\lbrace B_{U_{1}}\gt 0,...,B_{U_{m}}\gt 0\right\rbrace .
+$$
+
+(4)
+
+
+We now work out ([4](https://arxiv.org/html/2505.12374v1#Sx2.E4 "In New proof of Lévy’s second arcsine law for Brownian motion. ‣ Lévy’s second arcsine law via the ballot theorem")) by revealing a deeper connection between (B_Uₖ)ₖ₌₁ᵐ and two Poisson processes in two steps.
+
+First step. In this first step, we replace the (Uₖ) in ([4](https://arxiv.org/html/2505.12374v1#Sx2.E4 "In New proof of Lévy’s second arcsine law for Brownian motion. ‣ Lévy’s second arcsine law via the ballot theorem")) by the arrival times 0=T′₀&lt;T′₁&lt;⋯ in a Poisson process Π′ of unit intensity on the positive half-line independent of (Bₜ). To this end, we first need to recall the notion of order statistics together with a basic property of uniform order statistics. Let x₍₁₎,…,x₍ₘ₎ denote the values in increasing order of some fixed but arbitrary real numbers x₁,…,xₘ. More precisely, we require that {x₍ₖ₎ : 1≤k≤m}={xₖ : 1≤k≤m} , and that x₍₁₎≤⋯≤x₍ₘ₎. We call the x₍₁₎,…,x₍ₘ₎ the order statistics of x₁,…,xₘ. By a standard result on order statistics (and their spacings), the order statistics (U₍₁₎,…,U₍ₘ₎) of i.i.d. uniform (0,1) r.v.s may also be represented (in distribution) as (T′₁,…,T′ₘ)/T′ₘ₊₁, and the latter random vector is independent of T′ₘ₊₁, cf. [[6](https://arxiv.org/html/2505.12374v1#bib.bib6), Sections 4.1–4.3]. Moreover, by the scaling property of Brownian motion the processes (B (Tt)/√(T))ₜ≥0 and (Bₜ)ₜ≥0 are equal in distribution for any fixed T&gt;0. Consequently, this identity in law still holds if T is a positive r.v. almost surely, and independent of (Bₜ). In particular, replacing T by Tₘ₊₁, and sampling at times U₍₁₎,…,U₍ₘ₎, we obtain
+
+$$
+(B_{U_{(k)}})_{k=1}^{m}=_{d}(T^{\prime}_{m+1})^{-\frac{1}{2}}(B_{U_{(k)}T^{\prime}_{m+1}})_{k=1}^{m}=_{d}(T^{\prime}_{m+1})^{-\frac{1}{2}}(B_{T^{\prime}_{k}})_{k=1}^{m},
+$$
+
+
+and therefore ℙ{B_U₁&gt;0,...,B_Uₘ&gt;0}=ℙ{B_T′₁&gt;0,...,B_T′ₘ&gt;0} .
+
+Second step. In the second and final step we show how (B_Tₖ)ₖ₌₁ᵐ may be expressed purely in terms of Poisson processes. As announced earlier, we now bring into play two more Poisson processes Π,Π^′′, and we’ll redefine Π′ in terms of Π though this does not affect the distribution of Π′. Let Π={(Tₖ,Yₖ): k≥1} denote a marked Poisson process on [0,∞)×{0,1} independent of (Bₜ). We determine the distribution of Π by requiring that its restriction {Tₖ : k≥1} to the line is a Poisson process of intensity two independent of the i.i.d. sequence of marks (Yₖ)ₖ≥1, where Y₁ is Rademacher distributed. By the Marking Theorem for Poisson processes, cf. [[5](https://arxiv.org/html/2505.12374v1#bib.bib5)],
+
+
+$$
+\Pi^{\prime}\coloneqq\lbrace T_{k}\colon Y_{k}=1\rbrace ,\qquad\Pi^{\prime\prime}\coloneqq\lbrace T_{k}\colon Y_{k}=-1\rbrace
+$$
+
+(5)
+
+
+are two independent standard Poisson processes on the line whose points we denote by (T′ₖ) and (T^′′ₖ), respectively.
+
+The process (Rₖ)ₖ≥1 defined by Rₖ :=B_T′ₖ is a (continuous-space) random walk with i.i.d. increments (as a short calculation with the joint characteristic function or, alternatively, Bochner’s subordination theorem reveals). Each of the increments (Rₖ-Rₖ₋₁)ₖ≥1=(B_T′ₖ-B_T′ₖ₋₁)ₖ≥1 (where R₀ :=T′₀ :=0) is distributed as
+
+
+$$
+B_{T^{\prime}_{1}}=_{d}\sqrt{T^{\prime}_{1}}B_{1}=_{d}\frac{1}{\sqrt{2}}(T^{\prime}_{1}-T^{\prime\prime}_{1}),
+$$
+
+(6)
+
+
+where the first identity in distribution follows from the scaling property of Brownian motion, the second identity in distribution may easily be seen by computing the characteristic functions of both sides (cf. [[11](https://arxiv.org/html/2505.12374v1#bib.bib11), equations (2.2.3) and (2.2.8)]). The law of √(2)B_T′₁ is also known as the standard Laplace distribution, cf. [[11](https://arxiv.org/html/2505.12374v1#bib.bib11), Proposition 2.2.1]. In summary, we have shown that
+
+
+$$
+\mathbb{P}\left\lbrace B_{U_{1}}\gt 0,\ldots,B_{U_{m}}\gt 0\right\rbrace =\mathbb{P}\left\lbrace T^{\prime}_{1}\gt T^{\prime\prime}_{1},\ldots,T^{\prime}_{m}\gt T^{\prime\prime}_{m}\right\rbrace .
+$$
+
+
+###### Remark 4.
+
+The event {T′₁&gt;T^′′₁,…,T′ₘ&gt;T^′′ₘ}={R₁&gt;0,…,Rₘ&gt;0} is nothing but the random walk (Rₖ) surviving during its first m steps. Since (Rₖ) has i.i.d. increments which are continuous and symmetric, this survival probability is given by ${}2^{-2m}\binom{2m}{m}$ according to Sparre Andersen’s theorem on the fluctuations of random walks. However, we do not draw on this deep result of Andersen’s, but instead continue with our elementary proof.
+
+Picture now the points in Π as colored balls discovered in their order of appearance, with the kth ball black if Yₖ=1 and white if Yₖ=-1. Set Sₖ :=Y₁+⋯+Yₖ, and let
+
+
+$$
+\tau_{m}\coloneqq\inf\left\lbrace k\geq m\colon\sum_{j=1}^{k}\mathbf{1}_{\lbrace Y_{j}=1\rbrace }=m\right\rbrace
+$$
+
+
+denote the first time when there are m black balls drawn. Fix w≥0. If τₘ=m+w then there are w white and m black balls among the first m+w balls drawn with the last ball drawn black. Consequently,
+
+
+$$
+\mathbb{P}\left\lbrace \tau_{m}=m+w\right\rbrace =\left(\frac{1}{2}\right)^{m+w}\binom{m+w-1}{m-1},\qquad w\geq 0,
+$$
+
+(7)
+
+
+and the distribution of τₘ-m is sometimes referred to as a negative binomial distribution. Given that τₘ=m+w the probability of S₁≥0,...,S_τₘ-1≥0 is given by the ballot theorem with ties as (m-w)/m, as expounded in Theorem [2](https://arxiv.org/html/2505.12374v1#Thmtheorem2 "Theorem 2 (Bertrand [8]). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem") and the subsequent comment. Thus
+
+
+$$
+\begin{aligned}
+\mathbb{P}\left\lbrace T^{\prime}_{1}\gt T^{\prime\prime}_{1},\ldots,T^{\prime}_{m}\gt T^{\prime\prime}_{m}\right\rbrace\\
+=\mathbb{P}\left\lbrace S_{1}\geq 0,...,S_{\tau_{m}}\geq 0\right\rbrace\\
+=\sum_{w=0}^{m-1}\mathbb{P}\left\lbrace S_{1}\geq 0,...,S_{m-1+w}\geq 0\mid\tau_{m}=m+w\right\rbrace \mathbb{P}\left\lbrace \tau_{m}=m+w\right\rbrace\\
+=2^{-m}\sum_{w=0}^{m-1}\frac{m-w}{m}2^{-w}\binom{m-1+w}{m-1},\\
+w\geq 1\quad \frac{m-w}{m}\binom{m+w-1}{m-1}=\frac{m+w-2w}{m}\frac{(m+w-1)!}{(m-1)!w!}=\binom{m+w}{m}-2\binom{m+w-1}{m},\\
+=2^{-m}\left(1+\sum_{w=1}^{m-1}\left[2^{-w}\binom{m+w}{m}-2^{-w+1}\binom{m+w-1}{m}\right]\right)\\
+=2^{-m}\left(1+\sum_{w=1}^{m-1}2^{-w}\binom{m+w}{m}-\sum_{w=0}^{m-2}2^{-w}\binom{m+w}{m}\right)\\
+=2^{-2m+1}\binom{2m-1}{m-1}=2^{-2m}\binom{2m}{m}.
+\end{aligned}
+$$
+
+
+We have just shown that the occupation time defined in ([1](https://arxiv.org/html/2505.12374v1#Sx1.E1 "In Introduction. ‣ Lévy’s second arcsine law via the ballot theorem")) has moment sequence $(2^{-2m}\binom{2m}{m})_{m\geq 1}.$ On the other hand, recall the beta integral ∫₀¹ xᵃ⁻¹(1-x)ᵇ⁻¹ dx=Γ(a)Γ(b)/Γ(a+b) for any a,b&gt;0, with the Gamma function defined by Γ(x):=∫₀^∞ e⁻ᵗ tˣ⁻¹ dt for x&gt;0, so the mth moment of the arcsine distribution with density ([2](https://arxiv.org/html/2505.12374v1#Sx1.E2 "In Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem")) is given by
+
+
+$$
+\pi^{-1}\int_{0}^{1}x^{m-\frac{1}{2}}(1-x)^{-\frac{1}{2}}dx=\frac{\Gamma(m+\frac{1}{2})\Gamma(\frac{1}{2})}{\pi\Gamma(m+1)}=2^{-2m}\binom{2m}{m},
+$$
+
+
+where in the second equality we used Γ(m+1/2)=√(π)(2m-1)!!/2ᵐ, m∈ℕ, cf. [[12](https://arxiv.org/html/2505.12374v1#bib.bib12), 2. in 8.339], and (2m-1)!!=1· 3⋯(2m-1)=(2m-1)!/(2· 4⋯(2m-2))=(2m-1)!/(2ᵐ⁻¹(m-1)!).
+Since the distribution of a bounded real random variable is uniquely determined by its moment sequence, we conclude the proof.
+
+###### Remark 5.
+
+We have seen that the sampling method provides an elegant proof of the arcsine law. The sampling method is also flexible in that it works just as well in higher dimensions, and there leads to computations involving coupled Poisson processes. We believe that this approach may also be useful to study occupation times of Brownian motion in ℝᵈ, d&gt;1, a topic with mostly open questions.
+
+###### Remark 6.
+
+Fix a real number μ and let B⁽μ) :=(B⁽μ)ₜ)ₜ≥0 denote Brownian motion with drift μ defined by B⁽μ)ₜ :=Bₜ+μ t. Consider the time ∫₀¹ 1_[(0,∞)](B⁽μ)ₜ)dt that this process spends above zero during [0,1]. The law of the occupation time of (B⁽μ)ₜ) has been studied in the context of option pricing in mathematical finance, e.g., [[13](https://arxiv.org/html/2505.12374v1#bib.bib13), [14](https://arxiv.org/html/2505.12374v1#bib.bib14)]. A formula for its distribution function may be found in [[13](https://arxiv.org/html/2505.12374v1#bib.bib13), Theorem 1.1], and a formula for its density is provided in [[14](https://arxiv.org/html/2505.12374v1#bib.bib14), Equation (4a)]. Our derivation of the moments of the occupation time of (Bₜ) may be readily adapted to this setting. The random walk obtained by sampling B⁽μ) at the points 0&lt;T′₁&lt;T′₂&lt;⋯ has i.i.d. increments that are equal in distribution to B⁽μ)_T′₁=_d(κ⁻¹ T′₁-κ T^′′₁)/√(2) with κ:=(√(2+μ²)-μ)/√(2), where the last equality in distribution is a well-known representation of the asymmetric Laplace distribution, cf. [[11](https://arxiv.org/html/2505.12374v1#bib.bib11), equations (3.1.9) and (3.2.1)]. In complete analogy to the previous arguments, the time τₘ until we see the mth black ball has distribution $\mathbb{P}\left\lbrace \tau_{m}=m+w\right\rbrace =p^{m}(1-p)^{w}\binom{m+w-1}{m-1},$ w≥0, where p:=1/(1+κ²). For the mth moment of the sojourn time of (B⁽μ)ₜ) we thus obtain
+
+
+$$
+\begin{aligned}
+\mathbb{E}\left[\left(\int_{0}^{1}\mathbf{1}_{\lbrace B^{(\mu)}_{t}\gt 0\rbrace }dt\right)^{m}\right] &amp; =p^{m}\sum_{w=0}^{m-1}(1-p)^{w}\frac{m-w}{m}\binom{m+w-1}{m-1}.
+\end{aligned}
+$$
+
+
+In the case μ=0 we recover the result of Theorem [1](https://arxiv.org/html/2505.12374v1#Thmtheorem1 "Theorem 1 (Lévy’s second arcsine law for Brownian motion). ‣ Introduction. ‣ Lévy’s second arcsine law via the ballot theorem").
+
+Acknowledgements. H.H.P. thanks Leif Döring for stimulating discussions.
+
+Funding. This work was supported by the DFG (German Research Foundation) under Grant 526069380.
+
+## References
+
+- [1]
+
+  Lévy P.
+  Sur certains processus stochastiques homogènes.
+  Compositio Math. 1939;7:283-339.
+- [2]
+
+  Mörters P, Peres Y.
+  Brownian motion. vol. 30 of Cambridge Series in Statistical and
+  Probabilistic Mathematics.
+  Cambridge University Press, Cambridge; 2010.
+- [3]
+
+  Pitman J, Yor M.
+  Arcsine laws and interval partitions derived from a stable
+  subordinator.
+  Proc Lond Math Soc (3). 1992;65(2):326-56.
+- [4]
+
+  Yen JY, Yor M.
+  Local times and excursion theory for Brownian motion. A tale of
+  Wiener and Itô measures. vol. 2088 of Lect. Notes Math.
+  Cham: Springer; 2013.
+- [5]
+
+  Kingman JFC.
+  Poisson processes. vol. 3 of Oxf. Stud. Probab.
+  Oxford: Clarendon Press; 1993.
+- [6]
+
+  Pyke R.
+  Spacings.
+  J R Stat Soc, Ser B. 1965;27:395-449.
+- [7]
+
+  Addario-Berry L, Reed BA.
+  Ballot theorems, old and new.
+  In: Horizons of combinatorics. Survey papers related to the
+  conference, Balatonalmádi, Hungary, July 17–21, 2006. Bolyai Society
+  Mathematical Studies 17; 2008. p. 9-35.
+- [8]
+
+  Bertrand J.
+  Calculation of probabilities. Solution of a problem.
+  C R Acad Sci, Paris. 1888;105:369.
+- [9]
+
+  Renault M.
+  Four proofs of the ballot theorem.
+  Math Mag. 2007;80(5):345-52.
+- [10]
+
+  Aurzada F, Döring L, Pitters HH. Occupation times and areas derived from
+  random sampling; 2024.
+- [11]
+
+  Kotz S, Kozubowski T, Podgórski K.
+  The Laplace distribution and generalizations.
+  Birkhäuser Boston, Inc., Boston, MA; 2001.
+- [12]
+
+  Gradshteyn IS, Ryzhik IM.
+  Table of integrals, series, and products. Translated from the
+  Russian.
+  7th ed. Jeffrey A, Zwillinger D, editors. Amsterdam:
+  Elsevier/Academic Press; 2007.
+- [13]
+
+  Akahori J.
+  Some formulae for a new type of path-dependent option.
+  Ann Appl Probab. 1995;5(2):383-8.
+- [14]
+
+  Embrechts P, Rogers LCG, Yor M.
+  A proof of Dassios’ representation of the α-quantile
+  of Brownian motion with drift.
+  Ann Appl Probab. 1995;5(3):757-67.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

@@ -66,93 +66,7 @@
               "match": [
                 {
                   "path": [
-                    "/api/mcp*"
-                  ]
-                }
-              ],
-              "handle": [
-                {
-                  "handler": "rate_limit",
-                  "rate_limits": {
-                    "rl_api": {
-                      "key": "{http.request.remote.host}",
-                      "window": "1s",
-                      "max_events": 50
-                    }
-                  },
-                  "log_key": true,
-                  "distributed": {
-                    "write_interval": "5s",
-                    "read_interval": "5s"
-                  }
-                },
-                {
-                  "handler": "rewrite",
-                  "strip_path_prefix": "/api/mcp"
-                },
-                {
-                  "handler": "reverse_proxy",
-                  "load_balancing": {
-                    "try_duration": "15s",
-                    "try_interval": "250ms"
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "api:8081"
-                    }
-                  ]
-                }
-              ],
-              "terminal": true
-            },
-            {
-              "match": [
-                {
-                  "path": [
-                    "/api/a2a*"
-                  ]
-                }
-              ],
-              "handle": [
-                {
-                  "handler": "rate_limit",
-                  "rate_limits": {
-                    "rl_api": {
-                      "key": "{http.request.remote.host}",
-                      "window": "1s",
-                      "max_events": 50
-                    }
-                  },
-                  "log_key": true,
-                  "distributed": {
-                    "write_interval": "5s",
-                    "read_interval": "5s"
-                  }
-                },
-                {
-                  "handler": "rewrite",
-                  "strip_path_prefix": "/api/a2a"
-                },
-                {
-                  "handler": "reverse_proxy",
-                  "load_balancing": {
-                    "try_duration": "15s",
-                    "try_interval": "250ms"
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "api:8081"
-                    }
-                  ]
-                }
-              ],
-              "terminal": true
-            },
-            {
-              "match": [
-                {
-                  "path": [
-                    "/api/query*"
+                    "/api*"
                   ]
                 }
               ],
@@ -191,12 +105,6 @@
               "match": [
                 {
                   "path": [
-                    "/api/auth*",
-                    "/api/knowledge*",
-                    "/api/markdown*",
-                    "/api/meta*",
-                    "/api/session*",
-                    "/api/preview*",
                     "/docs*",
                     "/openapi.json",
                     "/redoc*",

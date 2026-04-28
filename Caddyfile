@@ -2,21 +2,11 @@ http://localhost
 
 
 route {
-    # handle_path /api/a2a* {
-    handle /api/a2a* {
-        reverse_proxy https://commons.ii.inc {
-	  header_up Host {upstream_hostport}
-	}
-        # reverse_proxy 100.74.109.118:8081
-        # reverse_proxy localhost:8081
-    }
-
     @api {
-        path /api/session* /api/auth* /api/arxiv* /api/pubmed* /api/markdown* /api/meta* /api/query*
+        path /api*
     }
 
     handle @api {
-        # uri strip_prefix /api
         reverse_proxy https://commons.ii.inc {
 	  header_up Host {upstream_hostport}
 	}

@@ -84,7 +84,10 @@ async def run_test_query(client, session_id, query_text):
 def test_unified_server_queries(live_server):
     """Tests the unified A2A server by sending both arXiv and PubMed queries."""
     async def async_test():
-        base_url = os.getenv('A2A_TEST_BASE_URL', 'http://localhost:8081/a2a/')
+        base_url = os.getenv(
+            'A2A_TEST_BASE_URL',
+            'http://localhost:8081/api/a2a/',
+        )
         token = os.getenv('A2A_TEST_BEARER_TOKEN')
         llm_api_key = (
             os.getenv('AZURE_OPENAI_API_KEY')

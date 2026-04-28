@@ -6,8 +6,8 @@ shared PostgreSQL schema, one API service, and one ingestion service.
 The current production surfaces are:
 
 - REST under `/api`
-- MCP under `/mcp`
-- A2A under `/a2a`
+- MCP under `/api/mcp`
+- A2A under `/api/a2a`
 
 The current corpora are:
 
@@ -100,8 +100,8 @@ main conversational agent continues to use the stronger main deployment.
 `sample.env` is kept as a synchronized mirror of `.env.example`.
 
 Optionally set `API_PUBLIC_ROOT` to the public API service origin, without a
-trailing path. The application appends protocol paths such as `/mcp`, `/a2a`,
-`/api`, and `/sitemaps` itself. If this is not set, the service falls back to
+trailing path. The application appends protocol paths such as `/api/mcp`,
+`/api/a2a`, `/api`, and `/sitemaps` itself. If this is not set, the service falls back to
 `http://localhost:${API_SERVER_PORT}` where no request origin is available.
 For production this is currently:
 

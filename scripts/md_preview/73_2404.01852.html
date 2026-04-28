@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>73_2404.01852</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation
+
+Vanessa Schöne
+[vanessa.schoene@dlr.de](mailto:vanessa.schoene@dlr.de)
+
+Florian Paysan
+
+Eric Breitbarth
+Institute of Materials Research, German Aerospace Center (DLR), Köln, Germany
+
+###### Abstract
+
+Fatigue crack growth is usually a three-dimensional problem, but it is often simplified to two dimensions to reduce complexity. However, this study investigates the relationships between microscopic effects such as crack kinking, shear lips, and plasticity that are present in reality. Therefore, crack propagation tests were carried out on 2-mm-thick MT-160 specimens of AA2024-T3 sheet material in L-T and T-L orientation. Using high-resolution digital image correlation (DIC), the plastic zone was identified and measured on the samples surface. The fracture surfaces were then digitised and their 3D shape characterised. Finite element simulations confirm the presence of a local mixed-mode I/II/III state along the crack front for a slant or double shear-fracture type. A derived mapping function enables the determination of the fracture type from the surface plastic zone, along with the current crack tip loadings during the test. Finally, a transition of the fracture type also leads to a short-term delay in the crack propagation rate. Based on this information da/dN-Δ Kₑqv curves are computed with regards to the local 3D crack orientation.
+
+###### keywords:
+
+plastic zone , fracture surface, digital image correlation, microscopy, fatigue crack growth
+†
+
+## 1 Introduction
+
+Fatigue crack growth is influenced by various factors, including the microstructure of the material, loading conditions, and the environment [[1](https://arxiv.org/html/2404.01852v1#bib.bib1)]. According to Ritchie [[2](https://arxiv.org/html/2404.01852v1#bib.bib2)], microscopic mechanisms drive the crack propagation behaviour in ductile materials. He separates them into intrinsic (damaging) and extrinsic (shielding) fatigue crack growth mechanisms. Understanding those mechanisms and their interactions with microstructural features, the crack tip stress field and environmental conditions is fundamental for developing more accurate crack propagation models relying on a physical foundation [[3](https://arxiv.org/html/2404.01852v1#bib.bib3)]. Such models can improve service life predictions of structural components, leading to a more resource-efficient use of materials [[4](https://arxiv.org/html/2404.01852v1#bib.bib4)].
+
+It is well known in fracture mechanics community that the plastic zone in front of the crack tip represents the crack tip loading condition during fatigue crack growth. Therefore, the plastic zone has received significant attention in research. Finite element (FE) analysis can be used to simulate the size and shape of the plastic zone in the bulk of the material. Recent experimental [[5](https://arxiv.org/html/2404.01852v1#bib.bib5)] and numerical [[6](https://arxiv.org/html/2404.01852v1#bib.bib6), [7](https://arxiv.org/html/2404.01852v1#bib.bib7)] investigations revealed that its shape differs from the classical dog bone model, proposed by Dugdale [[8](https://arxiv.org/html/2404.01852v1#bib.bib8)]. However, factors such as the specimen thickness, the yield stress, the (multi-axial) loading conditions or the crack front geometry affect the stress singularity of the crack tip and thus the shape of the plastic zone. In contrast to pure mode I loading, mixed-mode loading conditions cause the plastic zone to lose its symmetry feature. Comparing the butterfly shape of the plastic zone can indicate the direction of crack propagation [[9](https://arxiv.org/html/2404.01852v1#bib.bib9), [10](https://arxiv.org/html/2404.01852v1#bib.bib10)]. To evaluate both in-plane and out-of-plane constraints, it is also possible to consider characteristics that classify the size and shape of the plastic zone [[11](https://arxiv.org/html/2404.01852v1#bib.bib11)]. Recently, Zeinedini [[12](https://arxiv.org/html/2404.01852v1#bib.bib12)] performed a 3D FE analysis under mixed-mode loading and identified a relationship between plastic zone shape and the loading conditions. He adds that the plastic zone is also asymmetric when a mode III loading is added to a predominant mode I or mode II loading condition.
+
+To simplify the description of the the crack tip stress field including the plastic zone, two-parameter approaches such as the K-T-concept, the J-Q-concept or the J-T-approach can be utilised. An extension towards three-parametric concepts, such as the K-T-T_z-approach, takes into account out-of-plane and three dimensional effects [[13](https://arxiv.org/html/2404.01852v1#bib.bib13), [14](https://arxiv.org/html/2404.01852v1#bib.bib14)]. The crack tip constraints describe the stress and strain state at crack front. Variations in these parameters can affect fracture toughness [[15](https://arxiv.org/html/2404.01852v1#bib.bib15)]. Out-of-plane constraints are related to the specimen’s thickness, while in-plane constraints are affected by the crack size, specimen geometry, loading type, and geometry [[16](https://arxiv.org/html/2404.01852v1#bib.bib16)].
+
+Even under pure mode I loading, fatigue crack fronts in aluminium alloys tend to form a shear crack with increasing crack length and stress intensity factor (SIF) [[17](https://arxiv.org/html/2404.01852v1#bib.bib17), [18](https://arxiv.org/html/2404.01852v1#bib.bib18), [19](https://arxiv.org/html/2404.01852v1#bib.bib19)]. Yamada et al. observed a transition from an initially flat fracture surface towards a double shear (V-fracture) or a single shear (Slant fracture) as well as transitions from double to single shear [[20](https://arxiv.org/html/2404.01852v1#bib.bib20)]. This tilting process often results in a local change in growth rate and therefore has a direct effect on fatigue life [[21](https://arxiv.org/html/2404.01852v1#bib.bib21), [22](https://arxiv.org/html/2404.01852v1#bib.bib22), [23](https://arxiv.org/html/2404.01852v1#bib.bib23)]. Many numerical studies associate this phenomenon with a local decrease in the crack driving force, assuming that the mode I stress intensity factor is considered to be the crack driving force. This assumption is supported by Bakker [[24](https://arxiv.org/html/2404.01852v1#bib.bib24)], who performed 3D FE simulations with single, double and partially slanted crack front geometries. He confirmed the change from pure mode I loading to mixed-mode loading depending on the crack front geometry. However, the actual cause for crack front geometry changes such as shear lips of slanted crack fronts under mode I loading still remains open [[25](https://arxiv.org/html/2404.01852v1#bib.bib25)]. Current research focuses on quantifying three-dimensional effects with regards to the crack shape [[26](https://arxiv.org/html/2404.01852v1#bib.bib26), [27](https://arxiv.org/html/2404.01852v1#bib.bib27)], stress state [[28](https://arxiv.org/html/2404.01852v1#bib.bib28), [29](https://arxiv.org/html/2404.01852v1#bib.bib29)], three-dimensional crack closure mechanism [[30](https://arxiv.org/html/2404.01852v1#bib.bib30), [31](https://arxiv.org/html/2404.01852v1#bib.bib31)] or thickness effects [[32](https://arxiv.org/html/2404.01852v1#bib.bib32), [33](https://arxiv.org/html/2404.01852v1#bib.bib33)].
+
+In experimental mechanics, digital image correlation (DIC) has become a state-of-the-art tool. By using high resolution DIC (HR-DIC), the butterfly shape of the plastic zone can be identified in real fatigue crack growth experiments. Paysan et al. proposed a new robotic HR-DIC system to automatically capture the evolution of the plastic zone during fatigue crack propagation [[34](https://arxiv.org/html/2404.01852v1#bib.bib34)]. The determination of stress intensity factors based on experimentally measured displacement field, has improved over recent years [[35](https://arxiv.org/html/2404.01852v1#bib.bib35)]. However, neglecting non-linear effects such as crack branching or crack tip blunting can lead to inconsistent conclusions [[36](https://arxiv.org/html/2404.01852v1#bib.bib36), [37](https://arxiv.org/html/2404.01852v1#bib.bib37)]. Several fatigue crack growth experiments on aluminium alloys have shown that ignoring out-of-plane crack growth can lead to significant underestimations of crack growth rates and overestimation of stress intensity factors [[38](https://arxiv.org/html/2404.01852v1#bib.bib38)]. This will lead to non-conservative predictions of fatigue life [[39](https://arxiv.org/html/2404.01852v1#bib.bib39)].
+
+This paper introduces a new methodology that correlates flat and slant fractures to the shape of the plastic zone at the specimen surface. In fatigue crack growth experiments, the plastic zone is first captured using HR-DIC. Following, the plastic zone at the surface is quantified by its geometric shape and size. Afterwards, the fracture surfaces are digitised using a optical 3D scanner. Subsequently, we classify the fracture surface on a macroscopic level as flat, slat, or transition type. Using the experimentally determined fracture surface characteristics, a 3D elastic-plastic finite element simulation is performed to evaluate the relationship between crack front tilting and surface plastic zone shape. This outlines the three-dimensional and through-thickness effects of crack propagation that affect crack propagation rates and therefore fatigue life estimations.
+
+## 2 Methods
+
+### 2.1 Material characterization
+
+Figure 1: EBSD maps of the rolled AA2024-T3 aluminum sheet material (t=2mm) with grain boundaries and IPF map (c). The EBSD sample (b) was extracted from the original sample (a). The coloured representation corresponds to the crystallographic orientation perpendicular to the respective plane
+
+The study used rolled aluminium AA2024-T3 (AlCu4Mg1) sheet material with a thickness of 2mm. The mechanical properties along the rolling direction provided by the supplier are as follows: Yield strength σ_yield=349 MPa, ultimate tensile strength Rₘ=466 MPa, elongation at brake A=18% [[40](https://arxiv.org/html/2404.01852v1#bib.bib40)]. To characterize the grain size distribution as well as the material texture, electron backscatter diffraction (EBSD) scans were performed. All samples were ground and polished up to 3 μ m with diamond suspension, followed by electrolytical polishing for 12 seconds with a current of 24 V in perchloric acid/ethanol. The microstructural analyses were performed using scanning electron microscopy (SEM) (DSM Ultra 55, Carl Zeiss, Germany) equipped with an EBSD detector (Aztec, Oxford Instruments, UK). The EBSD analyses were performed at 20 kV as scanning voltage. To capture the grain structure and orientation over complete sheet thickness, a section of approx. 1 x 2 mm² was set for the T-S and L-S plane, where the L-T-plane section is about 1 x 1 mm² (Figure [1](https://arxiv.org/html/2404.01852v1#S2.F1 "Figure 1 ‣ 2.1 Material characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") b). Figure [1](https://arxiv.org/html/2404.01852v1#S2.F1 "Figure 1 ‣ 2.1 Material characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") c) shows the EBSD inverse pole figure (IPF) maps and grain boundaries (15° disorientation angle threshold) for all directions L-T, T-S and L-S. The coloured representation corresponds to the crystallographic orientation perpendicular to the respective plane. With regards to the multiple of uniform density (MUD), the pole figure reveals a preferred orientation of the {100} plane towards its normal direction (L), as well as an increased and symmetric appearance of the {111} and {101} plane. This confirms a texture within the sheet material with a preferred orientation generated by the rolling process The texture causes orientation-dependent anisotropic material properties, as has been also observed by other researchers [[41](https://arxiv.org/html/2404.01852v1#bib.bib41), [42](https://arxiv.org/html/2404.01852v1#bib.bib42)]. Due to the machining process, the material shows a grain elongation along the rolling direction L as well as an inhomogeneous grain size distribution along thickness S. Both L-S and T-S direction reveal an increased proportion of elongated grains in the centre of the S-plane. The analysis of grain aspect ratio (Length to height of a single grain) along the sectional planes y_S and y_T marked in Figure [1](https://arxiv.org/html/2404.01852v1#S2.F1 "Figure 1 ‣ 2.1 Material characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") c): The L-S and T-S planes show an inhomogeneous grain morphology in which the grain elongation in the center of the sample is clearly pronounced. The grains of the L-T plane show a uniform distribution across the section plane y_T, as well as a round, less elliptical appearance with a lower aspect ratio. The grains near the surface are nearly equiaxial whereas there is a strong inhomogeneity with elongated grains towards the rolling direction in the subsurface.
+
+### 2.2 Experimental setup
+
+Figure 2: Overview of experimental setup and numerical model: MT-160 specimen with 2D HR-DIC and 3D DIC system, (a) strain field captured by 3D DIC, (b) High resolution microscope image of crack growth, with detected crack tip, (c) strain field captured by 2D HR-DIC
+
+The investigated specimens are standardized middle tension (MT) specimen (Width = 160 mm) in T-L (crack growth parallel to rolling direction) and L-T (crack growth perpendicular to rolling direction) orientation. The crack propagation tests were carried out in accordance to the ASTM E674-13 standard [[43](https://arxiv.org/html/2404.01852v1#bib.bib43)] at a load ratio of R=0.1 and a maximum load of Fₘₐₓ=15 kN. An artificial notch with a length of 2a=16 mm was cut into the centre of the specimen. The fatigue crack propagation test was then carried out with a sinusoidal load and constant amplitude at a test frequency of f=20 Hz. The crack length was measured with the direct current potential drop (DCPD) method using Johnson’s equation [[44](https://arxiv.org/html/2404.01852v1#bib.bib44)].
+DIC was used for full-field displacement measurements on both sample surfaces. A commercial GOM Aramis 12m 3D DIC system was applied to the back surface. With a facet size of 25 x 25 pixels and a facet spacing of 16 pixels, a spatial resolution of 0.72 mm per facet was achieved. At the front side, a KUKA LBR iiwa cobot moves a Zeiss STEMI 206C stereo microscope with a Basler a2A5320-23umPRO global shutter CMOS camera (Figure [2](https://arxiv.org/html/2404.01852v1#S2.F2 "Figure 2 ‣ 2.2 Experimental setup ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") a)). This HR-DIC system captures a 2D displacement field (Figure [2](https://arxiv.org/html/2404.01852v1#S2.F2 "Figure 2 ‣ 2.2 Experimental setup ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") c)) with a field of view is 10.2 mm x 5.7 mm. A refined iron oxide speckled airbrush pattern is applied at the specimen front side. At a magnification of 1.6x, a facet size of 40 x 40 pixels and a facet distance of 30 pixels, a spatial resolution of 0.047 mm per facet was achieved. Further details of the test rig can be found in [[34](https://arxiv.org/html/2404.01852v1#bib.bib34)]. This multi-scale DIC setup allows sufficient resolution to analyse the plastic zone of the propagating crack, but also to determine the deformation of the entire sample.
+During the test, images were taken after Δ a=0.5 mm for the minimum, intermediate and maximum loads. The displacement and strain fields were calculated with the GOM Aramis V2020 software. A trained artificial neural network detects the crack path and the crack tip position in the 2D HR-DIC displacement fields. The details of this technique are described in [[45](https://arxiv.org/html/2404.01852v1#bib.bib45), [46](https://arxiv.org/html/2404.01852v1#bib.bib46)]. After the test, the crack propagation curve da/dN-Δ K was determined in accordance to ASTM E674-13 [[43](https://arxiv.org/html/2404.01852v1#bib.bib43)].
+
+### 2.3 Fracture surface characterization
+
+Figure 3: Definition of (a) kink angle ϕ₀ and (b) tilt angle ψ₀(adapted from [[47](https://arxiv.org/html/2404.01852v1#bib.bib47)])
+
+
+Figure 4: Visualization of classified fracture types with transition from flat to shear fracture according to [[48](https://arxiv.org/html/2404.01852v1#bib.bib48)]
+
+
+Figure 5: Example of evaluation of slant fracture types of L-T specimen at crack length aₓ=52 mm.
+
+After testing, the fractured specimens were scanned with a GOM ATOS Q 12M 3D scanner to digitise the topography of the fracture surfaces. The coordinate origin of the z-axis is set to the centre of the specimen and aligned with the coordinate system of the DIC system. The fracture surface was then characterised by local shape descriptors. Figure [3](https://arxiv.org/html/2404.01852v1#S2.F3 "Figure 3 ‣ 2.3 Fracture surface characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") shows the definitions of the crack kink angle ϕ₀ (a) and the crack tilt angle ψ₀ (b), around the z-axis and x-axis. To determine the crack tilt angle ψ₀, y-z cutting planes are set along the x-axis with a distance of 0.1 mm. To include only the fractured surface, the left and the right 10% of the total contour of the y-z plane are masked (Figure [5](https://arxiv.org/html/2404.01852v1#S2.F5 "Figure 5 ‣ 2.3 Fracture surface characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"), grey marked area). The remaining contour is approximated piece by piece linearly with three segments [[49](https://arxiv.org/html/2404.01852v1#bib.bib49)]. To assess the quality of the fit, a correlation coefficient is determined for each linear curve segment and the original contour points. Furthermore, the tilt angle ψ₀ of the central segment, the total percentage of shear lips width and the linear fit correlation coefficient are used to determine the fracture type. Significant differences in the slope of the surface segments with the centre are associated with shear lips [[50](https://arxiv.org/html/2404.01852v1#bib.bib50)]. Shear lips are identified by means of case differentiation, taking into account the segment position, the segment width and the angular difference between the segments. Contours with a correlation coefficient &lt; 0.75 for over 50% of the analysed contour width are classified as a transition type as the linear fit is insufficient due to the contour complexity. Figure [4](https://arxiv.org/html/2404.01852v1#S2.F4 "Figure 4 ‣ 2.3 Fracture surface characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") shows the identification of four fracture types, including flat, transition, slant, and V-fracture. To simplify the classification, the cases categorised as Flat-to-Slant and Flat-to-V-fracture were referred to as Slant or V-fracture. For clarity, the double shear fracture is labelled here as a V-fracture.
+
+### 2.4 Numerical analysis
+
+Figure 6: a) Numerical 3D model with boundary conditions, b) Detail view of modeled crack front depending on crack front position and tilt angle, c) Visualization of crack front depending on tilt angle ψ
+
+Elastic-plastic 3D FE analyses were performed to analyse the characteristic plastic zone on the specimen surface as a function of the tilt angle ψ₀ and the ratio of crack length to specimen width a/W.
+Linear elastic simulations were performed to outline the dependence of tilt angle ψ₀ towards stress intensity factors K_I,K_II,K_III. A total number of 70 simulations were carried out for each parameter study and 65 simulations for comparison with the experiments. The simulations were performed with ANSYS Mechanical APDL Version 2022 R1 on a RedHat Linux Workstation with two Intel Xeon Gold 6240 18C CPUs and a total DDR4-2933 RAM of 256 GB.
+
+Material properties of the AA2024-T3 aluminium alloy are taken from literature [[51](https://arxiv.org/html/2404.01852v1#bib.bib51)]. Young’s modulus and Poisson ratio were set to E=73.1 GPa and μ=0.33. Hardening modulus and yield stress were set to mₜ=984 MPa and Rₚ,₀.₂=345 MPa, using a bilinear kinematic hardening model (APDL: BISO) for elastic-plastic simulations. This model neglects anisotropic material properties as well as cyclic material behaviour. The MT160 model was meshed using free mesh and tetrahedral SOLID187 elements. To reduce the complexity of the model, symmetry is used in the centre of the model (APDL: D, ALL, UX, 0). The MT160 specimen is therefore modelled as a half model with a width W/2=80 mm. According to the experimental setup, the lower surface was clamped in all directions (APDL: D, ALL, ALL, 0) and a constant load was applied at the top surface (APDL: SFA, ALL, PRES, σ). This ensures an uniformly distributed load in the normal direction of the surface, which represents the clamped upper side of the test setup (Figure [2](https://arxiv.org/html/2404.01852v1#S2.F2 "Figure 2 ‣ 2.2 Experimental setup ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"), green area). The overall mesh can be subdivided in a global mesh with an element size of 1 mm and a refined area around the crack tip (APDL: NREFINE) with an element size of 0.042 mm for the linear-elastic simulation. For the elastic-plastic simulation the domain of mesh refinement was set by estimating the plastic zone size according to Irwin’s formula [[52](https://arxiv.org/html/2404.01852v1#bib.bib52)] (under plane stress conditions) for a/W=0.8 and a K_I=50 MPa√(m), leading to a refinement area of rₚ=3.2 mm along the crack tip. This leads to a refined element size of 0.037 mm and a model with a total of 1.079.885 nodes. Table [1](https://arxiv.org/html/2404.01852v1#S2.T1 "Table 1 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") lists the parameters for evaluating the dependency of the crack front tilt angle ψ on plastic zone geometry. A total number of 70 simulations are used for the parametric study.
+
+In order to compare the experimentally determined plastic zone with the numerical model, the parameters given in Figure [7](https://arxiv.org/html/2404.01852v1#S2.F7 "Figure 7 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") were used for an additional study. Therefore, the experimentally determined crack path coordinates aₓ and a_y and the tilt angle ψ₀ of the fracture surfaces are applied to the model. A total of 36 simulations were carried out for the L-T specimen and 29 simulations for the T-L specimen in order to compare them with the experimental investigations of the plastic zone.
+
+The stress intensity factors K_[I,II,III] are calculated for each node of the crack front by using the volume interaction integral provided in ANSYS (APDL: CINT). This method returns a mean value of six integration paths for each node along the crack front. The node-individual stress intensity factors are then averaged over the crack front.
+
+
+Table 1: Parameter for elastic-plastic parameter study of the influence of tilt angle towards shape of plastic zone
+
+| Parameter | Variations |
+| --- | --- |
+| Length to width ratio a/W | a/W=[0.3, 0.4, 0.5, 0.6, 0.7, 0.8] |
+| Crack tip aₓ | aₓ=[16, 24, 32, 40, 48, 56, 64] mm |
+| tilt angle ψ | ψ=[0, 5, 10, 15, 20, 25, 30, 35, 40, 45] ° |
+
+
+Figure 7: Experimentally determined input parameter crack path aₓ, a_y and tilt angle ψ₀ for elastic-plastic simulation of the plastic zone of L-T and T-L specimen
+
+### 2.5 Plastic zone evaluation
+
+For direct comparison, the contour of the plastic zone was analysed both for HR-DIC displacement data and for the free surface of the 3D finite element model. The analyses of the plastic zone always refer to the displacement field at maximum load. See Figure [8](https://arxiv.org/html/2404.01852v1#S2.F8 "Figure 8 ‣ 2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") a) for experimental input and b) for input from finite element analysis. To evaluate the plastic zone at the surface of the FE model, only the nodes at the surface position of z=1 mm are selected (see Figure [6](https://arxiv.org/html/2404.01852v1#S2.F6 "Figure 6 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") b), grey marked area), whereas the input from the HR-DIC data is already given as a 2D-displacement field. In the first step, the crack tip position is automatically determined in the HR-DIC displacement data, whereas the position is given as input in the FE-Analysis. Within the displacement field, the contour of the plastic zone is set by masking the linear-elastic area, where the total strain ε_total is lower than the von Mises equivalent strain ε_vm of 0.68 %. This is an uniaxial estimation of the yield criterion given by:
+
+
+$$
+\varepsilon_{\text{total}}=\varepsilon_{\mathrm{el}}+\varepsilon_{\mathrm{pl}}=\frac{R_{\mathrm{p}0,2}}{E}+\varepsilon_{\mathrm{pl}}
+$$
+
+(1)
+
+
+with εₚₗ=0.2 according to the definition of R_p0,2.
+
+Also, the plastic wake behind the crack tip is masked for the experimental data. This is not necessary for the FE model as a quasi-static simulation without crack propagation does not create a plastic wake. In the case of the experimental data, even secondary cracks can be detected. This is the case if more than one plastic zone is recognised at the crack tip.
+Due to sensitivity of the optical sensors, air movement, varying lighting conditions, reflections, the speckle pattern quality or out-of-plane motion, DIC images are subjected to inherent noise that affect the DIC evaluation [[53](https://arxiv.org/html/2404.01852v1#bib.bib53), [54](https://arxiv.org/html/2404.01852v1#bib.bib54), [55](https://arxiv.org/html/2404.01852v1#bib.bib55)]. Therefore, several contours can also be detected without a recognisable wing shape. In this case, we consider those as artefacts and they were not taken into account for further evaluation.
+Since the FE results are not influenced by scattering or secondary cracks, the plastic zone is always a smooth consistent contour. The contour of the plastic zone A_pz envelops the masked area (see black contours in Figure [8](https://arxiv.org/html/2404.01852v1#S2.F8 "Figure 8 ‣ 2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") a) and b)). The difference between upper wing A₁ and lower wing A₂, being separated by a line between crack tip and minimum contour extension, defines the area difference Δ Aₚz. The height h_pz is defined as horizontal distance between minimum and maximum horizontal extension point. The length b_pz is defined as vertical distance between minimum and maximum vertical extension point (Figure [8](https://arxiv.org/html/2404.01852v1#S2.F8 "Figure 8 ‣ 2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation")).
+
+Figure 8: a) Numerically determined plastic zone at the surface strain field with dimension points and definitions of height h_pz, length b_pz and division line between upper area A₁ and lower area A₂, b) experimentally determined plastic zone in HR-DIC data with same; Example here: T-L, aₓ=55.1 mm, a_y=0.37 mm, Δ K_[I,ASTM]=25.1 MPa√(m), Δ K_[I,corr]=21.8 MPa√(m), Δ K_[II,corr]=-0.009 MPa√(m), Δ K_[III,corr]=-13.2 MPa√(m), $\psi_{0}=-31.10^{\circ}$, $\phi_{0}=-0.9^{\circ}$.
+
+## 3 Results
+
+The results of this study encompass several aspects. Firstly, the influence of tilt angle on stress intensity factors K_I, K_II, K_III, and the equivalent stress intensity factor K_eqv is examined. Secondly, the geometry parameters of the plastic zone on the surface are affected by the stress intensity factor K_I and the tilt angle ψ, as grounded in a numerical parameter study. Finally, these findings are utilized to explore the differing crack propagation rates of the L-T and T-L orientations based on three-dimensional analysis.
+
+### 3.1 Parameter study: Influence of tilt angle on stress intensity factors K_I, K_II, K_III, K_eqv
+
+Figure 9: Normalized stress intensity factors a) mode I Y_I, b) mode II Y_II, c) mode III Y_III, d) equivalent stress intensity factor Y_eqv depending on tilt angle ψ
+
+Figure [9](https://arxiv.org/html/2404.01852v1#S3.F9 "Figure 9 ‣ 3.1 Parameter study: Influence of tilt angle on stress intensity factors 𝐾_I, 𝐾_II, 𝐾_III, 𝐾_eqv ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") outlines the dependency of the tilt angle ψ and normalized crack lenght aₓ/W towards normalized stress intensity factors Y_I,ψ,Y_IIψ,Y_IIIψ,Y_eqvψ. To calculate the equivalent stress intensity factor K_eqv, Richard’s formula [[47](https://arxiv.org/html/2404.01852v1#bib.bib47)] is used.
+
+
+$$
+K_{\mathrm{eqv}}=\frac{K_{\mathrm{I}}}{2}+\frac{1}{2}\sqrt{K_{1}^{2}+4\cdot K_{\mathrm{II}}^{2}+5.336\cdot K_{\mathrm{III}}^{2}}
+$$
+
+(2)
+
+
+The geometry factors corresponding to the nominal load are normalized using the equation
+
+
+$$
+K_{i,\psi}=\frac{F}{W\cdot t}\cdot\sqrt{\pi\cdot a}\cdot Y_{i,\psi}
+$$
+
+(3)
+
+
+where i=[I,II,III,eqv].
+
+As the tilt angle ψ increases, Y_I,ψ decreases up to 40 %. Crack tilting also leads to a mixed-mode-loading condition as evidenced in the increase of Y_II,ψ and Y_III,ψ. This also impacts the mixed-mode equivalent stress intensity factor Y_eqv,ψ, which decreases by 20% compared to the decrease in Y_I,ψ.
+
+Figure 10: Normalized stress intensity factors K_[i,ψ]
+
+Figure [10](https://arxiv.org/html/2404.01852v1#S3.F10 "Figure 10 ‣ 3.1 Parameter study: Influence of tilt angle on stress intensity factors 𝐾_I, 𝐾_II, 𝐾_III, 𝐾_eqv ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") shows the stress intensity factors K_[i,ψ] normalized towards the stress intensity factor of a straight crack K_[I,0] as a function of ψ. This relationship can be used as a correcting function to describe the distribution of K_[i,ψ,corr] when the crack tilt angle ψ and the stress intensity factor for a straight crack K_[I,0] are known. By utilizing a quadratic fitting function, K_[i,ψ,corr] can be calculated as follows:
+
+
+$$
+K_{i,\psi,\mathrm{corr}}=(a_{i}\cdot\psi^{2}+b_{i}\cdot\psi+c_{i})\cdot K_{\mathrm{I,0}}
+$$
+
+(4)
+
+
+Table 2: Parameters for fitting function to calculate K_[i,ψ] based on a given tilt angle ψ and stress intensity factor for a straight crack K_[I,0]
+
+| SIF | aᵢ · 10⁻⁴ | bᵢ · 10⁻⁴ | cᵢ · 10⁻⁴ |
+| --- | --- | --- | --- |
+| K_I,ψ,corr | -1.77 | -9.14 | 10000 |
+| K_II,ψ,corr | -0.015 | 0.445 | 4.42 |
+| K_III,ψ,corr | -1.08 | 147 | -47.7 |
+| K_eqv,ψ,corr | -0.928 | 2.51 | 9966 |
+
+
+### 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone
+
+Figure 11: Contour of the plastic zone at K_I=29.9 MPa√(m) with different crack front tilt angle ψ
+
+
+Figure 12: Contour of the plastic zone at crack front tilt angle $\psi=35^{\circ}$ depending on K_I
+
+
+Figure 13: Relationship between crack front tilt angle ψ and area difference of the plastic zone wings |Δ Aₚz | at different K_I
+
+
+Figure 14: Characterization of the plastic zone: a) area A_pz, b) absolute wing area difference Δ Aₚz, c) width b_pz, d) height h_pz
+
+Figure [11](https://arxiv.org/html/2404.01852v1#S3.F11 "Figure 11 ‣ 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") compares the contour of simulated plastic zones for a nominal K_I=30 MPa√(m) and variation of the tilt angle ψ₀ for the parameter study of the FE model described in section [2.4](https://arxiv.org/html/2404.01852v1#S2.SS4 "2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"). The contour is captured at the specimens surface z=1 mm (see Figure [6](https://arxiv.org/html/2404.01852v1#S2.F6 "Figure 6 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") b) grey marked area). The stress intensity factor K_I was calculated according to [[43](https://arxiv.org/html/2404.01852v1#bib.bib43)] neglecting the tilted crack front. With increasing tilt angle ψ₀ the contour evolves more and more asymmetric. The shape also differs from the classical and symmetric dog-bone model [[8](https://arxiv.org/html/2404.01852v1#bib.bib8)].
+As introduced in section [2.5](https://arxiv.org/html/2404.01852v1#S2.SS5 "2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"), Figure [8](https://arxiv.org/html/2404.01852v1#S2.F8 "Figure 8 ‣ 2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") illustrates the dependency of the geometry parameters, namely (a) area A_pz, (b) wing area difference |Δ Aₚz |, (c) width b_pz and (d) height h_pz.
+The area A_pz shows a quadratic relationship along the stress intensity factor K_I that reflects the power law proposed by Irwin [[52](https://arxiv.org/html/2404.01852v1#bib.bib52)]. The area A_pz seems to be independent from the tilt angle ψ₀. This can be explained by a constant energy input and an angle-independent plastic energy dissipation within the plastic zone [[56](https://arxiv.org/html/2404.01852v1#bib.bib56)]. Width b_pz and height h_pz also show a quadratic relationship to K_I, but also a dependency from tilt angle ψ₀. When the tilt angle increases, the shape of the plastic zone tilts along the x-axis. This leads to a reduction in height around 10 % for each increasing angle increment. The lower wing expands, leading to an increased width b_pz. This characteristics is dependent on K_I and the tilt angle ψ₀. This is also evident from the absolute area difference between the upper and lower wing |Δ Aₚz |, which characterises the asymmetry of the shape. An increasing tilt angle ψ leads to an increased width b_pz which results in an asymmetric area ratio |Δ Aₚz | of the upper and lower wing. This relationship is outlined in Figure [13](https://arxiv.org/html/2404.01852v1#S3.F13 "Figure 13 ‣ 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"). A linear relationship between area difference |Δ Aₚz |, and tilt angle ψ can be identified.
+
+### 3.3 Crack propagation curve da/dN-Δ K_I
+
+Figure 15: Comparison of crack propagation curve da/dN-Δ K_I of L-T and T-L oriented specimen with categorization in three sub-areas
+
+Figure [15](https://arxiv.org/html/2404.01852v1#S3.F15 "Figure 15 ‣ 3.3 Crack propagation curve d⁢𝑎/d⁢𝑁-Δ⁢𝐾_I ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") compares the crack propagation curves da/dN vs. Δ K_I for both tested crack orientations L-T and T-L evaluated according to ASTM E674-13. Three distinct sections can be identified:
+
+In section (a), the crack propagation behavior of L-T and T-L orientations is comparable in terms of propagation rate and stress intensity factor.
+
+Section (b) begins at Δ K_I&gt;13 MPa√(m) and a crack propagation rate of da/dN&gt;2· 10⁻⁴ mm/cycle. Here, the crack in the T-L oriented specimen propagates faster for an identical Δ K_I. Additionally, the crack propagation curve of the L-T specimen exhibits fluctuations in the crack propagation rate, while the T-L curve is smoother.
+
+For Δ K_I&gt;30 MPa√(m) and da/dN&gt;2· 10⁻⁴ mm/cycle, section (c) begins. Here, both curve progressions equalize towards a similar accelerating crack propagation rate.
+
+### 3.4 Characterization of the three-dimensional crack propagation behavior based on fracture surface analysis
+
+Figure 16: Comparison of the experimentally determined parameters from HR-DIC evaluation and fracture surface characterization, a,b) microscopical crack path, c,d) tilt angle ψ₀, e,f) kink angle ϕ₀, g,h) classified fracture types
+
+
+Figure 17: Top view and comparison of the fracture surface captured via 3D Scan with height difference Δ y towards initial crack plane, a) T-L specimen, b) L-T specimen
+
+Figure [17](https://arxiv.org/html/2404.01852v1#S3.F17 "Figure 17 ‣ 3.4 Characterization of the three-dimensional crack propagation behavior based on fracture surface analysis ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") visualizes the fracture surfaces of T-L and L-T specimen captured via 3D scan. Using the method described in [2.3](https://arxiv.org/html/2404.01852v1#S2.SS3 "2.3 Fracture surface characterization ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"), it is possible characterize the three dimensional characteristics. Figure [16](https://arxiv.org/html/2404.01852v1#S3.F16 "Figure 16 ‣ 3.4 Characterization of the three-dimensional crack propagation behavior based on fracture surface analysis ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") compares the crack path from HR-DIC evaluation (a,b), tilt angle ψ₀ (c,d), kink angle ϕ₀ (e,f) as well as the classified fracture types (g,h). The stress intensity factor Δ K_I was calculated according to [[43](https://arxiv.org/html/2404.01852v1#bib.bib43)] with regards to the specimen geometry for the experimentally given parameters load ratio R=0.1, maximum load Fₘₐₓ=15 kN and the crack length a evaluated via DCPD. As the size of the plastic zone exceeds the microscopic field of view for Δ K_I&gt;25MPa√(m) and aₓ/W&gt;0.7, data points of the macroscopic crack path in Figure [16](https://arxiv.org/html/2404.01852v1#S3.F16 "Figure 16 ‣ 3.4 Characterization of the three-dimensional crack propagation behavior based on fracture surface analysis ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") a) and b) are missing. Regarding the crack path, the L-T orientated specimen shows an irregular crack path with several turning points in a stress intensity factor range between 11 and 25 MPa√(m). This behaviour is also evident in the fracture pattern, where periodic crack kink and tilt can be observed. This also results in multiple tilting of the crack front leading to multiple changes of the fracture types up to a range of 25 MPa√(m). Regarding the T-L orientated specimen, the crack path remains fairly stable and straight, being characterized by lower kink angles. The crack front deflects with increasing crack length. The crack path changes its direction only twice at 16 MPa√(m) and 19 MPa√(m) which is accompanied with crack kinking and a change in the tilt direction. This leads to crack fronts with less changes in fracture types compared to L-T. Changes in crack path direction correspond to reversals of the tilt angle ψ₀, partly leading to changes in fracture type, as the tilt angle is a criterion for identifying a slant fracture.
+
+## 4 Discussion
+
+### 4.1 Effect of tilting on stress intensity factors
+
+By using the stress intensity factor Δ K_I calculated in section [3.3](https://arxiv.org/html/2404.01852v1#S3.SS3 "3.3 Crack propagation curve d⁢𝑎/d⁢𝑁-Δ⁢𝐾_I ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") and the experimentally determined crack tilt angle ψ₀ as input, the equations outlined in section [3.1](https://arxiv.org/html/2404.01852v1#S3.SS1 "3.1 Parameter study: Influence of tilt angle on stress intensity factors 𝐾_I, 𝐾_II, 𝐾_III, 𝐾_eqv ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") can be applied. Figure [18](https://arxiv.org/html/2404.01852v1#S4.F18 "Figure 18 ‣ 4.1 Effect of tilting on stress intensity factors ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") illustrates the correlation between the crack growth rate da/dN and the equivalent stress intensity factor Δ Kₑqv, which considers mixed-mode loading conditions. While the crack propagation curve based on ASTM E647-15 in figure [15](https://arxiv.org/html/2404.01852v1#S3.F15 "Figure 15 ‣ 3.3 Crack propagation curve d⁢𝑎/d⁢𝑁-Δ⁢𝐾_I ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") is determined assuming a pure mode I loading, the calculation of Δ Kₑqv takes into account Δ K_III due to slant crack growth and therefore, mixed-mode crack propagation behaviour. Correlating Δ Kₑqv with the crack growth rate allows a more detailed description of the real crack tip stress field under mixed-mode condition. This correction is particularly important in the Δ K regime between 10 MPa√(m) and 28 MPa√(m), where a more accurate stress intensity factor calculation leads to almost superimposed crack propagation curves in the L-T and T-L directions. The deviation for higher Δ Kₑqv&gt; 28 MPa√(m) is possibly due to plasticity [[57](https://arxiv.org/html/2404.01852v1#bib.bib57)] and the proximity to the edge of the sample.
+
+Figure 18: Comparison of the crack propagation curve da/dN-Δ Kₑqv of L-T and T-L oriented specimens, taking into account the local tilt angle in the SIF calculations.
+
+### 4.2 Effect of kinking and tilting on crack propagation and fracture surface
+
+The numerical and experimental results support the results from the literature that crack kinking and crack tilting cause a significant deviation of the stress field at the crack tip from a pure mode I crack with a straight crack front. A slanted or V-shaped crack leads to localised crack growth in mixed-mode [[58](https://arxiv.org/html/2404.01852v1#bib.bib58)],[[59](https://arxiv.org/html/2404.01852v1#bib.bib59)]. The effect of the crack orientation on the crack path morphology and therefore, on the crack growth rate was also outlined by several researcher [[60](https://arxiv.org/html/2404.01852v1#bib.bib60), [61](https://arxiv.org/html/2404.01852v1#bib.bib61)]. By comparing the crack propagation curve with the kink angle ϕ₀ and the tilt angle ψ₀, all curves show a periodic behaviour in the range of 13&lt;Δ K_I&lt;30MPa√(m). This goes along with several changes of fracture types within this range.
+
+### 4.3 Experimentally and numerically determined plastic zone
+
+Figure 19: Comparison of experimentally and numerically determined plastic zones according to parameters given in Figure [7](https://arxiv.org/html/2404.01852v1#S2.F7 "Figure 7 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation")
+
+
+Table 3: Experimentally determined tilt angle ψ₀, kink angle ϕ₀, Area difference |Δ Aₚz | and stress intensity factors Δ K_i,ψ,corr for plastic zone contours pictured in figure [19](https://arxiv.org/html/2404.01852v1#S4.F19)
+
+| No. | Orientation | ψ₀ $[^{\circ}]$ | ϕ₀ $[^{\circ}]$ | \|Δ Aₚz \| [mm²] | Δ K_I,ψ,corr [MPa√(m)] | Δ K_II,ψ,corr [MPa√(m)] | Δ K_III,ψ,corr [MPa√(m)] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a) | L-T R0.1 | -9.78 | 4.4 | - | 14.1 | 0 | -1.0 |
+| b) | L-T R0.1 | 1.9 | -11.5 | 0.08 | 20.2 | 0 | 0.6 |
+| c) | T-L R0.1 | -24 | 0 | - | 15.3 | 0 | -6.5 |
+| d) | T-L R0.1 | -27.0 | -4.2 | 0.33 | 19.3 | 0 | - 11.6 |
+
+
+Figure [19](https://arxiv.org/html/2404.01852v1#S4.F19 "Figure 19 ‣ 4.3 Experimentally and numerically determined plastic zone ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") shows an example of the experimentally and numerically determined plastic zones at K_I for both L-T (a,b) and T-L (c,d) orientation according to Table [3](https://arxiv.org/html/2404.01852v1#S4.T3 "Table 3 ‣ 4.3 Experimentally and numerically determined plastic zone ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation"). For a better comparison, the coordinates xₚz,yₚz are normalized towards the crack tip position. In terms of overall size and shape, there is good agreement between experimental and numerical results. At higher K_I the asymmetry and thus the wing area difference |Δ Aₚz | within the shape is more pronounced, as shown qualitatively in the contour in Figure [12](https://arxiv.org/html/2404.01852v1#S3.F12 "Figure 12 ‣ 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") d). A similar observation was made by Gao et al. that also found a deviation of the contour of the plastic zone from the shape of the dog bone in the strain field [[62](https://arxiv.org/html/2404.01852v1#bib.bib62)].
+The contour detection algorithm described in subsection [2.5](https://arxiv.org/html/2404.01852v1#S2.SS5 "2.5 Plastic zone evaluation ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") has revealed separate contours. Figure [19](https://arxiv.org/html/2404.01852v1#S4.F19 "Figure 19 ‣ 4.3 Experimentally and numerically determined plastic zone ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") b) and d) show artefacts near the plastic zone with a significant size deviation between the detected contours.
+The equal size of the contours in Figure [19](https://arxiv.org/html/2404.01852v1#S4.F19 "Figure 19 ‣ 4.3 Experimentally and numerically determined plastic zone ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") a) and c) indicates crack bifurcations, which reduce the size of the plastic zone of the primary crack.
+A similar conclusion was drawn by Bouiadjra et al. that analysed the influence of micro cracks on size and shape of the plastic zone. They stated that the occurrence of micro cracks caused by crack branching, changes the shape of the plastic zone and can lead to a bifurcation of its plastic zone’s contour [[63](https://arxiv.org/html/2404.01852v1#bib.bib63)]. This leads to the conclusion that a high resolution of the plastic zone in the HR-DIC strain field can identify crack bifurcations. The comparison between experimental and numerical analyses also confirms the dependence of the asymmetry of the plastic zone to the crack front tilt angle ψ₀ as also outlined for the numerical model in subsection[3.2](https://arxiv.org/html/2404.01852v1#S3.SS2 "3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") and visualized in Figure [12](https://arxiv.org/html/2404.01852v1#S3.F12 "Figure 12 ‣ 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation").
+
+### 4.4 Relationship between experimentally determined crack tilt angle ψ₀ and plastic zone shape difference Δ Aₚz
+
+Figure 20: Comparison of tilt angle ψ₀ and plastic zone area difference Δ Aₚz for L-T (a) and T-L specimen (b)
+
+Figure [20](https://arxiv.org/html/2404.01852v1#S4.F20 "Figure 20 ‣ 4.4 Relationship between experimentally determined crack tilt angle 𝜓₀ and plastic zone shape difference Δ⁢𝐴_pz ‣ 4 Discussion ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") compares the tilt angle ψ₀ from fracture surface analysis with the wing area difference of the plastic zone Δ Aₚz on the specimen surface from the HR-DIC system. Here, ψ₀ follows Δ Aₚz perfectly and confirms the relationship between both descriptors that have been outlined in section [1](https://arxiv.org/html/2404.01852v1#S2.T1 "Table 1 ‣ 2.4 Numerical analysis ‣ 2 Methods ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation") and visualized in Figure [13](https://arxiv.org/html/2404.01852v1#S3.F13 "Figure 13 ‣ 3.2 Parameter study: Influence of tilt angle and load on the shape and size of the plastic zone ‣ 3 Results ‣ Identification and characterization of three-dimensional crack propagation mechanism in the Aluminium alloy AA2024-T3 using high-resolution Digital Image Correlation").
+We conclude, that surface-based, 2D information based on the crack tip strain field can represent 3D crack front geometries. In standardized fatigue crack growth experiments, the fracture modes and three-dimensional features are usually neglected, and the understanding of their effects towards crack propagation behaviour is limited [[64](https://arxiv.org/html/2404.01852v1#bib.bib64)]. By numerically identifying and experimentally confirming the relationship between three- and two-dimensional crack-describing quantities, a better understanding of three-dimensional effects regarding crack propagation behaviour can be obtained.
+
+## 5 Conclusions
+
+The HR-DIC data of the plastic zone provided time-series data of a propagating fatigue crack in AA2024-T3 sheet material. After the test, 3D scans of the fracture surface revealed its local topography. Various shape descriptors were used to derive a local numerical description of both the plastic zone and the surface topography. Based on this data, a new methodology was developed that relates 2D surface information to 3D thickness effects during fatigue crack growth, including the equivalent stress intensity factor. The following conclusions can be drawn:
+
+- Temporal and high-resolution DIC data shows great potential to detect and analyze fatigue crack effects. The data can be correlated to the macroscopic crack behavior and compared with data from FE analyses to extend to 3D aspects of fatigue cracks. To distinguish between scatter and true effects, it is necessary to acquire HR-DIC data at least every 0.5mm of crack propagation.
+- Crack tilting leads to a mixed-mode condition of the crack front being represented by an asymmetric plastic zone. Therefore, we conclude that the plastic zone shape at the specimen surface represents 3D aspects of fatigue crack growth.
+- The mixed mode condition that occurs during crack tilting leads to deviation of the crack tip stress state with decrease of K_I and increase of K_III, compared to a crack under pure mode I load. The stress intensity factors can be calculated by taking into account the twisting angle that is given by the fracture surface analysis or the asymmetry of the plastic zone.
+- Correlations can be made between the tilt angle and variations in the y-coordinates of the crack tip position, as well as the plastic zone ratio.
+- The rolling directions L-T and T-L influence the crack surface topology. By considering the local tilt angle in in the stress intensity factors, the calculation of an equivalent stress intensity factor results in almost superimposed crack propagation curves.
+
+## References
+
+- [1]
+
+  J. Schijve, Fatigue of structures and materials in the 20th century and the
+  state of the art, International Journal of Fatigue 25 (8) (2003) 679–702.
+  [doi:10.1016/S0142-1123(03)00051-3](https://doi.org/10.1016/S0142-1123(03)00051-3).
+- [2]
+
+  R. O. Ritchie, R. O. Ritchie, Mechanisms of fatigue-crack propagation in
+  ductile and brittle solids, International journal of Fracture 100 (1) (1999)
+  55–83.
+  [doi:10.1023/A:1018655917051](https://doi.org/10.1023/A:1018655917051).
+- [3]
+
+  S. Chowdhury, M. Deeb, V. Zabel, Effects of parameter estimation
+  techniques and uncertainty on the selection of fatigue crack growth model,
+  Structures 19 (2019) 128–142.
+  [doi:10.1016/j.istruc.2018.11.018](https://doi.org/10.1016/j.istruc.2018.11.018).
+- [4]
+
+  C. N. Sagrillo, L. Shimizu, V. K. Goyal, Elastic–plastic fracture mechanics
+  guidance and analysis validation, Journal of Spacecraft and Rockets 59 (6) (2022) 1869–1884.
+  [doi:10.2514/1.A35387](https://doi.org/10.2514/1.A35387).
+- [5]
+
+  G. L. Gonzáles, J. A. González, V. E. Paiva, J. L. Freire, G. L. G.
+  Gonzáles, J. A. O. González, V. E. L. Paiva, J. L. F. Freire,
+  Crack-tip plastic zone size and shape via dic // crack-tip plastic zone size
+  and shape via dic, in: Fracture, Fatigue, Failure and Damage Evolution,
+  Volume 6: Proceedings of the 2018 Annual Conference on Experimental and
+  Applied Mechanics, 2019, pp. 5–10.
+  [doi:10.1007/978-3-319-95879-8{\textunderscore}2](https://doi.org/10.1007/978-3-319-95879-8_2).
+- [6]
+
+  K. H. Benrahou, M. Benguediab, M. Belhouari, M. Nait-Abdelaziz, A. Imad,
+  M. Nait-Abdelaziz, A. Imad, Estimation of the plastic zone by finite element
+  method under mixed mode (i and ii) loading, Computational Materials Science
+  38 (4) (2007) 595–601.
+  [doi:10.1016/j.commatsci.2006.04.001](https://doi.org/10.1016/j.commatsci.2006.04.001).
+- [7]
+
+  H. Y. Subramanya, S. Viswanath, R. Narasimhan, A three-dimensional numerical
+  study of mixed mode (i and ii) crack tip fields in elastic–plastic solids //
+  a three-dimensional numerical study of mixed mode (i and ii) crack tip fields
+  in elastic–plastic solids, International journal of Fracture 136 (1-4) (2005) 167–185.
+  [doi:10.1007/s10704-005-5422-5](https://doi.org/10.1007/s10704-005-5422-5).
+- [8]
+
+  D. S. Dugdale, Yielding of steel sheets containing slits, Journal of the
+  Mechanics and Physics of Solids 8.2 (1960) 100–104.
+- [9]
+
+  K. Golos, B. Wasiluk, Role of plastic zone in crack growth direction criterion
+  under mixed mode loading, International journal of Fracture 102 (4) (2000)
+  341–353.
+  [doi:10.1023/A:1007663728926](https://doi.org/10.1023/A:1007663728926).
+- [10]
+
+  B. Wasiluk, T. Hoshide, B. Wasiluk, T. Hoshide, The fracture process in
+  elastic-plastic materials under biaxial cyclic loading, International Journal
+  of Fatigue 25 (3) (2003) 221–229.
+  [doi:10.1016/S0142-1123(02)00091-9](https://doi.org/10.1016/S0142-1123(02)00091-9).
+- [11]
+
+  X. Huang, Y. Liu, X. Huang, New constraint parameters based on crack tip
+  plastic zone: Theoretical derivations and effectiveness verification,
+  International Journal of Solids and Structures 190 (2020) 129–147.
+  [doi:10.1016/j.ijsolstr.2019.11.009](https://doi.org/10.1016/j.ijsolstr.2019.11.009).
+- [12]
+
+  A. Zeinedini, A novel fixture for mixed mode i/ii/iii fracture testing of
+  brittle materials, Fatigue &amp; Fracture of Engineering Materials &amp;
+  Structures 42 (4) (2019) 838–853.
+  [doi:10.1111/ffe.12955](https://doi.org/10.1111/ffe.12955).
+- [13]
+
+  C. She, W. Guo, The out-of-plane constraint of mixed-mode cracks in thin
+  elastic plates, International Journal of Solids and Structures 44 (9) (2007)
+  3021–3034.
+  [doi:10.1016/j.ijsolstr.2006.09.002](https://doi.org/10.1016/j.ijsolstr.2006.09.002).
+- [14]
+
+  E. Wang, W. Zhou, G. Shen, Three-dimensional finite element analysis of
+  crack-tip fields of clamped single-edge tension specimens – part ii:
+  Crack-tip constraints, Engineering Fracture Mechanics 116 (2014) 144–157.
+  [doi:10.1016/j.engfracmech.2013.10.023](https://doi.org/10.1016/j.engfracmech.2013.10.023).
+- [15]
+
+  G. Pluvinage, J. Capelle, M. Hadj Méliani, A review of fracture toughness
+  transferability with constraint and stress gradient, Fatigue &amp; Fracture of
+  Engineering Materials &amp; Structures 37 (11) (2014) 1165–1185.
+  [doi:10.1111/ffe.12232](https://doi.org/10.1111/ffe.12232).
+- [16]
+
+  C. Betegón, J. W. Hancock, Two-parameter characterization of
+  elastic-plastic crack-tip fields, Journal of Mechanics and Physics of Solids
+  58 (1991) 104–113.
+- [17]
+
+  J. Zuidema, H. S. Blaauw, Slant fatigue crack growth in a1 2024 sheet material,
+  Engineering Fracture Mechanics 29 (4) (1988) 401–413.
+  [doi:10.1016/0013-7944(88)90028-8](https://doi.org/10.1016/0013-7944(88)90028-8).
+- [18]
+
+  E. Breitbarth, T. Strohmann, G. Requena, High–stress fatigue crack propagation
+  in thin aa2024–t3 sheet material, Fatigue &amp; Fracture of Engineering
+  Materials and Structures 43 (11) (2020) 2683–2693.
+  [doi:10.1111/ffe.13335](https://doi.org/10.1111/ffe.13335).
+- [19]
+
+  C. L. Felter, K. L. Nielsen, Assisted crack tip flipping under mode i thin
+  sheet tearing, European Journal of Mechanics - A/Solids 64 (2017) 58–68.
+  [doi:10.1016/j.euromechsol.2017.01.009](https://doi.org/10.1016/j.euromechsol.2017.01.009).
+- [20]
+
+  Y. Yamada, T. Lacy, Newman, J. C., Jr., B. Smith, B. Kumar, Effects of crack
+  closure on fatigue crack-growth predictions for 2024-t351 aluminum alloy
+  panels under spectrum loading, International Journal of Fatigue 29 (8) (2007)
+  1503–1509.
+  [doi:10.1016/j.ijfatigue.2006.10.026](https://doi.org/10.1016/j.ijfatigue.2006.10.026).
+- [21]
+
+  J. DuPont, Y. Yamada, T. E. Lacy, J. C. Newman, Prediction of fatigue-crack
+  growth for 7075-t7351 aluminum alloy under various flight-load spectra,
+  Engineering Fracture Mechanics 177 (2017) 79–94.
+  [doi:10.1016/j.engfracmech.2017.03.023](https://doi.org/10.1016/j.engfracmech.2017.03.023).
+- [22]
+
+  D. Kocańda, M. Jasztal, Probabilistic predicting the fatigue crack growth
+  under variable amplitude loading, International Journal of Fatigue 39 (2012)
+  68–74.
+  [doi:10.1016/j.ijfatigue.2011.03.011](https://doi.org/10.1016/j.ijfatigue.2011.03.011).
+- [23]
+
+  M. Da Carvalho Cunha, M. S. Fernandes de Lima, The influence of laser
+  surface treatment on the fatigue crack growth of aa 2024-t3 aluminum alloy
+  alclad sheet, Surface and Coatings Technology 329 (2017) 244–249.
+  [doi:10.1016/j.surfcoat.2017.08.052](https://doi.org/10.1016/j.surfcoat.2017.08.052).
+- [24]
+
+  A. Bakker, Three–dimensional constraint effects on stress intensity
+  distributions in plate geometries with through–thickness cracks, Fatigue
+  &amp; Fracture of Engineering Materials &amp; Structures 15 (11) (1992)
+  1051–1069.
+  [doi:10.1111/j.1460-2695.1992.tb00032.x](https://doi.org/10.1111/j.1460-2695.1992.tb00032.x).
+- [25]
+
+  E. Mahgoub, X. Deng, M. A. Sutton, Three-dimensional stress and deformation
+  fields around flat and slant cracks under remote mode i loading conditions,
+  Engineering Fracture Mechanics 70 (18) (2003) 2527–2542.
+  [doi:10.1016/S0013-7944(03)00082-1](https://doi.org/10.1016/S0013-7944(03)00082-1).
+- [26]
+
+  D. Camas, J. Garcia-Manrique, A. Gonzalez-Herrera, Numerical study of the
+  thickness transition in bi-dimensional specimen cracks, International Journal
+  of Fatigue 33 (7) (2011) 921–928.
+  [doi:10.1016/j.ijfatigue.2011.02.006](https://doi.org/10.1016/j.ijfatigue.2011.02.006).
+- [27]
+
+  D. BELLETT, D. TAYLOR, The effect of crack shape on the fatigue limit of
+  three-dimensional stress concentrations, International Journal of Fatigue
+  28 (2) (2006) 114–123.
+  [doi:10.1016/j.ijfatigue.2005.04.010](https://doi.org/10.1016/j.ijfatigue.2005.04.010).
+- [28]
+
+  D. BELLETT, D. TAYLOR, S. MARCO, E. MAZZEO, J. GUILLOIS, T. PIRCHER, The
+  fatigue behaviour of three-dimensional stress concentrations, International
+  Journal of Fatigue 27 (3) (2005) 207–221.
+  [doi:10.1016/j.ijfatigue.2004.07.006](https://doi.org/10.1016/j.ijfatigue.2004.07.006).
+- [29]
+
+  A. Kotousov, P. Lazzarin, F. Berto, L. P. Pook, Three-dimensional stress states
+  at crack tip induced by shear and anti-plane loading, Engineering Fracture
+  Mechanics 108 (2013) 65–74.
+  [doi:10.1016/j.engfracmech.2013.04.010](https://doi.org/10.1016/j.engfracmech.2013.04.010).
+- [30]
+
+  H. Alizadeh, D. HILLS, P. DEMATOS, D. Nowell, M. PAVIER, R. PAYNTER, D. SMITH,
+  S. Simandjuntak, A comparison of two and three-dimensional analyses of
+  fatigue crack closure, International Journal of Fatigue 29 (2) (2007)
+  222–231.
+  [doi:10.1016/j.ijfatigue.2006.03.014](https://doi.org/10.1016/j.ijfatigue.2006.03.014).
+- [31]
+
+  Florian Paysan, Eric Breitbarth, Towards three dimensional aspects of
+  plasticity-induced crack closure: A finite element simulation, International
+  Journal of Fatigue 163 (2022) 107092.
+  [doi:10.1016/j.ijfatigue.2022.107092](https://doi.org/10.1016/j.ijfatigue.2022.107092).
+- [32]
+
+  H. Liu, X. Yang, S. Li, D. Shi, H. Qi, Modeling fatigue crack growth for a
+  through thickness crack: An out-of-plane constraint-based approach
+  considering thickness effect, International Journal of Mechanical Sciences
+  178 (2020) 105625.
+  [doi:10.1016/j.ijmecsci.2020.105625](https://doi.org/10.1016/j.ijmecsci.2020.105625).
+- [33]
+
+  T. Chang, W. Guo, A model for the through-thickness fatigue crack closure,
+  Engineering Fracture Mechanics 64 (1) (1999) 59–65.
+  [doi:10.1016/S0013-7944(99)00055-7](https://doi.org/10.1016/S0013-7944(99)00055-7).
+- [34]
+
+  F. Paysan, E. Dietrich, E. Breitbarth, A robot-assisted microscopy system for
+  digital image correlation in fatigue crack growth testing, Experimental
+  Mechanics (2023).
+  [doi:10.1007/s11340-023-00964-9](https://doi.org/10.1007/s11340-023-00964-9).
+- [35]
+
+  J. Hebert, M. Khonsari, The application of digital image correlation (dic) in
+  fatigue experimentation: A review, Fatigue &amp; Fracture of Engineering
+  Materials &amp; Structures (2022).
+  [doi:10.1111/ffe.13931](https://doi.org/10.1111/ffe.13931).
+- [36]
+
+  G. L. G. Gonzáles, J. G. Diaz, J. A. O. González, J. T. P. Castro,
+  J. L. F. Freire, Determining sifs using dic considering crack closure and
+  blunting, 2191-5652 (2017) 25–36[doi:10.1007/978-3-319-42028-8{\textunderscore}4](https://doi.org/10.1007/978-3-319-42028-8_4).
+- [37]
+
+  T. L. Burnett, N. H. Holroyd, G. M. Scamans, X. Zhou, G. E. Thompson, P. J.
+  Withers, The role of crack branching in stress corrosion cracking of
+  aluminium alloys, Corrosion Reviews 33 (6) (2015) 443–454.
+  [doi:10.1515/corrrev-2015-0050](https://doi.org/10.1515/corrrev-2015-0050).
+- [38]
+
+  S. C. Forth, D. J. Herman, M. A. James, Fatigue crack growth rate and
+  stress-intensity factor corrections for out-of-plane crack growth, in:
+  Fatigue and Future Mechanics, Vol. 34, 2003.
+- [39]
+
+  S. C. Forth, W. D. Keat, L. H. Favrow, Experimental and computational
+  investigation of three–dimensional mixed–mode fatigue, Fatigue &amp;
+  Fracture of Engineering Materials and Structures 25 (1) (2002) 3–15.
+  [doi:10.1046/j.1460-2695.2002.00413.x](https://doi.org/10.1046/j.1460-2695.2002.00413.x).
+- [40]
+
+  AMAG rolling GmbH, Abnahmeprüfzeugnis 3.1 (en 10204): Inspection
+  certificate - mill certificate.
+- [41]
+
+  Y. Chen, C. Xiong, W. Liu, S. Pan, Y. Song, Y. Liu, B. Zhu, Texture evolution
+  and control of 2524 aluminum alloy and its effect on fatigue crack
+  propagation behavior, Applied Sciences 11 (12) (2021) 5550.
+  [doi:10.3390/app11125550](https://doi.org/10.3390/app11125550).
+- [42]
+
+  W. Wu, Z. Liu, Y. Hu, F. Li, S. Bai, P. Xia, Wang, C. Ye, Goss texture
+  intensity effect on fatigue crack propagation resistance in an al-cu-mg
+  alloy, Journal of Alloys and Compounds 730 (2018) 318–326.
+  [doi:10.1016/j.jallcom.2017.09.320](https://doi.org/10.1016/j.jallcom.2017.09.320).
+- [43]
+
+  ASTM International, Standard test method for measurement of fatigue crack
+  growth rates.
+  [doi:10.1520/E0647-15E01](https://doi.org/10.1520/E0647-15E01).
+- [44]
+
+  H. H. Johnson, Calibrating the electric potential method for studying slow
+  crack growth, Materials Research and Standards (5.1) (1965) 442–445.
+- [45]
+
+  D. Melching, T. Strohmann, G. Requena, E. Breitbarth, Explainable machine
+  learning for precise fatigue crack tip detection, Scientific Reports 12 (1) (2022) 9513.
+  [doi:10.1038/s41598-022-13275-1](https://doi.org/10.1038/s41598-022-13275-1).
+- [46]
+
+  T. Strohmann, D. Starostin-Penner, E. Breitbarth, G. Requena, Automatic
+  detection of fatigue crack paths using digital image correlation and
+  convolutional neural networks, Fatigue &amp; Fracture of Engineering Materials
+  and Structures 44 (5) (2021) 1336–1348.
+  [doi:10.1111/ffe.13433](https://doi.org/10.1111/ffe.13433).
+- [47]
+
+  H. A. Richard, B. Schramm, N.-H. Schirmeisen, Cracks on mixed mode loading –
+  theories, experiments, simulations, International Journal of Fatigue 62 (2014) 93–103.
+  [doi:10.1016/j.ijfatigue.2013.06.019](https://doi.org/10.1016/j.ijfatigue.2013.06.019).
+- [48]
+
+  J. Schijve, Shear lips on fatigue fractures in aluminium alloy sheet material,
+  Engineering Fracture Mechanics 14 (4) (1981) 789–800.
+  [doi:10.1016/0013-7944(81)90091-6](https://doi.org/10.1016/0013-7944(81)90091-6).
+- [49]
+
+  Jekel, Charles F., Venter, Gerhard, pwlf: A python library for fitting 1d
+  continuous piecewise linear functions (2019).
+- [50]
+
+  M. R. Ling, J. Schijve, Fractographic analysis of crack growth and shear lip
+  development under simple variable–amplitude loading, Fatigue &amp; Fracture
+  of Engineering Materials &amp; Structures 13.5 (1990) 443–456.
+- [51]
+
+  Y. Tamarin, Atlas of Stress-strain Curves, 2nd Edition, ASM International,
+  2002.
+- [52]
+
+  G. R. Irwin, Analysis of stresses and strains near the end of a crack
+  traversing a plate (1957) 361–364.
+- [53]
+
+  D. Lecompte, A. Smits, S. Bossuyt, H. Sol, J. Vantomme, D. van Hemelrijck,
+  Habraken, Quality assessment of speckle patterns for digital image
+  correlation, Optics and lasers in Engineering 44 (11) (2006) 1132–1145.
+- [54]
+
+  E. Zappa, P. Mazzoleni, A. Matinmanesh, Uncertainty assessment of digital image
+  correlation method in dynamic applications, Optics and lasers in Engineering
+  56 (2014) 140–151.
+  [doi:10.1016/j.optlaseng.2013.12.016](https://doi.org/10.1016/j.optlaseng.2013.12.016).
+- [55]
+
+  M. A. Sutton, J. H. Yan, V. Tiwari, H. W. Schreier, J. J. Orteu, The effect of
+  out-of-plane motion on 2d and 3d digital image correlation measurements,
+  Optics and lasers in Engineering 46 (10) (2008) 746–757.
+  [doi:10.1016/j.optlaseng.2008.05.005](https://doi.org/10.1016/j.optlaseng.2008.05.005).
+- [56]
+
+  H. Li, N. Chandra, Analysis of crack growth and crack-tip plasticity in ductile
+  materials using cohesive zone models, International Journal of Plasticity
+  19 (6) (2003) 849–882.
+  [doi:10.1016/S0749-6419(02)00008-6](https://doi.org/10.1016/S0749-6419(02)00008-6).
+- [57]
+
+  H. Huang, L. Xue, Prediction of slant ductile fracture using damage plasticity
+  theory, International Journal of Pressure Vessels and Piping 86 (5) (2009)
+  319–328.
+  [doi:10.1016/j.ijpvp.2008.11.027](https://doi.org/10.1016/j.ijpvp.2008.11.027).
+- [58]
+
+  A. Spagnoli, A. Carpinteri, S. Vantadori, On a kinked crack model to describe
+  the influence of material microstructure on fatigue crack growth, Frattura ed
+  Integrità Strutturale 7 (25) (2013) 94–101.
+  [doi:10.3221/IGF-ESIS.25.14](https://doi.org/10.3221/IGF-ESIS.25.14).
+- [59]
+
+  T. K. Shoemaker, Z. D. Harris, C. M. Smudde, M. R. Hill, J. T. Burns, 3d
+  fatigue crack path deflection and residual stresses in 17-4ph stainless steel
+  rod, International Journal of Fatigue 175 (2023) 107735.
+  [doi:10.1016/j.ijfatigue.2023.107735](https://doi.org/10.1016/j.ijfatigue.2023.107735).
+- [60]
+
+  K. T. Venkateswararao, W. Yu, R. O. Ritchie, Fatigue crack propagation in
+  aluminum- lithium alloy 2090: Part i. long crack behavior, Metallurgical
+  Transactions A 19 (3) (1988) 549–561.
+  [doi:10.1007/BF02649269](https://doi.org/10.1007/BF02649269).
+- [61]
+
+  L. P. Maduro, C. Baptista, M. Torres, R. C. Souza, Modeling the growth of lt
+  and tl-oriented fatigue cracks in longitudinally and transversely
+  pre-strained al 2524-t3 alloy, Procedia Engineering 10 (2011) 1214–1219.
+  [doi:10.1016/j.proeng.2011.04.202](https://doi.org/10.1016/j.proeng.2011.04.202).
+- [62]
+
+  H. Gao, Z. Lin, X. Huang, H. Shang, J. Zhan, In situ measurement of cyclic
+  plastic zone and internal strain response of q&amp;p steel near fatigue crack
+  tip region based on micro-dic, Materials 15 (17) (2022) 6114.
+  [doi:10.3390/ma15176114](https://doi.org/10.3390/ma15176114).
+- [63]
+
+  B. Bachir Bouiadjra, M. Benguediab, M. Elmeguenni, M. Belhouari, B. Serier,
+  M. Nait Abdel Aziz, Analysis of the effect of micro-crack on the plastic
+  strain ahead of main crack in aluminium alloy 2024 t3, Computational
+  Materials Science 42 (1) (2008) 100–106.
+  [doi:10.1016/j.commatsci.2007.06.012](https://doi.org/10.1016/j.commatsci.2007.06.012).
+- [64]
+
+  L. P. Pook, A 50-year retrospective review of three-dimensional effects at
+  cracks and sharp notches, Fatigue &amp; Fracture of Engineering Materials &amp;
+  Structures 36 (8) (2013) 699–723.
+  [doi:10.1111/ffe.12074](https://doi.org/10.1111/ffe.12074).
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

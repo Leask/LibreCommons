@@ -74,8 +74,8 @@ import json
 
 
 logger = logging.getLogger(__name__)
-MCP_MOUNT_PATH = '/mcp'
-A2A_MOUNT_PATH = '/a2a'
+MCP_MOUNT_PATH = '/api/mcp'
+A2A_MOUNT_PATH = '/api/a2a'
 
 
 def _configure_warning_filters() -> None:
@@ -1311,8 +1311,8 @@ def build_iic_a2a_app(a2a_base_url: str):
             "policy documents and answer related questions."
         ),
         version="1.0.0",
-        default_input_modes=["text/plain", "application/json"],
-        default_output_modes=["text/plain", "application/json", "text/markdown"],
+        default_input_modes=["text/plain"],
+        default_output_modes=["text/plain"],
         capabilities=AgentCapabilities(streaming=True),
         skills=[document_query_skill],
     )

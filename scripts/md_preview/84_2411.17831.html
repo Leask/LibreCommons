@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>84_2411.17831</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites
+
+Meghan Plumridge
+University of Cambridge
+
+Cambridge, United Kingdom
+
+map205@cam.ac.uk
+
+Rasmus Maråk
+AI Sweden
+
+Gothenburg, Sweden
+
+rasmus.marak@ai.se
+
+Chiara Ceccobello
+AI Sweden
+
+Gothenburg, Sweden
+
+
+Pablo Gómez
+European Space Astronomy Centre
+
+European Space Agency
+
+Madrid, Spain
+
+
+Gabriele Meoni
+European Centre for Earth Observation
+
+European Space Agency
+
+Frascati, Italy
+
+
+Filip Svoboda
+University of Cambridge
+
+Cambridge, United Kingdom
+
+
+Nicholas Lane
+University of Cambridge
+
+Cambridge, United Kingdom
+
+###### Abstract
+
+Segmentation of Earth observation (EO) satellite data is critical for natural hazard analysis and disaster response. However, processing EO data at ground stations introduces delays due to data transmission bottlenecks and communication windows. Using segmentation models capable of near-real-time data analysis onboard satellites can therefore improve response times. This study presents a proof-of-concept using MobileSAM, a lightweight, pre-trained segmentation model, onboard Unibap iX10-100 satellite hardware. We demonstrate the segmentation of water bodies from Sentinel-2 satellite imagery and integrate MobileSAM with PASEOS, an open-source Python module that simulates satellite operations. This integration allows us to evaluate MobileSAM’s performance under simulated conditions of a satellite constellation. Our research investigates the potential of fine-tuning MobileSAM in a decentralised way onboard multiple satellites in rapid response to a disaster. Our findings show that MobileSAM can be rapidly fine-tuned and benefits from decentralised learning, considering the constraints imposed by the simulated orbital environment. We observe improvements in segmentation performance with minimal training data and fast fine-tuning when satellites frequently communicate model updates. This study contributes to the field of onboard AI by emphasising the benefits of decentralized learning and fine-tuning pre-trained models for rapid response scenarios. Our work builds on recent related research at a critical time; as extreme weather events increase in frequency and magnitude, rapid response with onboard data analysis is essential.
+
+###### Index Terms:
+
+distributed learning, Earth observation, machine learning, onboard, segmentation
+
+## I Introduction
+
+Analysis of Earth observation (EO) satellite data is essential for disaster response. However, satellite data is not available to end-users in real-time; data must be down-linked from a satellite to a ground station and subsequently processed, before being distributed to end-users for further analysis. This workflow significantly delays the response to real-time hazards, as the satellite must first travel to a specific point before transmission to a ground station can begin. The situation is further complicated as the number of EO satellites deployed in orbit is projected to triple within the next decade [[1](https://arxiv.org/html/2411.17831v1#bib.bib1)], and these satellites are equipped with increasingly sophisticated instruments, generating unprecedented volumes of data. Transmitting these larger volumes of data to ground stations becomes increasingly challenging due to existing limitations in bandwidth and scarce communication windows.
+
+Recent advancements in satellite hardware offer promising solutions for improving rapid response capabilities [[2](https://arxiv.org/html/2411.17831v1#bib.bib2)], [[3](https://arxiv.org/html/2411.17831v1#bib.bib3)]. Satellites equipped with central, graphical and vision processing units (CPUs, GPUs and VPUs) are now capable of running demanding onboard applications, reducing the reliance on ground-based data processing facilities. Important milestones have occurred within the last five years; the European Space Agency demonstrated the first instance of a deep learning model running on a commercial processor, in-orbit, as part of the PhiSat-1 mission [[4](https://arxiv.org/html/2411.17831v1#bib.bib4)]. More recently, in 2023, [[5](https://arxiv.org/html/2411.17831v1#bib.bib5)] demonstrated the first instance of training a deep learning model onboard EO satellite hardware, highlighting the advantages of deploying pre-trained models onboard.
+
+In addition to the adaptation of pre-trained models, distributing ML workflows also appears to be advantageous in terms of rapid response. Federated learning (FL) brings complex models to the data, avoiding the need for transmission of large volumes of data. The learning can be distributed among a number of agents within the distributed system that communicate and share their model updates via a central server. Constellations of satellites are suitable contenders for distributed workflows and very recent work has started to explore this topic. In the context of EO, FL has recently been demonstrated for scene classification and compression tasks [[7](https://arxiv.org/html/2411.17831v1#bib.bib7), [6](https://arxiv.org/html/2411.17831v1#bib.bib6)]. Work by [[8](https://arxiv.org/html/2411.17831v1#bib.bib8)] also provides an overview of FL in the context of EO missions.
+
+In this study, we further explore the topic of fine-tuning pre-trained models onboard EO satellites, in a decentralised way, to support rapid response during disaster scenarios by:
+
+1. Fine-tuning a pre-trained segmentation model on a satellite processor, to minimise the amount of time and data required for model fine-tuning.
+2. Distributing fine-tuning between multiple satellites within a constellation, to explore how the rate of fine-tuning varies.
+
+### I-A Segmentation Modelling
+
+Segmentation models are effective at hazard geo-location. A review of segmentation methods by [[9](https://arxiv.org/html/2411.17831v1#bib.bib9)] concluded that deep learning, in particular convolutional neural networks (CNNs), are most promising for EO data, requiring less manual intervention compared with traditional methods. However, despite the adoption of CNNs to process payload data onboard satellites [[10](https://arxiv.org/html/2411.17831v1#bib.bib10), [11](https://arxiv.org/html/2411.17831v1#bib.bib11), [12](https://arxiv.org/html/2411.17831v1#bib.bib12)], their use for scenarios with scarce labeled training examples is limited [[10](https://arxiv.org/html/2411.17831v1#bib.bib10), [13](https://arxiv.org/html/2411.17831v1#bib.bib13)]. Our study aims to address this problem by fine-tuning a lightweight version of Meta AI’s segment anything model (SAM) [[14](https://arxiv.org/html/2411.17831v1#bib.bib14)].
+
+SAM has been trained on more than 1 billion images and is regarded as a benchmark model for computer vision. It has demonstrated exceptional generalisation capabilities, requiring little to no re-training when working with unseen datasets. A study by [[15](https://arxiv.org/html/2411.17831v1#bib.bib15)] investigated the applicability of SAM for remote sensing applications. Despite some promising results, the authors recommend exploring fine-tuning to improve performance with coarser resolution EO data, which we do in this study. Recently, several light-weight implementations of SAM have been developed, which opens up the possibility of deploying these lighter weight models onboard satellite hardware. We use MobileSAM, which is 60 times smaller than the original SAM, due to the use of a smaller image encoder, with comparable performance [[16](https://arxiv.org/html/2411.17831v1#bib.bib16)]. By using a foundation model, we significantly limit the need for labelled training data. Moreover, by moving the training directly onboard, fine-tuning can be performed as soon as data are acquired.
+
+### I-B Distributed learning with PASEOS
+
+Training models in space poses fundamentally different constraints than on Earth. In orbit, spacecraft need to regulate their temperature, manage power efficiently, and deal with constantly changing availability and limited bandwidth of communication links. This influences the feasibility of running ML methods onboard a satellite. One way to simulate the operational environment of EO satellites is with the open-source Python module PASEOS [[17](https://arxiv.org/html/2411.17831v1#bib.bib17)]. PASEOS offers utilities for monitoring onboard and operational constraints, including thermal, power, bandwidth and communication constraints. In this work, we use PASEOS to observe power and temperature trends during training of MobileSAM onboard multiple satellites, as well as communication windows. We demonstrate the segmentation workflow on a Unibap iX10-100 satellite processor for simulated operational environments.
+
+### I-C Contributions
+
+The key contributions of this work are as follows:
+
+1. We demonstrate for the first time use of a SAM model onboard satellite hardware.
+2. We explore different distributed learning scenarios among EO satellites within a constellation, with a key goal of rapid response.
+3. We integrate MobileSAM with the PASEOS simulation software, developing a code base that enables easy reproduction of our results.
+4. We demonstrate reduced latencies, from initial observation to actionable information of disaster scenarios.
+
+This study explores these concepts whilst considering typical operational constraints for onboard satellite constellation scenarios. Our demonstration is also relevant for the planetary science community, where bandwidth bottlenecks are significantly worse compared to Earth orbit-based scenarios.
+
+## II Methodology
+
+Our methodology consists of: 1) data acquisition and pre-processing, 2) integration of MobileSAM with PASEOS, 3) model deployment and bench-marking on satellite hardware.
+
+### II-A Data Selection and Preparation
+
+The WorldFloods dataset [[19](https://arxiv.org/html/2411.17831v1#bib.bib19), [11](https://arxiv.org/html/2411.17831v1#bib.bib11)] is used for model fine-tuning. The dataset comprises Sentinel-2 L1C satellite images and corresponding flood segmentation masks for global flood events between 2019 and 2023 [[11](https://arxiv.org/html/2411.17831v1#bib.bib11), [19](https://arxiv.org/html/2411.17831v1#bib.bib19)]. The complete dataset is 315 GB in size and already divided into training, validation and testing subsets, ensuring diverse global sampling. We process the data according to the steps below; an example satellite image and ground truth mask is shown in Fig. [1](https://arxiv.org/html/2411.17831v1#S2.F1 "Figure 1 ‣ II-A Data Selection and Preparation ‣ II Methodology ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"):
+
+![Figure 1](assets/84_2411.17831/WF_Input2.png)
+
+
+Figure 1: Example of a 256x256 satellite tile and corresponding ground truth flood mask from the WorldFloods dataset, with a bounding box.
+
+- Image pairs of Sentinel-2 data and corresponding labelled water masks are downloaded from HuggingFace [[18](https://arxiv.org/html/2411.17831v1#bib.bib18)].
+- Data are cropped into tiles of 256x256 pixels, to facilitate identification of single water bodies.
+- Tiles containing clouds or not containing water bodies are removed.
+- NDWI, the normalised difference water index, is calculated and added to the satellite data. NDWI increases the contrast between water bodies and vegetation.
+- However, since SAM models have been pre-trained on 3-channel red, green and blue (RGB) data; they are not designed to handle 13-band satellite data. We therefore extract only the bands corresponding to the RGB channels (bands 2, 3 and 4). Our code also allows the replacement of one of the RGB bands with NDWI.
+- The satellite data are normalised based on their standard deviation.
+- The ground truth data are converted to binary masks, where pixel values of 1 represent water.
+- Finally, bounding box coordinates covering water bodies are extracted; SAM models require input prompts to guide the model during fine-tuning. The use of bounding boxes limits issues with class imbalance.
+
+After processing, the training subset contains significantly less data, only 1.3 GB (1840 tile pairs). The data is equally split among 8 satellites and is sufficiently small to be stored onboard the Unibap hardware. An important assumption is that labelled training samples are already available onboard the satellites. In the future we plan to rely on semi-supervised or self-supervised methods to compensate for this.
+
+### II-B Segmentation Modelling
+
+MobileSAM is a lightweight segmentation model designed to run on edge devices. The model architecture is shown in Fig. [2](https://arxiv.org/html/2411.17831v1#S2.F2 "Figure 2 ‣ II-B Segmentation Modelling ‣ II Methodology ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"). Like the original SAM, it consists of an image encoder and mask decoder. However, MobileSAM is significantly smaller, containing 5.78 million parameters in the image encoder compared to 632 million in the original SAM. Both variants use the same mask decoder.
+
+![Figure 2](assets/84_2411.17831/MobileSAM2.png)
+
+
+Figure 2: MobileSAM model architecture. Image adapted from [[16](https://arxiv.org/html/2411.17831v1#bib.bib16)].
+
+In this work, we fine-tune only the mask decoder. The input images and bounding boxes are resized to 1024x1024 for model compatibility with the image encoder. While this is assumed to impact the memory footprint, modifications to the image encoder fall outside the scope of this preliminary investigation. We utilise sigmoid activation to handle the binary segmentation task and configure the code to allow easy variation of batch sizes, band combinations, learning rates, optimisers and loss functions. We identify the optimal configuration by maximising training and validation losses. The results presented use a batch size of 16, a learning rate of 1e-5, the Adam optimizer and mean squared error loss.
+
+### II-C Satellite Hardware
+
+To investigate the feasibility of onboard model fine-tuning, we benchmark this process on an iX10-100 satellite processor developed by Unibap. This radiation-tolerant processor is equipped with a diverse set of compute, including CPU, an onboard GPU and a VPU, to enable in-orbit processing of demanding space applications [[20](https://arxiv.org/html/2411.17831v1#bib.bib20)].
+
+### II-D Operational Constraints Modelling
+
+Running processes onboard satellite hardware will both impact and be impacted by the operational constraints of the satellite. Quantifying measurements such as the temperature of the hardware and the battery power is essential to determine the feasibility of running processes onboard. Additionally, in the context of rapid, distributed model fine-tuning, accurately modelling communication windows between satellites and the ground stations that they communicate with is critical. The PASEOS simulation software enables our evaluation of these aspects. More details about the software can be found in the related paper [[17](https://arxiv.org/html/2411.17831v1#bib.bib17)].
+
+![Figure 3](assets/84_2411.17831/FlowChart4.png)
+
+
+Figure 3: Flow chart showing the PASEOS decision-making process.
+
+
+TABLE I: Simulation Scenarios. Both scenarios contain 8 satellites in sun-synchronous orbits.
+
+| **Simulation Scenario** | **Communication Agents** | **Orbital Parameters** **Altitude** | **Orbital Parameters** **Inclination** | **Orbital Parameters** **Orbits/day** |
+| --- | --- | --- | --- | --- |
+| 1 | 3 ground stations | 786 km | 98.6 degrees | 14.3 |
+| 2 | 1 relay | 450 km | 97.4 degrees | 15.4 |
+
+
+We configure simulation scenarios as described in Table. [I](https://arxiv.org/html/2411.17831v1#S2.T1 "TABLE I ‣ II-D Operational Constraints Modelling ‣ II Methodology ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"). In particular, we model the power consumption and thermal impact on satellites when performing the following operations: 1) fine-tuning the MobileSAM model on unique data that each satellite collects, 2) conducting inference with the MobileSAM model, 3) exchanging model weights when a satellite reaches a communication window. A simple flow-chart is shown in Fig. [3](https://arxiv.org/html/2411.17831v1#S2.F3 "Figure 3 ‣ II-D Operational Constraints Modelling ‣ II Methodology ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"). PASEOS is configured such that a satellite will stand-by and avoid partaking in one of the activities in Fig. [3](https://arxiv.org/html/2411.17831v1#S2.F3 "Figure 3 ‣ II-D Operational Constraints Modelling ‣ II Methodology ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites") if the battery state-of-charge drops below 0.2 or the temperature exceeds 40∘C. By exchanging models between the satellites, the data does not need to be transferred. Of particular note is the configuration of communication agents. In scenario 1, satellites within the constellation exchange their model parameters when they are within a communication window with one of three ground stations located on Earth. The ground stations are located at Matera (Italy), Svalbard (Norway) and Maspalomas (Spain) [[21](https://arxiv.org/html/2411.17831v1#bib.bib21)]. In contrast, satellites in scenario 2 exchange their model updates via the European Data Relay Satellite System (EDRS), a geostationary relay satellite specifically configured for exchange of information between space-bound systems [[22](https://arxiv.org/html/2411.17831v1#bib.bib22)]. We subsequently evaluate how the frequency of model updates impacts the rate of model convergence during fine-tuning. In both scenarios, we assume a downlink speed of 10 Mbit/second when a satellite exchanges it’s model with a ground station or the EDRS. Finally, to enable our modelling of a constellation of satellites, PASEOS is used with the message parsing interface (MPI) which we utilise to facilitate parallelisation. In this setup, each satellite is one MPI rank.
+
+## III Results
+
+Before fine-tuning, baseline performance of the pre-trained MobileSAM model is evaluated, as shown in Fig. [4](https://arxiv.org/html/2411.17831v1#S3.F4 "Figure 4 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"). A disaster site from the original Worldfloods test dataset, located in Ylitornio, Finland, is selected. Ylitornio experienced flooding in 2018 [[26](https://arxiv.org/html/2411.17831v1#bib.bib26)]. The model has not been trained on any data from this region. From Fig. [4](https://arxiv.org/html/2411.17831v1#S3.F4 "Figure 4 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"), it can be seen that the model commonly overestimates the extent of a water body. The IoU before fine-tuning is measured at 0.47 on the 17 samples from the disaster site. Further IoU measurements on the full evaluation set of 167 tiles are displayed in Fig. [5](https://arxiv.org/html/2411.17831v1#S3.F5 "Figure 5 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites").
+
+![Figure 4](assets/84_2411.17831/PreFT_16.png)
+
+
+Figure 4: Segmentation performance of the MobileSAM model before fine-tuning. Images show water body samples from the disaster site test location at Ylitornio.
+
+![Figure 5](assets/84_2411.17831/IoUPlots3.png)
+
+
+Figure 5: Cumulative frequency of IoU values for a satellite from each scenario.
+
+The time required for model fine-tuning is benchmarked on the Unibap iX10-100 device; training one batch of 16 satellite and ground truth tile pairs takes 2.01 seconds on the Unibap GPU. Over a simulation period of 24-hours, the GPU can therefore fine-tune on 42,985 batches of data corresponding to 2,687 tile pairs. After benchmarking on the Unibap device, full simulations and model fine-tuning are conducted on NVIDIA A100-SXM4-40GB GPUs provided by the JASMIN data analysis facility [[27](https://arxiv.org/html/2411.17831v1#bib.bib27)]. The GPU cluster consists of 4 nodes each containing 4 GPUs, enabling our simulation of 8 satellites individually training on GPUs.
+
+Since both simulation scenarios run for a 24-hour period, with a disaster site revisit time of nearly 15 hours, during this time at least one of the satellites within the constellation will pass over the disaster site. When any satellite in the constellation passes over the disaster site, the most recent fine-tuned model checkpoint is used to test segmentation performance. Fig. [6](https://arxiv.org/html/2411.17831v1#S3.F6 "Figure 6 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites") shows the training loss over time for each scenario as the satellites train and exchange their model updates. In both simulation scenarios, the model appears to converge very rapidly, after just a few hours of training. Hence the satellites would be able to provide actionable information on the disaster much sooner. This could enable rapid alerting of disaster events within just a few hours of fine-tuning. If the same training were to be conducted on the ground, this would incur delays as each satellite first needs to transfer their data to a ground station.
+
+![Figure 6](assets/84_2411.17831/TrainLossPlots3.png)
+
+
+Figure 6: Satellite conditions during model training and evaluation. Model exchanges are shown for just a one hour period for demonstration purposes.
+
+Also of note is the frequency of communication updates. In scenario 1, satellites exchange their model updates via the ground stations 150 times. In contrast, satellites in scenario 2 exchange their model updates more frequently, 280 times, via the geostationary relay. From Fig. [6](https://arxiv.org/html/2411.17831v1#S3.F6 "Figure 6 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"), it can be seen that the training losses in both scenarios appear very similar, despite more frequent communication in scenario 2. The most notable difference is the more rapid convergence in scenario 2 within the first two hours. However, given the cost of using the EDRS for communication, this potentially outweighs the small observed benefit. These initial findings align with the work of [[7](https://arxiv.org/html/2411.17831v1#bib.bib7)], which provides more detailed analyses of different communication scenarios. This highlights the importance of scenario-specific optimisation, where communication frequency must balance convergence speed, model performance and operational expenses.
+
+Finally, parameters such as the state of charge and the temperature of the hardware are also captured during training and communication. An example of the state of charge is shown in Fig. [7](https://arxiv.org/html/2411.17831v1#S3.F7 "Figure 7 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites") for one satellite in each scenario. The state of charge is colour-coded according to the activity the satellite was performing at the time.
+
+![Figure 7](assets/84_2411.17831/SoC_Temp3.png)
+
+
+Figure 7: Example for one satellite from each scenario showing the state of charge over time as the satellite performs various activities.
+
+Fig. [7](https://arxiv.org/html/2411.17831v1#S3.F7 "Figure 7 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites") also shows windows during which the satellite is in eclipse and hence not being charged by the sun. It can be observed that in both scenarios the satellites occasionally fall below their threshold state of charge. When this happens, the satellite remains in ”Standby” mode until it is sufficiently recharged and can continue with fine-tuning.
+
+In terms of segmentation performance at the disaster site, notable improvements are observed, as shown in Fig. [8](https://arxiv.org/html/2411.17831v1#S3.F8 "Figure 8 ‣ III Results ‣ Rapid Distributed Fine-tuning of a Segmentation Model Onboard Satellites"). In some cases, where the ground truth is imperfect, the model results appear even superior to the ground truth. After fine-tuning with the NDWI band, the IoU score increases by 46.8%, from 0.47 to 0.69 for scenario 2 and 36.2% for scenario 1. We note that the reported IoU should be considered within the limitations of training on an imperfect ground truth dataset; a large number of ground truth samples within the WorldFloods dataset appeared to be incorrect. For example, some satellite images were entirely or partially covered by cloud, but not labelled as cloudy in the ground truth and hence missed in our filtering. Additionally, and more commonly, a water body may be labelled in the ground truth, but imperfectly. Samples which appeared obviously incorrect were removed from the filtered training dataset. However, it is still the case that most ground truth samples do not perfectly align with the water body in the satellite image, which will thus limit the training.
+
+![Figure 8](assets/84_2411.17831/PostFT_16.png)
+
+
+Figure 8: Segmentation performance of the MobileSAM model after fine-tuning under scenario 2. Images show water body samples from the disaster site test location at Ylitornio.
+
+Despite very promising initial results, the fine-tuned model does struggle to perfectly map flooded regions, in contrast to clearly defined water bodies which it segments very well. Increasing the number of flood water examples in the training dataset is an immediate next step that can be explored and should yield fast improvements. Additionally, these scenarios can be repeated for other disaster sites to increase confidence in our measured improvement.
+
+## IV Concluding Remarks
+
+Overall, our work demonstrates the rapid adaptability of MobileSAM to the EO domain when fine-tuned on a very small dataset. We also observe that, when accounting for operational constraints such as temperature and power, MobileSAM can effectively be fine-tuned onboard satellite hardware, benefiting from distributed learning within a satellite constellation and speeding up critical response time. These results are promising for the field of onboard EO data analysis; rapid fine-tuning can enable near-real-time analysis of hazards onboard satellite hardware, removing the bottlenecks associated with down-linking satellite data to ground stations.
+
+There are many avenues to explore in future studies. Firstly, more refined fine-tuning of the MobileSAM model can be explored by incorporating light-weight adaptor modules in the encoder. Such fine-tuning has recently been demonstrated with promising results by [[24](https://arxiv.org/html/2411.17831v1#bib.bib24)] and [[25](https://arxiv.org/html/2411.17831v1#bib.bib25)] for the original SAM.
+
+Additionally, although the MobileSAM model demonstrates few-shot learning, requiring only a fraction of the original data for model fine-tuning, there still remains reliance on labeled training samples. Uploading training samples to a satellite is an additional bottleneck in terms of both latency and storage space and so this is a key limitation to address. Furthermore, overfitting risks associated with small, domain-specific datasets necessitate careful monitoring. Future work will consider self-supervised learning approaches to mitigate these potential biases and enhance model adaptability to diverse EO scenarios.
+
+Finally, our fine-tuning uses Sentinel-2 data which has already undergone some ground-based processing. Subsequent work will investigate the efficacy of fine-tuning with the rawest forms of satellite data, as it would be acquired onboard.
+
+## V Supplementary
+
+### V-A Data and Code Availability
+
+To facilitate reproducibility, code used for data acquisition and pre-processing, modelling and hardware simulation, are made available in the following repository: https://github.com/aidotse/Decentralized-EO/tree/main. Notebooks are also available for demonstration purposes.
+
+### V-B Conflicts of Interest
+
+The authors declare, to the best of their knowledge, no conflicting interests.
+
+## Acknowledgments
+
+The authors thank the reviewers for their thoughtful comments and acknowledge Unibap, who provided access to the iX10-100 satellite processor. Meghan Plumridge acknowledges the UKRI Centre for Doctoral Training in the Application of Artificial Intelligence to the study of Environmental Risks (AI4ER), led by the University of Cambridge and the British Antarctic Survey. The work of Rasmus Maråk and Chiara Ceccobello was funded by the project SpaceEdge Phase 2 under Swedish National Space Agency grant P5-8-3-0003.
+
+## References
+
+- [1]
+
+  Novaspace, ”Earth Observation Satellite Systems”, Euroconsult Digital platform, Available at: &lt;https://digital-platform.euroconsult-ec.com/product/earth-observation-satellite-systems-database/&gt; (Accessed: 22 July 2024).
+- [2]
+
+  G. Furano, G. Meoni, A. Dunne, D. Moloney, V. Ferlet-Cavrois, A. Tavoularis, et al., ”Towards the use of artificial intelligence on the edge in space systems: Challenges and opportunities,” IEEE Aerospace and Electronic Systems Magazine, vol. 35, no. 12, pp. 44-56, 2020.
+- [3]
+
+  Kothari, V., Liberis, E. and Lane, N.D., ”The Final Frontier: Deep Learning in Space,” Proceedings of the 21st International Workshop on Mobile Computing Systems and Applications., Mar. 2020.
+- [4]
+
+  Φ-sats programme: Φ-Lab, ”Φ-sats programme”, European Space Agency, Available at: &lt;https://philab.esa.int/flagship-programmes/phi-sats-programme/&gt; (Accessed: 22 July 2024).
+- [5]
+
+  Růžička, V. Gonzalo Mateo-García, C. Bridges, C. Brunskill, C. Purcell, N. Longépé, et al., ”Fast model inference and training on-board of Satellites”, IGARSS 2023 - 2023 IEEE International Geoscience and Remote Sensing Symposium [Preprint], 2023.
+- [6]
+
+  P. Gómez and G. Meoni, ”Tackling the Satellite Downlink Bottleneck with Federated Onboard Learning of Image Compression,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (in press), 2024.
+- [7]
+
+  J. Östman, P. Gómez, V. M. Shreenath, and G. Meoni, ”Decentralised semi-supervised onboard learning for scene classification in low-earth orbit,” arXiv preprint arXiv:2305.04059, 2023.
+- [8]
+
+  Matthiesen, B., Razmi, N., Leyva-Mayorga, I., Dekorsy, A. and Popovski, P. ”Federated Learning in Satellite Constellations” IEEE Network, pp.1–16., 2023.
+- [9]
+
+  N. Bagwari, S. Kumar, and V. S. Verma, ”A comprehensive review on segmentation techniques for satellite images,” Archives of Computational Methods in Engineering, vol. 30, no. 7, pp. 4325-4358, 2023.
+- [10]
+
+  G. Meoni, M. Märtens, D. Derksen, K. See, T. Lightheart, A. Sécher, et al., ”The OPS-SAT case: A data-centric competition for onboard satellite image classification,” Astrodynamics, vol. 2522-0098, Mar. 2024.
+- [11]
+
+  G. Mateo-Garcia, J. Veitch-Michaelis, L. Smith, S. V. Oprea, G. Schumann, Y. Gal, et al., ”Towards global flood mapping onboard low cost satellites with machine learning,” Scientific Reports, vol. 11, no. 1, 2021.
+- [12]
+
+  G. Giuffrida, L. Fanucci, G. Meoni, M. Batič, L. Buckley, A. Dunne, et al., ”The Φ-Sat-1 Mission: The First On-Board Deep Neural Network Demonstrator for Satellite Earth Observation,” IEEE Transactions on Geoscience and Remote Sensing, vol. 60, pp. 1-14, 2022.
+- [13]
+
+  A. Sebastianelli, M. P. Del Rosso, and S. L. Ullo, ”Automatic dataset builder for machine learning applications to satellite imagery,” SoftwareX, vol. 15, p. 100739, 2021.
+- [14]
+
+  A. Kirillov, E. Mintun, N. Ravi, H. Mao, C. Rolland, L. Gustafson, et al., ”Segment anything,” arXiv.org, 2023.
+- [15]
+
+  L. P. Osco, Q. Wu, E. L. de Lemos, W. N. Gonçalves, A. P. M. Ramos, J. Li, et al., ”The segment anything model (Sam) for remote sensing applications: From zero to one shot,” arXiv.org, 2023.
+- [16]
+
+  C. Zhang, D. Han, Y. Qiao, J. U. Kim, S.-H. Bae, S. Lee, et al., ”Faster segment anything: Towards lightweight sam for mobile applications,” arXiv.org, 2023.
+- [17]
+
+  P. Gómez, J. Östman, V. M. Shreenath, and G. Meoni, ”Paseos simulates the environment for operating multiple spacecraft,” arXiv.org, 2023.
+- [18]
+
+  Datasets at Hugging Face., ”ISP-UV-es/worldfloodsv2,” Hugging Face, 2024. [Online]. Available: &lt;https://huggingface.co/datasets/isp-uv-es/WorldFloodsv2&gt;.
+- [19]
+
+  E. Portalés-Julià, G. Mateo-García, C. Purcell, and L. Gómez-Chova, ”Global flood extent segmentation in optical satellite images,” Scientific Reports, vol. 13, no. 1, pp. 20316, Nov. 2023.
+- [20]
+
+  Unibap, ”SpaceCloud® IX10-100 solution,” Unibap SpaceCloud Hardware, [Online]. Available: &lt;https://unibap.com/solutions/spacecloud-hardware/ix10/&gt;.
+- [21]
+
+  European Space Agency, ”Sentinel-2 operations”, ESA, no date. [Online]. Available: &lt;https://www.esa.int/Enabling_Support/Operations/Sentinel-2_operations&gt; (Accessed: 22 July 2024).
+- [22]
+
+  European Space Agency, ”European Data Relay Satellite System (EDRS) overview”, ESA CSC, Available: &lt;https://connectivity.esa.int/european-data-relay-satellite-system-edrs-overview&gt; (Accessed: 22 July 2024).
+- [23]
+
+  Thales Group, ”Sentinel-2: So much data, so Little Time”, Thales Group, 2016. [Online]. Available: &lt;https://www.thalesgroup.com/en/critical-information-systems-and-cybersecurity/news/sentinel-2-so-much-data-so-little-time&gt; (Accessed: 22 July 2024).
+- [24]
+
+  J. Wu, W. Ji, Y. Liu, H. Fu, M. Xu, Y. Xu, et al., ”Medical SAM Adapter: Adapting Segment Anything Model for Medical Image Segmentation,” arXiv.org, 2023.
+- [25]
+
+  X. Pu, H. Jia, L. Zheng, F. Wang, and F. Xu, ”ClassWise-SAM-Adapter: Parameter Efficient Fine-tuning Adapts Segment Anything to SAR Domain for Semantic Segmentation,” arXiv.org, 2024.
+- [26]
+
+  Copernicus EMS, 2018. [Online]. Available &lt;https://emergency.copernicus.eu/mapping/system/files/components/EMSR284_01YLITORNIONORTHERN_01DELINEATION_MONIT01_v1_300dpi.pdf&gt;. [Accessed: 17-July-2024].
+- [27]
+
+  JASMIN, ”About JASMIN,” JASMIN, 2024. [Online]. Available: &lt;https://jasmin.ac.uk/about/&gt;. [Accessed: 27-May-2024].
+- [28]
+
+  Thales Group, ”Sentinel-2: So much data, so Little Time”, Thales Group, 2016. [Online]. Available: &lt;https://www.thalesgroup.com/en/critical-information-systems-and-cybersecurity/news/sentinel-2-so-much-data-so-little-time&gt; (Accessed: 22 July 2024).
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>

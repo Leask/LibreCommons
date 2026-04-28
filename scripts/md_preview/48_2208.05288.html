@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="../md/" />
+  <title>48_2208.05288</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #0b0f17;
+      color: #eef2f7;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    #root { max-width: 1040px; margin: 0 auto; }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+    a { color: #60a5fa; }
+    p, li { font-size: 1.05rem; }
+    img { max-width: 100%; height: auto; display: block; }
+    pre, code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { overflow-x: auto; padding: 12px; background: #111827; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #374151; padding: 10px 12px; vertical-align: top; }
+    th { background: #111827; }
+    blockquote { border-left: 4px solid #374151; margin: 16px 0; padding-left: 16px; color: #cbd5e1; }
+    .katex-error {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #92400e;
+      background: #2b1b17;
+      color: #fed7aa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">Loading…</div>
+  <script id="markdown-source" type="text/plain">
+# Forcing Axioms and Definabilty of the Nonstationary Ideal on ω₁
+
+Stefan Hoffelner¹, Paul Larson², Ralf Schindler and Liuzhen Wu
+
+The first and the third author were supported by funded by the Deutsche Forschungsgemeinschaft (DFG German Research Foundation) under Germanys Excellence Strategy EXC 2044 390685587, Mathematics Münster: Dynamics-Geometry-Structure.
+
+The second author was supported in part by NSF research grants DMS-1201494 and DMS-1764320. (5.6.2022)
+
+###### Abstract
+
+We show that under BMM and “there exists a Woodin cardinal", the nonstationary ideal on ω₁ can not be defined by a Σ₁ formula with parameter A⊂ω₁. We show that the same conclusion holds under the assumption of Woodin’s (∗)-axiom.
+We further show that there are universes where BPFA holds and NS_ω₁ is Σ₁(ω₁)-definable. Last we show that if the canonical inner model with one Woodin cardinal M₁ exists, there is a universe where NS_ω₁ is saturated, Σ₁(ω₁)-definable and MA_ω₁ holds.
+
+## 1 Introduction
+
+This article deals with the possibility of a (boldface) Δ₁-definition (over $H(\omega_{2})$) of the nonstationary ideal on ω₁ in the presence of various forcing axioms. As we shall see, stronger assumptions rule out the existence of such Σ₁-definitions, whereas weaker assumptions are consistent with such Σ₁-definitions, even in the presence of NS_ω₁ being saturated.
+
+The main results are as follows.
+
+###### Theorem 1.1.
+
+Assume BMM and that there exists a Woodin cardinal. Then for no Σ₁-formula φ(v₀,v₁) and no parameter A⊂ω₁ does it hold that
+
+
+$$
+\forall S\in P(\omega_{1})(S\text{is stationary}\Leftrightarrow\varphi(S,A)).
+$$
+
+
+###### Theorem 1.2.
+
+Assume Woodin’s axiom (∗), then there is no A⊂ω₁ and no Σ₁-formula φ(-,A) in the language of set theory such that
+
+
+$$
+\forall S\in P(\omega_{1})\,(S\text{is stationary}\Leftrightarrow\varphi(S,A)).
+$$
+
+
+In contrast to these two impossibility results we also obtain two theorems which show that under weaker assumptions, Σ₁ definitions of NS_ω₁ are possible.
+
+###### Theorem 1.3.
+
+There is a universe in which BPFA holds and NS_ω₁ is Σ₁(ω₁)-definable.
+
+###### Theorem 1.4.
+
+Assume that the canonical inner model with one Woodin cardinal M₁ exists. Then there is a generic extension of M₁ where
+NS_ω₁ is saturated and Σ₁(ω₁)-definable and MA_ω₁ holds.
+
+The paper is organized as follows. We will prove the theorems in the order stated above, thus we start with the two impossibility results, then follow up with the two possibility results. The methods and techniques which are used in this article are quite varied and we will provide only very little preliminary definitions, instead assuming the reader knows the basics of the stationary tower forcing (see [[7](#bib.bib7)] for an extensive account) and ℙₘₐₓ (see [[6](#bib.bib6)] or [[14](#bib.bib14)]), as well as the coding technique of A. Caicedo and B. Velickovic ([[1](#bib.bib1)]).
+
+## 2 Impossibility Results
+
+This section collects two results which show that strong assumptions entail the impossibility of a boldface Σ₁-definition of NS_ω₁. We assume that the reader is familiar with Woodin’s stationary tower and with ℙₘₐₓ-forcing.
+
+### 2.1 Impossibility under BMM+“There exists a Woodin Cardinal"
+
+The goal of this section is to prove that under BMM+“there exists a Woodin cardinal", no Σ₁ formula (boldface) can define stationary subsets of ω₁ correctly.
+
+###### Theorem 2.1.
+
+Assume BMM and the existence of a Woodin cardinal δ. Then for no parameter A⊂ω₁ and for no Σ₁-formula φ(-,A) in the language of set theory, does φ define the stationary subsets of ω₁ i.e, we do not have that
+
+
+$$
+\forall T\in P(\omega_{1})(T\text{is stationary}\Leftrightarrow\varphi(T,A)).
+$$
+
+
+###### Proof.
+
+Assume for a contradiction that there is a Σ₁- formula φ and a set A⊂ω₁ such that ∀ T∈ P(ω₁)(T is stationary iff φ(T,A)). Let δ be our Woodin cardinal.
+
+Let
+
+
+$$
+S_{0}=\lbrace X\prec H(\omega_{2})\,:\,|X|=\aleph_{1}\land X\text{is transitive}\rbrace
+$$
+
+
+and let g be ℙ_&lt;δ-generic over V where ℙ_&lt;δ is the associated full stationary tower.
+Let us pick a generic filter g which contains S₀, which is possible by the stationarity of S₀. As usual we can form the generic elementary embedding in the universe V[g]:
+
+
+$$
+j:V\rightarrow M\subset V[g]
+$$
+
+
+for a transitive inner model M of V[g]. Membership in the generic filter g for the stationary tower forcing can be characterized using j, namely
+we have that
+
+
+$$
+\forall a(a\in g\leftrightarrow j"\bigcup a\in j(a))
+$$
+
+
+thus S₀ ∈ g yields j"H(ω₂)^V ∈ j(S₀).
+In particular j"H(ω₂)^V is transitive, and as $H(\omega_{2})^{V}$ is the transitive collapse of j"H(ω₂)^V, we obtain that j"H(ω₂)^V=H(ω₂)^V and that the critical point crit(j) of the elementary embedding j must be ≥ω₂^V.
+As $H(\omega_{2})^{V}\in j(S_{0})$, $|H(\omega_{2})^{V}|=\aleph_{1}$ in M, so crit(j)=ω₂^V.
+
+We have P(ω₁)∩ V∈ M. Indeed by BMM, ${}2^{\aleph_{1}}=\aleph_{2}$, so let f:ω₂ → P(ω₁)∩ V be a bijection with f∈ V. Then $j(f)\upharpoonright\omega_{2}^{V}=f$ and j(f)∈ M so P(ω₁)∩ V=ran(f)∈ M.
+
+It is a theorem of A. D. Taylor (see [[12](#bib.bib12)]) that MA_ω₁ implies that NS_ω₁ is not ω₁-dense. As P(ω₁)∩ V has size $|\omega_{2}^{V}|=\aleph_{1}$ in M, there is a stationary set D⊂ω₁ in M such that T∖ D is stationary for every stationary T∈ P(ω₁)∩ V.
+By Theorem 2.5.8 of [[7](#bib.bib7)], M^&lt;δ ∩ V[g]⊂ M, which gives us that V[g] is a stationary set preserving extension of V. Further it is still true in V[g] that D is stationary and T∖ D is stationary for all $T\notinNS_{\omega_{1}}^{V}$.
+
+In the next step we use the ordinary club shooting forcing ℙ_ω₁ ∖ D over V[g] to shoot a club through the complement of D. The forcing will not destroy any stationary subsets from V∩ P(ω₁):
+
+###### Fact 2.2.
+
+If h denotes a generic filter for ℙ_ω₁ ∖ D over V[g], then if T∈ P(ω₁)∩ V is stationary in V then it will remain stationary in V[g,h].
+
+###### Proof.
+
+Fix a stationary (in V) T∈ P(ω₁)∩ V and let p∈ℙ_ω₁ ∖ D be a condition and τ be a name in V[g]^ℙ_ω₁ ∖ D such that $p\Vdash\tau$ is a club in ω₁. We shall find a q′&lt;p such that $q^{\prime}\Vdash\tau\cap T\neq\emptyset$.
+
+As T∖ D is stationary in V[g], we fix a sufficiently large regular θ and may pick a countable X≺ H(θ)^V[g] such that p,ℙ_ω₁ ∖ D and τ are elments of X and which satisfies α=X∩ω₁ ∈ T∖ D. It is straightforward to construct a condition q∈ℙ_ω₁ ∖ D, q&lt;p with domain α such that for every dense D⊂ℙ_ω₁ ∖ D, D∈ X there is a ξ&lt;α such that $q\upharpoonright\xi\in D\cap X$. Finally q′:=q∪{(α,α)} is as desired.
+
+∎
+
+So V[g,h] is a stationary set preserving extension of V.
+But now by our hypothesis and by elementarity of j:V→ M we get that
+
+
+$$
+M\models\varphi(D,A)
+$$
+
+
+and hence
+
+
+$$
+V[g]\models\varphi(D,A)
+$$
+
+
+as φ is Σ₁, and consequentially
+
+
+$$
+V[g,h]\models\varphi(D,A).
+$$
+
+
+In V[g,h] the set D is nonstationary, thus
+
+
+$$
+V[g,h]\models\exists D(D\text{is nonstationary}\land\varphi(D,A)).
+$$
+
+
+This statement is Σ₁ with parameter A⊂ω₁ in the language of set theory, and as BMM is assumed to hold true in V we conclude that
+
+
+$$
+V\models\exists D(D\text{is nonstationary}\land\varphi(D,A))
+$$
+
+
+which is a contradiction.
+∎
+
+### 2.2 Impossibility under (∗)
+
+Our next goal is to derive the same conclusion from Woodin’s (∗)-principle.
+Recall that the (∗)-principle states that
+
+- AD holds in $L(\mathbb{R})$ and
+- $L(P(\omega_{1}))$ is a ℙₘₐₓ-generic extension of $L(\mathbb{R})$.
+
+It has been shown very recently by the third author and D. Aspero that MM⁺⁺ implies (∗), solving a long-standing open question. Its proof paved the way for a third impossibility result, namely that under MM, there is no A⊂ω₁ and no Σ₁-formula which defines stationarity. The proof is due to the third author and
+Xiuyuan Sun and will appear soon (see [[10](#bib.bib10)]).
+
+###### Theorem 2.3.
+
+Assume (∗), then there is no A⊂ω₁ and no Σ₁-formula φ(-,A) in the language of set theory such that
+
+
+$$
+\forall T\in P(\omega_{1})\,(T\text{is stationary}\Leftrightarrow\varphi(T,A)).
+$$
+
+
+###### Proof.
+
+Let V=L(ℝ)[g], where g is ℙₘₐₓ-generic over $L(\mathbb{R})$. Suppose for a contradiction that there is a ℙₘₐₓ-name for a subset of ω₁, Ȧ, a Σ₁-formula φ(-,Ȧ) and a ℙₘₐₓ-condition p=(p,J,b) such that
+
+
+$$
+p\Vdash\forall S(S\text{is stationary iff}\varphi(S,\dot{A}))
+$$
+
+
+By [[8](#bib.bib8)], the conclusion of the theorem is true for every A∈ P(ω₁)^L(ℝ), so we may assume that Ȧ^g=A∈ P(ω₁)^V ∖ L(ℝ). It is well-known that any such A⊂ω₁ gives rise to a ℙₘₐₓ-generic filter g_A:={(p,I,a)∈ℙₘₐₓ : p generically iterates to some p_ω₁=(p_ω₁,NS_ω₁^V,A)} and $L(\mathbb{R})[g_{A}]=L(\mathbb{R})[g]$. Hence we assume without loss of generality that the Ȧ above is the name for such a distinguished subset of ω₁ which gives rise to the ℙₘₐₓ-generic filter.
+
+Claim Let q&lt;p, q=(q,NS^q_ω₁,c) such that i:p→ p∗=(p∗,J,c) witnesses q&lt;_ℙₘₐₓp then
+
+
+$$
+q\Vdash\exists T\in P(\omega_{1})\backslash NS^{q}_{\omega_{1}}(\forall S\in(J^{+})^{p^{\ast}}(S\backslash T\notin NS_{\omega_{1}}^{q})).
+$$
+
+
+###### proof of the Claim.
+
+Assume that q&lt;p as witnessed by i:p→ p∗, then
+$|p|=\aleph_{1}$ in q and $q\models\mathsf{MA_{\omega_{1}}}$. Hence by the result of Taylor, there is no ω₁-dense, normal ideal in q. In particular, there must be a positive set T∈(NS_ω₁⁺)^q such that S∖ T is an element of (NS_ω₁⁺)^q for all S∈ p∗,S∈(NS_ω₁⁺)^q.
+
+∎
+
+Now let q be as in the last Claim and for g our ℙₘₐₓ-generic over $L(\mathbb{R})$ we let q∈ g which we can assume by density. By the choice of p and q&lt;p, q∈ g we have that
+
+
+$$
+V\models S\subset\omega_{1}\text{is stationary}\Leftrightarrow\varphi(S,A).
+$$
+
+
+Let j:q→ q∗=(q∗,K,A) be the unique iteration of q of length ω₁ given by g which sends c to A. By standard ℙₘₐₓ-arguments, K=NS_ω₁^V ∩ q∗.
+By elementarity
+
+
+$$
+q^{\ast}\models j(T)\in P(\omega_{1})\backslash K(\forall S\in j((J^{+})^{p^{\ast}}(S\backslash j(T)\notin K))
+$$
+
+
+and as φ is Σ₁,
+
+
+$$
+q^{\ast}\models\varphi(j(T),A).
+$$
+
+
+In other words j(T) is stationary in V and for all S∈ j((J⁺)^p∗), S∖ j(T) is stationary in V. Hence
+
+
+$$
+\begin{aligned}
+\,j(T)\notinNS_{\omega_{1}}\land\varphi(j(T),A)\\
+\land S\backslash j(T)\notinNS_{\omega_{1}}\text{for all}S\in j((J^{+})^{p^{\ast}}.
+\end{aligned}
+$$
+
+
+Now let L denote the ideal generated from NS_ω₁^V ∪{j(T)}, i.e. X∈ L iff (X∖ j(T))∩ C=∅ for some club C. It is easy to see that L is a normal ideal and j((J⁺)^p∗)⊂ L⁺, so j(J)=L∩ j(p∗).
+
+Now we take a countable elementary substructure of (H(ω₂^V),L,A) and transitively collapse it. This results in a ℙₘₐₓ condition (r,L̅,a) (see [[14](#bib.bib14)], Lemma 3.14) which gives us:
+
+Claim: There is a condition r=(r,L̅,a)&lt;_ℙₘₐₓp such that if j:p→ p∗ witnesses that r&lt;_ℙₘₐₓp, then
+
+
+$$
+r\Vdash\exists T\in\bar{L}\,(\varphi(T,a))
+$$
+
+
+But now if we consider the generic iteration of r given by g,
+
+
+$$
+k:(r,\bar{L},a)\rightarrow(r^{\ast},NS_{\omega_{1}}\cap r^{\ast},A)
+$$
+
+
+of length ω₁, then $r^{\ast}\models\varphi(k(T),A)$ and so $V\models\varphi(k(T),A)$. Yet k(T) is nonstationary in V=L(ℝ)[g]. But r&lt;_ℙₘₐₓp which is a contradiction.
+∎
+
+## 3 Possibility Results
+
+### 3.1 BPFA and the Π₁-definabilty of NS_ω₁
+
+Goal of this section is to show that BPFA is consistent with a Σ₁-definition of NS_ω₁⁺. Its proof relies on a new coding technique which exploits mutually stationary sets.
+
+#### 3.1.1 Mutually stationary preserving forcing
+
+###### Definition 3.1.
+
+Let K be a collection of regular cardinals with bounded below κ, and suppose that we have S_η ⊆η for each η∈ K. Then the collection of sets {S_η |η∈ K} is *mutually stationary* if and only if for all algebras A on κ, there is an N≺A such that
+
+
+$$
+\text{for all}\eta\in K\cap N, \sup(N\cap\eta)\in S_{\eta}.
+$$
+
+
+Foreman-Magidor ([[2](#bib.bib2)]) show that every sequence S⃗ with S_η ⊂η∩ Cof(ω) is mutually stationary. Let T_S⃗ be the collection of all countable N such that for all ηᵢ ∈ N, sup(N∩ηᵢ)∈ Sᵢ.
+
+###### Theorem 3.2 (Foreman-Magidor).
+
+Let ⟨ηᵢ | i&lt;j⟩ be an increasing sequence of regular cardinals. Let S⃗=⟨Sᵢ | i&lt;j⟩ be a sequence of stationary sets such that $S_{i}\subseteq\eta_{i}\cap\textrm{Cof}(\omega)$. If θ is a regular cardinal greater than all ηᵢ and A is a algebra on θ, then there is a N≺A belongs to the class T_S⃗. In particular, S⃗ is mutually stationary.
+
+From now on, we assume all stationary subsets of ordinals discussed in this section are concentrated on countable cofinality. The corresponding notion for being club in this context is that of an unbounded set which is closed under ω-sequences.
+
+###### Definition 3.3.
+
+Suppose S⃗={S_η |η∈ K} is mutually stationary and that for every η∈ K, S_η is stationary, co-stationary in η ∩ Cof (ω). We say a forcing poset ℙ is S⃗-preserving if the following holds:
+Suppose θ&gt;2^|ℙ⁺| is regular. Suppose M is a countable elementary submodel of $H(\theta)$ with {ℙ,S⃗} ⊂ M and M∈T_S⃗. Suppose p∈ℙ∩ M. Then there exists a (M,ℙ)-generic condition q extending p.
+
+Remark
+
+1. Any proper forcing is S⃗-preserving.
+2. When K={ω₁} and S⃗=S⊂ω₁, the definition of S⃗-preserving is identical to the usual definition of S-proper forcing.
+3. Let S⃗ be such that each $S_{\eta}\in\vec{S}$ is stationary, co-stationary in η∩ Cof(ω).
+   Then an example of a non-proper, S⃗ preserving forcing is the forcing poset Club(S_η), i.e, the forcing which adds an unbounded subset to S_η which is closed under ω-sequences, via countable approximations.
+
+The iteration theorems for countable support iterated proper forcing can be generalized to S⃗-preserving forcing.
+
+###### Lemma 3.4.
+
+If ⟨Pᵢ,Q̇ᵢ | i&lt;α⟩ is a countable support iterated forcing system and for each i&lt;α, $\Vdash_{P_{i}}$“Q̇ᵢ is S⃗-preserving” then P_α is S⃗-preserving.
+
+###### Proof. (Sketch, following the proof of [[11](#bib.bib11)], Theorem 3.2 )
+We will only need to show by induction on j≤α that for any N∈T_S⃗, if j∈ N, then:
+
+(\*)N For all i&lt;j, i∈ N and for all p∈ N∩ Pⱼ and q∈ Pᵢ is (N,Oᵢ) generic condition extending $p\upharpoonright i$, there is an r∈ Pⱼ such that r is (N,Pⱼ)-generic condition extending p and $r\upharpoonright i=q$.
+
+The statement (\*)N is identical to the statement (\*) in the proof of [[11](#bib.bib11)], Theorem 3.2. It can be checked that the original proof also works here.
+∎
+
+In our proof of the main theorem of this section, we will use forcings which have a specific form, so they get a name.
+
+###### Definition 3.5.
+
+Let κ be an inaccessible cardinal. Let S⃗=⟨Sᵢ | i&lt;κ⟩ be mutually stationary. We say a forcing poset ℙ is a S⃗-coding if δ≤κ and ℙ=⟨ℙ_α,ℚ̇_α |α&lt;δ⟩ satisfies the following:
+
+- ℙ is a countable support iteration
+- For any α&lt;δ, one of the followings holds:
+
+  1. Assume that α is inaccessible and ℙ_α is forcing equivalent to a forcing of size less or equal than α.³ Assume that in V^ℙ_α, ⟨Bᵦ |β&lt;2^α⟩ is an enumeration of V_α. Then Q̇_α is allowed to be
+
+     We say two forcing P and Q are equivalent if their Boolean completions $B(P)$ and $B(Q)$ are isomorphism.
+
+
+$$
+\prod_{j\in B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2j})\times\prod_{j\notin B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2j+1})
+$$
+
+
+     using countable support.
+  2. In all other cases, we have that $\Vdash_{\mathbb{P}_{\alpha}}\dot{Q}_{\alpha}$ is proper.
+
+Let η be an regular cardinal, we say ℙ is an η-S⃗ coding if (1) is replaced by
+
+- α≥η is inaccessible and ℙ_α is forcing equivalent to a forcing of size less or equal than α. In V^ℙ_α, ⟨Bᵦ |β&lt;2^α⟩ is an enumeration of V_α. Then Q̇_α is allowed to be
+
+
+$$
+\prod_{j\in B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2j})\times\prod_{j\notin B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2j+1})
+$$
+
+
+By Lemma [3.4](#S3.Thmtheorem4 "Lemma 3.4. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁"), if ℙ is a S⃗-coding forcing, then ℙ is S⃗-preserving. It is also clear that an iteration is a S⃗-coding forcing if and only all its initial segments are S⃗-coding forcing.
+
+###### Lemma 3.6.
+
+Suppose that S⃗ is stationary, co-stationary. Suppose ℙ is an S⃗ coding forcing. Then for any i∈κ, the followings are equivalent:
+
+- $\Vdash_{\mathbb{P}}S_{i}$ contains an ω-club.
+- there are β,α,j and a set Bᵦ ⊂ V_α such that j∈ Bᵦ if β·(α+1)+2j=i and i is even and j∉Bᵦ if β·(α+1)+2j+1=i and i is odd.
+
+###### Proof.
+
+((b) → (a)) Follow from the definition of the forcing.
+
+((a) → (b)) Fix an i and assume without loss of generality that i is even. Write i=α·(β+1)+2j and suppose for a contradiction that j is not an element of Bᵦ. By the definition of an S⃗ coding forcing, we must have added a club through S_α(β+1)+2j+1 instead. Let T⃗ be the sequence ⟨Tₖ | k&lt;κ⟩, where Tₖ=Sₖ if k≠i and Tᵢ=ηᵢ ∖ Sᵢ. It follows from Theorem [3.2](#S3.Thmtheorem2 "Theorem 3.2 (Foreman-Magidor). ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁") again that T⃗ is mutually stationary. We will prove that ℙ is T⃗-preserving to derive a contradiction. Indeed we shall see that T⃗-perservation implies that ηᵢ ∖ Sᵢ must remain stationary after forcing with ℙ, yet $\mathbb{P}\Vdash``S_{i}$ contains an ω-club" which is impossible.
+
+To see that T⃗ preserving forcings preserve the stationarity of every $S_{\eta_{i}}\in\vec{T}$, we only need to note that for any name Ċ of a subset of ηᵢ which is unbounded and ω-closed, and any countable elementary substructure N which contains Ċ and for which sup(N∩ηᵢ)∈ S_ηᵢ, any (N,ℙ)-generic condition q, q forces Ċ∩(S_ηᵢ)≠∅.
+
+Next we show by induction that each Qᵦ is forced to be T⃗-preserving. Work in V[Gᵦ]. If Q̇ᵦ/Gᵦ is proper, then it is also T⃗-preserving. Otherwise, (1) holds. Now Q̇ᵦ/Gᵦ is a countable support product of shooting club forcing. Fix any N∈T_T which is a countable substructure of $H(\theta)^{V[G_{\beta}]}$. For any $p\in N\cap\dot{Q}_{\beta}$, we can construct a countable decreasing sequence of conditions ⟨pᵢ | i&lt;ω⟩ meeting all dense set in N. Define q by setting q(i) to be the closure of $\bigcup_{n\lt \omega}p_{n}(i)$ if i∈ N and trivial otherwise. Note any nontrivial q(i) is equal to $\bigcup_{n\lt \omega}p_{n}(i)\cup\lbrace \sup(N\cap\eta_{i})\rbrace$, where ηᵢ=sup(Sᵢ) is a regular cardinal. As N∈T_T and no β,α,j witness that β·(α+1)+2j=i or β·(α+1)+2j+1=i, we have sup(N∩ηᵢ)∈ Sᵢ, whenever q(i) is non-trivial. Hence q is a condition.
+∎
+
+The proof also show that S⃗-coding preserves stationary subset of ω₁ if sup(S₀)&gt;ω₁. As a Corollary of Lemma [3.6](#S3.Thmtheorem6 "Lemma 3.6. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁") and the definition of S⃗-coding, in any generic extension by S⃗-coding and any even i, at most one of Sᵢ and Sᵢ₊₁ contains a club.
+
+###### Lemma 3.7.
+
+Suppose ℙ=⟨P_α,Q̇_α |α&lt;δ⟩ is a countable support iteration. Suppose for any α&gt;0, Q̇_α is forced to be η_α-S⃗ coding of length l(α), where η_α=max{|ℙ_α⁺|,Σᵦ&lt;α l(β)}. Also let η₀ be regular. Then ℙ is forcing equivalent to a η₀-S⃗ coding.
+
+###### Proof.
+
+Let ε_α=Σᵦ&lt;α l(β) for any α≤δ. We define a countable support iteration ℙ′=⟨P_α′,Q̇_α′ |α&lt;ε_δ⟩. By induction on α&lt;δ, we give the definition of P′_ε_α. We will also verify that P′_ε_α is forcing equivalent to P_α and P′_ε_α is a η₀-S⃗ coding.
+
+If α is limit. Then P′_ε_α is the countable support limit of P′ᵧ for γ&lt;ε_α. Hence P′_ε_α is the countable support limit of P′_εᵧ for γ&lt;α. As P′_εᵧ is forcing equivalent to Pᵧ. P′_ε_α is forcing equivalent to the countable support limit of Pᵧ for γ&lt;α. Hence P′_εᵧ is forcing equivalent to P_α.
+
+If α=β+1. Let ε_α=εᵦ+l(α). Now Q̇ᵦ is a name for a forcing iteration ⟨P^αᵧ,Q̇^αᵧ |γ&lt;l(α)⟩. Now as Pᵦ is forcing equivalent to P′_εᵦ. We can view Q̇_α as a P′_εᵦ name. By induction on γ&lt;l(α), we can set Q̇′_εᵦ+γ be P′_εᵦ+γ name of Q̇^αᵧ and verify that P′_εᵦ+γ is forcing equivalent to P′_εᵦ∗ P^αᵧ.
+
+It remains to check that P′_ε_α is a η₀-S⃗ coding. Fix a β&lt;ε_α, with Q̇ᵦ is not forced to be proper. There is γ such that β∈[εᵧ,εᵧ₊₁). β′ is inaccessible cardinal greater then ηᵧ. Let β=εᵧ+β′. As εᵧ&lt;ηᵧ and β is inaccessible. β=β′ is inaccessible. Now P′ᵦ is forcing equivalent to Pᵧ ∗ Pᵞᵦ. Pᵧ is of size less than β and Pᵞᵦ is forced to be forcing equivalent to a forcing of size less of equal to β. Hence P′ᵦ is also forcing equivalent to a forcing of size less of equal to β. The rest of (2) is routine to check.
+∎
+
+We are mainly interested in executing S⃗-coding forcing over L. Now we can define the coding machinery to be used in the latter section.
+
+###### Definition 3.8.
+
+Suppose α is in inaccessible in L and X⊆ P(α). We say S⃗ codes X⊂α if
+
+1. For any even i∈[α,(α⁺)^L), one of Sᵢ and Sᵢ₊₁ contains a club.
+2. For any x∈ X, there is a β&lt;α such that
+
+
+$$
+j\in x\text{if and only if}S_{\alpha\cdot(\beta+1)+2i}\text{contains a club}
+$$
+
+
+   and
+
+
+$$
+j\notin x\text{if and only if}S_{\alpha\cdot(\beta+1)+2i+1}\text{contains a club}
+$$
+
+
+Let C⃗=⟨Cᵢ | i∈[α,(α⁺)^L)⟩ be a club sequence which witnesses (2), then we say that C⃗ is a S⃗ code for X.
+
+A useful fact is the upward absoluteness of the coding between certain pair of models.
+
+###### Lemma 3.9.
+
+Suppose N⊂ M are two ZFC- transitive models. $N\models$ C⃗ is a S⃗ code for X⊂α, α is inaccessible in L^M, ((α⁺)^L)^M=((α⁺)^L)^N. Suppose $M\models$ for any even i∈[α,(α⁺)^L), at most one of Sᵢ and Sᵢ₊₁ contains a club. Then $M\models$ C⃗ is a S⃗ code for X.
+
+###### Proof.
+
+This follows from the definition. Note that being a club is an absolute property between transitive models.
+∎
+
+###### Lemma 3.10.
+
+Suppose ℙ is a S⃗-coding over L, α is inaccessible, X⊆ P(α) and S codes X, then X=P(α)^L[G_α].
+
+###### Proof.
+
+By Lemma [3.6](#S3.Thmtheorem6 "Lemma 3.6. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁"), for any i, Sᵢ contains a club if there is some stage α such that Q̇_α satisfies (2) in the definition. But Q̇_α forces S codes P(α)^L[G_α] in L[G_α+1]. Then by Lemma [3.9](#S3.Thmtheorem9 "Lemma 3.9. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁"), S codes P(α)^L[G_α] in L[G].
+∎
+
+#### 3.1.2 A model of BPFA and Δ₁-definalbility of NS_ω₁
+
+###### Theorem 3.11.
+
+Suppose that V=L and δ is a reflecting cardinal. Then there is a forcing poset P such that in L^P, the following statements hold:
+
+1. BPFA
+2. ω₁=ω₁^L and ω₂=δ.
+3. The nonstationary ideal on ω₁ is Σ₁({ω₁})-definable over ⟨H(ω₂),∈⟩.
+
+###### Proof.
+
+We first choose a sequence $\langle S_{\alpha}\mid\alpha\in\mathop{\textrm{Lim}}(\delta)\rangle$ uniformly in α&lt;δ satisfying
+
+- S_α ⊂α
+- If α is a regular cardinal, then S_α is stationary co-stationary in $\alpha\cap\textrm{Cof}(\omega)$.
+
+The existence of such a sequence $\langle S_{\alpha}\mid\alpha\in\mathop{\textrm{Lim}}(\delta)\rangle$ follows from the fact that $\diamondsuit_{\lambda}$ holds in L for any L-cardinal λ and is a routine construction.
+
+Now we define the forcing poset P. The forcing P=⟨P_α,Q̇_α |α&lt;δ⟩ will be a countable support iteration of length δ. We require the size of each iterand to be smaller than δ. As a consequence P satisfies δ-cc.
+We demand that Q̇_α is trivial unless α is an inaccessible cardinal and P_α ⊂ L_α. We split into two cases if α is inaccessible.
+
+- (α is Mahlo) We follow an idea from Goldstern-Shelah [[3](#bib.bib3)].
+  Choose a A⊂ω₁ and a Σ₁ formula ψ(x,y). A and ψ is chosen in a bookkeeping way so that during the whole iteration, each pair (A,ψ) will be dealt with unboundedly many times. Since δ is reflecting, whenever there is a α-S⃗_&gt;α coding forcing poset Q which adds a witness to ψ(x,A), there is such a Q of size less than δ. In this case, let Q̇_α be the name of Q and use this forcing at stage α. When there is no such Q, we set Q̇_α to be trivial forcing.
+- (α is inaccessible but not Mahlo) Q̇_α is trivial unless |P_α|≤α. Work in L[G_α], where G_α is a L-P_α generic filter. |P_α|=α is inaccessible. We choose ⟨Bᵦ |β&lt;2^α⟩ to be an enumeration of P(α)^V[G_α]. Let Q be the forcing
+
+
+$$
+\prod_{i\in B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2i})\times\prod_{i\notin B_{\beta}}Club(S_{\alpha\cdot(\beta+1)+2i+1})
+$$
+
+
+  with countable support. Then we force with Q at stage α.
+
+It follows from the definition of P that for any α&lt;δ, the forcing Q̇_α is forced to be a α-S⃗ coding forcing. Applying Lemma [3.7](#S3.Thmtheorem7 "Lemma 3.7. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁"), we know that P is a S⃗-coding forcing. Moreover, for any α Mahlo, the tail P/P_α is a α-S⃗_&gt;α coding.
+
+Now as P is S⃗-preserving, P preserves ω₁. On the other hand, P is δ-c.c and P preserves cardinals above δ. By the definition of the forcing in the inaccessible but not Mahlo case, all cardinals below δ are collapsed to ω₁. In summary, ω₁^L^P=ω₁^L and ω₂^L^P=δ.
+
+###### Lemma 3.12.
+
+$P\Vdash$ BPFA.
+
+###### Proof.
+
+Work in L[G]. Let A⊂ω₁ and Q∈ L[G] be a proper forcing which adds a witness to the Σ₁-formula ψ(x,A). Now let α be a stage such that A∈ L[G_α], α is Mahlo and (A,ψ) is to be dealt with at stage α. In L[G], the forcing P/P_α ∗ Q is a α-S⃗_&gt;α coding forcing adding a witness to ψ(x,A). Hence, we must be in the first case of the definition of our iteration at stage α and Q_α is a α-S⃗_&gt;α coding forcing which adds a witness to ψ(x,A). Thus $H(\omega_{2})^{L[G_{\alpha+1}]}\models\exists x\psi(x,A)$. By upward absoluteness, $H(\omega_{2})^{L[G]}\models\exists x\psi(x,A)$.
+∎
+
+###### Lemma 3.13.
+
+Work in L[G]. Let S be a subset of ω₁, then the following are equivalent:
+
+- S is stationary.
+- there is a α inaccessible in L with P_α ⊆ L_α and S is stationary in L[G_α].
+- there is a α inaccessible in L, there is C⃗∈ L[G_α+1] which is a S⃗ code for P(α)^L[G_α], and there is a transitive model M of ZF⁻ such that
+  C⃗∈ M and M thinks that S is stationary.
+
+###### Proof.
+
+((a) → (c)) Let α be inaccessible but not Mahlo and consider stage α of the iteration which we can assume to be such that S∈ L[G_α] and |P_α|≤α. Now Q_α forces the existence of a C⃗-sequence which is an S⃗ code for P(α)^L[G_α]. Any transitive M which contains C⃗ is as desired in (c), moreover M will automatically think that S is stationary if S is stationary in L[G].
+
+((b) → (a)) The tail of forcing P/P_α is α-S_&gt;α coding. Now the proof of Lemma [3.6](#S3.Thmtheorem6 "Lemma 3.6. ‣ 3.1.1 Mutually stationary preserving forcing ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁") shows P/P_α preserves stationarity of S.
+
+((c) → (b)) If M is as in the assumption, P(α)^L[G_α] is a subset of M, and if M thinks that S is stationary, so must V_α+1^L[G_α]=P(α)^L[G_α], and hence L[G_α].
+∎
+
+We now present the Σ₁ definition of stationary subsets of ω₁ over (H(ω₂),∈,{ω₁}). Let ψ(x) describe the following statement: there are objects A and M such that
+
+- A=⟨Cᵢ | i∈[α,β)⟩ is a sequence with Cᵢ is an ω-club in sup(Cᵢ ∩ Ord)=ηᵢ.
+- All ηᵢ are regular cardinals in L. η_α=α is inaccessible in L.
+- M is a transitive ZFC- model with ω₁=ω₁^M, ((α⁺)^L)^M=(α⁺)^L, and x∈ M.
+- $M\models x\subset\omega_{1}$ is stationary.
+- $M\models A$ is a S⃗ codes for P(α).
+
+It is routine to check (i), (iii), (iv) and (v) are all Σ₁ over ⟨H(ω₂),∈,{ω₁}⟩. For (ii), as $L[G]\models BPFA$, we can apply a trick of Todorcevic (cf. Proof of Lemma 4, [[13](#bib.bib13)]) to get Σ₁ formulas ψ₀(x) and ψ₁(x) such that $H(\omega_{2})\models\psi_{0}(\beta)$ if and only if β is a regular cardinal in L and $H(\omega_{2})\models\psi_{1}(\beta)$ if and only if β is an inaccessible cardinal in L.
+
+Here ψ₀(x) is the formula describing the existence of a specialization function of the tree Tₓ, where Tₓ is derived from the canonical global square sequence in L. It is a consequence of BPFA that x is uncountable regular in L if and only if such a specialization function exists. Now ψ₁(x) is a formula says α is regular and a limit of regular cardinals in L.
+
+It is now clear that ψ(x) is Σ₁ over ⟨H(ω₂),∈,{ω₁}⟩. What is left is to show that ψ(x) indeed characterizes stationarity.
+
+###### Lemma 3.14.
+
+In L[G], for any x⊆ω₁, $H(\omega_{2})\models\psi(x)$ if and only if x is stationary.
+
+###### Proof.
+
+If x⊂ω₁ is stationary, then, by Lemma [3.13](#S3.Thmtheorem13 "Lemma 3.13. ‣ Proof. ‣ 3.1.2 A model of BPFA and Δ₁-definalbility of 𝑁⁢𝑆_𝜔₁ ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁") (c), we do immediately get a witness $M\in H(\omega_{2})$ and an A so that ψ(x) holds.
+
+Conversely, let x, A, M be as given by the definition of ψ(x), we check that x is stationary. But if ψ(x) holds, then M thinks that A is a S⃗-code for P(α). By item (ii) of ψ, this also means that A is a S⃗-code for P(α) and by (c) of Lemma [3.13](#S3.Thmtheorem13 "Lemma 3.13. ‣ Proof. ‣ 3.1.2 A model of BPFA and Δ₁-definalbility of 𝑁⁢𝑆_𝜔₁ ‣ 3.1 𝖡𝖯𝖥𝖠 and the Π₁-definabilty of \"NS\"_𝜔₁ ‣ 3 Possibility Results ‣ Forcing Axioms and Definabilty of the Nonstationary Ideal on 𝜔₁") it is true that x is indeed stationary.
+∎
+
+∎
+
+### 3.2 A model for MA_ω₁, NS_ω₁ being saturated and Δ₁({ω₁})-definable
+
+In this section we improve an earlier result of [[5](#bib.bib5)] namely
+we show that given a Woodin cardinal, there is a model such that NS_ω₁ is saturated, Δ₁-definable with parameters from $H(\omega_{2})$ while Martin’s Axiom also holds true. If one forces over the canonical inner model with one Woodin cardinal M₁, then the construction yields a model where additionally NS_ω₁ is definable with ω₁ as the only parameter.
+
+#### 3.2.1 Short summary of the main features of the model W₁
+
+The proof relies heavily on the coding machinery introduced in [[5](#bib.bib5)], where it is shown that, given a Woodin cardinal δ, then there is a universe such that NS_ω₁ is saturated and Δ₁(C⃗,T⃗⁰)-definable, where C⃗ is an arbitrary ladder system on ω₁ and T⃗⁰ is an independent sequence (independence will be defined in a moment below) of Suslin trees of length ω.
+As this coding is rather convoluted, we will not define it here in detail but instead only highlight the most important notions and features of it. Our notation will be exactly as there.
+
+We shall use Suslin trees on ω₁ for creating a Σ₁-definition of stationarity. To facilitate things, the trees should satisfy a certain property:
+
+###### Definition 3.15.
+
+Let T⃗=(T_α : α&lt;κ) be a sequence of Suslin trees. We say that the sequence is an
+independent family of Suslin trees if for every finite set e={e₀,e₁,...,eₙ} ⊂κ the product T_e₀× T_e₁×···× T_eₙ
+is a Suslin tree again.
+
+Independent sequences of Suslin trees can be used to code arbitrary information using the two well-known and mutually exclusive ways to destroy a Suslin tree, namely either shooting a branch through the tree or specializing it.
+More precisely, given a set X⊂ω₁ and an independent sequence of Suslin trees T⃗=(Tᵢ : i&lt;ω₁), we can code the characteristic function of X into T⃗ via forcing with the finitely supported product of
+
+
+$$
+\mathbb{P}_{i}=T_{i}\text{if}i\in X\quad Sp(T_{i})\text{if}i\notin X
+$$
+
+
+where Tᵢ just denotes the forcing one obtains when forcing with the Suslin tree Tᵢ (which adds a cofinal branch to Tᵢ) and Sp(Tᵢ) denotes the forcing which spezializes the tree Tᵢ.
+Note that the independence of T⃗ buys us that the finitely supported product has the ccc as well. We will eventually use this mechanism to create a generic extension of V with a Σ₁(C⃗,T⃗⁰)-definition of being stationary on ω₁.
+
+The construction of such a universe shall be sketched now.
+We start with a universe V with one Woodin cardinal δ with $\diamondsuit$. We fix a ladder system C⃗ and an ω-sequence of independent Suslin trees T⃗⁰ and start a first, nicely supported iteration (using Miyamoto’s nice iterations, see [[9](#bib.bib9)]) of length δ over V which combines Shelah’s proof of the saturation of NS_ω₁ from a Woodin cardinal with the forcings invented by A. Caicedo and B. Velickovic (see [[1](#bib.bib1)]) and other forcings whose purpose is to create a model W₀ which will have several features listed below which will turn our to be useful.
+
+In a next step we force over W₀ with a variant of almost disjoint coding which is due to L. Harrington (see [[4](#bib.bib4)]), which is used to ensure that over the resulting generic extension of W₀, denoted by W₁, there is a Σ₁(C⃗,T⃗⁰)-definable ω₂-sequence of $\aleph_{1}$-sized, transitive models which are sufficiently smart to determine whether a member is a stationary subset of ω₁ or a Suslin tree in W₀. These sufficiently smart models are called suitable, and the purpose of suitable models is that they can correctly compute a fixed, independent sequence T⃗=(T_α : α&lt;ω₂) of Suslin trees. Due to this correctness, we can identify whether an ω₁-block of trees is in T⃗ in a Σ₁(C⃗,T⃗⁰)-way. The sequence T⃗ will be used later to code up being stationary in a Σ₁(T⃗⁰,C⃗)-way.
+
+To summarize the above, starting from an arbitrary V which contains a Woodin cardinal δ with $\diamondsuit$, and fixing a ladder system on ω₁ C⃗ and an ω-sequence of independent Suslin trees T⃗⁰, we create first a generic extension W₀ and then a further generic extension W₁ such that in W₁ the following holds:
+
+1. $\delta=\aleph_{2}$.
+2. In W₁, the nonstationary ideal is saturated and the saturation is ccc-indestructible.
+3. Every real in W₀ is coded by a triple of limit ordinals (α,β,γ) below ω₂ relative to the ladder system C⃗ (in the sense of Caicedo-Velickovic, see [[5](#bib.bib5)], pp. Theorem 18 (‡)).
+4. Every subset X⊂ω₁, X∈ W₀ is coded by a real r_X ∈ W₀ relative to the fixed almost disjoint family of reals F we recursively obtain from our ladder system C⃗.
+5. There is an ω₂-sequence of independent Suslin trees T⃗=(Tᵢ : ω&lt;i&lt;ω₂)∈ W₁ whose initial segments are uniformly and correctly definable in suitable models. The set of suitable models is itself Σ₁(C⃗,T⃗⁰)-definable in W₁ using as parameters the ladder system C⃗, and one ω-block of independent Suslin tree T⃗⁰=(Tₙ : n∈ω).
+   As a consequence, T⃗ is Σ₁(C⃗,T⃗⁰)-definable over W₁.
+6. The definition of T⃗ remains valid in all generic extensions of W₁ by forcings with the countable chain condition. So W₁ is a reasonable candidate for a ground model using coding forcings which themselves have the ccc.
+
+In a second iteration using W₁ as the ground model, we force with coding forcings using Suslin trees that are applied to make NS_ω₁ Σ₁(C⃗,T⃗⁰)-definable.
+We force with a finitely supported iteration of ccc forcings over W₁. As a consequence we preserve the saturation of the nonstationay ideal and the sequence T⃗ is still Σ₁(C⃗,T⃗⁰)-definable. The only forcings which are used in this second iteration are the Suslin trees from our independent sequence T⃗^&gt;0=(Tᵢ : i&gt;ω), which we either specialize or destroy via the addition of an ω₁-branch. We will use a bookkeeping function and start to write characteristic functions of every stationary subset of ω₁ into ω₁-blocks of T⃗^&gt;0 using either the spezialization forcing or shooting a branch through elements of T⃗^&gt;0.
+
+This will eventually yield a universe W_ω₂ where the nonstationary ideal remains saturated and where stationary subsets of ω₁ can be characterized as follows:
+
+###### Fact 3.16.
+
+There are Σ₁(C⃗,T⃗⁰)-formulas Φ(r) and $\Psi(S)$ where the formula Φ(r) defines a set of reals such that every member is an almost disjoint code for an $\aleph_{1}$-sized, transitive models which can be used to compute the sequence T⃗^&gt;0 of Suslin trees correctly (these models are the suitable models mentioned earlier). The formula $\Psi(S)$ then defines stationary subsets of W_ω₂ in the following way:
+
+- if and only if there is an $\aleph_{1}$-sized, transitive model N which contains C⃗ and T⃗⁰ such that N models that
+
+  - There exists a real x such that Φ(x) holds, i.e. x is a code for a suitable model M.
+  - There exists an ordinal α in the suitable model M such that T⃗′ is the α-th ω₁ block of the definable sequence of independent Suslin trees as computed in M and N sees a full pattern on T⃗′.
+  - ∀β&lt;ω₁ (β∈ S if and only if T⃗′(β) has a branch).
+  - ∀β&lt;ω₁ (β∉S if and only if T⃗′(β) is special).
+
+Note that $\Psi(S)$ is of the form $\exists N(N\models...)$, thus $\Psi$ is a Σ₁-formula.
+
+#### 3.2.2 Forcing over W₁
+
+We shall show how to modify the just sketched construction to obtain a model where additionally MA_ω₁ holds. As before we will construct the model W₁. We will proceed however not coding up stationary subsets of ω₁ as we do in [[5](#bib.bib5)] but instead code up a second ω₂-block of generically added Suslin trees first.
+
+In an ω₂-length iteration we first use
+Tennenbaum’s forcing over W₁ to add an independent sequence of Suslin trees of length ω₂ and use our definable independent sequence T⃗ to code up the added Suslin trees. First let us briefly recall the definition of Tennenbaum’s forcing.
+
+###### Definition 3.17.
+
+Tennenbaum’s forcing ℙ_T consists of conditions which are finite trees (T,&lt;_T), T⊂ω₁ such that α&lt;β if α&lt;_T β, and (T₁,&lt;_T₁)&lt;(T₂,&lt;_T₂) holds if T₂ ⊂ T₁ and &lt;_T₂=&lt;_T₁∩(T₂ × T₂).
+
+It is well-known that ℙ_T is Knaster and adds generically a Suslin tree to the ground model.
+
+So we start with the model W₁ as our ground model. Let C⃗ be our fixed ladder system on ω₁ and let T⃗⁰ be a fixed independent sequence of Suslin trees of length ω. In W₁ there is a Σ₁(C⃗,T⃗⁰)-definable ω₂-sequence of ω₁-blocks of independent Suslin trees T⃗=(T⃗^α : α&lt;ω₂), where for every 0≠α&lt;ω₂, T⃗^α=(T_η^α : η&lt;ω₁), and T⃗ forms an independent sequence of Suslin trees.
+
+Over W₁ we start a finitely supported iteration ℚ=((ℚ_α,ℝ̇_α) : α&lt;ω₂) and let H_α denote the generic filter for ℚ_α. For every α&lt;ω₂, using W₁[G_α] as the ground model, ℝ̇^G_α_α is defined to be ℚ¹_α ∗ℚ²_α, and ℚ¹_α is Tennenbaum’s ℙ_T and ℚ_α² codes up the generically by ℚ_α¹ added tree, called h_α ⊂ω₁ in the following way:
+
+
+$$
+\mathbb{Q}_{\alpha}^{2}=T^{\alpha}_{\eta}\text{if}\eta\in h_{\alpha}\quad Sp(T^{\alpha}_{\eta})\text{if}\eta\notin h_{\alpha}
+$$
+
+
+It is immediate that the resulting universe W₂=W₁[H_ω₂] is a ccc extension of W₁, thus NS_ω₁ remains saturated and as in [H] one can show that the generically added sequence of Suslin trees (h_α : α&lt;ω₂) is an independent, Σ₁(C⃗,T⃗⁰)-definable sequence of Suslin trees via the formula:
+
+###### Fact 3.18.
+
+There is a Σ₁(C⃗,T⃗⁰)-formula $\Psi(h)$ which defines the generically added Suslin trees (h_α : α&lt;ω₂) of W₂:
+
+- if and only if there is an $\aleph_{1}$-sized, transitive model N which contains C⃗ and T⃗⁰ such that N models that
+
+  - There exists a real x such that Φ(x) holds, i.e. x is a code for a suitable model M.
+  - There exists an ordinal α in the suitable model M such that T⃗′ is the α-th ω₁ block of the definable sequence of independent Suslin trees as computed in M and N sees a full pattern on T⃗′.
+  - ∀β&lt;ω₁ (β∈ h if and only if T⃗′(β) has a branch).
+  - ∀β&lt;ω₁ (β∉h if and only if T⃗′(β) is special).
+
+Note that $\Psi(h)$ is of the form $\exists N(N\models...)$, thus $\Psi$ is a Σ₁-formula.
+
+In a second step, we use W₂ as our ground model and force in an ω₂-length, finitely supported iteration MA_ω₁ while simultaneously coding up stationary subsets of ω₁ using the boldface Σ₁-definable sequence of trees (h_α : α&lt;ω₂). We write h⃗^α for the α-th ω₁-block of elements of the sequence (hᵦ : β&lt;ω₂) and let h^αᵦ denote the β-th element of the α-th ω₁-block.
+
+We do the usual forcing to code characteristic functions of stationary subsets of ω₁ into h⃗^α, but additionally we feed in forcings of size $\aleph_{1}$ with the countable chain condition to produce a model of MA_ω₁. Note that as all the forcings we use have the ccc and thus we will preserve the saturation of NS_ω₁.
+
+In order to prevent the forcings we use to get MA_ω₁ from damaging our codes, we will force MA_ω₁ in a “diagonal way".
+We define a finitely supported iteration ((ℝ_α,Ṡ_α) : α&lt;ω₂) of ccc forcing over W₂ inductively using a bookkeeping function F. We let F∈ W₂, F:ω₂ →ω₂ ×ω₂ × 2 such that for every (α,β,i)∈ω₂ ×ω₂ × 2, $F^{-1}(\alpha,\beta,i)$ is an unbounded subset in ω₂ ×ω₂ × 2. Assume we are at stage α&lt;ω₂ and we have already defined the iteration ℝ_α up to α&lt;ω₂. We let I_α denote the generic filter for ℝ_α. We also assume by induction that every of the first α-many ω₁-blocks of trees h⃗ᵝ, β&lt;α has already been used for codings, but the elements of the sequences (h⃗^η :η≥α) still form an independent sequence of Suslin trees in W₂[I_α]. The forcing we have to use next is determined by the value of $F(\alpha)$.
+
+1. If $F(\alpha)=(\beta,\gamma,0)$, then we look at the β-th stationary subset S of ω₁ in W₂[Iᵧ] and use the α-th ω₁-block of h⃗, h⃗^α=(h^α_η : η&lt;ω₁) to code up S i.e. we will force with
+   Ṡ^I_α_α:=Π_i&lt;ω₁ℙᵢ with finite support, where
+
+
+$$
+\mathbb{P}_{i}=h^{\alpha}_{\eta}\text{if}\eta\in S\quad Sp(h^{\alpha}_{\eta})\text{if}\eta\notin S
+$$
+
+
+   where h^α_η here is considered as a forcing notion when forcing with the tree and Sp(h^α_η) denotes the specialization forcing for the tree h^α_η.
+2. If $F(\alpha)=(\beta,\gamma,1)$, then we look at the β-th forcing B of size $\aleph_{1}$ in W₂[Iᵧ] which has the countable chain condition as seen in the universe W₂[I_α]. We can consider the iteration ((ℝ_ζ : ζ&lt;α)∗B) which has a dense subforcing of size $\aleph_{1}$ (the dense set is just the set of conditions in ℝ_α ∗B which are fully decided), ccc forcing in W₂ and can thus be seen as a subset of ω₁ in W₂. As W₂=W₁[H_ω₂], there is a stage ν&lt;ω₂ such that (a forcing equialent to) ((ℝ_ζ : ζ&lt;α)∗B)∈ W₁[H_ν]. Now if ν≤α we let Ṡ^I_α_α be B. Otherwise we force with the trivial forcing.
+
+In the first case of the definiton we will write codes in the sequence (h⃗^α : α&lt;ω₂) of blocks of Suslin trees. The definition of the second case ensures that we will not accidentally write an unwanted pattern when forcing for MA_ω₁.
+
+###### Lemma 3.19.
+
+Assume we are at stage α of our iteration and we are in the nontrivial part of case 2 of the definition, thus we force with an $\aleph_{1}$-sized Ṡ^I_α_α=B. Then, if I_α+1 is ℝ_α+1=ℝ_α ∗Ṡ_α-generic over W[H_ω₂], all the Suslin trees in h⃗_ζ, ζ≥α remain Suslin trees in W[H_ω₂][I_α+1].
+
+###### Proof.
+
+Assume that we are at stage α, thus the model we have produced so far is W₁[H_ω₂][I_α] and we force with Ṡ_α which is a ccc forcing of size $\aleph_{1}$ in W₁[H_ν][I_α] for ν≤α. Consider some block h⃗^ζ, ζ≥α in the universe W₁[H_ω₂][ℝ_α ∗Ṡ_α]. The latter universe is obtained via
+the iteration
+
+
+$$
+(\mathbb{Q}_{\zeta}\,:\,\zeta\lt \omega_{2})\ast\mathbb{R}_{\alpha}\ast\dot{\mathbb{S}}_{\alpha}=(\mathbb{Q}_{\zeta}\,:\,\zeta\leq\nu)\ast(\mathbb{Q}_{\zeta}/\mathbb{Q}_{\nu}\,:\zeta\gt \nu)\ast\mathbb{R}_{\alpha}\ast\dot{\mathbb{S}}_{\alpha}
+$$
+
+
+and the right hand side can be rewritten as
+
+
+$$
+(\mathbb{Q}_{\zeta}\,:\,\zeta\leq\nu)\ast((\mathbb{Q}_{\zeta}/\mathbb{Q}_{\nu}\,:\zeta\gt \nu)\times(\mathbb{R}_{\alpha}\ast\dot{\mathbb{S}}_{\alpha})).
+$$
+
+
+As we can switch the order in products, the latter can be written as
+
+
+$$
+(\mathbb{Q}_{\zeta}\,:\,\zeta\leq\nu)\ast((\mathbb{R}_{\alpha}\ast\dot{\mathbb{S}}_{\alpha})\times(\mathbb{Q}_{\zeta}/\mathbb{Q}_{\nu}\,:\zeta\gt \nu)),
+$$
+
+
+and consequentially the W₁[H_ν]-generic filter H_ν,ω₂ for the tail (ℚ_ζ/ℚ_ν : ζ&gt;ν,ζ&lt;ω₂) remains generic over the model W₁[(ℚ_ζ : ζ≤ν)∗(ℝ_α ∗Ṡ_α)]. This means in particular that the generically added Suslin trees h⃗^ζ,ζ&gt;ν for Tennenbaum’s forcing for adding a Suslin tree which are elements in H_ν,ω₂ remain generic even over the ground model W₁[H_ν ∗ I_α+1]. Now Tennebaum’s forcing is computed in an absolute way in every universe with the same ω₁, and trivially, every generic filter for it is a Suslin tree. Hence we obtain that every h^ζ_η, ζ&gt;ν,η&lt;ω₁ is a Suslin tree in W₁[H_ν ∗ I_α+1], thus every h^ζ_η, ζ≥α≥ν is a Suslin tree in W₁[H_ω₂∗ I_α+1] as claimed.
+∎
+
+After ω₂-many steps we arrive at W₂[I_ω₂] which has the desired properties. The first thing to note is that we are in full control of the codes which are written into the sequences of blocks of Suslin trees (h⃗^α : α&lt;ω₂).
+
+###### Lemma 3.20.
+
+In W₂[I_ω₂], a set S⊂ω₁ is stationary if and only if there is an α&lt;ω₂ such that
+
+- ∀β&lt;ω₁((β∈ S↔ h^αᵦ has a branch ) and (β∉S↔ h^αᵦ is special )).
+
+###### Proof.
+
+If S is stationary then the rules of the iteration guarantee that there is such an α&lt;ω₂ with the desired properties. On the other hand if there is an α&lt;ω₂ such that the α-th block h⃗^α sees a certain 0,1-pattern then by the last Lemma, this pattern must come from the first case in the definition of our iteration. Hence S has to be stationary.
+∎
+
+###### Theorem 3.21.
+
+In W₂[I_ω₂] MA_ω₁ holds, NS_ω₁ is saturated and Δ₁(C⃗,T⃗⁰)-definable.
+
+###### Proof.
+
+That NS_ω₁ is saturated is clear as W₂[I_ω₂] is a ccc extension of W₀ and NS_ω₁ is saturated in W₀ and ccc indestructible. The proof that MA_ω₁ holds in W₂[I_ω₂] is also clear as a standard computation yields that the continuum is $\aleph_{2}$ in W₂[I_ω₂]. Hence, it is sufficient to show that MA_ω₁ holds for ccc posets of size $\aleph_{1}$. Let ℙ∈ W₂[I_ω₂] be such, then there is a stage ν&lt;ω₂ such that ℙ∈ W₂[I_ν]. The rules of the iteration yield that we will consider ℙ unboundedly often after stage ν. Thus there will be a stage α&lt;ω₂ such that ℙ is considered by the bookkeeping F and ℝ_α ∗ℙ is an element of W₁[H_ν] for ν≤α, and hence we used ℙ in the iteration (ℝ_η : η&lt;ω₂), so MA_ω₁ holds.
+
+In order to see that every S∈ W₂[I_ω₂] has a Σ₁(C⃗,T⃗⁰)-definition we exploit the fact that the trees (h_α : α&lt;ω₂) are Σ₁(C⃗,T⃗⁰)-definable in W₁[I_ω₂]. We claim that the following Σ₁(C⃗,T⃗⁰)-formula φ(S) defines being stationary in W₂[I_ω₂]:
+
+- φ(S) if and only if there exists a triple of (M₁,M₂,M₃) of transitive models of size $\aleph_{1}$ such that M₁ ⊂ M₂ ⊂ M₃, M₁ is a suitable model and M₂ sees a full pattern on the trees in some ω₁-block T⃗^α. This pattern itself yields an ω₁-block of trees h⃗ᵝ and M₃ sees a full pattern on h⃗ᵝ and this pattern is the characteristic function for S.
+
+Note that the formula φ(S) is of the form $\exists M_{1},M_{2},M_{3}\,\sigma(M_{1},M_{2},M_{3},S)$ and σ is Δ₁ as all the statements in σ are of the form $M_{i}\models...$ which is a Δ₁-formula.
+
+By absoluteness and the way we defined our iteration, it is clear that if S⊂ω₁ is stationary in W₂[I_ω₂], then φ(S) holds.
+
+On the other hand, if φ(S) is true and M₁,M₂ and M₃ are witnesses to the truth of φ(S), then, as they see full patterns, their local patterns must coincide with the patterns in the real world W₂[I_ω₂]. But the last Lemma ensures that the patterns of W₂[I_ω₂] characterize stationarity, so the proof is finished.
+∎
+
+As in [[5](#bib.bib5)], instead of working in an arbitrary V with a Woodin cardinal, we can work over the canonical inner model with one Woodin cardinal M₁. This has the advantage, that we can replace the two parameters C⃗ and T⃗⁰ by just {ω₁}. We will not go into any details and just claim that the above proof can be applied over M₁, with all the modifications exactly as in [[5](#bib.bib5)]. We therefore obtain the last theorem of this article.
+
+###### Theorem 3.22.
+
+Let M₁ be the canonical inner model with one Woodin cardinal. Then there is a generic extension of M₁, in which NS_ω₁ is saturated, Σ₁(ω₁)-definable, and MA_ω₁ holds.
+
+#### 3.2.3 Open questions
+
+We end with a couple of natural problems which remained open.
+
+###### Question 1.
+
+Assume PFA. Is there a Σ₁-formula and a set A⊂ω₁ such that
+
+
+$$
+\forall S\in P(\omega_{1})(S\text{is stationary}\Leftrightarrow\varphi(S,A))?
+$$
+
+
+###### Question 2.
+
+Assume the existence of a Woodin cardinal. Is there a universe in which
+BPFA holds, NS_ω₁ is Δ₁-definable over $H(\omega_{2})$ and NS_ω₁ is saturated?
+
+###### Question 3.
+
+Assume the existence of a reflecting cardinal. Is BPFA consistent with the non-existence of a Σ₁(ω₁)-definition of NS_ω₁?
+
+## References
+
+- [1]
+   A. Caicedo and B. Velickovic
+  The bounded proper forcing axiom and wellorderings of the reals.
+  Mathematical Research Letters, 13 (2-3) (2006). pp. 393-408
+- [2]
+   M. Foreman and M. Magidor  Mutually stationary sequences of sets and the non-saturation of the non-stationary ideal on P_κ(λ). Acta Math. 186 (2001), no. 2, 271–300.
+- [3]
+   M. Goldstern and S. Shelah  The bounded proper forcing axiom. The Journal of Symbolic Logic, Volume 60, Number 1. March 1995. pp.58–73.
+- [4]
+   L. Harrington Long projective wellorderings. Ann. Math. Logic, 12(1):1–24, 1977.
+- [5]
+   S. Hoffelner NS_ω₁ Δ₁-definable and saturated. Journal of Symbolic Logic 86 (1), 2021, pp. 25 - 59.
+- [6]
+   P.B. Larson Forcing over Models of Determinacy.
+  Handbook of Set Theory. Springer, 2010.
+- [7]
+   P.B. Larson The stationary tower. Notes on a course by W. Hugh Woodin. American Mathematical Society University Lecture Series, vol 32, 2004.
+- [8]
+   P. Lücke, R. Schindler and P. Schlicht Σ₁(κ)-definable subsets of $H(\kappa^{+})$. Journal of Symbolic Logic, Volume 82, Issue 3, September 2017, pp. 1106-1131.
+- [9]
+   T. Miyamoto On Iterating Semiproper Preorders. Journal of Symbolic Logic 67, pp. 1431-1468, 2002.
+- [10]
+   R. Schindler and X. Sun MM and the definability of NS_ω₁. Preprint 2022.
+- [11]
+   S. Shelah  Proper and improper forcing. Second edition. Perspectives in Mathematical Logic. Springer-Verlag, Berlin, 1998. xlviii+1020 pp
+- [12]
+   A. Taylor Regularity properties of ideals and ultrafilters. Annals of Mathematical Logic, 16, pp.33-55, 1979.
+- [13]
+   S.Todorcevic Localized reflection and fragments of PFA, Set theory (Piscataway, NJ, 1999), volume 58 of DIMACS series in discrete mathematics and theoretical computer science, pp. 135–148. American Mathematics Society, Providence, RI (2002)
+- [14]
+   H. W. Woodin The Axiom of Determinacy, Forcing Axioms, and the Nonstationary Ideal. De Gruyter, 2001.
+  </script>
+  <script>
+    window.__codexPreviewReady = false;
+    window.__codexPreviewErrors = [];
+    window.addEventListener("error", (event) => {
+      window.__codexPreviewErrors.push(String(event.message || event.error || "unknown error"));
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason && (event.reason.message || event.reason.stack || String(event.reason));
+      window.__codexPreviewErrors.push(String(reason || "unhandled rejection"));
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it-texmath/texmath.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    try {
+      const markdown = document.getElementById("markdown-source").textContent;
+      const root = document.getElementById("root");
+      const md = window.markdownit({ html: true, linkify: true, breaks: false });
+      md.use(window.texmath, {
+        engine: window.katex,
+        delimiters: 'dollars',
+        katexOptions: { throwOnError: false, strict: "ignore" }
+      });
+      root.innerHTML = md.render(markdown);
+    } catch (error) {
+      window.__codexPreviewErrors.push(String(error && (error.stack || error.message) || error));
+    }
+    window.__codexPreviewReady = true;
+  </script>
+</body>
+</html>
