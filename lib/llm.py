@@ -125,6 +125,10 @@ MAX_TOOL_RESULT_TEXT_CHARS = max(
     int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', '1200')),
 )
 MAX_TOOL_AUTHOR_ORG_ITEMS = MAX_AUTHORS_AND_ORGS + 1
+MAX_PROGRESS_ARG_CHARS = max(
+    120,
+    int(os.getenv('LLM_PROGRESS_ARG_CHARS', '500')),
+)
 SEARCH_TOOL_NAMES = {
     'query_arxiv_tool',
     'query_pubmed_tool',
@@ -744,31 +748,52 @@ def _describe_tool_progress(
     function_args: Mapping[str, Any],
     *,
     completed: bool = False,
+    include_args: bool = False,
 ) -> str:
     verb = 'Finished' if completed else 'Running'
+    suffix = ''
+    if include_args and function_args:
+        args_text = json.dumps(
+            function_args,
+            ensure_ascii=False,
+            sort_keys=True,
+            default=str,
+        )
+        if len(args_text) > MAX_PROGRESS_ARG_CHARS:
+            args_text = f'{args_text[:MAX_PROGRESS_ARG_CHARS].rstrip()}...'
+        suffix = f' args={args_text}'
     if function_name == 'query_arxiv_tool':
-        return f'{verb} arXiv search.'
+        return f'{verb} arXiv search via {function_name}.{suffix}'
     if function_name == 'query_pubmed_tool':
-        return f'{verb} PubMed search.'
+        return f'{verb} PubMed search via {function_name}.{suffix}'
     if function_name == 'query_policy_ca_tool':
-        return f'{verb} California policy search.'
+        return f'{verb} California policy search via {function_name}.{suffix}'
     if function_name == 'query_chunks_in_document':
         document_id = function_args.get('document_id') or function_args.get('id')
         if isinstance(document_id, str) and document_id.strip():
-            return f'{verb} in-document search for {document_id.strip()}.'
-        return f'{verb} in-document search.'
+            return (
+                f'{verb} in-document search via {function_name} '
+                f'for {document_id.strip()}.{suffix}'
+            )
+        return f'{verb} in-document search via {function_name}.{suffix}'
     if function_name == 'get_meta_by_id':
-        return f'{verb} document metadata lookup.'
+        return f'{verb} document metadata lookup via {function_name}.{suffix}'
     if function_name in {
         'fetch_markdown_by_id_for_view',
         'fetch_markdown_by_id_for_analysis',
     }:
-        return f'{verb} document markdown retrieval.'
+        return f'{verb} document markdown retrieval via {function_name}.{suffix}'
     if function_name == 'get_current_time':
-        return f'{verb} current-time lookup.'
+        return f'{verb} current-time lookup via {function_name}.{suffix}'
     if function_name == 'get_knowledge_cutoff_date':
-        return f'{verb} knowledge-cutoff lookup.'
-    return f'{verb} {function_name}.'
+        return f'{verb} knowledge-cutoff lookup via {function_name}.{suffix}'
+    return f'{verb} {function_name}.{suffix}'
+
+
+def _describe_reasoning_progress(*, completed: bool = False) -> str:
+    if completed:
+        return 'Finished reasoning.'
+    return 'Reasoning about the request.'
 
 
 async def _execute_tool_call_with_index(
@@ -857,13 +882,12 @@ async def stream_chat_response(
     *,
     system_instruction: Optional[str] = None,
     llm_api_key: Optional[str] = None,
-    yield_thinking: bool = False,
+    yield_thinking: bool = True,
     yield_tools: bool = False,
     yield_progress_events: bool = False,
     template_expender: Optional[Callable[[str], Any]] = None,
     state: Optional[ChatResponseState] = None,
 ) -> AsyncIterator[str | ChatProgressEvent]:
-    del yield_thinking
     pending_input: Any = _convert_contents_to_input_items(contents)
     client = get_client(llm_api_key)
     tool_specs, tool_map = _build_responses_tool_specs()
@@ -895,6 +919,12 @@ async def stream_chat_response(
             response_error_event = None
 
             try:
+                reasoning_active = False
+                reasoning_buffer = ''
+                if yield_thinking and yield_progress_events:
+                    reasoning_active = True
+                    yield ChatProgressEvent(_describe_reasoning_progress())
+
                 request_kwargs: dict[str, Any] = {
                     'model': MODEL_LLM,
                     'input': pending_input,
@@ -913,10 +943,64 @@ async def stream_chat_response(
                 stream = await client.responses.create(**request_kwargs)
                 async for event in stream:
                     event_type = getattr(event, 'type', '')
+                    if event_type in {
+                        'response.reasoning_summary_text.delta',
+                        'response.reasoning_text.delta',
+                    }:
+                        if yield_thinking and yield_progress_events:
+                            delta_text = getattr(event, 'delta', '') or ''
+                            if delta_text:
+                                reasoning_buffer += delta_text
+                                while True:
+                                    newline_index = reasoning_buffer.find('\n')
+                                    if newline_index == -1:
+                                        break
+                                    to_yield = reasoning_buffer[
+                                        :newline_index + 1
+                                    ]
+                                    yield ChatProgressEvent(
+                                        f'Reasoning: {to_yield.strip()}'
+                                    )
+                                    reasoning_buffer = reasoning_buffer[
+                                        newline_index + 1:
+                                    ]
+                                if len(reasoning_buffer) > 160:
+                                    yield ChatProgressEvent(
+                                        f'Reasoning: {reasoning_buffer.strip()}'
+                                    )
+                                    reasoning_buffer = ''
+                        continue
+
+                    if event_type in {
+                        'response.reasoning_summary_text.done',
+                        'response.reasoning_text.done',
+                    }:
+                        if (
+                            yield_thinking
+                            and yield_progress_events
+                            and reasoning_buffer.strip()
+                        ):
+                            yield ChatProgressEvent(
+                                f'Reasoning: {reasoning_buffer.strip()}'
+                            )
+                            reasoning_buffer = ''
+                        continue
+
                     if event_type == 'response.output_text.delta':
                         delta_text = getattr(event, 'delta', '') or ''
                         if not delta_text:
                             continue
+
+                        if reasoning_active:
+                            if reasoning_buffer.strip():
+                                yield ChatProgressEvent(
+                                    f'Reasoning: {reasoning_buffer.strip()}'
+                                )
+                                reasoning_buffer = ''
+                            yield ChatProgressEvent(
+                                _describe_reasoning_progress(completed=True)
+                            )
+                            reasoning_active = False
 
                         turn_response_text += delta_text
                         line_buffer += delta_text
@@ -998,6 +1082,18 @@ async def stream_chat_response(
                     function_calls_this_turn = _extract_response_function_calls(
                         terminal_response
                     )
+                if reasoning_active and (
+                    function_calls_this_turn or turn_response_text.strip()
+                ):
+                    if reasoning_buffer.strip():
+                        yield ChatProgressEvent(
+                            f'Reasoning: {reasoning_buffer.strip()}'
+                        )
+                        reasoning_buffer = ''
+                    yield ChatProgressEvent(
+                        _describe_reasoning_progress(completed=True)
+                    )
+                    reasoning_active = False
                 previous_response_id = getattr(terminal_response, 'id', None)
                 break
             except Exception as exc:
@@ -1080,6 +1176,7 @@ async def stream_chat_response(
                         _describe_tool_progress(
                             function_name,
                             function_args,
+                            include_args=True,
                         )
                     )
 
@@ -1095,6 +1192,7 @@ async def stream_chat_response(
                             function_name,
                             function_args,
                             completed=True,
+                            include_args=True,
                         )
                     )
 

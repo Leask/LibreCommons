@@ -423,8 +423,77 @@ def test_stream_chat_response_yields_tool_progress_events(monkeypatch):
     text = ''.join(chunk for chunk in chunks if isinstance(chunk, str))
 
     assert progress == [
-        'Running PubMed search.',
-        'Finished PubMed search.',
+        'Reasoning about the request.',
+        'Finished reasoning.',
+        'Running PubMed search via query_pubmed_tool. '
+        'args={"topic": ["microglia"]}',
+        'Finished PubMed search via query_pubmed_tool. '
+        'args={"topic": ["microglia"]}',
+        'Reasoning about the request.',
+        'Finished reasoning.',
+    ]
+    assert text == 'done\n'
+
+
+def test_stream_chat_response_yields_reasoning_progress_events(monkeypatch):
+    class _FakeResponses:
+        async def create(self, **kwargs):
+            del kwargs
+
+            async def final_stream():
+                yield SimpleNamespace(
+                    type='response.reasoning_summary_text.delta',
+                    delta='I will answer directly.',
+                )
+                yield SimpleNamespace(
+                    type='response.reasoning_summary_text.done',
+                )
+                yield SimpleNamespace(
+                    type='response.output_text.delta',
+                    delta='done\n',
+                )
+                yield SimpleNamespace(
+                    type='response.completed',
+                    response=_completed_response(
+                        [SimpleNamespace(type='message')],
+                        response_id='resp_done',
+                        output_text='done\n',
+                    ),
+                )
+
+            return final_stream()
+
+    fake_client = SimpleNamespace(responses=_FakeResponses())
+
+    async def collect_output():
+        chunks = []
+        contents = [{'role': 'user', 'content': 'answer directly'}]
+        async for chunk in shared_llm.stream_chat_response(
+            contents,
+            yield_thinking=True,
+            yield_progress_events=True,
+        ):
+            chunks.append(chunk)
+        return chunks
+
+    monkeypatch.setattr(
+        shared_llm,
+        'get_client',
+        lambda llm_api_key=None: fake_client,
+    )
+
+    chunks = asyncio.run(collect_output())
+    progress = [
+        chunk.text
+        for chunk in chunks
+        if isinstance(chunk, shared_llm.ChatProgressEvent)
+    ]
+    text = ''.join(chunk for chunk in chunks if isinstance(chunk, str))
+
+    assert progress == [
+        'Reasoning about the request.',
+        'Reasoning: I will answer directly.',
+        'Finished reasoning.',
     ]
     assert text == 'done\n'
 
