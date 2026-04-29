@@ -192,6 +192,8 @@ def test_main_agent_prompt_uses_source_specific_count_labels():
     assert 'Only render when citation_count > 0.' in prompt
     assert 'Reference count: {{reference_count}}' not in prompt
     assert 'PMCID:{{id}}' not in prompt
+    assert 'PMCID:{id}' not in prompt
+    assert 'Cite as: [{id}, PMID:{extended.pmid}, DOI:{doi}]' in prompt
     assert 'PMID:{extended.pmid}' in prompt
 
 
