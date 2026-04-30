@@ -695,9 +695,9 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
         self,
         records: List[ArxivRecord],
         operations: Optional[List[dict]] = None,
-    ) -> Tuple[int, int]:
+    ) -> Tuple[int, int, int]:
         if not records:
-            return 0, 0
+            return 0, 0, 0
 
         payloads = _dedupe_payloads(
             [build_record_payload(record) for record in records]
@@ -716,7 +716,7 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
                         'action': 'upsert_arxiv_oai_metadata',
                         'payload': payload,
                     })
-            return len(payloads), 0
+            return len(payloads), 0, 0
 
         existing = await fetch_existing_ids(
             [str(payload['id']) for payload in payloads]
