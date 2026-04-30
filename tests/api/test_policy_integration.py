@@ -8,10 +8,10 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
-from lib.policy_ca import (
-    QueryConfigurationPolicyCA,
-    query_policy_ca,
-    query_policy_ca_chunks_in_document,
+from lib.policy import (
+    QueryConfigurationPolicy,
+    query_policy,
+    query_policy_chunks_in_document,
 )
 from lib.tools import (
     expand_markdown_placeholders,
@@ -20,9 +20,9 @@ from lib.tools import (
     get_meta_by_id,
     query_chunks_in_document,
 )
-from tests.api.policy_ca_data import (
+from tests.api.policy_data import (
     build_topic_from_content,
-    get_policy_ca_sample,
+    get_policy_sample,
 )
 
 
@@ -36,14 +36,22 @@ def anyio_backend():
 
 @pytest.fixture(scope='module')
 def policy_sample() -> dict:
-    return get_policy_ca_sample()
+    return get_policy_sample()
+
+
+@pytest.fixture(scope='module')
+def policy_state_samples() -> dict[str, dict]:
+    return {
+        jurisdiction: get_policy_sample(jurisdiction)
+        for jurisdiction in ('US-CA', 'US-TX', 'US-WA')
+    }
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_chunks_in_document_vector_path(policy_sample):
+async def test_query_policy_chunks_in_document_vector_path(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
-    chunks = await query_policy_ca_chunks_in_document(
+    chunks = await query_policy_chunks_in_document(
         doc_identifier,
         topic,
         limit=2,
@@ -57,10 +65,10 @@ async def test_query_policy_ca_chunks_in_document_vector_path(policy_sample):
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_chunks_in_document_limit_zero(policy_sample):
+async def test_query_policy_chunks_in_document_limit_zero(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
-    chunks = await query_policy_ca_chunks_in_document(
+    chunks = await query_policy_chunks_in_document(
         doc_identifier,
         topic,
         limit=0,
@@ -69,9 +77,9 @@ async def test_query_policy_ca_chunks_in_document_limit_zero(policy_sample):
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_chunks_in_document_not_found():
+async def test_query_policy_chunks_in_document_not_found():
     with pytest.raises(LookupError, match='Document not found'):
-        await query_policy_ca_chunks_in_document(
+        await query_policy_chunks_in_document(
             'policy:us-ca:00000000-0000-0000-0000-000000000000',
             'stormwater control',
             limit=1,
@@ -79,39 +87,89 @@ async def test_query_policy_ca_chunks_in_document_not_found():
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_vector_only_real(policy_sample):
+async def test_query_policy_vector_only_real(policy_sample):
     topic = build_topic_from_content(policy_sample['content'])
-    config = QueryConfigurationPolicyCA(
+    config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=False,
         refresh=True,
     )
-    result = await query_policy_ca(
+    result = await query_policy(
         [topic],
         max_results=1,
         config=config,
     )
-    assert result, 'Vector-only policy_ca query returned no rows.'
+    assert result, 'Vector-only policy query returned no rows.'
     first = result[0]
     assert first['id'].startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_cache_write_handles_date_fields(policy_sample):
+@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+async def test_query_policy_state_vector_only_real(
+    policy_state_samples,
+    jurisdiction,
+):
+    sample = policy_state_samples[jurisdiction]
+    topic = build_topic_from_content(sample['content'])
+    config = QueryConfigurationPolicy(
+        refine_query=False,
+        rerank=False,
+        jurisdictions=[jurisdiction],
+        refresh=True,
+    )
+    result = await query_policy(
+        [topic],
+        max_results=1,
+        config=config,
+    )
+    assert result, f'Policy query returned no rows for {jurisdiction}.'
+    assert result[0]['id'].startswith(f'Policy:{jurisdiction}:')
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+async def test_policy_state_meta_markdown_and_chunks_dispatch_real(
+    policy_state_samples,
+    jurisdiction,
+):
+    sample = policy_state_samples[jurisdiction]
+    doc_identifier = f"policy:{jurisdiction.lower()}:{sample['doc_id']}"
+    display_identifier = f"Policy:{jurisdiction}:{sample['doc_id']}"
+
+    meta = await get_meta_by_id(doc_identifier)
+    assert meta['id'] == display_identifier
+
+    _, markdown = await get_markdown_by_id(
+        doc_identifier,
+        return_content=True,
+    )
+    assert isinstance(markdown, str) and '## Content' in markdown
+
+    chunks = await query_chunks_in_document(
+        doc_identifier,
+        [build_topic_from_content(sample['content'])],
+        limit=1,
+    )
+    assert chunks and isinstance(chunks[0], str)
+
+
+@pytest.mark.anyio
+async def test_query_policy_cache_write_handles_date_fields(policy_sample):
     topic = build_topic_from_content(policy_sample['content'])
     unique_topic = f'{topic} {uuid.uuid4().hex[:8]}'
-    config = QueryConfigurationPolicyCA(
+    config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=False,
         snippet_chars=331,
         refresh=False,
     )
-    result = await query_policy_ca(
+    result = await query_policy(
         [unique_topic],
         max_results=1,
         config=config,
     )
-    assert result, 'Expected query_policy_ca to succeed and write cache.'
+    assert result, 'Expected query_policy to succeed and write cache.'
     assert result[0]['id'].startswith('Policy:US-CA:')
 
 

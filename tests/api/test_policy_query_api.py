@@ -1,8 +1,8 @@
 import pytest
 
-from tests.api.policy_ca_data import (
+from tests.api.policy_data import (
     build_topic_from_content,
-    get_policy_ca_sample,
+    get_policy_sample,
 )
 from tests.api.utils import (
     api_path,
@@ -25,10 +25,18 @@ def anyio_backend():
 
 @pytest.fixture(scope='module')
 def policy_sample() -> dict:
-    return get_policy_ca_sample()
+    return get_policy_sample()
 
 
-def _build_policy_ca_payload(policy_sample: dict) -> dict:
+@pytest.fixture(scope='module')
+def policy_state_samples() -> dict[str, dict]:
+    return {
+        jurisdiction: get_policy_sample(jurisdiction)
+        for jurisdiction in ('US-CA', 'US-TX', 'US-WA')
+    }
+
+
+def _build_policy_payload(policy_sample: dict) -> dict:
     return {
         'topic': build_topic_from_content(policy_sample['content']),
         'max_results': 3,
@@ -40,19 +48,19 @@ def _build_policy_ca_payload(policy_sample: dict) -> dict:
     }
 
 
-def test_policy_ca_query(api_server, policy_sample):
+def test_policy_ca_route_query(api_server, policy_sample):
     token = llm_api_key(api_server)
     response = request(
         api_server,
         'post',
         api_path('/query/policy-ca'),
         params={'llm_api_key': token},
-        json=_build_policy_ca_payload(policy_sample),
+        json=_build_policy_payload(policy_sample),
     )
     assert response.status_code == 200, response.text
 
     documents = (response.json() or {}).get('documents') or []
-    assert documents, 'policy_ca query returned no documents.'
+    assert documents, 'policy CA query returned no documents.'
 
     first_doc = documents[0]
     assert first_doc['id'].startswith('Policy:US-CA:')
@@ -83,7 +91,47 @@ def test_policy_ca_query(api_server, policy_sample):
     assert isinstance(markdown_text, str) and markdown_text.strip()
 
 
-def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
+@pytest.mark.parametrize(
+    ('jurisdiction', 'path'),
+    [
+        ('US-CA', '/query/policy-ca'),
+        ('US-TX', '/query/policy-tx'),
+        ('US-WA', '/query/policy-wa'),
+    ],
+)
+def test_policy_state_query_routes(api_server, policy_state_samples, jurisdiction, path):
+    token = llm_api_key(api_server)
+    sample = policy_state_samples[jurisdiction]
+    response = request(
+        api_server,
+        'post',
+        api_path(path),
+        params={'llm_api_key': token},
+        json=_build_policy_payload(sample),
+    )
+    assert response.status_code == 200, response.text
+
+    documents = (response.json() or {}).get('documents') or []
+    assert documents, f'{jurisdiction} policy query returned no documents.'
+    assert documents[0]['id'].startswith(f'Policy:{jurisdiction}:')
+
+
+def test_policy_generic_query_route(api_server, policy_sample):
+    token = llm_api_key(api_server)
+    response = request(
+        api_server,
+        'post',
+        api_path('/query/policy'),
+        params={'llm_api_key': token},
+        json=_build_policy_payload(policy_sample),
+    )
+    assert response.status_code == 200, response.text
+    documents = (response.json() or {}).get('documents') or []
+    assert documents
+    assert documents[0]['id'].startswith('Policy:')
+
+
+def test_policy_meta_by_doc_id(api_server, policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     meta_resp = request(
         api_server,
@@ -99,7 +147,7 @@ def test_policy_ca_meta_by_doc_id(api_server, policy_sample):
     assert 'chunk_id' not in extended
 
 
-def test_policy_ca_markdown_by_doc_id(api_server, policy_sample):
+def test_policy_markdown_by_doc_id(api_server, policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     markdown_resp = request(
         api_server,
@@ -112,7 +160,7 @@ def test_policy_ca_markdown_by_doc_id(api_server, policy_sample):
     assert '## Content' in markdown_text
 
 
-def test_policy_ca_meta_invalid_doc_id_returns_400(api_server):
+def test_policy_meta_invalid_doc_id_returns_400(api_server):
     response = request(
         api_server,
         'get',
@@ -121,9 +169,9 @@ def test_policy_ca_meta_invalid_doc_id_returns_400(api_server):
     assert response.status_code == 400, response.text
 
 
-def test_policy_ca_query_vector_only(api_server, policy_sample):
+def test_policy_ca_route_query_vector_only(api_server, policy_sample):
     token = llm_api_key(api_server)
-    payload = _build_policy_ca_payload(policy_sample)
+    payload = _build_policy_payload(policy_sample)
     payload['options'].update({'rerank': False})
     response = request(
         api_server,
@@ -135,12 +183,12 @@ def test_policy_ca_query_vector_only(api_server, policy_sample):
     assert response.status_code == 200, response.text
 
     documents = (response.json() or {}).get('documents') or []
-    assert documents, 'Vector-only policy_ca query returned no documents.'
+    assert documents, 'Vector-only policy CA query returned no documents.'
     assert documents[0].get('id', '').startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio
-async def test_mcp_policy_ca_query(api_server, policy_sample):
+async def test_mcp_policy_ca_route_query(api_server, policy_sample):
     api_server.reset_log_cursor()
     arguments = {
         'topic': build_topic_from_content(policy_sample['content']),
@@ -163,7 +211,7 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
     structured = result.structuredContent or {}
     documents = structured.get('documents')
     assert isinstance(documents, list) and documents, (
-        'No documents returned from MCP policy_ca query.'
+        'No documents returned from MCP policy CA query.'
     )
 
     warnings = api_server.drain_warnings()
@@ -171,7 +219,79 @@ async def test_mcp_policy_ca_query(api_server, policy_sample):
 
 
 @pytest.mark.anyio
-async def test_mcp_policy_ca_markdown(api_server, policy_sample):
+@pytest.mark.parametrize(
+    ('jurisdiction', 'tool_name'),
+    [
+        ('US-CA', 'query_policy_ca'),
+        ('US-TX', 'query_policy_tx'),
+        ('US-WA', 'query_policy_wa'),
+    ],
+)
+async def test_mcp_policy_state_query(
+    api_server,
+    policy_state_samples,
+    jurisdiction,
+    tool_name,
+):
+    api_server.reset_log_cursor()
+    sample = policy_state_samples[jurisdiction]
+    arguments = {
+        'topic': build_topic_from_content(sample['content']),
+        'max_results': 2,
+        'options': {
+            'refine_query': False,
+            'rerank': False,
+            'refresh': True,
+        },
+    }
+    result = await invoke_mcp_tool(
+        api_server,
+        tool_name,
+        arguments,
+    )
+    if result.isError:
+        message = extract_message(result)
+        pytest.fail(f'MCP tool returned error: {message or result.content}')
+
+    structured = result.structuredContent or {}
+    documents = structured.get('documents')
+    assert isinstance(documents, list) and documents
+    assert documents[0]['id'].startswith(f'Policy:{jurisdiction}:')
+
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
+
+
+@pytest.mark.anyio
+async def test_mcp_policy_generic_query(api_server, policy_sample):
+    api_server.reset_log_cursor()
+    result = await invoke_mcp_tool(
+        api_server,
+        'query_policy',
+        {
+            'topic': build_topic_from_content(policy_sample['content']),
+            'max_results': 2,
+            'options': {
+                'refine_query': False,
+                'rerank': False,
+                'refresh': True,
+            },
+        },
+    )
+    if result.isError:
+        message = extract_message(result)
+        pytest.fail(f'MCP tool returned error: {message or result.content}')
+
+    documents = (result.structuredContent or {}).get('documents')
+    assert isinstance(documents, list) and documents
+    assert documents[0]['id'].startswith('Policy:')
+
+    warnings = api_server.drain_warnings()
+    assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"
+
+
+@pytest.mark.anyio
+async def test_mcp_policy_ca_route_markdown(api_server, policy_sample):
     api_server.reset_log_cursor()
     query_arguments = {
         'topic': build_topic_from_content(policy_sample['content']),

@@ -1,7 +1,7 @@
 import pytest
 
 import lib.arxiv as arxiv
-import lib.policy_ca as policy_ca
+import lib.policy as policy
 import lib.pubmed as pubmed
 import lib.sql as sql
 import lib.tools as tools
@@ -44,6 +44,38 @@ async def test_query_arxiv_tool_disables_refine_and_enables_rerank(monkeypatch):
     assert captured['config'].refine_query is False
     assert captured['config'].rerank is True
     assert captured['config'].categories == ['cs', 'cs.LG']
+
+
+@pytest.mark.anyio
+async def test_query_policy_tool_searches_all_policy_states_by_default(
+    monkeypatch,
+):
+    captured: dict = {}
+
+    async def fake_query_policy(
+        topic,
+        max_results=0,
+        config=None,
+        agent_request=False,
+        debug=False,
+    ):
+        del debug
+        captured['topic'] = topic
+        captured['max_results'] = max_results
+        captured['config'] = config
+        captured['agent_request'] = agent_request
+        return []
+
+    monkeypatch.setattr(tools, 'query_policy', fake_query_policy)
+
+    await tools.query_policy_tool(['water rights'], 3)
+
+    assert captured['topic'] == ['water rights']
+    assert captured['max_results'] == 3
+    assert captured['agent_request'] is True
+    assert captured['config'].refine_query is False
+    assert captured['config'].rerank is True
+    assert captured['config'].jurisdictions is None
 
 
 @pytest.mark.anyio
@@ -366,12 +398,12 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_tool_disables_refine_and_enables_rerank(
+async def test_query_policy_tool_accepts_jurisdiction_filters(
     monkeypatch,
 ):
     captured: dict = {}
 
-    async def fake_query_policy_ca(
+    async def fake_query_policy(
         topic,
         max_results=0,
         config=None,
@@ -385,11 +417,12 @@ async def test_query_policy_ca_tool_disables_refine_and_enables_rerank(
         captured['agent_request'] = agent_request
         return []
 
-    monkeypatch.setattr(tools, 'query_policy_ca', fake_query_policy_ca)
+    monkeypatch.setattr(tools, 'query_policy', fake_query_policy)
 
-    await tools.query_policy_ca_tool(
+    await tools.query_policy_tool(
         ['overtime rules', 'agricultural workers'],
         4,
+        jurisdictions=['US-CA'],
     )
 
     assert captured['topic'] == ['overtime rules', 'agricultural workers']
@@ -397,10 +430,11 @@ async def test_query_policy_ca_tool_disables_refine_and_enables_rerank(
     assert captured['agent_request'] is True
     assert captured['config'].refine_query is False
     assert captured['config'].rerank is True
+    assert captured['config'].jurisdictions == ['US-CA']
 
 
 @pytest.mark.anyio
-async def test_query_policy_ca_list_topic_skips_refine_and_splits_query_paths(
+async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
     monkeypatch,
 ):
     captured: dict = {}
@@ -412,7 +446,7 @@ async def test_query_policy_ca_list_topic_skips_refine_and_splits_query_paths(
         captured['embedding'] = (value, query)
         return [0.1, 0.2]
 
-    def fake_template_hybrid_search_policy_ca(
+    def fake_template_hybrid_search_policy(
         table_name,
         vector,
         keywords,
@@ -425,21 +459,21 @@ async def test_query_policy_ca_list_topic_skips_refine_and_splits_query_paths(
     async def fake_execute_query(*_args, **_kwargs):
         return []
 
-    monkeypatch.setattr(policy_ca, 'refine_query', fake_refine_query)
-    monkeypatch.setattr(policy_ca, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(policy, 'refine_query', fake_refine_query)
+    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
-        policy_ca,
-        'template_hybrid_search_policy_ca',
-        fake_template_hybrid_search_policy_ca,
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
     )
-    monkeypatch.setattr(policy_ca, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
 
-    config = policy_ca.QueryConfigurationPolicyCA(
+    config = policy.QueryConfigurationPolicy(
         refine_query=True,
         rerank=False,
         refresh=True,
     )
-    result = await policy_ca.query_policy_ca(
+    result = await policy.query_policy(
         ['overtime rules', 'agricultural workers'],
         max_results=2,
         config=config,

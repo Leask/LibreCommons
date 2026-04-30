@@ -225,13 +225,14 @@ from lib.arxiv import (  # noqa: E402
     get_arxiv_paper_info_by_id,
     query_arxiv,
 )
-from lib.policy_ca import (  # noqa: E402
-    QueryConfigurationPolicyCA,
-    get_policy_ca_knowledge_cutoff_date,
-    get_policy_ca_markdown_content,
-    get_policy_ca_meta_by_id,
-    query_policy_ca,
-    query_policy_ca_chunks_in_document,
+from lib.policy import (  # noqa: E402
+    PolicyJurisdiction,
+    QueryConfigurationPolicy,
+    get_policy_markdown_content,
+    get_policy_meta_by_id,
+    get_policy_knowledge_cutoff_dates,
+    query_policy,
+    query_policy_chunks_in_document,
 )
 from lib.pubmed import (  # noqa: E402
     QueryConfigurationPubMed,
@@ -550,27 +551,32 @@ Args:
         return []
 
 
-async def query_policy_ca_tool(
+async def query_policy_tool(
     topic: list[str],
     max_results: int,
+    jurisdictions: Optional[list[PolicyJurisdiction]] = None,
 ):
     """
-Search California policy documents using query topics prepared by the agent.
+Search US state policy documents using query topics prepared by the agent.
 
 Args:
     topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
+    jurisdictions: Optional jurisdiction filters. Use only when the user
+        explicitly asks for a state. Supported values are `US-CA`, `US-TX`,
+        and `US-WA`.
 
 Returns:
     List of unified policy document metadata.
     """
-    config = QueryConfigurationPolicyCA(
+    config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=True,
+        jurisdictions=jurisdictions,
     )
 
     try:
-        return await query_policy_ca(
+        return await query_policy(
             topic,
             max_results=max_results,
             config=config,
@@ -578,7 +584,7 @@ Returns:
         )
     except Exception as exc:
         import traceback
-        print(f'⚠️  Error querying policy_ca: {exc}')
+        print(f'⚠️  Error querying policy: {exc}')
         print(f'Error type: {type(exc).__name__}')
         print(f'Traceback: {traceback.format_exc()}')
         return []
@@ -603,8 +609,10 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
         - arXiv paper: `arXiv:2501.01234`
         - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
         - PubMed PMID: `PMID:xxxxxxxx`
-        - California policy document:
+        - Policy document:
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content for the target document.
@@ -639,8 +647,10 @@ async def fetch_markdown_by_id_for_view(identifier: str):
         - arXiv paper: `arXiv:2501.01234`
         - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
         - PubMed PMID: `PMID:xxxxxxxx`
-        - California policy document:
+        - Policy document:
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The markdown content placeholder for the target document.
@@ -704,8 +714,10 @@ async def get_meta_by_id(identifier: str) -> dict:
         - arXiv paper: `arXiv:2501.01234`
         - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
         - PubMed PMID: `PMID:xxxxxxxx`
-        - California policy document:
+        - Policy document:
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         The structured metadata for the target document.
@@ -720,8 +732,8 @@ async def get_meta_by_id(identifier: str) -> dict:
         record = await get_arxiv_paper_info_by_id(identifier)
     elif source == 'pubmed':
         record = await get_pubmed_article_info_by_id(identifier)
-    elif source == 'policy_ca':
-        record = await get_policy_ca_meta_by_id(identifier)
+    elif source == 'policy':
+        record = await get_policy_meta_by_id(identifier)
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
@@ -757,18 +769,19 @@ async def get_knowledge_cutoff_date() -> dict[str, str | None]:
     what the local knowledge cutoff is.
 
     Returns:
-        Cutoff dates for the arXiv, PubMed, and California policy corpora.
+        Cutoff dates for the arXiv, PubMed, and policy corpora.
     """
-    arxiv_cutoff, pubmed_cutoff, policy_cutoff = await asyncio.gather(
+    arxiv_cutoff, pubmed_cutoff, policy_cutoffs = await asyncio.gather(
         get_arxiv_knowledge_cutoff_date(),
         get_pubmed_knowledge_cutoff_date(),
-        get_policy_ca_knowledge_cutoff_date(),
+        get_policy_knowledge_cutoff_dates(),
     )
-    return {
+    result = {
         'arxiv_cutoff_date': arxiv_cutoff,
         'pubmed_cutoff_date': pubmed_cutoff,
-        'policy_ca_cutoff_date': policy_cutoff,
     }
+    result.update(policy_cutoffs)
+    return result
 
 
 async def get_markdown_by_id(
@@ -800,8 +813,8 @@ async def get_markdown_by_id(
             return_content=return_content,
             fast=fast,
         )
-    if source == 'policy_ca':
-        return await get_policy_ca_markdown_content(
+    if source == 'policy':
+        return await get_policy_markdown_content(
             identifier,
             return_content=return_content,
             fast=fast,
@@ -856,8 +869,8 @@ def _standard_document_id_from_meta(record: dict) -> str:
         prefix = 'PMC' if id_type == 'pmcid' else 'PM'
         return normalize_standard_document_id('pubmed', f'{prefix}{id_value}')
 
-    if source == 'policy_ca':
-        return normalize_standard_document_id('policy_ca', str(id_value))
+    if source == 'policy':
+        return identifier
 
     raise ValueError(f'Unsupported preview source: {source}')
 
@@ -1062,8 +1075,10 @@ async def query_chunks_in_document(
         - arXiv paper: `arXiv:2501.01234`
         - PubMed PMCID: `PMCID:PMCxxxxxxxxxx`
         - PubMed PMID: `PMID:xxxxxxxx`
-        - California policy document:
+        - Policy document:
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+          `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
     Returns:
         List of chunk contents.
@@ -1071,8 +1086,8 @@ async def query_chunks_in_document(
     topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
     source, _, _ = parse_identifier(document_id)
-    if source == 'policy_ca':
-        return await query_policy_ca_chunks_in_document(
+    if source == 'policy':
+        return await query_policy_chunks_in_document(
             document_id,
             topic_items,
             limit=limit,
@@ -1139,6 +1154,6 @@ __all__ = [
     'MARKDOWN_PATTERN',
     'query_arxiv_tool',
     'query_chunks_in_document',
-    'query_policy_ca_tool',
+    'query_policy_tool',
     'query_pubmed_tool',
 ]

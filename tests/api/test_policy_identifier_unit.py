@@ -11,7 +11,20 @@ def test_parse_identifier_accepts_policy_us_ca_document_id():
 
     source, id_type, value = parse_identifier(f'policy:us-ca:{doc_id}')
 
-    assert source == 'policy_ca'
+    assert source == 'policy'
+    assert id_type == 'doc_id'
+    assert value == doc_id
+
+
+@pytest.mark.parametrize('jurisdiction', ['us-ca', 'us-tx', 'us-wa'])
+def test_parse_identifier_accepts_supported_policy_jurisdictions(
+    jurisdiction,
+):
+    doc_id = '00000000-0000-0000-0000-000000000000'
+
+    source, id_type, value = parse_identifier(f'policy:{jurisdiction}:{doc_id}')
+
+    assert source == 'policy'
     assert id_type == 'doc_id'
     assert value == doc_id
 
@@ -32,7 +45,7 @@ def test_parse_identifier_accepts_display_case_identifiers():
         '10.48550/arXiv.2411.01830',
     )
     assert parse_identifier(f'Policy:US-CA:{doc_id}') == (
-        'policy_ca',
+        'policy',
         'doc_id',
         doc_id,
     )

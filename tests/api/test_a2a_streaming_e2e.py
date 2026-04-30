@@ -7,7 +7,7 @@ from a2a.client import ClientConfig, create_client
 from a2a.helpers import get_stream_response_text, new_text_message
 from a2a.types import Role, SendMessageConfiguration, SendMessageRequest
 
-from tests.api.policy_ca_data import get_policy_ca_sample
+from tests.api.policy_data import get_policy_sample
 from tests.api.utils import llm_api_key
 
 
@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.full_flow]
 
 
 def test_a2a_streaming_text_query(api_server):
-    sample = get_policy_ca_sample()
+    sample = get_policy_sample()
     document_id = f"policy:us-ca:{sample['doc_id']}"
     display_id = f"Policy:US-CA:{sample['doc_id']}"
     title_hint = (sample.get('doc_title') or '').strip()

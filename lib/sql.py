@@ -1532,33 +1532,25 @@ def build_touch_api_key_last_used_sql(
     """.strip()
 
 
-def build_resolve_policy_ca_doc_id_sql(
+def build_resolve_policy_doc_id_sql(
     *,
     doc_table: str,
-    chunk_table: str,
-    by_doc_id: bool,
 ) -> str:
-    if by_doc_id:
-        return f"""
-            SELECT id::text AS doc_id
-            FROM {doc_table}
-            WHERE id = %s::uuid
-            LIMIT 1
-        """.strip()
     return f"""
-        SELECT policy_ca_doc_id::text AS doc_id
-        FROM {chunk_table}
+        SELECT id::text AS doc_id
+        FROM {doc_table}
         WHERE id = %s::uuid
         LIMIT 1
     """.strip()
 
 
-def build_fetch_policy_ca_document_sql(
+def build_fetch_policy_document_sql(
     *,
     doc_table: str,
     jurisdiction_table: str,
     issuing_body_table: str,
     chunk_table: str,
+    chunk_doc_id_column: str,
     source_table: str,
     published_at_sql: str,
     include_text_content: bool,
@@ -1602,7 +1594,7 @@ def build_fetch_policy_ca_document_sql(
                    c.content,
                    COALESCE(c.content_chars, length(c.content)) AS content_chars
             FROM {chunk_table} AS c
-            WHERE c.policy_ca_doc_id = d.id
+            WHERE c.{chunk_doc_id_column} = d.id
             ORDER BY c.ordinal
             LIMIT 1
         ) AS fc ON TRUE
@@ -1612,9 +1604,10 @@ def build_fetch_policy_ca_document_sql(
     """.strip()
 
 
-def build_fetch_policy_ca_chunks_sql(
+def build_fetch_policy_chunks_sql(
     *,
     chunk_table: str,
+    chunk_doc_id_column: str,
     limit: Optional[int] = None,
 ) -> str:
     sql = f"""
@@ -1626,7 +1619,7 @@ def build_fetch_policy_ca_chunks_sql(
                c.source_slug,
                COALESCE(c.content_chars, length(c.content)) AS content_chars
         FROM {chunk_table} AS c
-        WHERE c.policy_ca_doc_id = %s::uuid
+        WHERE c.{chunk_doc_id_column} = %s::uuid
         ORDER BY c.ordinal
     """.strip()
     if limit and limit > 0:
@@ -1634,7 +1627,7 @@ def build_fetch_policy_ca_chunks_sql(
     return sql
 
 
-def build_policy_ca_knowledge_cutoff_sql(
+def build_policy_knowledge_cutoff_sql(
     *,
     doc_table: str,
     published_at_sql: str,
@@ -2645,10 +2638,11 @@ def build_policy_document_prior_penalty_sql(
     END"""
 
 
-def build_hybrid_search_policy_ca_sql(
+def build_hybrid_search_policy_sql(
     *,
     doc_table: str,
     chunk_table: str,
+    chunk_doc_id_column: str,
     jurisdiction_table: str,
     issuing_body_table: str,
     source_table: str,
@@ -2686,7 +2680,7 @@ def build_hybrid_search_policy_ca_sql(
         vector_chunk_candidates AS (
             SELECT
                 c.id AS chunk_id,
-                c.policy_ca_doc_id AS doc_id,
+                c.{chunk_doc_id_column} AS doc_id,
                 c.source_slug,
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
@@ -3020,7 +3014,7 @@ def build_hybrid_search_policy_ca_sql(
         vector_chunk_candidates AS (
             SELECT
                 c.id AS chunk_id,
-                c.policy_ca_doc_id AS doc_id,
+                c.{chunk_doc_id_column} AS doc_id,
                 c.source_slug,
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
@@ -3469,9 +3463,9 @@ __all__ = [
     'build_create_session_sql',
     'build_delete_stale_document_chunks_sql',
     'build_delay_upstream_start_slot_sql',
-    'build_fetch_policy_ca_chunks_sql',
+    'build_fetch_policy_chunks_sql',
     'build_fetch_arxiv_paper_info_sql',
-    'build_fetch_policy_ca_document_sql',
+    'build_fetch_policy_document_sql',
     'build_fetch_pubmed_article_info_sql',
     'build_fetch_usage_sql',
     'build_get_active_api_key_sql',
@@ -3482,7 +3476,7 @@ __all__ = [
     'build_get_upstream_next_allowed_at_sql',
     'build_get_usage_plan_sql',
     'build_hybrid_search_arxiv_sql',
-    'build_hybrid_search_policy_ca_sql',
+    'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
     'build_increment_usage_sql',
     'build_insert_api_key_sql',
@@ -3491,12 +3485,12 @@ __all__ = [
     'build_mark_oai_completed_sql',
     'build_note_upstream_error_sql',
     'build_oai_progress_storage_statements',
-    'build_policy_ca_knowledge_cutoff_sql',
+    'build_policy_knowledge_cutoff_sql',
     'build_policy_document_prior_penalty_sql',
     'build_policy_publish_date_as_date_sql',
     'build_pubmed_filter_sql',
     'build_record_oai_attempt_sql',
-    'build_resolve_policy_ca_doc_id_sql',
+    'build_resolve_policy_doc_id_sql',
     'build_revoke_api_key_sql',
     'build_upsert_arxiv_metadata_sql',
     'build_upsert_pubmed_article_sql',

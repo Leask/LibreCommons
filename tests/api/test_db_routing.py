@@ -64,26 +64,26 @@ async def test_execute_query_async_routes_bm25_to_primary(monkeypatch):
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
-    monkeypatch.setattr(db, '_primary_async_pool', primary_pool)
-    monkeypatch.setattr(db, '_read_async_pools', [read_pool])
+    monkeypatch.setattr(db, '_primary_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_pools', [read_pool])
     monkeypatch.setattr(
         db,
-        '_async_pool_labels',
+        '_pool_labels',
         {
             id(primary_pool): 'primary',
             id(read_pool): 'read',
         },
     )
 
-    async def fake_query_db_async(
+    async def fake_query_db(
         cur, sql=None, values=None, *, query_meta=None, **kwargs
     ):
         del cur, sql, values, kwargs
         return query_meta
 
-    monkeypatch.setattr(db, 'query_db_async', fake_query_db_async)
+    monkeypatch.setattr(db, 'query_db', fake_query_db)
 
-    result = await db.execute_query_async(
+    result = await db.execute_query(
         'SELECT id FROM sage_us_ca.chunk WHERE content @@@ %s',
         ('smoke-free campuses',),
         access_mode='read',
@@ -98,26 +98,26 @@ async def test_execute_query_async_keeps_regular_reads_on_read_pool(monkeypatch)
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
-    monkeypatch.setattr(db, '_primary_async_pool', primary_pool)
-    monkeypatch.setattr(db, '_read_async_pools', [read_pool])
+    monkeypatch.setattr(db, '_primary_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_pools', [read_pool])
     monkeypatch.setattr(
         db,
-        '_async_pool_labels',
+        '_pool_labels',
         {
             id(primary_pool): 'primary',
             id(read_pool): 'read',
         },
     )
 
-    async def fake_query_db_async(
+    async def fake_query_db(
         cur, sql=None, values=None, *, query_meta=None, **kwargs
     ):
         del cur, sql, values, kwargs
         return query_meta
 
-    monkeypatch.setattr(db, 'query_db_async', fake_query_db_async)
+    monkeypatch.setattr(db, 'query_db', fake_query_db)
 
-    result = await db.execute_query_async(
+    result = await db.execute_query(
         'SELECT * FROM sage_us_ca.doc_text WHERE id = %s::uuid',
         ('00000000-0000-0000-0000-000000000000',),
         access_mode='read',

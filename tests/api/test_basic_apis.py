@@ -117,6 +117,8 @@ def test_sitemap_index(api_server):
     assert "sitemaps/arxiv/index.xml" in text
     assert "sitemaps/pubmed/index.xml" in text
     assert "sitemaps/policy_ca/index.xml" in text
+    assert "sitemaps/policy_tx/index.xml" in text
+    assert "sitemaps/policy_wa/index.xml" in text
 
 
 def test_static_sitemap(api_server):
@@ -229,6 +231,8 @@ def test_knowledge_cutoff(api_server):
     assert data.get("arxiv_cutoff_date")
     assert data.get("pubmed_cutoff_date")
     assert "policy_ca_cutoff_date" in data
+    assert "policy_tx_cutoff_date" in data
+    assert "policy_wa_cutoff_date" in data
 
 
 def test_arxiv_meta_by_id(api_server):

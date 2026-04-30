@@ -33,15 +33,16 @@ Corpus routing guidance:
 - arXiv contains research papers, especially preprints and technical
   literature across scientific and engineering fields.
 - PubMed contains biomedical and life-science literature.
-- The policy corpus contains California public-sector legal and policy
-  materials, including legislation, regulations, court opinions, agency
-  guidance, administrative materials, notices, budget/tax/fee documents,
-  labor and employment rules, licensing resources, and related public texts.
+- The policy corpus contains US state public-sector legal and policy
+  materials for California, Texas, and Washington, including legislation,
+  regulations, court opinions, agency guidance, administrative materials,
+  notices, budget/tax/fee documents, labor and employment rules, licensing
+  resources, and related public texts.
 - Use the corpus that clearly matches the user's subject and need. Combine
   corpora only when the question clearly spans multiple domains.
-- When users mention a known California agency, program, document family,
-  legal citation, form name, or notice title, preserve that wording in the
-  policy search query.
+- When users mention a known state, agency, program, document family, legal
+  citation, form name, or notice title, preserve that wording in the policy
+  search query.
 
 Documents in the system are uniquely indexed using a unified ID format,
 examples:
@@ -49,7 +50,10 @@ examples:
 - PubMed PMCID: `PMCID:PMCxxxxxxxxxx` (preferred standard output)
 - PubMed PMID: `PMID:xxxxxxxx`
 - Source-agnostic DOI: `DOI:xx.xxxx/xxxxx`
-- California policy document ID: `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+- Policy document ID:
+  `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+  `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+  `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
@@ -82,9 +86,9 @@ topic instead of passing a hard filter. Only pass PubMed `categories` for real
 article/category filters such as `Review`, `Research Article`, `Case Report`,
 `Clinical Trial`, `Editorial`, or `Meta-Analysis`; do not pass corpus names
 such as `PubMed`, `PMC`, or `PubMed Central` as category filters. For policy
-queries, preserve constraints explicitly in the natural-language search query,
-because the current policy search tool does not expose separate structured
-filter parameters.
+queries, use the `jurisdictions` filter only when the user explicitly asks for
+California, Texas, or Washington; otherwise preserve constraints explicitly in
+the natural-language search query.
 
 If a user explicitly identifies an document, providing its unique ID or relevant citation details, and wishes to query or ask questions about its content, use the `query_chunks_in_document` tool to retrieve the document's content. Subsequently, answer their questions and allow them to pose further in-depth questions about the document's knowledge, facilitating a comprehensive discussion.
 

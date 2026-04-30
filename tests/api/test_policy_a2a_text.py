@@ -5,7 +5,7 @@ import requests
 from requests.exceptions import ReadTimeout
 
 from tests.api.conftest import log_httpie_command
-from tests.api.policy_ca_data import get_policy_ca_sample
+from tests.api.policy_data import get_policy_sample
 from tests.api.utils import a2a_path, llm_api_key
 
 
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.e2e
 
 @pytest.fixture(scope='module')
 def policy_sample() -> dict:
-    return get_policy_ca_sample()
+    return get_policy_sample()
 
 
 def _post_a2a_text(api_server, query_text: str) -> dict:
@@ -77,7 +77,7 @@ def _extract_a2a_text(a2a_response: dict) -> str:
     return text
 
 
-def test_policy_ca_a2a_text_query_returns_policy_identifier(api_server, policy_sample):
+def test_policy_a2a_text_query_returns_policy_identifier(api_server, policy_sample):
     api_server.reset_log_cursor()
     document_id = f"policy:us-ca:{policy_sample['doc_id']}"
     display_id = f"Policy:US-CA:{policy_sample['doc_id']}"

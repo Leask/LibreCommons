@@ -1,6 +1,6 @@
 import asyncio
 
-from lib import models
+from lib import ocr as ocr_module
 
 
 class _FakeResponse:
@@ -39,10 +39,10 @@ class _FakeClient:
 
 def test_ocr_processes_chunks_serially(monkeypatch):
     monkeypatch.setenv('AZURE_OCR_ENDPOINT', 'https://example.test/ocr')
-    monkeypatch.setenv('AZURE_API_KEY', 'test-key')
+    monkeypatch.setenv('AZURE_OCR_API_KEY', 'test-key')
     monkeypatch.setattr(
-        models,
-        'get_data_urls',
+        ocr_module,
+        'get_pdf_data_urls',
         lambda _: [
             'https://chunks.test/one',
             'https://chunks.test/two',
@@ -54,9 +54,13 @@ def test_ocr_processes_chunks_serially(monkeypatch):
     _FakeClient.max_active_posts = 0
     _FakeClient.posted_urls = []
 
-    monkeypatch.setattr(models.httpx, 'AsyncClient', lambda: _FakeClient())
+    monkeypatch.setattr(
+        ocr_module.httpx,
+        'AsyncClient',
+        lambda: _FakeClient(),
+    )
 
-    result = asyncio.run(models.ocr(b'pdf-bytes', text_only=True))
+    result = asyncio.run(ocr_module.ocr(b'pdf-bytes', text_only=True))
 
     assert _FakeClient.posted_urls == [
         'https://chunks.test/one',

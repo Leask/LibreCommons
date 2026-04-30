@@ -135,7 +135,7 @@ MAX_PROGRESS_ARG_CHARS = max(
 SEARCH_TOOL_NAMES = {
     'query_arxiv_tool',
     'query_pubmed_tool',
-    'query_policy_ca_tool',
+    'query_policy_tool',
 }
 ARXIV_TOOL_RESULT_KEYS = (
     'id',
@@ -608,7 +608,7 @@ def _compact_field_value(key: str, value: Any) -> Any:
 def _compact_extended_field(value: Any, tool_name: str) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         return {}
-    if tool_name == 'query_policy_ca_tool':
+    if tool_name == 'query_policy_tool':
         keep_keys = {
             'issuing_body',
             'jurisdiction_code',
@@ -652,7 +652,7 @@ def _compact_search_result_entry(
 ) -> dict[str, Any]:
     if tool_name == 'query_pubmed_tool':
         template_keys = PUBMED_TOOL_RESULT_KEYS
-    elif tool_name == 'query_policy_ca_tool':
+    elif tool_name == 'query_policy_tool':
         template_keys = POLICY_TOOL_RESULT_KEYS
     else:
         template_keys = ARXIV_TOOL_RESULT_KEYS
@@ -769,8 +769,8 @@ def _describe_tool_progress(
         return f'{verb} arXiv search via {function_name}.{suffix}'
     if function_name == 'query_pubmed_tool':
         return f'{verb} PubMed search via {function_name}.{suffix}'
-    if function_name == 'query_policy_ca_tool':
-        return f'{verb} California policy search via {function_name}.{suffix}'
+    if function_name == 'query_policy_tool':
+        return f'{verb} policy search via {function_name}.{suffix}'
     if function_name == 'query_chunks_in_document':
         document_id = function_args.get('document_id') or function_args.get('id')
         if isinstance(document_id, str) and document_id.strip():

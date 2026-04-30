@@ -13,7 +13,7 @@ The current corpora are:
 
 - arXiv
 - PubMed / PMC
-- California policy documents
+- US state policy documents for California, Texas, and Washington
 
 The current runtime is intentionally simplified:
 
@@ -56,6 +56,8 @@ Unified document IDs are part of the public contract:
 - `PMCID:PMC<pmcid>`
 - `PMID:<pmid>`
 - `Policy:US-CA:<uuid>`
+- `Policy:US-TX:<uuid>`
+- `Policy:US-WA:<uuid>`
 
 Policy documents are exposed only at the document level. Chunk IDs are
 internal and are not public entrypoints.
@@ -173,6 +175,10 @@ Primary corpus tables:
 - `commons.data_pubmed_citation`
 - `commons.data_policy_ca`
 - `commons.data_policy_ca_chunks`
+- `commons.data_policy_tx`
+- `commons.data_policy_tx_chunks`
+- `commons.data_policy_wa`
+- `commons.data_policy_wa_chunks`
 - `commons.data_policy_issuing_body`
 - `commons.data_policy_jurisdiction`
 - `commons.data_policy_source`
@@ -277,7 +283,7 @@ Convenience scripts:
 ## Current design rules
 
 - Retrieval logic stays in `lib/arxiv.py`, `lib/pubmed.py`, and
-  `lib/policy_ca.py`.
+  `lib/policy.py`.
 - API dispatch stays inside the local process. No external HTTP bridge is used
   between the API layer and source modules.
 - REST and MCP must stay behaviorally aligned.
@@ -285,7 +291,8 @@ Convenience scripts:
   conversational agent surface rather than a deterministic RPC layer.
 - arXiv and PubMed support on-the-fly markdown and chunk preparation through
   `commons.sys_chunks`.
-- Policy chunks are precomputed in `commons.data_policy_ca_chunks`.
+- Policy chunks are precomputed in the per-jurisdiction
+  `commons.data_policy_*_chunks` tables.
 - Legacy schema migrations are no longer part of the supported runtime.
 
 ## Notes on legacy state

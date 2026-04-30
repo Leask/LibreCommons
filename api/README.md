@@ -15,7 +15,7 @@ proxy retrieval through a separate search microservice.
 
 - arXiv
 - PubMed / PMC
-- California policy documents
+- US state policy documents for California, Texas, and Washington
 
 Unified public identifiers:
 
@@ -24,6 +24,8 @@ Unified public identifiers:
 - `PMCID:PMC<pmcid>`
 - `PMID:<pmid>`
 - `Policy:US-CA:<uuid>`
+- `Policy:US-TX:<uuid>`
+- `Policy:US-WA:<uuid>`
 
 ## Architecture
 
@@ -35,7 +37,7 @@ Unified public identifiers:
   - arXiv retrieval and markdown support
 - `lib/pubmed.py`
   - PubMed retrieval and markdown support
-- `lib/policy_ca.py`
+- `lib/policy.py`
   - policy retrieval and metadata/markdown support
 - `lib/llm.py`
   - OpenAI Responses API agent loop, tool execution, and provider calls
@@ -125,6 +127,8 @@ The API does not recreate the corpus tables:
 - `commons.data_arxiv`
 - `commons.data_pubmed`
 - `commons.data_policy_ca`
+- `commons.data_policy_tx`
+- `commons.data_policy_wa`
 - related dimension / chunk tables
 
 For the full schema summary, see

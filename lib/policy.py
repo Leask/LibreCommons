@@ -1,5 +1,8 @@
+import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -30,50 +33,133 @@ from lib.retrieval import (
 )
 from lib.db import index_name, table_name
 from lib.sql import (
-    build_fetch_policy_ca_chunks_sql,
-    build_fetch_policy_ca_document_sql,
-    build_hybrid_search_policy_ca_sql,
-    build_policy_ca_knowledge_cutoff_sql,
+    build_fetch_policy_chunks_sql,
+    build_fetch_policy_document_sql,
+    build_hybrid_search_policy_sql,
+    build_policy_knowledge_cutoff_sql,
     build_policy_document_prior_penalty_sql,
     build_policy_publish_date_as_date_sql,
-    build_resolve_policy_ca_doc_id_sql,
+    build_resolve_policy_doc_id_sql,
     hybrid_bm25_component_sql,
     hybrid_vector_component_sql,
     query_hybrid_chunks_in_document,
 )
 
-policy_ca_table_name = table_name
-policy_ca_table = policy_ca_table_name
+policy_table_name = table_name
+policy_table = policy_table_name
 
-POLICY_CA = 'policy_ca'
-POLICY_CA_CHUNK_TABLE = policy_ca_table_name('data_policy_ca_chunks')
-POLICY_CA_DOC_TABLE = policy_ca_table_name('data_policy_ca')
-POLICY_CA_JURISDICTION_TABLE = policy_ca_table_name(
+POLICY = 'policy'
+POLICY_JURISDICTION_TABLE = policy_table_name(
     'data_policy_jurisdiction'
 )
-POLICY_CA_ISSUING_BODY_TABLE = policy_ca_table_name('data_policy_issuing_body')
-POLICY_CA_SOURCE_TABLE = policy_ca_table_name('data_policy_source')
-POLICY_CA_CHUNK_BM25_INDEX = index_name(
-    'data_policy_ca_chunks__content__bm25_idx'
+POLICY_ISSUING_BODY_TABLE = policy_table_name('data_policy_issuing_body')
+POLICY_SOURCE_TABLE = policy_table_name('data_policy_source')
+
+
+@dataclass(frozen=True)
+class PolicyCorpusConfig:
+    key: str
+    public_code: str
+    display_name: str
+    doc_table: str
+    chunk_table: str
+    chunk_doc_id_column: str
+    chunk_bm25_index: str
+    doc_bm25_index: str
+
+
+POLICY_CA_CONFIG = PolicyCorpusConfig(
+    key='ca',
+    public_code='US-CA',
+    display_name='California',
+    doc_table=policy_table_name('data_policy_ca'),
+    chunk_table=policy_table_name('data_policy_ca_chunks'),
+    chunk_doc_id_column='policy_ca_doc_id',
+    chunk_bm25_index=index_name('data_policy_ca_chunks__content__bm25_idx'),
+    doc_bm25_index=index_name(
+        'data_policy_ca__title_description__field_aware_bm25_idx'
+    ),
 )
-POLICY_CA_DOC_BM25_INDEX = index_name(
-    'data_policy_ca__title_description__field_aware_bm25_idx'
+POLICY_TX_CONFIG = PolicyCorpusConfig(
+    key='tx',
+    public_code='US-TX',
+    display_name='Texas',
+    doc_table=policy_table_name('data_policy_tx'),
+    chunk_table=policy_table_name('data_policy_tx_chunks'),
+    chunk_doc_id_column='policy_tx_doc_id',
+    chunk_bm25_index=index_name('data_policy_tx_chunks__content__bm25_idx'),
+    doc_bm25_index=index_name(
+        'data_policy_tx__title_description__field_aware_bm25_idx'
+    ),
 )
-POLICY_CA_HYBRID_BM25_FIELDS = ['title', 'description']
-POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K = 300
-POLICY_CA_HYBRID_BM25_CANDIDATE_K = 100
-POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
+POLICY_WA_CONFIG = PolicyCorpusConfig(
+    key='wa',
+    public_code='US-WA',
+    display_name='Washington',
+    doc_table=policy_table_name('data_policy_wa'),
+    chunk_table=policy_table_name('data_policy_wa_chunks'),
+    chunk_doc_id_column='policy_wa_doc_id',
+    chunk_bm25_index=index_name('data_policy_wa_chunks__content__bm25_idx'),
+    doc_bm25_index=index_name(
+        'data_policy_wa__title_description__field_aware_bm25_idx'
+    ),
+)
+POLICY_CORPORA: tuple[PolicyCorpusConfig, ...] = (
+    POLICY_CA_CONFIG,
+    POLICY_TX_CONFIG,
+    POLICY_WA_CONFIG,
+)
+POLICY_CORPORA_BY_CODE = {
+    corpus.public_code.lower(): corpus
+    for corpus in POLICY_CORPORA
+}
+POLICY_CORPORA_BY_KEY = {
+    corpus.key.lower(): corpus
+    for corpus in POLICY_CORPORA
+}
+POLICY_CORPUS_CODES = tuple(corpus.public_code for corpus in POLICY_CORPORA)
+
+
+class PolicyJurisdiction(StrEnum):
+    US_CA = 'US-CA'
+    US_TX = 'US-TX'
+    US_WA = 'US-WA'
+
+    @classmethod
+    def _missing_(cls, value: object):
+        raw = str(value or '').strip()
+        if not raw:
+            return None
+        if raw.lower().startswith('policy:'):
+            parts = raw.split(':', 2)
+            if len(parts) >= 2:
+                raw = parts[1]
+        key = raw.strip().replace('_', '-').lower()
+        return {
+            'ca': cls.US_CA,
+            'tx': cls.US_TX,
+            'wa': cls.US_WA,
+            'us-ca': cls.US_CA,
+            'us-tx': cls.US_TX,
+            'us-wa': cls.US_WA,
+        }.get(key)
+
+
+POLICY_HYBRID_BM25_FIELDS = ['title', 'description']
+POLICY_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
+POLICY_HYBRID_VECTOR_CHUNK_CANDIDATE_K = 300
+POLICY_HYBRID_BM25_CANDIDATE_K = 100
+POLICY_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
     'scored.vector_distance',
     'scored.vector_sim',
     full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
     zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
-POLICY_CA_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
+POLICY_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
     'scored.bm25_norm',
     weight=HYBRID_BM25_WEIGHT,
 )
-POLICY_CA_VECTOR_ONLY_SIM_SQL = (
+POLICY_VECTOR_ONLY_SIM_SQL = (
     'GREATEST(\n'
     '                0.0::double precision,\n'
     '                1.0::double precision\n'
@@ -85,9 +171,9 @@ POLICY_CA_VECTOR_ONLY_SIM_SQL = (
     '                    )\n'
     '            )'
 )
-POLICY_CA_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
+POLICY_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
     'docs.vector_distance',
-    POLICY_CA_VECTOR_ONLY_SIM_SQL,
+    POLICY_VECTOR_ONLY_SIM_SQL,
     full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
     zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
 )
@@ -103,16 +189,56 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
     logger.info(message)
 
 DEFAULT_SNIPPET_CHARS = 280
-POLICY_CA_ANALYSIS_PRIOR_PENALTY = 0.12
-POLICY_CA_PDF_TITLE_PRIOR_PENALTY = 0.18
-POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY = 0.22
-POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY = 0.18
-POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY = 0.06
-POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY = 0.16
-POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY = 0.14
-POLICY_CA_DOCX_TITLE_PRIOR_PENALTY = 0.18
-POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY = 0.08
-POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY = 0.18
+POLICY_ANALYSIS_PRIOR_PENALTY = 0.12
+POLICY_PDF_TITLE_PRIOR_PENALTY = 0.18
+POLICY_PRINT_PDF_TITLE_PRIOR_PENALTY = 0.22
+POLICY_REGULATION_SHELL_PRIOR_PENALTY = 0.18
+POLICY_OAG_COMMA_PDF_PRIOR_PENALTY = 0.06
+POLICY_LAO_PRINT_VERSION_PRIOR_PENALTY = 0.16
+POLICY_AUDITOR_FULL_REPORT_PRIOR_PENALTY = 0.14
+POLICY_DOCX_TITLE_PRIOR_PENALTY = 0.18
+POLICY_LAO_PAREN_PDF_PRIOR_PENALTY = 0.08
+POLICY_LANGUAGE_SHELL_PRIOR_PENALTY = 0.18
+
+
+def normalize_policy_jurisdiction(value: str | None) -> str | None:
+    if value is None:
+        return None
+    raw = str(value or '').strip()
+    if not raw:
+        return None
+    if raw.lower().startswith('policy:'):
+        parts = raw.split(':', 2)
+        if len(parts) >= 2:
+            raw = parts[1]
+    key = raw.strip().replace('_', '-').lower()
+    if key in POLICY_CORPORA_BY_KEY:
+        return POLICY_CORPORA_BY_KEY[key].public_code
+    if key in POLICY_CORPORA_BY_CODE:
+        return POLICY_CORPORA_BY_CODE[key].public_code
+    raise ValueError(
+        'Unsupported policy jurisdiction. Supported values: '
+        f'{", ".join(POLICY_CORPUS_CODES)}'
+    )
+
+
+def _policy_config_for_jurisdiction(
+    jurisdiction: str | None,
+) -> PolicyCorpusConfig:
+    code = normalize_policy_jurisdiction(jurisdiction) or 'US-CA'
+    return POLICY_CORPORA_BY_CODE[code.lower()]
+
+
+def policy_config_from_identifier(identifier: str) -> PolicyCorpusConfig:
+    parts = str(identifier or '').split(':', 2)
+    if len(parts) == 3 and parts[0].lower() == 'policy':
+        return _policy_config_for_jurisdiction(parts[1])
+    return POLICY_CA_CONFIG
+
+
+def policy_public_id(doc_id: str, jurisdiction_code: str | None) -> str:
+    code = normalize_policy_jurisdiction(jurisdiction_code) or 'US-CA'
+    return f'Policy:{code}:{doc_id}'
 
 
 def _publish_date_as_date_sql(alias: str = 'd') -> str:
@@ -137,55 +263,58 @@ def _format_snippet(text: Optional[str], snippet_chars: int) -> str:
     return snippet
 
 
-def _policy_ca_document_prior_penalty_sql(alias: str = 'docs') -> str:
+def _policy_document_prior_penalty_sql(alias: str = 'docs') -> str:
     return build_policy_document_prior_penalty_sql(
         alias=alias,
-        analysis_prior_penalty=POLICY_CA_ANALYSIS_PRIOR_PENALTY,
-        pdf_title_prior_penalty=POLICY_CA_PDF_TITLE_PRIOR_PENALTY,
+        analysis_prior_penalty=POLICY_ANALYSIS_PRIOR_PENALTY,
+        pdf_title_prior_penalty=POLICY_PDF_TITLE_PRIOR_PENALTY,
         print_pdf_title_prior_penalty=(
-            POLICY_CA_PRINT_PDF_TITLE_PRIOR_PENALTY
+            POLICY_PRINT_PDF_TITLE_PRIOR_PENALTY
         ),
-        docx_title_prior_penalty=POLICY_CA_DOCX_TITLE_PRIOR_PENALTY,
-        language_shell_prior_penalty=POLICY_CA_LANGUAGE_SHELL_PRIOR_PENALTY,
+        docx_title_prior_penalty=POLICY_DOCX_TITLE_PRIOR_PENALTY,
+        language_shell_prior_penalty=POLICY_LANGUAGE_SHELL_PRIOR_PENALTY,
         lao_print_version_prior_penalty=(
-            POLICY_CA_LAO_PRINT_VERSION_PRIOR_PENALTY
+            POLICY_LAO_PRINT_VERSION_PRIOR_PENALTY
         ),
-        lao_paren_pdf_prior_penalty=POLICY_CA_LAO_PAREN_PDF_PRIOR_PENALTY,
+        lao_paren_pdf_prior_penalty=POLICY_LAO_PAREN_PDF_PRIOR_PENALTY,
         auditor_full_report_prior_penalty=(
-            POLICY_CA_AUDITOR_FULL_REPORT_PRIOR_PENALTY
+            POLICY_AUDITOR_FULL_REPORT_PRIOR_PENALTY
         ),
         regulation_shell_prior_penalty=(
-            POLICY_CA_REGULATION_SHELL_PRIOR_PENALTY
+            POLICY_REGULATION_SHELL_PRIOR_PENALTY
         ),
         oag_comma_pdf_prior_penalty=(
-            POLICY_CA_OAG_COMMA_PDF_PRIOR_PENALTY
+            POLICY_OAG_COMMA_PDF_PRIOR_PENALTY
         ),
     )
 
-def template_hybrid_search_policy_ca(
+def template_hybrid_search_policy(
     table_name: str,
     vector: Optional[str],
     keywords: list[str],
     final_k: int = SUB_QUERY_COUNT,
+    *,
+    corpus: PolicyCorpusConfig = POLICY_CA_CONFIG,
 ) -> tuple[str, tuple[Any, ...]]:
     del table_name
-    return build_hybrid_search_policy_ca_sql(
-        doc_table=POLICY_CA_DOC_TABLE,
-        chunk_table=POLICY_CA_CHUNK_TABLE,
-        jurisdiction_table=POLICY_CA_JURISDICTION_TABLE,
-        issuing_body_table=POLICY_CA_ISSUING_BODY_TABLE,
-        source_table=POLICY_CA_SOURCE_TABLE,
-        doc_bm25_index=POLICY_CA_DOC_BM25_INDEX,
-        bm25_fields=POLICY_CA_HYBRID_BM25_FIELDS,
-        bm25_field_weights=POLICY_CA_HYBRID_BM25_FIELD_WEIGHTS,
-        vector_chunk_candidate_k=POLICY_CA_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
-        bm25_candidate_k=POLICY_CA_HYBRID_BM25_CANDIDATE_K,
-        hybrid_vector_component_sql=POLICY_CA_HYBRID_VECTOR_COMPONENT_SQL,
-        hybrid_bm25_component_sql=POLICY_CA_HYBRID_BM25_COMPONENT_SQL,
-        vector_only_sim_sql=POLICY_CA_VECTOR_ONLY_SIM_SQL,
-        vector_only_component_sql=POLICY_CA_VECTOR_ONLY_COMPONENT_SQL,
+    return build_hybrid_search_policy_sql(
+        doc_table=corpus.doc_table,
+        chunk_table=corpus.chunk_table,
+        chunk_doc_id_column=corpus.chunk_doc_id_column,
+        jurisdiction_table=POLICY_JURISDICTION_TABLE,
+        issuing_body_table=POLICY_ISSUING_BODY_TABLE,
+        source_table=POLICY_SOURCE_TABLE,
+        doc_bm25_index=corpus.doc_bm25_index,
+        bm25_fields=POLICY_HYBRID_BM25_FIELDS,
+        bm25_field_weights=POLICY_HYBRID_BM25_FIELD_WEIGHTS,
+        vector_chunk_candidate_k=POLICY_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
+        bm25_candidate_k=POLICY_HYBRID_BM25_CANDIDATE_K,
+        hybrid_vector_component_sql=POLICY_HYBRID_VECTOR_COMPONENT_SQL,
+        hybrid_bm25_component_sql=POLICY_HYBRID_BM25_COMPONENT_SQL,
+        vector_only_sim_sql=POLICY_VECTOR_ONLY_SIM_SQL,
+        vector_only_component_sql=POLICY_VECTOR_ONLY_COMPONENT_SQL,
         published_at_sql=_publish_date_as_date_sql('d'),
-        document_prior_penalty_sql=_policy_ca_document_prior_penalty_sql(
+        document_prior_penalty_sql=_policy_document_prior_penalty_sql(
             'docs'
         ),
         vector=vector,
@@ -223,10 +352,13 @@ def _normalize_temporal_fields(meta: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
+def pack_policy_meta(meta: dict[str, Any]) -> dict[str, Any]:
     meta = _normalize_temporal_fields(meta)
     doc_id = str(meta.get('doc_id') or '').strip()
-    item_id = f'Policy:US-CA:{doc_id}' if doc_id else ''
+    item_id = (
+        policy_public_id(doc_id, meta.get('jurisdiction_code'))
+        if doc_id else ''
+    )
 
     title = (
         meta.get('doc_title')
@@ -251,16 +383,15 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
         categories.append(instrument.strip())
 
     extended = {
-        'policy_ca_doc_id': doc_id,
         'doc_id': doc_id,
+        'jurisdiction_code': meta.get('jurisdiction_code'),
+        'jurisdiction_name': meta.get('jurisdiction_name'),
         'source_slug': meta.get('source_slug'),
         'instrument': instrument,
         'bindingness': meta.get('bindingness'),
         'binding_scope': meta.get('binding_scope'),
         'canonical_citation': meta.get('canonical_citation'),
         'canonical_key': meta.get('canonical_key'),
-        'jurisdiction_code': meta.get('jurisdiction_code'),
-        'jurisdiction_name': meta.get('jurisdiction_name'),
         'issuing_body_id': meta.get('issuing_body_id'),
         'issuing_body': issuing_body,
         'doc_status': meta.get('doc_status'),
@@ -293,26 +424,16 @@ def pack_policy_ca_meta(meta: dict[str, Any]) -> dict[str, Any]:
     }, extended)
 
 
-async def _resolve_policy_ca_doc_id(identifier: str) -> Optional[str]:
+async def _resolve_policy_doc_id(identifier: str) -> Optional[str]:
     source, id_type, id_value = parse_identifier(identifier)
-    if source != POLICY_CA:
+    if source != POLICY:
         raise ValueError(f'Unsupported identifier source: {source}')
+    corpus = policy_config_from_identifier(identifier)
 
-    if id_type == 'doc_id':
-        sql = build_resolve_policy_ca_doc_id_sql(
-            doc_table=POLICY_CA_DOC_TABLE,
-            chunk_table=POLICY_CA_CHUNK_TABLE,
-            by_doc_id=True,
-        )
-        rows = await execute_query(sql, (str(id_value),), access_mode='read')
-        if not rows:
-            return None
-        return rows[0].get('doc_id')
-
-    sql = build_resolve_policy_ca_doc_id_sql(
-        doc_table=POLICY_CA_DOC_TABLE,
-        chunk_table=POLICY_CA_CHUNK_TABLE,
-        by_doc_id=False,
+    if id_type != 'doc_id':
+        raise ValueError(f'Unsupported policy identifier type: {id_type}')
+    sql = build_resolve_policy_doc_id_sql(
+        doc_table=corpus.doc_table,
     )
     rows = await execute_query(sql, (str(id_value),), access_mode='read')
     if not rows:
@@ -320,17 +441,19 @@ async def _resolve_policy_ca_doc_id(identifier: str) -> Optional[str]:
     return rows[0].get('doc_id')
 
 
-async def _fetch_policy_ca_document(
+async def _fetch_policy_document(
     doc_id: str,
     *,
+    corpus: PolicyCorpusConfig = POLICY_CA_CONFIG,
     include_text_content: bool = False,
 ) -> Optional[dict[str, Any]]:
-    sql = build_fetch_policy_ca_document_sql(
-        doc_table=POLICY_CA_DOC_TABLE,
-        jurisdiction_table=POLICY_CA_JURISDICTION_TABLE,
-        issuing_body_table=POLICY_CA_ISSUING_BODY_TABLE,
-        chunk_table=POLICY_CA_CHUNK_TABLE,
-        source_table=POLICY_CA_SOURCE_TABLE,
+    sql = build_fetch_policy_document_sql(
+        doc_table=corpus.doc_table,
+        jurisdiction_table=POLICY_JURISDICTION_TABLE,
+        issuing_body_table=POLICY_ISSUING_BODY_TABLE,
+        chunk_table=corpus.chunk_table,
+        chunk_doc_id_column=corpus.chunk_doc_id_column,
+        source_table=POLICY_SOURCE_TABLE,
         published_at_sql=_publish_date_as_date_sql('d'),
         include_text_content=include_text_content,
     )
@@ -338,13 +461,15 @@ async def _fetch_policy_ca_document(
     return rows[0] if rows else None
 
 
-async def _fetch_policy_ca_chunks(
+async def _fetch_policy_chunks(
     doc_id: str,
     *,
+    corpus: PolicyCorpusConfig = POLICY_CA_CONFIG,
     limit: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    sql = build_fetch_policy_ca_chunks_sql(
-        chunk_table=POLICY_CA_CHUNK_TABLE,
+    sql = build_fetch_policy_chunks_sql(
+        chunk_table=corpus.chunk_table,
+        chunk_doc_id_column=corpus.chunk_doc_id_column,
         limit=limit,
     )
     values: list[Any] = [doc_id]
@@ -353,8 +478,9 @@ async def _fetch_policy_ca_chunks(
     return await execute_query(sql, tuple(values), access_mode='read')
 
 
-def build_policy_ca_markdown(document: dict[str, Any]) -> str:
+def build_policy_markdown(document: dict[str, Any]) -> str:
     doc_id = document.get('doc_id') or ''
+    item_id = policy_public_id(doc_id, document.get('jurisdiction_code'))
     title = (
         document.get('doc_title')
         or document.get('canonical_citation')
@@ -365,7 +491,7 @@ def build_policy_ca_markdown(document: dict[str, Any]) -> str:
 
     lines.extend([
         '## Metadata',
-        f'- ID: Policy:US-CA:{doc_id}' if doc_id else '',
+        f'- ID: {item_id}' if doc_id else '',
         f"- Source: {document.get('source_slug') or 'N/A'}",
         f"- Instrument: {document.get('instrument') or 'N/A'}",
         f"- Bindingness: {document.get('bindingness') or 'N/A'}",
@@ -391,66 +517,80 @@ def build_policy_ca_markdown(document: dict[str, Any]) -> str:
     return '\n'.join(line for line in lines if line is not None)
 
 
-async def get_policy_ca_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
+async def get_policy_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     source, id_type, id_value = parse_identifier(identifier)
-    if source != POLICY_CA:
+    if source != POLICY:
         return None
+    corpus = policy_config_from_identifier(identifier)
 
     doc_id = str(id_value)
     if not doc_id:
         return None
 
-    raw = await _fetch_policy_ca_document(doc_id, include_text_content=False)
+    raw = await _fetch_policy_document(
+        doc_id,
+        corpus=corpus,
+        include_text_content=False,
+    )
     if not raw:
         return None
 
-    raw['id'] = f'Policy:US-CA:{doc_id}'
+    raw['id'] = policy_public_id(doc_id, raw.get('jurisdiction_code'))
     raw['top_chunk_id'] = raw.get('chunk_id')
     raw['content'] = raw.get('chunk_content') or ''
     raw['snippet'] = _format_snippet(
         raw.get('content'),
         DEFAULT_SNIPPET_CHARS,
     )
-    return pack_policy_ca_meta(raw)
+    return pack_policy_meta(raw)
 
 
-async def get_policy_ca_markdown_content(
+async def get_policy_markdown_content(
     identifier: str,
     return_content: bool = False,
     fast: bool = False,
 ) -> tuple[Optional[str], Optional[str]]:
     del return_content
-    doc_id = await _resolve_policy_ca_doc_id(identifier)
+    corpus = policy_config_from_identifier(identifier)
+    doc_id = await _resolve_policy_doc_id(identifier)
     if not doc_id:
         return None, None
 
-    document = await _fetch_policy_ca_document(
+    document = await _fetch_policy_document(
         doc_id,
+        corpus=corpus,
         include_text_content=True,
     )
     if not document:
         return None, None
 
-    markdown = build_policy_ca_markdown(document)
+    markdown = build_policy_markdown(document)
     if fast and len(markdown) > 12000:
         markdown = markdown[:12000] + '\n\n...'
     return None, markdown
 
 
-async def get_policy_ca_knowledge_cutoff_date() -> Optional[str]:
-    sql = build_policy_ca_knowledge_cutoff_sql(
-        doc_table=POLICY_CA_DOC_TABLE,
-        published_at_sql=_publish_date_as_date_sql(POLICY_CA_DOC_TABLE),
-    )
-    rows = await execute_query(sql, (), access_mode='read')
-    if not rows:
-        return None
-    return _to_iso(rows[0].get('cutoff'))
+async def get_policy_knowledge_cutoff_dates() -> dict[str, Optional[str]]:
+    async def _get(corpus: PolicyCorpusConfig) -> tuple[str, Optional[str]]:
+        sql = build_policy_knowledge_cutoff_sql(
+            doc_table=corpus.doc_table,
+            published_at_sql=_publish_date_as_date_sql(corpus.doc_table),
+        )
+        rows = await execute_query(sql, (), access_mode='read')
+        cutoff = _to_iso(rows[0].get('cutoff')) if rows else None
+        return corpus.public_code.lower().replace('-', '_'), cutoff
+
+    pairs = await asyncio.gather(*(_get(corpus) for corpus in POLICY_CORPORA))
+    return {
+        f'policy_{code.rsplit("_", 1)[-1]}_cutoff_date': cutoff
+        for code, cutoff in pairs
+    }
 
 
-class QueryConfigurationPolicyCA(BaseModel):
+class QueryConfigurationPolicy(BaseModel):
     refine_query: bool = False
     rerank: bool = False
+    jurisdictions: Optional[list[PolicyJurisdiction]] = None
     snippet_chars: int = DEFAULT_SNIPPET_CHARS
     refresh: SkipJsonSchema[bool] = False
     model_config = ConfigDict(
@@ -458,24 +598,44 @@ class QueryConfigurationPolicyCA(BaseModel):
             'example': {
                 'refine_query': False,
                 'rerank': False,
+                'jurisdictions': ['US-CA', 'US-TX', 'US-WA'],
                 'snippet_chars': 280,
             }
         }
     )
 
 
-async def query_policy_ca(
+def _selected_policy_corpora(
+    jurisdictions: Optional[list[str]],
+) -> tuple[PolicyCorpusConfig, ...]:
+    if not jurisdictions:
+        return POLICY_CORPORA
+    selected: list[PolicyCorpusConfig] = []
+    seen: set[str] = set()
+    for jurisdiction in jurisdictions:
+        code = normalize_policy_jurisdiction(jurisdiction)
+        if not code:
+            continue
+        key = code.lower()
+        if key in seen:
+            continue
+        selected.append(POLICY_CORPORA_BY_CODE[key])
+        seen.add(key)
+    return tuple(selected) or POLICY_CORPORA
+
+
+async def query_policy(
     topic: str | list[str],
     max_results: int = DEFAULT_RESULTS,
-    config: QueryConfigurationPolicyCA | dict | None = None,
+    config: QueryConfigurationPolicy | dict | None = None,
     agent_request: bool = False,
     debug: bool = False,
 ):
-    print('QUERY POLICY_CA: Input ============================================')
+    print('QUERY POLICY: Input ============================================')
     if config is None:
-        config = QueryConfigurationPolicyCA()
+        config = QueryConfigurationPolicy()
     elif isinstance(config, dict):
-        config = QueryConfigurationPolicyCA(**config)
+        config = QueryConfigurationPolicy(**config)
     else:
         config = config.model_copy(deep=True)
     print(topic, max_results, config)
@@ -485,7 +645,7 @@ async def query_policy_ca(
         print('🤖  Call from agent request.')
 
     query_cache_key = {
-        'dataset': POLICY_CA,
+        'dataset': POLICY,
         'topic': topic,
         'config': config.model_dump(),
     }
@@ -493,7 +653,7 @@ async def query_policy_ca(
     if config.refresh:
         print(f'🔍 Skipping query cache: {query_cache_key}')
     else:
-        cached_result = await query_cache_async(query_cache_key, pack_policy_ca_meta)
+        cached_result = await query_cache_async(query_cache_key, pack_policy_meta)
         if cached_result:
             return cached_result
 
@@ -514,26 +674,33 @@ async def query_policy_ca(
         query_vector = await text_encode(query_text, query=True)
     except Exception as exc:
         print(
-            '⚠️ policy_ca vector embedding unavailable, '
+            '⚠️ policy vector embedding unavailable, '
             f'continuing with lexical retrieval only: {exc}'
         )
         query_vector = None
 
     rerank_input_limit = get_rerank_input_limit(max_results)
-    sql, values = template_hybrid_search_policy_ca(
-        POLICY_CA_DOC_TABLE,
-        query_vector,
-        bm25_keywords,
-        final_k=rerank_input_limit,
-    )
-    if debug:
-        print('[DEBUG] Hybrid SQL:')
-        print(sql)
-        print('[DEBUG] Hybrid SQL values:')
-        print(values)
-    rows = await execute_query(sql, values, access_mode='read')
+    corpora = _selected_policy_corpora(config.jurisdictions)
+
+    async def _query_corpus(corpus: PolicyCorpusConfig) -> list[dict[str, Any]]:
+        sql, values = template_hybrid_search_policy(
+            corpus.doc_table,
+            query_vector,
+            bm25_keywords,
+            final_k=rerank_input_limit,
+            corpus=corpus,
+        )
+        if debug:
+            print(f'[DEBUG] Hybrid SQL for policy {corpus.public_code}:')
+            print(sql)
+            print('[DEBUG] Hybrid SQL values:')
+            print(values)
+        return await execute_query(sql, values, access_mode='read')
+
+    row_groups = await asyncio.gather(*(_query_corpus(c) for c in corpora))
+    rows = [row for group in row_groups for row in group]
     if not rows:
-        print('> policy_ca retrieval produced no documents')
+        print('> policy retrieval produced no documents')
         return []
 
     candidate_documents: list[dict[str, Any]] = []
@@ -542,7 +709,10 @@ async def query_policy_ca(
         doc_id = str(normalized_row.get('doc_id') or '').strip()
         if not doc_id:
             continue
-        normalized_row['id'] = f'Policy:US-CA:{doc_id}'
+        normalized_row['id'] = policy_public_id(
+            doc_id,
+            normalized_row.get('jurisdiction_code'),
+        )
         snippet_source = (
             normalized_row.get('top_chunk_content')
             or normalized_row.get('description')
@@ -555,7 +725,7 @@ async def query_policy_ca(
         candidate_documents.append(normalized_row)
 
     if not candidate_documents:
-        print('> policy_ca retrieval produced no normalized documents')
+        print('> policy retrieval produced no normalized documents')
         return []
 
     rerank_success = False
@@ -588,29 +758,30 @@ async def query_policy_ca(
     )[:max_results]
 
     print(
-        '> policy_ca retrieval summary: '
+        '> policy retrieval summary: '
         f'candidate_documents={len(candidate_documents)}, '
         f'final_documents={len(final_results)}'
     )
 
     if final_results:
         await upsert_cache_async(query_cache_key, final_results, debug=debug)
-    return pack_resp_for_agent(final_results, pack_policy_ca_meta)
+    return pack_resp_for_agent(final_results, pack_policy_meta)
 
 
-async def query_policy_ca_chunks_in_document(
+async def query_policy_chunks_in_document(
     document_id: str,
     topic: list[str],
     limit: int = 3,
 ) -> list[str]:
     # For in-document RAG, each chunk is the retrieval candidate.
     print(
-        '> policy_ca chunk search: '
+        '> policy chunk search: '
         f'document_id={document_id}, limit={limit}'
     )
-    doc_id = await _resolve_policy_ca_doc_id(document_id)
+    corpus = policy_config_from_identifier(document_id)
+    doc_id = await _resolve_policy_doc_id(document_id)
     if not doc_id:
-        print('> policy_ca chunk search: document not found')
+        print('> policy chunk search: document not found')
         raise LookupError('Document not found')
     if limit <= 0:
         return []
@@ -622,14 +793,16 @@ async def query_policy_ca_chunks_in_document(
         query_embeddings = await text_encode([query_text], query=True)
     except Exception as exc:
         print(
-            '⚠️ policy_ca in-document vector lookup unavailable, '
+            '⚠️ policy in-document vector lookup unavailable, '
             f'continuing with lexical scoring only: {exc}'
         )
     rerank_input_limit = get_rerank_input_limit(limit)
     rows = await query_hybrid_chunks_in_document(
-        table_name=POLICY_CA_CHUNK_TABLE,
-        bm25_index_name=POLICY_CA_CHUNK_BM25_INDEX,
-        document_filter_sql='{alias}.policy_ca_doc_id = %s::uuid',
+        table_name=corpus.chunk_table,
+        bm25_index_name=corpus.chunk_bm25_index,
+        document_filter_sql=(
+            f'{{alias}}.{corpus.chunk_doc_id_column} = %s::uuid'
+        ),
         candidate_id_column='id',
         order_column='ordinal',
         query_vector=query_embeddings[0] if query_embeddings else None,
@@ -642,7 +815,7 @@ async def query_policy_ca_chunks_in_document(
         vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
         bm25_weight=HYBRID_BM25_WEIGHT,
     )
-    print(f'> policy_ca chunk search hybrid hits: {len(rows)}')
+    print(f'> policy chunk search hybrid hits: {len(rows)}')
     if len(rows) <= 1:
         return rows[:limit]
     try:
@@ -657,18 +830,23 @@ async def query_policy_ca_chunks_in_document(
         )
         return [row for row, _ in ranked[:limit]]
     except Exception as exc:
-        print(f'⚠️ policy_ca chunk rerank unavailable: {exc}')
+        print(f'⚠️ policy chunk rerank unavailable: {exc}')
         return rows[:limit]
 
 
 __all__ = [
-    'POLICY_CA',
-    'QueryConfigurationPolicyCA',
-    'build_policy_ca_markdown',
-    'get_policy_ca_knowledge_cutoff_date',
-    'get_policy_ca_markdown_content',
-    'get_policy_ca_meta_by_id',
-    'pack_policy_ca_meta',
-    'query_policy_ca',
-    'query_policy_ca_chunks_in_document',
+    'POLICY',
+    'POLICY_CORPORA',
+    'POLICY_CORPUS_CODES',
+    'PolicyCorpusConfig',
+    'QueryConfigurationPolicy',
+    'build_policy_markdown',
+    'get_policy_markdown_content',
+    'get_policy_meta_by_id',
+    'get_policy_knowledge_cutoff_dates',
+    'pack_policy_meta',
+    'policy_config_from_identifier',
+    'policy_public_id',
+    'query_policy',
+    'query_policy_chunks_in_document',
 ]

@@ -52,9 +52,9 @@ from lib.arxiv import (
     query_arxiv as _query_arxiv,
     QueryConfigurationArxiv,
 )
-from lib.policy_ca import (
-    query_policy_ca as _query_policy_ca,
-    QueryConfigurationPolicyCA,
+from lib.policy import (
+    QueryConfigurationPolicy,
+    query_policy as _query_policy_documents,
 )
 from api.lifecycle import clean, init
 from fastmcp import FastMCP
@@ -334,8 +334,8 @@ def _default_pubmed_options() -> QueryConfigurationPubMed:
     return QueryConfigurationPubMed(refine_query=True, rerank=True)
 
 
-def _default_policy_ca_options() -> QueryConfigurationPolicyCA:
-    return QueryConfigurationPolicyCA(refine_query=True, rerank=True)
+def _default_policy_options() -> QueryConfigurationPolicy:
+    return QueryConfigurationPolicy(refine_query=True, rerank=True)
 
 
 class TextRequestArxiv(BaseModel):
@@ -388,17 +388,17 @@ class TextRequestPubMed(BaseModel):
     )
 
 
-class TextRequestPolicyCA(BaseModel):
+class TextRequestPolicy(BaseModel):
     topic: str
     max_results: int = 20
-    options: QueryConfigurationPolicyCA = Field(
-        default_factory=_default_policy_ca_options
+    options: QueryConfigurationPolicy = Field(
+        default_factory=_default_policy_options
     )
     model_config = ConfigDict(
         extra='forbid',
         json_schema_extra={
             'example': {
-                'topic': 'California overtime rule for agricultural workers',
+                'topic': 'state overtime rule for agricultural workers',
                 'max_results': 20,
                 'options': {
                     'refine_query': True,
@@ -498,12 +498,16 @@ class KnowledgeCutoffResponse(BaseModel):
     arxiv_cutoff_date: str
     pubmed_cutoff_date: str
     policy_ca_cutoff_date: Optional[str]
+    policy_tx_cutoff_date: Optional[str] = None
+    policy_wa_cutoff_date: Optional[str] = None
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "arxiv_cutoff_date": "2024-01",
                 "pubmed_cutoff_date": "2024-03-15",
                 "policy_ca_cutoff_date": "2026-01-01",
+                "policy_tx_cutoff_date": "2026-01-01",
+                "policy_wa_cutoff_date": "2026-01-01",
             }
         }
     )
@@ -1014,27 +1018,30 @@ async def query_pubmed(
 
 
 @app.post(
-    "/api/query/policy-ca",
+    "/api/query/policy",
     response_model=SearchDocumentsResp,
     tags=["query", "policy", "legal", "search", "topic"],
-    operation_id="query_policy_ca_documents",
+    operation_id="query_policy_documents",
 )
-async def query_policy_ca(
-    request: TextRequestPolicyCA,
+async def query_policy(
+    request: TextRequestPolicy,
     auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
-    Query policy_ca documents by topic.
-
-    Args:
-        request: The search request containing topic, max_results and options
-
-    Returns:
-        dict: Query results containing policy documents
-
-    Raises:
-        HTTPException: If services are not initialized or search fails
+    Query US state policy documents by topic.
     """
+    return await _query_policy_endpoint(request, auth_user, jurisdictions=None)
+
+
+async def _query_policy_endpoint(
+    request: TextRequestPolicy,
+    auth_user: dict,
+    *,
+    jurisdictions: list[str] | None,
+):
+    options = request.options.model_copy(deep=True)
+    if jurisdictions is not None:
+        options.jurisdictions = jurisdictions
     try:
         auth_level = _resolve_auth_level(auth_user)
 
@@ -1046,10 +1053,10 @@ async def query_policy_ca(
         else:
             user_sub = None
 
-        documents = await _query_policy_ca(
+        documents = await _query_policy_documents(
             request.topic,
             request.max_results,
-            request.options,
+            options,
         )
 
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
@@ -1068,10 +1075,75 @@ async def query_policy_ca(
         raise
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
-            logger.exception('policy_ca search failed: %s', e)
+            logger.exception('policy search failed: %s', e)
         else:
-            logger.error('policy_ca search failed: %s', e)
+            logger.error('policy search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+@app.post(
+    "/api/query/policy-ca",
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    operation_id="query_policy_ca_documents",
+)
+async def query_policy_ca(
+    request: TextRequestPolicy,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    """
+    Query California policy documents by topic.
+
+    Args:
+        request: The search request containing topic, max_results and options
+
+    Returns:
+        dict: Query results containing policy documents
+
+    Raises:
+        HTTPException: If services are not initialized or search fails
+    """
+    return await _query_policy_endpoint(
+        request,
+        auth_user,
+        jurisdictions=['US-CA'],
+    )
+
+
+@app.post(
+    "/api/query/policy-tx",
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    operation_id="query_policy_tx_documents",
+)
+async def query_policy_tx(
+    request: TextRequestPolicy,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    """Query Texas policy documents by topic."""
+    return await _query_policy_endpoint(
+        request,
+        auth_user,
+        jurisdictions=['US-TX'],
+    )
+
+
+@app.post(
+    "/api/query/policy-wa",
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    operation_id="query_policy_wa_documents",
+)
+async def query_policy_wa(
+    request: TextRequestPolicy,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    """Query Washington policy documents by topic."""
+    return await _query_policy_endpoint(
+        request,
+        auth_user,
+        jurisdictions=['US-WA'],
+    )
 
 
 @app.get(
@@ -1103,6 +1175,8 @@ async def get_knowledge_cutoff():
         arxiv_cutoff = cutoffs.get("arxiv_cutoff_date")
         pubmed_cutoff = cutoffs.get("pubmed_cutoff_date")
         policy_ca_cutoff = cutoffs.get("policy_ca_cutoff_date")
+        policy_tx_cutoff = cutoffs.get("policy_tx_cutoff_date")
+        policy_wa_cutoff = cutoffs.get("policy_wa_cutoff_date")
         missing = []
         if not arxiv_cutoff:
             missing.append("arXiv")
@@ -1118,6 +1192,8 @@ async def get_knowledge_cutoff():
             "arxiv_cutoff_date": arxiv_cutoff,
             "pubmed_cutoff_date": pubmed_cutoff,
             "policy_ca_cutoff_date": policy_ca_cutoff,
+            "policy_tx_cutoff_date": policy_tx_cutoff,
+            "policy_wa_cutoff_date": policy_wa_cutoff,
         }
     except HTTPException:
         raise
@@ -1142,7 +1218,8 @@ async def get_md_plain(identifier: str):
     Get an article's markdown as plain text by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>'.
+    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
+    'Policy:US-WA:<document_id>'.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1184,7 +1261,8 @@ async def get_md_json(identifier: str):
     Get an article's markdown as JSON by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>'.
+    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
+    'Policy:US-WA:<document_id>'.
     Returns a JSON object with the markdown content.
     """
     try:
@@ -1249,12 +1327,36 @@ mcp_app.add_api_route(
     name="query_pubmed_articles",
 )
 mcp_app.add_api_route(
+    "/query/policy",
+    query_policy,
+    methods=["POST"],
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    name="query_policy_documents",
+)
+mcp_app.add_api_route(
     "/query/policy-ca",
     query_policy_ca,
     methods=["POST"],
     response_model=SearchDocumentsResp,
     tags=["query", "policy", "legal", "search", "topic"],
     name="query_policy_ca_documents",
+)
+mcp_app.add_api_route(
+    "/query/policy-tx",
+    query_policy_tx,
+    methods=["POST"],
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    name="query_policy_tx_documents",
+)
+mcp_app.add_api_route(
+    "/query/policy-wa",
+    query_policy_wa,
+    methods=["POST"],
+    response_model=SearchDocumentsResp,
+    tags=["query", "policy", "legal", "search", "topic"],
+    name="query_policy_wa_documents",
 )
 mcp_app.add_api_route(
     "/knowledge/cutoff",

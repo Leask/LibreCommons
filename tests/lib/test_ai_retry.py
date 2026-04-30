@@ -591,7 +591,7 @@ def test_serialize_policy_tool_result_uses_template_fields():
             'url_source': 'https://example.com/source',
             'extended': {
                 'issuing_body': 'Example Agency',
-                'jurisdiction_code': 'US:CA',
+                'jurisdiction_code': 'US-CA',
                 'jurisdiction_name': 'California',
                 'instrument': 'Guidance',
                 'bindingness': 'nonbinding',
@@ -600,7 +600,7 @@ def test_serialize_policy_tool_result_uses_template_fields():
                 'top_chunk_content': 'drop me',
             },
         }],
-        tool_name='query_policy_ca_tool',
+        tool_name='query_policy_tool',
     )
     parsed = json.loads(payload)
 
@@ -613,7 +613,7 @@ def test_serialize_policy_tool_result_uses_template_fields():
         'url': 'https://example.com/doc',
         'extended': {
             'issuing_body': 'Example Agency',
-            'jurisdiction_code': 'US:CA',
+            'jurisdiction_code': 'US-CA',
             'jurisdiction_name': 'California',
             'instrument': 'Guidance',
             'bindingness': 'nonbinding',

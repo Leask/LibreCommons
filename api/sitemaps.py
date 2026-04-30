@@ -16,6 +16,8 @@ MAX_URLS_PER_SITEMAP = 1000
 ARXIV_TABLE = table_name('data_arxiv')
 PUBMED_TABLE = table_name('data_pubmed')
 POLICY_CA_TABLE = table_name('data_policy_ca')
+POLICY_TX_TABLE = table_name('data_policy_tx')
+POLICY_WA_TABLE = table_name('data_policy_wa')
 
 
 async def _run_query(sql: str, values: list) -> list[dict]:
@@ -372,9 +374,14 @@ def policy_document_url_builder(
     source: str,
     value: str,
 ) -> list[str]:
-    del source
+    jurisdiction_codes = {
+        'policy_ca': 'US-CA',
+        'policy_tx': 'US-TX',
+        'policy_wa': 'US-WA',
+    }
+    jurisdiction_code = jurisdiction_codes[source]
     base = get_base_url(request)
-    return [f'{base}/documents/Policy:US-CA:{value}']
+    return [f'{base}/documents/Policy:{jurisdiction_code}:{value}']
 
 
 DATASETS: dict[str, SitemapDataset] = {
@@ -406,6 +413,26 @@ DATASETS: dict[str, SitemapDataset] = {
         order_expression=f'{POLICY_CA_TABLE}.id',
         publish_date_column=f'{POLICY_CA_TABLE}.publish_date',
         lastmod_expression=f'{POLICY_CA_TABLE}.extracted_at',
+        url_builder=policy_document_url_builder,
+    ),
+    'policy_tx': SitemapDataset(
+        key='policy_tx',
+        table=POLICY_TX_TABLE,
+        id_column=f'{POLICY_TX_TABLE}.id',
+        id_text_expression=f'{POLICY_TX_TABLE}.id::text',
+        order_expression=f'{POLICY_TX_TABLE}.id',
+        publish_date_column=f'{POLICY_TX_TABLE}.publish_date',
+        lastmod_expression=f'{POLICY_TX_TABLE}.extracted_at',
+        url_builder=policy_document_url_builder,
+    ),
+    'policy_wa': SitemapDataset(
+        key='policy_wa',
+        table=POLICY_WA_TABLE,
+        id_column=f'{POLICY_WA_TABLE}.id',
+        id_text_expression=f'{POLICY_WA_TABLE}.id::text',
+        order_expression=f'{POLICY_WA_TABLE}.id',
+        publish_date_column=f'{POLICY_WA_TABLE}.publish_date',
+        lastmod_expression=f'{POLICY_WA_TABLE}.extracted_at',
         url_builder=policy_document_url_builder,
     ),
 }

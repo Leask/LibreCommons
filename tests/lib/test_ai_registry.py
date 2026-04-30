@@ -4,11 +4,13 @@ from lib.llm import (
     register_tool,
     tools,
 )
+from lib.policy import PolicyJurisdiction, QueryConfigurationPolicy
 from lib.prompts import build_main_agent_system_instruction
 from lib.tools import (
     get_current_time,
     get_knowledge_cutoff_date,
     query_arxiv_tool,
+    query_policy_tool,
 )
 
 
@@ -135,6 +137,60 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
         tools[:] = original_tools
 
 
+def test_query_policy_tool_schema_exposes_jurisdiction_filter():
+    original_tools = list(tools)
+
+    try:
+        tools[:] = []
+        register_tool(query_policy_tool)
+
+        configured_tools, _ = _build_responses_tool_specs()
+        function_tool = next(
+            tool
+            for tool in configured_tools
+            if tool.get('type') == 'function'
+            and tool.get('name') == 'query_policy_tool'
+        )
+        parameters = function_tool['parameters']
+
+        assert list(parameters['properties'].keys()) == [
+            'topic',
+            'max_results',
+            'jurisdictions',
+        ]
+        assert parameters['required'] == ['topic', 'max_results']
+        assert parameters['properties']['topic']['type'] == 'array'
+        assert parameters['properties']['jurisdictions']['default'] is None
+        jurisdiction_schema = parameters['properties']['jurisdictions']
+        jurisdiction_items = jurisdiction_schema['anyOf'][0]['items']
+        assert jurisdiction_items['$ref'] == '#/$defs/PolicyJurisdiction'
+        assert parameters['$defs']['PolicyJurisdiction']['enum'] == [
+            'US-CA',
+            'US-TX',
+            'US-WA',
+        ]
+        jurisdiction_description = (
+            parameters['properties']['jurisdictions']['description']
+        )
+        assert 'US-CA' in jurisdiction_description
+        assert 'US-TX' in jurisdiction_description
+        assert 'US-WA' in jurisdiction_description
+    finally:
+        tools[:] = original_tools
+
+
+def test_policy_jurisdiction_schema_is_enum_but_runtime_is_lenient():
+    config = QueryConfigurationPolicy(
+        jurisdictions=['us-wa', 'tx', 'POLICY:US-CA:example']
+    )
+
+    assert config.jurisdictions == [
+        PolicyJurisdiction.US_WA,
+        PolicyJurisdiction.US_TX,
+        PolicyJurisdiction.US_CA,
+    ]
+
+
 def test_time_and_cutoff_tools_expose_self_describing_schemas():
     original_tools = list(tools)
 
@@ -213,7 +269,8 @@ def test_main_agent_prompt_keeps_corpus_routing_concise():
     assert 'Corpus routing guidance:' in prompt
     assert 'arXiv contains research papers' in prompt
     assert 'PubMed contains biomedical and life-science literature' in prompt
-    assert 'The policy corpus contains California public-sector' in prompt
+    assert 'policy corpus contains US state public-sector' in prompt
+    assert 'California, Texas, and Washington' in prompt
     assert 'increase BM25 weight' not in prompt
     assert 'uneven embedding coverage' not in prompt
 

@@ -102,7 +102,7 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
         message = f'{message}{end}'
     logger.info(message)
 
-IdentifierSource = Literal['arxiv', 'pubmed', 'policy_ca', 'doi']
+IdentifierSource = Literal['arxiv', 'pubmed', 'policy', 'doi']
 IdentifierType = Literal[
     'id',
     'pmid',
@@ -365,7 +365,7 @@ def normalize_identifier(
         if not doi:
             raise ValueError(f'Invalid DOI: {id_value}')
         return doi
-    if source == 'policy_ca' and id_type == 'doc_id':
+    if source == 'policy' and id_type == 'doc_id':
         return str(UUID(str(id_value)))
     raise ValueError(f"Unsupported id_type: {id_type}")
 
@@ -406,12 +406,13 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         id_type = 'doi'
         value = identifier[4:].strip()
     elif source == 'policy':
-        if len(parts) != 3 or parts[1].lower() != 'us-ca':
+        supported_policy_codes = {'us-ca', 'us-tx', 'us-wa'}
+        if len(parts) != 3 or parts[1].lower() not in supported_policy_codes:
             raise ValueError(
                 'Policy identifiers must be '
-                'policy:us-ca:<document_id>'
+                'policy:<us-ca|us-tx|us-wa>:<document_id>'
             )
-        source = 'policy_ca'
+        source = 'policy'
         id_type = 'doc_id'
         value = parts[2].strip()
     else:

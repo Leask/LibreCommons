@@ -4,7 +4,7 @@ import pytest
 from dotenv import load_dotenv
 
 from lib.tools import get_chunks_ready, query_chunks_in_document
-from tests.api.policy_ca_data import get_policy_ca_sample
+from tests.api.policy_data import get_policy_sample
 
 
 pytestmark = pytest.mark.e2e
@@ -26,7 +26,7 @@ def anyio_backend():
 
 @pytest.fixture(scope='module')
 def policy_doc_identifier() -> str:
-    sample = get_policy_ca_sample()
+    sample = get_policy_sample()
     doc_id = sample['doc_id']
     return f'policy:us-ca:{doc_id}'
 
