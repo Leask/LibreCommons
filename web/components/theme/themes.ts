@@ -1,10 +1,10 @@
-export type ThemeId = "default" | (string & {});
+export type ThemeId = "default" | "ii-2025" | (string & {});
 
 export type ThemeMode = "light" | "dark";
 
 export type ThemeModeSetting = ThemeMode | "system";
 
-export type ThemeFontId = "montserrat" | "nunitoSans" | "poppins";
+export type ThemeFontId = "montserrat" | "nunitoSans" | "poppins" | "geist" | "libreCaslon" | "sourceSerif";
 
 export type ThemeTokens = {
   background: string;
@@ -45,7 +45,7 @@ export type ThemeDefinition = {
   modes: Record<ThemeMode, ThemeTokens>;
 };
 
-const defaultLightTokens: ThemeTokens = {
+const ii2025LightTokens: ThemeTokens = {
   background: "0 0% 100%",
   foreground: "0 0% 3.9%",
   card: "0 0% 100%",
@@ -88,7 +88,7 @@ const defaultLightTokens: ThemeTokens = {
   brandBorderStrong: "0 0% 89.8%",
 };
 
-const defaultDarkTokens: ThemeTokens = {
+const ii2025DarkTokens: ThemeTokens = {
   background: "163 13% 10.5%",
   foreground: "191 73% 84.3%",
   card: "167 22% 8%",
@@ -131,6 +131,95 @@ const defaultDarkTokens: ThemeTokens = {
   brandWarmGradient:
     "linear-gradient(135deg, hsl(170 18% 18%) 0%, hsl(191 73% 84.3%) 100%)",
   brandBorderStrong: "170 18% 20%",
+};
+
+
+const defaultLightTokens: ThemeTokens = {
+  background: "45 38.1% 91.8%",
+  foreground: "215 61.5% 15.3%",
+  card: "0 0% 100%",
+  cardForeground: "215 61.5% 15.3%",
+  popover: "45 38.1% 91.8%",
+  popoverForeground: "215 61.5% 15.3%",
+  primary: "215 61.5% 15.3%",
+  primaryForeground: "45 38.1% 91.8%",
+  secondary: "189 56.6% 83.7%",
+  secondaryForeground: "215 61.5% 15.3%",
+  muted: "200 8.8% 92.7%",
+  mutedForeground: "214 14.3% 38.4%",
+  accent: "189 56.6% 83.7%",
+  accentForeground: "215 61.5% 15.3%",
+  destructive: "0 84.2% 60.2%",
+  destructiveForeground: "0 0% 98%",
+  border: "214 14.3% 38.4%",
+  input: "200 8.8% 92.7%",
+  ring: "215 41.5% 65.7%",
+  radius: "0.75rem",
+  sidebarBackground: "45 38.1% 91.8%",
+  sidebarForeground: "215 61.5% 15.3%",
+  sidebarPrimary: "215 61.5% 15.3%",
+  sidebarPrimaryForeground: "45 38.1% 91.8%",
+  sidebarAccent: "189 56.6% 83.7%",
+  sidebarAccentForeground: "215 61.5% 15.3%",
+  sidebarBorder: "214 14.3% 38.4%",
+  sidebarRing: "215 41.5% 65.7%",
+  brandSurfacePrimary: "45 38.1% 91.8%",
+  brandSurfaceSecondary: "200 8.8% 92.7%",
+  brandAccentBg: "215 61.5% 15.3%",
+  brandAccentHover: "215 41.5% 65.7%",
+  brandMutedForeground: "214 14.3% 38.4%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(45 38.1% 91.8%) 0%, hsl(189 56.6% 83.7%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(45 38.1% 91.8%) 0%, hsl(200 8.8% 92.7%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(45 38.1% 91.8%) 0%, hsl(97.5 21.1% 91.4%) 100%)",
+  brandBorderStrong: "214 14.3% 38.4%",
+};
+
+const defaultDarkTokens: ThemeTokens = {
+  background: "215 61.5% 15.3%",
+  foreground: "45 38.1% 91.8%",
+  card: "214 14.3% 38.4%",
+  cardForeground: "45 38.1% 91.8%",
+  popover: "215 61.5% 15.3%",
+  popoverForeground: "45 38.1% 91.8%",
+  primary: "189 56.6% 83.7%",
+  primaryForeground: "215 61.5% 15.3%",
+  secondary: "215 41.5% 65.7%",
+  secondaryForeground: "45 38.1% 91.8%",
+  muted: "214 14.3% 38.4%",
+  mutedForeground: "200 8.8% 92.7%",
+  accent: "189 56.6% 83.7%",
+  accentForeground: "215 61.5% 15.3%",
+  destructive: "0 62.8% 30.6%",
+  destructiveForeground: "0 0% 98%",
+  border: "215 41.5% 65.7%",
+  input: "214 14.3% 38.4%",
+  ring: "189 56.6% 83.7%",
+  radius: "0.75rem",
+  sidebarBackground: "215 61.5% 15.3%",
+  sidebarForeground: "45 38.1% 91.8%",
+  sidebarPrimary: "189 56.6% 83.7%",
+  sidebarPrimaryForeground: "215 61.5% 15.3%",
+  sidebarAccent: "215 41.5% 65.7%",
+  sidebarAccentForeground: "45 38.1% 91.8%",
+  sidebarBorder: "214 14.3% 38.4%",
+  sidebarRing: "189 56.6% 83.7%",
+  customBorderColor: "215 41.5% 65.7%",
+  customDarkTextColor: "45 38.1% 91.8%",
+  brandSurfacePrimary: "215 61.5% 15.3%",
+  brandSurfaceSecondary: "214 14.3% 38.4%",
+  brandAccentBg: "189 56.6% 83.7%",
+  brandAccentHover: "189 56.6% 70%",
+  brandMutedForeground: "200 8.8% 92.7%",
+  brandHeroGradient:
+    "linear-gradient(135deg, hsl(215 61.5% 15.3%) 0%, hsl(215 41.5% 65.7%) 100%)",
+  brandSidebarGradient:
+    "linear-gradient(180deg, hsl(215 61.5% 15.3%) 0%, hsl(214 14.3% 38.4%) 100%)",
+  brandWarmGradient:
+    "linear-gradient(135deg, hsl(214 14.3% 38.4%) 0%, hsl(215 41.5% 65.7%) 100%)",
+  brandBorderStrong: "215 41.5% 65.7%",
 };
 
 const sageDarkTokens: ThemeTokens = {
@@ -186,7 +275,7 @@ const sageDarkTokens: ThemeTokens = {
 };
 
 const sageLightTokens: ThemeTokens = {
-  ...defaultLightTokens,
+  ...ii2025LightTokens,
   primary: "154.29 39.72% 33.18%",
   primaryForeground: "0 0% 98%",
   secondary: "175.16 60.19% 40.39%",
@@ -208,14 +297,24 @@ const sageLightTokens: ThemeTokens = {
 };
 
 export const themeRegistry: Record<ThemeId, ThemeDefinition> = {
-  default: {
+    default: {
     id: "default",
-    label: "Default",
-    fonts: ["montserrat", "nunitoSans"],
-    defaultMode: "dark",
+    label: "Intelligent Internet",
+    fonts: ["libreCaslon", "sourceSerif"],
+    defaultMode: "light",
     modes: {
       light: defaultLightTokens,
       dark: defaultDarkTokens,
+    },
+  },
+  "ii-2025": {
+    id: "ii-2025",
+    label: "II 2025",
+    fonts: ["montserrat", "nunitoSans"],
+    defaultMode: "dark",
+    modes: {
+      light: ii2025LightTokens,
+      dark: ii2025DarkTokens,
     },
   },
   sage: {

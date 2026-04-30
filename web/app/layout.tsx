@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Montserrat, Nunito_Sans, Poppins } from "next/font/google";
+import { Montserrat, Nunito_Sans, Poppins, Libre_Caslon_Text, Source_Serif_4 } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
@@ -35,16 +35,36 @@ const poppins = Poppins({
   variable: "--font-poppins",
 });
 
+const libreCaslon = Libre_Caslon_Text({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["400", "700"],
+  variable: "--font-libre-caslon",
+});
+
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["300", "400", "600", "700"],
+  variable: "--font-source-serif",
+});
+
 const fontClassMap: Record<ThemeFontId, string> = {
   montserrat: montserrat.variable,
   nunitoSans: nunitoSans.variable,
   poppins: poppins.variable,
+  geist: GeistSans.variable,
+  libreCaslon: libreCaslon.variable,
+  sourceSerif: sourceSerif.variable,
 };
 
 const fontUtilityClassMap: Partial<Record<ThemeFontId, string>> = {
   montserrat: "font-montserrat",
   nunitoSans: "font-nunito-sans",
   poppins: "font-poppins",
+  geist: "font-geist",
+  libreCaslon: "font-libre-caslon",
+  sourceSerif: "font-source-serif",
 };
 
 const resolvedThemeConfig = resolveThemeAndMode(
@@ -70,13 +90,13 @@ export const metadata: Metadata = {
     siteName: themeBrandName,
     locale: "en_US",
     type: "website",
-    images: ["https://webstatics.ii.inc/OGImage-final.png"],
+    images: ["https://webstatics.ii.inc/OGImages/OGImage-Commons.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: themeBrandName,
     description: "",
-    images: ["https://webstatics.ii.inc/OGImage-final.png"],
+    images: ["https://webstatics.ii.inc/OGImages/OGImage-Commons.png"],
   },
   robots: {
     index: true,

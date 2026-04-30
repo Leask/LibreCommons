@@ -1,0 +1,127 @@
+import pytest
+
+import lib.db as db
+
+
+class _DummyCursorContext:
+    async def __aenter__(self):
+        return object()
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
+class _DummyConnection:
+    def cursor(self, **kwargs):
+        del kwargs
+        return _DummyCursorContext()
+
+
+class _DummyConnectionContext:
+    async def __aenter__(self):
+        return _DummyConnection()
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
+class _DummyPool:
+    def __init__(self, name: str):
+        self.name = name
+
+    def connection(self):
+        return _DummyConnectionContext()
+
+
+@pytest.fixture
+def anyio_backend():
+    return 'asyncio'
+
+
+def test_should_force_primary_for_bm25_operator():
+    sql = 'SELECT id FROM sage_us_ca.chunk WHERE content @@@ %s'
+
+    assert db._should_use_read_pool(sql, 'read') is True
+    assert db._should_force_primary_for_bm25(sql, 'read') is True
+
+
+def test_should_force_primary_for_paradedb_score():
+    sql = 'SELECT paradedb.score(id) FROM sage_us_ca.chunk LIMIT 1'
+
+    assert db._should_use_read_pool(sql, 'auto') is True
+    assert db._should_force_primary_for_bm25(sql, 'auto') is True
+
+
+def test_regular_reads_still_use_read_pool():
+    sql = 'SELECT * FROM sage_us_ca.doc_text WHERE id = %s::uuid'
+
+    assert db._should_use_read_pool(sql, 'read') is True
+    assert db._should_force_primary_for_bm25(sql, 'read') is False
+
+
+@pytest.mark.anyio
+async def test_execute_query_async_routes_bm25_to_primary(monkeypatch):
+    primary_pool = _DummyPool('primary')
+    read_pool = _DummyPool('read')
+
+    monkeypatch.setattr(db, '_primary_async_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_async_pools', [read_pool])
+    monkeypatch.setattr(
+        db,
+        '_async_pool_labels',
+        {
+            id(primary_pool): 'primary',
+            id(read_pool): 'read',
+        },
+    )
+
+    async def fake_query_db_async(
+        cur, sql=None, values=None, *, query_meta=None, **kwargs
+    ):
+        del cur, sql, values, kwargs
+        return query_meta
+
+    monkeypatch.setattr(db, 'query_db_async', fake_query_db_async)
+
+    result = await db.execute_query_async(
+        'SELECT id FROM sage_us_ca.chunk WHERE content @@@ %s',
+        ('smoke-free campuses',),
+        access_mode='read',
+    )
+
+    assert result['role'] == 'primary'
+    assert result['node_label'] == 'primary'
+
+
+@pytest.mark.anyio
+async def test_execute_query_async_keeps_regular_reads_on_read_pool(monkeypatch):
+    primary_pool = _DummyPool('primary')
+    read_pool = _DummyPool('read')
+
+    monkeypatch.setattr(db, '_primary_async_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_async_pools', [read_pool])
+    monkeypatch.setattr(
+        db,
+        '_async_pool_labels',
+        {
+            id(primary_pool): 'primary',
+            id(read_pool): 'read',
+        },
+    )
+
+    async def fake_query_db_async(
+        cur, sql=None, values=None, *, query_meta=None, **kwargs
+    ):
+        del cur, sql, values, kwargs
+        return query_meta
+
+    monkeypatch.setattr(db, 'query_db_async', fake_query_db_async)
+
+    result = await db.execute_query_async(
+        'SELECT * FROM sage_us_ca.doc_text WHERE id = %s::uuid',
+        ('00000000-0000-0000-0000-000000000000',),
+        access_mode='read',
+    )
+
+    assert result['role'] == 'read'
+    assert result['node_label'] == 'read'

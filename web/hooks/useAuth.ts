@@ -29,7 +29,7 @@ export function useAuth(): UseAuthResult {
     })
   }, [store])
 
-  return useObserver(() => ({
+  return {
     status: store.status,
     user: store.user,
     isAuthenticated: store.isAuthenticated,
@@ -38,5 +38,5 @@ export function useAuth(): UseAuthResult {
     logout: store.logout,
     refresh: store.refresh,
     error: store.error,
-  }))
+  }
 }

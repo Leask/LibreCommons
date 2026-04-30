@@ -50,7 +50,7 @@ const TabsList = React.forwardRef<
       />
       {React.Children.map(children, (child) => {
         if (React.isValidElement(child)) {
-          return React.cloneElement(child as React.ReactElement, {
+          return React.cloneElement(child as React.ReactElement<any>, {
             onTabChange: handleTabChange,
           })
         }

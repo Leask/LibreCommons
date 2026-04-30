@@ -830,7 +830,7 @@ async def get_preview_by_id(
             identifier,
             exc,
         )
-        return 'https://webstatics.ii.inc/OGImage-final.png'
+        return 'https://webstatics.ii.inc/OGImages/OGImage-Commons.png'
 
 
 async def _get_document_prepare_lock(document_id: str) -> asyncio.Lock:

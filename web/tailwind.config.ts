@@ -21,8 +21,17 @@ export default {
   			poppins: [
   				'var(--font-poppins)'
   			],
+  			geist: [
+  				'var(--font-geist-sans)'
+  			],
   			mono: [
   				'var(--font-geist-mono)'
+  			],
+  			'libre-caslon': [
+  				'var(--font-libre-caslon)'
+  			],
+  			'source-serif': [
+  				'var(--font-source-serif)'
   			]
   		},
   		colors: {

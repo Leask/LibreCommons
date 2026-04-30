@@ -85,7 +85,7 @@ export default function AccountSection({
 
   return (
     <Button
-      className="h-12 w-full justify-center bg-background border border-brand-accent hover:bg-background hover:border-brand-accent/80"
+      className="h-12 w-full justify-center bg-background border border-brand-accent text-foreground hover:bg-foreground/5 hover:border-brand-accent/80"
       onClick={ onLogin }
     >
       Register / Log in
