@@ -403,6 +403,7 @@ class TextRequestPolicy(BaseModel):
                 'options': {
                     'refine_query': True,
                     'rerank': True,
+                    'jurisdictions': ['US-CA'],
                     'snippet_chars': 280,
                 },
             }
@@ -1029,19 +1030,18 @@ async def query_policy(
 ):
     """
     Query US state policy documents by topic.
+
+    Use options.jurisdictions to restrict the search to one or more supported
+    state corpora: US-CA, US-TX, US-WA.
     """
-    return await _query_policy_endpoint(request, auth_user, jurisdictions=None)
+    return await _query_policy_endpoint(request, auth_user)
 
 
 async def _query_policy_endpoint(
     request: TextRequestPolicy,
     auth_user: dict,
-    *,
-    jurisdictions: list[str] | None,
 ):
     options = request.options.model_copy(deep=True)
-    if jurisdictions is not None:
-        options.jurisdictions = jurisdictions
     try:
         auth_level = _resolve_auth_level(auth_user)
 
@@ -1079,71 +1079,6 @@ async def _query_policy_endpoint(
         else:
             logger.error('policy search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
-
-
-@app.post(
-    "/api/query/policy-ca",
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    operation_id="query_policy_ca_documents",
-)
-async def query_policy_ca(
-    request: TextRequestPolicy,
-    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
-):
-    """
-    Query California policy documents by topic.
-
-    Args:
-        request: The search request containing topic, max_results and options
-
-    Returns:
-        dict: Query results containing policy documents
-
-    Raises:
-        HTTPException: If services are not initialized or search fails
-    """
-    return await _query_policy_endpoint(
-        request,
-        auth_user,
-        jurisdictions=['US-CA'],
-    )
-
-
-@app.post(
-    "/api/query/policy-tx",
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    operation_id="query_policy_tx_documents",
-)
-async def query_policy_tx(
-    request: TextRequestPolicy,
-    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
-):
-    """Query Texas policy documents by topic."""
-    return await _query_policy_endpoint(
-        request,
-        auth_user,
-        jurisdictions=['US-TX'],
-    )
-
-
-@app.post(
-    "/api/query/policy-wa",
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    operation_id="query_policy_wa_documents",
-)
-async def query_policy_wa(
-    request: TextRequestPolicy,
-    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
-):
-    """Query Washington policy documents by topic."""
-    return await _query_policy_endpoint(
-        request,
-        auth_user,
-        jurisdictions=['US-WA'],
-    )
 
 
 @app.get(
@@ -1333,30 +1268,6 @@ mcp_app.add_api_route(
     response_model=SearchDocumentsResp,
     tags=["query", "policy", "legal", "search", "topic"],
     name="query_policy_documents",
-)
-mcp_app.add_api_route(
-    "/query/policy-ca",
-    query_policy_ca,
-    methods=["POST"],
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    name="query_policy_ca_documents",
-)
-mcp_app.add_api_route(
-    "/query/policy-tx",
-    query_policy_tx,
-    methods=["POST"],
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    name="query_policy_tx_documents",
-)
-mcp_app.add_api_route(
-    "/query/policy-wa",
-    query_policy_wa,
-    methods=["POST"],
-    response_model=SearchDocumentsResp,
-    tags=["query", "policy", "legal", "search", "topic"],
-    name="query_policy_wa_documents",
 )
 mcp_app.add_api_route(
     "/knowledge/cutoff",

@@ -12,6 +12,7 @@ from tests.api.utils import (
     md_json_path,
     meta_path,
     request,
+    root_path,
 )
 
 
@@ -36,26 +37,33 @@ def policy_state_samples() -> dict[str, dict]:
     }
 
 
-def _build_policy_payload(policy_sample: dict) -> dict:
+def _build_policy_payload(
+    policy_sample: dict,
+    *,
+    jurisdictions: list[str] | None = None,
+) -> dict:
+    options = {
+        'refine_query': False,
+        'rerank': False,
+        'refresh': True,
+    }
+    if jurisdictions is not None:
+        options['jurisdictions'] = jurisdictions
     return {
         'topic': build_topic_from_content(policy_sample['content']),
         'max_results': 3,
-        'options': {
-            'refine_query': False,
-            'rerank': False,
-            'refresh': True,
-        },
+        'options': options,
     }
 
 
-def test_policy_ca_route_query(api_server, policy_sample):
+def test_policy_query_filters_california(api_server, policy_sample):
     token = llm_api_key(api_server)
     response = request(
         api_server,
         'post',
-        api_path('/query/policy-ca'),
+        api_path('/query/policy'),
         params={'llm_api_key': token},
-        json=_build_policy_payload(policy_sample),
+        json=_build_policy_payload(policy_sample, jurisdictions=['US-CA']),
     )
     assert response.status_code == 200, response.text
 
@@ -91,23 +99,20 @@ def test_policy_ca_route_query(api_server, policy_sample):
     assert isinstance(markdown_text, str) and markdown_text.strip()
 
 
-@pytest.mark.parametrize(
-    ('jurisdiction', 'path'),
-    [
-        ('US-CA', '/query/policy-ca'),
-        ('US-TX', '/query/policy-tx'),
-        ('US-WA', '/query/policy-wa'),
-    ],
-)
-def test_policy_state_query_routes(api_server, policy_state_samples, jurisdiction, path):
+@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+def test_policy_query_jurisdiction_filters(
+    api_server,
+    policy_state_samples,
+    jurisdiction,
+):
     token = llm_api_key(api_server)
     sample = policy_state_samples[jurisdiction]
     response = request(
         api_server,
         'post',
-        api_path(path),
+        api_path('/query/policy'),
         params={'llm_api_key': token},
-        json=_build_policy_payload(sample),
+        json=_build_policy_payload(sample, jurisdictions=[jurisdiction]),
     )
     assert response.status_code == 200, response.text
 
@@ -129,6 +134,38 @@ def test_policy_generic_query_route(api_server, policy_sample):
     documents = (response.json() or {}).get('documents') or []
     assert documents
     assert documents[0]['id'].startswith('Policy:')
+
+
+@pytest.mark.parametrize(
+    'path',
+    ['/query/policy-ca', '/query/policy-tx', '/query/policy-wa'],
+)
+def test_policy_state_query_routes_are_not_public_api(api_server, path):
+    response = request(
+        api_server,
+        'post',
+        api_path(path),
+        json={
+            'topic': 'state policy',
+            'max_results': 1,
+            'options': {
+                'refine_query': False,
+                'rerank': False,
+                'refresh': True,
+            },
+        },
+    )
+    assert response.status_code == 404, response.text
+
+
+def test_policy_openapi_exposes_only_generic_query_route(api_server):
+    response = request(api_server, 'get', root_path('/openapi.json'))
+    assert response.status_code == 200, response.text
+    paths = (response.json() or {}).get('paths') or {}
+    assert '/api/query/policy' in paths
+    assert '/api/query/policy-ca' not in paths
+    assert '/api/query/policy-tx' not in paths
+    assert '/api/query/policy-wa' not in paths
 
 
 def test_policy_meta_by_doc_id(api_server, policy_sample):
@@ -169,14 +206,14 @@ def test_policy_meta_invalid_doc_id_returns_400(api_server):
     assert response.status_code == 400, response.text
 
 
-def test_policy_ca_route_query_vector_only(api_server, policy_sample):
+def test_policy_query_vector_only(api_server, policy_sample):
     token = llm_api_key(api_server)
-    payload = _build_policy_payload(policy_sample)
+    payload = _build_policy_payload(policy_sample, jurisdictions=['US-CA'])
     payload['options'].update({'rerank': False})
     response = request(
         api_server,
         'post',
-        api_path('/query/policy-ca'),
+        api_path('/query/policy'),
         params={'llm_api_key': token},
         json=payload,
     )
@@ -188,7 +225,7 @@ def test_policy_ca_route_query_vector_only(api_server, policy_sample):
 
 
 @pytest.mark.anyio
-async def test_mcp_policy_ca_route_query(api_server, policy_sample):
+async def test_mcp_policy_query_filters_california(api_server, policy_sample):
     api_server.reset_log_cursor()
     arguments = {
         'topic': build_topic_from_content(policy_sample['content']),
@@ -197,11 +234,12 @@ async def test_mcp_policy_ca_route_query(api_server, policy_sample):
             'refine_query': False,
             'rerank': False,
             'refresh': True,
+            'jurisdictions': ['US-CA'],
         },
     }
     result = await invoke_mcp_tool(
         api_server,
-        'query_policy_ca',
+        'query_policy',
         arguments,
     )
     if result.isError:
@@ -219,19 +257,11 @@ async def test_mcp_policy_ca_route_query(api_server, policy_sample):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(
-    ('jurisdiction', 'tool_name'),
-    [
-        ('US-CA', 'query_policy_ca'),
-        ('US-TX', 'query_policy_tx'),
-        ('US-WA', 'query_policy_wa'),
-    ],
-)
+@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
 async def test_mcp_policy_state_query(
     api_server,
     policy_state_samples,
     jurisdiction,
-    tool_name,
 ):
     api_server.reset_log_cursor()
     sample = policy_state_samples[jurisdiction]
@@ -242,11 +272,12 @@ async def test_mcp_policy_state_query(
             'refine_query': False,
             'rerank': False,
             'refresh': True,
+            'jurisdictions': [jurisdiction],
         },
     }
     result = await invoke_mcp_tool(
         api_server,
-        tool_name,
+        'query_policy',
         arguments,
     )
     if result.isError:
@@ -291,7 +322,7 @@ async def test_mcp_policy_generic_query(api_server, policy_sample):
 
 
 @pytest.mark.anyio
-async def test_mcp_policy_ca_route_markdown(api_server, policy_sample):
+async def test_mcp_policy_query_then_markdown(api_server, policy_sample):
     api_server.reset_log_cursor()
     query_arguments = {
         'topic': build_topic_from_content(policy_sample['content']),
@@ -300,11 +331,12 @@ async def test_mcp_policy_ca_route_markdown(api_server, policy_sample):
             'refine_query': False,
             'rerank': False,
             'refresh': True,
+            'jurisdictions': ['US-CA'],
         },
     }
     query_result = await invoke_mcp_tool(
         api_server,
-        'query_policy_ca',
+        'query_policy',
         query_arguments,
     )
     if query_result.isError:
