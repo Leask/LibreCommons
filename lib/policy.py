@@ -624,6 +624,35 @@ def _selected_policy_corpora(
     return tuple(selected) or POLICY_CORPORA
 
 
+def _as_float(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _normalize_policy_fusion_scores(
+    candidates: list[dict[str, Any]],
+) -> None:
+    scores = [_as_float(row.get('fusion_score')) for row in candidates]
+    if not scores:
+        return
+
+    min_score = min(scores)
+    max_score = max(scores)
+    score_range = max_score - min_score
+    for row, score in zip(candidates, scores):
+        if score_range > 0.0:
+            normalized = (score - min_score) / score_range
+        elif max_score > 0.0:
+            normalized = 1.0
+        else:
+            normalized = 0.0
+        row['normalized_fusion_score'] = normalized
+
+
 async def query_policy(
     topic: str | list[str],
     max_results: int = DEFAULT_RESULTS,
@@ -698,35 +727,48 @@ async def query_policy(
         return await execute_query(sql, values, access_mode='read')
 
     row_groups = await asyncio.gather(*(_query_corpus(c) for c in corpora))
-    rows = [row for group in row_groups for row in group]
-    if not rows:
+    if not any(row_groups):
         print('> policy retrieval produced no documents')
         return []
 
     candidate_documents: list[dict[str, Any]] = []
-    for row in rows:
-        normalized_row = _normalize_temporal_fields(row)
-        doc_id = str(normalized_row.get('doc_id') or '').strip()
-        if not doc_id:
-            continue
-        normalized_row['id'] = policy_public_id(
-            doc_id,
-            normalized_row.get('jurisdiction_code'),
-        )
-        snippet_source = (
-            normalized_row.get('top_chunk_content')
-            or normalized_row.get('description')
-            or ''
-        )
-        normalized_row['snippet'] = _format_snippet(
-            snippet_source,
-            config.snippet_chars,
-        )
-        candidate_documents.append(normalized_row)
+    for row_group in row_groups:
+        corpus_candidates: list[dict[str, Any]] = []
+        for row in row_group:
+            normalized_row = _normalize_temporal_fields(row)
+            doc_id = str(normalized_row.get('doc_id') or '').strip()
+            if not doc_id:
+                continue
+            normalized_row['id'] = policy_public_id(
+                doc_id,
+                normalized_row.get('jurisdiction_code'),
+            )
+            snippet_source = (
+                normalized_row.get('top_chunk_content')
+                or normalized_row.get('description')
+                or ''
+            )
+            normalized_row['snippet'] = _format_snippet(
+                snippet_source,
+                config.snippet_chars,
+            )
+            corpus_candidates.append(normalized_row)
+        _normalize_policy_fusion_scores(corpus_candidates)
+        candidate_documents.extend(corpus_candidates)
 
     if not candidate_documents:
         print('> policy retrieval produced no normalized documents')
         return []
+
+    raw_candidate_count = len(candidate_documents)
+    candidate_documents = sorted(
+        candidate_documents,
+        key=lambda item: (
+            item.get('normalized_fusion_score') or 0.0,
+            item.get('fusion_score') or 0.0,
+        ),
+        reverse=True,
+    )[:rerank_input_limit]
 
     rerank_success = False
     if config.rerank and len(candidate_documents) > 1:
@@ -749,7 +791,7 @@ async def query_policy(
 
     if not rerank_success:
         for row in candidate_documents:
-            row['rank_score'] = row.get('fusion_score') or 0.0
+            row['rank_score'] = row.get('normalized_fusion_score') or 0.0
 
     final_results = sorted(
         candidate_documents,
@@ -759,7 +801,8 @@ async def query_policy(
 
     print(
         '> policy retrieval summary: '
-        f'candidate_documents={len(candidate_documents)}, '
+        f'raw_candidate_documents={raw_candidate_count}, '
+        f'rerank_input_documents={len(candidate_documents)}, '
         f'final_documents={len(final_results)}'
     )
 

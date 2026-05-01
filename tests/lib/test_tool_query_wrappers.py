@@ -487,6 +487,167 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
     assert captured['keywords'] == ['overtime rules', 'agricultural workers']
 
 
+def _policy_score_rows(
+    jurisdiction_code: str,
+    scores: list[float],
+) -> list[dict]:
+    return [
+        {
+            'doc_id': f'{jurisdiction_code.lower()}-{idx}',
+            'jurisdiction_code': jurisdiction_code,
+            'doc_title': f'{jurisdiction_code} policy {idx}',
+            'description': f'{jurisdiction_code} description {idx}',
+            'fusion_score': score,
+        }
+        for idx, score in enumerate(scores)
+    ]
+
+
+@pytest.mark.anyio
+async def test_query_policy_normalizes_each_corpus_before_rerank(
+    monkeypatch,
+):
+    captured: dict = {}
+    rows_by_corpus = {
+        'US-CA': _policy_score_rows(
+            'US-CA',
+            [100.0 - idx for idx in range(10)],
+        ),
+        'US-TX': _policy_score_rows(
+            'US-TX',
+            [10.0 - idx for idx in range(10)],
+        ),
+        'US-WA': _policy_score_rows(
+            'US-WA',
+            [1.0 - (idx * 0.1) for idx in range(10)],
+        ),
+    }
+
+    async def fake_text_encode(value, query=False):
+        captured['embedding'] = (value, query)
+        return [0.1, 0.2]
+
+    def fake_template_hybrid_search_policy(
+        table_name,
+        vector,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, vector, keywords
+        return kwargs['corpus'].public_code, ()
+
+    async def fake_execute_query(sql, values, access_mode='read'):
+        del values, access_mode
+        return rows_by_corpus[sql]
+
+    async def fake_rerank(query_text, documents):
+        captured['rerank_query_text'] = query_text
+        captured['rerank_documents'] = documents
+        return [float(len(documents) - idx) for idx in range(len(documents))]
+
+    async def fake_upsert_cache_async(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
+    )
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(policy, 'rerank', fake_rerank)
+    monkeypatch.setattr(policy, 'upsert_cache_async', fake_upsert_cache_async)
+
+    config = policy.QueryConfigurationPolicy(
+        refine_query=False,
+        rerank=True,
+        refresh=True,
+    )
+    result = await policy.query_policy(
+        ['water rights', 'agency guidance'],
+        max_results=3,
+        config=config,
+    )
+
+    assert len(result) == 3
+    assert captured['embedding'] == ('water rights, agency guidance', True)
+    assert captured['rerank_query_text'] == 'water rights, agency guidance'
+    assert len(captured['rerank_documents']) == 20
+    assert any('US-CA' in doc for doc in captured['rerank_documents'])
+    assert any('US-TX' in doc for doc in captured['rerank_documents'])
+    assert any('US-WA' in doc for doc in captured['rerank_documents'])
+
+
+@pytest.mark.anyio
+async def test_query_policy_without_rerank_uses_normalized_corpus_scores(
+    monkeypatch,
+):
+    rows_by_corpus = {
+        'US-CA': _policy_score_rows(
+            'US-CA',
+            [100.0 - idx for idx in range(10)],
+        ),
+        'US-TX': _policy_score_rows(
+            'US-TX',
+            [10.0 - idx for idx in range(10)],
+        ),
+        'US-WA': _policy_score_rows(
+            'US-WA',
+            [1.0 - (idx * 0.1) for idx in range(10)],
+        ),
+    }
+
+    async def fake_text_encode(_value, query=False):
+        del query
+        return [0.1, 0.2]
+
+    def fake_template_hybrid_search_policy(
+        table_name,
+        vector,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, vector, keywords
+        return kwargs['corpus'].public_code, ()
+
+    async def fake_execute_query(sql, values, access_mode='read'):
+        del values, access_mode
+        return rows_by_corpus[sql]
+
+    async def fake_rerank(_query_text, _documents):
+        raise AssertionError('rerank should not run')
+
+    async def fake_upsert_cache_async(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
+    )
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(policy, 'rerank', fake_rerank)
+    monkeypatch.setattr(policy, 'upsert_cache_async', fake_upsert_cache_async)
+
+    config = policy.QueryConfigurationPolicy(
+        refine_query=False,
+        rerank=False,
+        refresh=True,
+    )
+    result = await policy.query_policy(
+        ['water rights', 'agency guidance'],
+        max_results=3,
+        config=config,
+    )
+
+    assert [item['id'] for item in result] == [
+        'Policy:US-CA:us-ca-0',
+        'Policy:US-TX:us-tx-0',
+        'Policy:US-WA:us-wa-0',
+    ]
+
+
 @pytest.mark.anyio
 async def test_query_chunks_in_document_uses_hybrid_topic_list(monkeypatch):
     captured: dict = {}
