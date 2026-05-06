@@ -79,6 +79,32 @@ def test_regular_reads_still_use_read_pool():
     assert db._should_use_read_pool(sql, 'read') is True
 
 
+def test_read_only_cte_uses_read_pool_in_auto_mode():
+    sql = """
+    WITH input_ids AS (
+        SELECT unnest(%s::text[]) AS match_value
+    )
+    SELECT *
+    FROM commons.data_pubmed AS p
+    JOIN input_ids AS ids ON p.pmcid = ids.match_value
+    """
+
+    assert db._should_use_read_pool(sql, 'auto') is True
+
+
+def test_writable_cte_stays_on_primary_in_auto_mode():
+    sql = """
+    WITH deleted_rows AS (
+        DELETE FROM commons.sys_cache
+        WHERE touched_at < now()
+        RETURNING id
+    )
+    SELECT count(*) FROM deleted_rows
+    """
+
+    assert db._should_use_read_pool(sql, 'auto') is False
+
+
 @pytest.mark.anyio
 async def test_read_pool_contains_primary_and_replicas(monkeypatch):
     monkeypatch.setenv('POSTGRES_NODES', 'primary.local:5432,replica.local:5432')

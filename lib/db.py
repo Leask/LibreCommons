@@ -59,6 +59,12 @@ _WRITE_KEYWORDS = {
     'REVOKE',
     'COPY',
 }
+_WRITE_KEYWORD_RE = re.compile(
+    r'\b(?:'
+    + '|'.join(sorted(re.escape(keyword) for keyword in _WRITE_KEYWORDS))
+    + r')\b',
+    re.IGNORECASE,
+)
 DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
     os.getenv('BM25_CANDIDATE_MULTIPLIER', '5')
 )
@@ -292,6 +298,8 @@ def _is_read_query(sql: Optional[str]) -> bool:
     keyword = match.group(1).upper()
     if keyword in _READ_KEYWORDS:
         return True
+    if keyword == 'WITH':
+        return 'SELECT' in sql.upper() and _WRITE_KEYWORD_RE.search(sql) is None
     if keyword in _WRITE_KEYWORDS:
         return False
     return False

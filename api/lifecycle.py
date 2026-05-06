@@ -7,6 +7,7 @@ from api.session import init_session_schema
 from api.auth.api_keys import ensure_api_key_storage
 from api.auth.usage import ensure_usage_storage
 from lib.db import clean_db, init_db
+from lib.embedding import close_tei_client
 from lib.reranker import ensure_reranker_ready
 from lib.retrieval import ensure_query_cache_storage
 
@@ -32,6 +33,7 @@ async def init() -> None:
 
 async def clean() -> None:
     logger.info('Shutting down shared resources...')
+    await close_tei_client()
     await clean_db()
 
 
