@@ -38,37 +38,77 @@ class _DummyPool:
         return _DummyConnectionContext()
 
 
+class _FakeAsyncPool(_DummyPool):
+    def __init__(self, conninfo, **kwargs):
+        super().__init__(conninfo)
+        self.conninfo = conninfo
+        self.kwargs = kwargs
+        self.opened = False
+        self.closed = False
+
+    async def open(self):
+        self.opened = True
+
+    async def close(self):
+        self.closed = True
+
+
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'
 
 
-def test_should_force_primary_for_bm25_operator():
+def test_bm25_reads_use_read_pool():
     sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s'
 
     assert db._should_use_read_pool(sql, 'read') is True
-    assert db._should_force_primary_for_bm25(sql, 'read') is True
 
 
-def test_should_force_primary_for_paradedb_score():
+def test_psql_bm25s_function_reads_use_read_pool():
     sql = (
-        'SELECT paradedb.score(id) '
-        f'FROM {POLICY_CHUNKS_TABLE} LIMIT 1'
+        'SELECT * FROM psql_bm25s_field_aware_query('
+        "'commons.idx'::regclass, %s, %s, %s, %s)"
     )
 
     assert db._should_use_read_pool(sql, 'auto') is True
-    assert db._should_force_primary_for_bm25(sql, 'auto') is True
 
 
 def test_regular_reads_still_use_read_pool():
     sql = f'SELECT * FROM {POLICY_DOC_TABLE} WHERE id = %s::uuid'
 
     assert db._should_use_read_pool(sql, 'read') is True
-    assert db._should_force_primary_for_bm25(sql, 'read') is False
 
 
 @pytest.mark.anyio
-async def test_execute_query_routes_bm25_to_primary(monkeypatch):
+async def test_read_pool_contains_primary_and_replicas(monkeypatch):
+    monkeypatch.setenv('POSTGRES_NODES', 'primary.local:5432,replica.local:5432')
+    monkeypatch.setenv('POSTGRES_USER', 'postgres')
+    monkeypatch.setenv('POSTGRES_PASSWORD', 'postgres')
+    monkeypatch.setenv('POSTGRES_DB', 'common_knowledge')
+    monkeypatch.delenv('POSTGRES_HOST', raising=False)
+    monkeypatch.delenv('POSTGRES_PORT', raising=False)
+    monkeypatch.setattr(db, '_primary_pool', None)
+    monkeypatch.setattr(db, '_read_pools', [])
+    monkeypatch.setattr(db, '_pool_labels', {})
+    monkeypatch.setattr(db, '_pool_runtime_config', {})
+    monkeypatch.setattr(db, 'AsyncConnectionPool', _FakeAsyncPool)
+    monkeypatch.setattr(
+        db,
+        '_build_conninfo',
+        lambda host, port, *_args: f'{host}:{port}',
+    )
+
+    await db._ensure_pools()
+
+    assert db._primary_pool is db._read_pools[0]
+    assert [pool.conninfo for pool in db._read_pools] == [
+        'primary.local:5432',
+        'replica.local:5432',
+    ]
+
+
+@pytest.mark.anyio
+async def test_execute_query_keeps_bm25_reads_on_read_pool(monkeypatch):
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
@@ -97,8 +137,8 @@ async def test_execute_query_routes_bm25_to_primary(monkeypatch):
         access_mode='read',
     )
 
-    assert result['role'] == 'primary'
-    assert result['node_label'] == 'primary'
+    assert result['role'] == 'read'
+    assert result['node_label'] == 'read'
 
 
 @pytest.mark.anyio
