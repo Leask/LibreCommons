@@ -51,6 +51,7 @@ from lib.retrieval import (
 )
 from lib.db import index_name, table_name
 from lib.sql import (
+    build_enriched_pubmed_search_sql,
     build_fetch_pubmed_article_info_sql,
     build_hybrid_search_pubmed_sql,
     build_upsert_pubmed_article_sql,
@@ -252,7 +253,7 @@ def template_hybrid_search_pubmed(
     date_range_end_precision: Optional[str] = None,
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
-    return build_hybrid_search_pubmed_sql(
+    hybrid_sql, hybrid_values = build_hybrid_search_pubmed_sql(
         table_name=table_name,
         vector_column=PUBMED_VECTOR_COLUMN,
         bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
@@ -282,6 +283,16 @@ def template_hybrid_search_pubmed(
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
         final_k=final_k,
+    )
+    return build_enriched_pubmed_search_sql(
+        hybrid_sql=hybrid_sql,
+        hybrid_values=hybrid_values,
+        table_name=table_name,
+        publish_date_year_sql=publish_date_year_sql,
+        publish_date_month_sql=publish_date_month_sql,
+        publish_date_day_sql=publish_date_day_sql,
+        publish_date_start_sql=publish_date_start_sql,
+        publish_date_end_sql=publish_date_end_sql,
     )
 
 
@@ -569,28 +580,7 @@ async def get_pubmed_article_info_by_id(
         ids = [parse_identifier(id)[2] for id in ids]
     sql, values = template_fetch_pubmed_article_info(ids, id_type)
     res = await execute_query(sql, values)
-    for r in res:
-        r["categories"] = r.get("categories") or []
-        authors = r.get("authors") or []
-        if isinstance(authors, (list, tuple, set)):
-            r["authors"] = [str(author) for author in authors if author]
-        elif authors:
-            r["authors"] = [str(authors)]
-        else:
-            r["authors"] = []
-        pmid = r.get("pmid")
-        pmcid = r.get("pmcid")
-        if pmid:
-            r["url"] = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
-        elif pmcid:
-            r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/{pmcid}/"
-        else:
-            r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/?term={r['id']}"
-        r["categories"] = list(dict.fromkeys(r["categories"]))
-        for field in ("pub_date_first_day", "pub_date_last_day"):
-            value = r.get(field)
-            if isinstance(value, date):
-                r[field] = value.isoformat()
+    _prepare_pubmed_raw_rows(res)
     if not raw:
         res = [pack_pubmed_meta(r) for r in res]
     res = res if multiple else (res[0] if res else None)
@@ -609,6 +599,33 @@ async def get_pubmed_article_info_by_id(
             requested_id_value=str(ids[0]),
         )
     return res
+
+
+def _prepare_pubmed_raw_rows(rows: list[dict]) -> None:
+    for r in rows:
+        r["categories"] = r.get("categories") or []
+        authors = r.get("authors") or []
+        if isinstance(authors, (list, tuple, set)):
+            r["authors"] = [str(author) for author in authors if author]
+        elif authors:
+            r["authors"] = [str(authors)]
+        else:
+            r["authors"] = []
+        pmid = r.get("pmid")
+        pmcid = r.get("pmcid")
+        if pmid:
+            r["url"] = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+        elif pmcid:
+            r["url"] = f"https://www.ncbi.nlm.nih.gov/pmc/articles/{pmcid}/"
+        else:
+            r["url"] = (
+                f"https://www.ncbi.nlm.nih.gov/pmc/articles/?term={r['id']}"
+            )
+        r["categories"] = list(dict.fromkeys(r["categories"]))
+        for field in ("pub_date_first_day", "pub_date_last_day"):
+            value = r.get(field)
+            if isinstance(value, date):
+                r[field] = value.isoformat()
 
 
 async def _standard_pubmed_markdown_id(
@@ -936,19 +953,7 @@ async def query_pubmed(
         print("[DEBUG] Hybrid SQL values:")
         print(values)
     enriched_results = await execute_query(sql, values, access_mode='read')
-    if enriched_results:
-        print("> Enrich results...")
-        articles_res = await get_pubmed_article_info_by_id([
-            row["id"] for row in enriched_results
-        ], raw=True)
-        articles_map = {row["id"]: row for row in articles_res}
-        new_enriched_results = []
-        for row in enriched_results:
-            article = articles_map.get(row["id"])
-            if not article:
-                continue
-            new_enriched_results.append({**article, **row})
-        enriched_results = new_enriched_results
+    _prepare_pubmed_raw_rows(enriched_results)
 
     rerank_success = False
     if config.rerank and len(enriched_results) > 1:

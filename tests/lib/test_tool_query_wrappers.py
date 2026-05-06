@@ -210,6 +210,66 @@ async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
+    async def fake_text_encode(_value, query=False):
+        del query
+        return [0.1, 0.2]
+
+    def fake_template_hybrid_search_arxiv(*_args, **_kwargs):
+        return 'SELECT enriched arxiv row', ()
+
+    async def fake_execute_query(*_args, **_kwargs):
+        return [{
+            'id': '2501.00001',
+            'submitter': '',
+            'authors': ['Ada Lovelace'],
+            'title': 'Example arXiv paper',
+            'comments': '',
+            'journal_ref': '',
+            'doi': '',
+            'report_no': '',
+            'version': 1,
+            'license': '',
+            'abstract': 'Example abstract.',
+            'introduction': '',
+            'categories': ['cs.LG'],
+            'citation_count': 3,
+            'publish_date': 20250101,
+            'organizations': ['Example Lab'],
+            'vector_distance': 0.2,
+            'bm25_score': 1.0,
+            'vector_sim': 0.9,
+            'bm25_norm': 1.0,
+            'fusion_score': 0.8,
+        }]
+
+    async def fail_get_meta(*_args, **_kwargs):
+        raise AssertionError('query path should not refetch arXiv metadata')
+
+    async def fake_upsert_cache(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        arxiv,
+        'template_hybrid_search_arxiv',
+        fake_template_hybrid_search_arxiv,
+    )
+    monkeypatch.setattr(arxiv, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(arxiv, 'get_arxiv_paper_info_by_id', fail_get_meta)
+    monkeypatch.setattr(arxiv, 'upsert_cache_async', fake_upsert_cache)
+
+    result = await arxiv.query_arxiv(
+        ['example'],
+        max_results=1,
+        config=arxiv.QueryConfigurationArxiv(refresh=True),
+    )
+
+    assert result[0]['id'] == 'arXiv:2501.00001'
+    assert result[0]['organizations'] == ['Example Lab']
+
+
+@pytest.mark.anyio
 async def test_query_pubmed_tool_disables_refine_and_enables_rerank(
     monkeypatch,
 ):
@@ -395,6 +455,72 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
         True,
     )
     assert captured['keywords'] == ['glp-1 agonists', 'diabetes treatment']
+
+
+@pytest.mark.anyio
+async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
+    async def fake_text_encode(_value, query=False):
+        del query
+        return [0.1, 0.2]
+
+    def fake_template_hybrid_search_pubmed(*_args, **_kwargs):
+        return 'SELECT enriched pubmed row', ()
+
+    async def fake_execute_query(*_args, **_kwargs):
+        return [{
+            'id': 123,
+            'pmid': 456,
+            'pmcid': 123,
+            'doi': '',
+            'title': 'Example PubMed article',
+            'abstract': 'Example abstract.',
+            'introduction': '',
+            'categories': ['Review'],
+            'publish_date': 20250101,
+            'pub_date_year': 2025,
+            'pub_date_year_month': 202501,
+            'pub_date_yyyymmdd': 20250101,
+            'pub_date_first_day': None,
+            'pub_date_last_day': None,
+            'reference_count': 7,
+            'citation_count': 11,
+            'citation_score': 0,
+            'impact_score': 0,
+            'impact_meta': {},
+            'journal': 'Example Journal',
+            'authors': ['Grace Hopper'],
+            'vector_distance': 0.2,
+            'bm25_score': 1.0,
+            'vector_sim': 0.9,
+            'bm25_norm': 1.0,
+            'fusion_score': 0.8,
+        }]
+
+    async def fail_get_meta(*_args, **_kwargs):
+        raise AssertionError('query path should not refetch PubMed metadata')
+
+    async def fake_upsert_cache(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        pubmed,
+        'template_hybrid_search_pubmed',
+        fake_template_hybrid_search_pubmed,
+    )
+    monkeypatch.setattr(pubmed, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(pubmed, 'get_pubmed_article_info_by_id', fail_get_meta)
+    monkeypatch.setattr(pubmed, 'upsert_cache_async', fake_upsert_cache)
+
+    result = await pubmed.query_pubmed(
+        ['example'],
+        max_results=1,
+        config=pubmed.QueryConfigurationPubMed(refresh=True),
+    )
+
+    assert result[0]['id'] == 'PMCID:PMC123'
+    assert result[0]['citation_count'] == 11
+    assert result[0]['extended']['reference_count'] == 7
 
 
 @pytest.mark.anyio

@@ -2093,6 +2093,119 @@ def build_fetch_arxiv_paper_info_sql(
     return sql, values
 
 
+def build_enriched_arxiv_search_sql(
+    *,
+    hybrid_sql: str,
+    hybrid_values: Sequence[Any],
+    table_name: str,
+    organization_table_name: str,
+) -> tuple[str, tuple[Any, ...]]:
+    sql = f"""WITH hybrid AS (
+        {hybrid_sql}
+    ),
+    hybrid_ranked AS (
+        SELECT hybrid.*, ROW_NUMBER() OVER () AS search_ordinal
+        FROM hybrid
+    ),
+    enriched_base AS (
+        SELECT
+            arxiv.id,
+            arxiv.submitter,
+            arxiv.authors,
+            arxiv.title,
+            arxiv.comments,
+            arxiv.journal_ref,
+            arxiv.doi,
+            arxiv.report_no,
+            arxiv.version,
+            arxiv.license,
+            arxiv.abstract,
+            arxiv.categories,
+            arxiv.citation_count,
+            COALESCE(arxiv.publish_date, 0) AS publish_date,
+            COALESCE(arxiv.introduction, '') AS introduction,
+            arxiv.orgs_ror,
+            arxiv.orgs_nk,
+            hybrid.vector_distance,
+            hybrid.bm25_score,
+            hybrid.vector_sim,
+            hybrid.bm25_norm,
+            hybrid.fusion_score,
+            hybrid.search_ordinal
+        FROM hybrid_ranked AS hybrid
+        JOIN {table_name} AS arxiv ON arxiv.id = hybrid.id
+    ),
+    org_refs AS (
+        SELECT matched.id, matched.name, MIN(matched.position) AS first_position
+        FROM (
+            SELECT
+                base.id,
+                org.name,
+                refs.ordinality::integer AS position
+            FROM enriched_base AS base
+            CROSS JOIN LATERAL unnest(
+                COALESCE(base.orgs_ror, ARRAY[]::text[])
+            ) WITH ORDINALITY AS refs(ror_id, ordinality)
+            JOIN {organization_table_name} AS org
+                ON org.ror_id = refs.ror_id
+            WHERE COALESCE(org.name, '') <> ''
+
+            UNION ALL
+
+            SELECT
+                base.id,
+                org.name,
+                (1000000 + refs.ordinality)::integer AS position
+            FROM enriched_base AS base
+            CROSS JOIN LATERAL unnest(
+                COALESCE(base.orgs_nk, ARRAY[]::text[])
+            ) WITH ORDINALITY AS refs(nk_id, ordinality)
+            JOIN {organization_table_name} AS org
+                ON org.nk_id = refs.nk_id
+            WHERE COALESCE(org.name, '') <> ''
+        ) AS matched
+        GROUP BY matched.id, matched.name
+    ),
+    orgs AS (
+        SELECT
+            org_refs.id,
+            array_agg(
+                org_refs.name
+                ORDER BY org_refs.first_position
+            ) AS organizations
+        FROM org_refs
+        GROUP BY org_refs.id
+    )
+    SELECT
+        base.id,
+        base.submitter,
+        base.authors,
+        base.title,
+        base.comments,
+        base.journal_ref,
+        base.doi,
+        base.report_no,
+        base.version,
+        base.license,
+        base.abstract,
+        base.categories,
+        base.citation_count,
+        base.publish_date,
+        base.introduction,
+        base.orgs_ror,
+        base.orgs_nk,
+        COALESCE(orgs.organizations, ARRAY[]::text[]) AS organizations,
+        base.vector_distance,
+        base.bm25_score,
+        base.vector_sim,
+        base.bm25_norm,
+        base.fusion_score
+    FROM enriched_base AS base
+    LEFT JOIN orgs ON orgs.id = base.id
+    ORDER BY base.search_ordinal"""
+    return sql, tuple(hybrid_values)
+
+
 def build_pubmed_filter_sql(
     *,
     categories: list[str],
@@ -2241,6 +2354,62 @@ def build_fetch_pubmed_article_info_sql(
         FROM {table_name} AS a
         JOIN input_ids AS ids ON {column_name} = ids.match_value"""
     return sql, (normalized_ids,)
+
+
+def build_enriched_pubmed_search_sql(
+    *,
+    hybrid_sql: str,
+    hybrid_values: Sequence[Any],
+    table_name: str,
+    publish_date_year_sql: str,
+    publish_date_month_sql: Callable[[str], str],
+    publish_date_day_sql: Callable[[str], str],
+    publish_date_start_sql: Callable[[str], str],
+    publish_date_end_sql: Callable[[str], str],
+) -> tuple[str, tuple[Any, ...]]:
+    publish_date = 'a.publish_date'
+    sql = f"""WITH hybrid AS (
+        {hybrid_sql}
+    ),
+    hybrid_ranked AS (
+        SELECT hybrid.*, ROW_NUMBER() OVER () AS search_ordinal
+        FROM hybrid
+    )
+    SELECT
+        a.pmcid AS id,
+        a.pmid,
+        a.pmcid,
+        a.doi,
+        a.article_uuid::text AS hash,
+        a.title,
+        COALESCE(a.abstract, '') AS abstract,
+        COALESCE(a.introduction, '') AS introduction,
+        COALESCE(a.categories, ARRAY[]::text[]) AS categories,
+        a.publish_date,
+        {publish_date_year_sql(publish_date)} AS pub_date_year,
+        (a.publish_date / 100)::integer AS pub_date_year_month,
+        a.publish_date AS pub_date_yyyymmdd,
+        {publish_date_start_sql(publish_date)} AS pub_date_first_day,
+        {publish_date_end_sql(publish_date)} AS pub_date_last_day,
+        NULL::text AS pub_date_source,
+        {publish_date_month_sql(publish_date)} AS pub_date_month,
+        {publish_date_day_sql(publish_date)} AS pub_date_day,
+        COALESCE(a.reference_count, 0) AS reference_count,
+        COALESCE(a.citation_count, 0) AS citation_count,
+        COALESCE(a.citation_score, 0) AS citation_score,
+        COALESCE(a.impact_score, 0) AS impact_score,
+        COALESCE(a.impact_meta, '{{}}'::jsonb) AS impact_meta,
+        COALESCE(a.journal_title::text, '') AS journal,
+        COALESCE(a.authors, ARRAY[]::text[]) AS authors,
+        hybrid.vector_distance,
+        hybrid.bm25_score,
+        hybrid.vector_sim,
+        hybrid.bm25_norm,
+        hybrid.fusion_score
+    FROM hybrid_ranked AS hybrid
+    JOIN {table_name} AS a ON a.pmcid = hybrid.id
+    ORDER BY hybrid.search_ordinal"""
+    return sql, tuple(hybrid_values)
 
 
 def build_hybrid_search_pubmed_sql(
@@ -3503,6 +3672,8 @@ __all__ = [
     'build_get_session_sql',
     'build_get_upstream_next_allowed_at_sql',
     'build_get_usage_plan_sql',
+    'build_enriched_arxiv_search_sql',
+    'build_enriched_pubmed_search_sql',
     'build_hybrid_search_arxiv_sql',
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',

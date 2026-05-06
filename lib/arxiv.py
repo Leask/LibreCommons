@@ -74,6 +74,7 @@ from lib.upstream import UpstreamBusyError
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
     build_arxiv_filter_sql,
+    build_enriched_arxiv_search_sql,
     build_fetch_arxiv_paper_info_sql,
     build_hybrid_search_arxiv_sql,
     build_upsert_arxiv_metadata_sql,
@@ -812,7 +813,7 @@ def template_hybrid_search_arxiv(
     date_range_end: int = MAX_DATE_RANGE,
     final_k: int = SUB_QUERY_COUNT,
 ) -> tuple:
-    return build_hybrid_search_arxiv_sql(
+    hybrid_sql, hybrid_values = build_hybrid_search_arxiv_sql(
         table_name=table_name,
         vector_column=ARXIV_VECTOR_COLUMN,
         bm25_index_name=ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME,
@@ -837,6 +838,12 @@ def template_hybrid_search_arxiv(
         min_date_range=MIN_DATE_RANGE,
         max_date_range=MAX_DATE_RANGE,
         final_k=final_k,
+    )
+    return build_enriched_arxiv_search_sql(
+        hybrid_sql=hybrid_sql,
+        hybrid_values=hybrid_values,
+        table_name=table_name,
+        organization_table_name=ARXIV_ORGANIZATION_TABLE_NAME,
     )
 
 
@@ -1327,20 +1334,10 @@ async def query_arxiv(
         print('[DEBUG] Hybrid SQL values:')
         print(values)
     m_res_intermediate = await execute_query(sql, values, access_mode='read')
-    if m_res_intermediate:
-        print('> Enrich results...')
-        papers_res = await get_arxiv_paper_info_by_id(
-            [row['id'] for row in m_res_intermediate],
-            raw=True,
-        )
-        papers_map = {row['id']: row for row in papers_res}
-        enriched_rows = []
-        for row in m_res_intermediate:
-            paper = papers_map.get(row['id'])
-            if not paper:
-                continue
-            enriched_rows.append({**paper, **row})
-        m_res_intermediate = enriched_rows
+    for row in m_res_intermediate:
+        row['categories'] = normalize_categories(row.get('categories') or [])
+        row['introduction'] = row.get('introduction') or ''
+        row['organizations'] = row.get('organizations') or []
 
     rerank_success = False
     if config.rerank and len(m_res_intermediate) > 1:
