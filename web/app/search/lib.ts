@@ -11,13 +11,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Validates whether the value conforms to the A2A text part structure.
- * Ensures `kind` is 'text' and `text` is a string.
+ * Validates whether the value conforms to the A2A 1.0 text part structure.
+ * In 1.0, text parts are identified by the presence of a string `text` field.
  */
 export function isA2APartValue(value: unknown): value is A2APart {
   return (
     isRecord(value) &&
-    (value as { kind?: unknown }).kind === 'text' &&
     typeof (value as { text?: unknown }).text === 'string'
   )
 }

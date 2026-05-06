@@ -1,10 +1,11 @@
 /**
- * Represents a text segment in the A2A protocol.
- * Each part carries a textual payload identified by `kind: 'text'`.
+ * Represents a part in the A2A 1.0 protocol.
+ * Text parts carry a textual payload directly in the `text` field.
  */
 export type A2APart = {
-  kind: 'text'
-  text: string
+  text?: string
+  data?: unknown
+  url?: string
 }
 
 /**
@@ -40,47 +41,53 @@ export type SessionItem = {
 export type SessionFetchStatus = 'idle' | 'loading'
 
 /**
- * Loose container for parts arrays in streaming payloads.
+ * A2A 1.0 message structure (protobuf JSON mapping, camelCase fields).
  */
-export type PartContainer = {
-  parts?: unknown
+export type A2AMessage = {
+  messageId?: string
+  contextId?: string
+  taskId?: string
+  role?: string
+  parts?: A2APart[]
 }
 
 /**
- * Structured result payload for streaming responses.
+ * A2A 1.0 task status structure.
  */
-export interface StreamResultPayload extends PartContainer {
-  final?: boolean
-  message?: PartContainer
-  status?: {
-    message?: PartContainer
-  }
+export type A2ATaskStatus = {
+  state?: string
+  message?: A2AMessage
 }
 
 /**
- * Top-level streaming payload wrapper.
+ * A2A 1.0 status update event (streaming).
  */
-export interface StreamPayload {
-  result?: StreamResultPayload
-  text?: unknown
+export type A2AStatusUpdate = {
+  taskId?: string
+  contextId?: string
+  status?: A2ATaskStatus
 }
 
 /**
- * Non-streaming A2A response shape.
+ * A2A 1.0 streaming event wrapper.
+ * The server yields one of statusUpdate, message, task, or artifactUpdate.
+ */
+export type A2AStreamEvent = {
+  statusUpdate?: A2AStatusUpdate
+  message?: A2AMessage
+  task?: unknown
+  artifactUpdate?: unknown
+}
+
+/**
+ * Non-streaming A2A 1.0 response shape.
  */
 export type A2AResponse = {
   id: string
   jsonrpc: string
-  result: {
-    parts?: A2APart[]
-    message?: {
-      parts?: A2APart[]
-    }
-    status?: {
-      message?: {
-        parts?: A2APart[]
-      }
-    }
+  result?: {
+    message?: A2AMessage
+    task?: unknown
   }
 }
 
