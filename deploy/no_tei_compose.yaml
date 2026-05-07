@@ -17,7 +17,7 @@ services:
     depends_on:
       - redis
       - api
-      # - web
+      - web
     command: [ "caddy", "run", "--config", "/etc/caddy/Caddyfile.json" ]
     ports:
       - "8780:80"
@@ -61,20 +61,19 @@ services:
       - apparmor=unconfined
     restart: unless-stopped
 
-  # The front-end is awaiting refactoring. Commenting out for now.
-  # web:
-  #   # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
-  #   build:
-  #     context: ../web
-  #     dockerfile: Dockerfile
-  #   container_name: web
-  #   depends_on:
-  #     - api
-  #   expose:
-  #     - "3000"
-  #   env_file:
-  #     - .env.frontend
-  #   restart: unless-stopped
+  web:
+    # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-frontend-server:${FRONTEND_GIT_HASH}
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+    container_name: web
+    depends_on:
+      - api
+    expose:
+      - "3000"
+    env_file:
+      - .env.frontend
+    restart: unless-stopped
 
 networks:
   default:
