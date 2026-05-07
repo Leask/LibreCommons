@@ -7,7 +7,7 @@ import random
 import time
 from collections.abc import AsyncIterator, Callable
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -188,6 +188,8 @@ class ChatResponseState:
 @dataclass(frozen=True)
 class ChatProgressEvent:
     text: str
+    kind: str = 'status'
+    payload: dict[str, Any] = field(default_factory=dict)
 
 
 ChatMessage = dict[str, Any]
@@ -799,6 +801,56 @@ def _describe_reasoning_progress(*, completed: bool = False) -> str:
     return 'Reasoning about the request.'
 
 
+def _reasoning_progress_event(
+    text: str,
+    *,
+    status: str,
+) -> ChatProgressEvent:
+    return ChatProgressEvent(
+        text=text,
+        kind='reasoning',
+        payload={'status': status},
+    )
+
+
+def _tool_output_summary(result: Any, tool_name: str) -> str:
+    serialized = _serialize_tool_result(result, tool_name=tool_name)
+    if len(serialized) <= MAX_PROGRESS_ARG_CHARS:
+        return serialized
+    return f'{serialized[:MAX_PROGRESS_ARG_CHARS].rstrip()}...'
+
+
+def _tool_progress_event(
+    *,
+    function_id: str,
+    function_name: str,
+    function_args: Mapping[str, Any],
+    completed: bool = False,
+    result: Any = None,
+) -> ChatProgressEvent:
+    payload: dict[str, Any] = {
+        'tool': function_name,
+        'status': 'completed' if completed else 'running',
+        'call_id': function_id,
+        'input': dict(function_args),
+    }
+    if completed:
+        payload['output_summary'] = _tool_output_summary(
+            result,
+            tool_name=function_name,
+        )
+    return ChatProgressEvent(
+        text=_describe_tool_progress(
+            function_name,
+            function_args,
+            completed=completed,
+            include_args=True,
+        ),
+        kind='tool_result' if completed else 'tool_call',
+        payload=payload,
+    )
+
+
 async def _execute_tool_call_with_index(
     index: int,
     function_name: str,
@@ -926,7 +978,10 @@ async def stream_chat_response(
                 reasoning_buffer = ''
                 if yield_thinking and yield_progress_events:
                     reasoning_active = True
-                    yield ChatProgressEvent(_describe_reasoning_progress())
+                    yield _reasoning_progress_event(
+                        _describe_reasoning_progress(),
+                        status='running',
+                    )
 
                 request_kwargs: dict[str, Any] = {
                     'model': MODEL_LLM,
@@ -961,15 +1016,17 @@ async def stream_chat_response(
                                     to_yield = reasoning_buffer[
                                         :newline_index + 1
                                     ]
-                                    yield ChatProgressEvent(
-                                        f'Reasoning: {to_yield.strip()}'
+                                    yield _reasoning_progress_event(
+                                        f'Reasoning: {to_yield.strip()}',
+                                        status='delta',
                                     )
                                     reasoning_buffer = reasoning_buffer[
                                         newline_index + 1:
                                     ]
                                 if len(reasoning_buffer) > 160:
-                                    yield ChatProgressEvent(
-                                        f'Reasoning: {reasoning_buffer.strip()}'
+                                    yield _reasoning_progress_event(
+                                        f'Reasoning: {reasoning_buffer.strip()}',
+                                        status='delta',
                                     )
                                     reasoning_buffer = ''
                         continue
@@ -983,8 +1040,9 @@ async def stream_chat_response(
                             and yield_progress_events
                             and reasoning_buffer.strip()
                         ):
-                            yield ChatProgressEvent(
-                                f'Reasoning: {reasoning_buffer.strip()}'
+                            yield _reasoning_progress_event(
+                                f'Reasoning: {reasoning_buffer.strip()}',
+                                status='delta',
                             )
                             reasoning_buffer = ''
                         continue
@@ -996,12 +1054,14 @@ async def stream_chat_response(
 
                         if reasoning_active:
                             if reasoning_buffer.strip():
-                                yield ChatProgressEvent(
-                                    f'Reasoning: {reasoning_buffer.strip()}'
+                                yield _reasoning_progress_event(
+                                    f'Reasoning: {reasoning_buffer.strip()}',
+                                    status='delta',
                                 )
                                 reasoning_buffer = ''
-                            yield ChatProgressEvent(
-                                _describe_reasoning_progress(completed=True)
+                            yield _reasoning_progress_event(
+                                _describe_reasoning_progress(completed=True),
+                                status='completed',
                             )
                             reasoning_active = False
 
@@ -1089,12 +1149,14 @@ async def stream_chat_response(
                     function_calls_this_turn or turn_response_text.strip()
                 ):
                     if reasoning_buffer.strip():
-                        yield ChatProgressEvent(
-                            f'Reasoning: {reasoning_buffer.strip()}'
+                        yield _reasoning_progress_event(
+                            f'Reasoning: {reasoning_buffer.strip()}',
+                            status='delta',
                         )
                         reasoning_buffer = ''
-                    yield ChatProgressEvent(
-                        _describe_reasoning_progress(completed=True)
+                    yield _reasoning_progress_event(
+                        _describe_reasoning_progress(completed=True),
+                        status='completed',
                     )
                     reasoning_active = False
                 previous_response_id = getattr(terminal_response, 'id', None)
@@ -1170,33 +1232,30 @@ async def stream_chat_response(
             ]
             tool_results: list[Any] = [None] * len(tool_invocations)
             for (
-                _function_id,
+                function_id,
                 function_name,
                 function_args,
             ) in tool_invocations:
                 if yield_progress_events:
-                    yield ChatProgressEvent(
-                        _describe_tool_progress(
-                            function_name,
-                            function_args,
-                            include_args=True,
-                        )
+                    yield _tool_progress_event(
+                        function_id=function_id,
+                        function_name=function_name,
+                        function_args=function_args,
                     )
 
             for completed_task in asyncio.as_completed(tool_tasks):
                 result_index, result = await completed_task
                 tool_results[result_index] = result
                 if yield_progress_events:
-                    _function_id, function_name, function_args = (
+                    function_id, function_name, function_args = (
                         tool_invocations[result_index]
                     )
-                    yield ChatProgressEvent(
-                        _describe_tool_progress(
-                            function_name,
-                            function_args,
-                            completed=True,
-                            include_args=True,
-                        )
+                    yield _tool_progress_event(
+                        function_id=function_id,
+                        function_name=function_name,
+                        function_args=function_args,
+                        completed=True,
+                        result=result,
                     )
 
             pending_outputs: list[dict[str, Any]] = []

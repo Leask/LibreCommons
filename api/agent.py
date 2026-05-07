@@ -10,7 +10,12 @@ from typing import Any, Optional
 import lib.llm as shared_llm
 
 from a2a.extensions.common import HTTP_EXTENSION_HEADER
-from a2a.helpers import new_task, new_text_message, new_text_status_update_event
+from a2a.helpers import (
+    new_task,
+    new_text_artifact_update_event,
+    new_text_message,
+    new_text_status_update_event,
+)
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.context import ServerCallContext
 from a2a.server.events import EventQueue
@@ -18,11 +23,17 @@ from a2a.server.routes import create_agent_card_routes
 from a2a.server.routes.jsonrpc_dispatcher import JsonRpcDispatcher
 from a2a.types import (
     AgentCard,
+    Artifact,
+    Part,
     Role,
     SecurityRequirement,
     StringList,
+    TaskArtifactUpdateEvent,
+    TaskStatus,
+    TaskStatusUpdateEvent,
     TaskState,
 )
+from google.protobuf.struct_pb2 import Value
 from api.auth.llm import current_llm_api_key
 from lib.llm import ChatProgressEvent, ChatResponseState, build_contents
 from lib.prompts import build_main_agent_system_instruction
@@ -52,6 +63,7 @@ from .session import (
 )
 
 _DEFAULT_SSE_PING_INTERVAL_SECONDS = 15
+_ANSWER_ARTIFACT_ID = 'answer'
 logger = logging.getLogger(__name__)
 
 
@@ -149,6 +161,39 @@ def _serialize_a2a_payload_object(payload: Any) -> Any:
     if hasattr(payload, 'model_dump'):
         return payload.model_dump(mode='json', exclude_none=True)
     return payload
+
+
+def _protobuf_value(data: Any) -> Value:
+    normalized = json.loads(json.dumps(data, ensure_ascii=False, default=str))
+    value = Value()
+    if isinstance(normalized, dict):
+        value.struct_value.update(normalized)
+    else:
+        value.struct_value.update({'value': normalized})
+    return value
+
+
+def _new_data_artifact_update_event(
+    *,
+    task_id: str,
+    context_id: str,
+    name: str,
+    artifact_id: str,
+    data: dict[str, Any],
+    append: bool = False,
+    last_chunk: bool = False,
+) -> TaskArtifactUpdateEvent:
+    return TaskArtifactUpdateEvent(
+        task_id=task_id,
+        context_id=context_id,
+        artifact=Artifact(
+            artifact_id=artifact_id,
+            name=name,
+            parts=[Part(data=_protobuf_value(data))],
+        ),
+        append=append,
+        last_chunk=last_chunk,
+    )
 
 
 class A2AHttpApplication:
@@ -382,8 +427,48 @@ class IICAgentExecutor(AgentExecutor):
         buffered_payload = None
         task_id = context.task_id
         context_id = context.context_id
-        stream_message_id = str(uuid.uuid4())
         accumulated_text = ''
+        pending_answer_text: str | None = None
+        answer_artifact_started = False
+
+        async def ensure_task_started() -> None:
+            nonlocal streamed
+            if task_id is None:
+                raise ValueError('Streaming execution requires a task_id')
+            if context_id is None:
+                raise ValueError(
+                    'Streaming execution requires a context_id'
+                )
+            if streamed:
+                return
+            await event_queue.enqueue_event(
+                new_task(
+                    task_id=task_id,
+                    context_id=context_id,
+                    state=TaskState.TASK_STATE_WORKING,
+                )
+            )
+            streamed = True
+
+        async def flush_answer(*, last_chunk: bool = False) -> None:
+            nonlocal pending_answer_text, answer_artifact_started
+            if pending_answer_text is None:
+                return
+            await ensure_task_started()
+            await event_queue.enqueue_event(
+                new_text_artifact_update_event(
+                    task_id=task_id,
+                    context_id=context_id,
+                    name='answer',
+                    text=pending_answer_text,
+                    append=answer_artifact_started,
+                    last_chunk=last_chunk,
+                    artifact_id=_ANSWER_ARTIFACT_ID,
+                )
+            )
+            answer_artifact_started = True
+            pending_answer_text = None
+
         async for chunk in self.agent.invoke(context):
             if isinstance(chunk, list):
                 buffered_payload = chunk
@@ -391,66 +476,51 @@ class IICAgentExecutor(AgentExecutor):
             if chunk is None:
                 continue
             if isinstance(chunk, ChatProgressEvent):
-                if task_id is None:
-                    raise ValueError('Streaming execution requires a task_id')
-                if context_id is None:
-                    raise ValueError(
-                        'Streaming execution requires a context_id'
-                    )
-                if not streamed:
+                await flush_answer(last_chunk=False)
+                await ensure_task_started()
+                if chunk.kind in {'tool_call', 'tool_result'}:
+                    payload = dict(chunk.payload or {})
+                    payload.setdefault('message', chunk.text)
+                    call_id = str(payload.get('call_id') or uuid.uuid4())
                     await event_queue.enqueue_event(
-                        new_task(
+                        _new_data_artifact_update_event(
                             task_id=task_id,
                             context_id=context_id,
-                            state=TaskState.TASK_STATE_WORKING,
+                            name='tool',
+                            artifact_id=f'tool-{call_id}',
+                            data=payload,
+                            append=chunk.kind == 'tool_result',
+                            last_chunk=chunk.kind == 'tool_result',
                         )
                     )
-                    streamed = True
-                progress_event = new_text_status_update_event(
-                    task_id=task_id,
-                    context_id=context_id,
-                    state=TaskState.TASK_STATE_WORKING,
-                    text=chunk.text,
-                )
-                progress_event.status.message.message_id = str(uuid.uuid4())
-                await event_queue.enqueue_event(progress_event)
+                else:
+                    progress_event = new_text_status_update_event(
+                        task_id=task_id,
+                        context_id=context_id,
+                        state=TaskState.TASK_STATE_WORKING,
+                        text=chunk.text,
+                    )
+                    progress_event.status.message.message_id = (
+                        str(uuid.uuid4())
+                    )
+                    await event_queue.enqueue_event(progress_event)
                 await asyncio.sleep(0)
                 continue
             chunk_text = chunk if isinstance(chunk, str) else str(chunk)
             if not chunk_text:
                 continue
-            if task_id is None:
-                raise ValueError('Streaming execution requires a task_id')
-            if context_id is None:
-                raise ValueError('Streaming execution requires a context_id')
-            if not streamed:
-                await event_queue.enqueue_event(
-                    new_task(
-                        task_id=task_id,
-                        context_id=context_id,
-                        state=TaskState.TASK_STATE_WORKING,
-                    )
-                )
-            streamed = True
+            await flush_answer(last_chunk=False)
+            await ensure_task_started()
             accumulated_text += chunk_text
-            event = new_text_status_update_event(
-                task_id=task_id,
-                context_id=context_id,
-                state=TaskState.TASK_STATE_WORKING,
-                text=chunk_text,
-            )
-            event.status.message.message_id = stream_message_id
-            await event_queue.enqueue_event(event)
+            pending_answer_text = chunk_text
             await asyncio.sleep(0)
         if streamed:
-            final_text = accumulated_text or ''
-            final_event = new_text_status_update_event(
+            await flush_answer(last_chunk=True)
+            final_event = TaskStatusUpdateEvent(
                 task_id=task_id,
                 context_id=context_id,
-                state=TaskState.TASK_STATE_COMPLETED,
-                text=final_text,
+                status=TaskStatus(state=TaskState.TASK_STATE_COMPLETED),
             )
-            final_event.status.message.message_id = stream_message_id
             await event_queue.enqueue_event(final_event)
             return
         if buffered_payload is None:
