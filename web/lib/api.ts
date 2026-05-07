@@ -210,7 +210,9 @@ export const api = {
   a2a: {
     /**
      * Unified A2A agent endpoint (IIC agent for arXiv + PubMed).
+     * Trailing slash is required to avoid Starlette's 307 redirect
+     * which breaks CORS when proxied behind a reverse proxy.
      */
-    unified: () => `/api/a2a`,
+    unified: () => `/api/a2a/`,
   },
 };

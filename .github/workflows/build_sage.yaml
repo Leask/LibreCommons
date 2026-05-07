@@ -1,40 +1,51 @@
-name: Build and Push ii-commons(sage theme) Images
+name: Build and Push ii-commons Sage Frontend
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to build (defaults to build ref)"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 env:
-  REGION: us-central1
-  REGISTRY: us-central1-docker.pkg.dev
-  REPO_PATH: backend-alpha-97077/iirepo
-  IMAGE_TAG: ${{ github.sha }}
+  GCP_REGISTRY: us-central1-docker.pkg.dev
+  GCP_REPO_PATH: backend-alpha-97077/iirepo
+  IMAGE_NAME: ii-commons-frontend-sage
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: frontend
-            image: ii-commons-frontend-server
-            context: ./examples/demosite_arxiv
-          - name: backend
-            image: ii-commons-api-server
-            context: ./examples/api_server
-          - name: model
-            image: ii-commons-model-server
-            context: ./examples/model_server
-
     steps:
+      - name: Resolve ref
+        id: resolve-ref
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+          DEFAULT_REF: ${{ github.ref }}
+        run: |
+          if [[ -z "$REF_INPUT" ]]; then
+            target_ref="$DEFAULT_REF"
+          elif [[ "$REF_INPUT" == refs/* ]]; then
+            target_ref="$REF_INPUT"
+          else
+            target_ref="refs/heads/$REF_INPUT"
+          fi
+          echo "ref=$target_ref" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve-ref.outputs.ref }}
 
-      - name: Authenticate to Google Cloud (Service Account Key)
+      - name: Determine build commit SHA
+        id: determine-sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
@@ -43,31 +54,20 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker $REGISTRY --quiet
+        run: gcloud auth configure-docker "$GCP_REGISTRY" --quiet
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build & Push frontend image (sage theme)
-        if: matrix.name == 'frontend'
-        env:
-          NEXT_PUBLIC_DEMOSITE_THEME: sage
+      - name: Build and push Sage frontend image
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ./web
+          file: ./web/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache,mode=max
-
-      - name: Build & Push ${{ matrix.name }} image
-        if: matrix.name != 'frontend'
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache,mode=max
+            ${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ env.IMAGE_NAME }}:${{ steps.determine-sha.outputs.sha }}
+          build-args: |
+            NEXT_PUBLIC_DEMOSITE_THEME=sage
+          cache-from: type=registry,ref=${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ env.IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ env.IMAGE_NAME }}:buildcache,mode=max

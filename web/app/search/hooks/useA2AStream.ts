@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { runInAction } from 'mobx'
 import { api } from '@/lib/api'
 import { buildProviderAuthHeaders, createId, isRecord, toA2AParts } from '../lib'
-import type { A2APart, AgentKind, ChatMessage, StreamPayload, StreamResultPayload, A2AResponse } from '../types'
+import type { A2APart, AgentKind, ChatMessage, A2AStreamEvent, A2AResponse } from '../types'
 import type { LlmProviderId } from '@/lib/llmKeyStore'
 
 type StoreShape = {
@@ -11,6 +11,36 @@ type StoreShape = {
   loading: boolean
   historyLoading: boolean
   sessionId: string | null
+}
+
+const TERMINAL_TASK_STATES = [
+  'TASK_STATE_COMPLETED',
+  'TASK_STATE_CANCELED',
+  'TASK_STATE_FAILED',
+  'TASK_STATE_REJECTED',
+]
+
+/**
+ * 判断是否为 Agent 内部状态消息（不应展示给用户）。
+ * 例如推理状态、工具调用日志等。
+ */
+function isInternalAgentText(text: string): boolean {
+  const trimmed = text.trim()
+  return (
+    trimmed === 'Reasoning about the request.' ||
+    trimmed === 'Finished reasoning.' ||
+    /^Running .* via .*$/.test(trimmed) ||
+    /^Finished .* via .*$/.test(trimmed)
+  )
+}
+
+function extractTextFromParts(candidate: unknown): string | null {
+  const parts = toA2AParts(candidate)
+  if (!parts) return null
+  return parts
+    .filter((part: A2APart) => typeof part.text === 'string')
+    .map((part: A2APart) => part.text)
+    .join('')
 }
 
 export function useA2AStream(params: {
@@ -149,60 +179,59 @@ export function useA2AStream(params: {
       }
     }
 
-    const appendTextFromParts = (parts: A2APart[], isFinal: boolean) => {
-      if (!parts || !parts.length) return
-      const textParts = parts
-        .filter((part: A2APart) => part.kind === 'text')
-        .map((part: A2APart) => part.text)
-        .join('')
-      if (!textParts) return
-      updateAssistantContent(textParts, isFinal)
-    }
-
     const applyParsedStreamingPayload = (parsed: unknown) => {
       if (!parsed || !isRecord(parsed)) return
-      const payload = parsed as StreamPayload
-      const result = payload.result as StreamResultPayload | undefined
-      const isFinal = Boolean(result?.final)
-      const appendFromUnknown = (candidate: unknown): boolean => {
-        if (candidate === undefined || candidate === null) {
-          return false
+      // 后端 SSE 数据包在 JSON-RPC 2.0 响应的 result 字段内
+      const rpcResult = (parsed as { result?: unknown }).result
+      const event = isRecord(rpcResult)
+        ? (rpcResult as A2AStreamEvent)
+        : (parsed as A2AStreamEvent)
+
+      let textFromEvent: string | null = null
+      let isFinal = false
+
+      if (event.statusUpdate) {
+        const status = event.statusUpdate.status
+        if (status) {
+          textFromEvent = extractTextFromParts(status.message?.parts)
+          if (status.state && TERMINAL_TASK_STATES.includes(status.state)) {
+            isFinal = true
+          }
         }
-        const parts = toA2AParts(candidate)
-        if (!parts) return false
-        appendTextFromParts(parts, isFinal)
-        return true
+      } else if (event.message) {
+        textFromEvent = extractTextFromParts(event.message.parts)
+        isFinal = true
+      } else if (event.task) {
+        const task = event.task as Record<string, unknown> | undefined
+        const status = task?.status as Record<string, unknown> | undefined
+        textFromEvent = extractTextFromParts((status?.message as Record<string, unknown>)?.parts)
+        if (status?.state && typeof status.state === 'string' && TERMINAL_TASK_STATES.includes(status.state)) {
+          isFinal = true
+        }
       }
-      if (result) {
-        const appended =
-          appendFromUnknown(result.parts) ||
-          appendFromUnknown(result.message?.parts) ||
-          appendFromUnknown(result.status?.message?.parts)
-        if (appended) {
+
+      if (textFromEvent) {
+        if (isInternalAgentText(textFromEvent)) {
           return
         }
-      }
-      if (typeof payload.text === 'string' && payload.text) {
-        updateAssistantContent(payload.text, isFinal)
-        return
+        updateAssistantContent(textFromEvent, isFinal)
       }
     }
 
     try {
       const jsonrpcRequest = {
         jsonrpc: '2.0',
-        method: 'message/stream',
+        method: 'SendStreamingMessage',
         params: {
           message: {
-            kind: 'message',
-            role: 'user',
-            parts: [{ kind: 'text', text }],
             message_id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
             context_id: store.sessionId,
+            role: 'ROLE_USER',
+            parts: [{ text }],
           },
           configuration: {
-            blocking: false,
-            accepted_output_modes: ['text/plain', 'application/json', 'text/markdown'],
+            returnImmediately: false,
+            acceptedOutputModes: ['text/plain', 'application/json', 'text/markdown'],
           },
         },
         id: (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() || Math.random().toString(36).slice(2),
@@ -210,6 +239,7 @@ export function useA2AStream(params: {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream, application/json',
+        'A2A-Version': '1.0',
         ...buildProviderAuthHeaders(activeProvider, authToken ?? ''),
       }
       const resp = await fetch(a2aEndpoint, {
@@ -219,8 +249,8 @@ export function useA2AStream(params: {
         body: JSON.stringify(jsonrpcRequest),
       })
       if (!resp.ok) {
-        const err = (await resp.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error || `Request failed: ${resp.status}`)
+        const err = (await resp.json().catch(() => ({}))) as { error?: string; detail?: string }
+        throw new Error(err.error || err.detail || `Request failed: ${resp.status}`)
       }
       const contentType = resp.headers.get('content-type')
       if (contentType?.includes('text/event-stream') || contentType?.includes('application/x-ndjson')) {
@@ -265,19 +295,7 @@ export function useA2AStream(params: {
         }
       } else {
         const responseData = await resp.json() as A2AResponse
-        const result = responseData.result as StreamResultPayload | undefined
-        const extractText = (candidate: unknown): string | null => {
-          const parts = toA2AParts(candidate)
-          if (!parts) return null
-          return parts
-            .filter((part: A2APart) => part.kind === 'text')
-            .map((part: A2APart) => part.text)
-            .join('')
-        }
-        const textFromResult =
-          extractText(result?.parts) ??
-          extractText(result?.message?.parts) ??
-          extractText(result?.status?.message?.parts)
+        const textFromResult = extractTextFromParts(responseData.result?.message?.parts)
         runInAction(() => {
           store.messages[assistantIndex].content = textFromResult || 'No response received'
         })

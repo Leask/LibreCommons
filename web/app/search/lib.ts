@@ -11,13 +11,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Validates whether the value conforms to the A2A text part structure.
- * Ensures `kind` is 'text' and `text` is a string.
+ * Validates whether the value conforms to the A2A 1.0 text part structure.
+ * In 1.0, text parts are identified by the presence of a string `text` field.
  */
 export function isA2APartValue(value: unknown): value is A2APart {
   return (
     isRecord(value) &&
-    (value as { kind?: unknown }).kind === 'text' &&
     typeof (value as { text?: unknown }).text === 'string'
   )
 }
@@ -223,6 +222,101 @@ export function generateUuid(): string {
 const providerAuthHeaderBuilders: Record<string, (token: string) => Record<string, string>> = {
   azure_openai: token => ({ AZURE_OPENAI_API_KEY: token }),
   openai: token => ({ OPENAI_API_KEY: token }),
+}
+
+/**
+ * Converts bare document reference identifiers found in markdown text into
+ * clickable markdown links. Supported formats (matching the backend unified ID spec):
+ *
+ *   arXiv:xxxx.xxxxx
+ *   PMCID:PMCxxxxxxxxx
+ *   PMID:xxxxxxxx
+ *   DOI:xx.xxxx/xxxxx
+ *   Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *   Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *   Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *
+ * References wrapped in backticks are also converted (backticks removed).
+ * Already-linked references (inside `[...](...)`) are left untouched.
+ */
+export function enrichDocumentReferences(content: string): string {
+  // 1. Protect existing markdown links [text](url) with placeholders
+  const placeholders: { token: string; original: string }[] = []
+  let protectedContent = content.replace(
+    /\[([^\]]*)\]\(([^)]*)\)/g,
+    (match) => {
+      const token = `\x00LINK${placeholders.length}\x00`
+      placeholders.push({ token, original: match })
+      return token
+    },
+  )
+
+  // 2. Replace backtick-wrapped references (remove backticks and convert to links)
+  protectedContent = protectedContent.replace(
+    /`arXiv:\d{4}\.\d{4,5}(?:v\d+)?`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  protectedContent = protectedContent.replace(
+    /`PMCID:PMC\d+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  protectedContent = protectedContent.replace(
+    /`PMID:\d+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  protectedContent = protectedContent.replace(
+    /`DOI:[^\s`]+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  protectedContent = protectedContent.replace(
+    /`Policy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+
+  // 3. Replace bare references in plain text
+  protectedContent = protectedContent.replace(
+    /\barXiv:\d{4}\.\d{4,5}(?:v\d+)?\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bPMCID:PMC\d+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bPMID:\d+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bDOI:[^\s,)\]]+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bPolicy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // 4. Restore protected links
+  let result = protectedContent
+  for (const { token, original } of placeholders) {
+    result = result.replace(token, original)
+  }
+
+  return result
 }
 
 /**
